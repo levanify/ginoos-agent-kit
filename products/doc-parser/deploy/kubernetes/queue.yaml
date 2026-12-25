@@ -1,0 +1,55 @@
+# Files wait here, in memory. Nothing is kept on disk: a client that finds its file gone sends it again. A managed Redis
+# does as well: set its address in kustomization.yaml, and its policy to noeviction.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: queue
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: queue } }
+  template:
+    metadata: { labels: { app: queue } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {
+          runAsNonRoot: true,
+          runAsUser: 999,
+          runAsGroup: 1000,
+          seccompProfile: { type: RuntimeDefault },
+        }
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          args:
+            [
+              redis-server,
+              --save,
+              "",
+              --appendonly,
+              "no",
+              --maxmemory,
+              3gb,
+              --maxmemory-policy,
+              noeviction,
+            ]
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe: { exec: { command: [redis-cli, ping] }, periodSeconds: 5 }
+          resources:
+            requests: { cpu: 100m, memory: 1Gi }
+            limits: { memory: 4Gi }
+          securityContext:
+            {
+              allowPrivilegeEscalation: false,
+              readOnlyRootFilesystem: true,
+              capabilities: { drop: [ALL] },
+            }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: queue
+spec:
+  selector: { app: queue }
+  ports: [{ name: redis, port: 6379, targetPort: redis }]
