@@ -70,7 +70,7 @@ const list = (words: string[]) =>
 /** Short, because Codex repeats it in the description of every tool. */
 const instructions = (names: Product[]) =>
   [
-    `Use kit_home to resume shared work. Tool names begin with the product, also where a description leaves that out. Read before you edit, repeat the same change ID on a retry, and never overwrite a conflict on your own.`,
+    `Use kit_home to resume shared work. Tool names begin with the product, also where a description leaves that out. Read before you edit, retry with the very same call, and never overwrite a conflict on your own.`,
     ...names.map((name) => catalog[name].guide),
   ].join(" ");
 function createServer(
@@ -195,7 +195,7 @@ function createServer(
           ? `Kit could not reach ${its} just now, so this call did nothing. Try it again in a moment. The other products are not affected.`
           : sent.reads
             ? `${its} did not answer. This call only reads, so it is safe to try it again in a moment. The other products are not affected.`
-            : `${its} did not confirm this, so nobody knows yet whether it was done. If you gave a change ID, send the same call again with the same change ID: it happens only once. If not, look at the current state before you try again.`,
+            : `${its} did not confirm this, so nobody knows yet whether it was done. If you gave a change ID or a seen, send the very same call again: it happens only once. If not, look at the current state before you try again.`,
         true,
       );
     }

@@ -286,7 +286,7 @@ test("After a broken answer Kit names the product and what to do next", async (t
   assert.doesNotMatch(read, /change ID/);
   const edit = await said("tables_edit_base");
   assert.match(edit, /^Tables did not confirm/);
-  assert.match(edit, /same change ID/);
+  assert.match(edit, /very same call/);
 });
 
 test("A panel keeps what it shows when Kit restarts while the product is down", async (t) => {
