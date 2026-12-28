@@ -411,6 +411,31 @@ test("Operators see failures without anything that people wrote", async (t) => {
   assert.doesNotMatch(JSON.stringify(logs), /Secret|private-token|kit_pass/);
 });
 
+test("Operators see the code of a refusal, and not its words", async (t) => {
+  const refusals = [
+    "changed_since: Secret plan was changed",
+    "Refused (invalid): Secret plan is not a number",
+    "Error (not_found): Secret plan",
+    "Secret plan: no",
+  ];
+  const { call, logs } = await kit(t, {
+    office: product([tool("edit")], () =>
+      reply({ ...text(refusals.shift()!), isError: true }),
+    ),
+  });
+  while (refusals.length) await call("office_edit");
+  assert.deepEqual(
+    logs.map(({ outcome, reason }) => [outcome, reason]),
+    [
+      ["refused", "changed_since"],
+      ["refused", "invalid"],
+      ["refused", "not_found"],
+      ["refused", undefined],
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(logs), /Secret/);
+});
+
 test("A stopping server finishes the edit it has started", async (t) => {
   let arrived = () => {};
   const started = new Promise<void>((done) => (arrived = done));
