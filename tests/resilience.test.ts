@@ -134,6 +134,36 @@ test("An unclear outcome is marked, and lost access is not mistaken for one", as
   assert.match(denied.error!.message, /not shared/);
 });
 
+test("The home view lists a file once, however many places in it match", async (t) => {
+  const hit = (id: string, place?: string) => ({
+    ...{ id, title: id, type: "spreadsheet", at: "2026-12-28T08:00:00Z" },
+    ...(place && { place }),
+  });
+  const { call } = await kit(t, {
+    office: () =>
+      reply({
+        ...text(""),
+        structuredContent: {
+          results: [
+            ...Array.from({ length: 40 }, (_, i) => hit("a_1", "Sheet1!A" + i)),
+            hit("a_1"),
+            hit("a_2"),
+          ],
+        },
+      }),
+  });
+  const { result } = await call("kit_home", { query: "revenue" });
+  assert.deepEqual(
+    result.structuredContent.items.map(
+      (item: { id: string; place?: string }) => [item.id, item.place],
+    ),
+    [
+      ["a_1", "Sheet1!A0"],
+      ["a_2", undefined],
+    ],
+  );
+});
+
 test("An edit that never left Kit is not reported as unclear", async (t) => {
   let asked = 0;
   const { call, logs } = await kit(
