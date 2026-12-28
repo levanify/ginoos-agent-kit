@@ -164,6 +164,47 @@ test("The home view lists a file once, however many places in it match", async (
   );
 });
 
+test("The home view puts what was changed last on top, from any product", async (t) => {
+  const { call } = await kit(t, {
+    // As Agent Tables answers: `updated` is in the list, and there is no `changed`.
+    tables: () =>
+      reply(
+        text(
+          JSON.stringify({
+            bases: [
+              { id: "b_1", title: "New", updated: "2026-12-28T09:00:00Z" },
+            ],
+          }),
+        ),
+      ),
+    office: () =>
+      reply({
+        ...text(""),
+        structuredContent: {
+          results: [
+            {
+              id: "a_1",
+              title: "Old",
+              type: "deck",
+              at: "2026-12-01T09:00:00Z",
+            },
+          ],
+        },
+      }),
+  });
+  const { result } = await call("kit_home");
+  assert.deepEqual(
+    result.structuredContent.items.map((item: { id: string; at?: string }) => [
+      item.id,
+      item.at,
+    ]),
+    [
+      ["b_1", "2026-12-28T09:00:00Z"],
+      ["a_1", "2026-12-01T09:00:00Z"],
+    ],
+  );
+});
+
 test("An edit that never left Kit is not reported as unclear", async (t) => {
   let asked = 0;
   const { call, logs } = await kit(
