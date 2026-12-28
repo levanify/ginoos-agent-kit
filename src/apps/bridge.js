@@ -18,6 +18,25 @@ const button = (text, click, klass) => {
   b.onclick = () => run(click);
   return b;
 };
+/** An answer written for the agent: without what only the agent needs, and with `act(id)` in place of each id. */
+function answer(content, ids, act) {
+  const text = content
+    .replace(/^<agent-\w+>\n.*\n/, "")
+    .replace(/\n?<\/agent-\w+>\s*$/, "");
+  const shown = node("pre");
+  let from = 0;
+  for (const found of text.matchAll(ids)) {
+    shown.append(text.slice(from, found.index), ...act(found[0]));
+    from = found.index + found[0].length;
+  }
+  shown.append(text.slice(from));
+  return shown;
+}
+const link = (text, id, click) => {
+  const b = button(text, click, "link");
+  b.setAttribute("aria-label", text + " " + id);
+  return b;
+};
 function input(label, value = "") {
   const i = node("input");
   i.value = value;

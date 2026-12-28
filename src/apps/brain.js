@@ -15,23 +15,18 @@ function show(content) {
   q.onkeydown = (e) => {
     if (e.key === "Enter" && !e.isComposing) run(search);
   };
-  const refs = node("div", null, "links");
-  const ids = new Set(content.match(/\b[scek]_[a-f0-9]{16}(?:#\d+)?\b/g) ?? []);
-  for (const id of Array.from(ids).slice(0, 50)) {
-    refs.append(button("Open " + id, () => open("open", { id })));
-    if (id.startsWith("e_"))
-      refs.append(
-        button("Related to " + id, () => open("related", { from: id })),
-      );
-  }
   draw(
     row(
       q,
       button("Search", search, "main"),
       button("Related", () => open("related", { from: q.value })),
     ),
-    refs,
-    node("pre", content),
+    answer(content, /\b[scek]_[a-f0-9]{16}(?:#\d+)?\b/g, (id) => [
+      link("Open", id, () => open("open", { id })),
+      ...(id.startsWith("e_")
+        ? [link("Related", id, () => open("related", { from: id }))]
+        : []),
+    ]),
   );
   say("Shared evidence · Verify the source before relying on it.");
   if (current?.action === "open")
