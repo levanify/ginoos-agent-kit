@@ -42,7 +42,7 @@ export const catalog: Record<Product, Known> = {
   office: {
     views: "ui://office/",
     guide:
-      "Use office_fetch with what history for context. Show results with office_open.",
+      "In Office, send the request and the latest seen from its replies with every further call, also when you only read. Use office_fetch with what history for context. Show results with office_open.",
   },
   sites: {
     views: "ui://agent-sites/",
