@@ -455,7 +455,7 @@ export async function recent(session: Session, query: string) {
             z.object({
               id: z.string(),
               title: z.string(),
-              changed: z.string().optional(),
+              updated: z.string().optional(),
             }),
           )
           .parse(JSON.parse(text)[key]);
@@ -468,7 +468,7 @@ export async function recent(session: Session, query: string) {
             id: row.id,
             title: row.title,
             type: table ? "base" : "board",
-            at: row.changed,
+            at: row.updated,
             open: table ? "tables_read_base" : "whiteboard_read_board",
           }));
       }
