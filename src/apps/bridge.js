@@ -184,14 +184,9 @@ async function change(name, params, check) {
 async function edit(name, params, check) {
   const key = JSON.stringify([name, params]);
   if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() };
-  try {
-    const text = await change(name, { ...params, changeId: attempt.id }, check);
-    attempt = undefined;
-    return JSON.parse(text);
-  } catch (e) {
-    if (e.kind === "refused") attempt = undefined;
-    throw e;
-  }
+  const text = await change(name, { ...params, changeId: attempt.id }, check);
+  attempt = undefined;
+  return JSON.parse(text);
 }
 function context(selection) {
   if (host.updateModelContext)

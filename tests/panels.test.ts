@@ -295,7 +295,8 @@ describe("Panels", { concurrency: 5 }, () => {
         await tab.evaluate(() => {
           document.querySelector("iframe")!.style.marginTop = "5000px";
         });
-        await tab.clock.runFor(1_000);
+        // The browser itself tells the panel, in real time.
+        await tab.waitForTimeout(300);
         assert.equal(await minute(tab), 0);
         const before = reads;
         await tab.evaluate(() => {
