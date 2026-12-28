@@ -31,7 +31,7 @@ The demo and pilot expect these sibling checkouts with dependencies installed.
 | --- | --- |
 | agent-access-sdk | Use v0.2.2. Run `pnpm install --frozen-lockfile`. |
 | agent-office-sdk | Use Bun 1.5 with the built chat editor. Set `BUN_BIN` to the absolute path of Bun if the repository's local runtime is absent. Build from this checkout with `"$BUN_BIN" --bun run --filter @office/app build`. |
-| agent-sites-sdk | Only the full pilot needs this. Use v0.3.0. Install its workspace dependencies with pnpm. |
+| agent-sites-sdk | Only the full pilot needs this. Use v0.3.1. Install its workspace dependencies with pnpm. |
 
 The gateway uses Node 22.19 or newer and pnpm 10. The packed Access client in `vendor/` comes from Access v0.2.0. To refresh it, pack `@agent-access/client` in the Access workspace, replace the archive under the same name and refresh the lockfile.
 

@@ -80,7 +80,7 @@ function createServer(
   connection: string,
 ) {
   const server = new Server(
-    { name: "agent-kit", version: "0.1.0-beta.3" },
+    { name: "agent-kit", version: "0.1.0-beta.4" },
     {
       capabilities: { tools: {}, resources: {} },
       instructions: instructions(names),
