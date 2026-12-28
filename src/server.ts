@@ -7,6 +7,7 @@ import {
   ReadResourceRequestSchema,
   McpError,
   ErrorCode,
+  type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
   connectAccess,
@@ -176,7 +177,8 @@ function createServer(
       }
       sent = found;
       const result = await service.call(target.tool, args);
-      note(result.isError ? "refused" : "ok");
+      if (result.isError) note("refused", codeOf(result));
+      else note("ok");
       return result;
     } catch (error) {
       const { outcome, reason } = explain(error);
@@ -198,6 +200,15 @@ function createServer(
     }
   });
   return server;
+}
+/** The code at the front of a refusal, as products write it: "invalid: …" or "Refused (invalid): …". Never its words. */
+function codeOf({ content }: CallToolResult) {
+  const [first] = content;
+  if (first?.type !== "text") return;
+  const found = /^(?:[A-Z][a-z]+ \(([a-z_]{1,40})\)|([a-z_]{1,40})): /.exec(
+    first.text,
+  );
+  return found?.[1] ?? found?.[2];
 }
 export function gateway(
   env: NodeJS.ProcessEnv,
