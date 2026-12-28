@@ -277,12 +277,12 @@ describe("Panels", { concurrency: 5 }, () => {
         });
         await tab.clock.runFor(1_000);
         assert.equal(await minute(tab), 0);
+        const before = reads;
         await tab.evaluate(() => {
           document.querySelector("iframe")!.style.marginTop = "0";
         });
-        const before = reads;
-        for (let i = 0; i < 20 && reads === before; i++)
-          await tab.clock.runFor(100);
+        for (let i = 0; i < 40 && reads === before; i++)
+          await tab.waitForTimeout(50);
         assert.equal(reads, before + 1);
       },
       false,

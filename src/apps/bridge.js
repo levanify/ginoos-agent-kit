@@ -73,7 +73,7 @@ let writable = false,
   receive,
   emptied,
   attempt,
-  interval;
+  timer;
 const pending = new Map();
 /**
  * What went wrong with a request:
@@ -212,22 +212,64 @@ async function run(fn) {
     work.inert = false;
   }
 }
-/** `read` runs also while somebody types, because access can end then. `show` waits until they are done. */
+const soon = 5500,
+  seldom = 30000;
+/**
+ * `read` runs also while somebody types, because access can end then. `show` waits until they are done.
+ * A chat keeps many panels, and some apps take their calls one at a time. So one that nobody uses
+ * and where nothing changes asks less and less, and one that is out of sight does not ask.
+ */
 function watch(read, show) {
-  clearInterval(interval);
-  interval = setInterval(async () => {
-    if (document.hidden || busy || checking) return;
-    if (!dirty && !work.contains(document.activeElement))
-      return run(async () => show(await read()));
-    checking = true;
-    try {
-      await read();
-    } catch (e) {
-      if (active) say(e.message, true);
-    } finally {
-      checking = false;
+  let last,
+    pause = soon,
+    seen = true;
+  const next = (time) => {
+    pause = time;
+    clearTimeout(timer);
+    if (active) timer = setTimeout(check, time);
+  };
+  async function check() {
+    if (document.hidden || !seen) return;
+    let same = false;
+    const again = async () => {
+      const now = await read(),
+        text = JSON.stringify(now);
+      same = text === last;
+      last = text;
+      return now;
+    };
+    if (!busy && !checking) {
+      if (!dirty && !work.contains(document.activeElement))
+        await run(async () => show(await again()));
+      else {
+        checking = true;
+        try {
+          await again();
+        } catch (e) {
+          if (active) say(e.message, true);
+        } finally {
+          checking = false;
+        }
+      }
     }
-  }, 5500);
+    next(same ? Math.min(pause * 2, seldom) : soon);
+  }
+  const wake = () => {
+    pause = soon;
+    clearTimeout(timer);
+    if (active) check();
+  };
+  new IntersectionObserver((entries) => {
+    const was = seen;
+    seen = entries.at(-1).isIntersecting;
+    if (seen && !was) wake();
+  }).observe(document.documentElement);
+  document.addEventListener("visibilitychange", wake);
+  for (const use of ["pointerdown", "keydown"])
+    document.addEventListener(use, () => {
+      if (pause > soon) next(soon);
+    });
+  next(soon);
 }
 /** `onEmpty` puts back what holds nothing of the product, such as a search field. */
 function boot(onOpen, onReload, onEmpty) {
@@ -256,7 +298,7 @@ function boot(onOpen, onReload, onEmpty) {
       applyTheme(m.params);
     else if (m.method === "ui/resource-teardown") {
       active = false;
-      clearInterval(interval);
+      clearTimeout(timer);
       work.replaceChildren();
       heading.textContent = "";
       say("");
