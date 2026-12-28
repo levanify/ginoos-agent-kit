@@ -5,13 +5,8 @@ let base,
   search = "",
   lastChange,
   revision;
-/** Worked out by Tables, or more than one line of text can say. */
-const fixed = new Set(
-  (
-    "rollup lookup match formula button counter madeAt madeBy changedAt changedBy " +
-    "link choices files person"
-  ).split(" "),
-);
+/** More than one line of text can say. */
+const rich = new Set(["link", "choices", "files", "person"]);
 const ref = () => ({ base: args.base });
 const read = () => data("tables_read_base", ref());
 async function update(change, says) {
@@ -120,7 +115,8 @@ async function display(snapshot) {
         if (
           !base.mayEdit ||
           typeof value === "object" ||
-          fixed.has(field.kind) ||
+          field.workedOut ||
+          rich.has(field.kind) ||
           field.synced
         ) {
           editor.replaceChildren(node("p", label));

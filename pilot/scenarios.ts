@@ -27,6 +27,17 @@ const workbook = z.object({
 const value = (file: unknown, row: number, col: number) =>
   workbook.parse(file).cells[row - 1][col - 1]?.value;
 const items = z.object({ items: z.array(receipt) });
+const openable = z.object({
+  items: z.array(
+    z.object({
+      title: z.string(),
+      open: z.object({
+        tool: z.string(),
+        arguments: z.record(z.string(), z.unknown()),
+      }),
+    }),
+  ),
+});
 export async function exercise({
   a,
   b,
@@ -313,6 +324,11 @@ export async function exercise({
         .parse(await second.call("kit_home"))
         .items.some((item) => item.id === site.id),
     );
+    // What a product says about opening its work has to be true.
+    const { items: work } = openable.parse(await second.call("kit_home"));
+    assert.ok(work.some(({ open }) => open.tool === "office_open"));
+    for (const { title, open } of work)
+      assert.ok(!(await second.raw(open.tool, open.arguments)).isError, title);
     setSites("disabled");
     assert.ok(
       !(await first.client.listTools()).tools.some((t) =>

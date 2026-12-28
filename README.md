@@ -29,13 +29,14 @@ Claude, Codex ──► Kit ──► Office, Sites, Tables, Whiteboard, Brain, 
 For each call Kit asks Agent Access for a pass that is good for one product and one minute. The product checks
 that pass with Agent Access itself, and then its own permissions. So removing a connection works at once.
 
-|                      |                                                                                   |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `src/server.ts`      | The MCP endpoint                                                                  |
-| `src/products.ts`    | Which tools each product offers through Kit, passes and requests                  |
-| `src/apps/`          | Panels for Tables, Whiteboard, Brain and Memory. Office and Sites bring their own |
-| `scripts/plugins.ts` | Makes the plugins for Claude and Codex                                            |
-| `pilot/`             | Tests with the real products                                                      |
+|                      |                                                                                     |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `src/server.ts`      | The MCP endpoint                                                                    |
+| `src/products.ts`    | The six products, passes and requests                                               |
+| `src/contract.ts`    | What [products say about themselves](docs/product-contract.md), and the last answer |
+| `src/apps/`          | Panels for Tables, Whiteboard, Brain and Memory. Office and Sites bring their own   |
+| `scripts/plugins.ts` | Makes the plugins for Claude and Codex                                              |
+| `pilot/`             | Tests with the real products                                                        |
 
 ## Work on it
 

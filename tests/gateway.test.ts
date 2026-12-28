@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gateway } from "../src/server.ts";
 import {
-  catalog,
-  productNames,
   endpoint,
   products,
   publicTools,
-  route,
   productSession,
 } from "../src/products.ts";
+import { contractOf, createMemory } from "../src/contract.ts";
 import { panel } from "../src/views.ts";
 import { connectAccess } from "@agent-access/client";
 import { serve } from "@hono/node-server";
@@ -67,46 +65,55 @@ test("Clients discover one OAuth audience with read and write scopes", async () 
     403,
   );
 });
-test("Callbacks stay app-only and every advertised name maps to just one product", () => {
-  const seen = new Set<string>();
-  for (const name of productNames) {
-    const product = catalog[name];
-    for (const tool of publicTools(
-      name,
-      product.operations.map((name) => ({
-        name,
-        inputSchema: { type: "object" },
-      })),
-    )) {
-      assert.ok(!seen.has(tool.name));
-      seen.add(tool.name);
-      const target = route(tool.name);
-      assert.equal(target?.name, name);
-      if (tool.name === target?.tool)
-        assert.deepEqual(tool._meta?.ui, { visibility: ["app"] });
-    }
-  }
-  for (const name of [
-    "search",
-    "open",
-    "create_site",
-    "sites_load_preview",
-    "sites_unknown",
-    "office_publish_site",
-    "office_edit_files",
-    "office_unknown",
-    "__proto__",
-  ])
-    assert.equal(route(name), undefined);
+const tool = (name: string, kit: object = {}, more: object = {}) => ({
+  name,
+  inputSchema: { type: "object" as const },
+  _meta: { kit: { v: 1, ...kit }, ...more },
+});
+test("Tools get the name of their product, and its panel keeps the plain names", () => {
+  const names = (tools: ReturnType<typeof publicTools>) =>
+    tools.map(({ name, _meta }) => [name, _meta?.ui]);
+  const app = { visibility: ["app"] };
+  assert.deepEqual(
+    names(
+      publicTools("office", [
+        tool("share"),
+        tool("edit", { panel: true }),
+        tool("load", {}, { ui: app }),
+      ]),
+    ),
+    [
+      ["office_share", undefined],
+      ["office_edit", undefined],
+      ["edit", app],
+      ["load", app],
+    ],
+  );
+  const [shown, other] = publicTools("tables", [
+    tool("read_base"),
+    tool("edit_base"),
+  ]);
+  assert.match(
+    (shown!._meta!.ui as { resourceUri: string }).resourceUri,
+    /^ui:\/\/kit\/tables\//,
+  );
+  assert.deepEqual(other!._meta, {});
+  const [publish] = publicTools("sites", [
+    tool("publish_site", { requires: ["version"] }),
+  ]);
+  assert.deepEqual(publish!.inputSchema.required, ["version"]);
   assert.throws(() =>
     publicTools("office", [
-      {
-        name: "open",
-        inputSchema: { type: "object" },
-        _meta: { ui: { resourceUri: "ui://agent-sites/view" } },
-      },
+      tool("open", {}, { ui: { resourceUri: "ui://agent-sites/view" } }),
     ]),
   );
+});
+test("Only tools whose contract Kit knows are offered", () => {
+  assert.equal(contractOf({ ...tool("a"), _meta: undefined }), undefined);
+  assert.equal(contractOf(tool("a", { v: 2 })), undefined);
+  assert.equal(contractOf(tool("a", { later: "field" }))?.scope, "write");
+  const reads = { ...tool("a"), annotations: { readOnlyHint: true } };
+  assert.equal(contractOf(reads)?.scope, "read");
 });
 test("Panel preferences retain the product's sandbox and private metadata", () => {
   const csp = { connectDomains: [], resourceDomains: [] };
@@ -133,10 +140,10 @@ test("A failed product leaves healthy results usable. Product calls receive only
       const result =
         method === "tools/list"
           ? {
-              tools: ["open", "unregistered"].map((name) => ({
-                name,
-                inputSchema: { type: "object" },
-              })),
+              tools: [
+                tool("open"),
+                { ...tool("unregistered"), _meta: undefined },
+              ],
             }
           : {
               content: [{ type: "text", text: "Edited" }],
@@ -181,13 +188,14 @@ test("A failed product leaves healthy results usable. Product calls receive only
   );
   const session = productSession(
     access,
-    "original",
+    { token: "original", connection: "con_1" },
     configured,
     new AbortController().signal,
+    createMemory(),
   );
   const list = () =>
     session.collect(async (_, p) => (await p.tools()).map((t) => t.name));
-  assert.deepEqual(await list(), { partial: true, items: ["open"] });
+  assert.deepEqual(await list(), { absent: ["sites"], items: ["open"] });
   const office = await session.connect("office");
   const result = await office!.call("edit", {});
   assert.deepEqual(result._meta, { private: "panel only" });
@@ -197,7 +205,7 @@ test("A failed product leaves healthy results usable. Product calls receive only
     "Bearer pass-sites",
   ]);
   denied = true;
-  assert.deepEqual(await list(), { partial: false, items: [] });
+  assert.deepEqual(await list(), { absent: [], items: [] });
   assert.equal(await session.connect("office"), undefined);
   assert.equal(received.length, 3);
 });
@@ -212,8 +220,7 @@ test("Streamed product replies can be split across chunks and include progress",
         rpc.method === "tools/list"
           ? {
               tools: ["search", "feed"].map((name) => ({
-                name,
-                inputSchema: { type: "object" },
+                ...tool(name),
                 annotations: { readOnlyHint: name === "search" },
               })),
             }
@@ -256,9 +263,10 @@ test("Streamed product replies can be split across chunks and include progress",
   });
   const session = productSession(
     access,
-    "token",
+    { token: "token", connection: "con_1" },
     configured,
     new AbortController().signal,
+    createMemory(),
   );
   const brain = await session.connect("brain");
   assert.ok(brain);
@@ -271,7 +279,7 @@ test("Streamed product replies can be split across chunks and include progress",
   assert.deepEqual(answer._meta, { kit: { writable: false } });
 });
 
-test("A work grant cannot open Memory. A draft-only installation refuses publication", async () => {
+test("A work grant cannot open Memory", async () => {
   const access = connectAccess(
     {
       url: env.AGENT_ACCESS_URL,
@@ -280,35 +288,15 @@ test("A work grant cannot open Memory. A draft-only installation refuses publica
     },
     {
       fetch: async () =>
-        Response.json({
-          token: "pass",
-          scopes: ["read", "write", "publish"],
-          personal: false,
-        }),
+        Response.json({ token: "pass", scopes: ["read"], personal: false }),
     },
   );
-  const configured = products({
-    MEMORY_MCP: "https://memory.example.com/mcp",
-    SITES_MCP: "https://sites.example.com/mcp",
-  });
   const session = productSession(
     access,
-    "token",
-    configured,
+    { token: "token", connection: "con_1" },
+    products({ MEMORY_MCP: "https://memory.example.com/mcp" }),
     new AbortController().signal,
+    createMemory(),
   );
   assert.equal(await session.connect("memory"), undefined);
-  const sites = await session.connect("sites");
-  assert.ok(sites);
-  assert.equal(
-    (
-      await sites.call("publish_site", {
-        site: "reviewed",
-        version: 1,
-        expected_draft: 1,
-        expected_live: null,
-      })
-    ).isError,
-    true,
-  );
 });
