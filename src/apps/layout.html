@@ -87,7 +87,8 @@
     }
     .scroll {
       overflow: auto;
-      max-height: 62vh;
+      /* A chat that fits the panel to its content gives it almost no height at first. */
+      max-height: max(62vh, 320px);
     }
     table {
       border-collapse: collapse;
@@ -117,7 +118,7 @@
     }
     #canvas {
       position: relative;
-      height: 52vh;
+      height: max(52vh, 320px);
       touch-action: none;
       overflow: hidden;
       border: 1px solid var(--edge);

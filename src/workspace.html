@@ -42,6 +42,11 @@
     input:focus {
       outline: 2px solid #159788;
     }
+    #actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
     #list button {
       text-align: left;
       display: block;
@@ -129,9 +134,11 @@
         button.append(info);
         button.onclick = async () => {
           const prompt =
-            "Open using " +
+            "Open “" +
+            item.title +
+            "” with " +
             item.open.tool +
-            " with " +
+            " " +
             JSON.stringify(item.open.arguments);
           statusLine.textContent = prompt;
           if (canMessage)
@@ -196,6 +203,12 @@
       .then((host) => {
         canMessage = !!host.hostCapabilities?.message;
         send({ method: "ui/notifications/initialized" });
+        new ResizeObserver(() =>
+          send({
+            method: "ui/notifications/size-changed",
+            params: { height: document.documentElement.offsetHeight },
+          }),
+        ).observe(document.documentElement);
         setTimeout(() => {
           if (!loaded) search();
         }, 1000);

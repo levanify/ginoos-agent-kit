@@ -402,6 +402,7 @@ describe("Panels", { concurrency: 5 }, () => {
       async (frame) => {
         // A board without its picture still shows its frames.
         await frame.getByRole("button", { name: "Frame Start" }).click();
+        assert.equal(await frame.getByText(/too_large/).count(), 0);
         await frame.getByLabel("Frame text").fill("Kick-off");
         await frame.getByRole("button", { name: "Save text" }).click();
         await frame.getByText(/did not confirm/).waitFor();

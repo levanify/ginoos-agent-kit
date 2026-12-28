@@ -45,6 +45,8 @@ let writable = false,
   dirty = false,
   loaded = false,
   blank = true,
+  /** The last answer failed, so the next good one is drawn even if nothing changed: the warning has to go. */
+  stale = false,
   checking = false,
   args = {},
   host = {},
@@ -80,6 +82,7 @@ function unsaved() {
 /** Shows the panel anew. */
 function draw(...parts) {
   blank = false;
+  stale = false;
   work.replaceChildren(...parts);
 }
 /** A field whose text would be missed. */
@@ -138,7 +141,14 @@ async function look(name, params) {
     throw e;
   }
 }
-const tool = async (name, params) => (await look(name, params)).text;
+async function tool(name, params) {
+  try {
+    return (await look(name, params)).text;
+  } catch (e) {
+    stale = true;
+    throw e;
+  }
+}
 const data = async (name, params) => JSON.parse(await tool(name, params));
 /**
  * Writes. What people typed stays, and `check` reads again to find out whether they may still see the rest.
@@ -247,6 +257,12 @@ function boot(onOpen, onReload, onEmpty) {
       host = info.hostCapabilities || {};
       applyTheme(info.hostContext);
       post({ method: "ui/notifications/initialized" });
+      new ResizeObserver(() =>
+        post({
+          method: "ui/notifications/size-changed",
+          params: { height: document.documentElement.offsetHeight },
+        }),
+      ).observe(document.documentElement);
     })
     .catch(() => say("Open in a compatible chat.", true));
 }
