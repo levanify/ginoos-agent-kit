@@ -272,13 +272,30 @@ test("A product without the contract is left out, and the operator reads why", a
   assert.equal(logs[0]?.reason, "no contract");
 });
 
+test("After a broken answer Kit names the product and what to do next", async (t) => {
+  const { call } = await kit(t, {
+    tables: product(
+      [tool("read_base", {}, true), editBase],
+      () => new Response("{", { status: 502 }),
+    ),
+  });
+  const said = async (name: string) =>
+    (await call(name)).result.content[0].text;
+  const read = await said("tables_read_base");
+  assert.match(read, /^Tables did not answer/);
+  assert.doesNotMatch(read, /change ID/);
+  const edit = await said("tables_edit_base");
+  assert.match(edit, /^Tables did not confirm/);
+  assert.match(edit, /same change ID/);
+});
+
 test("A panel keeps what it shows when Kit restarts while the product is down", async (t) => {
   const { call } = await kit(t, {
     office: () => new Response(null, { status: 502 }),
   });
   const { result } = await call("edit", { says: "typed" });
   assert.equal(result._meta.kit.unconfirmed, true);
-  assert.match(result.content[0].text, /Nothing was changed/);
+  assert.match(result.content[0].text, /did nothing/);
 });
 
 test("Kit asks for the permission and the arguments that a product names", async (t) => {
@@ -338,7 +355,7 @@ test("An edit that never left Kit is not reported as unclear", async (t) => {
   const { result } = await call("tables_edit_base");
   assert.equal(asked, 0);
   assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /Nothing was changed/);
+  assert.match(result.content[0].text, /did nothing/);
   // A panel keeps what it shows, because this says nothing about access.
   assert.equal(result._meta.kit.unconfirmed, true);
   assert.equal(logs[0]?.outcome, "unconfirmed");

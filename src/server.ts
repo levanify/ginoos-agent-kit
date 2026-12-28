@@ -148,7 +148,7 @@ function createServer(
         ...(reason && { reason }),
         ms: Date.now() - started,
       });
-    let sent = false;
+    let sent: { reads: boolean } | undefined;
     try {
       const target = await session.route(params.name);
       if (!target) throw new ProductError("denied", "no such tool");
@@ -174,7 +174,7 @@ function createServer(
           false,
         );
       }
-      sent = true;
+      sent = found;
       const result = await service.call(target.tool, args);
       note(result.isError ? "refused" : "ok");
       return result;
@@ -184,10 +184,15 @@ function createServer(
       if (outcome === "denied") return missing();
       if (outcome === "refused")
         return failure((error as ProductError).message, false);
+      const its = product
+        ? product[0]!.toUpperCase() + product.slice(1)
+        : "a product";
       return failure(
-        sent
-          ? "Product did not confirm the result. Check current history before retrying. Reuse the original change ID."
-          : "Kit could not reach this product just now. Nothing was changed. Try again in a moment.",
+        !sent
+          ? `Kit could not reach ${its} just now, so this call did nothing. Try it again in a moment. The other products are not affected.`
+          : sent.reads
+            ? `${its} did not answer. This call only reads, so it is safe to try it again in a moment. The other products are not affected.`
+            : `${its} did not confirm this, so nobody knows yet whether it was done. If you gave a change ID, send the same call again with the same change ID: it happens only once. If not, look at the current state before you try again.`,
         true,
       );
     }

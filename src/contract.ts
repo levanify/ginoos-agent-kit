@@ -16,6 +16,8 @@ const ui = z.object({
 });
 export type Contract = {
   scope: "read" | "write" | "publish";
+  /** Changes nothing, so it can always be sent again. */
+  reads: boolean;
   /** Offered by its plain name, to panels only. */
   panel: boolean;
   /** Offered to models, under the name of its product. */
@@ -33,6 +35,7 @@ export function contractOf(tool: Tool): Contract | undefined {
     ui.safeParse(tool._meta?.ui).data?.visibility?.includes("model") ?? true;
   return {
     scope: scope ?? (tool.annotations?.readOnlyHint ? "read" : "write"),
+    reads: tool.annotations?.readOnlyHint === true,
     panel: panel === true || !model,
     model,
     requires,
