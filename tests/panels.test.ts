@@ -196,6 +196,26 @@ describe("Panels", { concurrency: 5 }, () => {
     });
   });
 
+  test("Saving again changes nothing twice in a chat that hands over only the text of an answer", async () => {
+    const { state, tools } = base();
+    state.loseReply = true;
+    const edit = tools.tables_edit_base!;
+    tools.tables_edit_base = (given) => {
+      const answer = edit(given);
+      return answer === "lost"
+        ? { isError: true, content: unconfirmed.content }
+        : { isError: answer.isError === true, content: answer.content };
+    };
+    await orders(tools, async (frame) => {
+      await type(frame, "Mine");
+      await save(frame);
+      await frame.getByText(/did not confirm/).waitFor();
+      await save(frame);
+      await cell(frame, "Name Mine").waitFor();
+      assert.equal(new Set(state.changeIds).size, 1);
+    });
+  });
+
   test("A refused value can be corrected, and then counts as another change", async () => {
     const { state, tools } = base();
     state.instead.edit = () =>
