@@ -44,9 +44,11 @@ function show(content) {
     row(q, button("Recall", search)),
     ...(writable ? [row(fact, save)] : []),
     actions,
-    answer(content, /\bf_[a-z0-9]+\b/g, (id) => [
-      link("Review", id, () => recall({ id })),
-    ]),
+    answer(
+      content.replace(/\[(f_[a-z0-9]+)\]/g, "$1"),
+      /\bf_[a-z0-9]+\b/g,
+      (id) => [link("Review", id, () => recall({ id }))],
+    ),
     node(
       "small",
       "Only save a fact you want to share with your own authorized connections. Manage confirmations and erasure in your Memory dashboard.",
