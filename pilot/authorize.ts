@@ -79,6 +79,7 @@ export async function authorize(resource: string, ownerKey: string) {
     const future = tab.locator("[name=allProducts]");
     assert.equal(await future.isChecked(), false);
     await future.check();
+    await tab.locator("[name=scope][value=publish]").check();
     await tab.getByRole("button", { name: "Allow", exact: true }).click();
     await tab.waitForURL(callback + "**");
     const params = new URL(tab.url()).searchParams;

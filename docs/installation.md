@@ -4,7 +4,7 @@ One Kit URL connects a chat client to the products a person may use. Connect eac
 
 ## Start with one product
 
-1. Start [Agent Access v0.2.0](https://github.com/levanify/agent-access-sdk/releases/tag/v0.2.0) and the product you want. Keep each product's storage and backups. Use the same Access server for all of them.
+1. Start [Agent Access v0.2.1](https://github.com/levanify/agent-access-sdk/releases/tag/v0.2.1) and the product you want. Keep each product's storage and backups. Use the same Access server for all of them.
 2. Register Kit and each product separately in Access. Give each service its own project ID and secret. The [Office setup](office-pilot.md#connect-a-private-deployment) shows the commands. For another product, change the name, URL and project ID.
 3. Set `KIT_POLICY` on **Access** with your actual IDs. The following allows one organization to work in Office. Restart Access after changing the policy.
 
@@ -24,6 +24,17 @@ One Kit URL connects a chat client to the products a person may use. Connect eac
 4. Copy `.env.example` to a private `kit.env` and set Kit's Access credentials, public HTTPS origin and the exact registered MCP URL for each enabled service. Omit every other product. One Office URL covers spreadsheets, documents and decks.
 5. Run `docker compose up -d --build` for the gateway. The other services run separately. Alternatively, use Node 22.19 or newer and pnpm 10 with `pnpm install --frozen-lockfile` and `node --env-file=kit.env src/main.ts`. Kit listens on loopback port 4600. Proxy HTTPS to that port, preserving the Authorization and WWW-Authenticate headers. Keep downstream MCP endpoints private if Access through Kit should be the only route.
 6. Check `/healthz` and `/.well-known/oauth-protected-resource/mcp`. A request without a token to `/mcp` should receive HTTP 401. Health checks only confirm the gateway is running.
+
+## Run it
+
+Kit writes one line of JSON for each tool call, with the product, the tool, how long it took and the outcome:
+`ok`, `refused` by the product, `denied`, or `unconfirmed` when no clear answer came. A line with `look` names a
+product that was left out of a list because it failed or took more than five seconds. The lines hold no tokens
+and nothing that people wrote.
+
+When it is told to stop, Kit finishes the calls under way, for up to 55 seconds. Give it that long before you
+kill it. It keeps no data, so you can run several behind one address. It does not limit how much one person
+asks for: do that in the proxy.
 
 ## Connect the chat apps
 
@@ -48,7 +59,7 @@ Add a grant for its Access project and its URL in Kit. Restart both services and
 
 **Memory** requires an ordinary grant and a top-level `"personal": ["project_memory"]` in the same Access policy. Use your actual project ID. Everyone must check it separately. Memory is private to the person in the selected organization. Shared search excludes Memory and Brain content.
 
-**Sites** supports drafts by default. To allow publication, register both Kit and Sites with publish scope, add `publish` to the Sites grant, set `KIT_SITES_PUBLISH=1` on Kit and obtain explicit consent. Supply the approved version together with `expected_draft` and `expected_live` from the reviewed state. Use null for the first live version. Review again on a conflict.
+**Sites** supports drafts by default. To allow publication, register both Kit and Sites with publish scope, add `publish` to the Sites grant and set `KIT_SITES_PUBLISH=1` on Kit. People then tick publishing themselves when they connect. Supply the approved version together with `expected_draft` and `expected_live` from the reviewed state. Use null for the first live version. Review again on a conflict.
 
 **Harness** is optional. In [Harness v0.2.0](https://github.com/levanify/agent-harness-sdk/releases/tag/v0.2.0), configure the same Access server and set `KIT_MCP` to the exact Kit MCP URL. Connect it under Products. This mode keeps other saved connections inactive. Native clients work independently of Harness.
 

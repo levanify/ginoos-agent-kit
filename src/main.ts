@@ -1,8 +1,15 @@
 import { serve } from "@hono/node-server";
 import { gateway } from "./server.ts";
-serve({
+
+const server = serve({
   overrideGlobalObjects: false,
   hostname: process.env.KIT_BIND ?? "127.0.0.1",
   port: Number(process.env.PORT ?? 4600),
   fetch: gateway(process.env),
 });
+// An edit cut off halfway leaves its author unsure whether it was saved.
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.once(signal, () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 55_000).unref();
+  });

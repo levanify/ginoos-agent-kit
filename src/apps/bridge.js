@@ -44,13 +44,51 @@ let writable = false,
   busy = false,
   dirty = false,
   loaded = false,
+  blank = true,
+  checking = false,
   args = {},
   host = {},
   reload,
   receive,
-  interval,
-  timer;
+  emptied,
+  attempt,
+  interval;
 const pending = new Map();
+/**
+ * What went wrong with a request:
+ * `refused`, the product said no and did nothing. `harmless` when that is about the request and not about access.
+ * `unconfirmed`, nobody knows whether it was done.
+ * `denied`, no answer from Kit. Access may be gone, so what is shown has to go too.
+ */
+const problem = (kind, message, harmless = false) =>
+  Object.assign(Error(message), { kind, harmless });
+/** Empties the panel, and hands back text that was not saved: it is the person's own. */
+function clear() {
+  const giveBack = unsaved();
+  blank = true;
+  work.replaceChildren();
+  emptied?.();
+  giveBack();
+}
+function unsaved() {
+  const text = dirty && work.querySelector("[data-draft]")?.value;
+  dirty = false;
+  return () => {
+    if (text) work.append(node("p", "Not saved: " + text));
+  };
+}
+/** Shows the panel anew. */
+function draw(...parts) {
+  blank = false;
+  work.replaceChildren(...parts);
+}
+/** A field whose text would be missed. */
+function draft(label, value) {
+  const i = input(label, value);
+  i.dataset.draft = "";
+  i.addEventListener("input", () => (dirty = true));
+  return i;
+}
 const post = (message) =>
   parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
 function request(method, params) {
@@ -58,36 +96,73 @@ function request(method, params) {
     const id = ++serial;
     const timeout = setTimeout(() => {
       pending.delete(id);
-      reject(Error("No confirmation. Refresh before trying again."));
+      reject(
+        problem("unconfirmed", "No answer yet. Try again to make sure of it."),
+      );
     }, 30000);
     pending.set(id, (message) => {
       clearTimeout(timeout);
-      if (message.error) {
-        work.replaceChildren();
-        reject(Error("Connection unavailable. Check access and reopen."));
-      } else resolve(message.result);
+      if (message.error)
+        reject(
+          problem("denied", "Connection unavailable. Check access and reopen."),
+        );
+      else resolve(message.result);
     });
     post({ id, method, params });
   });
 }
-async function tool(name, params) {
+async function send(name, params) {
   const result = await request("tools/call", { name, arguments: params });
   if (!active) throw Error("Panel closed");
-  return unpack(result);
+  return { result, text: unpack(result) };
 }
 function unpack(result) {
-  writable = result._meta?.kit?.writable === true;
-  if (result._meta?.brain?.id) brainId = result._meta.brain.id;
+  const { kit, brain } = result._meta ?? {};
+  if (kit?.writable !== undefined) writable = kit.writable === true;
+  if (brain?.id) brainId = brain.id;
   const text = result.content?.find((c) => c.type === "text")?.text || "";
-  if (result.isError) {
-    if (!/conflict|stale|changed|revision|clash/i.test(text))
-      work.replaceChildren();
-    throw Error(text || "Unable to open this item.");
-  }
+  if (result.isError)
+    throw problem(
+      kit?.unconfirmed ? "unconfirmed" : "refused",
+      text || "Unable to open this item.",
+      /^Refused \((invalid|too_large|no_change|changed_since)\)/.test(text),
+    );
   return text;
 }
-async function data(name, params) {
-  return JSON.parse(await tool(name, params));
+/** Reads. Whatever was shown goes when access to it may be gone. */
+async function look(name, params) {
+  try {
+    return await send(name, params);
+  } catch (e) {
+    if (e.kind === "denied" || (e.kind === "refused" && !e.harmless)) clear();
+    throw e;
+  }
+}
+const tool = async (name, params) => (await look(name, params)).text;
+const data = async (name, params) => JSON.parse(await tool(name, params));
+/**
+ * Writes. What people typed stays, and `check` reads again to find out whether they may still see the rest.
+ */
+async function change(name, params, check) {
+  try {
+    return (await send(name, params)).text;
+  } catch (e) {
+    if (e.kind !== "unconfirmed") await check();
+    throw e;
+  }
+}
+/** For products that know a change by its ID: the same change sent again keeps it, so it is made once. */
+async function edit(name, params, check) {
+  const key = JSON.stringify([name, params]);
+  if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() };
+  try {
+    const text = await change(name, { ...params, changeId: attempt.id }, check);
+    attempt = undefined;
+    return JSON.parse(text);
+  } catch (e) {
+    if (e.kind === "refused") attempt = undefined;
+    throw e;
+  }
 }
 function context(selection) {
   if (host.updateModelContext)
@@ -108,25 +183,33 @@ async function run(fn) {
     work.inert = false;
   }
 }
-function watch(fn) {
+/** `read` runs also while somebody types, because access can end then. `show` waits until they are done. */
+function watch(read, show) {
   clearInterval(interval);
-  interval = setInterval(() => {
-    if (
-      !document.hidden &&
-      !dirty &&
-      !busy &&
-      !work.contains(document.activeElement)
-    )
-      run(fn);
+  interval = setInterval(async () => {
+    if (document.hidden || busy || checking) return;
+    if (!dirty && !work.contains(document.activeElement))
+      return run(async () => show(await read()));
+    checking = true;
+    try {
+      await read();
+    } catch (e) {
+      if (active) say(e.message, true);
+    } finally {
+      checking = false;
+    }
   }, 5500);
 }
-function boot(onOpen, onReload) {
+/** `onEmpty` puts back what holds nothing of the product, such as a search field. */
+function boot(onOpen, onReload, onEmpty) {
   receive = onOpen;
   reload = onReload;
+  emptied = onEmpty;
   document.querySelector("#refresh").onclick = () =>
     run(async () => {
-      dirty = false;
+      const giveBack = unsaved();
       await reload();
+      giveBack();
     });
   addEventListener("message", (event) => {
     if (event.source !== parent || event.data?.jsonrpc !== "2.0" || !active)
@@ -145,7 +228,6 @@ function boot(onOpen, onReload) {
     else if (m.method === "ui/resource-teardown") {
       active = false;
       clearInterval(interval);
-      clearTimeout(timer);
       work.replaceChildren();
       heading.textContent = "";
       say("");
@@ -157,7 +239,7 @@ function boot(onOpen, onReload) {
       document.documentElement.style.colorScheme = info.theme;
   }
   request("ui/initialize", {
-    appInfo: { name: "Agent Kit", version: "0.1.0-beta.1" },
+    appInfo: { name: "Agent Kit", version: "0.1.0-beta.2" },
     protocolVersion: "2026-01-26",
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   })

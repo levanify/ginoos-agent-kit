@@ -149,7 +149,10 @@ try {
     });
     return { app, stop: () => memory.close() };
   });
-  await listen(19770, gateway(env));
+  await listen(
+    19770,
+    gateway(env, () => {}),
+  );
   async function connect(
     targets,
     scope = ["read", "write"],
@@ -460,7 +463,10 @@ try {
   const clients = await memory.connections.list(userId);
   for (const client of clients)
     await memory.connections.update(userId, client.id, { muted: true });
-  assert.ok((await first.raw("memory_recall", { query: "maple" })).isError);
+  await assert.rejects(
+    first.raw("memory_recall", { query: "maple" }),
+    /not shared/,
+  );
   console.log("Personal memory absent from shared recent work and mute passed");
 } finally {
   for (const stop of close.reverse()) await stop();

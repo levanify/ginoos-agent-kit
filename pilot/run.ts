@@ -24,6 +24,7 @@ import { authorize } from "./authorize.ts";
 import { gateway } from "../src/server.ts";
 import { exercise } from "./scenarios.ts";
 const demo = process.argv.includes("--demo");
+const quiet = (env: NodeJS.ProcessEnv) => gateway(env, () => {});
 const dir = mkdtempSync(join(tmpdir(), "agent-kit-"));
 const secret = randomBytes(24).toString("hex");
 const docker = (args: string[]) =>
@@ -112,7 +113,7 @@ try {
     KIT_SITES_PUBLISH: "1",
     OFFICE_MCP: files.resource,
   };
-  let handle = gateway(settings);
+  let handle = quiet(settings);
   listen(19674, (req) => handle(req));
   const database = docker([
     "run",
@@ -212,7 +213,7 @@ try {
       bobId: await idOf(bob, files),
       org,
       async refresh() {
-        handle = gateway(settings);
+        handle = quiet(settings);
         assert.ok(second.refresh_token);
         const rotated = await agentTokens(world, second.client, {
           grant_type: "refresh_token",
@@ -223,7 +224,7 @@ try {
         return rotated.access_token;
       },
       setSites(state) {
-        handle = gateway(
+        handle = quiet(
           state === "disabled"
             ? settings
             : { ...settings, SITES_MCP: web.resource },
@@ -251,7 +252,7 @@ try {
           principals: ["member:" + org + ":" + (await idOf(alice, files))],
           scopes: extended,
         });
-        handle = gateway({ ...settings, SITES_MCP: web.resource });
+        handle = quiet({ ...settings, SITES_MCP: web.resource });
       },
       async revoke() {
         const who = await world.call(front, "agent", { token: a });

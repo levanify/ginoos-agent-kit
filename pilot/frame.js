@@ -25,9 +25,14 @@ window.attachPanel = ({ html, args, result }) => {
         params: { arguments: args },
       });
       post({ method: "ui/notifications/tool-result", params: result });
-    } else if (method === "tools/call")
-      post({ id, result: await window.runTool(params) });
-    else if (id !== undefined) post({ id, result: {} });
+    } else if (method === "tools/call") {
+      const result = await window.runTool(params);
+      post(
+        result === "lost"
+          ? { id, error: { code: -32000, message: "Not delivered" } }
+          : { id, result },
+      );
+    } else if (id !== undefined) post({ id, result: {} });
   });
   frame.srcdoc = html;
 };

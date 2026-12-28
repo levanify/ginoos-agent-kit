@@ -144,8 +144,33 @@ export function products(env: NodeJS.ProcessEnv) {
 const envelope = z.object({
   jsonrpc: z.literal("2.0"),
   id: z.literal(1),
-  result: z.unknown(),
+  result: z.unknown().optional(),
+  error: z.object({ code: z.number(), message: z.string() }).optional(),
 });
+/**
+ * Why a product did not answer. `refused` and `denied` mean that it did nothing. After `unconfirmed` nobody
+ * knows. `reason` is for the log of the operator, so it never quotes the product.
+ */
+export class ProductError extends Error {
+  readonly outcome: "refused" | "denied" | "unconfirmed";
+  readonly reason: string;
+  constructor(
+    outcome: ProductError["outcome"],
+    reason: string,
+    message = reason,
+  ) {
+    super(message);
+    this.outcome = outcome;
+    this.reason = reason;
+  }
+}
+/** Invalid request, unknown method and invalid parameters: found before anything was done. */
+const REJECTED = [-32600, -32601, -32602];
+/** For looking around, where one slow product must not hold up the others. */
+const LOOK_MS = 5_000;
+const CALL_MS = 50_000;
+/** What Sites takes, the most of all products. The same goes for answers. */
+export const MOST_BYTES = 32 * 1024 * 1024;
 async function rpc<T>(
   url: string,
   token: string,
@@ -157,10 +182,7 @@ async function rpc<T>(
   const res = await fetch(url, {
     method: "POST",
     redirect: "error",
-    signal: AbortSignal.any([
-      signal,
-      AbortSignal.timeout(method === "tools/call" ? 50_000 : 10_000),
-    ]),
+    signal,
     headers: {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
@@ -169,7 +191,11 @@ async function rpc<T>(
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
-  if (!res.ok || !res.body) throw Error("Product unavailable");
+  if (!res.ok || !res.body)
+    throw new ProductError(
+      res.status === 401 || res.status === 403 ? "denied" : "unconfirmed",
+      "status " + res.status,
+    );
   const decoder = new TextDecoder();
   let length = 0,
     body = "";
@@ -187,7 +213,8 @@ async function rpc<T>(
     : undefined;
   for await (const chunk of res.body) {
     length += chunk.byteLength;
-    if (length > 32 * 1024 * 1024) throw Error("Product response too large");
+    if (length > MOST_BYTES)
+      throw new ProductError("unconfirmed", "response too large");
     const text = decoder.decode(chunk, { stream: true });
     if (!parser) body += text;
     else {
@@ -196,8 +223,26 @@ async function rpc<T>(
     }
   }
   if (!parser) reply = envelope.parse(JSON.parse(body + decoder.decode()));
-  if (!reply) throw Error("Incomplete product response");
+  if (!reply) throw new ProductError("unconfirmed", "incomplete response");
+  if (reply.error)
+    throw new ProductError(
+      REJECTED.includes(reply.error.code) ? "refused" : "unconfirmed",
+      "code " + reply.error.code,
+      reply.error.message.slice(0, 1_000),
+    );
   return schema.parse(reply.result);
+}
+
+/** Also counts the time that Access takes, which cannot be cancelled. */
+function within<T>(ms: number, work: Promise<T>) {
+  let timer: NodeJS.Timeout;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new ProductError("unconfirmed", "timeout")),
+      ms,
+    );
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 export function productSession(
@@ -206,8 +251,9 @@ export function productSession(
   configured: Map<Product, string>,
   signal: AbortSignal,
   publishSites = false,
+  failed: (name: Product, error: unknown) => void = () => {},
 ) {
-  async function connect(name: Product) {
+  async function connect(name: Product, ms = CALL_MS) {
     const resource = configured.get(name);
     if (!resource) return;
     const pass = await access
@@ -219,7 +265,14 @@ export function productSession(
       });
     if (!pass || (name === "memory") !== pass.personal) return;
     const request = <T>(method: string, params: object, schema: z.ZodType<T>) =>
-      rpc(resource, pass.token, method, params, schema, signal);
+      rpc(
+        resource,
+        pass.token,
+        method,
+        params,
+        schema,
+        AbortSignal.any([signal, AbortSignal.timeout(ms)]),
+      );
     const publish =
       name === "sites" && publishSites && pass.scopes.includes("publish");
     const app = catalog[name].app;
@@ -294,8 +347,14 @@ export function productSession(
   ) {
     const parts = await Promise.allSettled(
       [...configured.keys()].map(async (name) => {
-        const product = await connect(name);
-        return product ? get(name, product) : [];
+        const look = async () => {
+          const product = await connect(name, LOOK_MS);
+          return product ? get(name, product) : [];
+        };
+        return within(LOOK_MS, look()).catch((error) => {
+          failed(name, error);
+          throw error;
+        });
       }),
     );
     const partial = parts.some((p) => p.status === "rejected");

@@ -1,9 +1,14 @@
 let current;
 async function open(action, query) {
   query = { ...query, brain: brainId || query.brain || args.brain };
+  const content = await tool("brain_" + action, query);
   current = { action, query };
-  show(await tool("brain_" + action, query));
+  show(content);
 }
+const asked = () => ({
+  action: args.id ? "open" : args.from ? "related" : "search",
+  query: args,
+});
 function show(content) {
   const q = input("Search sources", current?.query.query ?? "");
   const search = () => open("search", { query: q.value, history: true });
@@ -19,7 +24,7 @@ function show(content) {
         button("Related to " + id, () => open("related", { from: id })),
       );
   }
-  work.replaceChildren(
+  draw(
     row(
       q,
       button("Search", search, "main"),
@@ -34,11 +39,12 @@ function show(content) {
 }
 boot(
   (content) => {
-    current = {
-      action: args.id ? "open" : args.from ? "related" : "search",
-      query: args,
-    };
+    current = asked();
     show(content);
   },
-  () => open(current.action, current.query),
+  () => {
+    const { action, query } = current ?? asked();
+    return open(action, query);
+  },
+  () => show(""),
 );

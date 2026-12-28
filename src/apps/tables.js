@@ -5,30 +5,34 @@ let base,
   search = "",
   lastChange,
   revision;
+/** Worked out by Tables, or more than one line of text can say. */
+const fixed = new Set(
+  (
+    "rollup lookup match formula button counter madeAt madeBy changedAt changedBy " +
+    "link choices files person"
+  ).split(" "),
+);
 const ref = () => ({ base: args.base });
-async function update(edit, says) {
-  const result = await data("tables_edit_base", {
-    ...ref(),
-    revision,
-    changeId: crypto.randomUUID(),
-    edits: [edit],
-    says,
-  });
+const read = () => data("tables_read_base", ref());
+async function update(change, says) {
+  const result = await edit(
+    "tables_edit_base",
+    { ...ref(), revision, edits: [change], says },
+    read,
+  );
   dirty = false;
   lastChange = result.change;
   await refresh();
 }
 async function refresh() {
-  await display(await data("tables_read_base", ref()));
+  await display(await read());
 }
 async function display(snapshot) {
   base = snapshot;
   heading.textContent = base.title;
   table = base.tables.find((t) => t.id === table?.id) ?? base.tables[0];
   if (!table) {
-    work.replaceChildren(
-      node("p", "No tables yet. Ask the chat to add a table."),
-    );
+    draw(node("p", "No tables yet. Ask the chat to add a table."));
     say("Empty base");
     return;
   }
@@ -42,8 +46,8 @@ async function display(snapshot) {
     search: search || undefined,
   });
   if (base.revision !== page.revision) {
-    work.replaceChildren();
-    throw Error("The table changed during loading. Refresh to review it.");
+    clear();
+    throw Error("The table changed during loading. One moment.");
   }
   revision = page.revision;
   const next = async (fn) => {
@@ -82,11 +86,11 @@ async function display(snapshot) {
   if (base.mayEdit && lastChange)
     controls.append(
       button("Undo", async () => {
-        await data("tables_undo_change", {
-          ...ref(),
-          change: lastChange,
-          changeId: crypto.randomUUID(),
-        });
+        await edit(
+          "tables_undo_change",
+          { ...ref(), change: lastChange },
+          read,
+        );
         lastChange = null;
         await refresh();
       }),
@@ -113,11 +117,16 @@ async function display(snapshot) {
           field: field.id,
           revision,
         });
-        if (!base.mayEdit || typeof value === "object") {
+        if (
+          !base.mayEdit ||
+          typeof value === "object" ||
+          fixed.has(field.kind) ||
+          field.synced
+        ) {
           editor.replaceChildren(node("p", label));
           return;
         }
-        const i = input("New value for " + field.name, label);
+        const i = draft("New value for " + field.name, label);
         const save = async () => {
           const parsed =
             typeof value === "number"
@@ -178,14 +187,14 @@ async function display(snapshot) {
     );
   if (page.next != null)
     pages.append(button("Next", () => next(() => (after = page.next))));
-  work.replaceChildren(controls, editor, scroll, pages);
+  draw(controls, editor, scroll, pages);
   say(page.count + " records · Revision " + revision + " · " + base.yourRole);
 }
 boot(async (text) => {
   await display(JSON.parse(text));
-  watch(async () => {
-    const now = await data("tables_read_base", ref());
+  watch(read, async (now) => {
     if (
+      blank ||
       now.revision !== revision ||
       now.mayEdit !== base.mayEdit ||
       now.yourRole !== base.yourRole ||

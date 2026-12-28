@@ -1,0 +1,385 @@
+/** The panels in a real browser, with a stand-in for the chat app. */
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import {
+  chromium,
+  type Browser,
+  type FrameLocator,
+  type Page,
+} from "playwright";
+import { apps } from "../src/apps/index.ts";
+
+type Result = {
+  isError?: boolean;
+  content: { type: "text"; text: string }[];
+  _meta?: object;
+};
+type Args = Record<string, any>;
+type Tools = Record<string, (args: Args) => Result | "lost">;
+const say = (value: unknown, isError = false): Result => ({
+  isError,
+  content: [
+    {
+      type: "text",
+      text: typeof value === "string" ? value : JSON.stringify(value),
+    },
+  ],
+  _meta: { kit: { writable: true } },
+});
+const unconfirmed: Result = {
+  isError: true,
+  content: [{ type: "text", text: "Product did not confirm the result." }],
+  _meta: { kit: { unconfirmed: true } },
+};
+
+let browser: Browser;
+before(async () => {
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+});
+after(() => browser.close());
+
+/** `tools` answers as Kit does. "lost" is a request that the chat app itself could not deliver. */
+async function open(
+  id: keyof typeof apps,
+  first: string,
+  args: Args,
+  tools: Tools,
+  check: (frame: FrameLocator, tab: Page) => Promise<void>,
+) {
+  const tab = await browser.newPage();
+  try {
+    tab.setDefaultTimeout(9_000);
+    const errors: string[] = [];
+    tab.on("pageerror", (error) => errors.push(error.message));
+    await tab.exposeFunction(
+      "runTool",
+      ({ name, arguments: given }: { name: string; arguments: Args }) => {
+        assert.ok(tools[name], "unexpected call of " + name);
+        return tools[name](given);
+      },
+    );
+    await tab.route("http://localhost/panel", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<iframe sandbox="allow-scripts" style="width:850px;height:680px"></iframe>',
+      }),
+    );
+    await tab.goto("http://localhost/panel");
+    await tab.addScriptTag({ path: "pilot/frame.js" });
+    await tab.evaluate((data) => (window as any).attachPanel(data), {
+      html: apps[id].view.text,
+      args,
+      result: tools[first]!(args),
+    });
+    await check(tab.frameLocator("iframe"), tab);
+    assert.deepEqual(errors, []);
+  } finally {
+    await tab.close();
+  }
+}
+
+/** One base with a text and a formula, kept the way Agent Tables keeps it. */
+function base() {
+  let revision = 1,
+    name = "First";
+  const saved = new Map<string, object>();
+  const state = {
+    changeIds: [] as string[],
+    /** Runs before a tool, and may answer in its place. */
+    instead: {} as Record<string, () => Result | "lost" | undefined>,
+    /** Loses the reply of the next edit, after saving it. */
+    loseReply: false,
+    get name() {
+      return name;
+    },
+    get revision() {
+      return revision;
+    },
+  };
+  const tools: Tools = {
+    tables_read_base: () =>
+      state.instead.read?.() ??
+      say({
+        title: "Orders",
+        yourRole: "editor",
+        mayEdit: true,
+        revision,
+        tables: [
+          {
+            id: "t_1",
+            name: "Orders",
+            fields: [
+              { id: "f_1", name: "Name", kind: "text" },
+              { id: "f_2", name: "Twice", kind: "formula" },
+            ],
+            views: [{ id: "v_1", name: "All", kind: "grid" }],
+          },
+        ],
+      }),
+    tables_read_records: () =>
+      state.instead.records?.() ??
+      say({
+        revision,
+        count: 1,
+        records: [{ id: "r_1", values: { Name: name, Twice: 10 } }],
+      }),
+    tables_edit_base: (args) => {
+      state.changeIds.push(args.changeId);
+      const instead = state.instead.edit?.();
+      if (instead) return instead;
+      const before = saved.get(args.changeId);
+      if (before) return say(before);
+      if (args.revision !== revision)
+        return say(
+          "Refused (changed_since): Somebody changed this in the meantime. Look at it again first",
+          true,
+        );
+      name = args.edits[0].records[0].values.f_1;
+      const done = { revision: ++revision, change: "h_" + revision };
+      saved.set(args.changeId, done);
+      if (!state.loseReply) return say(done);
+      state.loseReply = false;
+      return unconfirmed;
+    },
+  };
+  return { state, tools };
+}
+const orders = (
+  tools: Tools,
+  check: (frame: FrameLocator, tab: Page) => Promise<void>,
+) => open("tables", "tables_read_base", { base: "b_1" }, tools, check);
+const cell = (frame: FrameLocator, name: string) =>
+  frame.getByRole("button", { name });
+async function type(frame: FrameLocator, value: string) {
+  await cell(frame, "Name First").click();
+  await frame.getByLabel("New value for Name").fill(value);
+}
+const save = (frame: FrameLocator) =>
+  frame.getByRole("button", { name: "Save", exact: true }).click();
+
+describe("Panels", { concurrency: 5 }, () => {
+  test("After a lost reply the text is still there, and saving again changes nothing twice", async () => {
+    const { state, tools } = base();
+    state.loseReply = true;
+    await orders(tools, async (frame) => {
+      await type(frame, "Second");
+      await save(frame);
+      await frame.getByText(/did not confirm/).waitFor();
+      assert.equal(
+        await frame.getByLabel("New value for Name").inputValue(),
+        "Second",
+      );
+      await save(frame);
+      await cell(frame, "Name Second").waitFor();
+      assert.equal(state.changeIds.length, 2);
+      assert.equal(state.changeIds[0], state.changeIds[1]);
+      assert.equal(state.revision, 2);
+    });
+  });
+
+  test("A refused value can be corrected, and then counts as another change", async () => {
+    const { state, tools } = base();
+    state.instead.edit = () =>
+      say("Refused (invalid): Name takes 5 letters at most", true);
+    await orders(tools, async (frame) => {
+      await type(frame, "Too long");
+      await save(frame);
+      await frame.getByText(/5 letters at most/).waitFor();
+      delete state.instead.edit;
+      await frame.getByLabel("New value for Name").fill("Short");
+      await save(frame);
+      await cell(frame, "Name Short").waitFor();
+      assert.notEqual(state.changeIds[0], state.changeIds[1]);
+    });
+  });
+
+  test("After a conflict, refreshing shows the newer value next to what was typed", async () => {
+    const { state, tools } = base();
+    await orders(tools, async (frame) => {
+      await type(frame, "Mine");
+      tools.tables_edit_base!({
+        changeId: "other",
+        revision: state.revision,
+        edits: [{ records: [{ values: { f_1: "Theirs" } }] }],
+      });
+      await save(frame);
+      await frame.getByText(/changed this in the meantime/).waitFor();
+      await frame.getByRole("button", { name: "Refresh" }).click();
+      await cell(frame, "Name Theirs").waitFor();
+      await frame.getByText("Not saved: Mine").waitFor();
+      assert.equal(state.name, "Theirs");
+    });
+  });
+
+  test("Losing access clears the table while somebody is typing, and hands back what they typed", async () => {
+    const { state, tools } = base();
+    await orders(tools, async (frame) => {
+      await type(frame, "My own words");
+      state.instead.read = () => "lost";
+      await cell(frame, "Name First").waitFor({ state: "detached" });
+      await frame.getByText("My own words").waitFor();
+    });
+  });
+
+  test("Typing is not interrupted by the regular check", async () => {
+    const { tools } = base();
+    await orders(tools, async (frame, tab) => {
+      await type(frame, "Slowly ");
+      await tab.waitForTimeout(6_500);
+      await tab.keyboard.type("typed");
+      assert.equal(
+        await frame.getByLabel("New value for Name").inputValue(),
+        "Slowly typed",
+      );
+    });
+  });
+
+  test("A table comes back by itself after a short outage", async () => {
+    const { state, tools } = base();
+    await orders(tools, async (frame) => {
+      await cell(frame, "Name First").waitFor();
+      state.instead.read = () => "lost";
+      await cell(frame, "Name First").waitFor({ state: "detached" });
+      delete state.instead.read;
+      await cell(frame, "Name First").waitFor();
+    });
+  });
+
+  test("One slow answer does not clear a table that is open", async () => {
+    const { state, tools } = base();
+    let asked = 0;
+    await orders(tools, async (frame, tab) => {
+      await cell(frame, "Name First").waitFor();
+      state.instead.read = () => (asked++, unconfirmed);
+      while (!asked) await tab.waitForTimeout(100);
+      await tab.waitForTimeout(200);
+      assert.equal(await cell(frame, "Name First").count(), 1);
+    });
+  });
+
+  test("A value that is worked out shows without a way to change it", async () => {
+    const { tools } = base();
+    await orders(tools, async (frame) => {
+      await cell(frame, "Twice 10").click();
+      await frame.locator("#work p", { hasText: "10" }).waitFor();
+      assert.equal(await frame.getByLabel("New value for Twice").count(), 0);
+    });
+  });
+
+  test("A frame's new text survives a lost reply on a board", async () => {
+    const changeIds: string[] = [];
+    let label = "Start",
+      revision = 1;
+    const tools: Tools = {
+      whiteboard_read_board: () =>
+        say({
+          title: "Plan",
+          yourRole: "editor",
+          mayEdit: true,
+          revision,
+          connectors: [],
+          frames: [{ id: "b_1", label, x: 10, y: 10, width: 200, height: 90 }],
+        }),
+      whiteboard_look_at_board: () => say("Refused (too_large): no", true),
+      whiteboard_edit_board: (args) => {
+        changeIds.push(args.changeId);
+        if (changeIds.length === 1) return unconfirmed;
+        label = args.edits[0].label;
+        return say({ revision: ++revision, change: "h_2" });
+      },
+    };
+    await open(
+      "whiteboard",
+      "whiteboard_read_board",
+      { board: "w_1" },
+      tools,
+      async (frame) => {
+        // A board without its picture still shows its frames.
+        await frame.getByRole("button", { name: "Frame Start" }).click();
+        await frame.getByLabel("Frame text").fill("Kick-off");
+        await frame.getByRole("button", { name: "Save text" }).click();
+        await frame.getByText(/did not confirm/).waitFor();
+        assert.equal(
+          await frame.getByLabel("Frame text").inputValue(),
+          "Kick-off",
+        );
+        await frame.getByRole("button", { name: "Save text" }).click();
+        await frame.getByRole("button", { name: "Frame Kick-off" }).waitFor();
+        assert.equal(changeIds[0], changeIds[1]);
+      },
+    );
+  });
+
+  test("A search without a match leaves the Brain panel usable", async () => {
+    const tools: Tools = {
+      brain_search: ({ query }) => say("Found for " + (query ?? "nothing")),
+      brain_related: () => say('"drones" is not the id of an entity.', true),
+    };
+    await open(
+      "brain",
+      "brain_search",
+      { query: "start" },
+      tools,
+      async (frame) => {
+        await frame.getByLabel("Search sources").fill("drones");
+        await frame
+          .getByRole("button", { name: "Related", exact: true })
+          .click();
+        await frame.getByText(/is not the id/).waitFor();
+        await frame.getByLabel("Search sources").fill("boats");
+        await frame
+          .getByRole("button", { name: "Search", exact: true })
+          .click();
+        await frame.getByText("Found for boats").waitFor();
+        await frame.getByRole("button", { name: "Refresh" }).click();
+        await frame.getByText("Found for boats").waitFor();
+      },
+    );
+  });
+
+  test("A Brain panel that could not open recovers with Refresh", async () => {
+    let up = false;
+    const tools: Tools = {
+      brain_search: ({ query }) =>
+        up ? say("Found for " + query) : unconfirmed,
+    };
+    await open(
+      "brain",
+      "brain_search",
+      { query: "start" },
+      tools,
+      async (frame) => {
+        await frame.getByText(/did not confirm/).waitFor();
+        up = true;
+        await frame.getByRole("button", { name: "Refresh" }).click();
+        await frame.getByText("Found for start").waitFor();
+      },
+    );
+  });
+
+  test("A fact that was not saved can be sent again", async () => {
+    const facts: string[] = [];
+    const tools: Tools = {
+      memory_recall: () => say("Known: " + facts.join(", ")),
+      memory_remember: ({ text }) => {
+        facts.push(text);
+        return facts.length === 1 ? unconfirmed : say("Remembered");
+      },
+    };
+    await open("memory", "memory_recall", {}, tools, async (frame) => {
+      await frame.getByLabel("Fact to remember").fill("Prefers tea");
+      await frame
+        .getByRole("button", { name: "Remember", exact: true })
+        .click();
+      await frame.getByText(/did not confirm/).waitFor();
+      assert.equal(
+        await frame.getByLabel("Fact to remember").inputValue(),
+        "Prefers tea",
+      );
+      await frame
+        .getByRole("button", { name: "Remember", exact: true })
+        .click();
+      await frame.getByText("Remembered").waitFor();
+    });
+  });
+});

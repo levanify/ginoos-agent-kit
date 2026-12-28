@@ -11,14 +11,12 @@ const read = () => data("whiteboard_read_board", { ...args, after });
 async function refresh() {
   await display(await read());
 }
-async function edit(change, says) {
-  const result = await data("whiteboard_edit_board", {
-    ...board(),
-    revision: state.revision,
-    edits: [change],
-    says,
-    changeId: crypto.randomUUID(),
-  });
+async function update(change, says) {
+  const result = await edit(
+    "whiteboard_edit_board",
+    { ...board(), revision: state.revision, edits: [change], says },
+    read,
+  );
   lastChange = result.change;
   dirty = false;
   await refresh();
@@ -75,15 +73,14 @@ async function display(snapshot) {
       revision: state.revision,
     });
     if (!writable) return;
-    const label = input("Frame text", frame.label || "");
-    label.oninput = () => (dirty = true);
+    const label = draft("Frame text", frame.label || "");
     editor.append(
       row(
         label,
         button(
           "Save text",
           () =>
-            edit(
+            update(
               { edit: "renameFrame", id, label: label.value },
               "Changed frame text",
             ),
@@ -129,7 +126,7 @@ async function display(snapshot) {
       ) {
         e.preventDefault();
         run(() =>
-          edit(
+          update(
             {
               edit: "moveFrame",
               id: f.id,
@@ -157,7 +154,7 @@ async function display(snapshot) {
           element.style.transform = "";
           if (Math.abs(dx) + Math.abs(dy) > 4)
             run(() =>
-              edit(
+              update(
                 {
                   edit: "moveFrame",
                   id: f.id,
@@ -215,16 +212,16 @@ async function display(snapshot) {
   if (lastChange && writable)
     controls.append(
       button("Undo", async () => {
-        await data("whiteboard_undo_change", {
-          ...board(),
-          change: lastChange,
-          changeId: crypto.randomUUID(),
-        });
+        await edit(
+          "whiteboard_undo_change",
+          { ...board(), change: lastChange },
+          read,
+        );
         lastChange = null;
         await refresh();
       }),
     );
-  work.replaceChildren(controls, editor, canvas);
+  draw(controls, editor, canvas);
   say(
     "Revision " +
       state.revision +
@@ -235,15 +232,17 @@ async function display(snapshot) {
   place();
   if (selected) choose(selected);
   if (!shapes.size && !state.connectors.length) return;
-  const result = await request("tools/call", {
-    name: "whiteboard_look_at_board",
-    arguments: {
-      ...board(),
-      size: 1400,
-      ...(args.version != null ? { version: args.version } : {}),
-    },
+  // The frames can be used without the picture, so only lost access counts here.
+  const drawn = await look("whiteboard_look_at_board", {
+    ...board(),
+    size: 1400,
+    ...(args.version != null ? { version: args.version } : {}),
+  }).catch((e) => {
+    if (blank) throw e;
   });
-  const details = JSON.parse(unpack(result));
+  if (!drawn) return;
+  const { result, text } = drawn;
+  const details = JSON.parse(text);
   if (details.revision !== state.revision) return;
   const image = result.content.find(
     (c) => c.type === "image" && c.mimeType === "image/png",
@@ -269,9 +268,9 @@ boot(async (text) => {
   after = args.after ?? 0;
   await display(JSON.parse(text));
   if (args.version == null)
-    watch(async () => {
-      const now = await read();
+    watch(read, async (now) => {
       if (
+        blank ||
         now.revision !== state.revision ||
         now.mayEdit !== state.mayEdit ||
         now.yourRole !== state.yourRole

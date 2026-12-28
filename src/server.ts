@@ -18,11 +18,14 @@ import {
   catalog,
   productNames,
   endpoint,
+  MOST_BYTES,
+  ProductError,
   products,
   productSession,
   publicTools,
   recent,
   route,
+  type Product,
   type Session,
 } from "./products.ts";
 import { home, homeView, homeTool, panel } from "./views.ts";
@@ -33,9 +36,37 @@ function missing(): never {
     "Unavailable or not shared with this connection",
   );
 }
-function createServer(session: Session) {
+/** One line for the operator. Never holds what people wrote, tokens or the words of a product. */
+export type Log = (entry: {
+  event: "tool" | "look" | "request";
+  product?: Product;
+  tool?: string;
+  connection?: string;
+  outcome: "ok" | ProductError["outcome"];
+  reason?: string;
+  ms?: number;
+}) => void;
+function explain(error: unknown): {
+  outcome: ProductError["outcome"];
+  reason: string;
+} {
+  if (error instanceof ProductError)
+    return { outcome: error.outcome, reason: error.reason };
+  const { name, cause } = error instanceof Error ? error : new Error();
+  const code = (cause as { code?: unknown } | undefined)?.code;
+  return {
+    outcome: "unconfirmed",
+    reason: typeof code === "string" ? code : name,
+  };
+}
+const failure = (text: string, unconfirmed: boolean) => ({
+  isError: true,
+  content: [{ type: "text" as const, text }],
+  ...(unconfirmed && { _meta: { kit: { unconfirmed } } }),
+});
+function createServer(session: Session, log: Log, connection: string) {
   const server = new Server(
-    { name: "agent-kit", version: "0.1.0-beta.1" },
+    { name: "agent-kit", version: "0.1.0-beta.2" },
     {
       capabilities: { tools: {}, resources: {} },
       instructions:
@@ -81,25 +112,46 @@ function createServer(session: Session) {
     }
     const target = route(params.name);
     if (!target) return missing();
-    const service = await session.connect(target.name);
-    if (!service) return missing();
+    const started = Date.now();
+    const note = (outcome: "ok" | ProductError["outcome"], reason?: string) =>
+      log({
+        event: "tool",
+        product: target.name,
+        tool: target.tool,
+        connection,
+        outcome,
+        ...(reason && { reason }),
+        ms: Date.now() - started,
+      });
+    let sent = false;
     try {
-      return await service.call(target.tool, args);
-    } catch {
-      return {
-        isError: true,
-        content: [
-          {
-            type: "text",
-            text: "Product did not confirm the result. Check current history before retrying. Reuse the original change ID.",
-          },
-        ],
-      };
+      const service = await session.connect(target.name);
+      if (!service) throw new ProductError("denied", "no grant");
+      sent = true;
+      const result = await service.call(target.tool, args);
+      note(result.isError ? "refused" : "ok");
+      return result;
+    } catch (error) {
+      const { outcome, reason } = explain(error);
+      note(outcome, reason);
+      if (outcome === "denied") return missing();
+      if (outcome === "refused")
+        return failure((error as ProductError).message, false);
+      return failure(
+        sent
+          ? "Product did not confirm the result. Check current history before retrying. Reuse the original change ID."
+          : "Kit could not check access just now. Nothing was changed. Try again in a moment.",
+        true,
+      );
     }
   });
   return server;
 }
-export function gateway(env: NodeJS.ProcessEnv) {
+export function gateway(
+  env: NodeJS.ProcessEnv,
+  log: Log = (entry) =>
+    console.log(JSON.stringify({ at: new Date().toISOString(), ...entry })),
+) {
   const settings = readAccessSettings(env);
   if (!settings) throw Error("Register Kit with Agent Access first");
   endpoint(settings.url + "/");
@@ -147,11 +199,21 @@ export function gateway(env: NodeJS.ProcessEnv) {
           configured,
           req.signal,
           env.KIT_SITES_PUBLISH === "1",
+          (product, error) =>
+            log({
+              event: "look",
+              product,
+              connection: who.agent.id,
+              ...explain(error),
+            }),
         ),
+        log,
+        who.agent.id,
       );
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
+        maxRequestBodySize: MOST_BYTES,
       });
       await server.connect(transport);
       try {
@@ -159,7 +221,8 @@ export function gateway(env: NodeJS.ProcessEnv) {
       } finally {
         await server.close();
       }
-    } catch {
+    } catch (error) {
+      log({ event: "request", ...explain(error) });
       return Response.json({ error: "Service unavailable" }, { status: 503 });
     }
   };

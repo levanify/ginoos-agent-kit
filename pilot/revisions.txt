@@ -1,4 +1,4 @@
-agent-access-sdk 34e2185b946eeed09c7f175a5f1e28481a1d569b
+agent-access-sdk ae51c2f754da6df8d74988a480fecd0c85b59294
 agent-office-sdk a1cc92d8343b31cc7ddd412ec2088659e94aaaf1
 agent-sites-sdk 4de88ba1082a5660a021098562c9717e3bec215d
 agent-tables-sdk 87994a2ecc8e13a1c385f1ecf8cf096b18a60c2b

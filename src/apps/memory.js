@@ -1,21 +1,25 @@
 let query = {};
 async function recall(next) {
+  const content = await tool("memory_recall", next);
   query = next;
-  show(await tool("memory_recall", query));
+  show(content);
 }
+const check = () => tool("memory_recall", query);
 function show(content) {
   const q = input("Search personal memory", query.query ?? "");
   const search = () => recall({ query: q.value });
   q.onkeydown = (e) => {
     if (e.key === "Enter" && !e.isComposing) run(search);
   };
-  const fact = input("Fact to remember");
+  const fact = draft("Fact to remember");
   const save = button(
     "Remember",
     async () => {
       if (!fact.value.trim()) return;
-      const result = await tool("memory_remember", { text: fact.value.trim() });
-      await recall({ query: fact.value.trim() });
+      const text = fact.value.trim();
+      const result = await change("memory_remember", { text }, check);
+      dirty = false;
+      await recall({ query: text });
       say(result);
     },
     "main",
@@ -28,7 +32,7 @@ function show(content) {
     const remove = button("Forget", () => {
       actions.replaceChildren(
         button("Confirm forget", async () => {
-          await tool("memory_forget", { id: query.id });
+          await change("memory_forget", { id: query.id }, check);
           await recall({});
           say(
             "Forgotten. Permanent erasure is available in the Memory dashboard.",
@@ -39,7 +43,7 @@ function show(content) {
     });
     actions.append(remove);
   }
-  work.replaceChildren(
+  draw(
     row(q, button("Recall", search)),
     ...(writable ? [row(fact, save)] : []),
     actions,
@@ -57,4 +61,5 @@ boot(
     show(content);
   },
   () => recall(query),
+  () => show(""),
 );
