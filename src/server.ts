@@ -67,9 +67,10 @@ const failure = (text: string, unconfirmed: boolean) => ({
 });
 const list = (words: string[]) =>
   new Intl.ListFormat("en", { type: "conjunction" }).format(words);
+/** Short, because Codex repeats it in the description of every tool. */
 const instructions = (names: Product[]) =>
   [
-    `Use kit_home to resume shared work. Each product tool starts with ${list(names.map((name) => name + "_"))}. Use these prefixes for names in tool descriptions. Read current contents before editing. Preserve native change IDs on retries. Never automatically overwrite a conflict.`,
+    `Use kit_home to resume shared work. Tool names begin with the product, also where a description leaves that out. Read before you edit, repeat the same change ID on a retry, and never overwrite a conflict on your own.`,
     ...names.map((name) => catalog[name].guide),
   ].join(" ");
 function createServer(
