@@ -125,7 +125,7 @@ function unpack(result) {
     throw problem(
       kit?.unconfirmed ? "unconfirmed" : "refused",
       text || "Unable to open this item.",
-      /^Refused \((invalid|too_large|no_change|changed_since)\)/.test(text),
+      kit?.refused === "request",
     );
   return text;
 }
@@ -239,7 +239,7 @@ function boot(onOpen, onReload, onEmpty) {
       document.documentElement.style.colorScheme = info.theme;
   }
   request("ui/initialize", {
-    appInfo: { name: "Agent Kit", version: "0.1.0-beta.2" },
+    appInfo: { name: "Agent Kit", version: "0.1.0-beta.3" },
     protocolVersion: "2026-01-26",
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   })

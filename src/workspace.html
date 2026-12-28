@@ -114,20 +114,7 @@
             : "Recently changed";
       const actions = document.querySelector("#actions");
       actions.replaceChildren();
-      const launches = [];
-      if (data.available?.includes("brain"))
-        launches.push({
-          title: "Browse shared knowledge",
-          open: "brain_search",
-          type: "tool",
-        });
-      if (data.available?.includes("memory"))
-        launches.push({
-          title: "Open personal memory",
-          open: "memory_recall",
-          type: "tool",
-        });
-      for (const item of [...launches, ...data.items]) {
+      for (const item of [...(data.start ?? []), ...data.items]) {
         const button = document.createElement("button"),
           info = document.createElement("small");
         button.textContent = item.title;
@@ -141,18 +128,11 @@
           .join(" · ");
         button.append(info);
         button.onclick = async () => {
-          const args =
-            item.type === "site"
-              ? { site: item.id }
-              : item.type === "base"
-                ? { base: item.id }
-                : item.type === "board"
-                  ? { board: item.id }
-                  : item.type === "tool"
-                    ? {}
-                    : { id: item.id, place: item.place };
           const prompt =
-            "Open using " + item.open + " with " + JSON.stringify(args);
+            "Open using " +
+            item.open.tool +
+            " with " +
+            JSON.stringify(item.open.arguments);
           statusLine.textContent = prompt;
           if (canMessage)
             try {
@@ -164,7 +144,7 @@
                 statusLine.textContent = "Requested in chat.";
             } catch {}
         };
-        if (item.type === "tool") actions.append(button);
+        if (!item.id) actions.append(button);
         else list.append(button);
       }
     }
@@ -209,7 +189,7 @@
       }
     });
     call("ui/initialize", {
-      appInfo: { name: "Agent Kit", version: "0.1.0-beta.2" },
+      appInfo: { name: "Agent Kit", version: "0.1.0-beta.3" },
       protocolVersion: "2026-01-26",
       appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
     })

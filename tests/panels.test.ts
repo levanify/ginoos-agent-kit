@@ -24,7 +24,17 @@ const say = (value: unknown, isError = false): Result => ({
       text: typeof value === "string" ? value : JSON.stringify(value),
     },
   ],
-  _meta: { kit: { writable: true } },
+  _meta: {
+    kit: {
+      writable: true,
+      // As Tables and Whiteboard mark what is wrong with the request itself.
+      ...(/^Refused \((invalid|too_large|changed_since)\)/.test(
+        String(value),
+      ) && {
+        refused: "request",
+      }),
+    },
+  },
 });
 const unconfirmed: Result = {
   isError: true,
@@ -110,7 +120,7 @@ function base() {
             name: "Orders",
             fields: [
               { id: "f_1", name: "Name", kind: "text" },
-              { id: "f_2", name: "Twice", kind: "formula" },
+              { id: "f_2", name: "Twice", kind: "formula", workedOut: true },
             ],
             views: [{ id: "v_1", name: "All", kind: "grid" }],
           },

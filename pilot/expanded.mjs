@@ -451,6 +451,17 @@ try {
   );
   const home = await first.call("kit_home");
   assert.equal(home.partial, false);
+  // What a product says about opening its work has to be true.
+  for (const { title, open } of [...home.start, ...home.items])
+    assert.ok(!(await first.raw(open.tool, open.arguments)).isError, title);
+  assert.deepEqual(
+    home.start.map(({ open }) => open.tool),
+    ["brain_search", "memory_recall"],
+  );
+  const [found, ...others] = (
+    await first.call("kit_home", { query: "forecast" })
+  ).items;
+  assert.deepEqual([found.id, others], [base, []]);
   assert.ok(
     home.items.some((row) => row.id === base) &&
       home.items.some((row) => row.id === board),

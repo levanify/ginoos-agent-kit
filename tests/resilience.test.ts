@@ -31,6 +31,7 @@ async function kit(
       scopes: ["read", "write"],
       personal: false,
     }),
+  connection = () => "con_1",
 ) {
   const env: NodeJS.ProcessEnv = {
     AGENT_ACCESS_URL: await listen(t, (req) =>
@@ -38,7 +39,7 @@ async function kit(
         ? Response.json({
             person: { id: "usr_1" },
             organization: "org_1",
-            agent: { id: "con_1", name: "Claude" },
+            agent: { id: connection(), name: "Claude" },
             scopes: ["read", "write"],
           })
         : delegate(req),
@@ -73,23 +74,37 @@ async function kit(
     ask("tools/call", { name, arguments: args });
   return { env, logs, send, ask, call };
 }
-const tables: Handler = async (req) => {
-  const { method, params } = (await req.json()) as {
-    method: string;
-    params: { name?: string };
-  };
-  if (method === "tools/list")
-    return reply({
-      tools: [{ name: "list_bases", inputSchema: { type: "object" } }],
-    });
-  return reply(
-    text(
-      params.name === "list_bases"
-        ? JSON.stringify({ bases: [{ id: "b_1", title: "Sales" }] })
-        : "{}",
-    ),
-  );
-};
+const tool = (name: string, kit: object = {}, readOnlyHint = false) => ({
+  name,
+  inputSchema: { type: "object" },
+  annotations: { readOnlyHint },
+  _meta: { kit: { v: 1, ...kit } },
+});
+/** A product as Kit sees it: the tools it describes, and what it answers to a call. */
+const product =
+  (tools: object[], answer: Handler): Handler =>
+  async (req) =>
+    ((await req.clone().json()) as { method: string }).method === "tools/list"
+      ? reply({ tools })
+      : answer(req);
+const work = (tool: string, items: { id: string; at?: string }[]) =>
+  reply({
+    ...text("{}"),
+    _meta: {
+      kit: {
+        items: items.map((item) => ({
+          ...{ title: "Sales", type: "base" },
+          ...item,
+          open: { tool, arguments: { base: item.id } },
+        })),
+      },
+    },
+  });
+const listBases = tool("list_bases", { home: { search: "text" } }, true);
+const editBase = tool("edit_base");
+const tables = product([listBases, editBase], () =>
+  work("read_base", [{ id: "b_1" }]),
+);
 const stuck: Handler = () => new Promise(() => {});
 
 test("A product that never answers holds up neither the home view nor discovery", async (t) => {
@@ -108,12 +123,13 @@ test("A product that never answers holds up neither the home view nor discovery"
 
 test("A request that a product rejects comes back with its reason", async (t) => {
   const { call } = await kit(t, {
-    tables: () =>
+    tables: product([editBase], () =>
       Response.json({
         jsonrpc: "2.0",
         id: 1,
         error: { code: -32602, message: "edits must be a list" },
       }),
+    ),
   });
   const { result } = await call("tables_edit_base");
   assert.equal(result.isError, true);
@@ -124,92 +140,199 @@ test("A request that a product rejects comes back with its reason", async (t) =>
 test("An unclear outcome is marked, and lost access is not mistaken for one", async (t) => {
   let status = 500;
   const { call } = await kit(t, {
-    tables: () => new Response(null, { status }),
+    tables: product([editBase], () => new Response(null, { status })),
   });
   const { result } = await call("tables_edit_base");
   assert.equal(result.isError, true);
   assert.equal(result._meta.kit.unconfirmed, true);
   status = 401;
-  const denied = await call("tables_read_base");
+  const denied = await call("tables_edit_base");
   assert.match(denied.error!.message, /not shared/);
 });
 
-test("The home view lists a file once, however many places in it match", async (t) => {
-  const hit = (id: string, place?: string) => ({
-    ...{ id, title: id, type: "spreadsheet", at: "2026-12-28T08:00:00Z" },
-    ...(place && { place }),
-  });
+test("The home view puts what was changed last on top, and says how to open it", async (t) => {
+  const asked: unknown[] = [];
   const { call } = await kit(t, {
-    office: () =>
-      reply({
-        ...text(""),
-        structuredContent: {
-          results: [
-            ...Array.from({ length: 40 }, (_, i) => hit("a_1", "Sheet1!A" + i)),
-            hit("a_1"),
-            hit("a_2"),
-          ],
-        },
-      }),
-  });
-  const { result } = await call("kit_home", { query: "revenue" });
-  assert.deepEqual(
-    result.structuredContent.items.map(
-      (item: { id: string; place?: string }) => [item.id, item.place],
+    tables: product([listBases], async (req) => {
+      asked.push(((await req.json()) as any).params);
+      return work("read_base", [{ id: "b_1", at: "2026-12-28T09:00:00Z" }]);
+    }),
+    office: product([tool("search", { home: { search: "query" } }, true)], () =>
+      work("open", [{ id: "a_1", at: "2026-12-01T09:00:00Z" }, { id: "a_2" }]),
     ),
+    brain: product([tool("search", { start: "Browse" }, true)], () =>
+      assert.fail("Brain has no list of work"),
+    ),
+  });
+  const { result } = await call("kit_home", { query: "sales" });
+  const { items, start, partial } = result.structuredContent;
+  assert.deepEqual(
+    items.map((item: { id: string; open: object }) => [item.id, item.open]),
     [
-      ["a_1", "Sheet1!A0"],
-      ["a_2", undefined],
+      ["b_1", { tool: "tables_read_base", arguments: { base: "b_1" } }],
+      ["a_1", { tool: "office_open", arguments: { base: "a_1" } }],
+      ["a_2", { tool: "office_open", arguments: { base: "a_2" } }],
     ],
   );
+  assert.deepEqual(start, [
+    { title: "Browse", open: { tool: "brain_search", arguments: {} } },
+  ]);
+  assert.equal(partial, false);
+  assert.deepEqual(asked, [
+    { name: "list_bases", arguments: { text: "sales" } },
+  ]);
 });
 
-test("The home view puts what was changed last on top, from any product", async (t) => {
-  const { call } = await kit(t, {
-    // As Agent Tables answers: `updated` is in the list, and there is no `changed`.
-    tables: () =>
-      reply(
-        text(
-          JSON.stringify({
-            bases: [
-              { id: "b_1", title: "New", updated: "2026-12-28T09:00:00Z" },
-            ],
-          }),
-        ),
-      ),
-    office: () =>
-      reply({
-        ...text(""),
-        structuredContent: {
-          results: [
-            {
-              id: "a_1",
-              title: "Old",
-              type: "deck",
-              at: "2026-12-01T09:00:00Z",
-            },
-          ],
-        },
-      }),
+const names = ({ result }: { result?: any }): string[] =>
+  result.tools.map((one: { name: string }) => one.name);
+
+test("Tools stay in the chat while their product does not answer", async (t) => {
+  let down = false;
+  const { ask, call, logs } = await kit(t, {
+    tables,
+    office: (req) =>
+      down
+        ? new Response(null, { status: 502 })
+        : product([tool("open")], () => reply(text("shown")))(req),
   });
-  const { result } = await call("kit_home");
-  assert.deepEqual(
-    result.structuredContent.items.map((item: { id: string; at?: string }) => [
-      item.id,
-      item.at,
-    ]),
-    [
-      ["b_1", "2026-12-28T09:00:00Z"],
-      ["a_1", "2026-12-01T09:00:00Z"],
-    ],
+  const before = await ask("tools/list");
+  assert.ok(names(before).includes("office_open"));
+  down = true;
+  const during = await ask("tools/list");
+  assert.deepEqual(names(during), names(before));
+  assert.equal(during.result._meta.partial, false);
+  assert.equal(logs.at(-1)?.event, "look");
+  assert.equal(logs.at(-1)?.reason, "status 502");
+  down = false;
+  assert.equal((await call("office_open")).result.content[0].text, "shown");
+});
+
+test("A connection that Kit has not seen is told which products are missing", async (t) => {
+  const { ask } = await kit(t, {
+    tables,
+    office: () => new Response(null, { status: 502 }),
+  });
+  const { result } = await ask("tools/list");
+  assert.equal(result._meta.partial, true);
+  assert.equal(result.tools[0].name, "kit_home");
+  assert.match(result.tools[0].description, /Not answering.*office/);
+});
+
+test("Remembered tools are for one connection, and only while Access and the product agree", async (t) => {
+  let down = false,
+    status = 502,
+    connection = "con_1",
+    scopes = ["read", "write"],
+    allowed = true;
+  const { ask } = await kit(
+    t,
+    {
+      tables,
+      office: (req) =>
+        down
+          ? new Response(null, { status })
+          : product([tool("open", {}, true), tool("edit")], () => reply({}))(
+              req,
+            ),
+    },
+    () =>
+      allowed
+        ? Response.json({ token: "kit_pass", scopes, personal: false })
+        : Response.json({ error: { code: "forbidden" } }, { status: 403 }),
+    () => connection,
   );
+  const office = async () =>
+    names(await ask("tools/list")).filter((name) => name.startsWith("office_"));
+  assert.deepEqual(await office(), ["office_open", "office_edit"]);
+  down = true;
+  connection = "con_2";
+  assert.deepEqual(await office(), []);
+  connection = "con_1";
+  assert.deepEqual(await office(), ["office_open", "office_edit"]);
+  scopes = ["read"];
+  assert.deepEqual(await office(), ["office_open"]);
+  status = 403;
+  assert.deepEqual(await office(), []);
+  status = 502;
+  allowed = false;
+  assert.deepEqual(await office(), []);
+});
+
+test("A product without the contract is left out, and the operator reads why", async (t) => {
+  const { ask, logs } = await kit(t, {
+    tables,
+    office: product([{ ...tool("open"), _meta: {} }], () => reply({})),
+  });
+  assert.deepEqual(names(await ask("tools/list")), [
+    "kit_home",
+    "tables_list_bases",
+    "tables_edit_base",
+  ]);
+  assert.equal(logs[0]?.product, "office");
+  assert.equal(logs[0]?.reason, "no contract");
+});
+
+test("A panel keeps what it shows when Kit restarts while the product is down", async (t) => {
+  const { call } = await kit(t, {
+    office: () => new Response(null, { status: 502 }),
+  });
+  const { result } = await call("edit", { says: "typed" });
+  assert.equal(result._meta.kit.unconfirmed, true);
+  assert.match(result.content[0].text, /Nothing was changed/);
+});
+
+test("Kit asks for the permission and the arguments that a product names", async (t) => {
+  let asked = 0,
+    scopes = ["read", "write"];
+  const { call, ask } = await kit(
+    t,
+    {
+      sites: product(
+        [
+          tool("publish_site", { scope: "publish" }),
+          tool("edit_files", { requires: ["version", "expected_live"] }),
+        ],
+        () => (asked++, reply(text("saved"))),
+      ),
+    },
+    () => Response.json({ token: "kit_pass", scopes, personal: false }),
+  );
+  assert.deepEqual(names(await ask("tools/list")), [
+    "kit_home",
+    "sites_edit_files",
+  ]);
+  const said = async (name: string, args = {}) =>
+    (await call(name, args)).result.content[0].text;
+  assert.match(await said("sites_publish_site"), /no permission to publish/);
+  assert.match(
+    await said("sites_edit_files", { version: 1 }),
+    /with expected_live/,
+  );
+  scopes = ["read", "write", "publish"];
+  // Kit itself has to be set up for it too.
+  assert.match(await said("sites_publish_site"), /no permission to publish/);
+  assert.equal(asked, 0);
+  const nothingLive = { version: 1, expected_live: null };
+  assert.equal(await said("sites_edit_files", nothingLive), "saved");
+});
+
+test("A panel reaches its product by the plain name, also after a restart of Kit", async (t) => {
+  const { call } = await kit(t, {
+    tables,
+    office: product([tool("edit", { panel: true }), tool("share")], () =>
+      reply(text("saved")),
+    ),
+  });
+  assert.equal((await call("edit")).result.content[0].text, "saved");
+  for (const name of ["share", "edit_base", "office_unknown", "__proto__"])
+    assert.match((await call(name)).error!.message, /Unavailable/, name);
 });
 
 test("An edit that never left Kit is not reported as unclear", async (t) => {
   let asked = 0;
   const { call, logs } = await kit(
     t,
-    { tables: () => (asked++, reply(text("saved"))) },
+    { tables: product([editBase], () => (asked++, reply(text("saved")))) },
     () => new Response(null, { status: 500 }),
   );
   const { result } = await call("tables_edit_base");
@@ -224,10 +347,10 @@ test("An edit that never left Kit is not reported as unclear", async (t) => {
 test("Files as large as the products take pass through", async (t) => {
   let received = 0;
   const { call } = await kit(t, {
-    sites: async (req) => {
+    sites: product([tool("edit_files")], async (req) => {
       received = (await req.text()).length;
       return reply(text("saved"));
-    },
+    }),
   });
   const content = "x".repeat(20 * 1024 * 1024);
   const { result } = await call("sites_edit_files", { content });
@@ -237,17 +360,22 @@ test("Files as large as the products take pass through", async (t) => {
 
 test("Operators see failures without anything that people wrote", async (t) => {
   const { call, logs } = await kit(t, {
-    tables: () =>
+    tables: product([editBase], () =>
       Response.json({
         jsonrpc: "2.0",
         id: 1,
         error: { code: -32602, message: "No record called Secret plan" },
       }),
-    office: () => new Response("Secret plan", { status: 502 }),
+    ),
+    office: product(
+      [tool("edit")],
+      () => new Response("Secret plan", { status: 502 }),
+    ),
   });
   await call("tables_edit_base", { says: "Secret plan" });
   await call("office_edit", { says: "Secret plan" });
   await call("made up by a model: Secret plan");
+  await call("office_Secret plan");
   const [refused, failed] = logs;
   assert.deepEqual(
     { ...refused, ms: 0 },
@@ -270,11 +398,11 @@ test("A stopping server finishes the edit it has started", async (t) => {
   let arrived = () => {};
   const started = new Promise<void>((done) => (arrived = done));
   const { env } = await kit(t, {
-    tables: async () => {
+    tables: product([editBase], async () => {
       arrived();
       await new Promise((done) => setTimeout(done, 700));
       return reply(text("saved"));
-    },
+    }),
   });
   const port = 4600 + Math.floor(Math.random() * 900) + 100;
   const child = spawn(process.execPath, ["src/main.ts"], {

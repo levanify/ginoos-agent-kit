@@ -24,10 +24,10 @@ import {
   productSession,
   publicTools,
   recent,
-  route,
   type Product,
   type Session,
 } from "./products.ts";
+import { createMemory } from "./contract.ts";
 import { home, homeView, homeTool, panel } from "./views.ts";
 
 function missing(): never {
@@ -64,31 +64,55 @@ const failure = (text: string, unconfirmed: boolean) => ({
   content: [{ type: "text" as const, text }],
   ...(unconfirmed && { _meta: { kit: { unconfirmed } } }),
 });
-function createServer(session: Session, log: Log, connection: string) {
+const list = (words: string[]) =>
+  new Intl.ListFormat("en", { type: "conjunction" }).format(words);
+const instructions = (names: Product[]) =>
+  [
+    `Use kit_home to resume shared work. Each product tool starts with ${list(names.map((name) => name + "_"))}. Use these prefixes for names in tool descriptions. Read current contents before editing. Preserve native change IDs on retries. Never automatically overwrite a conflict.`,
+    ...names.map((name) => catalog[name].guide),
+  ].join(" ");
+function createServer(
+  session: Session,
+  names: Product[],
+  log: Log,
+  connection: string,
+) {
   const server = new Server(
-    { name: "agent-kit", version: "0.1.0-beta.2" },
+    { name: "agent-kit", version: "0.1.0-beta.3" },
     {
       capabilities: { tools: {}, resources: {} },
-      instructions:
-        "Use kit_home to resume shared work. Each product tool starts with office_, sites_, tables_, whiteboard_, brain_ or memory_. Use these prefixes for names in tool descriptions. To display a base, board, source or personal memory use tables_read_base, whiteboard_read_board, brain_open or memory_recall. Use memory only on explicit request. Never copy private facts into shared work without approval. Use office_fetch with what history or sites_get_site for context. Read current contents before editing. Preserve native change IDs on retries. Show results with office_open or sites_preview_site. Never automatically overwrite a conflict or publish a draft.",
+      instructions: instructions(names),
     },
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const { items, partial } = await session.collect(async (name, p) =>
+    const { items, absent } = await session.collect(async (name, p) =>
       publicTools(name, await p.tools()),
     );
-    return { tools: [homeTool, ...items], _meta: { partial } };
+    // The only place where a model reads that something is missing.
+    const first = absent.length
+      ? {
+          ...homeTool,
+          description: `${homeTool.description} Not answering when this list was made: ${list(absent)}. Their tools are missing until the person reconnects Agent Kit or starts a new chat.`,
+        }
+      : homeTool;
+    return {
+      tools: [first, ...items],
+      _meta: { partial: absent.length > 0 },
+    };
   });
   server.setRequestHandler(ListResourcesRequestSchema, async () => {
-    const { items, partial } = await session.collect((_, p) => p.resources());
-    return { resources: [home, ...items], _meta: { partial } };
+    const { items, absent } = await session.collect((_, p) => p.resources());
+    return {
+      resources: [home, ...items],
+      _meta: { partial: absent.length > 0 },
+    };
   });
   server.setRequestHandler(
     ReadResourceRequestSchema,
     async ({ params: { uri } }) => {
       if (uri === home.uri) return { contents: [homeView] };
       for (const product of productNames) {
-        if (!uri.startsWith(catalog[product].prefix)) continue;
+        if (!uri.startsWith(catalog[product].views)) continue;
         const service = await session.connect(product);
         if (!service) return missing();
         const { contents } = await service.read(uri);
@@ -110,14 +134,15 @@ function createServer(session: Session, log: Log, connection: string) {
         structuredContent: summary,
       };
     }
-    const target = route(params.name);
-    if (!target) return missing();
     const started = Date.now();
+    let product: Product | undefined;
+    let tool: string | undefined;
     const note = (outcome: "ok" | ProductError["outcome"], reason?: string) =>
       log({
         event: "tool",
-        product: target.name,
-        tool: target.tool,
+        ...(product && { product }),
+        // A name that no product knows is something that a model wrote.
+        ...(tool && { tool }),
         connection,
         outcome,
         ...(reason && { reason }),
@@ -125,8 +150,30 @@ function createServer(session: Session, log: Log, connection: string) {
       });
     let sent = false;
     try {
+      const target = await session.route(params.name);
+      if (!target) throw new ProductError("denied", "no such tool");
+      product = target.name;
       const service = await session.connect(target.name);
       if (!service) throw new ProductError("denied", "no grant");
+      const found = await service.find(target.tool);
+      if (!found || !(target.plain ? found.panel : found.model))
+        throw new ProductError("denied", "no such tool");
+      tool = target.tool;
+      if (!found.allowed) {
+        note("refused", "no scope");
+        return failure(
+          `This connection has no permission to ${found.scope} here. The person can allow it by connecting again.`,
+          false,
+        );
+      }
+      const lacking = found.requires.filter((key) => !(key in args));
+      if (lacking.length) {
+        note("refused", "lacks arguments");
+        return failure(
+          `Read the current state first, then call this again with ${list(lacking)}.`,
+          false,
+        );
+      }
       sent = true;
       const result = await service.call(target.tool, args);
       note(result.isError ? "refused" : "ok");
@@ -140,7 +187,7 @@ function createServer(session: Session, log: Log, connection: string) {
       return failure(
         sent
           ? "Product did not confirm the result. Check current history before retrying. Reuse the original change ID."
-          : "Kit could not check access just now. Nothing was changed. Try again in a moment.",
+          : "Kit could not reach this product just now. Nothing was changed. Try again in a moment.",
         true,
       );
     }
@@ -165,6 +212,7 @@ export function gateway(
   if ([...configured.values()].includes(resource))
     throw Error("Recursive product address");
   const access = connectAccess(settings);
+  const memory = createMemory<Product>();
   const agents = createAgents({
     access,
     resource,
@@ -195,9 +243,10 @@ export function gateway(
       const server = createServer(
         productSession(
           access,
-          token,
+          { token, connection: who.organization + " " + who.agent.id },
           configured,
           req.signal,
+          memory,
           env.KIT_SITES_PUBLISH === "1",
           (product, error) =>
             log({
@@ -207,6 +256,7 @@ export function gateway(
               ...explain(error),
             }),
         ),
+        [...configured.keys()],
         log,
         who.agent.id,
       );
