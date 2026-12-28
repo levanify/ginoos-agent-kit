@@ -59,9 +59,12 @@ async function open(
   check: (frame: FrameLocator, tab: Page) => Promise<void>,
   /** The chat gives the panel the height that it asks for. Otherwise it has a tab of its own. */
   inline = false,
+  /** Time stands still unless the test moves it. */
+  still = false,
 ) {
   const tab = await browser.newPage();
   try {
+    if (still) await tab.clock.install();
     tab.setDefaultTimeout(9_000);
     const errors: string[] = [];
     tab.on("pageerror", (error) => errors.push(error.message));
@@ -248,6 +251,43 @@ describe("Panels", { concurrency: 5 }, () => {
         "Slowly typed",
       );
     });
+  });
+
+  test("A table nobody touches is read less and less, and not at all while it is out of sight", async () => {
+    const { tools } = base();
+    let reads = 0;
+    const read = tools.tables_read_base!;
+    tools.tables_read_base = (given) => (reads++, read(given));
+    const minute = async (tab: Page) => {
+      const before = reads;
+      for (let s = 0; s < 60; s++) await tab.clock.runFor(1_000);
+      return reads - before;
+    };
+    await open(
+      "tables",
+      "tables_read_base",
+      { base: "a_1" },
+      tools,
+      async (frame, tab) => {
+        await cell(frame, "Name First").waitFor();
+        assert.ok((await minute(tab)) <= 5);
+        assert.ok((await minute(tab)) <= 2);
+        await tab.evaluate(() => {
+          document.querySelector("iframe")!.style.marginTop = "5000px";
+        });
+        await tab.clock.runFor(1_000);
+        assert.equal(await minute(tab), 0);
+        await tab.evaluate(() => {
+          document.querySelector("iframe")!.style.marginTop = "0";
+        });
+        const before = reads;
+        for (let i = 0; i < 20 && reads === before; i++)
+          await tab.clock.runFor(100);
+        assert.equal(reads, before + 1);
+      },
+      false,
+      true,
+    );
   });
 
   test("A table comes back by itself after a short outage", async () => {
