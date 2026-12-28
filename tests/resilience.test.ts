@@ -134,6 +134,77 @@ test("An unclear outcome is marked, and lost access is not mistaken for one", as
   assert.match(denied.error!.message, /not shared/);
 });
 
+test("The home view lists a file once, however many places in it match", async (t) => {
+  const hit = (id: string, place?: string) => ({
+    ...{ id, title: id, type: "spreadsheet", at: "2026-12-28T08:00:00Z" },
+    ...(place && { place }),
+  });
+  const { call } = await kit(t, {
+    office: () =>
+      reply({
+        ...text(""),
+        structuredContent: {
+          results: [
+            ...Array.from({ length: 40 }, (_, i) => hit("a_1", "Sheet1!A" + i)),
+            hit("a_1"),
+            hit("a_2"),
+          ],
+        },
+      }),
+  });
+  const { result } = await call("kit_home", { query: "revenue" });
+  assert.deepEqual(
+    result.structuredContent.items.map(
+      (item: { id: string; place?: string }) => [item.id, item.place],
+    ),
+    [
+      ["a_1", "Sheet1!A0"],
+      ["a_2", undefined],
+    ],
+  );
+});
+
+test("The home view puts what was changed last on top, from any product", async (t) => {
+  const { call } = await kit(t, {
+    // As Agent Tables answers: `updated` is in the list, and there is no `changed`.
+    tables: () =>
+      reply(
+        text(
+          JSON.stringify({
+            bases: [
+              { id: "b_1", title: "New", updated: "2026-12-28T09:00:00Z" },
+            ],
+          }),
+        ),
+      ),
+    office: () =>
+      reply({
+        ...text(""),
+        structuredContent: {
+          results: [
+            {
+              id: "a_1",
+              title: "Old",
+              type: "deck",
+              at: "2026-12-01T09:00:00Z",
+            },
+          ],
+        },
+      }),
+  });
+  const { result } = await call("kit_home");
+  assert.deepEqual(
+    result.structuredContent.items.map((item: { id: string; at?: string }) => [
+      item.id,
+      item.at,
+    ]),
+    [
+      ["b_1", "2026-12-28T09:00:00Z"],
+      ["a_1", "2026-12-01T09:00:00Z"],
+    ],
+  );
+});
+
 test("An edit that never left Kit is not reported as unclear", async (t) => {
   let asked = 0;
   const { call, logs } = await kit(

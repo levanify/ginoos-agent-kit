@@ -20,6 +20,7 @@ import {
   createAccess,
   readConfig,
 } from "../../agent-access-sdk/packages/core/src/index.ts";
+import { createOutbound } from "../../agent-access-sdk/targets/node/src/outbound.ts";
 import { authorize } from "./authorize.ts";
 import { gateway } from "../src/server.ts";
 import { exercise } from "./scenarios.ts";
@@ -91,7 +92,10 @@ try {
     {
       db: world.ports.db,
       now: () => new Date(),
-      outbound: async () => new Response(null, { status: 403 }),
+      // Codex says who it is with a document on the web. The tests themselves need no network.
+      outbound: demo
+        ? createOutbound()
+        : async () => new Response(null, { status: 403 }),
       defer: (work) =>
         void work.catch(() => console.error("Access background work failed")),
     },

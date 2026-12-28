@@ -455,7 +455,7 @@ export async function recent(session: Session, query: string) {
             z.object({
               id: z.string(),
               title: z.string(),
-              changed: z.string().optional(),
+              updated: z.string().optional(),
             }),
           )
           .parse(JSON.parse(text)[key]);
@@ -468,16 +468,21 @@ export async function recent(session: Session, query: string) {
             id: row.id,
             title: row.title,
             type: table ? "base" : "board",
-            at: row.changed,
+            at: row.updated,
             open: table ? "tables_read_base" : "whiteboard_read_board",
           }));
       }
       if (name === "office") {
         const result = await product.call("search", query ? { query } : {});
+        // Office answers with each place that matches, best first. Here a file counts once.
+        const seen = new Set<string>();
         return files
           .parse(result.structuredContent)
-          .results.filter((f) =>
-            ["spreadsheet", "document", "deck"].includes(f.type),
+          .results.filter(
+            (f) =>
+              ["spreadsheet", "document", "deck"].includes(f.type) &&
+              !seen.has(f.id) &&
+              seen.add(f.id),
           )
           .map((f) => ({ ...f, open: "office_open" }));
       }
