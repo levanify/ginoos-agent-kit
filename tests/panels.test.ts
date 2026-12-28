@@ -8,8 +8,10 @@ import {
   type Page,
 } from "playwright";
 import { apps } from "../src/apps/index.ts";
+import { homeView } from "../src/views.ts";
 
 type Result = {
+  structuredContent?: object;
   isError?: boolean;
   content: { type: "text"; text: string }[];
   _meta?: object;
@@ -50,11 +52,13 @@ after(() => browser.close());
 
 /** `tools` answers as Kit does. "lost" is a request that the chat app itself could not deliver. */
 async function open(
-  id: keyof typeof apps,
+  id: keyof typeof apps | "home",
   first: string,
   args: Args,
   tools: Tools,
   check: (frame: FrameLocator, tab: Page) => Promise<void>,
+  /** The chat gives the panel the height that it asks for. Otherwise it has a tab of its own. */
+  inline = false,
 ) {
   const tab = await browser.newPage();
   try {
@@ -71,13 +75,15 @@ async function open(
     await tab.route("http://localhost/panel", (route) =>
       route.fulfill({
         contentType: "text/html",
-        body: '<iframe sandbox="allow-scripts" style="width:850px;height:680px"></iframe>',
+        body: inline
+          ? '<iframe data-fits="yes" sandbox="allow-scripts" style="width:700px;height:120px"></iframe>'
+          : '<iframe sandbox="allow-scripts" style="width:850px;height:680px"></iframe>',
       }),
     );
     await tab.goto("http://localhost/panel");
     await tab.addScriptTag({ path: "pilot/frame.js" });
     await tab.evaluate((data) => (window as any).attachPanel(data), {
-      html: apps[id].view.text,
+      html: (id === "home" ? homeView : apps[id].view).text,
       args,
       result: tools[first]!(args),
     });
@@ -253,6 +259,96 @@ describe("Panels", { concurrency: 5 }, () => {
       delete state.instead.read;
       await cell(frame, "Name First").waitFor();
     });
+  });
+
+  test("After an outage the warning goes away by itself", async () => {
+    const { state, tools } = base();
+    await orders(tools, async (frame) => {
+      await cell(frame, "Name First").waitFor();
+      state.instead.read = () => unconfirmed;
+      await frame.getByText(/did not confirm/).waitFor();
+      delete state.instead.read;
+      await frame.getByText("1 records · Revision 1").waitFor();
+      assert.equal(await frame.getByText(/did not confirm/).count(), 0);
+    });
+  });
+
+  test("Rows and boards have room when the chat fits the panel to its content", async () => {
+    const seen = (frame: FrameLocator, name: string) =>
+      cell(frame, name).evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height - 3,
+        );
+        return box.height > 8 && node.contains(top);
+      });
+    const { tools } = base();
+    await open(
+      "tables",
+      "tables_read_base",
+      { base: "b_1" },
+      tools,
+      async (frame, tab) => {
+        await cell(frame, "Name First").waitFor();
+        await tab.waitForTimeout(500);
+        assert.ok(await seen(frame, "Name First"));
+      },
+      true,
+    );
+    const board = {
+      title: "Plan",
+      yourRole: "editor",
+      mayEdit: true,
+      revision: 1,
+      connectors: [],
+      frames: [
+        { id: "f_1", x: 0, y: 0, width: 200, height: 120, label: "Start" },
+      ],
+    };
+    await open(
+      "whiteboard",
+      "whiteboard_read_board",
+      { board: "b_1" },
+      {
+        whiteboard_read_board: () => say(board),
+        whiteboard_look_at_board: () => unconfirmed,
+      },
+      async (frame, tab) => {
+        await cell(frame, "Frame Start").waitFor();
+        await tab.waitForTimeout(500);
+        assert.ok(await seen(frame, "Frame Start"));
+      },
+      true,
+    );
+  });
+
+  test("The home view asks for an item by its name", async () => {
+    const found = {
+      partial: false,
+      start: [],
+      items: [
+        {
+          id: "b_1",
+          title: "Orders",
+          type: "base",
+          open: { tool: "tables_read_base", arguments: { base: "b_1" } },
+        },
+      ],
+    };
+    await open(
+      "home",
+      "kit_home",
+      {},
+      { kit_home: () => ({ content: [], structuredContent: found }) },
+      async (frame, tab) => {
+        await frame.getByRole("button", { name: /Orders/ }).click();
+        await frame.getByText("Requested in chat.").waitFor();
+        const [text] = await tab.evaluate(() => (window as any).messages);
+        assert.match(text, /^Open “Orders”/);
+        assert.match(text, /tables_read_base .*{"base":"b_1"}/);
+      },
+    );
   });
 
   test("One slow answer does not clear a table that is open", async () => {
