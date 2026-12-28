@@ -2,6 +2,7 @@ import { z } from "zod";
 declare global {
   interface Window {
     attachPanel(data: unknown): void;
+    messages: string[];
   }
 }
 import { chromium, type FrameLocator } from "playwright";
@@ -134,8 +135,9 @@ export function picker(client: Client, id: string) {
     await input.fill("Quarterly");
     await frame.getByRole("button", { name: "Search", exact: true }).click();
     await frame.getByRole("button", { name: /Quarterly revenue/ }).click();
-    const text = await frame.getByRole("status").innerText();
-    assert.ok(text.includes("office_open") && text.includes(id));
+    await frame.getByText("Requested in chat.").waitFor();
+    const [text] = await input.page().evaluate(() => window.messages);
+    assert.ok(text?.includes("office_open") && text.includes(id));
   });
 }
 
