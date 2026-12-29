@@ -25,9 +25,6 @@ function show(content) {
     "main",
   );
   const actions = node("div", null, "links");
-  for (const id of new Set(content.match(/\bf_[a-z0-9]+\b/g) ?? [])) {
-    actions.append(button("Review " + id, () => recall({ id })));
-  }
   if (writable && query.id?.startsWith("f_")) {
     const remove = button("Forget", () => {
       actions.replaceChildren(
@@ -47,7 +44,11 @@ function show(content) {
     row(q, button("Recall", search)),
     ...(writable ? [row(fact, save)] : []),
     actions,
-    node("pre", content),
+    answer(
+      content.replace(/\[(f_[a-z0-9]+)\]/g, "$1"),
+      /\bf_[a-z0-9]+\b/g,
+      (id) => [link("Review", id, () => recall({ id }))],
+    ),
     node(
       "small",
       "Only save a fact you want to share with your own authorized connections. Manage confirmations and erasure in your Memory dashboard.",

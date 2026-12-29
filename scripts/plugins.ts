@@ -20,7 +20,7 @@ const name = "agent-kit";
 const description =
   "Resume work in Office, Sites, Tables, Whiteboard and Brain. Use personal Memory when authorized.";
 const author = { name: "Agent Kit" };
-const manifest = { name, version: "0.1.0-beta.3", description, author };
+const manifest = { name, version: "0.1.0-beta.4", description, author };
 const displayName = "Agent Kit";
 const category = "Productivity";
 const server = (type: string) => ({ mcpServers: { [name]: { type, url } } });

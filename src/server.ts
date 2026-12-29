@@ -7,6 +7,7 @@ import {
   ReadResourceRequestSchema,
   McpError,
   ErrorCode,
+  type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
   connectAccess,
@@ -66,9 +67,10 @@ const failure = (text: string, unconfirmed: boolean) => ({
 });
 const list = (words: string[]) =>
   new Intl.ListFormat("en", { type: "conjunction" }).format(words);
+/** Short, because Codex repeats it in the description of every tool. */
 const instructions = (names: Product[]) =>
   [
-    `Use kit_home to resume shared work. Each product tool starts with ${list(names.map((name) => name + "_"))}. Use these prefixes for names in tool descriptions. Read current contents before editing. Preserve native change IDs on retries. Never automatically overwrite a conflict.`,
+    `Use kit_home to resume shared work. Tool names begin with the product, also where a description leaves that out. Read before you edit, retry with the very same call, and never overwrite a conflict on your own.`,
     ...names.map((name) => catalog[name].guide),
   ].join(" ");
 function createServer(
@@ -78,7 +80,7 @@ function createServer(
   connection: string,
 ) {
   const server = new Server(
-    { name: "agent-kit", version: "0.1.0-beta.3" },
+    { name: "agent-kit", version: "0.1.0-beta.4" },
     {
       capabilities: { tools: {}, resources: {} },
       instructions: instructions(names),
@@ -148,7 +150,7 @@ function createServer(
         ...(reason && { reason }),
         ms: Date.now() - started,
       });
-    let sent = false;
+    let sent: { reads: boolean } | undefined;
     try {
       const target = await session.route(params.name);
       if (!target) throw new ProductError("denied", "no such tool");
@@ -174,9 +176,10 @@ function createServer(
           false,
         );
       }
-      sent = true;
+      sent = found;
       const result = await service.call(target.tool, args);
-      note(result.isError ? "refused" : "ok");
+      if (result.isError) note("refused", codeOf(result));
+      else note("ok");
       return result;
     } catch (error) {
       const { outcome, reason } = explain(error);
@@ -184,15 +187,29 @@ function createServer(
       if (outcome === "denied") return missing();
       if (outcome === "refused")
         return failure((error as ProductError).message, false);
+      const its = product
+        ? product[0]!.toUpperCase() + product.slice(1)
+        : "a product";
       return failure(
-        sent
-          ? "Product did not confirm the result. Check current history before retrying. Reuse the original change ID."
-          : "Kit could not reach this product just now. Nothing was changed. Try again in a moment.",
+        !sent
+          ? `Kit could not reach ${its} just now, so this call did nothing. Try it again in a moment. The other products are not affected.`
+          : sent.reads
+            ? `${its} did not answer. This call only reads, so it is safe to try it again in a moment. The other products are not affected.`
+            : `${its} did not confirm this, so nobody knows yet whether it was done. If you gave a change ID or a seen, send the very same call again: it happens only once. If not, look at the current state before you try again.`,
         true,
       );
     }
   });
   return server;
+}
+/** The code at the front of a refusal, as products write it: "invalid: …" or "Refused (invalid): …". Never its words. */
+function codeOf({ content }: CallToolResult) {
+  const [first] = content;
+  if (first?.type !== "text") return;
+  const found = /^(?:[A-Z][a-z]+ \(([a-z_]{1,40})\)|([a-z_]{1,40})): /.exec(
+    first.text,
+  );
+  return found?.[1] ?? found?.[2];
 }
 export function gateway(
   env: NodeJS.ProcessEnv,

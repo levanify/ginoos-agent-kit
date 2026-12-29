@@ -18,6 +18,25 @@ const button = (text, click, klass) => {
   b.onclick = () => run(click);
   return b;
 };
+/** An answer written for the agent: without what only the agent needs, and with `act(id)` in place of each id. */
+function answer(content, ids, act) {
+  const text = content
+    .replace(/^<agent-\w+>\n.*\n/, "")
+    .replace(/\n?<\/agent-\w+>\s*$/, "");
+  const shown = node("pre");
+  let from = 0;
+  for (const found of text.matchAll(ids)) {
+    shown.append(text.slice(from, found.index), ...act(found[0]));
+    from = found.index + found[0].length;
+  }
+  shown.append(text.slice(from));
+  return shown;
+}
+const link = (text, id, click) => {
+  const b = button(text, click, "link");
+  b.setAttribute("aria-label", text + " " + id);
+  return b;
+};
 function input(label, value = "") {
   const i = node("input");
   i.value = value;
@@ -45,6 +64,8 @@ let writable = false,
   dirty = false,
   loaded = false,
   blank = true,
+  /** The last answer failed, so the next good one is drawn even if nothing changed: the warning has to go. */
+  stale = false,
   checking = false,
   args = {},
   host = {},
@@ -52,7 +73,7 @@ let writable = false,
   receive,
   emptied,
   attempt,
-  interval;
+  timer;
 const pending = new Map();
 /**
  * What went wrong with a request:
@@ -80,6 +101,7 @@ function unsaved() {
 /** Shows the panel anew. */
 function draw(...parts) {
   blank = false;
+  stale = false;
   work.replaceChildren(...parts);
 }
 /** A field whose text would be missed. */
@@ -138,7 +160,14 @@ async function look(name, params) {
     throw e;
   }
 }
-const tool = async (name, params) => (await look(name, params)).text;
+async function tool(name, params) {
+  try {
+    return (await look(name, params)).text;
+  } catch (e) {
+    stale = true;
+    throw e;
+  }
+}
 const data = async (name, params) => JSON.parse(await tool(name, params));
 /**
  * Writes. What people typed stays, and `check` reads again to find out whether they may still see the rest.
@@ -155,14 +184,9 @@ async function change(name, params, check) {
 async function edit(name, params, check) {
   const key = JSON.stringify([name, params]);
   if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() };
-  try {
-    const text = await change(name, { ...params, changeId: attempt.id }, check);
-    attempt = undefined;
-    return JSON.parse(text);
-  } catch (e) {
-    if (e.kind === "refused") attempt = undefined;
-    throw e;
-  }
+  const text = await change(name, { ...params, changeId: attempt.id }, check);
+  attempt = undefined;
+  return JSON.parse(text);
 }
 function context(selection) {
   if (host.updateModelContext)
@@ -183,22 +207,64 @@ async function run(fn) {
     work.inert = false;
   }
 }
-/** `read` runs also while somebody types, because access can end then. `show` waits until they are done. */
+const soon = 5500,
+  seldom = 30000;
+/**
+ * `read` runs also while somebody types, because access can end then. `show` waits until they are done.
+ * A chat keeps many panels, and some apps take their calls one at a time. So one that nobody uses
+ * and where nothing changes asks less and less, and one that is out of sight does not ask.
+ */
 function watch(read, show) {
-  clearInterval(interval);
-  interval = setInterval(async () => {
-    if (document.hidden || busy || checking) return;
-    if (!dirty && !work.contains(document.activeElement))
-      return run(async () => show(await read()));
-    checking = true;
-    try {
-      await read();
-    } catch (e) {
-      if (active) say(e.message, true);
-    } finally {
-      checking = false;
+  let last,
+    pause = soon,
+    seen = true;
+  const next = (time) => {
+    pause = time;
+    clearTimeout(timer);
+    if (active) timer = setTimeout(check, time);
+  };
+  async function check() {
+    if (document.hidden || !seen) return;
+    let same = false;
+    const again = async () => {
+      const now = await read(),
+        text = JSON.stringify(now);
+      same = text === last;
+      last = text;
+      return now;
+    };
+    if (!busy && !checking) {
+      if (!dirty && !work.contains(document.activeElement))
+        await run(async () => show(await again()));
+      else {
+        checking = true;
+        try {
+          await again();
+        } catch (e) {
+          if (active) say(e.message, true);
+        } finally {
+          checking = false;
+        }
+      }
     }
-  }, 5500);
+    next(same ? Math.min(pause * 2, seldom) : soon);
+  }
+  const wake = () => {
+    pause = soon;
+    clearTimeout(timer);
+    if (active) check();
+  };
+  new IntersectionObserver((entries) => {
+    const was = seen;
+    seen = entries.at(-1).isIntersecting;
+    if (seen && !was) wake();
+  }).observe(document.documentElement);
+  document.addEventListener("visibilitychange", wake);
+  for (const use of ["pointerdown", "keydown"])
+    document.addEventListener(use, () => {
+      if (pause > soon) next(soon);
+    });
+  next(soon);
 }
 /** `onEmpty` puts back what holds nothing of the product, such as a search field. */
 function boot(onOpen, onReload, onEmpty) {
@@ -227,7 +293,7 @@ function boot(onOpen, onReload, onEmpty) {
       applyTheme(m.params);
     else if (m.method === "ui/resource-teardown") {
       active = false;
-      clearInterval(interval);
+      clearTimeout(timer);
       work.replaceChildren();
       heading.textContent = "";
       say("");
@@ -239,7 +305,7 @@ function boot(onOpen, onReload, onEmpty) {
       document.documentElement.style.colorScheme = info.theme;
   }
   request("ui/initialize", {
-    appInfo: { name: "Agent Kit", version: "0.1.0-beta.3" },
+    appInfo: { name: "Agent Kit", version: "0.1.0-beta.4" },
     protocolVersion: "2026-01-26",
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   })
@@ -247,6 +313,12 @@ function boot(onOpen, onReload, onEmpty) {
       host = info.hostCapabilities || {};
       applyTheme(info.hostContext);
       post({ method: "ui/notifications/initialized" });
+      new ResizeObserver(() =>
+        post({
+          method: "ui/notifications/size-changed",
+          params: { height: document.documentElement.offsetHeight },
+        }),
+      ).observe(document.documentElement);
     })
     .catch(() => say("Open in a compatible chat.", true));
 }

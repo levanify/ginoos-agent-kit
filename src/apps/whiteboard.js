@@ -271,6 +271,7 @@ boot(async (text) => {
     watch(read, async (now) => {
       if (
         blank ||
+        stale ||
         now.revision !== state.revision ||
         now.mayEdit !== state.mayEdit ||
         now.yourRole !== state.yourRole

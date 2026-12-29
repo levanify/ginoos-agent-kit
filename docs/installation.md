@@ -54,12 +54,12 @@ Add a grant for its Access project and its URL in Kit. Restart both services and
 
 | Service | Tested release | Kit setting | Open work |
 | --- | --- | --- | --- |
-| Office | [0.1.0-beta.9](https://github.com/levanify/agent-office-sdk/releases/tag/v0.1.0-beta.9) | `OFFICE_MCP` | `office_open` |
-| Sites | [0.3.0](https://github.com/levanify/agent-sites-sdk/releases/tag/v0.3.0) | `SITES_MCP` | `sites_preview_site` |
-| Tables | [0.6.0](https://github.com/levanify/agent-tables-sdk/releases/tag/v0.6.0) | `TABLES_MCP` | `tables_read_base` |
-| Whiteboard | [0.5.0](https://github.com/levanify/agent-whiteboard-sdk/releases/tag/v0.5.0) | `WHITEBOARD_MCP` | `whiteboard_read_board` |
-| Brain | [0.3.0](https://github.com/levanify/agent-brain-sdk/releases/tag/v0.3.0) | `BRAIN_MCP` | `brain_search`, `brain_open` |
-| Memory | [0.7.0](https://github.com/levanify/agent-memory-sdk/releases/tag/v0.7.0) | `MEMORY_MCP` | `memory_recall` |
+| Office | [0.1.0-beta.10](https://github.com/levanify/agent-office-sdk/releases/tag/v0.1.0-beta.10) | `OFFICE_MCP` | `office_open` |
+| Sites | [0.3.1](https://github.com/levanify/agent-sites-sdk/releases/tag/v0.3.1) | `SITES_MCP` | `sites_preview_site` |
+| Tables | [0.7.0](https://github.com/levanify/agent-tables-sdk/releases/tag/v0.7.0) | `TABLES_MCP` | `tables_read_base` |
+| Whiteboard | [0.5.1](https://github.com/levanify/agent-whiteboard-sdk/releases/tag/v0.5.1) | `WHITEBOARD_MCP` | `whiteboard_read_board` |
+| Brain | [0.3.1](https://github.com/levanify/agent-brain-sdk/releases/tag/v0.3.1) | `BRAIN_MCP` | `brain_search`, `brain_open` |
+| Memory | [0.7.1](https://github.com/levanify/agent-memory-sdk/releases/tag/v0.7.1) | `MEMORY_MCP` | `memory_recall` |
 
 **Memory** requires an ordinary grant and a top-level `"personal": ["project_memory"]` in the same Access policy. Use your actual project ID. Everyone must check it separately. Memory is private to the person in the selected organization. Shared search excludes Memory and Brain content.
 
@@ -68,6 +68,8 @@ Add a grant for its Access project and its URL in Kit. Restart both services and
 **Harness** is optional. In [Harness v0.2.0](https://github.com/levanify/agent-harness-sdk/releases/tag/v0.2.0), configure the same Access server and set `KIT_MCP` to the exact Kit MCP URL. Connect it under Products. This mode keeps other saved connections inactive. Native clients work independently of Harness.
 
 ## Check an upgrade
+
+**From 0.1.0-beta.3:** update every product to the version in the table first, then Kit. Connections stay as they are.
 
 **From 0.1.0-beta.2:** update every product to the version in the table first, then Kit. The new products also work with beta.2, so you can do this one at a time. This version of Kit leaves out a product that is older, and its log says `no contract`. Connections stay as they are.
 

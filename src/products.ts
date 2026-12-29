@@ -41,33 +41,31 @@ type Known = {
 export const catalog: Record<Product, Known> = {
   office: {
     views: "ui://office/",
-    guide:
-      "Use office_fetch with what history for context. Show results with office_open.",
+    guide: "Show files with office_open.",
   },
   sites: {
     views: "ui://agent-sites/",
-    guide:
-      "Use sites_get_site for context. Show results with sites_preview_site. Never publish a draft on your own.",
+    guide: "Show sites with sites_preview_site, and never publish on your own.",
   },
   tables: {
     views: "ui://kit/tables/",
-    guide: "Display a base with tables_read_base.",
+    guide: "Show bases with tables_read_base.",
     app: apps.tables,
   },
   whiteboard: {
     views: "ui://kit/whiteboard/",
-    guide: "Display a board with whiteboard_read_board.",
+    guide: "Show boards with whiteboard_read_board.",
     app: apps.whiteboard,
   },
   brain: {
     views: "ui://kit/brain/",
-    guide: "Display a source with brain_open.",
+    guide: "Show sources with brain_open.",
     app: apps.brain,
   },
   memory: {
     views: "ui://kit/memory/",
     guide:
-      "Use memory only on explicit request, and display it with memory_recall. Never copy private facts into shared work without approval.",
+      "Use memory only when asked, show it with memory_recall, and never copy private facts into shared work without approval.",
     personal: true,
     app: apps.memory,
   },
