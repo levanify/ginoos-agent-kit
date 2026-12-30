@@ -63,7 +63,8 @@ async function start(
       fetch(origin + path, {
         method: "POST",
         headers: {
-          ...{ origin, "content-type": "application/json" },
+          origin,
+          "content-type": "application/json",
           accept: "application/json, text/event-stream",
           ...headers,
         },
@@ -151,12 +152,15 @@ test("the command tells Agent Access what agents did before it ends", async (t) 
   const answers: Record<string, (input: never) => unknown> = {
     agent: () => ({
       ...identity,
-      ...{ agent: { id: "con_1", name: "Planner" }, organization: org },
+      agent: { id: "con_1", name: "Planner" },
+      organization: org,
       scopes: ["read", "write"],
     }),
     members: ({ principals }: { principals: string[] }) =>
       principals.map((principal) => ({
-        ...{ principal, people: [person], more: false },
+        principal,
+        people: [person],
+        more: false,
       })),
     record: ({ actions }: { actions: typeof recorded }) => {
       recorded.push(...actions);
@@ -184,7 +188,8 @@ test("the command tells Agent Access what agents did before it ends", async (t) 
   const { port } = access.address() as AddressInfo;
   const kanban = await start(t, folder(t), {
     AGENT_ACCESS_URL: "http://127.0.0.1:" + port,
-    ...{ AGENT_ACCESS_ID: "prj_1", AGENT_ACCESS_SECRET: "secret" },
+    AGENT_ACCESS_ID: "prj_1",
+    AGENT_ACCESS_SECRET: "secret",
     KANBAN_MANAGED: "1",
   });
   const metadata = "/.well-known/oauth-protected-resource/mcp";

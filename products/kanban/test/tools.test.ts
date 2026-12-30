@@ -59,7 +59,9 @@ const examples: Record<ToolName, Example> = {
     gives: ({ org, a, b }) => ({
       organization: org,
       actor: { id: a.id, name: "Anna" },
-      ...{ admin: false, write: true, delegated: false },
+      admin: false,
+      write: true,
+      delegated: false,
       members: [
         { id: a.id, name: "Anna" },
         { id: b.id, name: "Bob" },
@@ -81,7 +83,11 @@ const examples: Record<ToolName, Example> = {
     input: { before: 2 },
     gives: ({ b }) => [
       {
-        ...{ id: 1, seen: false, task, title: "First", reason: "assigned" },
+        id: 1,
+        seen: false,
+        task,
+        title: "First",
+        reason: "assigned",
         author: { id: b.id, name: "Bob" },
       },
     ],
@@ -90,7 +96,10 @@ const examples: Record<ToolName, Example> = {
   project: {
     input: { project },
     gives: ({ b }) => ({
-      ...{ key: project, name: "Web", owner: b.id, revision: 1 },
+      key: project,
+      name: "Web",
+      owner: b.id,
+      revision: 1,
       tasks: [{ id: task, comments: [{ body: "Look" }] }],
     }),
     about: project,
@@ -118,7 +127,9 @@ const examples: Record<ToolName, Example> = {
   },
   commit: {
     input: {
-      ...{ project, expectedRevision: 1, requestId: "move" },
+      project,
+      expectedRevision: 1,
+      requestId: "move",
       edits: [{ type: "move", task, column: "doing" }],
     },
     gives: ({ a }) => ({
@@ -323,8 +334,13 @@ test("what an agent did is reported once, with IDs and without words", async (t)
           done.map((one) => ({ ...one, ms: 0 })),
           [
             {
-              ...{ action: name, outcome, item, trace, ms: 0 },
-              ...{ person: a.id, organization },
+              action: name,
+              outcome,
+              item,
+              trace,
+              ms: 0,
+              person: a.id,
+              organization,
             },
           ],
         );
