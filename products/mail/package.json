@@ -16,7 +16,7 @@
     "format": "prettier --write .",
     "lint": "prettier --check . && biome lint --error-on-warnings .",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && node --test \"tests/*.test.ts\"",
+    "test": "pnpm build && node --test --test-force-exit --test-timeout=120000 \"tests/*.test.ts\"",
     "check": "node scripts/standard.mjs && pnpm lint && pnpm typecheck && pnpm test",
     "pack:sdk": "pnpm build && node pack.mjs"
   },

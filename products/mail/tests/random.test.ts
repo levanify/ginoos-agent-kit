@@ -150,6 +150,7 @@ test('the pages of a search hold every match once, the newest first, however the
         const page = db.search(one.id, { unread, limit, cursor })
         assert.ok(page.items.length <= limit)
         found.push(...page.items)
+        assert.ok(found.length <= list.length, 'The pages do not end.')
         cursor = page.next
       } while (cursor)
       const wanted = list.filter((x) => !unread || x.unread)
