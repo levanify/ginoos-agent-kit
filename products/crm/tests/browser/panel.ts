@@ -2,15 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { showPanel, type ToolCall } from "@agent-kit/product/testing";
-import { chromium } from "playwright";
 import { first, organizations } from "../crew.ts";
+import { launch } from "../desk.ts";
 
 test("the record view shows the record, follows changes and empties itself when access ends", async (t) => {
-  const { CHROMIUM } = process.env;
-  const browser = await chromium.launch(
-    CHROMIUM ? { executablePath: CHROMIUM } : {},
-  );
-  t.after(() => browser.close());
+  const browser = await launch(t);
   const { access, agent } = await organizations(t);
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
