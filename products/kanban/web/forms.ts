@@ -84,7 +84,8 @@ function taskIn(p: Project, id?: string, column?: string) {
   const values = {
     title: t?.title ?? "",
     description: t?.description ?? "",
-    column: t?.column ?? column ?? first?.id ?? "",
+    // The button above the board names no column.
+    column: t?.column ?? (column || first?.id || ""),
     assignee: t?.assignee ?? null,
     priority: t?.priority ?? "none",
     kind: t?.kind ?? "task",
