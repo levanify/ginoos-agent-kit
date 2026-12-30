@@ -3,7 +3,8 @@ import { type Cut, invalid } from "./engine.ts";
 function parseTime(value: string) {
   const m = /^(?:(\d{1,2}):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value);
   if (!m) invalid("Use SRT or WebVTT timecodes with milliseconds.");
-  return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+  // Whole milliseconds first: 1 + 0.707 is not 1.707.
+  return ((Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) * 1000 + Number(m[4])) / 1000;
 }
 export function parseCaptions(text: string): Cut["subtitles"] {
   const normalized = text
