@@ -5,7 +5,6 @@ import {
   type Project,
   type Task,
 } from "../src/model.js";
-import { api } from "./api.js";
 import {
   area,
   blank,
@@ -19,12 +18,12 @@ import {
   read,
   small,
 } from "./controls.js";
-import { modal, open } from "./dialog.js";
+import { close, open } from "./dialog.js";
 import { click, edit } from "./editing.js";
 import { $, html } from "./html.js";
 import { state } from "./state.js";
 import { nameOf } from "./views.js";
-import { render, switchTo } from "./workspace.js";
+import { load, render, switchTo } from "./workspace.js";
 
 const priorities = [
   "none",
@@ -285,20 +284,25 @@ export const projectForm = () =>
       "",
       html`required pattern="[A-Za-z][A-Za-z0-9]{0,11}"`,
     )}${area("description", "Description")}`,
-    async (form) => {
-      const key = read(form, "key").toUpperCase();
-      await api("commit", {
+    async (form, to) => {
+      const data = new FormData(form);
+      const key = read(data, "key").toUpperCase();
+      const change = to.unanswered() ?? {
         project: key,
         expectedRevision: 0,
+        requestId: crypto.randomUUID(),
         edits: [
           {
-            type: "createProject",
-            name: read(form, "name"),
-            description: read(form, "description"),
+            type: "createProject" as const,
+            name: read(data, "name"),
+            description: read(data, "description"),
           },
         ],
-      });
-      modal.close();
+      };
+      await to.commit(change);
+      // Whoever closed the form does something else by now.
+      if (!form.isConnected) return load();
+      close(form);
       await switchTo(key);
     },
     "Create project",
@@ -371,18 +375,19 @@ export function filterForm(p: Project) {
         /><label for="blocked">Blocked</label>
       </header>`,
     async (form) => {
+      const data = new FormData(form);
       const chosen = ["priority", "kind", "cycle", "label", "dueBy"]
-        .map((name) => [name, read(form, name)])
+        .map((name) => [name, read(data, name)])
         .filter(([, value]) => value);
-      const assignee = read(form, "assignee");
+      const assignee = read(data, "assignee");
       state.filter = filters.parse({
         ...(state.filter.text ? { text: state.filter.text } : {}),
         ...Object.fromEntries(chosen),
         ...(assignee && { assignee: assignee === NOBODY ? null : assignee }),
-        ...(form.has("overdue") && { overdue: true }),
-        ...(form.has("blocked") && { blocked: true }),
+        ...(data.has("overdue") && { overdue: true }),
+        ...(data.has("blocked") && { blocked: true }),
       });
-      modal.close();
+      close(form);
       render();
     },
     "Apply filters",

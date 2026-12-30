@@ -15,6 +15,8 @@ export type Tab = keyof typeof tabs;
 /** What the page shows. `workspace.ts` loads it, and the views only read it. */
 export interface State {
   me: Me;
+  /** The session is over, or somebody else signed in. Only a new page ends that. */
+  ended: boolean;
   organization: string;
   space: Space;
   project: Project | undefined;
@@ -26,7 +28,12 @@ export interface State {
   filter: Filter;
 }
 export const state: State = {
-  me: { organizations: [], connecting: { address: "", page: null, key: null } },
+  me: {
+    person: { id: "", name: "" },
+    organizations: [],
+    connecting: { address: "", page: null, key: null },
+  },
+  ended: false,
   organization: "",
   space: {
     organization: "",

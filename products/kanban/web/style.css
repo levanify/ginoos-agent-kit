@@ -563,6 +563,9 @@ details[open] {
   flex-direction: column;
   gap: 14px;
 }
+dialog section[inert] {
+  opacity: 0.6;
+}
 dialog section > * {
   flex-shrink: 0;
 }
@@ -628,6 +631,9 @@ code {
   background: #25243a;
   color: white;
   z-index: 20;
+}
+#toast a {
+  color: inherit;
 }
 @media (max-width: 1000px) {
   #root {

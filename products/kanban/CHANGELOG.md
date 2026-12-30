@@ -8,6 +8,9 @@
 - The SDK has `concerns(change)`: the IDs of everybody whom a change can assign or notify. The database is the same.
 - `search` leaves out the description, comments, checklist, links and references of a task, because an agent reads all that it gets. `task` and `project` have them. The other tools take and return the same as before, and so does the SDK.
 - A form saves only what was changed in it, also when somebody else changed the project meanwhile. If both changed the same field, it shows both and lets you choose. Before, it could not be saved, and it split labels with a comma.
+- A save whose answer was lost can be sent again and is done once. Before, it made a second task or comment.
+- An answer that comes late no longer closes or fills a form that was opened meanwhile.
+- A form stays when the session ends. Sign in again in another tab and save it. It is saved only for the person who opened it.
 - A task of another project opens from My tasks. Cards there no longer count comments and checklist items.
 - In organizations with more than 1,000 people, everybody on a board has their name. Some were shown as a former member.
 - When Agent Access cannot be reached, the message says so, and that nothing was changed. The status is 502. It was 500.

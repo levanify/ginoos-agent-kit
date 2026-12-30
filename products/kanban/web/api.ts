@@ -14,12 +14,16 @@ type Person = Space["members"][number];
 export const api = <N extends Name>(
   name: N,
   input: z.input<Tools[N]["input"]>,
-): Promise<Result<N>> => post(name, input);
+  organization?: string,
+): Promise<Result<N>> => post(name, input, organization);
 export const whoAmI = (): Promise<Me> => post("me", {});
 /** Those who have or reported a task of a project, and are members now. */
-export const peopleOf = (project: string): Promise<Person[]> =>
-  post("people", { project });
+export const peopleOf = (
+  project: string,
+  organization?: string,
+): Promise<Person[]> => post("people", { project }, organization);
 
+/** The server said no. Any other error means that its answer did not come. */
 export class Refused extends Error {
   constructor(
     message: string,
@@ -30,23 +34,32 @@ export class Refused extends Error {
   }
 }
 
-async function post(name: string, body: object) {
-  const { organization } = state;
+async function post(
+  name: string,
+  body: object,
+  organization = state.organization,
+) {
+  const { person } = state.me;
   const r = await fetch("/api/" + name, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...(organization ? { "x-organization": organization } : {}),
+      ...(person.id ? { "x-member": person.id } : {}),
     },
     body: JSON.stringify(body),
   });
-  if (r.status === 401) location.reload();
-  if (!r.ok) {
-    const problem = await r.json().catch(() => null);
-    throw new Refused(
-      problem?.message || "Cannot access this workspace",
-      problem?.error,
-    );
+  if (r.status === 401) {
+    state.ended = true;
+    throw new Refused("Your session has ended.", "signedOut");
   }
-  return r.json();
+  if (r.ok) return r.json();
+  const problem = await r.json().catch(() => null);
+  // An error page of something in between does not say what the server did.
+  if (!problem?.error && r.status >= 500)
+    throw Error("The server cannot be reached. Try again soon.");
+  throw new Refused(
+    problem?.message || "Cannot access this workspace",
+    problem?.error,
+  );
 }

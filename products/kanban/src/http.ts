@@ -16,6 +16,7 @@ import { type Visit, visit } from "./visit.js";
 
 /** What the page asks for first. */
 export type Me = {
+  person: { id: string; name: string };
   organizations: { id: string; name: string }[];
   connecting: Connecting;
 };
@@ -56,6 +57,9 @@ export function application(db: Kanban, people: People, origin: string) {
     if (who instanceof Response) return who;
     if (!who)
       return c.req.path === "/" ? people.ask(req) : c.text("Sign in", 401);
+    // What somebody typed is not saved for somebody else, who signed in in another tab.
+    const member = c.req.header("x-member");
+    if (member && member !== who.person.id) return c.text("Sign in", 401);
     c.set("who", who);
     return next();
   });
@@ -77,7 +81,9 @@ export function application(db: Kanban, people: People, origin: string) {
   app.post("/api/me", async (c, next) => {
     if (isAgent(c.req.raw)) return next();
     const who = c.get("who");
+    const { id, name } = who.person;
     return c.json<Me>({
+      person: { id, name },
       organizations: who.organizations.map(({ id, name }) => ({ id, name })),
       connecting: await people.connecting(who),
     });

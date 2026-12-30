@@ -3,7 +3,7 @@ import type { Project } from "../src/model.js";
 import type { Action } from "./actions.js";
 import { api, whoAmI } from "./api.js";
 import { btn, taskButton } from "./controls.js";
-import { modal, open, warn } from "./dialog.js";
+import { close, modal, open, opened, root, warn } from "./dialog.js";
 import { click } from "./editing.js";
 import {
   colForm,
@@ -19,7 +19,7 @@ import { $, append, html } from "./html.js";
 import { draw } from "./icons.js";
 import { state, type Tab, tabs } from "./state.js";
 import { card } from "./views.js";
-import { generation, load, render, root, switchTo } from "./workspace.js";
+import { generation, load, render, switchTo } from "./workspace.js";
 
 const orElse = <T>(list: T[], none: string) =>
   list.length ? list : html`<p>${none}</p>`;
@@ -71,8 +71,9 @@ const anywhere = {
     );
   },
   async seen(through: string) {
+    const form = opened();
     await api("markRead", { through: Number(through) });
-    modal.close();
+    close(form);
     await load();
   },
   async mine() {

@@ -1,9 +1,10 @@
 /** Saves what somebody changed, and only that, while others work on the same project. */
-import type { Edit, Project } from "../src/model.js";
-import { api, Refused } from "./api.js";
-import { modal, open } from "./dialog.js";
+import type { Change, Edit, Project } from "../src/model.js";
+import { Refused } from "./api.js";
+import { close, open, opened } from "./dialog.js";
 import { $, type Html, html, show } from "./html.js";
 import { draw } from "./icons.js";
+import { type Sender, sender } from "./sender.js";
 import { state } from "./state.js";
 import { fetchProject, load } from "./workspace.js";
 
@@ -35,47 +36,47 @@ function merge<Fields extends object>(
   return { all, changed, clashes };
 }
 
+const changeOf = (p: Project, edits: Edit[]): Change => ({
+  project: p.key,
+  expectedRevision: p.revision,
+  requestId: crypto.randomUUID(),
+  edits,
+});
 /** If somebody else was first, nothing is saved, and it gives the project as it is now. */
-async function send(p: Project, edits: Edit[]) {
-  if (!edits.length) return undefined;
+async function send(to: Sender, change: Change) {
   try {
-    await api("commit", {
-      edits,
-      project: p.key,
-      expectedRevision: p.revision,
-      requestId: crypto.randomUUID(),
-    });
+    await to.commit(change);
     return undefined;
   } catch (err) {
     if (!(err instanceof Refused) || err.code !== "conflict") throw err;
-    const now = await fetchProject(p.key);
+    const now = await fetchProject(change.project, state, to.organization);
     // Nobody was first: something else is in the way, such as a column that is full.
-    if (now.revision === p.revision) throw err;
+    if (now.revision === change.expectedRevision) throw err;
     return now;
   }
-}
-async function done() {
-  modal.close();
-  await load();
 }
 
 /** One click, without a form in which to choose. It counts if its task is still where it was seen. */
 export async function click(edit: Edit) {
   const { project } = state;
   if (!project) return;
+  const form = opened();
+  const to = sender();
   const seen = (p: Project) => {
     const t = "task" in edit && p.tasks.find(({ id }) => id === edit.task);
     return t ? [t.column, t.archived] : p.archived;
   };
   for (let now: Project | undefined = project; now;) {
     if (!same(seen(now), seen(project))) {
-      await done();
+      close(form);
+      await load();
       const what = "task" in edit ? edit.task : project.name;
-      throw Error(what + " was changed by somebody else. Look at it again.");
+      throw Error(what + " was changed meanwhile. Look at it again.");
     }
-    now = await send(now, [edit]);
+    now = await send(to, changeOf(now, [edit]));
   }
-  await done();
+  close(form);
+  await load();
 }
 
 /** What a field is called and what is in it, in the words of the form. */
@@ -138,17 +139,23 @@ export function edit<Fields extends object>(
   open(
     title,
     content(values),
-    async (data) => {
+    async (form, to) => {
       const { values: before, read } = shown(start);
-      const mine = read($("form", modal));
+      const mine = read(form);
+      const data = new FormData(form);
       for (const name in mine)
         if (data.get("keep " + name) === "theirs") mine[name] = before[name];
-      for (let next: Project | undefined = start; next;) {
+      // Before any merge, which would take an own first save for the work of somebody else.
+      const asked = to.unanswered();
+      let next = asked ? await send(to, asked) : start;
+      while (next) {
         const now = shown(next);
         const { all, changed, clashes } = merge(before, mine, now.values);
         if (clashes.length) {
+          if (!form.isConnected)
+            throw Error("This was not saved. Somebody else changed it too.");
           start = next;
-          const section = $("section", modal);
+          const section = $("section", form);
           show(
             section,
             html`<p role="alert">
@@ -162,10 +169,12 @@ export function edit<Fields extends object>(
           draw();
           return;
         }
-        const isChanged = Object.keys(changed).length > 0;
-        next = await send(next, isChanged ? now.edits(changed, all) : []);
+        next = Object.keys(changed).length
+          ? await send(to, changeOf(next, now.edits(changed, all)))
+          : undefined;
       }
-      await done();
+      close(form);
+      await load();
     },
     submit,
     extra,

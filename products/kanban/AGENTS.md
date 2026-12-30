@@ -28,6 +28,8 @@ the shortest story that breaks a rule.
 | An address, header or cookie | `src/http.ts` |
 | What the page shows | `web/views.ts`. A dialog with fields is in `web/forms.ts` |
 | How a form saves while others work, and what happens when two people change the same field | `web/editing.ts` |
+| What a dialog does while an answer is slow, or after the session has ended | `web/dialog.ts`. After an `await`, use the form that `save` was given, never what is open now |
+| What happens when the answer to a save is lost | `web/sender.ts` |
 | What a button does | Its name in `web/actions.ts`, its handler in `web/app.ts`, a try in `test/browser/page.browser.ts` |
 | The view inside a chat | `web/panel.html`. It has no build step and no imports |
 | A release | The version in `package.json`, and what changed for users in `CHANGELOG.md` |
