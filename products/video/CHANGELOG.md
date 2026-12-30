@@ -30,6 +30,8 @@
 - Fixed: a film of 180 seconds could sometimes not be split.
 - Fixed: the search for titles ignores capitals in every alphabet, so "école" finds "École".
 - Fixed: a player that asks for the last bytes of a file gets them.
+- Fixed: the server did not stop while somebody had sent only half of a request, and was killed before Agent Access heard
+  what agents did last.
 - Releases have a package to install, `agent-video-sdk-0.3.0.tgz`, with the client, the server and the engine.
 - The server needs Node 26. An existing database is upgraded when it starts, so copy it first.
 
