@@ -135,7 +135,9 @@ export class Kanban {
         const p = current ?? emptyProject(project, s.actor.id);
         check(
           expectedRevision === undefined || expectedRevision === p.revision,
-          "Project changed. Reload before retrying.",
+          edits[0]?.type === "createProject"
+            ? "Project key already in use"
+            : "Project changed. Reload before retrying.",
           "conflict",
         );
         const at = new Date().toISOString();
