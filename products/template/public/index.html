@@ -24,11 +24,19 @@
     <main>
       <nav>
         <button id="new" type="button">New note</button>
+        <input id="search" type="search" aria-label="Search" placeholder="Search" maxlength="200" />
         <ul id="notes"></ul>
+        <button id="newest" type="button" hidden>Newest</button>
+        <button id="older" type="button" hidden>Older</button>
       </nav>
       <form id="editor" hidden>
         <input id="title" aria-label="Title" maxlength="200" required />
         <textarea id="body" aria-label="Text" maxlength="20000" rows="16"></textarea>
+        <section id="newer" aria-label="Changed meanwhile" hidden>
+          <p>Somebody changed this since you began to type. Your text above is not saved. To save it replaces this:</p>
+          <pre></pre>
+          <button id="discard" type="button">Discard mine</button>
+        </section>
         <div class="row">
           <button id="save" type="submit" class="main">Save</button>
           <agent-share id="share"></agent-share>

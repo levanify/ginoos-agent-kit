@@ -152,11 +152,11 @@ test("older notes are found by title, and reached one part after the other", asy
   const { tab, choose, send, key, shows } = await typing(t);
   for (let at = 0; at < 35; at++) await send(key, "POST", "/v1/notes", { title: `More ${at}` });
   const listed = tab.getByRole("navigation").getByRole("listitem");
-  await tab.getByLabel("Find by title").fill("OTHER");
+  await tab.getByLabel("Search").fill("OTHER");
   await tab.waitForFunction(() => document.querySelectorAll("#notes li").length === 1);
   await choose("Other");
   await shows("In Other");
-  await tab.getByLabel("Find by title").fill("");
+  await tab.getByLabel("Search").fill("");
   await tab.getByRole("button", { name: "Older" }).click();
   await tab.getByRole("button", { name: "Plan" }).waitFor();
   assert.equal(await listed.count(), 7);
@@ -173,6 +173,7 @@ test("the owner shares it, and somebody who may only read cannot change it", asy
   await tab.getByRole("dialog").getByRole("combobox").first().fill("Bob");
   await tab.getByRole("option", { name: /Bob/ }).click();
   await tab.getByRole("dialog").getByRole("listitem").filter({ hasText: "Bob" }).waitFor();
+  tab.on("dialog", () => assert.fail("Nothing was typed into it, so leaving asks nothing"));
   await openAs(bob, address);
   await tab.getByRole("button", { name: "<b>Plan</b>" }).waitFor();
   assert.equal(await tab.getByLabel("Text").isEditable(), false);

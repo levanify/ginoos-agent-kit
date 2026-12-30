@@ -1,5 +1,5 @@
 import type { Connecting, Identity } from "@agent-access/client";
-import type { Note, Summary, Version } from "../src/model.ts";
+import type { Content, Note, Summary, Version } from "../src/model.ts";
 
 type Me = Pick<Identity, "organizations"> & { connecting: Connecting };
 type View = Note & { history: Version[]; writable: boolean };
@@ -15,20 +15,29 @@ const title = element("title", HTMLInputElement);
 const body = element("body", HTMLTextAreaElement);
 const save = element("save", HTMLButtonElement);
 const share = element("share", HTMLElement);
+const newer = element("newer", HTMLElement);
+const search = element("search", HTMLInputElement);
+const newest = element("newest", HTMLButtonElement);
+const older = element("older", HTMLButtonElement);
 const organizations = element("organization", HTMLSelectElement);
 
 const address = new URLSearchParams(location.search);
 let organization = address.get("organization") ?? "";
-let open: View | null = null;
+let open: View | undefined;
+/** What was clicked last. Until its answer is there, `open` is still the one before. */
+let chosen: string | undefined;
+/** What was typed and is not saved, for each note, and the revision that it was typed into. */
+const drafts = new Map<string, Content & { revision: number }>();
+/** Where the part of the list begins that is shown. */
+let after = "";
 
 async function call<Answer>(path: string, input?: object): Promise<Answer> {
   const response = await fetch(`/api/${path}`, {
     method: input ? "POST" : "GET",
     ...(input && { body: JSON.stringify(input) }),
   });
-  if (response.status === 401) location.reload();
   const answer = await response.json();
-  if (!response.ok) throw Error(answer.error.message);
+  if (!response.ok) throw Error(answer.error.message, { cause: answer.error.code });
   return answer;
 }
 const within = (path: string) => `${encodeURIComponent(organization)}/${path}`;
@@ -40,6 +49,11 @@ async function run(work: () => Promise<void>) {
     await work();
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : String(error);
+    if (error instanceof Error && error.cause === "signed_out") {
+      const link = Object.assign(document.createElement("a"), { href: "/", target: "_blank" });
+      link.textContent = "Sign in in another tab";
+      status.replaceChildren("Your session ended. What you typed is still here. ", link);
+    }
   }
 }
 function button(text: string, work: () => Promise<void>) {
@@ -56,20 +70,37 @@ function item(...parts: (Node | string)[]) {
 }
 
 async function list() {
-  const { notes } = await call<{ notes: Summary[] }>(within("notes"));
+  const query = () => String(new URLSearchParams({ text: search.value, after }));
+  const asked = query();
+  const { notes, next } = await call<{ notes: Summary[]; next: string | null }>(within(`notes?${asked}`));
+  if (asked !== query()) return;
+  newest.hidden = !after;
+  older.hidden = next === null;
+  older.value = next ?? "";
   const items = notes.map(({ id, title }) => {
-    const choose = button(title, () => show(id));
+    const choose = button(drafts.has(id) ? `${title} · not saved` : title, () => show(id));
     choose.setAttribute("aria-current", String(id === open?.id));
     return item(choose);
   });
   element("notes", HTMLUListElement).replaceChildren(...items);
 }
 async function show(id: string) {
-  const now = await call<View>(within(`notes/${id}/view`));
+  chosen = id;
+  let now: View;
+  try {
+    now = await call<View>(within(`notes/${id}/view`));
+  } catch (error) {
+    if (chosen === id) chosen = open?.id;
+    throw error;
+  }
+  if (chosen !== id) return;
   open = now;
+  const draft = drafts.get(id);
+  newer.hidden = !draft || draft.revision === now.revision;
+  newer.querySelector("pre")?.replaceChildren(`${now.title}\n\n${now.body}`);
   history.replaceState(null, "", `?${new URLSearchParams({ organization, note: id })}`);
-  title.value = now.title;
-  body.value = now.body;
+  title.value = (draft ?? now).title;
+  body.value = (draft ?? now).body;
   title.readOnly = body.readOnly = !now.writable;
   save.hidden = !now.writable;
   share.setAttribute("src", `/api/${within(`notes/${id}/sharing`)}`);
@@ -86,8 +117,17 @@ async function show(id: string) {
 async function write(what: "edits" | "restore", input: object) {
   if (!open) return;
   const { id, revision } = open;
-  await call(within(`notes/${id}/${what}`), { revision, ...input });
-  await show(id);
+  const sent = drafts.get(id);
+  try {
+    const saved = await call<Note>(within(`notes/${id}/${what}`), { revision, ...input });
+    const draft = drafts.get(id);
+    if (what === "edits" && draft === sent) drafts.delete(id);
+    else if (what === "edits" && draft) draft.revision = saved.revision;
+  } catch (error) {
+    if (chosen === id && error instanceof Error && error.cause === "changed_since") await show(id);
+    throw error;
+  }
+  await (chosen === id ? show(id) : list());
   status.textContent = "Saved";
 }
 /** Until it worked, trying again is the same change. */
@@ -120,8 +160,33 @@ organizations.addEventListener("change", () => {
   location.search = String(new URLSearchParams({ organization: organizations.value }));
 });
 element("new", HTMLButtonElement).addEventListener("click", () => void run(create));
-editor.addEventListener("submit", (event) => {
+for (const field of [title, body])
+  field.addEventListener("input", () => {
+    if (!open) return;
+    const { revision } = drafts.get(open.id) ?? open;
+    drafts.set(open.id, { title: title.value, body: body.value, revision });
+  });
+editor.addEventListener("submit", async (event) => {
   event.preventDefault();
-  void run(() => write("edits", { title: title.value, body: body.value }));
+  save.disabled = true;
+  await run(() => write("edits", { title: title.value, body: body.value }));
+  save.disabled = false;
+});
+element("discard", HTMLButtonElement).addEventListener("click", () => {
+  if (!open) return;
+  const { id } = open;
+  drafts.delete(id);
+  void run(() => show(id));
+});
+/** Lists from there on. */
+function listFrom(start: string) {
+  after = start;
+  void run(list);
+}
+search.addEventListener("input", () => listFrom(""));
+newest.addEventListener("click", () => listFrom(""));
+older.addEventListener("click", () => listFrom(older.value));
+addEventListener("beforeunload", (event) => {
+  if (drafts.size) event.preventDefault();
 });
 void run(start);
