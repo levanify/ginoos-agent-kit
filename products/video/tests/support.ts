@@ -24,13 +24,21 @@ export function must<T>(value: T, what = "a value"): NonNullable<T> {
   return value;
 }
 
-/** A server with two organizations. Alice is in both and Bob is in Studio. `key` is an agent of Alice in Studio. */
-export function setup(t: TestContext, { render, database = ":memory:" }: Partial<Setup> = {}) {
+/** Two organizations. Alice is in both and Bob is in Studio. */
+export function invite() {
   const people = pretendPeople(options);
   const org = people.organization("Studio");
   const other = people.organization("Other");
-  const alice = people.person("Alice", org, other);
-  const bob = people.person("Bob", org);
+  return { people, org, other, alice: people.person("Alice", org, other), bob: people.person("Bob", org) };
+}
+type Setup = { render: Renderer; database: string; cast: ReturnType<typeof invite> };
+
+/** A server for these people. `key` is an agent of Alice in Studio, and `read` one that may only read. */
+export function setup(
+  t: { after(end: () => void): void },
+  { render, database = ":memory:", cast = invite() }: Partial<Setup> = {},
+) {
+  const { people, org, alice, bob } = cast;
   const key = people.allow(alice.id, { organization: org });
   const read = people.allow(alice.id, { organization: org, scopes: ["read"] });
   const { app, close } = createVideo({ origin, people, database, ...(render && { render }) });
@@ -76,12 +84,8 @@ export function setup(t: TestContext, { render, database = ":memory:" }: Partial
       body: JSON.stringify({ principal: bob.in(org), ...(role && { role }) }),
     });
   return {
+    ...cast,
     app,
-    people,
-    org,
-    other,
-    alice,
-    bob,
     key,
     read,
     client,
@@ -94,8 +98,6 @@ export function setup(t: TestContext, { render, database = ":memory:" }: Partial
     share,
   };
 }
-type Setup = { render: Renderer; database: string };
-
 const toolList = z.object({
   tools: z.array(
     z.looseObject({

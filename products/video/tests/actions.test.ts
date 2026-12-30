@@ -1,13 +1,16 @@
 /**
  * Every action, tried as everybody who could call it. A new action does not compile until it has an
- * example here, and the example is then run over MCP and HTTP, by each role, twice, and against an old revision.
+ * example here, and the example is then run over MCP, HTTP and in the browser, by each role, twice, and against
+ * an old revision.
  */
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { ROLES } from "@agent-access/client";
 import { z } from "zod";
 import type { ActionName } from "../src/actions.ts";
-import { blackThenWhite, must, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, folder, invite, must, origin, setup, tone } from "./support.ts";
 
 type Prepared = { video: string; revision: number; clip: string; sound: string; comment: string };
 type Example = {
@@ -161,9 +164,7 @@ const openApi = z.object({
 });
 
 /** A project of Alice at revision 2 that has everything the examples use, rendered by a stand-in for the encoder. */
-async function prepare(t: TestContext) {
-  const world = setup(t, { render: async () => clip });
-  const { sdk, app, send } = world;
+async function fill({ sdk }: ReturnType<typeof setup>): Promise<Prepared> {
   const { id: video } = await sdk.create({ title: "Prepared", scenes: [opening] });
   const [footage, voice] = [
     await sdk.upload(video, "two.mp4", "video/mp4", clip),
@@ -176,17 +177,37 @@ async function prepare(t: TestContext) {
   });
   const comment = await sdk.comment(video, revision, 1, "Too long?");
   await sdk.render(video, revision);
-  const project: Prepared = { video, revision, clip: footage.id, sound: voice.id, comment: comment.id };
+  return { video, revision, clip: footage.id, sound: voice.id, comment: comment.id };
+}
+/** It is made once. Each test gets a copy of the database, so none sees what another did. */
+const cast = invite();
+let filled: Promise<{ database: Uint8Array; project: Prepared }> | undefined;
+async function prepare(t: TestContext) {
+  const database = join(folder(t), "video.sqlite");
+  const render = async () => clip;
+  filled ??= (async () => {
+    const ends: (() => void)[] = [];
+    const project = await fill(setup({ after: (end) => ends.push(end) }, { cast, database, render }));
+    for (const end of ends) end();
+    return { database: readFileSync(database), project };
+  })();
+  const { project, database: made } = await filled;
+  writeFileSync(database, made);
+  const world = setup(t, { cast, database, render });
+  const { sdk, app, alice } = world;
 
   const { paths } = openApi.parse(await (await app.request("/v1/openapi.json")).json());
-  /** Calls an action over HTTP, at the address that OpenAPI gives for it. */
-  async function http(token: string, name: string, { video, ...input }: Record<string, unknown>) {
+  /** Calls an action over HTTP, at the address that OpenAPI gives for it. Without a token, as Alice in the browser. */
+  async function http(token: string | null, name: string, { video, ...input }: Record<string, unknown>) {
     for (const [path, methods] of Object.entries(paths))
       for (const [method, { operationId }] of Object.entries(methods))
         if (operationId === name) {
-          const address = path.replace("{video}", String(video));
+          const address = (token ? "/v1" : "/api") + path.replace("{video}", String(video));
+          const headers = token ? bearer(token) : { cookie: alice.cookie, origin };
           const query = "?" + new URLSearchParams(Object.entries(input).map(([k, v]) => [k, String(v)]));
-          return method === "get" ? send(token, "GET", address + query) : send(token, "POST", address, input);
+          return method === "get"
+            ? app.request(address + query, { headers })
+            : app.request(address, { method: "POST", headers, body: JSON.stringify(input) });
         }
     throw Error(name + " is not in OpenAPI");
   }
@@ -199,30 +220,31 @@ async function prepare(t: TestContext) {
 for (const [name, { input, gives, least, repeats }] of Object.entries(examples)) {
   const title = (text: string) => name + ": " + text;
 
-  test(title("works the same over MCP and HTTP"), async (t) => {
+  test(title("works the same over MCP, HTTP and in the browser"), async (t) => {
     const mcp = await prepare(t);
     const before = mcp.people.actions.length;
     const answer = await mcp.call(mcp.key, name, input(mcp.project));
     assert.equal(answer.isError, false, answer.content[0]?.text);
     assert.partialDeepStrictEqual(must(answer.structuredContent), gives(mcp.project));
-
-    const http = await prepare(t);
-    const response = await http.http(http.key, name, input(http.project));
-    const { image, ...data } = z.record(z.string(), z.unknown()).parse(await response.json());
-    assert.equal(response.status, 200, JSON.stringify(data));
-    assert.partialDeepStrictEqual(data, gives(http.project));
-    assert.deepEqual(Object.keys(data).sort(), Object.keys(must(answer.structuredContent)).sort());
-    assert.equal(image, answer.content[1]?.data);
-
-    const about = (video: unknown) =>
-      input(mcp.project).video ?? (name === "create_video" ? video : undefined);
-    assert.partialDeepStrictEqual(
-      mcp.people.actions.slice(before),
-      [{ action: name, outcome: "ok", item: about(answer.structuredContent?.id), person: mcp.alice.id }],
+    const { video = answer.structuredContent?.id } = input(mcp.project);
+    assert.deepEqual(
+      mcp.people.actions.slice(before).map(({ action, outcome, item }) => [action, outcome, item]),
+      [[name, "ok", name === "list_videos" ? undefined : video]],
       "Agent Access hears of it once",
     );
-    assert.equal(mcp.people.actions.length, before + 1);
-    assert.partialDeepStrictEqual(must(http.people.actions.at(-1)), { action: name, outcome: "ok" });
+
+    for (const agent of [true, false]) {
+      const world = await prepare(t);
+      const { length } = world.people.actions;
+      const response = await world.http(agent ? world.key : null, name, input(world.project));
+      const { image, ...data } = z.record(z.string(), z.unknown()).parse(await response.json());
+      assert.equal(response.status, 200, JSON.stringify(data));
+      assert.partialDeepStrictEqual(data, gives(world.project));
+      assert.deepEqual(Object.keys(data).sort(), Object.keys(must(answer.structuredContent)).sort());
+      assert.equal(image, answer.content[1]?.data);
+      const reported = world.people.actions.slice(length).map(({ action, outcome }) => [action, outcome]);
+      assert.deepEqual(reported, agent ? [[name, "ok"]] : []);
+    }
   });
 
   test(title("needs the right scope, organization and role"), async (t) => {
@@ -266,6 +288,8 @@ for (const [name, { input, gives, least, repeats }] of Object.entries(examples))
     }
     if (must((await tools()).find((tool) => tool.name === name)).annotations.readOnlyHint)
       assert.deepEqual(once, before, "A read changed something");
+    // A render makes the same file again. tests/media.test.ts looks at what it saves.
+    else if (!name.includes("render")) assert.notDeepEqual(once, before, "Nothing was saved");
   });
 
   const nothing = { video: "", revision: 0, clip: "", sound: "", comment: "" };
