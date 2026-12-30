@@ -81,7 +81,7 @@ const reply = z.object({
       .array(z.object({ uri: z.string(), mimeType: z.string() }))
       .default([]),
     contents: z.array(z.object({ text: z.string() })).default([]),
-    content: z.array(z.object({ text: z.string() })).default([]),
+    content: z.array(z.looseObject({ text: z.string() })).default([]),
     isError: z.boolean().default(false),
     structuredContent: z
       .object({ value: z.any(), lookup: z.unknown().optional() })

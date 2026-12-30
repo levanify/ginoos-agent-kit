@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Browser, chromium, type Page } from "playwright";
-import { CrmClient } from "../src/client.ts";
-import { seed } from "../src/demo.ts";
-import { first, local, organizations } from "./crew.ts";
+import { CrmClient } from "../../src/client.ts";
+import { seed } from "../../src/demo.ts";
+import { first, local, organizations } from "../crew.ts";
 
 const { CHROMIUM, SCREENSHOTS } = process.env;
 
@@ -53,6 +53,10 @@ test("a local member works with every kind of record", async (t) => {
   const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
   await page.getByText("My follow-ups").waitFor();
   assert.equal(new URL(page.url()).hash, "");
+  // No other site can show the page inside its own, and nothing but its own scripts run on it.
+  const policy =
+    (await fetch(url)).headers.get("content-security-policy") ?? "";
+  assert.match(policy, /default-src 'self'.*frame-ancestors 'none'/);
   await picture(page, "local");
 
   await page.getByText("Log interaction").click();

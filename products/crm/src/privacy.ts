@@ -69,6 +69,9 @@ if (import.meta.main) {
     db.transaction("write", () => restrict(rows, id, Number(version)));
     console.log("Restricted linked task to its creator:", id);
   } else
-    throw Error("Use [--organization ID] review, or restrict TASK_ID VERSION");
+    throw Error(`Expected one of
+  review
+  restrict TASK_ID VERSION
+With --organization ID for an organization of Agent Access.`);
   db.close();
 }

@@ -1,0 +1,96 @@
+/** What HTTP adds to the tools: lists that can be narrowed, imports, the OpenAPI document and who asks. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type Filter, kinds } from "../src/client.ts";
+import { Database } from "../src/database.ts";
+import { application } from "../src/http.ts";
+import { version } from "../src/version.ts";
+import { local } from "./crew.ts";
+
+test("a list is narrowed by each filter, and says how many there are", async (t) => {
+  const { api, a, b } = await local(t);
+  const person = await api.create("people", { name: "Noor" });
+  const names = ["One", "Two", "Three"];
+  for (const [i, name] of names.entries())
+    await api.create("tasks", {
+      name,
+      due: `2026-05-0${i + 1}`,
+      ...(i === 0 && { ownerId: b.id, notes: "About the memo" }),
+      ...(i === 1 && { status: "Waiting", personIds: [person.id] }),
+    });
+  const wanted: [Filter, string[], number][] = [
+    [{}, ["Three", "Two", "One"], 3],
+    [{ q: "MEMO" }, ["One"], 1],
+    [{ related: person.id }, ["Two"], 1],
+    [{ ownerId: a.id }, ["Three", "Two"], 2],
+    [{ status: "Waiting" }, ["Two"], 1],
+    [{ dueThrough: "2026-05-02" }, ["Two", "One"], 2],
+    [{ limit: 1 }, ["Three"], 3],
+    [{ limit: 1, offset: 1 }, ["Two"], 3],
+  ];
+  for (const [filter, expected, count] of wanted) {
+    const { items, total } = await api.list("tasks", filter);
+    assert.deepEqual([items.map(({ name }) => name), total], [expected, count]);
+  }
+});
+
+test("the document describes every route of the API and no other", async (t) => {
+  const { url, a } = await local(t);
+  const spec = await (await fetch(`${url}/openapi.json`)).json();
+  assert.equal(spec.info.version, version);
+  const described = Object.entries<object>(spec.paths).flatMap(
+    ([path, methods]) =>
+      Object.keys(methods).map(
+        (method) => `${method.toUpperCase()} /v1${path}`,
+      ),
+  );
+  const { routes } = application(new Database(":memory:"), url);
+  const offered = routes
+    .filter(
+      ({ method, path }) =>
+        path.startsWith("/v1/") && !path.endsWith("*") && method !== "ALL",
+    )
+    .flatMap(({ method, path }) =>
+      (path.includes(":kind") ? kinds : [""]).map(
+        (kind) =>
+          `${method} ${path.replace(":kind", kind).replace(":id", "{id}")}`,
+      ),
+    );
+  assert.deepEqual(described.sort(), [...new Set(offered)].sort());
+  // Each is really there: the answer is about the request, and never that there is no such route.
+  for (const route of described) {
+    const [method = "", path = ""] = route.split(" ");
+    const response = await fetch(url + path.replace("{id}", a.id), {
+      method,
+      headers: {
+        authorization: `Bearer ${a.token}`,
+        "content-type": "application/json",
+      },
+      ...(method !== "GET" && { body: "{}" }),
+    });
+    const { error } = await response.json();
+    assert.ok(![405, 500].includes(response.status), route);
+    assert.notEqual(error, "Not found", route);
+  }
+});
+
+test("a member of a CRM on its own learns who and where they are", async (t) => {
+  const { api, a } = await local(t);
+  assert.deepEqual(await api.me(), {
+    organization: "local",
+    organizations: [{ id: "local", name: "This computer" }],
+  });
+  const { me, members, pipelines, tasks } = await api.workspace();
+  assert.deepEqual(me, { id: a.id, name: "Alex", role: "editor" });
+  assert.equal(members.length, 3);
+  assert.equal(pipelines.Sales[0], "Discovery");
+  assert.deepEqual(tasks, []);
+});
+
+test("an answer is never kept, and a page elsewhere cannot show or read it", async (t) => {
+  const { url } = await local(t);
+  const { headers } = await fetch(`${url}/health`);
+  assert.equal(headers.get("cache-control"), "no-store");
+  assert.equal(headers.get("x-content-type-options"), "nosniff");
+  assert.equal(headers.get("access-control-allow-origin"), null);
+});

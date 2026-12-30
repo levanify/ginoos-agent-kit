@@ -45,9 +45,8 @@ const app = application(db, origin, people);
 const server = serve(
   { fetch: app.fetch, port, hostname: env.HOST ?? "127.0.0.1" },
   () => {
-    console.log(`Agent CRM   ${origin}`);
-    if (link)
-      console.log(`Save this private sign-in link. Shown once.\n${link}`);
+    const once = `\nSave this private sign-in link. Shown once.\n${link}`;
+    console.log(`Agent CRM   ${origin}${link && once}`);
   },
 );
 /** Ends what is running, and tells Agent Access the rest of what agents did. */

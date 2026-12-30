@@ -26,11 +26,11 @@ function show(record) {
   );
   say("");
 }
-const reload = async () => show(await read());
+const open = async () => show(await read());
 boot(async () => {
   if (!lookup) throw Error("Open the record again.");
-  await reload();
+  await open();
   watch(read, show);
-}, reload);
+}, open);
 `;
 export const panel = panelPage("agent-crm", "CRM record", script);
