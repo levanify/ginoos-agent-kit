@@ -75,7 +75,7 @@ export class Kanban {
       const row = db
         .prepare("SELECT snapshot FROM projects WHERE org=? AND project=?")
         .get(org, key.parse(project));
-      if (row) return JSON.parse(String(row.snapshot));
+      return row && JSON.parse(String(row.snapshot));
     }
     function get(project: string) {
       const p = find(project);
@@ -120,7 +120,7 @@ export class Kanban {
         }
         const current = find(project);
         check(
-          current || edits[0].type === "createProject",
+          current || edits[0]?.type === "createProject",
           "Unknown project",
           "missing",
         );
@@ -139,9 +139,8 @@ export class Kanban {
             "task" in action
               ? p.tasks.find((t) => t.id === action.task)?.assignee
               : null;
-          const task = apply(p, action, s, at);
-          if (task) {
-            const item = p.tasks.find((t) => t.id === task)!;
+          const item = apply(p, action, s, at);
+          if (item) {
             const recipients = new Set<string>();
             if (item.assignee && item.assignee !== previous)
               recipients.add(item.assignee);
@@ -158,7 +157,7 @@ export class Kanban {
                   JSON.stringify({
                     at,
                     author: s.actor,
-                    task,
+                    task: item.id,
                     title: item.title,
                     reason:
                       action.type === "comment"
@@ -170,7 +169,7 @@ export class Kanban {
                 );
             }
           }
-          return task ? { action, task } : { action };
+          return item ? { action, task: item.id } : { action };
         });
         validate(p);
         const event = {
@@ -207,7 +206,7 @@ export class Kanban {
             .prepare(
               "SELECT COUNT(*) AS n FROM inbox WHERE org=? AND recipient=? AND seen=0",
             )
-            .get(org, s.actor.id)!.n,
+            .get(org, s.actor.id)?.n,
         ),
       inbox: (before = Number.MAX_SAFE_INTEGER): Notice[] =>
         db

@@ -249,7 +249,6 @@ export async function mcp(
     );
   }
   const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
   await server.connect(transport);

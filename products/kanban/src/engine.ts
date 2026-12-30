@@ -52,13 +52,27 @@ function place(p: Project, t: Task, column: string, before?: string) {
   t.column = column;
   p.tasks.splice(pos, 0, t);
 }
+/** Callers can pass explicit undefined for an optional property. It means the same as leaving it out. */
+function given<T extends object>(fields: T) {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof T]: Exclude<T[K], undefined> };
+}
 function put<T>(list: T[], value: T, same: (v: T) => boolean) {
   const index = list.findIndex(same);
   if (index < 0) list.push(value);
   else list[index] = value;
 }
-// Mutate a private transaction snapshot. Only the final state of a batch needs to fit WIP limits.
-export function apply(p: Project, e: Edit, s: Session, now: string) {
+/**
+ * Changes a private snapshot, and gives the task that it changed. Only the final state of a batch
+ * needs to fit work limits, which `validate` checks.
+ */
+export function apply(
+  p: Project,
+  e: Edit,
+  s: Session,
+  now: string,
+): Task | undefined {
   check(
     !p.archived || e.type === "configure",
     "Restore the project first",
@@ -69,7 +83,7 @@ export function apply(p: Project, e: Edit, s: Session, now: string) {
       check(!p.name, "Project key already in use", "conflict");
       p.name = e.name;
       p.description = e.description ?? "";
-      return;
+      return undefined;
     case "configure":
       check(
         s.admin || s.actor.id === p.owner,
@@ -91,25 +105,20 @@ export function apply(p: Project, e: Edit, s: Session, now: string) {
         p.columns = e.columns;
         for (const t of p.tasks) dates(p, t, now);
       }
-      return;
+      return undefined;
     case "saveCycle":
       check(e.cycle.start <= e.cycle.end, "Cycle ends before it starts");
       put(p.cycles, e.cycle, (c) => c.id === e.cycle.id);
-      return;
+      return undefined;
     case "saveView":
       put(p.views, e.view, (v) => v.name === e.view.name);
-      return;
+      return undefined;
     case "deleteView":
       p.views = p.views.filter((v) => v.name !== e.name);
-      return;
+      return undefined;
   }
   let t: Task;
   if (e.type === "create" || e.type === "update") {
-    // JS callers can pass explicit undefined for optional properties. Treat it
-    // as omission so that defaults and existing values survive serialization.
-    for (const field of Object.keys(e.fields) as (keyof typeof e.fields)[]) {
-      if (e.fields[field] === undefined) delete e.fields[field];
-    }
     const person = e.fields.assignee;
     check(
       !person || s.members.some((m) => m.id === person),
@@ -117,6 +126,8 @@ export function apply(p: Project, e: Edit, s: Session, now: string) {
     );
   }
   if (e.type === "create") {
+    const column = e.column ?? p.columns[0]?.id;
+    check(column, "Keep at least one board column");
     t = {
       id: p.key + "-" + (p.tasks.length + 1),
       archived: false,
@@ -125,7 +136,7 @@ export function apply(p: Project, e: Edit, s: Session, now: string) {
       updated: now,
       started: null,
       completed: null,
-      column: e.column ?? p.columns[0].id,
+      column,
       description: "",
       kind: "task",
       priority: "none",
@@ -140,7 +151,7 @@ export function apply(p: Project, e: Edit, s: Session, now: string) {
       cycle: null,
       links: [],
       comments: [],
-      ...e.fields,
+      ...given(e.fields),
     };
     place(p, t, t.column, e.before);
   } else {
@@ -152,7 +163,7 @@ export function apply(p: Project, e: Edit, s: Session, now: string) {
     );
     switch (e.type) {
       case "update":
-        Object.assign(t, e.fields);
+        Object.assign(t, given(e.fields));
         break;
       case "move":
         place(p, t, e.column, e.before);
@@ -167,7 +178,7 @@ export function apply(p: Project, e: Edit, s: Session, now: string) {
   }
   dates(p, t, now);
   t.updated = now;
-  return t.id;
+  return t;
 }
 
 export function validate(p: Project) {
@@ -261,7 +272,9 @@ export function report(p: Project, filter: Filter = {}) {
   const tasks = select(p, filter);
   const done = tasks.filter((t) => t.completed);
   const durations = done.flatMap((t) =>
-    t.started ? [Date.parse(t.completed!) - Date.parse(t.started)] : [],
+    t.started && t.completed
+      ? [Date.parse(t.completed) - Date.parse(t.started)]
+      : [],
   );
   return {
     total: tasks.length,

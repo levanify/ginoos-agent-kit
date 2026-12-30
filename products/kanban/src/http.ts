@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { People, AgentIdentity, Identity } from "@agent-access/client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { Kanban, requireThat as check, type Session } from "./index.js";
+import { type Kanban, requireThat as check, type Session } from "./index.js";
 import { actions, mcp, problem } from "./tools.js";
 
 export async function sessionFor(
