@@ -42,7 +42,12 @@ export function appFor(mail: Service, people?: People) {
   })
   const { push } = mail.auth.config
   const background = people && backgroundSync(mail, people)
-  app.use('/hooks/*', bodyLimit({ maxSize: 1000000 }))
+  const atMost = (maxSize: number) =>
+    bodyLimit({
+      maxSize,
+      onError: (c) => c.json({ code: 'size', message: 'Message is too large.' }, 413),
+    })
+  app.use('/hooks/*', atMost(1000000))
   if (push?.microsoft && background)
     app.post('/hooks/outlook', async (c) => {
       const challenge = c.req.query('validationToken')
@@ -126,13 +131,7 @@ export function appFor(mail: Service, people?: People) {
     )
     return undefined
   })
-  app.use(
-    '/api/*',
-    bodyLimit({
-      maxSize: 39000000,
-      onError: (c) => c.json({ code: 'size', message: 'Message is too large.' }, 413),
-    }),
-  )
+  app.use('/api/*', atMost(39000000))
   app.get('/api/overview', (c) => {
     const accounts = db.accounts(c.var.owner)
     const counts: Record<string, number> = {}
