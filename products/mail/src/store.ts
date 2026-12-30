@@ -176,11 +176,11 @@ export class Store {
       .map((r) => summary(this.decode<Detail>(r.body)))
   }
   /**
-   * Stands for one draft of one mailbox in `sends`, also after the account is disconnected and connected
+   * Stands for one draft of one mailbox in `sends`, whoever connected it, and also after the account is disconnected and connected
    * again. A fingerprint, because nothing about the mail may stay after a disconnect.
    */
   private draft(a: Local, id: string) {
-    const names = JSON.stringify([a.owner, a.provider, a.grant?.subject ?? a.id, id])
+    const names = JSON.stringify([a.provider, a.grant?.subject ?? a.id, id])
     return createHmac('sha256', this.key).update(names).digest('base64')
   }
   private hold(a: Local, draftId: string) {

@@ -13,7 +13,7 @@ Changes since 0.1.0-beta.1:
 - An Outlook message that is only a remote picture says so, and no longer shows its HTML.
 - Reconnecting a mailbox during a sync keeps the new access. Before, the sync could put the old one back.
 - A notification that is too large gets 413 instead of 500.
-- A draft that was sent, or may have been, stays closed for sending when its mailbox is disconnected and connected again. Before, it could go out twice. Of a disconnected mailbox only a one-way fingerprint of each such draft stays.
+- A draft that was sent, or may have been, stays closed for sending when its mailbox is disconnected and connected again. The same holds when two people connect one mailbox. Before, it could go out twice. Of a disconnected mailbox only a one-way fingerprint of each such draft stays.
 - An Outlook message no longer disappears from the inbox when Outlook names only what changed in it.
 - One message that Gmail or Outlook cannot give no longer stops the whole mailbox. The list and the accounts say how many are missing, and every sync tries them again.
 - The list stays while a mailbox is read again because the provider no longer knows its history. Before, it was empty until everything was back.
