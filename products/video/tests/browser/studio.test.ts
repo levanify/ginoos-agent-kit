@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { unzipSync } from "fflate";
 import type { Locator } from "playwright";
-import { folder, has } from "../support.ts";
-import { listen, openBrowser } from "./support.ts";
+import { folder, has, tone } from "../support.ts";
+import { hold, listen, lose, openBrowser, writes } from "./support.ts";
 
 const ffmpeg = (...args: string[]) =>
   execFileSync("ffmpeg", ["-v", "error", ...args], { maxBuffer: 64 * 1024 * 1024 });
@@ -38,8 +38,24 @@ async function studio(t: TestContext) {
   await status("Workspace ready");
   /** The project that is open, as an agent sees it. */
   const project = async () => server.sdk.read(new URL(page.url()).hash.slice(1));
-  return { ...server, page, click, saved, status, snap, download, project };
+  /** Opens a new film with these title cards. */
+  async function film(title: string, ...cards: string[]) {
+    const { id } = await server.sdk.create({ title, scenes: cards.map(card) });
+    await page.goto("about:blank");
+    await page.goto(server.origin + "/studio#" + id);
+    await status("Saved to workspace");
+    return id;
+  }
+  const shows = (selector: string, value: string) =>
+    page.waitForFunction(
+      ([selector = "", value]) => document.querySelector<HTMLInputElement>(selector)?.value === value,
+      [selector, value],
+    );
+  return { ...server, page, click, saved, status, snap, download, project, film, shows };
 }
+const card = (text: string) => ({ text, seconds: 2 });
+const TEXT = '#inspector [name="text"]';
+
 /** Drops one thing on another. Chromium does not start a native drag for a synthetic mouse in every version. */
 async function drag(from: Locator, to: Locator, clientX: number) {
   const dataTransfer = await from.evaluateHandle((el) => {
@@ -171,6 +187,172 @@ test("keeps changes that are not applied when an agent saves a newer revision", 
   await click("#reload");
   await saved(2);
   assert.equal(await page.inputValue("#title"), "By an agent");
+});
+
+test("a half-written note waits at its film", async (t) => {
+  const { page, click, film, shows } = await studio(t);
+  const [a, b] = [await film("A", "one"), await film("B", "two")];
+  await click('[data-tab="comments"]');
+  await page.fill("#note", "About B, half wr");
+  await page.selectOption("#library", a);
+  await shows("#title", "A");
+  assert.equal(await page.inputValue("#note"), "");
+  await page.selectOption("#library", b);
+  await shows("#title", "B");
+  assert.equal(await page.inputValue("#note"), "About B, half wr");
+});
+
+test("no answer writes over what somebody is typing", async (t) => {
+  const { page, click, film, saved, sdk, status } = await studio(t);
+  const id = await film("Old title", "one", "two");
+  const titles = async () => {
+    const { title, scenes } = await sdk.read(id);
+    return [title, ...scenes.map((scene) => ("text" in scene ? scene.text : ""))];
+  };
+
+  const opening = await hold(page, (request) => request.url().endsWith(id + "/open"));
+  await sdk.edit(id, { revision: 1, title: "By an agent" });
+  await opening.asked;
+  await page.fill(TEXT, "my new words");
+  opening.release();
+  await page.locator("#saved", { hasText: "r2 · Unapplied" }).waitFor();
+  assert.equal(await page.inputValue(TEXT), "my new words");
+
+  const applying = await hold(page, writes("/edits"));
+  await click("#inspector button");
+  await applying.asked;
+  await page.locator(TEXT).press("End");
+  await page.locator(TEXT).pressSequentially(", and more");
+  await page.fill("#title", "New title");
+  await page.press("#title", "Enter");
+  applying.release();
+  await page.locator("#saved", { hasText: "r4 · Unapplied" }).waitFor();
+  assert.deepEqual(await titles(), ["New title", "my new words", "two"]);
+  assert.equal(await page.inputValue(TEXT), "my new words, and more");
+  await click("#inspector button");
+  await saved(5);
+  assert.deepEqual(await titles(), ["New title", "my new words, and more", "two"]);
+
+  await click('[data-tab="comments"]');
+  await page.fill("#note", "First note");
+  const posting = await hold(page, writes("/comments"));
+  await click("#comment button");
+  await posting.asked;
+  await page.fill("#note", "Second note, half wr");
+  posting.release();
+  await status("Comment saved");
+  assert.equal(await page.inputValue("#note"), "Second note, half wr");
+});
+
+test("a title that was refused stays, and can be saved again or given up", async (t) => {
+  const { page, film, saved, sdk, status, shows } = await studio(t);
+  const id = await film("Old", "one");
+  await page.fill("#title", "Mine");
+  await sdk.edit(id, { revision: 1, title: "By an agent" });
+  await page.press("#title", "Enter");
+  await status("Read the latest revision");
+  await page.locator("#saved", { hasText: "r2 · Unapplied" }).waitFor();
+  assert.equal(await page.inputValue("#title"), "Mine");
+  await page.focus("#title");
+  await page.press("#title", "Enter");
+  await saved(3);
+  assert.equal((await sdk.read(id)).title, "Mine");
+  await page.fill("#title", " ");
+  await page.press("#title", "Enter");
+  await shows("#title", "Mine");
+  await saved(3);
+});
+
+test("the selection follows its clip when somebody else changes the cut, or goes away", async (t) => {
+  const { page, click, film, saved, sdk } = await studio(t);
+  const id = await film("Story", "keep me", "delete me", "last");
+  const left = async () => (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
+  await page.locator(".lane.scenes button").nth(1).click();
+  await sdk.cut(id, 1, [{ op: "insert", index: 0, scene: card("intro") }]);
+  await saved(2);
+  assert.equal(await page.inputValue(TEXT), "delete me");
+  await click("#remove");
+  await saved(3);
+  assert.deepEqual(await left(), ["intro", "keep me", "last"]);
+  await page.getByText("Select a clip to edit its properties.").waitFor();
+
+  await page.locator(".lane.scenes button").nth(1).click();
+  await sdk.cut(id, 3, [
+    { op: "replace", index: 1, scene: card("changed") },
+    { op: "move", index: 1, to: 0 },
+  ]);
+  await saved(4);
+  await click("#remove");
+  await page.waitForTimeout(300);
+  assert.deepEqual(await left(), ["changed", "intro", "last"], "Nothing is selected");
+});
+
+test("a late answer does not take the page back to another film, or to an older cut", async (t) => {
+  const { page, film, saved, sdk, shows } = await studio(t);
+  const [b, a] = [await film("B", "two"), await film("A", "one")];
+  const opens = (request: { url(): string }) => request.url().endsWith(a + "/open");
+  const forA = await hold(page, opens);
+  await sdk.edit(a, { revision: 1, scenes: [card("one by an agent")] });
+  await forA.asked;
+  await page.selectOption("#library", b);
+  await shows("#title", "B");
+  forA.release();
+  await page.waitForTimeout(500);
+  assert.deepEqual([await page.inputValue("#title"), new URL(page.url()).hash], ["B", "#" + b]);
+
+  await page.selectOption("#library", a);
+  await shows("#title", "A");
+  const older = await hold(page, opens);
+  await sdk.edit(a, { revision: 2, scenes: [card("again by an agent")] });
+  await older.asked;
+  await sdk.edit(a, { revision: 3, title: "A2" });
+  await page.click("#reload");
+  await saved(4);
+  older.release();
+  await page.waitForTimeout(500);
+  assert.equal(await page.inputValue("#title"), "A2");
+});
+
+test("pressing again after a lost answer makes one note, one project and one file", async (t) => {
+  const { page, click, film, sdk, status, shows } = await studio(t);
+  const id = await film("L", "one");
+  await click('[data-tab="comments"]');
+  await page.fill("#note", "Is this too fast?");
+  await lose(page, writes("/comments"));
+  await click("#comment button");
+  await status("fetch");
+  assert.equal(await page.inputValue("#note"), "Is this too fast?");
+  await click("#ruler");
+  await sdk.edit(id, { revision: 1, title: "Changed since" });
+  await shows("#title", "Changed since");
+  await click("#comment button");
+  await status("Comment saved");
+  assert.equal((await sdk.comments(id)).length, 1);
+
+  const files = folder(t);
+  const [one, two] = [join(files, "one.wav"), join(files, "two.wav")];
+  await writeFile(one, tone(1));
+  await writeFile(two, tone(2));
+  let uploads = 0;
+  await lose(page, (request) => writes("/media")(request) && ++uploads === 2);
+  await page.setInputFiles("#upload", [one, two]);
+  await status("fetch");
+  await page.setInputFiles("#upload", [one, two]);
+  await status("Media imported");
+  assert.deepEqual(
+    (await sdk.media(id)).map(({ name }) => name),
+    ["one.wav", "two.wav"],
+  );
+  assert.equal(await page.locator("#assets .asset").count(), 2);
+
+  await click("#new");
+  await page.fill("#projectName", "Twice");
+  await lose(page, writes("/videos"));
+  await click("#setup button.primary");
+  await status("fetch");
+  await click("#setup button.primary");
+  await shows("#title", "Twice");
+  assert.equal((await sdk.list("Twice")).length, 1);
 });
 
 test("gives an agent its own token", async (t) => {

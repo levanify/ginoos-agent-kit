@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { TestContext } from "node:test";
 import { readPeople } from "@agent-access/client";
 import { serve } from "@hono/node-server";
-import { type Browser, chromium } from "playwright";
+import { type Request as Asked, type Browser, chromium, type Page } from "playwright";
 import { createClient } from "../../src/client.ts";
 import { createVideo, peopleOf } from "../../src/server.ts";
 import { must } from "../support.ts";
@@ -33,3 +33,31 @@ export async function listen(t: TestContext) {
   const token = must((await people.connecting(must(await people.identity("me")))).key, "a token");
   return { origin, OWNER_KEY, token, sdk: createClient({ origin, token }) };
 }
+
+/** Keeps back the answer to the next request that matches. `asked` ends when the server has answered it. */
+export async function hold(page: Page, matches: (request: Asked) => boolean) {
+  const [asked, released] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  let holds = true;
+  await page.route("**/api/**", async (route) => {
+    if (!holds || !matches(route.request())) return route.fallback();
+    holds = false;
+    const response = await route.fetch();
+    asked.resolve();
+    await released.promise;
+    return route.fulfill({ response });
+  });
+  return { asked: asked.promise, release: released.resolve };
+}
+/** The server does what the next request that matches asks for, and its answer gets lost. */
+export async function lose(page: Page, matches: (request: Asked) => boolean) {
+  let loses = true;
+  await page.route("**/api/**", async (route) => {
+    if (!loses || !matches(route.request())) return route.fallback();
+    loses = false;
+    await route.fetch();
+    return route.abort("connectionreset");
+  });
+}
+/** Requests that write to an address that ends like this. */
+export const writes = (end: string) => (request: Asked) =>
+  request.method() === "POST" && new URL(request.url()).pathname.endsWith(end);
