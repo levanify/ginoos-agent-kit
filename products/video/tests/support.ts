@@ -1,0 +1,160 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { TestContext } from "node:test";
+import { pretendPeople } from "@agent-access/client/testing";
+import { z } from "zod";
+import { createClient } from "../src/client.ts";
+import { createVideo, peopleOf } from "../src/server.ts";
+import type { Actor } from "../src/store.ts";
+import type { Renderer } from "../src/worker.ts";
+
+export const origin = "http://localhost:4800";
+export const options = peopleOf(origin);
+export const bearer = (token: string) => ({ authorization: "Bearer " + token });
+
+/** The value, or a failed test that says what was missing. */
+export function must<T>(value: T, what = "a value"): NonNullable<T> {
+  if (value === undefined || value === null) throw Error("Expected " + what);
+  return value;
+}
+
+/** A server with two organizations. Alice is in both and Bob is in Studio. `key` is an agent of Alice in Studio. */
+export function setup(t: TestContext, { render, database = ":memory:" }: Partial<Setup> = {}) {
+  const people = pretendPeople(options);
+  const org = people.organization("Studio");
+  const other = people.organization("Other");
+  const alice = people.person("Alice", org, other);
+  const bob = people.person("Bob", org);
+  const key = people.allow(alice.id, { organization: org });
+  const read = people.allow(alice.id, { organization: org, scopes: ["read"] });
+  const { app, close } = createVideo({ origin, people, database, ...(render && { render }) });
+  t.after(close);
+  const client = (token: string) =>
+    createClient({ origin, token, fetch: async (url, init) => app.request(url.toString(), init) });
+  /** Sends JSON below `/v1` as an agent. */
+  const send = (token: string, method: string, path: string, body?: object) =>
+    app.request("/v1" + path, {
+      method,
+      headers: bearer(token),
+      body: method === "POST" ? JSON.stringify(body ?? {}) : null,
+    });
+  /** Calls MCP without a session, as Kit does. */
+  async function rpc(token: string, method: string, params: object = {}) {
+    const response = await app.request("/mcp", {
+      method: "POST",
+      headers: {
+        ...bearer(token),
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    if (response.status !== 200) throw Error(method + " gave " + response.status);
+    return z.object({ result: z.unknown() }).parse(await response.json()).result;
+  }
+  const tools = async (token = key) => toolList.parse(await rpc(token, "tools/list")).tools;
+  const call = async (token: string, name: string, input: object) =>
+    toolResult.parse(await rpc(token, "tools/call", { name, arguments: input }));
+  /** Alice gives Bob a role in the browser, or takes it away. */
+  const share = (video: string, role: string | null, cookie = alice.cookie) =>
+    app.request("/api/videos/" + video + "/sharing", {
+      method: role ? "POST" : "DELETE",
+      headers: { cookie, origin, "content-type": "application/json" },
+      body: JSON.stringify({ principal: bob.in(org), ...(role && { role }) }),
+    });
+  return {
+    app,
+    people,
+    org,
+    other,
+    alice,
+    bob,
+    key,
+    read,
+    client,
+    sdk: client(key),
+    send,
+    tools,
+    call,
+    share,
+  };
+}
+type Setup = { render: Renderer; database: string };
+
+const toolList = z.object({
+  tools: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string(),
+      inputSchema: z.object({
+        properties: z.record(z.string(), z.unknown()).default({}),
+        required: z.array(z.string()).default([]),
+      }),
+      annotations: z.object({ readOnlyHint: z.boolean(), destructiveHint: z.boolean() }),
+      _meta: z.object({
+        kit: z.strictObject({
+          v: z.literal(1),
+          scope: z.enum(["read", "write"]),
+          panel: z.boolean(),
+          home: z.strictObject({ search: z.string() }).optional(),
+          start: z.string().optional(),
+          retry: z.enum(["key", "job"]).optional(),
+          reference: z.array(z.string()).optional(),
+          actionVersion: z.int().positive().optional(),
+        }),
+        ui: z.object({ resourceUri: z.string() }).optional(),
+      }),
+    }),
+  ),
+});
+export type Tool = z.output<typeof toolList>["tools"][number];
+const toolResult = z.object({
+  isError: z.boolean().default(false),
+  structuredContent: z.record(z.string(), z.unknown()).optional(),
+  content: z.array(z.object({ type: z.string(), text: z.string().optional(), data: z.string().optional() })),
+  _meta: z.object({ kit: z.record(z.string(), z.unknown()) }).optional(),
+});
+
+/** An agent of somebody, for tests that use the store directly. Without an organization it is personal work. */
+export function actor(name: string, organization: string | null = "studio", connection = "claude"): Actor {
+  const id = name.toLowerCase();
+  return {
+    person: { id, name, email: id + "@example.com", confirmed: true },
+    organization,
+    organizations: organization
+      ? [
+          {
+            id: organization,
+            name: organization,
+            role: "member",
+            rules: { shareOutside: false, sharePublicly: false },
+          },
+        ]
+      : [],
+    principals: organization ? [`person:${id}`, `member:${organization}:${id}`] : [`person:${id}`],
+    signedOutAt: null,
+    scopes: ["read", "write"],
+    agent: { id: connection, name: connection },
+  };
+}
+
+/** A folder that is gone after the test. */
+export function folder(t: TestContext) {
+  const path = mkdtempSync(join(tmpdir(), "video-test-"));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  return path;
+}
+
+export const ffmpeg = (...args: string[]) =>
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", ...args, "-"], { maxBuffer: 32 * 1024 * 1024 });
+export const tone = (seconds: number, hertz = 440) =>
+  ffmpeg(`sine=frequency=${hertz}:duration=${seconds}`, "-f", "wav");
+/** One second of black and then one of white. */
+export const blackThenWhite = () =>
+  ffmpeg(
+    "color=black:s=320x180:r=24:d=1[a];color=white:s=320x180:r=24:d=1[b];[a][b]concat=n=2:v=1:a=0",
+    ...["-c:v", "libx264", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4"],
+  );

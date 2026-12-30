@@ -1,0 +1,70 @@
+/** What the server refuses, and the bytes it sends. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { bearer, origin, setup } from "./support.ts";
+
+test("malformed requests, other origins and input limits", async (t) => {
+  const { app, key, sdk } = setup(t);
+  const post = (body: string, from = origin) =>
+    app.request("/v1/videos", { method: "POST", headers: { ...bearer(key), origin: from }, body });
+  for (const invalid of [
+    "[",
+    "null",
+    "[]",
+    '{"scenes":[]}',
+    '{"video":1}',
+    '{"unknown":true}',
+    JSON.stringify({ scenes: [{ text: "Test", seconds: 1, background: "red,fade" }] }),
+  ])
+    assert.equal((await post(invalid)).status, 400, invalid);
+  assert.equal((await post("x".repeat(65537))).status, 413);
+  assert.equal((await post("{}", "https://example.org")).status, 403);
+  assert.deepEqual(await sdk.list(), []);
+  assert.deepEqual(await sdk.list("x".repeat(200)), []);
+  await assert.rejects(sdk.list("x".repeat(201)), { status: 400 });
+});
+
+test("a browser writes only from the page itself, and only in an organization of its person", async (t) => {
+  const { app, alice, bob, org, other } = setup(t);
+  const create = (headers: Record<string, string>) =>
+    app.request("/api/videos", { method: "POST", headers, body: "{}" });
+  assert.equal((await create({ origin })).status, 401);
+  assert.equal((await create({ cookie: alice.cookie })).status, 403);
+  assert.equal((await create({ cookie: alice.cookie, origin: "https://example.org" })).status, 403);
+  assert.equal((await create({ cookie: bob.cookie, origin, "x-organization": other })).status, 403);
+  assert.equal((await create({ cookie: bob.cookie, origin, "x-organization": org })).status, 200);
+});
+
+test("script-like text stays inert in a HyperFrames composition", async (t) => {
+  const { app, alice, sdk } = setup(t);
+  const text = "</span><script>alert(1)</script>";
+  const { id } = await sdk.create({
+    scenes: [{ text, seconds: 3 }],
+    overlays: [{ text: "Act I", start: 0, seconds: 2 }],
+  });
+  const preview = await app.request("/api/videos/" + id + "/preview", { headers: { cookie: alice.cookie } });
+  const html = await preview.text();
+  assert.ok(html.includes("&lt;script&gt;") && !html.includes("<script>alert"));
+  assert.match(html, /data-track-index="1"/);
+});
+
+test("a player can ask for a part of a file", async (t) => {
+  const bytes = Uint8Array.from({ length: 10 }, (_, i) => i);
+  const { app, sdk, key } = setup(t, { render: async () => bytes });
+  const { id } = await sdk.create();
+  await sdk.render(id, 1);
+  const get = (range: string) =>
+    app.request(`/v1/videos/${id}/exports/1`, { headers: { ...bearer(key), range } });
+  for (const [range, content, expected] of [
+    ["bytes=2-4", "bytes 2-4/10", [2, 3, 4]],
+    ["bytes=8-", "bytes 8-9/10", [8, 9]],
+    ["bytes=8-99", "bytes 8-9/10", [8, 9]],
+  ] as const) {
+    const part = await get(range);
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get("content-range"), content);
+    assert.deepEqual([...new Uint8Array(await part.arrayBuffer())], expected);
+  }
+  for (const range of ["bytes=10-", "bytes=4-2", "bytes=-5", "lines=1-2"])
+    assert.equal((await get(range)).status, 416, range);
+});

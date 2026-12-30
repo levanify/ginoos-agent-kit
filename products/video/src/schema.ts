@@ -44,15 +44,18 @@ export function migrate(db: DatabaseSync, steps = STEPS) {
     throw Error(`This database is at step ${done()} and this version of Agent Video knows ${steps.length}.`);
   // SQLite can only rebuild a table that others refer to while this is off. Each step is checked instead.
   db.exec("PRAGMA foreign_keys=OFF");
-  while (done() < steps.length)
-    transaction(db, () => {
-      const at = done(); // Asked again: another process may have taken this step while we waited.
-      const step = steps[at];
-      if (step === undefined) return;
-      db.exec(step);
-      if (db.prepare("PRAGMA foreign_key_check").get())
-        throw Error(`Step ${at + 1} leaves broken references.`);
-      db.exec(`PRAGMA user_version=${at + 1}`);
-    });
-  db.exec("PRAGMA foreign_keys=ON");
+  try {
+    while (done() < steps.length)
+      transaction(db, () => {
+        const at = done(); // Asked again: another process may have taken this step while we waited.
+        const step = steps[at];
+        if (step === undefined) return;
+        db.exec(step);
+        if (db.prepare("PRAGMA foreign_key_check").get())
+          throw Error(`Step ${at + 1} leaves broken references.`);
+        db.exec(`PRAGMA user_version=${at + 1}`);
+      });
+  } finally {
+    db.exec("PRAGMA foreign_keys=ON");
+  }
 }
