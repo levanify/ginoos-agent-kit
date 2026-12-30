@@ -152,13 +152,20 @@ export class Store {
     const r = this.db.prepare('SELECT body FROM submissions WHERE account=? AND id=?').get(a.id, id)
     return r ? this.decode<Submission>(r.body) : undefined
   }
+  /**
+   * Notes a send before it is asked for. A draft gets one, whatever its revision: the provider may have
+   * delivered it although it still shows the draft. Only what the provider refused can be tried again.
+   */
   reserve(a: Local, s: Submission) {
-    if (
-      !this.db
-        .prepare('INSERT OR IGNORE INTO submissions VALUES(?,?,?,?,?)')
-        .run(a.id, s.id, s.draftId, s.revision, this.encode(s)).changes
-    )
+    const earlier = this.db
+      .prepare('SELECT body FROM submissions WHERE account=? AND draft=?')
+      .all(a.id, s.draftId)
+      .map((r) => this.decode<Submission>(r.body))
+    if (earlier.some((e) => e.state !== 'rejected'))
       throw new MailError('duplicate', 'Already submitted. Check Sent before trying again.', 409)
+    this.db
+      .prepare('INSERT OR REPLACE INTO submissions VALUES(?,?,?,?,?)')
+      .run(a.id, s.id, s.draftId, s.revision, this.encode(s))
   }
   record(a: Local, s: Submission) {
     this.db.prepare('UPDATE submissions SET body=? WHERE account=? AND id=?').run(this.encode(s), a.id, s.id)
