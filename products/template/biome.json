@@ -1,0 +1,124 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/vendor", "!**/*.md", "!**/scripts/standard.mjs", "!**/tests/released"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "noDescendingSpecificity": "off"
+      },
+      "suspicious": {
+        "noImportCycles": "error",
+        "noExplicitAny": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**", "!src/database.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/database.ts opens the database. Add a method to src/store.ts, inside `reads` or `changes`.",
+                  "./database.ts": "Only src/store.ts reads and writes rows. Add a method there, inside `reads` or `changes`."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/store.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/database.ts opens the database. Add a method to src/store.ts, inside `reads` or `changes`."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/model.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./*", "node:*", "@*/**"],
+                    "message": "The rules of a note stay pure: no files, network, database or other modules. Pass in what they need."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/action.ts", "src/actions.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "node:*",
+                      "./database.ts",
+                      "hono",
+                      "hono/**",
+                      "@hono/**",
+                      "@modelcontextprotocol/**",
+                      "./server.ts",
+                      "./mcp.ts",
+                      "./openapi.ts"
+                    ],
+                    "message": "An action does not know who calls it or how things are saved. HTTP, OpenAPI and MCP are made from the table, and src/store.ts saves."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
