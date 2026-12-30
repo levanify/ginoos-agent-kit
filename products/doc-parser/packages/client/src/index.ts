@@ -20,7 +20,11 @@ export interface DocParserOptions {
    * held in the memory of its queue. Default 4.
    */
   atOnce?: number | undefined;
-  /** How long one file may take, from the first attempt on and with its wait in the queue. Default 1 hour. */
+  /** Waiting files above this limit stay with the caller. Default 32. */
+  maxWaiting?: number;
+  /** Largest file this product accepts. Defaults to the service's 200 MiB. */
+  maxBytes?: number;
+  /** One deadline for the local queue, service and all retries. Default 1 hour. */
   timeoutMs?: number | undefined;
   fetch?: typeof fetch | undefined;
 }
@@ -95,7 +99,17 @@ export function docParser(options: DocParserOptions): DocParser {
   }
   const send = options.fetch ?? fetch;
   const headers: Record<string, string> = options.key ? { "x-api-key": options.key } : {};
-  const inLine = line(options.atOnce ?? 4);
+  const { atOnce = 4, maxWaiting = 32, maxBytes = 209715200, timeoutMs = 3600000 } = options;
+  if (
+    ![atOnce, maxWaiting, maxBytes, timeoutMs].every(Number.isSafeInteger) ||
+    atOnce < 1 ||
+    maxWaiting < 0 ||
+    maxBytes < 1 ||
+    timeoutMs < 1 ||
+    timeoutMs > 2147483647
+  )
+    throw new DocParserError("refused", "Check the document parser limits.");
+  const inLine = line(atOnce, maxWaiting);
 
   /** One request. Tries again while the service is busy or cannot be reached, until time is up. */
   async function ask<T>(
@@ -108,8 +122,10 @@ export function docParser(options: DocParserOptions): DocParser {
       let pause = wait;
       let why: string;
       try {
+        signal.throwIfAborted();
         const res = await send(`${url}/v1${path}`, {
           headers,
+          redirect: "error",
           signal: AbortSignal.any([signal, AbortSignal.timeout(300_000)]),
           ...(body ? { method: "POST", body: body() } : {}),
         });
@@ -127,7 +143,8 @@ export function docParser(options: DocParserOptions): DocParser {
         if (res.status !== 429 && res.status < 500) {
           throw new DocParserError("refused", `The document parser said ${res.status}: ${said}`);
         }
-        pause = Math.max(wait, Number(res.headers.get("retry-after") ?? 0) * 1000);
+        const seconds = Number(res.headers.get("retry-after"));
+        if (Number.isFinite(seconds)) pause = Math.max(wait, Math.min(timeoutMs, seconds * 1000));
         why = `it said ${res.status}: ${said}`;
       } catch (e) {
         if (e instanceof DocParserError || e instanceof Gone || signal.aborted) throw e;
@@ -200,10 +217,15 @@ export function docParser(options: DocParserOptions): DocParser {
   return {
     reads: (name) => READS.test(name),
     async parse(name, bytes, signal) {
-      const leave = await inLine(signal);
-      const time = AbortSignal.timeout(options.timeoutMs ?? 3_600_000);
+      signal?.throwIfAborted();
+      if (bytes.length > maxBytes) throw new DocParserError("unreadable", "The file is too large.");
+      const time = AbortSignal.timeout(timeoutMs);
+      const budget = signal ? AbortSignal.any([signal, time]) : time;
+      let leave: (() => void) | undefined;
       try {
-        return await parse(name, bytes, signal ? AbortSignal.any([signal, time]) : time);
+        leave = await inLine(budget);
+        budget.throwIfAborted();
+        return await parse(name, bytes, budget);
       } catch (e) {
         if (signal?.aborted || e instanceof DocParserError) throw e;
         throw new DocParserError(
@@ -212,7 +234,7 @@ export function docParser(options: DocParserOptions): DocParser {
           { cause: e },
         );
       } finally {
-        leave();
+        leave?.();
       }
     },
     async ready() {
@@ -247,7 +269,7 @@ function sleep(ms: number, signal: AbortSignal, why: string): Promise<void> {
 }
 
 /** Lets so many in at a time. Hands out what to call when leaving. */
-function line(places: number): (signal?: AbortSignal) => Promise<() => void> {
+function line(places: number, maxWaiting: number): (signal?: AbortSignal) => Promise<() => void> {
   let free = Math.max(1, places);
   const waiting: (() => void)[] = [];
   const leave = () => {
@@ -259,6 +281,11 @@ function line(places: number): (signal?: AbortSignal) => Promise<() => void> {
     signal?.throwIfAborted();
     if (free > 0) free--;
     else {
+      if (waiting.length >= maxWaiting)
+        throw new DocParserError(
+          "unavailable",
+          "The parser queue is full. Keep the file and try later.",
+        );
       await new Promise<void>((resolve, reject) => {
         const go = () => {
           signal?.removeEventListener("abort", stop);
