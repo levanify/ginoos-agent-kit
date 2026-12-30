@@ -1,3 +1,10 @@
+# v0.2.0 · Delegated MCP and record views
+
+- Bind a workspace to an Access issuer, project and organization with explicit local member mappings.
+- Share one operation catalog across direct and delegated MCP. Expose structured results alongside compatible text and a versioned read-only view.
+- Keep local role and deal checks on every request. Correlate managed writes with a gateway trace in the same transaction as the receipt.
+- Follow the README for migration, privacy review and rollback. The default standalone credential flow remains available.
+
 # v0.1.1 · Linked follow-up privacy
 
 **Upgrade before using sensitive data.** In v0.1.0, attaching a task to an interaction could replace the task's own privacy and deal restrictions with the interaction's visibility. Existing records keep their stored permissions on upgrade. Review older linked tasks using the [recovery instructions](https://github.com/levanify/agent-crm-sdk/blob/v0.1.1/README.md#upgrading-from-v010).

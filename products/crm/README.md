@@ -2,15 +2,28 @@
 
 Self-hosted CRM for investment and sales teams. Track people, companies, interactions, deals and follow-ups in the browser, from TypeScript, over HTTP or through MCP.
 
-**v0.1.1 · Pilot release** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
+**v0.2.0 · Pilot release** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
 
 ![Agent CRM daily workspace with sample data](docs/dashboard.png)
+
+## Agent Kit integration
+
+Direct HTTP, the web app and stdio continue to accept local member credentials. Managed deployments have a separate `/kit/mcp` endpoint. It accepts delegated work passes for the bound organization only. The local editor or viewer role and all record restrictions still apply. Use one CRM database and one Access project per workspace.
+
+1. Stop writers and back up the workspace. Review historic linked tasks as described below. Set `CRM_DB`, `PORT=4620` and `CRM_ORIGIN=http://localhost:4620` for local use. Use a trusted HTTPS origin for a remote deployment.
+2. Register that origin and the exact resource `http://localhost:4620/kit/mcp` with Access. Set `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` and `CRM_ACCESS_ORGANIZATION` on the CRM server. Confirm the issuer, project and organization against the workspace owner before running `npm run member -- bind`. An existing binding cannot be silently replaced.
+3. Use `npm run member -- list` and `npm run member -- link ACCESS_PERSON_ID CRM_MEMBER_ID` for each verified person. Only active members can be linked. A member may be linked once. Use `npm run member -- unlink ACCESS_PERSON_ID` to remove delegated access. Revoking the member also prevents delegated requests.
+4. Start CRM. Set `CRM_MCP` on Kit to the registered resource, then enable that target in Access policy. Connect once to Kit and check `crm_settings`. Managed tools have local names such as `get` so Kit can qualify them once. A viewer sees six read operations. An editor with write scope sees sixteen. No CRM content is listed in Home.
+
+The read-only record view rechecks access when opened, refreshed and brought back into view. Use `crm_get` without a panel when needed. With Kit links enabled, an opaque locator can be attached to a task after reviewing its destination. A link cannot grant permission. Meeting follow-ups commit within CRM. Creating a shared board task is a separate write.
+
+New tables store the installation binding, local mappings and a trace for committed agent writes. Restrict database access and protect backups. To disable the integration, withdraw the target, stop managed requests and remove the managed environment settings. Retain the binding and receipt history. Review membership and token revocation before using a restored backup.
 
 ## Upgrading from v0.1.0
 
 Earlier API and MCP writes could discard a task's own private flag or deal restrictions when attaching it to a shared interaction. **Upgrading prevents new exposures. Existing records retain their stored permissions.** A shared task may be intentional, so the upgrade does not guess which tasks to change.
 
-1. Stop the server and stdio agents. Back up the database, update to v0.1.1, then run `npm ci && npm run build`. For Compose, stop the service and rebuild the image. Keep the existing volume.
+1. Stop the server and stdio agents. Back up the database, update to v0.2.0, then run `npm ci && npm run build`. For Compose, stop the service and rebuild the image. Keep the existing volume.
 2. Run `npm run privacy -- review` against the same database. For Compose use `docker compose run --rm crm npm run privacy -- review`. This lists IDs, creators, creation times and versions of all non-private linked tasks. Check with their creators to identify tasks that should be restricted.
 3. For each confirmed task, run `npm run privacy -- restrict TASK_ID VERSION` using the current version in the review. For Compose prefix the command with `docker compose run --rm crm`. This makes the task and its history creator-only, reassigns ownership to the creator, and retires earlier write receipts for that task. There is no in-app undo. The source interaction retains its existing visibility and may still contain the task ID.
 4. Repeat the review and restart the upgraded service and agents. The command cannot recall previous views or exports. Check who had access and protect earlier backups.

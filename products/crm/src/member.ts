@@ -1,9 +1,34 @@
+import { bind, link, settings } from "./access.js";
 import { Store, dbPath } from "./store.js";
 import { randomBytes, createHash } from "node:crypto";
 process.umask(0o077);
 const store = new Store(dbPath());
 const [cmd, arg, role] = process.argv.slice(2);
-if (cmd === "list")
+if (cmd === "provision" && arg && role) {
+  const config = settings(process.env);
+  if (!config) throw Error("Supply the organization and project registration");
+  store.db.exec("BEGIN IMMEDIATE");
+  try {
+    if (store.db.prepare("SELECT 1 FROM members LIMIT 1").get())
+      throw Error("Use link for an existing workspace");
+    bind(store.db, config.binding);
+    const member = store.add(role, "editor");
+    link(store.db, arg, member.id);
+    store.db.exec("COMMIT");
+    console.log(JSON.stringify({ id: member.id }));
+  } catch (error) {
+    store.db.exec("ROLLBACK");
+    throw error;
+  }
+} else if (cmd === "bind") {
+  const config = settings(process.env);
+  if (!config)
+    throw Error("Set CRM_ACCESS_ORGANIZATION and Agent Access settings");
+  bind(store.db, config.binding);
+} else if (cmd === "link" && arg && role) link(store.db, arg, role);
+else if (cmd === "unlink" && arg)
+  store.db.prepare("DELETE FROM kit_people WHERE person=?").run(arg);
+else if (cmd === "list")
   console.table(
     store.db
       .prepare("SELECT id,name,role,token IS NOT NULL AS active FROM members")
@@ -27,6 +52,6 @@ else if ((cmd === "revoke" || cmd === "rotate") && arg) {
   console.log(cmd === "rotate" ? token : "Revoked");
 } else
   throw Error(
-    "Expected list | add NAME [viewer|editor] | rotate ID | revoke ID",
+    "Expected bind | provision ACCESS_PERSON NAME | link ACCESS_PERSON MEMBER_ID | unlink ACCESS_PERSON | list | add NAME [viewer|editor] | rotate ID | revoke ID",
   );
 store.db.close();

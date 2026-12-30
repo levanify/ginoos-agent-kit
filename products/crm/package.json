@@ -1,6 +1,6 @@
 {
   "name": "agent-crm-sdk",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "private": true,
   "description": "A self-hosted relationship CRM with a typed client, React components and MCP",
@@ -31,6 +31,7 @@
     "docs"
   ],
   "dependencies": {
+    "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "csv-parse": "^7.0.3",
     "lucide-react": "^1.97.0",
