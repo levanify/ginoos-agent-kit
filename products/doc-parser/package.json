@@ -14,7 +14,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "check": "pnpm run standard && pnpm run lint && pnpm run typecheck && pnpm run test"
+    "check": "pnpm run standard && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "test:service": "vitest run packages/client/test/live.test.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
