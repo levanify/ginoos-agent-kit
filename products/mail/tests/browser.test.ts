@@ -8,10 +8,21 @@ import { once } from 'node:events'
 import { appFor } from '../src/server.ts'
 import { Service } from '../src/service.ts'
 import { Store } from '../src/store.ts'
-import { origin, key, must } from './helpers.ts'
+import { input, origin, key, must } from './helpers.ts'
 import { createMail } from '../src/sdk.ts'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const label = (p: Page, name: string) => p.getByLabel(name, { exact: true })
+/** The SDK as the page uses it, with the page's own session. */
+async function owner(p: Page) {
+  const [cookie] = await p.context().cookies()
+  const api = createMail({
+    baseUrl: new URL(p.url()).origin,
+    fetch: (url, init) =>
+      fetch(url, { ...init, headers: { ...init?.headers, cookie: 'mailBrowser=' + must(cookie).value } }),
+  })
+  const account = must((await api.overview()).accounts[0])
+  return { ...api, account, box: api.account(account.id) }
+}
 async function fixture(width: number, fn: (page: Page) => Promise<void>) {
   const db = new Store(':memory:', key)
   const app = appFor(new Service(db, { origin, clients: {} }))
@@ -29,6 +40,11 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('request', (r) => {
       if (!r.url().startsWith(base) && !r.url().startsWith('blob:')) errors.push(r.url())
+    })
+    p.on('dialog', async (d) => {
+      if (d.type() !== 'alert') return
+      errors.push('alert ' + d.message())
+      await d.dismiss()
     })
     await p.goto(base)
     // The opened message proves that the first list is on the page and that its keys work.
@@ -157,16 +173,10 @@ test('native reply-all respects Reply-To, deduplicates, drops own addresses and 
 })
 test('browser rendering blocks external images, forms, CSS and scripts while displaying a safe inline attachment', async () => {
   await fixture(1280, async (p) => {
-    const cookie = must((await p.context().cookies())[0]).value
-    const api = createMail({
-      baseUrl: new URL(p.url()).origin,
-      fetch: (url, opts) =>
-        fetch(url, { ...opts, headers: { ...opts?.headers, cookie: 'mailBrowser=' + cookie } }),
-    })
-    const account = must((await api.overview()).accounts[0])
+    const { account, box } = await owner(p)
     const data =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
-    await api.account(account.id).drafts.save({
+    await box.drafts.save({
       from: account.email,
       kind: 'new',
       to: [],
@@ -188,5 +198,59 @@ test('browser rendering blocks external images, forms, CSS and scripts while dis
     await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
     await expect(p.locator('.letter img')).toHaveAttribute('src', /^data:image\/png/)
     await expect(p.locator('.letter script,.letter form,.letter [style]')).toHaveCount(0)
+  })
+})
+test('nothing is sent before the person reviewed the message, and only what they saw is sent', async () => {
+  await fixture(1280, async (p) => {
+    const sends: string[] = []
+    p.on('request', (r) => {
+      if (r.url().endsWith('/send')) sends.push(r.url())
+    })
+    const { box, search } = await owner(p)
+    await button(p, 'Compose C').click()
+    await label(p, 'To').fill('person@example.com')
+    await label(p, 'Subject').fill('Lunch')
+    await label(p, 'Message body').fill('First text')
+    await expect(button(p, 'Send now')).toHaveCount(0)
+    await button(p, 'Review').click()
+    await expect(p.locator('.review')).toContainText('First text')
+    await button(p, 'Edit').click()
+    await expect(button(p, 'Send now')).toHaveCount(0)
+    await label(p, 'Message body').fill('Second text')
+    await button(p, 'Review').click()
+    await expect(p.locator('.review')).toContainText('Second text')
+    await expect(p.locator('.review')).toContainText('person@example.com')
+    const { id, revision } = must((await search({ folder: 'drafts', subject: 'Lunch' })).items[0])
+    const other = { ...input, draftId: id, revision, subject: 'Lunch', text: 'Changed in another client' }
+    await box.drafts.save(other)
+    assert.deepEqual(sends, [])
+    await button(p, 'Send now').click()
+    await expect(p.getByRole('alert')).toContainText('changed elsewhere')
+    assert.equal(sends.length, 1)
+    await button(p, 'Edit').click()
+    await expect(label(p, 'Message body')).toContainText('Second text')
+    assert.equal((await search({ folder: 'sent', subject: 'Lunch' })).total, 0)
+  })
+})
+test('hostile mail runs no script, loads nothing and cannot cover the page', async () => {
+  await fixture(1280, async (p) => {
+    const { save } = (await owner(p)).box.drafts
+    await save({
+      ...input,
+      subject: 'Hostile',
+      html: [
+        '<img src=x onerror=alert(1)><svg onload=alert(2)></svg><iframe srcdoc="<script>alert(3)</script>"></iframe>',
+        '<div class="shade" style="position:fixed;inset:0">Cover</div>',
+        '<a href="javascript:alert(4)">Click me</a><math><a href="javascript:alert(5)">or me</a></math>',
+        '<base href="https://evil.example"><link rel="stylesheet" href="https://tracker.example/x.css">',
+        '<p title="</p><img src=x onerror=alert(6)>">End of the letter</p>',
+      ].join(''),
+    })
+    await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
+    await expect(p.locator('.letter')).toContainText('End of the letter')
+    await p.locator('.letter').getByText('Click me').click()
+    await expect(p.locator('.letter :is(svg,iframe,img,base,link,[class],[style],[title])')).toHaveCount(0)
+    await button(p, 'Edit draft').click()
+    await expect(label(p, 'Message body')).toContainText('End of the letter')
   })
 })
