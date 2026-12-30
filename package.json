@@ -11,7 +11,8 @@
   "scripts": {
     "start": "node src/main.ts",
     "test": "node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
-    "check": "pnpm run standard && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "bench": "PRODUCTS=\"${PRODUCTS:-$PWD/..}\" node scripts/bench.mjs tsx evals/tools.ts",
+    "check": "pnpm run standard && node scripts/bench.mjs --check && pnpm run lint && pnpm run typecheck && pnpm run test",
     "pilot": "tsc -p pilot/tsconfig.json && tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/run.ts",
     "plugins": "node scripts/plugins.ts",
     "demo": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo",
