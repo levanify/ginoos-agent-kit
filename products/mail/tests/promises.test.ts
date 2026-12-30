@@ -89,7 +89,8 @@ function printed(t: TestContext) {
     t.mock.method(console, name, (...args: unknown[]) => void lines.push(args.map(String).join(' ')))
   return lines
 }
-const secrets = ['Private body text', 'stranger@private.example', grant.access, grant.refresh, client.secret]
+// The first is short and comes first, because an error of JSON.parse quotes only a few characters.
+const secrets = ['Body4711', 'stranger@private.example', grant.access, grant.refresh, client.secret]
 const leaked = secrets.join(' ')
 const failures: Record<string, () => Response> = {
   'an error page': () => new Response(leaked, { status: 400 }),
@@ -253,4 +254,27 @@ test('a database of the first release still opens, reads and takes changes', () 
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
+})
+
+test('reconnecting a mailbox keeps its new access while a sync with the old one still runs', async () => {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  const { mail, box, db, a, app, one } = fake('gmail', async (path) => {
+    if (path === '/token')
+      return Response.json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 })
+    if (path === '/oauth2/v2/userinfo') return Response.json({ id: grant.subject, email: input.from })
+    await held
+    return new Response(null, { status: 500 })
+  })
+  const running = box.sync().catch(() => {})
+  const root = await app.request(origin + '/', { headers: { cookie: one.cookie } })
+  const cookie = one.cookie + '; ' + must(root.headers.get('set-cookie')).split(';')[0]
+  const connect = await app.request(origin + '/api/connect', post({ provider: 'gmail' }, { cookie }))
+  const state = new URL(((await connect.json()) as { url: string }).url).searchParams.get('state')
+  const callback = app.request(origin + '/oauth/gmail?code=ok&state=' + state, { headers: { cookie } })
+  setTimeout(release, 50)
+  assert.match(must((await callback).headers.get('location')), /connected=1/)
+  await running
+  await Promise.all(mail.locks.values())
+  assert.equal(db.account(one.id, a.id).grant?.refresh, 'new-refresh')
+  assert.equal(db.accounts(one.id).length, 1)
 })
