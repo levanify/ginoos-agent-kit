@@ -53,6 +53,8 @@ the shortest story that breaks a rule.
 
 These need judgment:
 
+- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
+  the check. `scripts/standard.mjs` and `guard.yml` are copies from agent-kit: change them there, for everyone.
 - A change goes through `commit`: one transaction, all or nothing, with history and notices. Do not add a second way to write a project.
 - An agent acts as its person, never with more rights, and its changes carry its name.
 - Refuse with `requireThat` and a message that says what to do. Any other exception is a bug, and its text is not shown.
