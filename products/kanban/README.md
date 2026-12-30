@@ -6,7 +6,7 @@ A project board for people and AI agents. Use the self-hosted app, embed the Typ
 
 ## Try it locally
 
-Use Node 24 and pnpm 11. The app uses Node's built-in SQLite.
+Use Node 26 and pnpm 10 (`npm install --global pnpm@10.11.1`). The app uses Node's built-in SQLite.
 
 ```sh
 git clone https://github.com/levanify/agent-kanban-sdk.git
