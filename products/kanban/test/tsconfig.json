@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["*.ts", "../examples/*.mjs", "../build.mjs"]
+  "include": ["**/*.ts", "../examples/*.mjs", "../build.mjs"]
 }

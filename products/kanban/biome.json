@@ -1,9 +1,20 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/vendor", "!scripts/standard.mjs"] },
-  "formatter": { "enabled": false },
-  "assist": { "enabled": false },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/vendor", "!scripts/standard.mjs"]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "plugins": ["./lint/markup.grit"],
   "linter": {
     "rules": {
       "correctness": {
@@ -18,9 +29,32 @@
       "style": {
         "noNonNullAssertion": "error",
         "noDescendingSpecificity": "off",
-        "useTemplate": "off"
+        "useTemplate": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "node:sqlite": "Only src/index.ts reads and writes the database. Add a method to its workspace."
+            }
+          }
+        }
       },
-      "suspicious": { "noImportCycles": "error", "noExplicitAny": "error" }
+      "suspicious": {
+        "noImportCycles": "error",
+        "noExplicitAny": "error"
+      }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/index.ts", "test/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }
