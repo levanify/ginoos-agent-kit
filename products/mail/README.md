@@ -57,4 +57,4 @@ These documents describe the broader product plan. The SDK guide and release not
 - [Proposed SDK and agent architecture](docs/design.md)
 - [Original delivery backlog and test plan](docs/delivery.md)
 
-Agent Access sign-in is optional. The vendored Apache-2.0 client includes its license. Mail has no tools for AI and stays outside Agent Kit, because of Google's rules on AI access to mail. Snooze, reminders, scheduling and collaboration remain future work.
+Licensed under [Apache-2.0](LICENSE). Agent Access sign-in is optional. The vendored Apache-2.0 client includes its license. Mail has no tools for AI and stays outside Agent Kit, because of Google's rules on AI access to mail. Snooze, reminders, scheduling and collaboration remain future work.

@@ -31,7 +31,7 @@ const draft = await box.drafts.save({
 
 Show the saved sender, all recipients, subject, content and attachments for review. Preserve the returned draft ID and revision for further saves. A Gmail update can replace the enclosed message ID. Do not use a stale revision.
 
-Only on explicit user submission, persist a fresh intent ID and pass it to `box.send(draft.draftId!, draft.revision, intentId)`. Reuse that same key for a repeated request. Query `box.status(intentId)` for a later check. A checking or submitted result can mean the provider accepted mail before the Sent copy became visible. Never automatically submit again under a different key. A sent result identifies the provider copy. It does not establish recipient delivery.
+Only on explicit user submission, persist a fresh intent ID and pass it to `box.send(draft.draftId!, draft.revision, intentId)`. Reuse that same key for a repeated request. Query `box.status(intentId)` for a later check. A checking or submitted result can mean the provider accepted mail before the Sent copy became visible. Never automatically submit again under a different key. The server refuses it, also for a newer revision of the draft, with the code `duplicate`. A `rejected` draft can be sent again under a new key. A sent result identifies the provider copy. It does not establish recipient delivery.
 
 ## Operations
 

@@ -14,11 +14,17 @@ pnpm pack:sdk
 
 | Suite | What it exercises |
 | --- | --- |
-| [Core](../tests/core.test.ts) | Encrypted reopen and wrong-key handling, account ownership, cursor isolation, paging, search, bulk partial results, undo conflicts, stale drafts, duplicate sends, rejection of unsafe input, MIME and HTML |
-| [Providers](../tests/providers.test.ts) | Mocked OAuth, state replay, PKCE, refresh tokens, partial consent, Gmail history resets and draft replacement, Graph delta moves and stale revisions, throttling, upload ranges, delayed Sent visibility, notification renewal and search |
-| [Promises](../tests/promises.test.ts) | For every operation: isolation between people, no agent or signed-out access, no mail, address or token in errors and logs. Also uncertain sends, background syncs, hostile HTML and the first database |
-| [HTTP](../tests/server.test.ts) | Private login and callback, SDK over HTTP, browser isolation |
-| [Chromium](../tests/browser.test.ts) | Review before sending, hostile mail, desktop reply, mobile forward, keyboard triage, attachment download, autosave, recipient selection and external image blocking |
+| [Operations](../tests/operations.test.ts) | Every SDK function as its owner, twice, and as a stranger, an agent, a removed person and nobody |
+| [Sending](../tests/sending.test.ts) | Every answer of a provider to a send, followed by every event: a message is delivered at most once |
+| [Requests](../tests/requests.test.ts) | The exact requests to simulated Gmail and Outlook for every operation and action |
+| [Endpoints](../tests/endpoints.test.ts), [HTTP](../tests/server.test.ts) | Sign-in, callbacks, other sites, size limits, forged notifications |
+| [Promises](../tests/promises.test.ts) | No mail, address or token in errors and logs, background syncs, hostile HTML, and every operation on the first database |
+| [Random](../tests/random.test.ts) | Invented HTML, MIME, ids and searches. The nightly run tries more |
+| [Core](../tests/core.test.ts), [Providers](../tests/providers.test.ts) | Encryption, paging, conflicts, mocked OAuth, refresh, history resets, uploads and throttling |
+| [Commands](../tests/commands.test.ts) | Refused settings, a private start, the preview, and the packed SDK in another project |
+| [Chromium](../tests/browser.test.ts) | Review before sending, hostile mail, reply, forward, keyboard triage, attachments and autosave |
+
+[catalogue.json](../catalogue.json) names the tests of each endpoint, function and command. Publishing a GitHub release for a tag such as `v0.1.0` runs the check again and attaches the SDK package with its checksum.
 
 The Docker image was built as a separate non-root runtime. A client installed from the SDK tarball exercised a synthetic reply through Sent in both demo accounts over HTTP. The package uses browser sessions and contains no mail server or provider secrets.
 
@@ -42,5 +48,5 @@ Use controlled mailboxes and approved test recipients. Perform these checks for 
 - One sync pass processes a Gmail backfill page or a Graph delta page per tracked folder. Large histories can take time. Local search decrypts and filters cached summaries in process. Body search retrieves up to 35 provider matches per account. Ordering and syntax follow each provider.
 - All outgoing attachments together are capped at 25 MB before encoding. Transport or tenant limits may be lower. Files are buffered in memory. The client supports regular file attachments. Reopen a partially saved provider draft before retrying a failed upload. Embedded Outlook items, protected mail, cloud references and antivirus scanning require separate handling.
 - Draft revision checks reduce conflicting updates. Another client can still modify a draft between the last read and a provider write. A failed multi-step Graph save may leave a partial native draft. Inspect Drafts before saving a copy. There is no durable offline editor.
-- Pending submissions appear in Sent for follow-up. An ambiguous Gmail send without a returned message ID may require manual reconciliation. No automatic resend occurs. Provider acceptance does not guarantee delivery.
+- Pending submissions appear in Sent for follow-up. An ambiguous Gmail send without a returned message ID may require manual reconciliation. No automatic resend occurs, and its draft cannot be sent again, even after an edit. Check Sent, and copy the text into a new message if it is not there. Provider acceptance does not guarantee delivery.
 - Single-process locking and in-process notification coalescing suit a small pilot. Polling handles missed notification work. There is no multi-server coordination, public registration, compliance certification or agent send endpoint.

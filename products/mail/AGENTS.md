@@ -11,13 +11,14 @@ pnpm check                                   # standard, format, lint, types and
 pnpm format
 ```
 
-One file: `pnpm build && node --test tests/promises.test.ts`. The server tests need the built page.
+One file: `pnpm build && node --test tests/promises.test.ts`. The server tests need the built page. `RANDOM_RUNS=2000` tries more random cases, as the nightly run does.
 
 ## Where things go
 
 | To change | Start in |
 | --- | --- |
-| Something a person can do with an account | `operation` and its input in `src/service.ts`, a method in `src/sdk.ts`, a row in `docs/sdk.md`, and an input in `tests/promises.test.ts` |
+| Something a person can do with an account | `operation` and its input in `src/service.ts`, a method in `src/sdk.ts`, a row in `docs/sdk.md`. The compiler then asks for an example in `tests/operations.test.ts`, the requests in `tests/requests.test.ts` and an input in `tests/helpers.ts` |
+| An endpoint, a function or a command that others use | The code, a test, and its line in `catalogue.json` |
 | What Gmail or Outlook is asked, and what may come back | `src/gmail.ts`, `src/graph.ts`: one schema for each answer |
 | Sign-in to a provider, tokens, and every request that leaves the server | `src/auth.ts` |
 | What is stored | `src/store.ts` |
@@ -35,8 +36,10 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The server tests n
 | **Mail stays outside Agent Kit and has no MCP tools.** Google's rules on AI access to mail do not allow them over this API ([design](docs/design.md#gmail-agent-access-and-launch-policy)). Do not add tools, an MCP address, or a package for MCP or models. Only the owner of this repository can change that | `noRestrictedImports`; tests of the lockfile, of `/mcp` and of agent tokens in `tests/promises.test.ts` |
 | Errors and logs never hold mail, addresses or tokens. `MailError` has a fixed text, and only `src/main.ts` prints | `lint/mail-error-text.grit`, `noConsole`, failure tests in `tests/promises.test.ts` |
 | Mail is sent only when a person pressed Send now under the message they reviewed. The page sends a `Reviewed` draft, and the server refuses any other revision | Type `Reviewed` in `web/compose.tsx`, review test in `tests/browser.test.ts` |
-| A send that may have worked is never repeated. `Store.reserve` comes before the request | `tests/promises.test.ts`, `tests/providers.test.ts` |
-| Work with an account goes through `Service.run`, which reads it as its owner | Isolation test in `tests/promises.test.ts`, for every operation |
+| A send that may have worked is never repeated, not even after an edit. `Store.reserve` comes before the request, and lets a draft through again only after a refusal | `tests/sending.test.ts`: every answer of the provider with every event after it |
+| The provider is asked for exactly what an operation means | Request tables in `tests/requests.test.ts` |
+| Everything that others can call is in `catalogue.json` with a test that fails when it breaks | `tests/catalogue.test.ts`, `scripts/standard.mjs` |
+| Work with an account goes through `Service.run`, which reads it as its owner | `tests/operations.test.ts`: every function as owner, stranger, agent, removed person and nobody |
 | HTML of a message goes on the page only in `web/letter.tsx`, after `safe` | `noDangerouslySetInnerHtml`, `lint/html-sinks.grit`, hostile mail in both test files |
 | The browser gets the account fields that `publicAccount` names, and nothing else | Its return type, key list in `tests/promises.test.ts` |
 | Answers of a provider are `unknown` until `Remote.read` parsed them | `Remote.read`, `noExplicitAny` |
@@ -49,4 +52,4 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The server tests n
 | No real mail, address or token in tests, fixtures, documents or commits. Use `example.com` | Your care |
 | Say in `docs/release.md` what only simulated providers have shown | Your care |
 
-A bug fix starts with a test that fails without it. Commits read `type(scope): subject`. Releases are plain numbers.
+A bug fix starts with a test that fails without it. Commits read `type(scope): subject`. Releases are plain numbers, and `CHANGELOG.md` says what changed for users.
