@@ -19,6 +19,9 @@ export function Letter({ m }: { m: Detail }) {
           {text ? 'Show formatted' : 'Plain text'}
         </button>
       )}
+      {!m.text.trim() && !html.includes('<img') && (
+        <p className="letter">This message has no text. Pictures from other sites are not loaded.</p>
+      )}
       {m.html && !text ? (
         <div
           className="letter"

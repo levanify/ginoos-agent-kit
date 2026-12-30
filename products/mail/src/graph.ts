@@ -114,7 +114,8 @@ export class Graph extends Remote {
     const path = '/messages/' + enc(id)
     const m = await this.read(full, path + '?$select=' + fields + ',body')
     const body = m.body?.content ?? ''
-    const html = m.body?.contentType?.toLowerCase() === 'html' ? safe(body) : ''
+    const isHtml = m.body?.contentType?.toLowerCase() === 'html',
+      html = isHtml ? safe(body) : ''
     const files: FilePart[] = []
     if (m.hasAttachments || /cid:/i.test(html)) {
       for (const f of await this.pages(attachment, path + '/attachments')) {
@@ -136,7 +137,7 @@ export class Graph extends Remote {
         })
       }
     }
-    return { ...this.summary(m), files, html, text: html ? plain(html) : body }
+    return { ...this.summary(m), files, html, text: isHtml ? plain(html) : body }
   }
   async draft(id: string) {
     const m = await this.open(id)
