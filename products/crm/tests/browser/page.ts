@@ -269,3 +269,76 @@ test("saving again after the answer was lost saves once, and something else is s
   );
   assert.deepEqual(errors, []);
 });
+
+test("a form that somebody fills in stays when their session ends, and is saved after they sign in", async (t) => {
+  const browser = await chromium.launch(
+    CHROMIUM ? { executablePath: CHROMIUM } : {},
+  );
+  t.after(() => browser.close());
+  const { access, agent, url } = await organizations(t);
+  const team = access.organization("Team");
+  const [alex, pat] = [access.person("Alex", team), access.person("Pat", team)];
+  const { api } = agent(alex, team);
+  await api.create("companies", { name: "Lumen" });
+  const { page, errors } = await visit(browser, url, alex.cookie);
+  const signedIn = async ({ cookie }: { cookie: string }) => {
+    const [name = "", ...value] = (cookie.split(";")[0] ?? "").split("=");
+    await page.context().addCookies([{ name, value: value.join("="), url }]);
+  };
+  /** Somebody comes back to the page, and it asks for news. */
+  const comeBack = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const title = page.getByLabel("Title");
+  const ended = page.getByText("Your session ended");
+
+  await page.locator("aside").getByText("Companies").click();
+  await page.locator("article").getByText("Lumen").waitFor();
+  await add(page, "interaction");
+  await title.fill("Call with Noor");
+  await page.context().clearCookies();
+  await comeBack();
+  await ended.waitFor();
+  assert.equal(await title.inputValue(), "Call with Noor");
+  // What others wrote is not left on the screen.
+  assert.equal(await page.locator("article").count(), 0);
+  assert.equal(await page.locator("aside").count(), 0);
+  // Saving before they signed in keeps it as well.
+  await page.getByText("Save interaction").click();
+  await comeBack();
+  await ended.waitFor();
+  assert.equal(await title.inputValue(), "Call with Noor");
+  // The way to the sign-in is another tab, so that the form stays.
+  const link = page.getByRole("link", { name: "Sign in" });
+  const [tab] = await Promise.all([
+    page.context().waitForEvent("page"),
+    link.click(),
+  ]);
+  await tab.waitForURL(/\/access\/signin/).catch(() => {});
+  assert.match(tab.url(), /\/access\/signin/);
+  await tab.close();
+
+  await signedIn(alex);
+  await comeBack();
+  await page.locator("aside").waitFor();
+  assert.equal(await ended.count(), 0);
+  await save(page, "interaction");
+  const { items } = await api.list("interactions");
+  assert.deepEqual(
+    items.map(({ name }) => name),
+    ["Call with Noor"],
+  );
+
+  // Somebody else who signs in does not get what the first one wrote.
+  await add(page, "interaction");
+  await title.fill("Private thoughts");
+  await signedIn(pat);
+  await comeBack();
+  await page.locator("aside").getByText("Pat").waitFor();
+  assert.equal(await page.locator("dialog").count(), 0);
+
+  // Without a form there is nothing to keep, and the page leads to the sign-in.
+  await page.context().clearCookies();
+  await comeBack();
+  await page.waitForURL(/\/access\/signin/, { waitUntil: "commit" });
+  assert.deepEqual(errors, []);
+});
