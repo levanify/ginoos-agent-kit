@@ -4,6 +4,7 @@ const { name, version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const folder = 'dist/client'
 mkdirSync(folder, { recursive: true })
 for (const f of ['sdk.js', 'sdk.d.ts']) copyFileSync('dist/' + f, folder + '/' + f)
+copyFileSync('LICENSE', folder + '/LICENSE')
 copyFileSync('docs/sdk.md', folder + '/README.md')
 writeFileSync(
   folder + '/package.json',
@@ -11,6 +12,7 @@ writeFileSync(
     {
       name,
       version,
+      license: 'Apache-2.0',
       type: 'module',
       main: './sdk.js',
       types: './sdk.d.ts',
