@@ -14,6 +14,7 @@ const OTHER = "0b8f6d1e-3c1a-4a55-8b4e-7a1d2c3b4a5f";
 const updated = "2026-12-30T12:00:00.000Z";
 const text = { text: "Opening", seconds: 3 };
 const scenes = [text];
+const left = { track: "audio", index: 0, start: 0, seconds: 1, over: [1] };
 
 type SchemaName = {
   [Name in keyof typeof engine]: (typeof engine)[Name] extends z.ZodType ? Name : never;
@@ -73,14 +74,12 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
   cut: { takes: [{ title: "A", scenes }], refuses: [{ title: "A" }, { title: "A", scenes, id: ID }] },
   afterCut: {
     takes: [
-      { id: ID, revision: 1, updated, title: "A", scenes },
-      ...[{ track: "audio", index: 0, start: 0, seconds: 1, over: [1] }].map((clip) => ({
-        ...{ id: ID, revision: 1, updated, title: "A", scenes, misplaced: [clip] },
-      })),
+      { title: "A", scenes, id: ID, revision: 1, updated },
+      { title: "A", scenes, id: ID, revision: 1, updated, misplaced: [left] },
     ],
     refuses: [
-      { id: ID, revision: 1, updated, title: "A", scenes, misplaced: [{ track: "scenes", index: 0 }] },
-      { id: ID, revision: 1, updated, title: "A", scenes: [] },
+      { title: "A", scenes, id: ID, revision: 1, updated, misplaced: [{ ...left, track: "scenes" }] },
+      { title: "A", scenes, id: ID, revision: 1 },
     ],
   },
   video: {
