@@ -6,7 +6,7 @@
 x-docling: &docling
   image: ghcr.io/docling-project/docling-serve-cpu:v1.43.0
   restart: unless-stopped
-  # Whatever a file does to a worker, it does as nobody.
+  # Whatever a file makes a worker do, it has no rights beyond its own process.
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   environment: &settings
