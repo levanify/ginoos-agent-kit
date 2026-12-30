@@ -15,7 +15,8 @@
     "./schema": "./dist/src/schema.js"
   },
   "scripts": {
-    "check": "node scripts/standard.mjs && pnpm lint && pnpm typecheck && pnpm test",
+    "bench": "node scripts/bench.mjs sh -c 'npm run build >&2 && node evals/find.ts'",
+    "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
     "lint": "prettier --check . && biome lint --error-on-warnings",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write . && biome lint --write",

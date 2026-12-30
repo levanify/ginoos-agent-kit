@@ -19,5 +19,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src", "app", "tests"]
+  "include": ["src", "app", "tests", "evals"]
 }

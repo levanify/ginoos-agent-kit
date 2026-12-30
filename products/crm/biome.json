@@ -11,6 +11,7 @@
       "!**/dist",
       "!**/vendor",
       "!**/scripts/standard.mjs",
+      "!**/scripts/bench.mjs",
       "!**/*.css"
     ]
   },
