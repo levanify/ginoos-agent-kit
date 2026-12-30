@@ -1,4 +1,4 @@
-import { type Row, type Workspace, day, openTasks, closed } from "./schema.js";
+import { type Row, type Workspace, day, openTasks, closed } from "./schema.ts";
 import {
   Mail,
   Phone,
@@ -26,7 +26,7 @@ export function Avatar({ name }: { name: string }) {
   );
 }
 export function shortDate(d: string) {
-  return new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", {
+  return new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
@@ -60,8 +60,9 @@ export function Queue({
         return (
           <div className="item" key={t.id}>
             <button
+              type="button"
               disabled={w.me.role === "viewer"}
-              className={"tick " + (t.status === "Done" ? "done" : "")}
+              className={`tick ${t.status === "Done" ? "done" : ""}`}
               aria-label={
                 (t.status === "Done" ? "Reopen " : "Complete ") + t.name
               }
@@ -69,7 +70,7 @@ export function Queue({
             >
               <Check size={13} />
             </button>
-            <button className="fill" onClick={() => onOpen(t)}>
+            <button type="button" className="fill" onClick={() => onOpen(t)}>
               <b>{t.name}</b>
               <small>
                 {[
@@ -77,7 +78,7 @@ export function Queue({
                   company?.name,
                   t.status === "Waiting" ? "Waiting" : null,
                   t.snoozeUntil && t.snoozeUntil > today
-                    ? "Snoozed to " + shortDate(t.snoozeUntil)
+                    ? `Snoozed to ${shortDate(t.snoozeUntil)}`
                     : null,
                 ]
                   .filter(Boolean)
@@ -131,11 +132,12 @@ export function Timeline({
         }[a.channel];
         return (
           <button
+            type="button"
             key={a.id}
             className="item activity"
             onClick={() => onOpen(a)}
           >
-            <span className={"glyph " + a.channel}>
+            <span className={`glyph ${a.channel}`}>
               <Icon size={16} />
             </span>
             <span className="fill">
@@ -182,6 +184,7 @@ export function Board({
             </h3>
             {group.map((d) => (
               <button
+                type="button"
                 className="panel card"
                 key={d.id}
                 onClick={() => onOpen(d)}

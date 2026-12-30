@@ -1,144 +1,172 @@
-import { Store } from "./store.js";
-import { day } from "./schema.js";
-export function seed(store: Store, token: string) {
-  const create = (kind: string, data: unknown) =>
-    store.run(token, "POST", "/" + kind, data, undefined, "demo");
-  const examples = [
-    [
-      "Olivia Bennett",
-      "Northstar",
-      "Managing Partner",
-      "Send the revised term sheet",
-      "Meeting",
-      "Discussed the round and agreed to share updated terms.",
-      -2,
-    ],
-    [
-      "Ethan Park",
-      "Forma",
-      "CEO",
-      "Schedule product walkthrough",
-      "Email",
-      "Ethan asked for a demo with his engineering lead.",
-      0,
-    ],
-    [
-      "Sofia Rossi",
-      "Arcadia",
-      "Head of Finance",
-      "Share Q3 portfolio update",
-      "Call",
-      "Sofia requested the latest portfolio figures.",
-      0,
-    ],
-    [
-      "Julian Hayes",
-      "Orbit Labs",
-      "Founder",
-      "Review diligence questions",
-      "Meeting",
-      "Reviewed hiring plans and operating costs.",
-      1,
-    ],
-    [
-      "Maya Chen",
-      "Meridian",
-      "Principal",
-      "Introduce Maya to the investment team",
-      "Introduction",
-      "Met through the founder network.",
-      2,
-    ],
-    [
-      "Sam Rivera",
-      "Canopy",
-      "VP Sales",
-      "Follow up on proposal",
-      "Email",
-      "Sent a draft implementation plan.",
-      4,
-    ],
-    [
-      "Amelia Brooks",
-      "Alpine Ventures",
-      "Partner",
-      "Confirm investor meeting",
-      "Call",
-      "Talked about the next fund.",
-      5,
-    ],
-    [
-      "Noor Khan",
-      "Lumen",
-      "Director",
-      "Send the company deck",
-      "Meeting",
-      "Agreed to send the company deck.",
-      7,
-    ],
-  ] as const;
-  const stages = [
+import { Crm } from "./crm.ts";
+import type { Database } from "./database.ts";
+import { LOCAL } from "./members.ts";
+import { day } from "./schema.ts";
+
+/** Name, company, sector, title, pipeline, stage, amount, channel, notes, next action, due in days. */
+const examples = [
+  [
+    "Olivia Bennett",
+    "Northstar",
+    "Finance",
+    "Managing Partner",
+    "Investment",
     "Diligence",
-    "Discovery",
-    "Soft circle",
-    "Screening",
-    "Sourced",
-    "Proposal",
+    1200000,
     "Meeting",
+    "Discussed the round and agreed to share updated terms.",
+    "Send the revised term sheet",
+    -2,
+  ],
+  [
+    "Ethan Park",
+    "Forma",
+    "Software",
+    "CEO",
+    "Sales",
+    "Discovery",
+    85000,
+    "Email",
+    "Ethan asked for a demo with his engineering lead.",
+    "Schedule product walkthrough",
+    0,
+  ],
+  [
+    "Sofia Rossi",
+    "Arcadia",
+    "Energy",
+    "Head of Finance",
+    "Fundraising",
+    "Soft circle",
+    750000,
+    "Call",
+    "Sofia requested the latest portfolio figures.",
+    "Share Q3 portfolio update",
+    0,
+  ],
+  [
+    "Julian Hayes",
+    "Orbit Labs",
+    "Finance",
+    "Founder",
+    "Investment",
+    "Screening",
+    600000,
+    "Meeting",
+    "Reviewed hiring plans and operating costs.",
+    "Review diligence questions",
+    1,
+  ],
+  [
+    "Maya Chen",
+    "Meridian",
+    "Software",
+    "Principal",
+    "Investment",
+    "Sourced",
+    300000,
+    "Introduction",
+    "Met through the founder network.",
+    "Introduce Maya to the investment team",
+    2,
+  ],
+  [
+    "Sam Rivera",
+    "Canopy",
+    "Energy",
+    "VP Sales",
+    "Sales",
+    "Proposal",
+    120000,
+    "Email",
+    "Sent a draft implementation plan.",
+    "Follow up on proposal",
+    4,
+  ],
+  [
+    "Amelia Brooks",
+    "Alpine Ventures",
+    "Finance",
+    "Partner",
+    "Fundraising",
+    "Meeting",
+    500000,
+    "Call",
+    "Talked about the next fund.",
+    "Confirm investor meeting",
+    5,
+  ],
+  [
+    "Noor Khan",
+    "Lumen",
+    "Software",
+    "Director",
+    "Sales",
     "Qualified",
-  ];
-  examples.forEach(([name, company, title, task, channel, notes, due], i) => {
-    const org = create("companies", {
-      name: company,
-      domain: company.toLowerCase().replaceAll(" ", "") + ".example",
-      sector: ["Finance", "Software", "Energy"][i % 3],
-    });
-    const p = create("people", {
+    45000,
+    "Meeting",
+    "Agreed to send the company deck.",
+    "Send the company deck",
+    7,
+  ],
+] as const;
+const pursuit = {
+  Sales: "annual plan",
+  Investment: "Series A",
+  Fundraising: "Fund II",
+};
+
+/** Fills the demo with fictional work of one member. */
+export function seed(db: Database, member: string) {
+  const crm = new Crm(db, {
+    organization: LOCAL,
+    member,
+    write: true,
+    via: "demo",
+  });
+  for (const [i, example] of examples.entries()) {
+    const [
+      name,
+      company,
+      sector,
+      title,
+      pipeline,
+      stage,
+      amount,
+      channel,
+      notes,
+      next,
+      due,
+    ] = example;
+    const domain = `${company.toLowerCase().replaceAll(" ", "")}.example`;
+    const employer = crm.create("companies", { name: company, domain, sector });
+    const person = crm.create("people", {
       name,
       title,
-      email: name.split(" ")[0].toLowerCase() + "@" + org.domain,
-      companyId: org.id,
+      email: `${name.toLowerCase().replace(/ .*/, "")}@${domain}`,
+      companyId: employer.id,
     });
-    const pipeline = [
-      "Investment",
-      "Sales",
-      "Fundraising",
-      "Investment",
-      "Investment",
-      "Sales",
-      "Fundraising",
-      "Sales",
-    ][i];
-    const deal = create("deals", {
-      name:
-        company +
-        " " +
-        (pipeline === "Sales"
-          ? "annual plan"
-          : pipeline === "Investment"
-            ? "Series A"
-            : "Fund II"),
+    const deal = crm.create("deals", {
+      name: `${company} ${pursuit[pipeline]}`,
       pipeline,
-      companyId: org.id,
-      stage: stages[i],
-      amount:
-        [1200000, 85000, 750000, 600000, 300000, 120000, 500000, 45000][i] *
-        100,
-      roles: [{ personId: p.id, role: title }],
+      companyId: employer.id,
+      stage,
+      amount: amount * 100,
+      roles: [{ personId: person.id, role: title }],
     });
-    create("interactions", {
-      name: channel + " with " + name,
+    crm.create("interactions", {
+      name: `${channel} with ${name}`,
       notes,
       channel,
       occurredAt: new Date(Date.now() - (i * 7 + 1) * 3600000).toISOString(),
-      personIds: [p.id],
-      companyIds: [org.id],
+      personIds: [person.id],
+      companyIds: [employer.id],
       dealIds: [deal.id],
       followUp: {
-        name: task,
+        name: next,
         due: day(due),
         priority: i === 0 ? "High" : "Normal",
       },
     });
-  });
+  }
 }

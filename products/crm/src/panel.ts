@@ -1,3 +1,6 @@
+import { version } from "./version.ts";
+
+/** The record view that Kit opens. It asks for the record again whenever it is looked at. */
 export const uri = "ui://agent-crm/deal-v1.html";
 export const panel = {
   uri,
@@ -38,5 +41,5 @@ window.addEventListener('message',e=>{
    timer=setTimeout(read,30000);
  }
 });
-send({id:1,method:'ui/initialize',params:{appInfo:{name:'CRM',version:'0.2.0'},protocolVersion:'2026-01-26',appCapabilities:{}}});
+send({id:1,method:'ui/initialize',params:{appInfo:{name:'CRM',version:'${version}'},protocolVersion:'2026-01-26',appCapabilities:{}}});
 </script>`;

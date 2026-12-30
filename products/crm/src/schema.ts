@@ -14,6 +14,8 @@ export const channels = [
   "Introduction",
   "Note",
 ] as const;
+/** Pass or loss: a deal cannot get there without a reason. */
+export const lost = ["Passed", "Lost", "Declined"];
 export const templates = {
   Sales: ["Discovery", "Qualified", "Proposal", "Negotiation", "Won", "Lost"],
   Investment: [
@@ -84,6 +86,18 @@ const task = z.strictObject({
   snoozeUntil: date.nullable().optional(),
   interactionId: id.optional(),
 });
+export const kinds = [
+  "companies",
+  "people",
+  "deals",
+  "interactions",
+  "tasks",
+] as const;
+export type Kind = (typeof kinds)[number];
+export const isKind = (text: string): text is Kind =>
+  kinds.some((kind) => kind === text);
+
+/** What creates a record of each kind. */
 export const schemas = {
   companies: z.strictObject({
     ...base,
@@ -142,24 +156,80 @@ export const schemas = {
       .describe("Create together with this interaction. Links are inherited."),
   }),
   tasks: task,
-};
-export type Kind = keyof typeof schemas;
-export const kinds = Object.keys(schemas) as Kind[];
+} satisfies Record<Kind, z.ZodObject>;
+
+/** What edits one. Some of these fields are fixed after creation, which records.ts checks. */
+export const changes = {
+  companies: schemas.companies.partial(),
+  people: schemas.people.partial(),
+  deals: schemas.deals.partial(),
+  interactions: schemas.interactions.omit({ followUp: true }).partial(),
+  tasks: schemas.tasks.partial(),
+} satisfies Record<Kind, z.ZodObject>;
+
+/** Which records of a kind to list. Numbers may come as text, from the address of a request. */
+export const filters = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+  offset: z.coerce.number().int().nonnegative().default(0),
+  q: z.string().default(""),
+  related: z.uuid().optional(),
+  ownerId: z.uuid().optional(),
+  status: z.string().optional(),
+  dueThrough: z.iso.date().optional(),
+});
+export type Filter = Partial<z.output<typeof filters>>;
+
+export type Pipeline = keyof typeof templates;
 export type Input<K extends Kind> = z.infer<(typeof schemas)[K]>;
+export type Changes<K extends Kind> = z.infer<(typeof changes)[K]>;
 export type Meta = {
   id: string;
   version: number;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  followUpId?: string;
 };
-export type Row<K extends Kind> = Omit<Input<K>, "followUp"> &
-  Meta & { followUpId?: string };
-export type Member = { id: string; name: string; role: "editor" | "viewer" };
+type ByKind = { [K in Kind]: Omit<Input<K>, "followUp"> & Meta };
+export type Row<K extends Kind> = ByKind[K];
+
+/** What records of any kind point to. */
+export interface Links {
+  companyId?: string | null | undefined;
+  interactionId?: string | undefined;
+  personIds?: string[] | undefined;
+  companyIds?: string[] | undefined;
+  dealIds?: string[] | undefined;
+  roles?: { personId: string }[] | undefined;
+}
+export const linksOf = (record: Links): string[] =>
+  [
+    record.companyId,
+    record.interactionId,
+    ...(record.personIds ?? []),
+    ...(record.companyIds ?? []),
+    ...(record.dealIds ?? []),
+    ...(record.roles ?? []).map((role) => role.personId),
+  ].filter((id) => typeof id === "string");
+
+export type Member = {
+  id: string;
+  name: string;
+  role: "editor" | "viewer";
+  /** Set for somebody who left. They own what they owned, and get nothing new. */
+  former?: true;
+};
 export type Workspace = { [K in Kind]: Row<K>[] } & {
   me: Member;
   members: Member[];
   pipelines: typeof templates;
+};
+export type Context<K extends Kind> = {
+  record: Row<K>;
+  company: Row<"companies"> | null;
+  deals: Row<"deals">[];
+  tasks: Row<"tasks">[];
+  interactions: Row<"interactions">[];
 };
 export type Change = {
   kind: Kind;
@@ -174,14 +244,10 @@ export type Preview = {
   rows: { name: string; email: string; company: string; result: string }[];
   added: number;
 };
-export type Filter = {
-  q?: string;
-  related?: string;
-  offset?: number;
-  limit?: number;
-  ownerId?: string;
-  status?: string;
-  dueThrough?: string;
+/** Who asks, and the organizations they can switch to with the X-Organization header. */
+export type Me = {
+  organization: string;
+  organizations: { id: string; name: string }[];
 };
 export function day(offset = 0, zone?: string) {
   const local = new Intl.DateTimeFormat("sv-SE", {

@@ -1,36 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { Store } from "../src/store.js";
-import { serve } from "../src/server.js";
-import { CrmClient, day, openTasks } from "../src/client.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { CrmClient, day, openTasks } from "../src/client.ts";
+import { Crm } from "../src/crm.ts";
+import { Database } from "../src/database.ts";
+import { LOCAL } from "../src/members.ts";
+import { restrict, review } from "../src/privacy.ts";
+import { first, local as setup } from "./crew.ts";
 
-async function setup(t: import("node:test").TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), "crm-")),
-    path = join(dir, "test.sqlite");
-  const store = new Store(path);
-  const a = store.add("Alex"),
-    b = store.add("Pat"),
-    viewer = store.add("Viewer", "viewer");
-  const server = serve(store);
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const addr = server.address();
-  if (!addr || typeof addr === "string") throw Error();
-  const url = "http://127.0.0.1:" + addr.port;
-  const api = new CrmClient(url, a.token);
-  t.after(() => {
-    server.closeAllConnections();
-    server.close();
-    store.db.close();
-    rmSync(dir, { recursive: true, force: true });
-  });
-  return { store, a, b, viewer, url, api, path };
-}
 const meeting = {
   name: "Meet Noor",
   occurredAt: "2026-05-01T09:00:00Z",
@@ -41,28 +20,34 @@ test("atomic interaction, retries, stale edits, task history and persistent stat
   const { api, path, a } = await setup(t);
   const p = await api.create("people", { name: "Noor" });
   const data = { ...meeting, personIds: [p.id] };
-  const [first, second] = await Promise.all([
+  const [logged, second] = await Promise.all([
     api.create("interactions", data, "intent"),
     api.create("interactions", data, "intent"),
   ]);
-  assert.deepEqual(first, second);
+  assert.deepEqual(logged, second);
   await assert.rejects(
     api.create("interactions", { ...data, name: "Changed" }, "intent"),
     { status: 409 },
   );
   const { items, total } = await api.list("tasks", { related: p.id });
   assert.equal(total, 1);
-  assert.equal(items[0].id, first.followUpId);
-  assert.equal(items[0].interactionId, first.id);
-  await api.update("tasks", items[0].id, 1, { status: "Done" });
+  assert.equal(first(items).id, logged.followUpId);
+  assert.equal(first(items).interactionId, logged.id);
+  await api.update("tasks", first(items).id, 1, { status: "Done" });
   await assert.rejects(
-    api.update("tasks", items[0].id, 1, { status: "Waiting" }),
+    api.update("tasks", first(items).id, 1, { status: "Waiting" }),
     { status: 409 },
   );
-  assert.equal((await api.history("tasks", items[0].id)).length, 2);
-  const copy = new Store(path);
-  assert.equal(copy.run(a.token, "GET", "/workspace").tasks[0].status, "Done");
-  copy.db.close();
+  assert.equal((await api.history("tasks", first(items).id)).length, 2);
+  const copy = new Database(path);
+  const again = new Crm(copy, {
+    organization: LOCAL,
+    member: a.id,
+    write: true,
+    via: "api",
+  });
+  assert.equal(again.workspace().tasks[0]?.status, "Done");
+  copy.close();
 });
 test("restricted and private activity cannot leak via links, search, direct lookup or history", async (t) => {
   const { api, b, url } = await setup(t);
@@ -105,20 +90,20 @@ test("restricted and private activity cannot leak via links, search, direct look
   assert.equal((await api.workspace()).interactions.length, 2);
 });
 test("HTTP authentication, revocation and read-only grants", async (t) => {
-  const { url, store, viewer, a } = await setup(t);
-  assert.equal((await fetch(url + "/v1/workspace")).status, 401);
+  const { url, members, viewer, a } = await setup(t);
+  assert.equal((await fetch(`${url}/v1/workspace`)).status, 401);
   const read = new CrmClient(url, viewer.token);
   await read.workspace();
   await assert.rejects(read.create("people", { name: "Noor" }), {
     status: 403,
   });
-  store.db.prepare("UPDATE members SET token=NULL WHERE id=?").run(a.id);
+  members.revoke(a.id);
   await assert.rejects(new CrmClient(url, a.token).workspace(), {
     status: 401,
   });
   assert.equal(
     (
-      await fetch(url + "/v1/workspace", {
+      await fetch(`${url}/v1/workspace`, {
         headers: { Origin: "https://untrusted.example" },
       })
     ).status,
@@ -138,7 +123,7 @@ test("CSV preview, repeated imports and distinct pursuits", async (t) => {
   assert.equal((await api.importPeople(csv, true)).added, 0);
   const w = await api.workspace();
   const input = {
-    companyId: w.companies[0].id,
+    companyId: first(w.companies).id,
     pipeline: "Sales" as const,
     stage: "Discovery",
   };
@@ -162,7 +147,7 @@ test("calendar dates and snoozes preserve original deadlines", async (t) => {
   });
   assert.equal(openTasks([task]).length, 0);
   const updated = await api.update("tasks", task.id, 1, { snoozeUntil: null });
-  assert.equal(openTasks([updated])[0].due, meeting.followUp.due);
+  assert.equal(first(openTasks([updated])).due, meeting.followUp.due);
   await assert.rejects(
     api.create("tasks", { ...meeting.followUp, timeZone: "Invalid" }),
     { status: 400 },
@@ -178,22 +163,22 @@ for (const mode of ["http", "stdio"])
       const client = new Client({ name: "test", version: "1" });
       const transport =
         mode === "http"
-          ? new StreamableHTTPClientTransport(new URL(url + "/mcp"), {
-              requestInit: { headers: { Authorization: "Bearer " + a.token } },
+          ? new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+              requestInit: { headers: { Authorization: `Bearer ${a.token}` } },
             })
           : new StdioClientTransport({
               command: process.execPath,
-              args: ["dist/src/mcp.js"],
+              args: ["src/mcp.ts"],
               env: { CRM_DB: path, CRM_TOKEN: a.token },
             });
       await client.connect(transport);
       t.after(() => client.close());
       const call = async (name: string, args: Record<string, unknown>) => {
         const r = await client.callTool({
-          name: "crm_" + name,
+          name: `crm_${name}`,
           arguments: args,
         });
-        const text = (r.content as { text: string }[])[0].text;
+        const text = first(r.content as { text: string }[]).text;
         assert.ok(!r.isError, text);
         return JSON.parse(text);
       };
@@ -217,8 +202,8 @@ for (const mode of ["http", "stdio"])
         version: 1,
         changes: { status: "Done" },
       });
-      assert.equal((await api.workspace()).tasks[0].status, "Done");
-      assert.equal((await api.history("tasks", i.followUpId))[0].via, "mcp");
+      assert.equal(first((await api.workspace()).tasks).status, "Done");
+      assert.equal(first(await api.history("tasks", i.followUpId)).via, "mcp");
       const privateTask = await call("create_task", {
         key: "personal",
         data: { ...meeting.followUp, interactionId: i.id, private: true },
@@ -241,15 +226,15 @@ test("a past interaction keeps the previous employer and the OpenAPI document co
     0,
   );
   assert.equal((await api.context("people", p.id)).company?.name, next.name);
-  const spec = await (await fetch(url + "/openapi.json")).json();
+  const spec = await (await fetch(`${url}/openapi.json`)).json();
   assert.ok(spec.paths["/people/{id}/context"].get);
 });
 test("viewer MCP sessions cannot call edit tools even by name", async (t) => {
   const { url, viewer } = await setup(t);
   const client = new Client({ name: "viewer", version: "1" });
   await client.connect(
-    new StreamableHTTPClientTransport(new URL(url + "/mcp"), {
-      requestInit: { headers: { Authorization: "Bearer " + viewer.token } },
+    new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+      requestInit: { headers: { Authorization: `Bearer ${viewer.token}` } },
     }),
   );
   t.after(() => client.close());
@@ -354,7 +339,7 @@ test("conflicting nested visibility fails atomically without a receipt", async (
     { ...meeting, private: true },
     "atomic",
   );
-  assert.equal((await api.get("tasks", fixed.followUpId!)).private, true);
+  assert.equal((await api.get("tasks", fixed.followUpId ?? "")).private, true);
 });
 
 test("accept only three distinct CSV header cells and validate blank companies", async (t) => {
@@ -386,22 +371,22 @@ test("simultaneous edits leave one committed revision and one conflict", async (
 });
 
 test("offline privacy recovery protects history and retires cached write responses", async (t) => {
-  const { restrict, review } = await import("../src/privacy.js");
-  const { api, b, url, store, a } = await setup(t);
+  const { api, b, url, db, a } = await setup(t);
+  const rows = db.of(LOCAL);
   const peer = new CrmClient(url, b.token);
   const parent = await api.create("interactions", meeting, "parent");
   const task = await peer.update(
     "tasks",
-    parent.followUpId!,
+    parent.followUpId ?? "",
     1,
     { name: "Confidential memo", ownerId: b.id },
     "edit",
   );
-  assert.equal(review(store.db)[0].id, task.id);
-  assert.throws(() => restrict(store.db, task.id, 1), /Version changed/);
+  assert.equal(review(rows)[0]?.id, task.id);
+  assert.throws(() => restrict(rows, task.id, 1), /Version changed/);
   assert.equal((await peer.get("tasks", task.id)).name, task.name);
-  restrict(store.db, task.id, 2);
-  assert.equal(review(store.db).length, 0);
+  restrict(rows, task.id, 2);
+  assert.equal(review(rows).length, 0);
   await assert.rejects(
     peer.update(
       "tasks",
@@ -417,6 +402,6 @@ test("offline privacy recovery protects history and retires cached write respons
   assert.equal((await api.get("tasks", task.id)).ownerId, a.id);
   const revisions = await api.history("tasks", task.id);
   assert.equal(revisions.length, 3);
-  assert.equal(revisions[0].via, "privacy");
-  assert.equal(revisions[0].record.version, 3);
+  assert.equal(first(revisions).via, "privacy");
+  assert.equal(first(revisions).record.version, 3);
 });

@@ -20,5 +20,5 @@ COPY --chown=node:node package.json ./
 RUN mkdir data && chown node:node data
 ENV HOST=0.0.0.0
 USER node
-EXPOSE 4600
+EXPOSE 4620
 CMD ["node","dist/src/server.js"]
