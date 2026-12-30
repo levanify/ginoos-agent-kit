@@ -46,7 +46,7 @@ as `notes_…`. An agent can also connect to `/mcp` itself.
 
 | Tool | HTTP, below `/v1` | |
 | --- | --- | --- |
-| `list_notes` | `GET /notes?text=` | Find notes by title |
+| `list_notes` | `GET /notes?text=` | Find notes by title, 30 at once. `after=` the `next` of the answer gives more |
 | `create_note` | `POST /notes` | Start one |
 | `read_note` | `GET /notes/:note` | Read it, and open the panel |
 | `edit_note` | `POST /notes/:note/edits` | Replace the title or the text of a revision |

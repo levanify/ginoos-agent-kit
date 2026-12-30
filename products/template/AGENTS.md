@@ -57,7 +57,8 @@ write "note" only for the item, because `pnpm new` renames that word everywhere.
 | A stranger does not learn that a note exists. The same id means nothing in another organization | `tests/store.test.ts` |
 | An edit names a revision, and an old one is refused. Something that adds takes a `changeId`, and happens once | `tests/actions.test.ts` |
 | No text is lost, whatever is done in whatever order | random steps in `tests/store.test.ts` |
-| Each call of an agent is reported once, also when it was refused, and without anything that somebody wrote | `tests/actions.test.ts`, `tests/contract.test.ts` |
+| What somebody types on the page stays until it is saved, whatever they click and whoever else saves | `tests/browser/page.test.ts` |
+| Each call that an agent chose is reported once, also when it was refused, and without anything that somebody wrote | `tests/actions.test.ts`, `tests/contract.test.ts` |
 | A released tool keeps its name. If it changes, its `actionVersion` rises | `tests/contract.test.ts` |
 | A released database step never changes | `tests/schema.test.ts` |
 | Everything that others can call is in `catalogue.json` with a test | `tests/contract.test.ts`, `scripts/standard.mjs` |
