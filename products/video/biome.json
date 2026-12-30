@@ -17,7 +17,13 @@
     "rules": {
       "correctness": {
         "noUnusedImports": "error",
-        "noUnusedVariables": "error"
+        "noUnusedVariables": "error",
+        "useImportExtensions": {
+          "level": "error",
+          "options": {
+            "forceJsExtensions": false
+          }
+        }
       },
       "nursery": {
         "noFloatingPromises": "error",
@@ -27,7 +33,15 @@
       "style": {
         "noNonNullAssertion": "error",
         "useTemplate": "off",
-        "noDescendingSpecificity": "off"
+        "noDescendingSpecificity": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+            }
+          }
+        }
       },
       "suspicious": {
         "noImportCycles": "error",
@@ -37,5 +51,94 @@
         "useButtonType": "off"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/store.ts", "src/schema.ts", "tests/schema.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/engine.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                },
+                "patterns": [
+                  {
+                    "group": ["./*", "node:*", "@*/**"],
+                    "message": "The rules of a cut stay pure: no files, network, database or other modules. Pass in what they need."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/client.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                },
+                "patterns": [
+                  {
+                    "group": ["./*", "!./engine.ts", "node:*"],
+                    "message": "The client runs in other programs and browsers. It may import only ./engine.ts from here."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/action.ts", "src/actions.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "hono",
+                      "hono/**",
+                      "@hono/**",
+                      "@modelcontextprotocol/**",
+                      "./server.ts",
+                      "./mcp.ts",
+                      "./openapi.ts"
+                    ],
+                    "message": "An action does not know who calls it. src/server.ts, src/mcp.ts and src/openapi.ts are made from the table."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

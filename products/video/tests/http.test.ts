@@ -68,3 +68,21 @@ test("a player can ask for a part of a file", async (t) => {
   for (const range of ["bytes=10-", "bytes=4-2", "bytes=-5", "lines=1-2"])
     assert.equal((await get(range)).status, 416, range);
 });
+
+test("a browser gets every module of Studio, without types and without packages it cannot load", async (t) => {
+  const { app } = setup(t);
+  const page = "/static/studio/main.ts";
+  const seen = new Set([page]);
+  for (const path of seen) {
+    const response = await app.request(path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type") ?? "", /javascript/);
+    for (const [, name = ""] of (await response.text()).matchAll(/(?:from|import) "([^"]+)"/g)) {
+      assert.match(name, /^\.\//, `${path} loads ${name}. Use \`import type\`, or ask the server in api.ts.`);
+      seen.add(new URL(name, origin + path).pathname);
+    }
+  }
+  assert.ok(seen.size > 5);
+  for (const name of ["none.ts", "..%2Fpanel.ts", "..%2F..%2Fsrc%2Fmain.ts", "Main.ts"])
+    assert.equal((await app.request("/static/studio/" + name)).status, 404, name);
+});

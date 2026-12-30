@@ -38,7 +38,7 @@ for (const canvas of document.querySelectorAll("canvas[data-shape]")) {
       const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
       if (n.z < 0) continue;
       const diffuse = Math.max(0, n.dot(light));
-      const specular = Math.pow(Math.max(0, n.dot(new Vector3(-0.25, 0.35, 0.9).normalize())), 32);
+      const specular = Math.max(0, n.dot(new Vector3(-0.25, 0.35, 0.9).normalize())) ** 32;
       const fill = base
         .clone()
         .multiplyScalar(0.08 + 0.84 * diffuse)

@@ -17,15 +17,17 @@
   "scripts": {
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
-    "test": "node --test tests/*.test.ts",
+    "check": "node scripts/standard.mjs && pnpm lint && pnpm typecheck && pnpm test",
+    "lint": "biome check --error-on-warnings",
+    "fix": "biome check --write",
     "typecheck": "tsc --noEmit",
+    "test": "node --test 'tests/*.test.ts'",
+    "test:browser": "node --test 'tests/browser/*.test.ts'",
+    "test:codex": "node --test tests/clients/codex.ts",
+    "test:access": "node tests/clients/access.ts",
     "build": "tsc -p tsconfig.build.json",
-    "check": "pnpm typecheck && pnpm test",
-    "demo": "node examples/demo.ts",
-    "test:browser": "node tests/browser.mjs",
-    "test:panel": "node tests/panel.mjs",
-    "test:codex": "node tests/codex.mjs",
-    "verify": "pnpm check && pnpm build && pnpm test:panel && pnpm test:browser"
+    "verify": "pnpm check && pnpm build && pnpm test:browser",
+    "demo": "node examples/demo.ts"
   },
   "dependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz",
