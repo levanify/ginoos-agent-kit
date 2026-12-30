@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { backgroundSync } from '../src/background.ts'
 import { safe } from '../src/content.ts'
-import type { Overview } from '../src/sdk.ts'
-import { operation } from '../src/service.ts'
+import type { Detail, Message, Overview, Submission } from '../src/sdk.ts'
+import { operation, Service } from '../src/service.ts'
 import { Store } from '../src/store.ts'
 import { client, fake, grant, input, inputs, key, must, origin, post, setup } from './helpers.ts'
 
@@ -192,26 +192,38 @@ test('the page may run only its own script and load nothing from elsewhere', asy
   assert.equal(res.headers.get('cache-control'), 'no-store')
 })
 
-test('a database of the first release still opens, reads and takes changes', () => {
+test('a database of the first release still opens, and every operation works on what it holds', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'agent-mail-')),
     path = join(folder, 'mail.sqlite')
   copyFileSync('tests/fixtures/first-database.db', path)
   try {
     const db = new Store(path, key),
-      live = db.account('me', 'live'),
-      demo = db.account('me', 'demo')
+      live = db.account('me', 'live')
     assert.equal(live.grant?.refresh, 'mock-refresh')
     assert.deepEqual(live.checkpoints, { history: '100', complete: '1' })
     assert.equal(db.list(live)[0]?.subject, 'Kept summary')
-    assert.equal(db.get(demo, 'd1').text, 'Body')
     assert.equal(db.pending(live)[0]?.messageId, 's9')
-    db.insert({ ...live, id: 'new' })
-    db.put(live, { ...must(db.list(live)[0]), id: 'm2', accountId: 'live' })
-    db.reserve(live, { id: 'k2', draftId: 'd2', revision: 'r2', state: 'checking' })
-    db.save({ ...live, name: 'Renamed' })
-    assert.equal(db.list(live).length, 2)
-    db.remove(live)
-    assert.deepEqual(db.list(live), [])
+    const mail = new Service(db, { origin, clients: {} })
+    const { id, revision, thread } = db.get(db.account('me', 'demo'), 'd1')
+    const old = inputs(id, revision, thread)
+    const run = (op: keyof typeof old, body: unknown = old[op]) => mail.run('me', 'demo', op, body)
+    await run('sync')
+    await run('settings')
+    assert.equal(((await run('open')) as Detail).text, 'Body')
+    assert.equal(((await run('thread')) as Message[]).length, 1)
+    const draft = { ...input, from: must(db.account('me', 'demo').aliases[0]), draftId: id, revision }
+    const saved = (await run('draft', draft)) as Detail
+    const sent = (await run('send', { ...old.send, revision: saved.revision })) as Submission
+    assert.equal(sent.state, 'sent')
+    assert.deepEqual(await run('status'), sent)
+    assert.deepEqual(await run('update', { ...old.update, ids: [sent.messageId] }), [{ id: sent.messageId }])
+    const next = (await run('draft', { ...draft, draftId: undefined, revision: undefined })) as Detail
+    await run('discard', { draftId: next.id, revision: next.revision })
+    await run('disconnect')
+    assert.deepEqual(
+      db.accounts('me').map((a) => a.id),
+      ['live'],
+    )
     db.close()
   } finally {
     rmSync(folder, { recursive: true, force: true })

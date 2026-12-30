@@ -1,0 +1,121 @@
+// The commands that others run: the server with its settings, and the package it is published as.
+import { test, type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFile, execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createServer, type AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+
+const main = resolve('src/main.ts')
+const { version, scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+/** An empty folder to run in, because a live server keeps its database where it was started. */
+function folder(t: TestContext) {
+  const path = mkdtempSync(join(tmpdir(), 'agent-mail-'))
+  t.after(() => rmSync(path, { recursive: true, force: true }))
+  return path
+}
+const path = { PATH: process.env.PATH }
+async function freePort() {
+  const probe = createServer().listen(0, '127.0.0.1')
+  await once(probe, 'listening')
+  const { port } = probe.address() as AddressInfo
+  probe.close()
+  return String(port)
+}
+/** Starts the server with these settings and no others, and waits until it says that it listens. */
+async function started(t: TestContext, cwd: string, env: Record<string, string>) {
+  const PORT = await freePort()
+  const child = spawn(process.execPath, [main], { cwd, env: { ...path, PORT, ...env } })
+  t.after(() => void child.kill())
+  const [said] = await Promise.race([
+    once(child.stdout, 'data'),
+    once(child, 'exit').then(() => assert.fail('The server stopped before it listened.')),
+  ])
+  const url = 'http://127.0.0.1:' + PORT
+  const api = (cookie = '') => fetch(url + '/api/overview', { headers: { 'x-mail-client': '1', cookie } })
+  return { said: String(said), url, api }
+}
+
+const live = { OWNER_KEY: 'owner-key-of-a-test', MAIL_KEY: Buffer.alloc(32, 1).toString('base64') }
+const google = { GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }
+const https = { ...live, MAIL_ORIGIN: 'https://mail.example.com' }
+const topic = { GMAIL_TOPIC: 't', GMAIL_SUBSCRIPTION: 's', GMAIL_PUSH_SERVICE_ACCOUNT: 'a' }
+test('start refuses settings that would be unsafe or half done, and names the setting', async (t) => {
+  const refused: [RegExp, Record<string, string>][] = [
+    [/both GOOGLE credentials/, google],
+    [/both GOOGLE credentials/, { ...live, GOOGLE_CLIENT_ID: 'id' }],
+    [/both MICROSOFT credentials/, { ...live, MICROSOFT_CLIENT_SECRET: 'secret' }],
+    [/needs HTTPS/, { ...live, MAIL_ORIGIN: 'http://mail.example.com' }],
+    [/Set MAIL_KEY/, { OWNER_KEY: live.OWNER_KEY }],
+    [/32-byte key/, { ...live, MAIL_KEY: 'c2hvcnQ=' }],
+    [/requires a subscription/, { ...https, GMAIL_TOPIC: 't' }],
+    [/HTTPS for notifications/, { ...live, GRAPH_PUSH: '1' }],
+    [/HTTPS for notifications/, { ...live, ...topic }],
+  ]
+  const cwd = folder(t)
+  await Promise.all(
+    refused.map(async ([message, env]) => {
+      const run = promisify(execFile)(process.execPath, [main], { cwd, env: { ...path, PORT: '0', ...env } })
+      await assert.rejects(run, (e: Error & { stderr: string }) => message.test(e.stderr), String(message))
+    }),
+  )
+})
+test('start serves a private mailbox: closed without a sign-in, and stored for its user only', async (t) => {
+  const cwd = folder(t)
+  const { said, api } = await started(t, cwd, { ...live, ...google })
+  assert.match(said, /^Agent Mail · private · http:\/\/localhost:\d+\n$/)
+  assert.equal((await api()).status, 401)
+  assert.equal(statSync(join(cwd, 'data')).mode & 0o777, 0o700)
+  assert.ok(existsSync(join(cwd, 'data/mail.sqlite')))
+})
+test('preview serves sample mail only, whatever else is set, and stores nothing', async (t) => {
+  assert.match(scripts.preview, /MAIL_DEMO=1/)
+  const cwd = folder(t)
+  const { said, url, api } = await started(t, cwd, { ...live, ...google, MAIL_DEMO: '1' })
+  assert.match(said, /demo/)
+  const page = await fetch(url)
+  const cookie = page.headers.get('set-cookie')?.split(';')[0]
+  const { demo, accounts, providers } = (await (await api(cookie)).json()) as {
+    demo: boolean
+    accounts: { demo: boolean }[]
+    providers: string[]
+  }
+  assert.deepEqual([demo, accounts.map((a) => a.demo), providers], [true, [true, true], []])
+  assert.ok(!existsSync(join(cwd, 'data')))
+})
+test('pack:sdk makes a package that another project can import and compile', (t) => {
+  const cwd = folder(t)
+  // `pnpm test` has already built what goes in.
+  execFileSync(process.execPath, ['pack.mjs'], { stdio: 'pipe' })
+  const target = join(cwd, 'node_modules/agent-mail-sdk')
+  execFileSync('mkdir', ['-p', target])
+  execFileSync('tar', [
+    '-xzf',
+    'dist/agent-mail-sdk-' + version + '.tgz',
+    '-C',
+    target,
+    '--strip-components=1',
+  ])
+  const manifest = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))
+  assert.deepEqual(
+    [manifest.version, manifest.license, manifest.dependencies],
+    [version, 'Apache-2.0', undefined],
+  )
+  for (const file of ['LICENSE', 'README.md', 'sdk.js', 'sdk.d.ts'])
+    assert.ok(existsSync(join(target, file)), file)
+  writeFileSync(
+    join(cwd, 'use.mts'),
+    `import { createMail, MailError, type Account } from 'agent-mail-sdk'
+const mail = createMail({ baseUrl: 'http://x', fetch: async (url) => Response.json({ code: 'c', message: String(url) }, { status: 418 }) })
+const accounts: Promise<Account[]> = mail.overview().then((o) => o.accounts)
+await accounts.catch((e) => console.log(e instanceof MailError, e.code, e.status, e.message))
+`,
+  )
+  const flags = ['--noEmit', '--strict', '--module', 'nodenext', '--target', 'esnext', '--types', '']
+  execFileSync(resolve('node_modules/.bin/tsc'), [...flags, 'use.mts'], { cwd, stdio: 'pipe' })
+  const said = execFileSync(process.execPath, ['use.mts'], { cwd, encoding: 'utf8' })
+  assert.equal(said, 'true c 418 http://x/api/overview\n')
+})
