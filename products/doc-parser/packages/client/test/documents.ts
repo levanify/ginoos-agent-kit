@@ -6,7 +6,7 @@ export const kept = (name: string) =>
   new Uint8Array(readFileSync(new URL(`files/${name}`, import.meta.url)));
 export const bytes = (text: string) => new Uint8Array(Buffer.from(text, "latin1"));
 
-export function zip(members: Record<string, string | Uint8Array>): Uint8Array {
+export function zip(members: Record<string, string | Uint8Array>): Uint8Array<ArrayBuffer> {
   const locals: Buffer[] = [];
   const directory: Buffer[] = [];
   let offset = 0;
