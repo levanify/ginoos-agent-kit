@@ -6,11 +6,11 @@ A self-hostable email client and TypeScript SDK for Gmail and Outlook. Open a co
 
 ## Try it locally
 
-Use Node.js 24.12 or newer and npm.
+Use Node.js 24.12 or newer and pnpm 10. `corepack enable` provides the pinned pnpm.
 
 ```sh
-npm ci
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Open [localhost:3000](http://localhost:3000). With no authentication configured, each browser session gets two fictional mailboxes. **Demo sends stay in memory.** A restart clears the demo. To keep real accounts, follow the [private deployment guide](docs/setup.md).
@@ -28,10 +28,9 @@ Try opening the retreat message, choosing Reply, attaching a file and closing th
 ## Develop and verify
 
 ```sh
-npm run build
-npx playwright install chromium
-npm run check
-npm run pack:sdk
+pnpm exec playwright install chromium
+pnpm check
+pnpm pack:sdk
 ```
 
 The tests also use an installed Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. The check runs type checking, the web and SDK build, service and adapter tests, and real browser tests on desktop and phone-sized viewports. The pack command creates a standalone client tarball under `dist/`. See [SDK examples](docs/sdk.md) and [release verification](docs/release.md).

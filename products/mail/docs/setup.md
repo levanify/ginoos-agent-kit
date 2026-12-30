@@ -4,7 +4,7 @@ Run one Agent Mail process per database for this beta. Use a small, controlled p
 
 ## Authentication and storage
 
-1. Run `npm ci` and `npm run build`. Copy `.env.example` to `.env` and make it readable only to the service user.
+1. Run `pnpm install` and `pnpm build`. Copy `.env.example` to `.env` and make it readable only to the service user.
 2. Use the exact browser origin in `MAIL_ORIGIN`, including the port. Use HTTPS outside localhost. A reverse proxy should preserve the host, scheme and request origin, allow uploads up to 39 MB and redact callback query strings. Keep the API and browser on one origin.
 3. Generate two independent secrets. Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` twice. Use one for `MAIL_KEY` and one for `OWNER_KEY`. Keep them out of source control, chat, logs and image layers. Retain the original MAIL_KEY across restarts.
 4. For several people, replace OWNER_KEY with `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` from your Agent Access registration. Register the callback at `/access/callback`. Leave agent tools disabled. Each person owns their own accounts. A single OWNER_KEY is one shared identity and is appropriate only for one operator.

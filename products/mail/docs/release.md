@@ -4,12 +4,12 @@ The target is a private beta on one server. Automated tests use synthetic fixtur
 
 ## Reproduce
 
-Use Node.js 24.12 or newer. Install dependencies with `npm ci`. Point `CHROMIUM_PATH` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `npx playwright install chromium`.
+Use Node.js 24.12 or newer. Install dependencies with `pnpm install`. Point `CHROMIUM_PATH` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `pnpm exec playwright install chromium`.
 
 ```sh
-npm run check
-npm audit --omit=dev
-npm run pack:sdk
+pnpm check
+pnpm audit --prod
+pnpm pack:sdk
 ```
 
 | Suite | What it exercises |

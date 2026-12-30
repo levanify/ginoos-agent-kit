@@ -21,4 +21,4 @@ writeFileSync(
     2,
   ),
 )
-execFileSync('npm', ['pack', '--pack-destination', '..'], { cwd: folder, stdio: 'inherit' })
+execFileSync('pnpm', ['pack', '--pack-destination', '..'], { cwd: folder, stdio: 'inherit' })
