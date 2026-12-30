@@ -1,6 +1,6 @@
 {
   "name": "@agent-video/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Collaborative video timelines, review and rendering for agents and people with HyperFrames, MCP and Agent Access.",
   "license": "Apache-2.0",
   "private": true,
@@ -23,6 +23,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test 'tests/*.test.ts'",
     "test:browser": "node --test 'tests/browser/*.test.ts'",
+    "test:night": "NIGHT=1 node --test 'tests/*.test.ts' 'tests/night/*.test.ts'",
     "test:codex": "node --test tests/clients/codex.ts",
     "test:access": "node tests/clients/access.ts",
     "build": "tsc -p tsconfig.build.json",
