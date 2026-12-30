@@ -68,6 +68,14 @@ test("two labels at the same time stand below each other, in the order in which 
   }
 });
 
+test("captions stay in the lowest row, also when a label above them has ended", async (t) => {
+  const place = await open(t);
+  const short = { text: "Short", start: 0, seconds: 2 };
+  const at = await place([short, layer], [caption, { text: "Later", start: 3, seconds: 1 }]);
+  assert.deepEqual([at("Hello").bottom, at("Later").bottom], [720 - 36, 720 - 36]);
+  assert.ok(at("Short").bottom <= at(layer.text).top && at(layer.text).bottom <= at("Later").top);
+});
+
 test("no two texts at one place cover each other, whenever they come and go", async (t) => {
   const place = await open(t);
   const time = { start: fc.integer({ min: 0, max: 12 }), length: fc.integer({ min: 1, max: 8 }) };
@@ -90,8 +98,6 @@ test("no two texts at one place cover each other, whenever they come and go", as
         return { text: `Caption ${i}`, start: start / 4, seconds: length / 4 };
       });
       const at = await place(overlays, subtitles);
-      for (const { text } of subtitles)
-        assert.equal(at(text).bottom, 720 - 36, "Captions stay in the lowest row");
       const all = [...overlays, ...subtitles.map((cue) => ({ ...cue, position: "bottom" }))];
       for (const [i, a] of all.entries())
         for (const b of all.slice(i + 1))
