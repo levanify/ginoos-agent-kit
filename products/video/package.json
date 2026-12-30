@@ -42,7 +42,8 @@
   "scripts": {
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
-    "check": "node scripts/standard.mjs && pnpm lint && pnpm typecheck && pnpm test",
+    "bench": "node scripts/bench.mjs node evals/edits.ts",
+    "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
     "lint": "biome check --error-on-warnings",
     "fix": "biome check --write",
     "typecheck": "tsc --noEmit",
