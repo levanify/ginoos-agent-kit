@@ -4,10 +4,11 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { type TestContext, test } from "node:test";
+import { setTimeout as after } from "node:timers/promises";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { CrmClient } from "../src/client.ts";
 import { temporary } from "./crew.ts";
@@ -72,6 +73,30 @@ test("the first start makes a member and prints their link once, and the work is
   const again = new CrmClient(two.url, one.link);
   assert.equal((await again.get("companies", id)).name, "Lumen");
   assert.equal(await two.stop(), 0);
+});
+
+test("it stops in time, also when the rest of a request never comes", async (t) => {
+  const { url, link, stop } = await start(t, {}, "--demo");
+  const { hostname, port } = new URL(url);
+  const socket = connect(Number(port), hostname);
+  t.after(() => socket.destroy());
+  // The server ends this connection.
+  socket.on("error", () => {});
+  await once(socket, "connect");
+  const head = [
+    "POST /v1/companies HTTP/1.1",
+    "Host: crm",
+    `Authorization: Bearer ${link}`,
+    "Content-Type: application/json",
+    "Content-Length: 100",
+    "Expect: 100-continue",
+  ];
+  socket.write(`${head.join("\r\n")}\r\n\r\n{`);
+  // It has the first half now.
+  await once(socket, "data");
+  // Docker kills what still runs after 10 seconds.
+  const limit = after(8000, "still running", { ref: false });
+  assert.equal(await Promise.race([stop(), limit]), 0);
 });
 
 test("the demo has work in it, and keeps nothing", async (t) => {
