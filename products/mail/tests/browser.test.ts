@@ -224,6 +224,19 @@ test('a draft opens with the sender that the account offers, in whatever capital
     await expect(p.locator('.review')).toContainText('From ' + account.email)
   })
 })
+test('the reader names an attachment that only Outlook can open, and does not begin a forward without it', async () => {
+  await fixture(1360, async (p) => {
+    await p.route('**/open', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), omitted: ['Attached mail'] } })
+    })
+    await p.reload()
+    await expect(p.locator('.attachments')).toContainText('Attached mail')
+    await button(p, 'Forward').click()
+    await expect(p.getByRole('alert')).toContainText('Forward it in Outlook')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+  })
+})
 test('the list says how many messages the provider could not give, and the accounts say whose', async () => {
   await fixture(1360, async (p) => {
     await p.route('**/api/overview', async (route) => {
