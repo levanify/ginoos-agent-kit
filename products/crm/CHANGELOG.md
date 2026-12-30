@@ -12,6 +12,7 @@
 - Saving a form again after a lost connection no longer creates the record twice, also when something was corrected since.
 - A form that is open stays when the session ends, and can be saved after signing in again. Until then the page shows only what was typed. It is never saved as somebody else's who signs in meanwhile: a page sends the header `X-Member`, and the server refuses another member.
 - A save that takes long closes only its own form.
+- The server stops within seconds, also when the rest of a request never comes.
 - An import no longer fails when a quoted cell has spaces around it.
 - The package file of a release can be installed in other projects. That of v0.2.0 could not.
 - The licence is Apache-2.0.

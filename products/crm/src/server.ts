@@ -50,11 +50,16 @@ const server = serve(
   },
 );
 /** Ends what is running, and tells Agent Access the rest of what agents did. */
-const stop = () =>
+const stop = () => {
   server.close(async () => {
     await people?.recorded();
     db.close();
     process.exit();
   });
+  // The other half of a request may never come.
+  setTimeout(() => {
+    if ("closeAllConnections" in server) server.closeAllConnections();
+  }, 3000);
+};
 process.once("SIGTERM", stop);
 process.once("SIGINT", stop);
