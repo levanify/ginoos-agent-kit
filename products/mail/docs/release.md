@@ -16,7 +16,9 @@ pnpm pack:sdk
 | --- | --- |
 | [Core](../tests/core.test.ts) | Encrypted reopen and wrong-key handling, account ownership, cursor isolation, paging, search, bulk partial results, undo conflicts, stale drafts, duplicate sends, rejection of unsafe input, MIME and HTML |
 | [Providers](../tests/providers.test.ts) | Mocked OAuth, state replay, PKCE, refresh tokens, partial consent, Gmail history resets and draft replacement, Graph delta moves and stale revisions, throttling, upload ranges, delayed Sent visibility, notification renewal and search |
-| [HTTP and Chromium](../tests/browser.test.ts) | Private login and callback, SDK over HTTP, browser isolation, desktop reply, mobile forward, keyboard triage, attachment download, autosave, recipient selection and external image blocking |
+| [Promises](../tests/promises.test.ts) | For every operation: isolation between people, no agent or signed-out access, no mail, address or token in errors and logs. Also uncertain sends, background syncs, hostile HTML and the first database |
+| [HTTP](../tests/server.test.ts) | Private login and callback, SDK over HTTP, browser isolation |
+| [Chromium](../tests/browser.test.ts) | Review before sending, hostile mail, desktop reply, mobile forward, keyboard triage, attachment download, autosave, recipient selection and external image blocking |
 
 The Docker image was built as a separate non-root runtime. A client installed from the SDK tarball exercised a synthetic reply through Sent in both demo accounts over HTTP. The package uses browser sessions and contains no mail server or provider secrets.
 

@@ -26,7 +26,7 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The server tests n
 | Routes, sessions and headers | `src/server.ts` |
 | A setting | `src/main.ts`, `.env.example` and `docs/setup.md` |
 | The sample mail | `src/demo.ts` |
-| The page | `web/app.tsx` holds the state. `sidebar`, `list`, `reader`, `letter`, `compose`, `dialogs` and `accounts` show one part each |
+| The page | `web/app.tsx` holds the state. `sidebar`, `list`, `reader`, `letter`, `compose`, `dialogs` and `accounts` show one part each. `beginning.ts` decides who a reply goes to and what it starts with |
 
 ## Rules
 

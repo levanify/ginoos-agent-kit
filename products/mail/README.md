@@ -33,7 +33,9 @@ pnpm check
 pnpm pack:sdk
 ```
 
-The tests also use an installed Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. The check runs type checking, the web and SDK build, service and adapter tests, and real browser tests on desktop and phone-sized viewports. The pack command creates a standalone client tarball under `dist/`. See [SDK examples](docs/sdk.md) and [release verification](docs/release.md).
+The tests also use an installed Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. The check runs the repository standard, format, lint, type checking, the web and SDK build, service and adapter tests, and real browser tests on desktop and phone-sized viewports. The pack command creates a standalone client tarball under `dist/`. See [SDK examples](docs/sdk.md) and [release verification](docs/release.md).
+
+Read [AGENTS.md](AGENTS.md) before a change. It says where things go and which check enforces each rule.
 
 | Code | Responsibility |
 | --- | --- |
@@ -41,7 +43,7 @@ The tests also use an installed Chromium at `/usr/bin/chromium` or `CHROMIUM_PAT
 | [src/service.ts](src/service.ts) | Account serialization, draft conflicts, submission records and reconciliation |
 | [src/gmail.ts](src/gmail.ts), [src/graph.ts](src/graph.ts) | Provider adapters and incremental change tracking |
 | [src/store.ts](src/store.ts), [src/auth.ts](src/auth.ts) | Storage and mailbox authorization |
-| [src/server.ts](src/server.ts), [src/notifications.ts](src/notifications.ts) | Web service, application sessions and optional hooks |
+| [src/server.ts](src/server.ts), [src/background.ts](src/background.ts), [src/notifications.ts](src/notifications.ts) | Web service, application sessions, background syncs and optional hooks |
 | [web](web) | React inbox, reader and composer |
 | [tests](tests) | Browser, SDK, storage and provider scenarios |
 
@@ -55,4 +57,4 @@ These documents describe the broader product plan. The SDK guide and release not
 - [Proposed SDK and agent architecture](docs/design.md)
 - [Original delivery backlog and test plan](docs/delivery.md)
 
-Agent Access sign-in is optional. The vendored Apache-2.0 client includes its license. Agent Kit tools, autonomous mail access, snooze, reminders, scheduling and collaboration remain future work.
+Agent Access sign-in is optional. The vendored Apache-2.0 client includes its license. Mail has no tools for AI and stays outside Agent Kit, because of Google's rules on AI access to mail. Snooze, reminders, scheduling and collaboration remain future work.
