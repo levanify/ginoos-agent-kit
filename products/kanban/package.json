@@ -35,7 +35,8 @@
     "test": "pnpm build && pnpm unit",
     "unit": "node --test --test-timeout=120000 test/*.test.ts",
     "test:browser": "pnpm build && node --test --test-timeout=120000 test/browser/*.browser.ts",
-    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm unit",
+    "bench": "node scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/reading.ts'",
+    "check": "pnpm standard && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm unit",
     "prepack": "pnpm build"
   },
   "dependencies": {

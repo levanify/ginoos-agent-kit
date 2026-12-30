@@ -6,7 +6,12 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/vendor", "!scripts/standard.mjs"]
+    "includes": [
+      "**",
+      "!**/vendor",
+      "!scripts/standard.mjs",
+      "!scripts/bench.mjs"
+    ]
   },
   "formatter": {
     "enabled": false
