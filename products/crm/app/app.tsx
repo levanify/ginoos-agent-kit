@@ -1,0 +1,445 @@
+import { CalendarDays, Download, Plus, Upload } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import {
+  CrmError,
+  type Kind,
+  type Me,
+  type Pipeline,
+  type Row,
+  type Workspace,
+} from "../src/client.ts";
+import { Board, Queue, Timeline } from "../src/views.tsx";
+import { api, load } from "./api.ts";
+import { Dialog, type Focus } from "./dialog.tsx";
+import { Header } from "./header.tsx";
+import { ImportPeople } from "./import-people.tsx";
+import { Outside } from "./login.tsx";
+import { Modal } from "./modal.tsx";
+import {
+  type Draft,
+  type Item,
+  itemsOf,
+  labels,
+  type Page,
+  singular,
+} from "./names.ts";
+import { RecordLink } from "./record-link.tsx";
+import { Sidebar } from "./sidebar.tsx";
+import { Tabs } from "./tabs.tsx";
+import { type Outlook, outlook, Reports, Today } from "./today.tsx";
+
+const messageOf = (error: unknown) =>
+  error instanceof z.ZodError
+    ? error.issues
+        .map((issue) => `${issue.path.join(".")} ${issue.message}`)
+        .join(", ")
+    : error instanceof Error
+      ? error.message
+      : String(error);
+
+/** Loads the workspace, and again when somebody comes back to the page or 20 seconds have passed. */
+export function App() {
+  const [loaded, setLoaded] = useState<{ me: Me; workspace: Workspace }>();
+  const [failure, setFailure] = useState<unknown>();
+  const lastRequest = useRef(0);
+  const reload = useCallback(async () => {
+    const serial = ++lastRequest.current;
+    try {
+      const next = await load();
+      if (serial !== lastRequest.current) return;
+      setLoaded(next);
+      setFailure(undefined);
+    } catch (error) {
+      if (serial !== lastRequest.current) return;
+      // Whoever may not come in any more must not keep looking at what is on the page.
+      if (error instanceof CrmError && [401, 403].includes(error.status))
+        setLoaded(undefined);
+      setFailure(error);
+      throw error;
+    }
+  }, []);
+  useEffect(() => {
+    // `failure` has what went wrong.
+    const sync = () => {
+      if (!document.hidden) reload().catch(() => {});
+    };
+    sync();
+    const timer = setInterval(sync, 20000);
+    window.addEventListener("focus", sync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", sync);
+    };
+  }, [reload]);
+  const message = failure ? messageOf(failure) : "";
+  if (loaded)
+    return (
+      <Desk
+        w={loaded.workspace}
+        me={loaded.me}
+        stale={message}
+        reload={reload}
+      />
+    );
+  const asksToken =
+    failure instanceof CrmError && failure.code === "unauthorized";
+  return <Outside asksToken={asksToken} message={message} />;
+}
+
+function Desk({
+  w,
+  me,
+  stale,
+  reload,
+}: {
+  w: Workspace;
+  me: Me;
+  /** Why the page could not be brought up to date. */
+  stale: string;
+  reload: () => Promise<void>;
+}) {
+  const [page, setPage] = useState<Page>("Today");
+  const [tab, select] = useState("Open");
+  const [pipeline, setPipeline] = useState<Pipeline>("Sales");
+  const [query, search] = useState("");
+  const [menu, setMenu] = useState(false);
+  const [focus, setFocus] = useState<Focus>();
+  const [importing, setImporting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, say] = useState("");
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenu(false);
+      search("");
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => say(""), 3000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  function visit(next: Page, tab = "Open") {
+    setPage(next);
+    select(tab);
+    search("");
+    setMenu(false);
+    setError("");
+  }
+  function show(next: Focus) {
+    setFocus(next);
+    search("");
+    setError("");
+  }
+  const open = (item: Item) => show({ mode: "view", item });
+  const create = (kind: Kind, draft: Draft = {}) =>
+    show({ mode: "edit", editing: { kind, draft } });
+  function close() {
+    setFocus(undefined);
+    setImporting(false);
+    setError("");
+  }
+  async function save(work: () => Promise<unknown>, done = "Saved") {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+      close();
+      say(done);
+    } catch (error) {
+      setError(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+    // `stale` says it when this fails.
+    await reload().catch(() => {});
+  }
+  async function audit(item: Item) {
+    try {
+      const changes = await api.history(item.kind, item.record.id);
+      show({ mode: "history", item, changes });
+    } catch (error) {
+      setError(messageOf(error));
+    }
+  }
+
+  const writes = w.me.role === "editor";
+  const numbers = outlook(w);
+  const queue = (tasks: Row<"tasks">[]) => (
+    <Queue
+      workspace={w}
+      tasks={tasks}
+      onOpen={(record) => open({ kind: "tasks", record })}
+      onToggle={(task) => {
+        const done = task.status === "Done";
+        void save(
+          () =>
+            api.update("tasks", task.id, task.version, {
+              status: done ? "Open" : "Done",
+            }),
+          done ? "Reopened" : "Follow-up completed",
+        );
+      }}
+    />
+  );
+  const timeline = (interactions: Row<"interactions">[]) => (
+    <Timeline
+      items={interactions}
+      onOpen={(record) => open({ kind: "interactions", record })}
+    />
+  );
+  const overview = {
+    w,
+    outlook: numbers,
+    visit,
+    openPipeline: (chosen = pipeline) => {
+      setPipeline(chosen);
+      visit("deals");
+    },
+  };
+  const said =
+    error || (stale && `This page could not be brought up to date. ${stale}`);
+  return (
+    <div className="shell">
+      <Sidebar
+        w={w}
+        me={me}
+        page={page}
+        due={numbers.due.length}
+        shown={menu}
+        visit={visit}
+      />
+      {menu && (
+        <button
+          type="button"
+          className="scrim"
+          aria-label="Close navigation"
+          onClick={() => setMenu(false)}
+        />
+      )}
+      <main>
+        <Header
+          query={query}
+          search={search}
+          openMenu={() => setMenu(true)}
+          create={
+            writes
+              ? (kind) => create(kind, kind === "deals" ? { pipeline } : {})
+              : undefined
+          }
+        />
+        <article>
+          {said && !focus && !importing && <p role="alert">{said}</p>}
+          {query ? (
+            <Found w={w} query={query} open={open} />
+          ) : (
+            <>
+              <div className="title">
+                <Title page={page} name={w.me.name} />
+                {page === "Today" && writes && (
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => create("interactions")}
+                  >
+                    <Plus size={16} />
+                    Log interaction
+                  </button>
+                )}
+                {page === "people" && writes && (
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => setImporting(true)}
+                  >
+                    <Upload size={16} />
+                    Import CSV
+                  </button>
+                )}
+                {page === "Reports" && (
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => download(w)}
+                  >
+                    <Download size={16} />
+                    Export JSON
+                  </button>
+                )}
+              </div>
+              {page === "Today" && (
+                <Today
+                  {...overview}
+                  tab={tab}
+                  select={select}
+                  addTask={writes ? () => create("tasks") : undefined}
+                  queue={queue}
+                  timeline={timeline}
+                />
+              )}
+              {page === "Reports" && <Reports {...overview} open={open} />}
+              {page === "tasks" && (
+                <section className="panel">
+                  <Tabs
+                    options={["Open", "Due", "Waiting", "Done", "Team"]}
+                    chosen={tab}
+                    choose={select}
+                  />
+                  {queue(tasksOf(tab, w, numbers))}
+                </section>
+              )}
+              {page === "interactions" && (
+                <section className="panel">
+                  {timeline(numbers.interactions)}
+                </section>
+              )}
+              {(page === "companies" || page === "people") && (
+                <section className="panel">
+                  <Tabs
+                    options={["Open", "Archived"]}
+                    chosen={tab}
+                    choose={select}
+                  />
+                  {itemsOf(w)
+                    .filter(
+                      ({ kind, record }: { kind: Kind; record: Draft }) =>
+                        kind === page &&
+                        !!record.archived === (tab === "Archived"),
+                    )
+                    .map((item) => (
+                      <RecordLink
+                        key={item.record.id}
+                        w={w}
+                        item={item}
+                        open={open}
+                      />
+                    ))}
+                  {!w[page].length && (
+                    <div className="empty">
+                      Use New to add a {singular[page]}.
+                    </div>
+                  )}
+                </section>
+              )}
+              {page === "deals" && (
+                <>
+                  <Tabs
+                    options={["Sales", "Investment", "Fundraising"]}
+                    chosen={pipeline}
+                    choose={setPipeline}
+                  />
+                  <Board
+                    workspace={w}
+                    deals={w.deals.filter((deal) => !deal.archived)}
+                    pipeline={pipeline}
+                    onOpen={(record) => open({ kind: "deals", record })}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </article>
+      </main>
+      {notice && <div role="status">{notice}</div>}
+      {focus && (
+        <Modal close={close}>
+          <Dialog
+            w={w}
+            focus={focus}
+            error={error}
+            busy={busy}
+            show={show}
+            save={(work) => void save(work)}
+            audit={(item) => void audit(item)}
+          />
+        </Modal>
+      )}
+      {importing && (
+        <Modal close={close}>
+          <ImportPeople
+            busy={busy}
+            error={error}
+            commit={(csv) =>
+              void save(() => api.importPeople(csv, true), "Import complete")
+            }
+          />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Title({ page, name }: { page: Page; name: string }) {
+  if (page !== "Today")
+    return (
+      <div>
+        <h1>{labels[page]}</h1>
+      </div>
+    );
+  return (
+    <div>
+      <small>
+        <CalendarDays size={15} />
+        {new Date().toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+        })}
+      </small>
+      <h1>Welcome back, {name.split(" ")[0]}</h1>
+    </div>
+  );
+}
+
+function Found({
+  w,
+  query,
+  open,
+}: {
+  w: Workspace;
+  query: string;
+  open: (item: Item) => void;
+}) {
+  const found = itemsOf(w).filter(({ record }: { record: Draft }) =>
+    [record.name, record.notes, record.email, record.domain]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  return (
+    <>
+      <h1>Search results</h1>
+      <section className="panel">
+        {found.map((item) => (
+          <RecordLink key={item.record.id} w={w} item={item} open={open} />
+        ))}
+        {!found.length && <div className="empty">No results</div>}
+      </section>
+    </>
+  );
+}
+
+function tasksOf(tab: string, w: Workspace, { tasks, due }: Outlook) {
+  if (tab === "Team") return w.tasks;
+  if (tab === "Open") return tasks;
+  if (tab === "Due") return due;
+  return w.tasks.filter(
+    (task) => task.ownerId === w.me.id && task.status === tab,
+  );
+}
+
+function download(w: Workspace) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(w, null, 2)], { type: "application/json" }),
+  );
+  link.download = "crm.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}

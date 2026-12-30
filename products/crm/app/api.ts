@@ -1,0 +1,76 @@
+import {
+  type Changes,
+  changes,
+  CrmClient,
+  CrmError,
+  type Input,
+  type Kind,
+  type Me,
+  type Row,
+  schemas,
+  type Workspace,
+} from "../src/client.ts";
+
+const TOKEN = "crm";
+const ORGANIZATION = "crm-organization";
+
+/** The link that a CRM without Agent Access prints when it starts has the token behind the #. */
+const given = new URLSearchParams(location.hash.slice(1)).get("token");
+if (given) {
+  sessionStorage.setItem(TOKEN, given);
+  history.replaceState({}, "", location.pathname);
+}
+const token = sessionStorage.getItem(TOKEN) ?? "";
+/** With Agent Access there is no token, and the browser's session says who this is. */
+export const api = new CrmClient("", token);
+api.organization = sessionStorage.getItem(ORGANIZATION) ?? undefined;
+
+export function signIn(token: string) {
+  sessionStorage.setItem(TOKEN, token);
+  location.reload();
+}
+export async function signOut() {
+  sessionStorage.removeItem(TOKEN);
+  sessionStorage.removeItem(ORGANIZATION);
+  if (!token)
+    await fetch("/access/signout", { method: "POST", redirect: "manual" });
+  location.assign("/");
+}
+export function switchTo(organization: string) {
+  sessionStorage.setItem(ORGANIZATION, organization);
+  location.reload();
+}
+
+export async function load(): Promise<{ me: Me; workspace: Workspace }> {
+  try {
+    const [me, workspace] = await Promise.all([api.me(), api.workspace()]);
+    return { me, workspace };
+  } catch (error) {
+    if (error instanceof CrmError && error.code === "signed_out")
+      location.reload();
+    // Somebody who left the organization of this tab goes on in the next one.
+    if (
+      error instanceof CrmError &&
+      error.code === "forbidden" &&
+      api.organization
+    ) {
+      sessionStorage.removeItem(ORGANIZATION);
+      api.organization = undefined;
+      return load();
+    }
+    throw error;
+  }
+}
+
+const creating: { [K in Kind]: { parse(data: unknown): Input<K> } } = schemas;
+const changing: { [K in Kind]: { parse(data: unknown): Changes<K> } } = changes;
+/** Changes the record, or creates one when there is none yet. */
+export async function store<K extends Kind>(
+  kind: K,
+  record: Row<K> | undefined,
+  data: unknown,
+) {
+  return record
+    ? api.update(kind, record.id, record.version, changing[kind].parse(data))
+    : api.create(kind, creating[kind].parse(data));
+}
