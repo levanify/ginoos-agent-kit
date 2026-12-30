@@ -295,6 +295,15 @@ describe("The standard", { concurrency: 6 }, () => {
     const { passed, says } = await judge(({ edit }) => edit("README.md", (text) => `${text}\n`));
     assert.ok(passed, says);
   });
+  test("takes the name of a script as a name, and not as a pattern", async () => {
+    const { passed, says } = await judge(({ edit }) =>
+      edit("package.json", (text) => {
+        const { scripts, ...rest } = JSON.parse(text);
+        return JSON.stringify({ ...rest, scripts: { ...scripts, "c++": "echo" } }, null, 2);
+      }),
+    );
+    assert.ok(passed, says);
+  });
   for (const [way, [expected, change]] of Object.entries(SETTINGS_THAT_LIE))
     test(`plants a mistake, and sees ${way}`, async () => {
       const { passed, says } = await judge(change, "--prove");
