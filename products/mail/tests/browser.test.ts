@@ -1,6 +1,7 @@
 import test from 'node:test'
 import { strict as assert } from 'node:assert'
 import { chromium, type Page } from 'playwright'
+import { expect } from 'playwright/test'
 import { existsSync } from 'node:fs'
 import { serve } from '@hono/node-server'
 import { once } from 'node:events'
@@ -32,7 +33,8 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
       if (!r.url().startsWith(base) && !r.url().startsWith('blob:')) errors.push(r.url())
     })
     await p.goto(base)
-    await p.locator('.hit').first().waitFor()
+    // The opened message proves that the first list is on the page and that its keys work.
+    await p.locator('.paper').waitFor({ state: 'attached' })
     await fn(p)
     assert.deepEqual(errors, [])
     assert.equal(await p.evaluate(() => document.body.scrollWidth), width)
@@ -45,7 +47,7 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
 test('desktop reply, attachments, autosave, reopen, review, send and search Sent', async () => {
   await fixture(1360, async (p) => {
     await button(p, 'Reply').click()
-    assert.equal(await label(p, 'To').inputValue(), 'maya.chen@example.org')
+    await expect(label(p, 'To')).toHaveValue('maya.chen@example.org')
     await label(p, 'Message body').fill('Friday works. See you there!')
     await label(p, 'Attach files').setInputFiles({
       name: 'proposal.txt',
@@ -56,7 +58,7 @@ test('desktop reply, attachments, autosave, reopen, review, send and search Sent
     await button(p, 'Close composer').click()
     await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
     await button(p, 'Edit draft').click()
-    assert.match(await label(p, 'Message body').innerText(), /Friday works/)
+    await expect(label(p, 'Message body')).toContainText(/Friday works/)
     await button(p, 'Review').click()
     await p
       .locator('.review')
@@ -65,20 +67,15 @@ test('desktop reply, attachments, autosave, reopen, review, send and search Sent
     await button(p, 'Send now').click()
     await p.getByText('Sent to demo Sent folder', { exact: true }).waitFor()
     await button(p, 'Sent').click()
-    await p
-      .locator('.letter')
-      .getByText(/Friday works/)
-      .or(p.locator('.letter').filter({ hasText: 'Friday works' }))
-      .first()
-      .waitFor()
-    assert.equal(await p.locator('.subject').filter({ hasText: 'Re: A few' }).count(), 1)
+    await expect(p.locator('.letter')).toContainText('Friday works')
+    await expect(p.locator('.subject').filter({ hasText: 'Re: A few' })).toHaveCount(1)
     const download = p.waitForEvent('download')
     await p.locator('.attachments button').first().click()
     assert.equal((await download).suggestedFilename(), 'proposal.txt')
     await label(p, 'Search mail').fill('Friday works')
     await label(p, 'Search mail').press('Enter')
     await p.getByRole('heading', { name: 'Search results' }).waitFor()
-    assert.equal(await p.locator('.row').count(), 1)
+    await expect(p.locator('.row')).toHaveCount(1)
   })
 })
 test('mobile switches accounts, composes with Cc and Bcc and discards safely', async () => {
@@ -91,8 +88,8 @@ test('mobile switches accounts, composes with Cc and Bcc and discards safely', a
       .getByText(/alex@outlook.example/)
       .waitFor()
     await button(p, 'Forward').click()
-    assert.match(await label(p, 'Message body').innerText(), /Forwarded message/)
-    assert.match(await label(p, 'From').inputValue(), /outlook.example/)
+    await expect(label(p, 'Message body')).toContainText(/Forwarded message/)
+    await expect(label(p, 'From')).toHaveValue(/outlook.example/)
     await label(p, 'To').fill('forward@example.com')
     await button(p, 'Cc / Bcc').click()
     await label(p, 'Bcc').fill('blind@example.com')
@@ -116,7 +113,8 @@ test('keyboard triage, labels, bulk updates and filtered searching', async () =>
     await p.getByRole('dialog').getByText('Finance').click()
     await p.getByRole('dialog').waitFor({ state: 'hidden' })
     await button(p, 'Finance').click()
-    await p.locator('.row').filter({ hasText: 'Revised brand' }).waitFor()
+    // A key acts on the opened message, so wait for that and not only for its row.
+    await p.locator('.reader h2').filter({ hasText: 'Revised brand' }).waitFor()
     await p.keyboard.press('e')
     await button(p, 'Move to inbox').waitFor()
     await button(p, 'Move to inbox').click()
@@ -204,9 +202,7 @@ test('private mode requires sign-in and never seeds demo data', async () => {
 })
 test('native reply-all respects Reply-To, deduplicates, drops own addresses and keeps Bcc private', async () => {
   await fixture(1280, async (p) => {
-    await p.locator('.sender').waitFor()
-    const body = await p.locator('.sender').innerText()
-    assert.match(body, /Maya/)
+    await expect(p.locator('.sender')).toContainText('Maya')
     await p.route('**/api/*/open', async (route) => {
       const response = await route.fetch()
       const d = await response.json()
@@ -220,9 +216,9 @@ test('native reply-all respects Reply-To, deduplicates, drops own addresses and 
     await p.locator('.hit').nth(1).click()
     await p.locator('.reader h2').filter({ hasText: 'Revised brand' }).waitFor()
     await button(p, 'Reply all').click()
-    assert.equal(await label(p, 'To').inputValue(), 'reply@example.com, someone@example.org')
-    assert.equal(await label(p, 'Cc').inputValue(), 'cc@example.com')
-    assert.equal(await label(p, 'Bcc').inputValue(), '')
+    await expect(label(p, 'To')).toHaveValue('reply@example.com, someone@example.org')
+    await expect(label(p, 'Cc')).toHaveValue('cc@example.com')
+    await expect(label(p, 'Bcc')).toHaveValue('')
   })
 })
 test('browser rendering blocks external images, forms, CSS and scripts while displaying a safe inline attachment', async () => {
@@ -256,10 +252,8 @@ test('browser rendering blocks external images, forms, CSS and scripts while dis
       ],
     })
     await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
-    await p.locator('.letter img').waitFor()
-    assert.equal(await p.locator('.letter img').count(), 1)
-    assert.ok((await p.locator('.letter img').getAttribute('src'))?.startsWith('data:image/png'))
-    assert.equal(await p.locator('.letter script,.letter form,.letter [style]').count(), 0)
+    await expect(p.locator('.letter img')).toHaveAttribute('src', /^data:image\/png/)
+    await expect(p.locator('.letter script,.letter form,.letter [style]')).toHaveCount(0)
   })
 })
 test('private OAuth callback binds only the signed-in session and starts a real adapter sync with a simulated Gmail API', async () => {
