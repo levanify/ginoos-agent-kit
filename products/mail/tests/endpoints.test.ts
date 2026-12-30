@@ -1,0 +1,164 @@
+// Every address of the server: who may call it, and what the notifications of Google and Microsoft may do.
+import { test, type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose'
+import type { Provider } from '../src/sdk.ts'
+import { fake, must, origin, post, setup } from './helpers.ts'
+
+const push = {
+  google: { topic: 't', subscription: 'sub', serviceAccount: 'push@example.com' },
+  microsoft: true,
+}
+const syncs = (calls: { path: string }[]) =>
+  calls.filter((c) => /^\/(labels|mailFolders\/inbox)/.test(c.path)).length
+
+/** A live account with a notification lease, and a clock that the test moves. */
+async function notified(t: TestContext, provider: Provider) {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = fake(provider, () => new Response(null, { status: 503 }), push)
+  f.a.watch = { id: 'lease', secret: 'lease-secret', renew: Date.now() + 1e9 }
+  f.db.save(f.a)
+  /** How many syncs have started one second later. */
+  const later = async () => {
+    t.mock.timers.tick(1000)
+    // The sync asks Agent Access first, and both answer without a timer.
+    await new Promise(setImmediate)
+    await Promise.allSettled(f.mail.locks.values())
+    return syncs(f.calls)
+  }
+  return { ...f, later }
+}
+
+test('POST /hooks/outlook syncs only for the secret of the lease, and once for many events', async (t) => {
+  const { app, later, db, a } = await notified(t, 'outlook')
+  const send = async (value: unknown) =>
+    (await app.request(origin + '/hooks/outlook', post({ value }))).status
+  const event = { subscriptionId: 'lease', clientState: 'lease-secret' }
+  assert.equal(await send([{ ...event, clientState: 'guess' }]), 202)
+  assert.equal(await send([{ ...event, subscriptionId: 'other' }]), 202)
+  assert.equal(await later(), 0)
+  assert.equal(await send([event, event]), 202)
+  assert.equal(await send([event]), 202)
+  assert.equal(await later(), 1)
+  assert.equal(must(db.account(a.owner, a.id).watch).renew > Date.now(), true)
+  await send([{ ...event, lifecycleEvent: 'reauthorizationRequired' }])
+  assert.equal(must(db.account(a.owner, a.id).watch).renew, 0)
+  assert.equal(await send([{ subscriptionId: 'lease' }]), 400)
+  assert.equal(await send(Array(501).fill(event)), 400)
+})
+
+test('POST /hooks/outlook repeats the question of Microsoft as plain text', async () => {
+  const { app } = fake('outlook', () => new Response(), push)
+  const question = '<script>alert(1)</script>'
+  const res = await app.request(
+    origin + '/hooks/outlook?validationToken=' + encodeURIComponent(question),
+    post({}),
+  )
+  assert.equal(await res.text(), question)
+  assert.match(must(res.headers.get('content-type')), /^text\/plain/)
+})
+
+const google = await generateKeyPair('RS256'),
+  stranger = await generateKeyPair('RS256')
+const jwk = { ...(await exportJWK(google.publicKey)), kid: 'k', alg: 'RS256', use: 'sig' }
+const claims = { email: push.google.serviceAccount, email_verified: true }
+type Token = { claims?: JWTPayload; issuer?: string; audience?: string; expires?: number; key?: CryptoKey }
+const signed = (x: Token = {}) =>
+  new SignJWT(x.claims ?? claims)
+    .setProtectedHeader({ alg: 'RS256', kid: 'k' })
+    .setIssuedAt()
+    .setIssuer(x.issuer ?? 'https://accounts.google.com')
+    .setAudience(x.audience ?? origin + '/hooks/gmail')
+    .setExpirationTime(Math.floor(Date.now() / 1000) + (x.expires ?? 600))
+    .sign(x.key ?? google.privateKey)
+const data = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64')
+
+test('POST /hooks/gmail syncs the named mailbox, and only when Google signed for this server', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ keys: [jwk] }))
+  const { app, later, a } = await notified(t, 'gmail')
+  const send = async (token: string, emailAddress = a.email, subscription = 'sub') => {
+    const body = { subscription, message: { data: data({ emailAddress }) } }
+    return (await app.request(origin + '/hooks/gmail', post(body, { authorization: 'Bearer ' + token })))
+      .status
+  }
+  const forged: Record<string, Token> = {
+    'signed by somebody else': { key: stranger.privateKey },
+    'for another server': { audience: 'https://other.example/hooks/gmail' },
+    'from another issuer': { issuer: 'https://evil.example' },
+    'of another service account': { claims: { ...claims, email: 'other@example.com' } },
+    'with an unproven address': { claims: { ...claims, email_verified: false } },
+    'without an address': { claims: {} },
+    'that is over': { expires: -600 },
+  }
+  for (const [what, token] of Object.entries(forged)) assert.equal(await send(await signed(token)), 403, what)
+  const unsigned = ['', 'x', data({ alg: 'none' }) + '.' + data(claims) + '.']
+  for (const token of unsigned) assert.equal(await send(token), 403, token)
+  const good = await signed()
+  assert.equal(await send(good, a.email, 'another subscription'), 403)
+  assert.equal(await send(good, 'nobody@example.com'), 204)
+  assert.equal(await later(), 0)
+  assert.equal(await send(good), 204)
+  assert.equal(await send(good), 204)
+  assert.equal(await later(), 1)
+})
+
+test('the notifications do not exist until push is set up', async () => {
+  const { app, one } = setup()
+  for (const path of ['/hooks/gmail', '/hooks/outlook'])
+    assert.equal((await app.request(origin + path, post({}, { cookie: one.cookie }))).status, 404, path)
+})
+
+test('every address under /api refuses another site, whoever is signed in', async () => {
+  const { app, a, one } = setup()
+  const routes = app.routes.filter((r) => r.method !== 'ALL' && r.path.startsWith('/api/'))
+  assert.ok(routes.length >= 5)
+  for (const { method, path } of routes) {
+    const url = origin + path.replace(':id', a.id).replace(':op', 'disconnect')
+    const status = async (headers: Record<string, string>) =>
+      (await app.request(url, { method, headers: { cookie: one.cookie, ...headers } })).status
+    assert.equal(await status({}), 403, path)
+    assert.equal(await status({ 'x-mail-client': '1', 'sec-fetch-site': 'cross-site' }), 403, path)
+    assert.equal(await status({ 'x-mail-client': '1', origin: 'https://evil.example' }), 403, path)
+    assert.notEqual(await status({ 'x-mail-client': '1', origin }), 403, path)
+  }
+})
+
+test('a request that is too large is refused before it is read', async () => {
+  const f = fake('outlook', () => new Response(), push)
+  const status = async (path: string, size: number) => {
+    const headers = { 'content-length': String(size), cookie: f.one.cookie }
+    return (await f.app.request(origin + path, post({}, headers))).status
+  }
+  assert.equal(await status('/api/search', 39000001), 413)
+  assert.equal(await status('/api/search', 38000000), 200)
+  assert.equal(await status('/hooks/outlook', 1000001), 413)
+})
+
+test('the page, its style and its script are there for a signed-in person, and nobody else', async () => {
+  const { app, one } = setup()
+  for (const [path, type, text] of [
+    ['/', 'text/html', '<div id="root">'],
+    ['/app.css', 'text/css', '.letter'],
+    ['/app.js', 'text/javascript', 'X-Mail-Client'],
+  ] as const) {
+    const res = await app.request(origin + path, { headers: { cookie: one.cookie } })
+    assert.equal(res.headers.get('content-type'), type + '; charset=utf-8')
+    assert.ok((await res.text()).includes(text), path)
+    assert.ok(!(await (await app.request(origin + path)).text()).includes(text), path)
+  }
+})
+
+test('GET /oauth/:provider connects nothing without the state that this browser started with', async () => {
+  const { app, db, one } = setup()
+  const before = db.accounts().length
+  for (const path of [
+    '/oauth/gmail',
+    '/oauth/outlook?code=x&state=y',
+    '/oauth/other?code=x',
+    '/oauth/gmail?error=no',
+  ]) {
+    const res = await app.request(origin + path, { headers: { cookie: one.cookie } })
+    assert.deepEqual([res.status, res.headers.get('location')], [302, '/?connection=failed'], path)
+  }
+  assert.equal(db.accounts().length, before)
+})

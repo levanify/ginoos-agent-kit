@@ -98,6 +98,7 @@ export function setup(clients: Config['clients'] = {}) {
 export function fake(
   provider: Provider,
   handler: (path: string, init: RequestInit) => Response | Promise<Response>,
+  push: Config['push'] = {},
 ) {
   const people = signedIn(),
     one = people.person('One')
@@ -106,6 +107,7 @@ export function fake(
   const mail = new Service(db, {
     origin,
     clients: { [provider]: client },
+    push,
     fetch: async (url, init = {}) => {
       const u = new URL(String(url))
       const path = u.pathname.replace(/^\/(gmail\/v1\/users|v1\.0)\/me/, '') + u.search
