@@ -7,7 +7,7 @@ import { mime } from '../src/content.ts'
 import { MailError, type Provider, type Submission } from '../src/sdk.ts'
 import { Service } from '../src/service.ts'
 import { appFor } from '../src/server.ts'
-import { browserOf, fake, input, runs } from './helpers.ts'
+import { browserOf, fake, grant, input, runs } from './helpers.ts'
 
 type State = Submission['state']
 /** How the provider takes the first request to send. `draft` tells if the draft can still be seen afterwards. */
@@ -58,6 +58,7 @@ for (const refusal of [400, 401, 403, 404, 409, 413, 422, 429]) outcome(false, '
 
 const kinds = new Set<Outcome['answer']>([202, 'no answer', 401])
 
+const reconnected = 'the mailbox is disconnected and connected again'
 /** Where a state may go. What was sent or refused stays that way. */
 const next: Record<State, State[]> = {
   checking: ['checking', 'sent'],
@@ -117,9 +118,16 @@ function mailbox(provider: Provider, first: Outcome) {
     if (path === '/profile' || path.startsWith('/history')) return json({ historyId: '1' })
     return json({ value: [] })
   })
-  setup.db.change(setup.a, { folders: { sentitems: 'sent', drafts: 'drafts' } })
+  const connected = (a: typeof setup.a) => {
+    setup.db.change(a, { folders: { sentitems: 'sent', drafts: 'drafts' } })
+    return a
+  }
   return {
     ...setup,
+    a: connected(setup.a),
+    async reconnect() {
+      this.a = connected(await setup.mail.attach(setup.one.id, provider, input.from, grant))
+    },
     seen,
     revision: () => 'v' + version,
     /** The provider shows what it delivered in Sent, and no longer as a draft. */
@@ -151,6 +159,10 @@ const events = {
   'a look at the state': async (_, box) => void (await box.status('first')),
   'a sync': async (_, box) => void (await box.sync()),
   'the message appears in Sent': async (m) => m.appear(),
+  [reconnected]: async (m, box) => {
+    await box.disconnect()
+    await m.reconnect()
+  },
 } satisfies Record<string, (m: Mailbox, box: Box) => Promise<void>>
 type Event = keyof typeof events
 const names = Object.keys(events) as Event[]
@@ -158,13 +170,13 @@ const names = Object.keys(events) as Event[]
 async function follow(provider: Provider, first: Outcome, story: Event[], start?: State) {
   const m = mailbox(provider, first)
   await m.box.send('d', 'v1', 'first')
-  // A new try takes the place of one that was refused.
-  const state = () => m.db.submission(m.a, 'first')?.state ?? 'rejected'
-  let before = state()
-  if (start) assert.equal(before, start)
+  const state = () => m.db.submission(m.a, 'first')?.state
+  const began = state()
+  if (start) assert.equal(began, start)
+  let before = began
   const reason = first.answer instanceof Error ? String(first.answer.cause) : first.answer
   const told = () => [provider, first.delivers, first.draft, reason, ...story].join(' > ')
-  for (const event of story) {
+  for (const [i, event] of story.entries()) {
     // Each event meets a server that has just started: nothing may depend on what was in memory.
     const box = browserOf(appFor(new Service(m.db, m.mail.auth.config), m.people), m.one.cookie).account(
       m.a.id,
@@ -173,13 +185,16 @@ async function follow(provider: Provider, first: Outcome, story: Event[], start?
       if (!(e instanceof Error) || e instanceof assert.AssertionError) throw e
     })
     const after = state()
-    assert.ok(next[before].includes(after), told() + ': ' + before + ' became ' + after)
+    // The note goes with the account, and a new try takes the place of one that was refused.
+    const forgotten = began === 'rejected' || story.slice(0, i + 1).includes(reconnected)
+    const right = after ? !before || next[before].includes(after) : forgotten
+    assert.ok(right, told() + ': ' + before + ' became ' + after)
     before = after
   }
   assert.ok(m.seen.deliveries <= 1, told() + ': delivered ' + m.seen.deliveries + ' times')
-  if (before !== 'rejected') assert.equal(m.seen.requests, 1, told() + ': asked the provider again')
+  if (began !== 'rejected') assert.equal(m.seen.requests, 1, told() + ': asked the provider again')
   if (before === 'sent') assert.ok(m.seen.visible, told() + ': says sent, and the provider does not')
-  if (before === 'rejected') assert.ok(!first.delivers, told() + ': says rejected, and it was delivered')
+  if (began === 'rejected') assert.ok(!first.delivers, told() + ': says rejected, and it was delivered')
   return { ...m, state: before }
 }
 
