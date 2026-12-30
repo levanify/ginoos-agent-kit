@@ -128,7 +128,7 @@ The local [Agent Access guide](https://github.com/levanify/agent-access-sdk/blob
 
 ## Security and privacy
 
-| Risk | Required control for the proposed beta |
+| Risk | Required control for the proposed release |
 | --- | --- |
 | Token exposure | Encrypt refresh grants with managed keys, isolate secrets, serialize refresh, redact headers and upload URLs, keep tokens out of browser storage and agent results. Restrict worker permissions. |
 | Cross-account access | Check owner, tenant, account generation and item membership server-side for each request. Partition cache keys, events, signed links, drafts and search. Bind callbacks to the initiating session. |

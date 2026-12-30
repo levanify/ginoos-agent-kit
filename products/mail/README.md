@@ -2,11 +2,11 @@
 
 A self-hostable email client and TypeScript SDK for Gmail and Outlook. Open a combined inbox, reply from the receiving account and pick up a saved draft in the provider’s own app.
 
-**0.1.0-beta.1** is a private beta. It includes an isolated demo and server-side provider adapters. Automated verification uses generated mail and simulated provider responses. Live OAuth registrations, tenant approval, provider delivery tests and an external security review remain release gates for public use.
+**0.1.0** is for private use on one server. It includes an isolated demo and server-side provider adapters. Automated verification uses generated mail and simulated provider responses. Live OAuth registrations, tenant approval, provider delivery tests and an external security review remain release gates for public use.
 
 ## Try it locally
 
-Use Node.js 24.12 or newer and pnpm 10. `corepack enable` provides the pinned pnpm.
+Use Node.js 26 and pnpm (`npm install --global pnpm@10.11.1`).
 
 ```sh
 pnpm install

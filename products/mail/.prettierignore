@@ -1,0 +1,6 @@
+# Documents are formatted by hand. scripts/standard.mjs is an unchanged copy.
+*.md
+dist/
+vendor/
+pnpm-lock.yaml
+scripts/standard.mjs

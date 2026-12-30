@@ -1,10 +1,10 @@
-# 0.1.0-beta.1 verification
+# 0.1.0 verification
 
-The target is a private beta on one server. Automated tests use synthetic fixtures. They do not contact live mail providers, deliver real messages, validate consent with a tenant administrator or establish service-level guarantees.
+The target is private use on one server. Automated tests use synthetic fixtures. They do not contact live mail providers, deliver real messages, validate consent with a tenant administrator or establish service-level guarantees.
 
 ## Reproduce
 
-Use Node.js 24.12 or newer. Install dependencies with `pnpm install`. Point `CHROMIUM_PATH` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `pnpm exec playwright install chromium`.
+Use Node.js 26 and `npm install --global pnpm@10.11.1`. Install dependencies with `pnpm install`. Point `CHROMIUM_PATH` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `pnpm exec playwright install chromium`.
 
 ```sh
 pnpm check

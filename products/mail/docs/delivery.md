@@ -19,13 +19,13 @@ Each row is a proposed work item. Provider-specific work shares a contract test 
 | M2.2 | Implement merged inbox and search | Stable paging with ties and partial-provider outages. Show filters, counts and coverage. |
 | M2.3 | Complete compose paths and files | New, reply, reply all and forward work with Bcc, aliases where enabled, signatures, large-file warnings and resumable uploads where supported. |
 | M2.4 | Add triage, batch actions, command menu and accessibility | Provider-native clients reflect mutations. Undo preserves unrelated edits. All critical flows work by keyboard. |
-| M2.5 | Harden private beta | Verify isolation, refresh, rate limiting, deletion, incident response, restore and diagnostics. Test all four supported account types. |
+| M2.5 | Harden the first release | Verify isolation, refresh, rate limiting, deletion, incident response, restore and diagnostics. Test all four supported account types. |
 | M3.1 | Add saved views, snippets, snooze and conditional follow-ups | People can create a customer queue and follow up only on unanswered messages. |
 | M3.2 | Add undo send and scheduling | Cancellation wins while queued. Rescheduling across time zones works. Revocation or external edits stop dispatch. |
 | M3.3 | Pilot Agent Access and Kit integration | Pass provider policy review, enforce per-account permissions and run a cited search-to-draft flow with human review. Disable unsupported transports. |
 | M4 | Expand providers, collaboration and calendar selectively | Prioritize from observed demand. Each new connector declares supported capabilities and passes the same applicable tests. |
 
-M1 is the first demonstration. M2 completes the proposed P0 beta. M3 corresponds to P1 and M4 to P2. External launch depends on provider approvals, independent of engineering milestones.
+M1 is the first demonstration. M2 completes the proposed P0 release. M3 corresponds to P1 and M4 to P2. External launch depends on provider approvals, independent of engineering milestones.
 
 ## Verification matrix
 
@@ -54,7 +54,7 @@ Use a fresh personal Gmail, managed Workspace Gmail, Outlook.com and Microsoft 3
 
 ## Regression tests from the GitHub review
 
-These cases extend the beta suite based on the [source review](open-source.md). Exercise them against simulated providers before live integration.
+These cases extend the test suite based on the [source review](open-source.md). Exercise them against simulated providers before live integration.
 
 | ID | Reproduce | Pass condition |
 | --- | --- | --- |

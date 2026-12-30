@@ -26,9 +26,9 @@ This is a workflow comparison from official documentation and product materials.
 
 ## Release inventory
 
-**P0** is the two-provider private beta. **P1** makes it practical as a daily client. **P2** expands collaboration, automation and providers. Stages indicate proposed order, not estimates.
+**P0** is the first release with two providers, for private use. **P1** makes it practical as a daily client. **P2** expands collaboration, automation and providers. Stages indicate proposed order, not estimates.
 
-| Area | P0 · private beta | P1 · daily use | P2 · expansion |
+| Area | P0 · first release | P1 · daily use | P2 · expansion |
 | --- | --- | --- | --- |
 | Connections | Connect several accounts, label, choose default, reconnect, disconnect, show sync state | Verified aliases and per-identity preferences | Delegated or shared mailboxes, organization rollout |
 | Navigation | Combined and per-account inbox, Drafts, Sent, archive or All Mail, trash, junk, custom folders and labels | Saved views, unread counts with freshness, pinned views, split inbox | Shared team queues |

@@ -1,6 +1,6 @@
 # Private deployment
 
-Run one Agent Mail process per database for this beta. Use a small, controlled pilot with test accounts. The mail service can read, change and send real mail when configured. Protect the service origin and files accordingly.
+Run one Agent Mail process per database. Use a small, controlled pilot with test accounts. The mail service can read, change and send real mail when configured. Protect the service origin and files accordingly.
 
 ## Authentication and storage
 
@@ -22,7 +22,7 @@ The service stores encrypted grants, synced metadata including previews, collect
 
 - In Microsoft Entra register a Web application for the intended organizational and personal Microsoft account types. Use `http://localhost:3000/oauth/outlook` or the matching HTTPS callback. This release targets the global Microsoft cloud and the common authorization endpoint.
 - Configure delegated `User.Read`, `Mail.ReadWrite`, `Mail.Send` and `offline_access`. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` to the application ID and secret value. Store the expiration date separately for rotation.
-- A tenant administrator may need to grant consent. See the [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference). Shared mailboxes, Send As and on-premises Exchange are outside this beta.
+- A tenant administrator may need to grant consent. See the [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference). Shared mailboxes, Send As and on-premises Exchange are outside this release.
 
 ## Optional notifications
 
@@ -35,8 +35,8 @@ The default worker polls eligible connected accounts roughly once a minute. The 
 ## Docker
 
 ```sh
-docker build -t agent-mail-sdk:beta .
-docker run --rm -p 127.0.0.1:3000:3000 agent-mail-sdk:beta
+docker build -t agent-mail-sdk .
+docker run --rm -p 127.0.0.1:3000:3000 agent-mail-sdk
 ```
 
 For authenticated mode, pass `--env-file .env -e HOST=0.0.0.0 -v agent-mail-data:/app/data` before the image name. Keep the host port bound to loopback behind a trusted proxy. On a network with a private package registry CA, BuildKit can mount it for the install step using `--secret id=ca,src=/path/to/ca.crt`. The image runs as the unprivileged node user.
