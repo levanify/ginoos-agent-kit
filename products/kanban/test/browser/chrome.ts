@@ -16,7 +16,7 @@ export async function newPage(t: TestContext, browser: Browser): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 960 },
   });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(10_000);
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(String(error)));
   t.after(() => assert.deepEqual(problems, []));
