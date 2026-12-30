@@ -14,6 +14,7 @@
     "pilot": "tsc -p pilot/tsconfig.json && tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/run.ts",
     "plugins": "node scripts/plugins.ts",
     "demo": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo",
+    "demo:video": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo --video",
     "suite": "tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/expanded.mjs"
   },
   "dependencies": {

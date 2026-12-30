@@ -483,3 +483,103 @@ test("A stopping server finishes the edit it has started", async (t) => {
   assert.match(await (await edit).text(), /saved/);
   assert.deepEqual(await exited, [0, null]);
 });
+
+test("Video is discovered per connection, including when a viewer opened Home first", async (t) => {
+  let viewer = true;
+  const uri = "ui://agent-video/studio-v1.html";
+  const list = tool("list_videos", { home: { search: "text" } }, true);
+  const open = {
+    ...tool("open_video", { panel: true }, true),
+    _meta: { kit: { v: 1, panel: true }, ui: { resourceUri: uri } },
+  };
+  const create = tool("create_video", { start: "New video" });
+  const video: Handler = async (req) => {
+    const { method, params } = (await req.json()) as {
+      method: string;
+      params: Record<string, unknown>;
+    };
+    if (method === "tools/list")
+      return reply({ tools: viewer ? [list, open] : [list, open, create] });
+    if (method === "resources/list")
+      return reply({
+        resources: [
+          { name: "Video", uri },
+          { name: "Wrong", uri: "ui://office/unrelated" },
+        ],
+      });
+    if (method === "resources/read") {
+      assert.equal(params.uri, uri);
+      return reply({ contents: [{ uri, text: "Video timeline" }] });
+    }
+    if (params.name === "list_videos") {
+      assert.deepEqual(params.arguments, { text: "Motion" });
+      return reply({
+        ...text("{}"),
+        _meta: {
+          kit: {
+            items: [
+              {
+                id: "movie",
+                type: "video",
+                title: "Motion",
+                open: { tool: "open_video", arguments: { video: "movie" } },
+              },
+            ],
+          },
+        },
+      });
+    }
+    assert.equal(params.name, "open_video");
+    return reply(text("Opened"));
+  };
+  const { ask, call } = await kit(
+    t,
+    { video },
+    () =>
+      Response.json({
+        token: "kit_pass",
+        personal: false,
+        scopes: viewer ? ["read"] : ["read", "write"],
+      }),
+    () => (viewer ? "viewer" : "editor"),
+  );
+  const home = async () =>
+    (await call("kit_home", { query: "Motion" })).result.structuredContent;
+  assert.deepEqual((await home()).start, []);
+  viewer = false;
+  const { items, start } = await home();
+  assert.deepEqual(start, [
+    { title: "New video", open: { tool: "video_create_video", arguments: {} } },
+  ]);
+  assert.deepEqual(items[0].open, {
+    tool: "video_open_video",
+    arguments: { video: "movie" },
+  });
+  const { tools } = (await ask("tools/list")).result;
+  assert.deepEqual(
+    tools.map((x: { name: string }) => x.name),
+    [
+      "kit_home",
+      "video_list_videos",
+      "video_open_video",
+      "open_video",
+      "video_create_video",
+    ],
+  );
+  assert.deepEqual(tools[3]._meta.ui.visibility, ["app"]);
+  assert.equal(tools[2]._meta.ui.resourceUri, uri);
+  const resources = (await ask("resources/list")).result.resources;
+  assert.deepEqual(resources.slice(1), [{ name: "Video", uri }]);
+  assert.equal(
+    (await ask("resources/read", { uri })).result.contents[0].text,
+    "Video timeline",
+  );
+  for (const name of ["video_open_video", "open_video"])
+    assert.equal(
+      (await call(name, { video: "movie" })).result.content[0].text,
+      "Opened",
+    );
+  viewer = true;
+  assert.deepEqual((await home()).start, []);
+  assert.equal((await call("video_create_video")).result.isError, true);
+});

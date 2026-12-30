@@ -58,6 +58,7 @@ Add a grant for its Access project and its URL in Kit. Restart both services and
 | Sites | [0.3.1](https://github.com/levanify/agent-sites-sdk/releases/tag/v0.3.1) | `SITES_MCP` | `sites_preview_site` |
 | Tables | [0.7.0](https://github.com/levanify/agent-tables-sdk/releases/tag/v0.7.0) | `TABLES_MCP` | `tables_read_base` |
 | Whiteboard | [0.5.1](https://github.com/levanify/agent-whiteboard-sdk/releases/tag/v0.5.1) | `WHITEBOARD_MCP` | `whiteboard_read_board` |
+| Video | [0.1.0 with Kit support](https://github.com/levanify/agent-video-sdk/tree/9a69467c856c4cd51f261be1516a9516ec4f0b05) | `VIDEO_MCP` | `video_open_video` |
 | Brain | [0.3.1](https://github.com/levanify/agent-brain-sdk/releases/tag/v0.3.1) | `BRAIN_MCP` | `brain_search`, `brain_open` |
 | Memory | [0.7.1](https://github.com/levanify/agent-memory-sdk/releases/tag/v0.7.1) | `MEMORY_MCP` | `memory_recall` |
 
@@ -66,6 +67,33 @@ Add a grant for its Access project and its URL in Kit. Restart both services and
 **Sites** supports drafts by default. To allow publication, register both Kit and Sites with publish scope, add `publish` to the Sites grant and set `KIT_SITES_PUBLISH=1` on Kit. People then tick publishing themselves when they connect. Supply the approved version together with `expected_draft` and `expected_live` from the reviewed state. Use null for the first live version. Review again on a conflict.
 
 **Harness** is optional. In [Harness v0.2.0](https://github.com/levanify/agent-harness-sdk/releases/tag/v0.2.0), configure the same Access server and set `KIT_MCP` to the exact Kit MCP URL. Connect it under Products. This mode keeps other saved connections inactive. Native clients work independently of Harness.
+
+## Video
+
+### Try the integration locally
+
+Install the locked pnpm dependencies in sibling checkouts of `agent-access-sdk`, `agent-video-sdk` and `agent-kit`. Use Node 24, FFmpeg with FFprobe, Chromium and DejaVu Sans. Set `CHROMIUM` to your Chromium executable if needed. From the Kit checkout run `pnpm demo:video`. It starts a temporary Access server, Video Studio and the gateway on loopback. It needs neither Docker nor the other products.
+
+Connect a local client to `http://127.0.0.1:19674/mcp`. Choose **I run this server**, enter the temporary key from the file identified in the terminal and approve Video. Use the same sign-in at `http://127.0.0.1:19675/studio`. Keep the key private. Use synthetic data only. Stop with Ctrl+C to delete the demo data. Run this demo separately from the Office pilot because they share ports.
+
+### Add Video to an installation
+
+1. [Set up Video](https://github.com/levanify/agent-video-sdk#work-with-other-people) with its own persistent database, HTTPS origin and credentials for the same Access server as Kit. Register `https://video.example.com/mcp` as the resource, replacing the example domain. Use Agent Access mode. A single-owner server cannot accept delegated connections.
+2. Add an entry like this to the existing `grants` array in Access's `KIT_POLICY`. Substitute the registered Video project and intended principal. For read-only review grant just `read`. Project-level permissions still apply.
+
+```json
+{
+  "target": "project_video",
+  "principals": ["organization:org_team"],
+  "scopes": ["read", "write"]
+}
+```
+
+3. Set `VIDEO_MCP=https://video.example.com/mcp` on Kit. Restart Access and Kit, then refresh tool discovery. Reconnect clients with a fixed product selection to include Video. Omit the setting to leave Video disabled.
+4. In `kit_home` choose **New video** or search by title. Use `video_open_video` to open the timeline. In a second client, use the same organization, find the same project and read its current revision before editing. Share projects with other people through Studio.
+5. Call `video_start_render`, poll `video_render_status` for the same revision and inspect a frame with `video_inspect_frame`. Synchronous rendering may exceed Kit's 50-second call deadline. Follow the returned `studio` link to review or download the MP4. A Kit token is only valid at Kit. Direct Video API downloads need a separate Video token.
+
+Run `KIT_VIDEO_RENDER=1 pnpm suite` with the full set of sibling repositories to include an actual MP4 render and frame inspection in the multi-product test.
 
 ## Check an upgrade
 
@@ -77,4 +105,4 @@ Back up Access before the additive migration. Standalone connections retain thei
 
 Run `pnpm check` in this repository. The [Office and Sites pilot](office-pilot.md) runs with `pnpm pilot`. For `pnpm suite`, install the sibling checkouts listed in [pilot/revisions.txt](../pilot/revisions.txt) with their locked dependencies. Use Chrome, Docker and Bun 1.5.0. Tests use temporary local data. The workflow in `.github/workflows/check.yml` shows the exact setup.
 
-The beta uses the Office editor and Sites preview. The other panels focus on cell edits, frame moves and labels, source navigation, and personal memory review. More operations are available through product tools. A conflict can require a person to resolve overlapping changes. Reopen the latest state before retrying and reuse the same change ID for an identical request.
+The beta uses the Office editor, Sites preview and Video timeline. The other panels focus on cell edits, frame moves and labels, source navigation, and personal memory review. More operations are available through product tools. A conflict can require a person to resolve overlapping changes. Reopen the latest state before retrying and reuse the same change ID for an identical request.

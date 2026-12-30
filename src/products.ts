@@ -23,6 +23,7 @@ export const productNames = [
   "sites",
   "tables",
   "whiteboard",
+  "video",
   "brain",
   "memory",
 ] as const;
@@ -56,6 +57,11 @@ export const catalog: Record<Product, Known> = {
     views: "ui://kit/whiteboard/",
     guide: "Show boards with whiteboard_read_board.",
     app: apps.whiteboard,
+  },
+  video: {
+    views: "ui://agent-video/",
+    guide:
+      "Open timelines with video_open_video. Render with video_start_render and poll video_render_status.",
   },
   brain: {
     views: "ui://kit/brain/",
@@ -260,8 +266,11 @@ export function productSession(
       },
       /** What this connection may use. */
       contracts: async () => {
-        if (!memory.contracts(name).size) await learn();
-        return [...memory.contracts(name)].filter(([, c]) => may(c));
+        // A read-only connection may have discovered this product first.
+        const tools = memory.recall(connection, name) ?? (await learn());
+        return tools
+          .map((tool) => [tool.name, contractOf(tool)!] as const)
+          .filter(([, c]) => may(c));
       },
       tools: async () => {
         const tools = await learn().catch((error) => {

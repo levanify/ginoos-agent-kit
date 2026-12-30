@@ -15,7 +15,12 @@ export async function panel(
   args: Record<string, string>,
   check: (frame: FrameLocator) => Promise<void>,
 ) {
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await chromium.launch({
+    ...(process.env.CHROMIUM
+      ? { executablePath: process.env.CHROMIUM }
+      : { channel: "chrome" }),
+    headless: true,
+  });
   try {
     const tab = await browser.newPage();
     tab.setDefaultTimeout(9000);
@@ -37,9 +42,18 @@ export async function panel(
     const allowed = new Set(
       name === "kit_home"
         ? ["kit_home"]
-        : name === "sites_preview_site"
-          ? ["load_preview"]
-          : ["fetch", "edit", "undo"],
+        : name === "video_open_video"
+          ? [
+              "open_video",
+              "cut_video",
+              "comment_video",
+              "start_render",
+              "render_status",
+              "inspect_frame",
+            ]
+          : name === "sites_preview_site"
+            ? ["load_preview"]
+            : ["fetch", "edit", "undo"],
     );
     await tab.exposeFunction(
       "runTool",

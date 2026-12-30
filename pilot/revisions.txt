@@ -5,3 +5,4 @@ agent-tables-sdk cbcb056ab83842fec71c8f11f8a149122aa6c6f6
 agent-whiteboard-sdk b62fd521b02d0cca215466a478da50b7c27c98ec
 agent-brain-sdk 9fb45522e711ab44019258d0074008aa89735f8b
 agent-memory-sdk f86d13e57b9343b8b53c5dd29f275e8b91b7daa1
+agent-video-sdk 9a69467c856c4cd51f261be1516a9516ec4f0b05

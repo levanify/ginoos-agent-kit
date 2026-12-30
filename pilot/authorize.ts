@@ -59,7 +59,12 @@ export async function authorize(resource: string, ownerKey: string) {
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
   });
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await chromium.launch({
+    ...(process.env.CHROMIUM
+      ? { executablePath: process.env.CHROMIUM }
+      : { channel: "chrome" }),
+    headless: true,
+  });
   try {
     const tab = await browser.newPage();
     tab.setDefaultTimeout(8500);
