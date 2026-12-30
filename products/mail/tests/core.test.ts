@@ -275,8 +275,9 @@ test('after a restart a refused draft can be sent again, and one that may have b
   try {
     const db = new Store(path, key),
       a = newAccount('one', 'gmail', input.from, grant),
-      b = newAccount('two', 'gmail', input.from, grant)
-    for (const x of [a, b]) db.insert(x)
+      b = newAccount('two', 'gmail', input.from, grant),
+      c = newAccount('one', 'gmail', input.from, { ...grant, subject: 'other' })
+    for (const x of [a, b, c]) db.insert(x)
     const send = (draftId: string, id = draftId) => ({
       id,
       draftId,
@@ -289,8 +290,9 @@ test('after a restart a refused draft can be sent again, and one that may have b
     const again = new Store(path, key)
     again.reserve(a, send('refused', 'k'))
     assert.throws(() => again.reserve(a, send('unclear', 'k2')), { code: 'duplicate' })
-    // Somebody else who has the same mailbox learns nothing of it.
-    again.reserve(b, send('unclear'))
+    // The same mailbox of somebody else holds the same draft. Another mailbox may have one with the same id.
+    assert.throws(() => again.reserve(b, send('unclear')), { code: 'duplicate' })
+    again.reserve(c, send('unclear'))
     again.close()
   } finally {
     rmSync(root, { recursive: true, force: true })
