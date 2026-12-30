@@ -219,7 +219,9 @@ export abstract class Remote {
       const known = group.every((id) => missed.has(id))
       for (const [n, id] of group.entries()) {
         missed.delete(id)
-        if (results[n]?.status === 'rejected') missed.add(id)
+        if (results[n]?.status !== 'rejected') continue
+        missed.add(id)
+        this.db.keep(this.a, id)
       }
       this.a.missed = [...missed]
       if (reasons.length < 4) continue

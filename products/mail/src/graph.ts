@@ -363,7 +363,10 @@ export class Graph extends Remote {
         if (!(e instanceof MailError && [404, 410].includes(e.status))) throw e
         delete c[folder]
         delete c.settings
-        for (const m of db.list(a)) if (m.tags.includes(folder)) db.drop(a, m.id)
+        db.doubt(
+          a,
+          db.list(a).filter((m) => m.tags.includes(folder)),
+        )
         continue
       }
       const unknown: string[] = []
@@ -379,6 +382,8 @@ export class Graph extends Remote {
         }
       }
       await this.take(unknown)
+      if (page['@odata.deltaLink'])
+        for (const m of db.doubted(a)) if (m.tags.includes(folder)) db.drop(a, m.id)
       const next = page['@odata.nextLink'] || page['@odata.deltaLink']
       if (next) c[folder] = next
       else delete c[folder]

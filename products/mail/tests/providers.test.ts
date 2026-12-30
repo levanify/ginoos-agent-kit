@@ -119,9 +119,6 @@ test('Gmail history page replay, removal, aliases, expired checkpoint and rebuil
   )
   mode = 'expired'
   await box.sync()
-  assert.ok(db.account(a.owner, a.id).partial)
-  mode = 'start'
-  await box.sync()
   assert.deepEqual(
     db.list(a).map((x) => x.id),
     ['1'],

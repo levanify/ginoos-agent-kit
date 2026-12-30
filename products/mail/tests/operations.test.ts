@@ -167,10 +167,10 @@ const examples: Record<Name, Example> = {
     again: /unavailable/,
   },
 }
-const everything = ({ db }: Known) =>
-  ['accounts', 'messages', 'submissions', 'sends'].map((table) =>
-    db.db.prepare('SELECT * FROM ' + table).all(),
-  )
+const everything = ({ db }: Known) => {
+  const tables = db.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name<>'meta'").all()
+  return tables.map(({ name }) => db.db.prepare('SELECT * FROM ' + String(name)).all())
+}
 const refuses = (status: number) => (e: unknown) => e instanceof MailError && e.status === status
 
 const asked = new Set<string>()

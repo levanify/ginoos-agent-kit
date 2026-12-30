@@ -65,7 +65,8 @@ export class Store {
  CREATE TABLE IF NOT EXISTS messages(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,body TEXT,PRIMARY KEY(account,id));
  CREATE TABLE IF NOT EXISTS submissions(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,draft TEXT,revision TEXT,body TEXT,PRIMARY KEY(account,id),UNIQUE(account,draft,revision));
  CREATE TABLE IF NOT EXISTS meta(id TEXT PRIMARY KEY,body TEXT);
- CREATE TABLE IF NOT EXISTS sends(draft TEXT PRIMARY KEY);`)
+ CREATE TABLE IF NOT EXISTS sends(draft TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS doubted(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,PRIMARY KEY(account,id));`)
     const probe = this.db.prepare('SELECT body FROM meta WHERE id=?').get('key')
     if (probe) this.decode(probe.body)
     else this.db.prepare('INSERT INTO meta VALUES(?,?)').run('key', this.encode('agent-mail'))
@@ -133,9 +134,30 @@ export class Store {
     this.db
       .prepare('INSERT OR REPLACE INTO messages VALUES(?,?,?)')
       .run(a.id, m.id, this.encode(a.demo ? m : summary(m)))
+    this.keep(a, m.id)
   }
   drop(a: Local, id: string) {
     this.db.prepare('DELETE FROM messages WHERE account=? AND id=?').run(a.id, id)
+    this.keep(a, id)
+  }
+  /**
+   * Notes that these messages may be gone, because the provider lost count of what changed and everything
+   * has to be read again. They stay in the list until then. Whatever is seen again is no longer doubted.
+   */
+  doubt(a: Local, messages: Message[]) {
+    const note = this.db.prepare('INSERT OR IGNORE INTO doubted VALUES(?,?)')
+    this.transaction(() => {
+      for (const m of messages) note.run(a.id, m.id)
+    })
+  }
+  keep(a: Local, id: string) {
+    this.db.prepare('DELETE FROM doubted WHERE account=? AND id=?').run(a.id, id)
+  }
+  doubted(a: Local) {
+    return this.db
+      .prepare('SELECT id FROM doubted WHERE account=?')
+      .all(a.id)
+      .flatMap((r) => this.find(a, String(r.id)) ?? [])
   }
   find(a: Local, id: string) {
     const row = this.db.prepare('SELECT body FROM messages WHERE account=? AND id=?').get(a.id, id)

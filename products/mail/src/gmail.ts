@@ -157,8 +157,8 @@ export class Gmail extends Remote {
     return this.metadata(m.id)
   }
   async sync() {
-    const { a, db } = this,
-      c = a.checkpoints
+    const { a, db } = this
+    let c = a.checkpoints
     if (!c.history || Number(c.settings || 0) < Date.now() - 3600000) {
       a.collections = (await this.read(labels, '/labels')).labels
         .filter((l) => l.type === 'user')
@@ -174,45 +174,52 @@ export class Gmail extends Remote {
       )
       c.settings = String(Date.now())
     }
-    const start = c.history || (await this.read(z.object({ historyId: z.string() }), '/profile')).historyId
-    c.history = start
-    const changed = new Set<string>()
-    let finalHistory = start
-    let more: string | undefined
-    try {
-      do {
-        const path: string = '/history?startHistoryId=' + enc(start) + (more ? '&pageToken=' + enc(more) : '')
-        const info = await this.read(changes, path)
-        for (const change of info.history) for (const m of change.messages) changed.add(m.id)
-        more = info.nextPageToken
-        finalHistory = info.historyId
-      } while (more)
-    } catch (e) {
-      if (!(e instanceof MailError && e.status === 404)) throw e
-      db.transaction(() => {
-        for (const m of db.list(a)) db.drop(a, m.id)
-        db.change(a, { checkpoints: {}, partial: true })
-      })
-      return this.syncFresh()
+    const news = c.history ? await this.changes(c.history) : undefined
+    if (news) {
+      await this.take(news.ids)
+      c.history = news.history
+    } else {
+      // The first sync, or Gmail no longer knows what changed since the last one.
+      const { historyId } = await this.read(z.object({ historyId: z.string() }), '/profile')
+      db.doubt(a, db.list(a))
+      a.checkpoints = c = { settings: c.settings ?? '', history: historyId }
     }
+    const older: string[] = []
     let next: string | undefined
     if (!c.complete) {
       const page = await this.read(
         list,
-        '/messages?includeSpamTrash=true&maxResults=35' + (c.page ? '&pageToken=' + enc(c.page) : ''),
+        '/messages?includeSpamTrash=true&maxResults=100' + (c.page ? '&pageToken=' + enc(c.page) : ''),
       )
-      for (const row of page.messages) changed.add(row.id)
+      older.push(...page.messages.map((m) => m.id))
       next = page.nextPageToken
     }
-    await this.take([...changed, ...(a.missed ?? [])])
-    c.history = finalHistory
+    await this.take([...older, ...(a.missed ?? [])])
     if (next) c.page = next
-    else c.complete = '1'
+    else {
+      c.complete = '1'
+      for (const m of db.doubted(a)) db.drop(a, m.id)
+    }
     a.partial = !c.complete
   }
-  private async syncFresh(): Promise<void> {
-    // A reset starts a fresh baseline on the next worker pass.
-    this.a.error = 'Refreshing expired history.'
+  /** The ids of what changed since that point, or nothing when it is too long ago for Gmail. */
+  private async changes(start: string) {
+    const ids = new Set<string>()
+    let history = start,
+      more: string | undefined
+    try {
+      do {
+        const path: string = '/history?startHistoryId=' + enc(start) + (more ? '&pageToken=' + enc(more) : '')
+        const info = await this.read(changes, path)
+        for (const change of info.history) for (const m of change.messages) ids.add(m.id)
+        more = info.nextPageToken
+        history = info.historyId
+      } while (more)
+    } catch (e) {
+      if (e instanceof MailError && e.status === 404) return
+      throw e
+    }
+    return { ids, history }
   }
   async find(term: string) {
     const data = await this.read(list, '/messages?maxResults=35&q=' + enc(term))
