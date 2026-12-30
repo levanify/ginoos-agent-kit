@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Action, Address, Detail, Draft, Message } from './sdk.ts'
 import { safe, plain } from './content.ts'
-import { newAccount, type Store, type Local, missing } from './store.ts'
+import { newAccount, type Store, type Local } from './store.ts'
 const attachment = (name: string, content: string) => ({
   type: 'text/plain',
   name,
@@ -23,7 +23,7 @@ export function seed(db: Store, owner: string) {
     a.synced = Date.now()
     db.insert(a)
   }
-  const rows = [
+  const rows: [name: string, subject: string, text: string, tag: string][] = [
     [
       'Maya Chen',
       'A few ideas for the studio retreat',
@@ -101,6 +101,7 @@ export function seed(db: Store, owner: string) {
     ['Leo Adams', 'Old version', 'Keeping the updated version instead.', ''],
     ['Flyer Club', 'Special offer', 'Seasonal discounts this weekend.', ''],
   ]
+  const minutes = [4, 17, 34, 61, 93, 159, 220, 344, 1280, 1560, 2050, 2900, 3000, 3110, 3200, 3310]
   rows.forEach(([name, subject, text, tag], i) => {
     const a = [2, 5, 7, 11, 12, 15].includes(i) ? home : work
     const files =
@@ -130,9 +131,7 @@ export function seed(db: Store, owner: string) {
       tags: tag ? [tag] : [],
       unread: [1, 2, 4, 6, 9].includes(i),
       starred: [0, 4, 8].includes(i),
-      date:
-        Date.now() -
-        [4, 17, 34, 61, 93, 159, 220, 344, 1280, 1560, 2050, 2900, 3000, 3110, 3200, 3310][i] * 60000,
+      date: Date.now() - (minutes[i] ?? 0) * 60000,
       files,
       hasFiles: !!files.length,
       html: '',

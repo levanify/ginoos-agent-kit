@@ -3,6 +3,7 @@ import { randomBytes, createCipheriv, createDecipheriv, randomUUID } from 'node:
 import {
   MailError,
   type Account,
+  type Folder,
   type Message,
   type Query,
   type Detail,
@@ -12,14 +13,32 @@ import {
 export type Grant = { access: string; refresh: string; expires: number; subject: string }
 export type Local = Account & {
   owner: string
-  grant?: Grant
-  watch?: { id: string; renew: number; secret?: string }
+  grant?: Grant | undefined
+  watch?: { id: string; renew: number; secret?: string } | undefined
   checkpoints: Record<string, string>
-  folders: Record<string, string>
+  folders: Record<string, Folder>
   backoff?: number
 }
+/** What a browser may know of an account. Named one by one, so that a new secret in Local stays here. */
 export function publicAccount(a: Local): Account {
-  const { grant, watch, checkpoints, folders, owner, backoff, ...rest } = a
+  return {
+    id: a.id,
+    provider: a.provider,
+    email: a.email,
+    name: a.name,
+    signature: a.signature,
+    demo: a.demo,
+    collections: a.collections,
+    aliases: a.aliases,
+    synced: a.synced,
+    error: a.error,
+    partial: a.partial,
+    pushError: a.pushError,
+  } satisfies Record<keyof Account, unknown>
+}
+/** Without the body and the files. A live account keeps only this. */
+function summary(m: Message | Detail): Message {
+  const { files: _files, html: _html, text: _text, ...rest } = { files: 0, html: 0, text: 0, ...m }
   return rest
 }
 export const missing = () => new MailError('missing', 'This item is unavailable.', 404)
@@ -59,6 +78,9 @@ export class Store {
     d.setAuthTag(b.subarray(12, 28))
     return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString())
   }
+  close() {
+    this.db.close()
+  }
   transaction<T>(fn: () => T) {
     this.db.exec('BEGIN IMMEDIATE')
     try {
@@ -97,27 +119,27 @@ export class Store {
   }
   put(a: Local, m: Message | Detail) {
     if (m.accountId !== a.id) throw missing()
-    const { files, html, text, ...summary } = m as Detail
     this.db
       .prepare('INSERT OR REPLACE INTO messages VALUES(?,?,?)')
-      .run(a.id, m.id, this.encode(a.demo ? m : summary))
+      .run(a.id, m.id, this.encode(a.demo ? m : summary(m)))
   }
   drop(a: Local, id: string) {
     this.db.prepare('DELETE FROM messages WHERE account=? AND id=?').run(a.id, id)
   }
-  get(a: Local, id: string) {
+  find(a: Local, id: string) {
     const row = this.db.prepare('SELECT body FROM messages WHERE account=? AND id=?').get(a.id, id)
-    if (!row) throw missing()
-    return this.decode<Detail>(row.body)
+    return row && this.decode<Detail>(row.body)
+  }
+  get(a: Local, id: string) {
+    const found = this.find(a, id)
+    if (!found) throw missing()
+    return found
   }
   list(a: Local) {
     return this.db
       .prepare('SELECT body FROM messages WHERE account=?')
       .all(a.id)
-      .map((r) => {
-        const { files, text, html, ...m } = this.decode<Detail>(r.body)
-        return m
-      })
+      .map((r) => summary(this.decode<Detail>(r.body)))
   }
   pending(a: Local) {
     return this.db
@@ -178,13 +200,14 @@ export class Store {
       }
     }
     const available = after ? rows.filter((m) => order(m) < after) : rows,
-      items = available.slice(0, limit)
+      items = available.slice(0, limit),
+      last = items.at(-1)
     return {
       items,
       total: rows.length,
       next:
-        available.length > limit
-          ? this.encode({ owner, params, after: order(items.at(-1)!), exp: Date.now() + 900000 })
+        last && available.length > limit
+          ? this.encode({ owner, params, after: order(last), exp: Date.now() + 900000 })
           : undefined,
       unavailable: accounts.filter((a) => a.error).map((a) => a.id),
       partial: accounts.filter((a) => a.partial).map((a) => a.id),

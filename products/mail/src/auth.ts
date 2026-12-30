@@ -1,4 +1,5 @@
 import * as oauth from 'oauth4webapi'
+import { z } from 'zod'
 import { MailError, type Provider } from './sdk.ts'
 import { AUTH, type Grant, type Local, type Store } from './store.ts'
 export type Config = {
@@ -7,6 +8,18 @@ export type Config = {
   clients: Partial<Record<Provider, { id: string; secret: string }>>
   fetch?: typeof fetch
 }
+const tokens = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().optional(),
+  expires_in: z.coerce.number().optional(),
+  scope: z.string().optional(),
+})
+const identity = z.object({
+  id: z.string().min(1),
+  email: z.string().nullish(),
+  mail: z.string().nullish(),
+  userPrincipalName: z.string().nullish(),
+})
 const gmail = 'https://www.googleapis.com/auth/gmail.modify'
 const ms = 'https://login.microsoftonline.com/common/oauth2/v2.0'
 const services = {
@@ -31,13 +44,21 @@ type Pending = {
   browser: string
   provider: Provider
   expires: number
-  accountId?: string
+  accountId: string | undefined
 }
 export class Authorization {
   config: Config
   pending = new Map<string, Pending>()
   constructor(config: Config) {
     this.config = config
+  }
+  /** Every request that leaves this server starts here, so none follows a redirect or waits forever. */
+  fetch(url: string | URL, init: RequestInit = {}, timeout = 15000) {
+    return (this.config.fetch ?? fetch)(url, {
+      ...init,
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeout),
+    })
   }
   async begin(owner: string, provider: Provider, browser: string, accountId?: string) {
     const client = this.config.clients[provider]
@@ -75,54 +96,52 @@ export class Authorization {
       p.expires < Date.now()
     )
       throw AUTH()
-    const client = this.config.clients[provider]!,
+    const client = this.config.clients[provider],
       svc = services[provider]
+    if (!client) throw AUTH()
     const params = oauth.validateAuthResponse(svc, { client_id: client.id }, url, state)
+    const code = params.get('code')
+    if (!code) throw AUTH()
     const grant = await this.exchange(provider, {
       grant_type: 'authorization_code',
-      code: params.get('code')!,
+      code,
       redirect_uri: this.config.origin + '/oauth/' + provider,
       code_verifier: p.verifier,
     })
-    const info = await (this.config.fetch ?? fetch)(svc.identity, {
-      headers: { Authorization: 'Bearer ' + grant.access },
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-    })
+    const info = await this.fetch(svc.identity, { headers: { Authorization: 'Bearer ' + grant.access } })
     if (!info.ok) throw AUTH()
-    const data = (await info.json()) as any,
-      email = data.email || data.mail || data.userPrincipalName
-    if (!data.id || !email || !grant.refresh) throw AUTH()
-    grant.subject = data.id
-    return { email: String(email), grant, accountId: p.accountId }
+    const { data } = identity.safeParse(await info.json()),
+      email = data?.email || data?.mail || data?.userPrincipalName
+    if (!data || !email) throw AUTH()
+    return { email, grant: { ...grant, subject: data.id }, accountId: p.accountId }
   }
   async exchange(provider: Provider, params: Record<string, string>): Promise<Grant> {
     const client = this.config.clients[provider],
       svc = services[provider]
     if (!client) throw AUTH()
-    const res = await (this.config.fetch ?? fetch)(svc.token_endpoint, {
+    const res = await this.fetch(svc.token_endpoint, {
       method: 'POST',
       body: new URLSearchParams({ ...params, client_id: client.id, client_secret: client.secret }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
     })
     if (res.status >= 500 || res.status === 429)
       throw new MailError('provider', 'Authorization service temporarily unavailable.', 503)
     if (!res.ok) throw AUTH()
-    const data = (await res.json()) as any
-    const scopes = String(data.scope ?? svc.scope)
+    const { data } = tokens.safeParse(await res.json())
+    const scopes = (data?.scope ?? svc.scope)
       .toLowerCase()
       .split(' ')
       .map((s) => s.replace('https://graph.microsoft.com/', ''))
+    const refresh = data?.refresh_token || params.refresh_token
     if (
-      !data.access_token ||
+      !data ||
+      !refresh ||
       !(provider === 'gmail' ? [gmail] : ['mail.readwrite', 'mail.send']).every((s) => scopes.includes(s))
     )
       throw AUTH()
     return {
       access: data.access_token,
-      refresh: data.refresh_token || params.refresh_token,
-      expires: Date.now() + Number(data.expires_in || 3600) * 1000,
+      refresh,
+      expires: Date.now() + (data.expires_in || 3600) * 1000,
       subject: '',
     }
   }
@@ -143,6 +162,12 @@ export const bases = {
   gmail: 'https://gmail.googleapis.com/gmail/v1/users/me',
   outlook: 'https://graph.microsoft.com/v1.0/me',
 }
+type Call = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  headers?: Record<string, string>
+}
+/** What Gmail and Graph share: a signed request that stays inside one account of the provider. */
 export class Remote {
   a: Local
   db: Store
@@ -152,14 +177,20 @@ export class Remote {
     this.db = db
     this.auth = auth
   }
-  async request(
-    path: string,
-    method = 'GET',
-    body?: unknown,
-    extra: Record<string, string> = {},
-    retry = true,
-  ): Promise<any> {
+  /** Sends a request and gives the answer in the shape of `schema`. */
+  async read<T>(schema: z.ZodType<T>, path: string, call: Call = {}): Promise<T> {
+    const text = await this.request(path, call)
+    try {
+      return schema.parse(text ? JSON.parse(text) : {})
+    } catch {
+      // The cause quotes the answer, which holds mail. It must not travel with the error.
+      throw new MailError('provider', 'The provider sent an answer that Agent Mail does not know.', 502)
+    }
+  }
+  /** Sends a request whose answer does not matter, as long as the provider accepted it. */
+  async request(path: string, call: Call = {}, retry = true): Promise<string> {
     const { a } = this,
+      { method = 'GET', body, headers } = call,
       base = bases[a.provider],
       url = new URL(path.startsWith('https://') ? path : base + path)
     const isGraphSubscription =
@@ -172,21 +203,23 @@ export class Remote {
     )
       throw new MailError('cursor', 'Invalid provider continuation.')
     const token = await this.auth.token(this.db, a)
-    const response = await (this.auth.config.fetch ?? fetch)(url, {
-      method,
-      redirect: 'error',
-      signal: AbortSignal.timeout(20000),
-      headers: {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json',
-        ...(a.provider === 'outlook' ? { Prefer: 'IdType="ImmutableId"' } : {}),
-        ...extra,
+    const response = await this.auth.fetch(
+      url,
+      {
+        method,
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          ...(a.provider === 'outlook' ? { Prefer: 'IdType="ImmutableId"' } : {}),
+          ...headers,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
-      body: JSON.stringify(body),
-    })
-    if (response.status === 401 && retry && method === 'GET') {
-      a.grant!.expires = 0
-      return this.request(path, method, body, extra, false)
+      20000,
+    )
+    if (response.status === 401 && a.grant && retry && method === 'GET') {
+      a.grant.expires = 0
+      return this.request(path, call, false)
     }
     if (response.status === 401) throw AUTH()
     if (response.status === 404 || response.status === 410)
@@ -203,7 +236,6 @@ export class Remote {
     }
     if (!response.ok)
       throw new MailError('provider', 'The provider could not complete this action.', response.status)
-    const text = await response.text()
-    return text ? JSON.parse(text) : {}
+    return response.text()
   }
 }

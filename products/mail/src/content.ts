@@ -77,7 +77,6 @@ export async function mime(d: Draft, parent?: Message, prior?: Detail) {
     to: d.to,
     cc: d.cc,
     bcc: d.bcc,
-    keepBcc: true,
     subject: d.subject,
     text: d.text,
     html: d.html ? safe(d.html) : undefined,
@@ -91,7 +90,7 @@ export async function mime(d: Draft, parent?: Message, prior?: Detail) {
     })),
     disableFileAccess: true,
     disableUrlAccess: true,
-  } as any).compile()
+  }).compile()
   compiled.keepBcc = true
   const raw = await compiled.build()
   if (raw.length > 36700160) throw new MailError('size', 'Encoded message is too large for Gmail.')

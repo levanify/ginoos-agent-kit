@@ -5,6 +5,7 @@ import { readPeople } from '@agent-access/client'
 import { Store } from './store.ts'
 import { Service } from './service.ts'
 import { appFor } from './server.ts'
+import { backgroundSync } from './background.ts'
 import type { Config } from './auth.ts'
 const env: NodeJS.ProcessEnv =
   process.env.MAIL_DEMO === '1' ? { PORT: process.env.PORT, HOST: process.env.HOST } : process.env
@@ -31,7 +32,7 @@ const people = live
   : undefined
 const db = new Store(
   live ? 'data/mail.sqlite' : ':memory:',
-  live ? Buffer.from(env.MAIL_KEY!, 'base64') : randomBytes(32),
+  live ? Buffer.from(env.MAIL_KEY ?? '', 'base64') : randomBytes(32),
 )
 const push: Config['push'] = {}
 if (env.GMAIL_TOPIC) {
@@ -51,15 +52,7 @@ const app = appFor(mail, people)
 serve({ fetch: app.fetch, port, hostname }, () =>
   console.log('Agent Mail · ' + (live ? 'private' : 'demo') + ' · ' + origin),
 )
-if (people)
-  setInterval(async () => {
-    for (const a of db.accounts()) {
-      if (mail.locks.has(a.id) || Date.now() - a.synced < 55000 || (a.backoff && a.backoff > Date.now()))
-        continue
-      try {
-        if (await people.identity(a.owner)) void mail.run(a.owner, a.id, 'sync', {}).catch(() => {})
-      } catch {
-        /* A directory outage must not authorize a sync. */
-      }
-    }
-  }, 60000).unref()
+if (people) {
+  const { poll } = backgroundSync(mail, people)
+  setInterval(() => void poll(), 60000).unref()
+}
