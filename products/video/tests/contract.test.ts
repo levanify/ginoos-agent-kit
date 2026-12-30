@@ -1,7 +1,7 @@
 /** What agents, Kit and programs were promised. HTTP, OpenAPI and MCP must offer the same. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
@@ -97,6 +97,16 @@ test("a released tool stays as it is, or gets a higher actionVersion", async (t)
   }
   if (process.env.RELEASE_TOOLS) writeFileSync(file, JSON.stringify(now, null, 2) + "\n");
   else assert.deepEqual(now, before, "Run RELEASE_TOOLS=1 node --test tests/contract.test.ts");
+});
+
+test("the guide for agents names only files that exist", () => {
+  const guide = readFileSync(new URL("AGENTS.md", root), "utf8");
+  const paths = [...guide.matchAll(/`((?:src|public|tests|docs)\/[\w./-]+)`/g)].map(([, path = ""]) => path);
+  assert.ok(paths.length > 10);
+  assert.deepEqual(
+    paths.filter((path) => !existsSync(new URL(path, root))),
+    [],
+  );
 });
 
 test("the documentation names every tool", async (t) => {

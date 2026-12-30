@@ -6,7 +6,7 @@ Open a shared video timeline in a browser, edit it with a coding agent, and resu
 
 ## Run locally
 
-Use Node 24, pnpm 10.11.1, FFmpeg with FFprobe, Chromium and DejaVu Sans. On Debian the system packages are `ffmpeg chromium fonts-dejavu-core`. If Chromium is elsewhere, set `PRODUCER_HEADLESS_SHELL_PATH` to its executable.
+Use Node 26, pnpm 10.11.1 (`npm install --global pnpm@10.11.1`), FFmpeg with FFprobe, Chromium and DejaVu Sans. On Debian the system packages are `ffmpeg chromium fonts-dejavu-core`. If Chromium is elsewhere, set `PRODUCER_HEADLESS_SHELL_PATH` to its executable.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -36,7 +36,7 @@ The [narrated example](examples/narrated.ts) shows how to assemble a 21.5-second
 
 ```sh
 mkdir -p lesson
-node examples/pendulums.mjs lesson/master.mp4
+node examples/pendulums.ts lesson/master.mp4
 node examples/narrated.ts lesson
 ```
 
@@ -97,17 +97,15 @@ With a [Video-enabled Agent Kit gateway](https://github.com/levanify/agent-kit/b
 ## Develop
 
 ```sh
-pnpm check          # Types, project access, REST, MCP, persistence and real encoding
+pnpm check          # Repository standard, lint, format, types and tests, with a real encoding
+pnpm test:browser   # Studio and the compact panel in Chromium, from import to export
 pnpm build          # JavaScript and declarations in dist
-pnpm test:panel     # Sandboxed MCP Apps host in Chromium
-pnpm test:browser   # Studio through import, review, export and media analysis
 pnpm verify         # All of the above
-pnpm test:codex     # Installed Codex app server, no model turn
-node tests/access.mjs  # Optional OAuth test with a built agent-access-sdk beside this checkout
-VIDEO_RENDER=1 pnpm test:codex
+pnpm test:codex     # The installed Codex as a client, no model turn
+pnpm test:access    # OAuth with a built agent-access-sdk beside this checkout
 pnpm demo           # Write demo.mp4 and the editable demo.zip
 ```
 
-The browser tests use `CHROMIUM` or `/usr/bin/chromium`. Set `CLAUDE_BIN` to a Claude Code executable for an additional MCP health check in the Codex test. Test client configuration lives in a temporary directory.
+[AGENTS.md](AGENTS.md) says where things go and which rules the checks enforce. The tests use Chromium at `CHROMIUM` or `/usr/bin/chromium`, and `PRODUCER_HEADLESS_SHELL_PATH` for rendering. Set `ARTIFACTS` to a folder to keep the screenshots and the MP4 of the browser tests. Set `CLAUDE_BIN` to a Claude Code executable for an additional MCP health check in the Codex test. Test client configuration lives in a temporary directory.
 
 See [API and operations](docs/api.md) for limits, deployment and SDK usage, and [design references](docs/design.md) for the underlying projects. Apache-2.0. The included Agent Access client archive carries its own license.
