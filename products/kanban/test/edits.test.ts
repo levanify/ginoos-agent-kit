@@ -374,6 +374,12 @@ test("every edit of what is not there is refused", (t) => {
       JSON.stringify(edit),
     );
   assert.deepEqual(w.get(project), before);
+  // The page expects revision 0 of a new project.
+  const again = { type: "createProject", name: "Again" } as const;
+  assert.throws(
+    () => w.commit({ project, expectedRevision: 0, edits: [again] }),
+    { code: "conflict", message: "Project key already in use" },
+  );
   assert.throws(() => w.commit({ project: "NEW", edits: [edits.move.edit] }), {
     code: "missing",
   });
