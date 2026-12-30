@@ -32,9 +32,10 @@
     "lint": "prettier --check . && biome lint --error-on-warnings .",
     "format": "prettier --write . && biome lint --write .",
     "typecheck": "pnpm build && tsc -p web && tsc -p test",
-    "test": "pnpm build && node --test test/*.test.ts",
-    "test:browser": "pnpm build && node --test test/browser/*.browser.ts",
-    "check": "pnpm standard && pnpm lint && pnpm typecheck && node --test test/*.test.ts",
+    "test": "pnpm build && pnpm unit",
+    "unit": "node --test --test-timeout=120000 test/*.test.ts",
+    "test:browser": "pnpm build && node --test --test-timeout=120000 test/browser/*.browser.ts",
+    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm unit",
     "prepack": "pnpm build"
   },
   "dependencies": {
