@@ -1,0 +1,56 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  random:
+    name: Many random answers and queues
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+        env:
+          RUNS: 5000
+
+  damaged:
+    name: Many damaged files, read by the real service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DOC_PARSER_KEY: only-for-this-run
+      DOC_PARSER_WORKERS: "2"
+      DOC_PARSER_WORKER_CPUS: "2"
+      DOC_PARSER_WORKER_MEMORY: 5g
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose up --detach --quiet-pull
+      - run: curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-all-errors http://localhost:5001/ready
+      - run: pnpm test:service
+        env:
+          DOC_PARSER_URL: http://localhost:5001
+          RUNS: 2000
+      - run: docker stats --no-stream; docker compose logs --tail 200
+        if: always()
