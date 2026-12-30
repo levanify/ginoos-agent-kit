@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { zipSync } from "fflate";
 import type { Context } from "hono";
-import type { Scope } from "./action.ts";
+import { operationKey, type Scope } from "./action.ts";
 import { mediaPath, projectFiles, shapeFile, threeFile } from "./composition.ts";
 import { invalid, revision, title, videoId } from "./engine.ts";
 import { probe } from "./render.ts";
@@ -18,10 +18,10 @@ export type FileRoute = {
   answer(actor: Actor, video: string, c: Context): Response | Promise<Response>;
 };
 
-const parameter = (name: string, schema: object, place = "path") => ({
+const parameter = (name: string, schema: object, place = "path", required = true) => ({
   name,
   in: place,
-  required: true,
+  required,
   schema,
 });
 const text = { type: "string" };
@@ -69,7 +69,11 @@ export function fileRoutes(store: Store): FileRoute[] {
       scope: "write",
       spec: {
         operationId: "upload_media",
-        parameters: [video, parameter("name", text, "query")],
+        parameters: [
+          video,
+          parameter("name", text, "query"),
+          parameter("operationKey", { ...text, maxLength: 128 }, "query", false),
+        ],
         requestBody: { required: true, content: { "video/mp4": {}, "audio/mpeg": {}, "audio/wav": {} } },
         responses: { 200: { description: "Imported media metadata and asset ID" } },
       },
@@ -77,9 +81,11 @@ export function fileRoutes(store: Store): FileRoute[] {
         store.access(actor, video, "editor"); // Before the work of reading the file.
         const name = title.safeParse(c.req.query("name"));
         if (!name.success) invalid("Supply a file name.");
+        const key = operationKey.safeParse(c.req.query("operationKey"));
+        if (!key.success) invalid("Use an operationKey of 1 to 128 characters.");
         const bytes = new Uint8Array(await c.req.arrayBuffer());
         const media = await probe(bytes, name.data, c.req.header("Content-Type") ?? "");
-        return c.json(store.add(actor, video, media, bytes));
+        return c.json(store.add(actor, video, media, bytes, key.data));
       },
     },
     {

@@ -4,6 +4,8 @@ import { invalid, Refusal } from "./engine.ts";
 import type { Actor } from "./store.ts";
 
 export type Scope = "read" | "write";
+/** Lets a connection send the same write again after a lost answer. */
+export const operationKey = z.string().min(1).max(128).optional();
 /** `items` are pieces of work for the home view of Kit. `image` is a JPEG as base64. */
 export type Result = { data: object; items?: KitItem[]; image?: string };
 /** One thing that a person or an agent can do. HTTP, OpenAPI and MCP are all made from this. */

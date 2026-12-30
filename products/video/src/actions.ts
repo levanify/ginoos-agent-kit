@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { action } from "./action.ts";
+import { action, operationKey } from "./action.ts";
 import { analyze } from "./analysis.ts";
 import {
   applyOperations,
@@ -18,8 +18,6 @@ import type { Actor, Store } from "./store.ts";
 import { parseCaptions, serializeCaptions } from "./subtitles.ts";
 import { encode, type Renderer } from "./worker.ts";
 
-/** Lets a connection send the same write again after a lost answer. */
-const operationKey = z.string().min(1).max(128).optional();
 const id = { video: videoId };
 /** A write names the revision it was made for. After any other edit it is refused, so a repeat cannot double it. */
 const target = { ...id, revision };

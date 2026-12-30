@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
 import manifest from "../package.json" with { type: "json" };
-import { bearer, blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
 
 test("the health check and the API description name the version of the package", async (t) => {
   const { app } = setup(t);
@@ -107,10 +107,9 @@ for (const prefix of ["/v1", "/api"])
     const { id } = await sdk.create({ title: "Prepared", scenes: [{ text: "One", seconds: 3 }] });
     await sdk.render(id, 1);
     const sound = tone(1);
+    const agents = new Map([alice, bob].map(({ id }) => [id, people.allow(id, { organization: org })]));
     const as = (person: typeof alice): Record<string, string> =>
-      prefix === "/v1"
-        ? bearer(people.allow(person.id, { organization: org }))
-        : { cookie: person.cookie, origin };
+      prefix === "/v1" ? bearer(must(agents.get(person.id))) : { cookie: person.cookie, origin };
     const ask = (person: typeof alice, path: string, body?: Uint8Array<ArrayBuffer>) =>
       app.request(`${prefix}/videos/${id}${path}`, {
         ...(body && { method: "POST", body }),
@@ -125,6 +124,17 @@ for (const prefix of ["/v1", "/api"])
       duration: 1,
       bytes: sound.length,
     });
+    const again = async (key: string, name = "cue.wav") => {
+      const path = `/media?name=${name}&operationKey=${key}`;
+      const answer = await ask(alice, path, new Uint8Array(sound));
+      return answer.ok ? (await answer.json()).id : answer.status;
+    };
+    const kept = await again("one");
+    assert.equal(await again("one"), kept, "Sent again after a lost answer");
+    assert.notEqual(await again("two"), kept);
+    assert.equal(await again("one", "other.wav"), 400, "The key of another file");
+    assert.equal(await again("x".repeat(129)), 400);
+    assert.equal((await sdk.media(id)).length, 3);
     const file = `/files/${added.id}.wav`;
     const bytes = async (path: string) => Buffer.from(await (await ask(alice, path)).arrayBuffer());
     sameFile(await bytes(file), sound);
@@ -141,7 +151,7 @@ for (const prefix of ["/v1", "/api"])
     await share(id, "commenter");
     for (const path of reads) assert.equal((await ask(bob, path)).status, 200, path);
     assert.equal((await ask(bob, upload, new Uint8Array(sound))).status, 403);
-    assert.equal((await sdk.media(id)).length, 1);
+    assert.equal((await sdk.media(id)).length, 3);
     await share(id, "editor");
     assert.equal((await ask(bob, upload, new Uint8Array(sound))).status, 200);
 

@@ -53,7 +53,7 @@ const reachesOwn = ({ agent, organization }: Actor) => !agent || organization ==
 const by = (actor: Actor) => actor.person.name + (actor.agent ? " via " + actor.agent.name : "");
 const missing = () => new Refusal(404, "not_found", "Video or asset unavailable.");
 const denied = () => new Refusal(403, "not_allowed", "This action needs a higher project role.");
-const digest = (input: unknown) => createHash("sha256").update(JSON.stringify(input)).digest("hex");
+const digest = (input: string | Uint8Array) => createHash("sha256").update(input).digest("hex");
 
 /**
  * The only owner of the database. Everything about a project goes through `reads` or `changes`, which say
@@ -141,7 +141,7 @@ export function openStore(path: string) {
    */
   function once(
     actor: Actor,
-    action: "create" | "comment",
+    action: "create" | "comment" | "upload",
     key: string | undefined,
     input: unknown,
     work: () => { project: string; revision: number; result: string },
@@ -155,7 +155,7 @@ export function openStore(path: string) {
     if (row) {
       const prior = rows.receipt.parse(row);
       access(actor, prior.project, action === "create" ? "editor" : "commenter");
-      if (prior.hash !== digest(input))
+      if (prior.hash !== digest(JSON.stringify(input)))
         invalid("This operationKey has different input. Check the first result.");
       return prior;
     }
@@ -164,7 +164,7 @@ export function openStore(path: string) {
     if (key)
       db.prepare(
         "INSERT INTO receipts(person,organization,connection,action,intent,hash,project,result) VALUES(?,?,?,?,?,?,?,?)",
-      ).run(...intent, digest(input), project, result);
+      ).run(...intent, digest(JSON.stringify(input)), project, result);
     return { project, result };
   }
 
@@ -306,16 +306,23 @@ export function openStore(path: string) {
       if (!(row?.bytes instanceof Uint8Array)) throw missing();
       return row.bytes;
     }),
-    add: changes("editor", (project, _actor, meta: Media, bytes: Uint8Array) => {
-      const total = assetsOf(project).reduce((sum, m) => sum + m.bytes, bytes.length);
-      if (total > MEDIA_LIMIT) invalid("Project media limit is 256 MiB.");
-      db.prepare("INSERT INTO assets(project,id,meta,bytes) VALUES(?,?,?,?)").run(
-        project.id,
-        meta.id,
-        JSON.stringify(meta),
-        bytes,
-      );
-      return meta;
+    add: changes("editor", (project, actor, meta: Media, bytes: Uint8Array, key?: string) => {
+      const { id } = project;
+      const file = { id, name: meta.name, type: meta.type, file: digest(bytes) };
+      const { result } = once(actor, "upload", key, file, () => {
+        const total = assetsOf(project).reduce((sum, m) => sum + m.bytes, bytes.length);
+        if (total > MEDIA_LIMIT) invalid("Project media limit is 256 MiB.");
+        db.prepare("INSERT INTO assets(project,id,meta,bytes) VALUES(?,?,?,?)").run(
+          id,
+          meta.id,
+          JSON.stringify(meta),
+          bytes,
+        );
+        return { project: id, revision: latest(project).revision, result: meta.id };
+      });
+      const kept = assetsOf(project).find((m) => m.id === result);
+      if (!kept) throw missing();
+      return kept;
     }),
 
     /** Takes the one encoder for five minutes. `renew` keeps it, and `save` or `fail` gives it back. */
