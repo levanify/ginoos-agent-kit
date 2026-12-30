@@ -1,5 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
-import { apply, emptyProject, validate, select } from "./engine.js";
+import {
+  apply,
+  concerned,
+  emptyProject,
+  type Reason,
+  select,
+  told,
+  validate,
+} from "./engine.js";
 import {
   change,
   key,
@@ -20,7 +28,7 @@ export type Notice = {
   title: string;
   author: Session["actor"];
   at: string;
-  reason: "comment" | "moved" | "assigned";
+  reason: Reason;
 };
 /** Open one store per database. Sessions are constructed by the trusted host, never from request bodies. */
 export class Kanban {
@@ -75,7 +83,7 @@ export class Kanban {
       const row = db
         .prepare("SELECT snapshot FROM projects WHERE org=? AND project=?")
         .get(org, key.parse(project));
-      if (row) return JSON.parse(String(row.snapshot));
+      return row && JSON.parse(String(row.snapshot));
     }
     function get(project: string) {
       const p = find(project);
@@ -120,14 +128,16 @@ export class Kanban {
         }
         const current = find(project);
         check(
-          current || edits[0].type === "createProject",
+          current || edits[0]?.type === "createProject",
           "Unknown project",
           "missing",
         );
         const p = current ?? emptyProject(project, s.actor.id);
         check(
           expectedRevision === undefined || expectedRevision === p.revision,
-          "Project changed. Reload before retrying.",
+          edits[0]?.type === "createProject"
+            ? "Project key already in use"
+            : "Project changed. Reload before retrying.",
           "conflict",
         );
         const at = new Date().toISOString();
@@ -139,38 +149,28 @@ export class Kanban {
             "task" in action
               ? p.tasks.find((t) => t.id === action.task)?.assignee
               : null;
-          const task = apply(p, action, s, at);
-          if (task) {
-            const item = p.tasks.find((t) => t.id === task)!;
-            const recipients = new Set<string>();
-            if (item.assignee && item.assignee !== previous)
-              recipients.add(item.assignee);
-            if (action.type === "comment" || action.type === "move") {
-              recipients.add(item.reporter);
-              if (item.assignee) recipients.add(item.assignee);
-            }
-            recipients.delete(s.actor.id);
-            for (const recipient of recipients) {
-              if (s.members.some((m) => m.id === recipient))
+          const item = apply(p, action, s, at);
+          if (item) {
+            const { reason, to } = told(action, item, previous);
+            for (const recipient of to) {
+              if (
+                recipient !== s.actor.id &&
+                s.members.some((m) => m.id === recipient)
+              )
                 notify.run(
                   org,
                   recipient,
                   JSON.stringify({
                     at,
                     author: s.actor,
-                    task,
+                    task: item.id,
                     title: item.title,
-                    reason:
-                      action.type === "comment"
-                        ? "comment"
-                        : action.type === "move"
-                          ? "moved"
-                          : "assigned",
+                    reason,
                   }),
                 );
             }
           }
-          return task ? { action, task } : { action };
+          return item ? { action, task: item.id } : { action };
         });
         validate(p);
         const event = {
@@ -201,13 +201,21 @@ export class Kanban {
     return {
       get,
       commit,
+      /**
+       * The IDs of everybody whom a change can assign or notify. A host with a large directory needs
+       * only these people, and the actor, as `members` of the session that commits it.
+       */
+      concerns: (input: Change) => {
+        const { project, edits } = change.parse(input);
+        return concerned(find(project), edits);
+      },
       unread: () =>
         Number(
           db
             .prepare(
               "SELECT COUNT(*) AS n FROM inbox WHERE org=? AND recipient=? AND seen=0",
             )
-            .get(org, s.actor.id)!.n,
+            .get(org, s.actor.id)?.n,
         ),
       inbox: (before = Number.MAX_SAFE_INTEGER): Notice[] =>
         db

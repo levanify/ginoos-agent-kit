@@ -543,12 +543,28 @@ fieldset {
   border: 0;
   min-width: 0;
 }
+.clash {
+  padding: 12px;
+  border: 1px solid var(--brand);
+  border-radius: 9px;
+}
+.clash label {
+  display: block;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+legend {
+  font-weight: 600;
+}
 fieldset,
 dialog section,
 details[open] {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+dialog section[inert] {
+  opacity: 0.6;
 }
 dialog section > * {
   flex-shrink: 0;
@@ -615,6 +631,9 @@ code {
   background: #25243a;
   color: white;
   z-index: 20;
+}
+#toast a {
+  color: inherit;
 }
 @media (max-width: 1000px) {
   #root {

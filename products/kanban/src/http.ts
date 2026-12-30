@@ -1,136 +1,116 @@
 import { readFileSync } from "node:fs";
-import type { People, AgentIdentity, Identity } from "@agent-access/client";
+import {
+  type AgentIdentity,
+  type Connecting,
+  type Identity,
+  type People,
+  traceOf,
+} from "@agent-access/client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { Kanban, requireThat as check, type Session } from "./index.js";
-import { actions, mcp, problem } from "./tools.js";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { type Kanban, key, requireThat as check } from "./index.js";
+import { call, mcp, problem, toolNames } from "./tools.js";
+import { type Visit, visit } from "./visit.js";
 
-export async function sessionFor(
-  people: People,
-  who: Identity | AgentIdentity,
-  org: string,
-): Promise<Session> {
-  const membership = who.organizations.find((o) => o.id === org);
-  check(
-    membership && who.principals.includes(`organization:${org}`),
-    "Select an organization you belong to",
-    "forbidden",
-  );
-  const agent = "agent" in who ? who : null;
-  check(
-    !agent || (agent.organization === org && agent.scopes.includes("read")),
-    "Agent cannot access this organization",
-    "forbidden",
-  );
-  const members: Session["members"] = [];
-  const seen = new Set<string>();
-  let more = true;
-  for (let offset = 0; more && offset < 100000;) {
-    const [directory] = await people.call("members", {
-      principals: [`organization:${org}`],
-      ...{ offset },
-    });
-    check(
-      directory?.principal === `organization:${org}`,
-      "Directory unavailable",
-      "forbidden",
-    );
-    more = directory.more;
-    const previous = members.length;
-    for (const { id, name } of directory.people) {
-      if (!seen.has(id)) {
-        members.push({ id, name });
-        seen.add(id);
-      }
-    }
-    if (previous === members.length) break;
-    offset += directory.people.length;
-  }
-  const { id, name } = who.person;
-  if (more && !seen.has(id)) members.push({ id, name });
-  return {
-    organization: org,
-    delegated: !!agent?.kit,
-    directoryPartial: more,
-    members,
-    actor: { id, name, ...(agent ? { agent: agent.agent } : {}) },
-    admin: membership.role === "admin",
-    write: !agent || agent.scopes.includes("write"),
-  };
-}
+/** What the page asks for first. */
+export type Me = {
+  person: { id: string; name: string };
+  organizations: { id: string; name: string }[];
+  connecting: Connecting;
+};
+/** What is known of a request, in the order in which it is found out. */
+type Known = { Variables: { who: Identity | AgentIdentity; visit: Visit } };
+
+const file = (path: string, type: string, headers = {}) =>
+  new Response(readFileSync(new URL("./web/" + path, import.meta.url)), {
+    headers: { "Content-Type": type, ...headers },
+  });
+
+/** The order matters: what stands above a check does not need it. */
 export function application(db: Kanban, people: People, origin: string) {
-  const app = new Hono();
+  const app = new Hono<Known>();
+  const isAgent = (req: Request) =>
+    new URL(req.url).pathname === "/mcp" || req.headers.has("authorization");
   app.onError((err) => {
+    if (err instanceof HTTPException) return err.getResponse();
     const failure = problem(err);
     if (failure.status === 500) console.error(err.name);
     return Response.json(failure, { status: failure.status });
   });
-  app.use("*", bodyLimit({ maxSize: 2 * 1024 * 1024 }));
-  app.all("*", async (c) => {
-    const req = c.req.raw,
-      path = c.req.path;
-    const source = req.headers.get("origin");
-    if (source && source !== origin && req.method !== "GET")
+  app.use(bodyLimit({ maxSize: 2 * 1024 * 1024 }));
+  app.use(async (c, next) => {
+    const source = c.req.header("origin");
+    if (source && source !== origin && c.req.method !== "GET")
       return c.text("Invalid origin", 403);
-    if (path === "/favicon.ico") return c.body(null, 204);
-    const handled = await people.handle(req);
-    if (handled) return handled;
-    if (path === "/app.js" || path === "/style.css") {
-      return new Response(
-        readFileSync(new URL("./web" + path, import.meta.url)),
-        {
-          headers: {
-            "Content-Type": path.endsWith("js")
-              ? "text/javascript"
-              : "text/css",
-          },
-        },
-      );
-    }
-    const useAgent = path === "/mcp" || req.headers.has("authorization");
-    const who = useAgent ? await people.agent(req) : await people.who(req);
+    return next();
+  });
+  app.get("/favicon.ico", (c) => c.body(null, 204));
+  app.use(async (c, next) => (await people.handle(c.req.raw)) ?? next());
+  app.get("/app.js", () => file("app.js", "text/javascript"));
+  app.get("/style.css", () => file("style.css", "text/css"));
+
+  app.use(async (c, next) => {
+    const req = c.req.raw;
+    const who = isAgent(req) ? await people.agent(req) : await people.who(req);
     if (who instanceof Response) return who;
-    if (!who) return path === "/" ? people.ask(req) : c.text("Sign in", 401);
-    if (path === "/" && !useAgent)
-      return new Response(
-        readFileSync(new URL("./web/index.html", import.meta.url)),
-        {
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Content-Security-Policy":
-              "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-            "Cache-Control": "no-store",
-          },
-        },
-      );
-    if (req.method !== "POST") return c.text("POST required", 405);
-    if (!useAgent && source !== origin) return c.text("Origin required", 403);
-    if (path === "/api/me" && !useAgent) {
-      return c.json({
-        organizations: who.organizations.map(({ id, name }) => ({ id, name })),
-        connecting: await people.connecting(who),
-      });
-    }
+    if (!who)
+      return c.req.path === "/" ? people.ask(req) : c.text("Sign in", 401);
+    // What somebody typed is not saved for somebody else, who signed in in another tab.
+    const member = c.req.header("x-member");
+    if (member && member !== who.person.id) return c.text("Sign in", 401);
+    c.set("who", who);
+    return next();
+  });
+  app.get("/", (c, next) =>
+    isAgent(c.req.raw)
+      ? next()
+      : file("index.html", "text/html; charset=utf-8", {
+          "Content-Security-Policy":
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+          "Cache-Control": "no-store",
+        }),
+  );
+  app.use(async (c, next) => {
+    if (c.req.method !== "POST") return c.text("POST required", 405);
+    if (!isAgent(c.req.raw) && c.req.header("origin") !== origin)
+      return c.text("Origin required", 403);
+    return next();
+  });
+  app.post("/api/me", async (c, next) => {
+    if (isAgent(c.req.raw)) return next();
+    const who = c.get("who");
+    const { id, name } = who.person;
+    return c.json<Me>({
+      person: { id, name },
+      organizations: who.organizations.map(({ id, name }) => ({ id, name })),
+      connecting: await people.connecting(who),
+    });
+  });
+
+  app.use(async (c, next) => {
+    const who = c.get("who");
     const org =
-      req.headers.get("x-organization") ??
+      c.req.header("x-organization") ??
       ("organization" in who ? who.organization : who.organizations[0]?.id);
     check(typeof org === "string", "An organization is required", "forbidden");
-    const session = await sessionFor(people, who, org);
-    const trace = req.headers.get("x-kit-trace");
-    if (
-      session.delegated &&
-      trace &&
-      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(trace)
-    )
-      session.trace = trace;
-    const methods = actions(db.for(session), session);
-    if (path === "/mcp")
-      return mcp(req, methods, session.write, !!session.delegated);
-    const name = path.slice(5) as keyof typeof methods;
-    if (!path.startsWith("/api/") || !Object.hasOwn(methods, name))
-      return c.notFound();
-    const body = await req.json().catch(() => null);
-    return Response.json(methods[name].run(body));
+    c.set("visit", visit(db, people, who, org, traceOf(c.req.raw)));
+    return next();
   });
+  // The page has the first people of the directory. In a large organization a board can show others too.
+  app.post("/api/people", async (c, next) => {
+    if (isAgent(c.req.raw)) return next();
+    const { project } = z
+      .strictObject({ project: key })
+      .parse(await c.req.json().catch(() => null));
+    return c.json(await c.get("visit").involved(project));
+  });
+  app.post("/mcp", (c) => mcp(c.req.raw, c.get("visit")));
+  for (const name of toolNames)
+    app.post("/api/" + name, async (c) => {
+      const body = await c.req.json().catch(() => null);
+      return Response.json((await call(c.get("visit"), name, body)).result);
+    });
   return app;
 }

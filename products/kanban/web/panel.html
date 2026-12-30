@@ -65,7 +65,7 @@
   </style>
   <header>
     <h1>Kanban</h1>
-    <button disabled>Refresh</button>
+    <button type="button" disabled>Refresh</button>
   </header>
   <p role="status"></p>
   <main></main>
@@ -75,8 +75,10 @@
       refresh = document.querySelector("button"),
       statusLine = document.querySelector("p"),
       heading = document.querySelector("h1");
+    // As `toolName` of @agent-kit/product/panel: Kit writes into the page what its tool names begin with.
+    const prefix =
+      document.querySelector('meta[name="agent-kit-tools"]')?.content ?? "";
     let state,
-      prefix = "",
       write = false,
       active = true,
       serial = 0,
@@ -115,7 +117,6 @@
       state = project;
       const meta = result._meta?.kanban;
       write = meta?.write === true;
-      prefix = meta?.delegated ? "kanban_" : "";
       refresh.disabled = !meta;
       heading.textContent = project.name;
       board.replaceChildren();
@@ -206,7 +207,7 @@
         show(msg.params);
     });
     ask("ui/initialize", {
-      appInfo: { name: "Kanban", version: "0.2.0" },
+      appInfo: { name: "Kanban", version: "0.3.0" },
       protocolVersion: "2026-01-26",
       appCapabilities: {},
     })

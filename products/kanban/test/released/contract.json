@@ -1,0 +1,46 @@
+{
+  "commit": {
+    "version": 1,
+    "shape": "fb48448dd371f49f"
+  },
+  "history": {
+    "version": 1,
+    "shape": "b8022a446a7a1572"
+  },
+  "inbox": {
+    "version": 1,
+    "shape": "c1c22a2611d60945"
+  },
+  "markRead": {
+    "version": 1,
+    "shape": "5dfcc2e566315a33"
+  },
+  "members": {
+    "version": 1,
+    "shape": "27438f4e40263b75"
+  },
+  "metrics": {
+    "version": 1,
+    "shape": "e3daeb58b5d1bba2"
+  },
+  "project": {
+    "version": 1,
+    "shape": "e1f1ab821e068d44"
+  },
+  "projects": {
+    "version": 1,
+    "shape": "f2a7fb744e76498f"
+  },
+  "search": {
+    "version": 2,
+    "shape": "2b19a175433f9d48"
+  },
+  "task": {
+    "version": 1,
+    "shape": "48bfb4aaa0256389"
+  },
+  "workspace": {
+    "version": 1,
+    "shape": "edd5a02da1698d2c"
+  }
+}

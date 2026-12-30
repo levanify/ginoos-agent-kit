@@ -1,11 +1,12 @@
 {
   "name": "agent-kanban-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "license": "Apache-2.0",
   "description": "Embedded Kanban boards for people and agents with SQLite, HTTP and MCP",
   "type": "module",
-  "packageManager": "pnpm@11.25.0",
+  "packageManager": "pnpm@10.11.1",
   "engines": {
-    "node": ">=22.19"
+    "node": ">=26"
   },
   "exports": {
     ".": {
@@ -14,6 +15,7 @@
     }
   },
   "files": [
+    "CHANGELOG.md",
     "dist",
     "docs",
     "examples",
@@ -23,13 +25,19 @@
     "agent-kanban": "dist/server.js"
   },
   "scripts": {
-    "build": "tsc && node build.mjs",
+    "build": "rm -rf dist && tsc && node build.mjs",
     "start": "node dist/server.js",
     "dev": "pnpm build && node dist/server.js --demo",
-    "test": "node --test test/*.test.mjs",
-    "check": "pnpm build && tsc -p web && pnpm test",
-    "prepack": "pnpm build",
-    "test:browser": "node test/browser.mjs"
+    "standard": "node scripts/standard.mjs",
+    "lint": "prettier --check . && biome lint --error-on-warnings .",
+    "format": "prettier --write . && biome lint --write .",
+    "typecheck": "pnpm build && tsc -p web && tsc -p test",
+    "test": "pnpm build && pnpm unit",
+    "unit": "node --test --test-timeout=120000 test/*.test.ts",
+    "test:browser": "pnpm build && node --test --test-timeout=120000 test/browser/*.browser.ts",
+    "bench": "node scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/reading.ts'",
+    "check": "pnpm standard && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm unit",
+    "prepack": "pnpm build"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
@@ -38,12 +46,15 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
+    "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.66.1",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
     "lucide": "^1.96.0",
     "prettier": "^3.10.3",
-    "typescript": "~5.9.3",
-    "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz"
+    "typescript": "7.1.2"
   }
 }
