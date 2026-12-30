@@ -27,6 +27,7 @@ the shortest story that breaks a rule.
 | Who may come in, and what the directory is asked | `src/visit.ts` |
 | An address, header or cookie | `src/http.ts` |
 | What the page shows | `web/views.ts`. A dialog with fields is in `web/forms.ts` |
+| How a form saves while others work, and what happens when two people change the same field | `web/editing.ts` |
 | What a button does | Its name in `web/actions.ts`, its handler in `web/app.ts`, a try in `test/browser/page.browser.ts` |
 | The view inside a chat | `web/panel.html`. It has no build step and no imports |
 | A release | The version in `package.json`, and what changed for users in `CHANGELOG.md` |
