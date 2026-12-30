@@ -22,20 +22,36 @@ export async function sessionFor(
     "Agent cannot access this organization",
     "forbidden",
   );
-  const [directory] = await people.call("members", {
-    principals: [`organization:${org}`],
-  });
-  check(
-    directory?.principal === `organization:${org}`,
-    "Directory unavailable",
-    "forbidden",
-  );
-  const members = directory.people.map(({ id, name }) => ({ id, name }));
+  const members: Session["members"] = [];
+  const seen = new Set<string>();
+  let more = true;
+  for (let offset = 0; more && offset < 100000;) {
+    const [directory] = await people.call("members", {
+      principals: [`organization:${org}`],
+      ...{ offset },
+    });
+    check(
+      directory?.principal === `organization:${org}`,
+      "Directory unavailable",
+      "forbidden",
+    );
+    more = directory.more;
+    const previous = members.length;
+    for (const { id, name } of directory.people) {
+      if (!seen.has(id)) {
+        members.push({ id, name });
+        seen.add(id);
+      }
+    }
+    if (previous === members.length) break;
+    offset += directory.people.length;
+  }
   const { id, name } = who.person;
-  if (directory.more && !members.some((m) => m.id === id))
-    members.push({ id, name });
+  if (more && !seen.has(id)) members.push({ id, name });
   return {
     organization: org,
+    delegated: !!agent?.kit,
+    directoryPartial: more,
     members,
     actor: { id, name, ...(agent ? { agent: agent.agent } : {}) },
     admin: membership.role === "admin",
@@ -100,8 +116,16 @@ export function application(db: Kanban, people: People, origin: string) {
       ("organization" in who ? who.organization : who.organizations[0]?.id);
     check(typeof org === "string", "An organization is required", "forbidden");
     const session = await sessionFor(people, who, org);
+    const trace = req.headers.get("x-kit-trace");
+    if (
+      session.delegated &&
+      trace &&
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(trace)
+    )
+      session.trace = trace;
     const methods = actions(db.for(session), session);
-    if (path === "/mcp") return mcp(req, methods, session.write);
+    if (path === "/mcp")
+      return mcp(req, methods, session.write, !!session.delegated);
     const name = path.slice(5) as keyof typeof methods;
     if (!path.startsWith("/api/") || !Object.hasOwn(methods, name))
       return c.notFound();

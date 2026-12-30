@@ -11,6 +11,14 @@ const port = Number(env.PORT || 4600);
 const origin = new URL(env.ORIGIN || "http://localhost:" + port).origin;
 const demo = process.argv.includes("--demo");
 if (
+  env.KANBAN_MANAGED === "1" &&
+  (!env.AGENT_ACCESS_ID ||
+    !env.AGENT_ACCESS_URL ||
+    !env.AGENT_ACCESS_SECRET ||
+    demo)
+)
+  throw Error("Managed Kanban requires Agent Access");
+if (
   !env.OWNER_KEY &&
   !Object.keys(env).some(
     (k) => k.startsWith("AGENT_ACCESS_") || k.startsWith("HOST_APP_"),

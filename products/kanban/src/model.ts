@@ -46,6 +46,10 @@ const fields = z.strictObject({
   parent: id.nullable(),
   blockedBy: z.array(id).max(100).refine(unique),
   cycle: id.nullable(),
+  references: z
+    .array(z.string().regex(/^kitref[.]v1[.][A-Za-z0-9_-]{32,4096}$/))
+    .max(20)
+    .optional(),
   links: z.array(z.httpUrl().max(2048)).max(40),
 });
 export const filters = z
@@ -125,6 +129,9 @@ export type Author = {
   agent?: { name: string; id: string };
 };
 export type Session = {
+  delegated?: boolean;
+  trace?: string;
+  directoryPartial?: boolean;
   organization: string;
   actor: Author;
   admin: boolean;

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -24,10 +26,64 @@ export function actions(db: Workspace, s: Session) {
     };
   }
   return {
+    projects: tool(
+      "Find active projects by name or key. Open a project with project.",
+      z.strictObject({
+        text: z.string().max(200).optional(),
+        after: z.int().nonnegative().default(0),
+      }),
+      ({ text, after }) => {
+        const needle = text?.toLowerCase() ?? "";
+        const projects = db
+          .list()
+          .filter(
+            (p) =>
+              !p.archived &&
+              (p.key + " " + p.name).toLowerCase().includes(needle),
+          );
+        return {
+          projects: projects.slice(after, after + 30),
+          ...(projects.length > after + 30 ? { next: after + 30 } : {}),
+        };
+      },
+    ),
+    task: tool(
+      "Read one task with the current project revision.",
+      z.strictObject({ project: key, task: z.string().min(1).max(160) }),
+      ({ project, task }) => {
+        const snapshot = db.get(project);
+        const item = snapshot.tasks.find((t) => t.id === task);
+        if (!item) throw new KanbanError("missing", "Task unavailable");
+        return { project, revision: snapshot.revision, task: item };
+      },
+    ),
     workspace: tool(
       "List projects, organization members and your permissions.",
       z.strictObject({}),
-      () => ({ ...s, projects: db.list(), unread: db.unread() }),
+      () => ({
+        ...s,
+        members: s.members.slice(0, 1000),
+        directoryPartial: s.directoryPartial || s.members.length > 1000,
+        projects: db.list(),
+        unread: db.unread(),
+      }),
+    ),
+    members: tool(
+      "Find eligible assignees by name. Use the returned member ID.",
+      z.strictObject({
+        text: z.string().max(160).optional(),
+        after: z.int().nonnegative().default(0),
+      }),
+      ({ text, after }) => {
+        const matches = s.members.filter((m) =>
+          m.name.toLowerCase().includes(text?.toLowerCase() ?? ""),
+        );
+        return {
+          members: matches.slice(after, after + 100),
+          partial: !!s.directoryPartial,
+          ...(matches.length > after + 100 ? { next: after + 100 } : {}),
+        };
+      },
     ),
     inbox: tool(
       "Latest 100 notifications for the signed-in person. Page backwards using the last ID.",
@@ -89,12 +145,32 @@ export function problem(err: unknown) {
     };
   return { status: 500, error: "internal", message: "Request failed" };
 }
+const panel = readFileSync(
+  new URL("./web/panel.html", import.meta.url),
+  "utf8",
+);
+const uri =
+  "ui://agent-kanban/project-" +
+  createHash("sha256").update(panel).digest("hex").slice(0, 16) +
+  ".html";
+const mimeType = "text/html;profile=mcp-app";
 export async function mcp(
   request: Request,
   tools: ReturnType<typeof actions>,
   write: boolean,
+  delegated = false,
 ) {
-  const server = new McpServer({ name: "agent-kanban", version: "0.1.0" });
+  const server = new McpServer({ name: "agent-kanban", version: "0.2.0" });
+  server.registerResource("Kanban project", uri, { mimeType }, async () => ({
+    contents: [
+      {
+        uri,
+        mimeType,
+        text: panel,
+        _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
+      },
+    ],
+  }));
   for (const [name, tool] of Object.entries(tools)) {
     const mutates = name === "commit" || name === "markRead";
     if (mutates && !write) continue;
@@ -104,17 +180,66 @@ export async function mcp(
         description: tool.description,
         inputSchema: tool.schema,
         annotations: { readOnlyHint: !mutates },
+        _meta: {
+          kit: {
+            v: 1,
+            actionVersion: 1,
+            ...(name === "task" ? { reference: ["project", "task"] } : {}),
+            scope: mutates ? "write" : "read",
+            retry: name === "commit" ? "key" : mutates ? "reconcile" : "read",
+            ...(name === "commit"
+              ? { requires: ["expectedRevision", "requestId"] }
+              : {}),
+            ...(name === "projects" ? { home: { search: "text" } } : {}),
+          },
+          ...(name === "project" ? { ui: { resourceUri: uri } } : {}),
+        },
       },
       async (args: unknown) => {
         try {
+          const result = tool.run(args);
+          const projects =
+            name === "projects"
+              ? z
+                  .object({
+                    projects: z.array(z.object({ key, name: z.string() })),
+                  })
+                  .parse(result).projects
+              : undefined;
           return {
-            content: [
-              { type: "text" as const, text: JSON.stringify(tool.run(args)) },
-            ],
+            content: [{ type: "text" as const, text: JSON.stringify(result) }],
+            structuredContent: Array.isArray(result)
+              ? { items: result }
+              : z.record(z.string(), z.unknown()).parse(result),
+            _meta: {
+              kanban: { write, delegated },
+              kit: {
+                ...(projects
+                  ? {
+                      items: projects.map((p) => ({
+                        id: p.key,
+                        type: "project",
+                        title: p.name,
+                        open: {
+                          tool: "project",
+                          arguments: { project: p.key },
+                        },
+                      })),
+                    }
+                  : {}),
+              },
+            },
           };
         } catch (err) {
           return {
             isError: true,
+            _meta: {
+              kit:
+                problem(err).status === 500
+                  ? { unconfirmed: true }
+                  : { refused: "request" },
+              error: { code: problem(err).error },
+            },
             content: [
               { type: "text" as const, text: JSON.stringify(problem(err)) },
             ],
