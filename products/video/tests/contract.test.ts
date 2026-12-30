@@ -1,11 +1,12 @@
 /** What agents, Kit and programs were promised. HTTP, OpenAPI and MCP must offer the same. */
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { checkContract } from "@agent-kit/product/check";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import { bearer, must, options, setup, type Tool } from "./support.ts";
+import { bearer, must, options, setup } from "./support.ts";
 
 const root = new URL("../", import.meta.url);
 
@@ -47,18 +48,17 @@ test("HTTP, OpenAPI and MCP offer the same actions with the same scope", async (
   );
 });
 
-test("Kit can rely on what every tool says about itself", async (t) => {
-  const { tools, call, key } = setup(t);
-  const all = await tools();
-  assert.equal(all.filter(({ _meta }) => _meta.kit.home).length, 1, "One tool lists recent work");
-  assert.equal(all.filter(({ _meta }) => _meta.ui).length, 1, "One tool opens the panel");
-  for (const { name, inputSchema, annotations, _meta } of all) {
-    const { scope, home, start, retry, reference } = _meta.kit;
+test("Kit can work with every tool, and a released one stays as it is or gets a higher actionVersion", async (t) => {
+  const { tools, resources, call, key } = setup(t);
+  const offered = { tools: await tools(), resources: await resources() };
+  checkContract(fileURLToPath(new URL("kit-contract.json", import.meta.url)), offered);
+
+  assert.equal(offered.tools.filter(({ _meta }) => _meta.kit.home).length, 1, "One tool lists recent work");
+  assert.equal(offered.tools.filter(({ _meta }) => _meta.ui).length, 1, "One tool opens the panel");
+  for (const { name, inputSchema, annotations, _meta } of offered.tools) {
+    const { start, retry, reference } = _meta.kit;
     const inputs = Object.keys(inputSchema.properties);
-    assert.equal(annotations.readOnlyHint, scope === "read", name);
     assert.ok(!(annotations.readOnlyHint && annotations.destructiveHint), name);
-    if (home) assert.ok(scope === "read" && inputs.includes(home.search), name);
-    if (retry) assert.equal(scope, "write", name);
     assert.equal(retry === "key", inputs.includes("operationKey"), name + " and its operationKey");
     for (const field of reference ?? []) assert.ok(inputSchema.required.includes(field), name);
     if (start !== undefined) assert.equal((await call(key, name, {})).isError, false, name);
@@ -66,37 +66,12 @@ test("Kit can rely on what every tool says about itself", async (t) => {
 });
 
 test("the panel calls exactly the tools that Kit offers to panels", async (t) => {
-  const { tools } = setup(t);
-  const panel = readFileSync(new URL("public/panel.ts", root), "utf8");
-  const called = (await tools()).filter(({ name }) => panel.includes(`"${name}"`)).map(({ name }) => name);
+  const { tools, panel } = setup(t);
+  const source = readFileSync(new URL("public/panel.ts", root), "utf8");
+  const called = (await tools()).filter(({ name }) => source.includes(`"${name}"`)).map(({ name }) => name);
   const offered = (await tools()).filter(({ _meta }) => _meta.kit.panel).map(({ name }) => name);
   assert.deepEqual(called.sort(), offered.sort());
-});
-
-/** Name, version and fingerprint of the input and the Kit contract of each released tool. */
-const file = new URL("fixtures/released-tools.json", import.meta.url);
-const released = z.record(z.string(), z.object({ version: z.int(), shape: z.string() }));
-const fingerprint = ({ inputSchema, _meta: { kit } }: Tool) => {
-  const { actionVersion: version = 1, ...contract } = kit;
-  const sorted = (_: string, value: unknown) =>
-    value && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : value;
-  const text = JSON.stringify({ inputSchema, contract }, sorted);
-  return { version, shape: createHash("sha256").update(text).digest("hex").slice(0, 16) };
-};
-
-test("a released tool stays as it is, or gets a higher actionVersion", async (t) => {
-  const { tools } = setup(t);
-  const before = released.parse(JSON.parse(readFileSync(file, "utf8")));
-  const now = Object.fromEntries((await tools()).map((tool) => [tool.name, fingerprint(tool)]));
-  for (const [name, old] of Object.entries(before)) {
-    const tool = must(now[name], `the released tool ${name}. Agents call it by this name, so keep it.`);
-    if (tool.shape !== old.shape)
-      assert.ok(tool.version > old.version, `${name} changed. Undo it, or raise its kit.actionVersion.`);
-  }
-  if (process.env.RELEASE_TOOLS) writeFileSync(file, JSON.stringify(now, null, 2) + "\n");
-  else assert.deepEqual(now, before, "Run RELEASE_TOOLS=1 node --test tests/contract.test.ts");
+  assert.doesNotMatch(await panel(), /^\s*import /m, "Its sandbox loads nothing");
 });
 
 test("the guide for agents names only files that exist", () => {
