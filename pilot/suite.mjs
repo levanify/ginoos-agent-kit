@@ -128,14 +128,15 @@ async function startSuite(port, close) {
   /** What the admins of the organization read, after everybody has reported. */
   async function actions() {
     await Promise.all([kit.recorded(), ...recorders.map((people) => people.recorded())]);
+    // Access gives a follower only what is 30 seconds old, so that none is passed by.
+    world.ports.clock = new Date(world.ports.clock.getTime() + 31_000);
     const all = [];
-    let after;
-    do {
+    for (let after; ; ) {
       const page = await world.operate("actions", { organization: org, after });
+      if (!page.actions.length) return all;
       all.push(...page.actions);
-      after = page.next ?? undefined;
-    } while (after);
-    return all;
+      after = page.next;
+    }
   }
   return {
     ...{ world, owner, bob, org, person, front, products, logs, settings },
