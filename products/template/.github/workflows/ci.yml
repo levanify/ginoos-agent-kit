@@ -49,7 +49,7 @@ jobs:
       - run: docker build --tag server .
       - name: It starts without rights and with nothing to write to but its data, answers and stops
         run: |
-          docker run --detach --name server --publish 4700:4700 --read-only --cap-drop ALL \
+          docker run --detach --name server --publish 4700:4700 --read-only --volume data:/data --cap-drop ALL \
             --env ORIGIN=http://localhost:4700 --env OWNER_KEY="$(openssl rand -hex 24)" server
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
             http://localhost:4700/healthz || { docker logs server; exit 1; }
