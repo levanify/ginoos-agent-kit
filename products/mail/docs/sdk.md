@@ -37,14 +37,14 @@ Only on explicit user submission, persist a fresh intent ID and pass it to `box.
 
 | Method | Behavior |
 | --- | --- |
-| `overview()` | Connected accounts, identities, provider availability, sync status and counts |
+| `overview()` | Connected accounts, identities, provider availability, sync status and counts. `missing` counts messages that the provider could not give. |
 | `connect(provider, accountId?)` | Begin OAuth. Navigate the same signed-in browser to the returned URL. Pass an existing account ID for reconnection. |
 | `search(query)` | Search cached metadata and previews, with account, folder, tag, date, recipient, sender, unread and attachment filters. Pass the same filters and returned cursor to continue. |
 | `searchProvider(term, accountId?)` | Bounded live provider search including bodies. Inspect partial and unavailable account IDs. |
-| `account(id).open(messageId)` | Get a single message, sanitized HTML, plain text and base64 file data without changing read state. |
+| `account(id).open(messageId)` | Get a single message, sanitized HTML, plain text and base64 file data without changing read state. `omitted` names attachments that only the provider's own client can open. |
 | `account(id).thread(threadId)` | Chronological list of conversation members |
 | `account(id).update(ids, action)` | Set read, star or tag, move to a folder, archive, trash or restore. Check each result for an error. Up to 100 messages per call. |
-| `account(id).drafts.save(draft)` | Save new, reply, replyAll or forward. Always supply the complete desired recipients, body and attachment list. Include draftId and revision on updates. |
+| `account(id).drafts.save(draft)` | Save new, reply, replyAll or forward. Always supply the complete desired recipients, body and attachment list. Include draftId and revision on updates, and `copyOf` for a new draft in place of one that can no longer be saved. |
 | `account(id).drafts.discard(draftId, revision)` | Discard the identified revision. Gmail discard is permanent. |
 | `account(id).send(draftId, revision, key)` | Submit a reviewed draft. Returns a submission record. |
 | `account(id).status(key)` | Check one submission and attempt reconciliation. |
