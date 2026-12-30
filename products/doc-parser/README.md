@@ -56,16 +56,24 @@ For scans in other languages, pass `languages: ['en', 'zh-Hans']`. The names are
 
 ## Develop
 
+With Node 26 and pnpm (`npm install --global pnpm@10.11.1`):
+
 ```bash
 pnpm install
-pnpm check                                                         # lint, types, tests
-DOC_PARSER_URL=http://localhost:5001 DOC_PARSER_KEY=... pnpm test  # also against a real service
+pnpm check                                                                 # standard, lint, types, tests
+DOC_PARSER_URL=http://localhost:5001 DOC_PARSER_KEY=... pnpm test:service  # against a real service
 ```
 
 [docs/design.md](docs/design.md) says what was decided and why.
 
-### Bounding work in client 0.2
+## Limits and secrets
 
-Keep a client per trusted tenant or quota group, reuse it for that group's requests and check file access before submission. The default is four conversions plus 32 waiting files and a maximum of 200 MiB per file. Set atOnce, maxWaiting, maxBytes and timeoutMs for tighter budgets. The timeout covers the local queue and all attempts. Pass an AbortSignal as the third parse argument to stop waiting and abandon polling. A worker that already accepted work may finish it.
+Keep one client for each tenant or quota group that you trust, use it for all of its files, and check who may read a file before you send it.
 
-A full queue, expired budget or worker outage is unavailable. Retain the original. A size violation is unreadable and invalid settings are refused. Keep only a caller-owned job ID, status, duration and retry count in operational records. Never include the name, bytes, extracted text or service credentials.
+- 4 files are at the service at a time (`atOnce`) and 32 more wait in the client (`maxWaiting`). The next one is `unavailable` at once: keep it and try later.
+- A file has at most 200 MB (`maxBytes`), and so has the text that comes out of it. Anything larger is `unreadable`.
+- After an hour (`timeoutMs`), with waiting and all attempts, a file is `unavailable`.
+- The third argument of `parse` is an `AbortSignal`. It stops the waiting, and `parse` throws its reason. A worker that has the file already may still finish it.
+- Settings that can never work are `refused` when you call `docParser`.
+
+In logs, keep an id of your own, the outcome, how long it took and how often it was tried. Never the name, the bytes, the text or the key.
