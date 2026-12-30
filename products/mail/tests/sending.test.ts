@@ -4,14 +4,18 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fc from 'fast-check'
 import { mime } from '../src/content.ts'
-import type { Provider, Submission } from '../src/sdk.ts'
+import { MailError, type Provider, type Submission } from '../src/sdk.ts'
 import { Service } from '../src/service.ts'
 import { appFor } from '../src/server.ts'
 import { browserOf, fake, input, runs } from './helpers.ts'
 
 type State = Submission['state']
 /** How the provider takes the first request to send. `draft` tells if the draft can still be seen afterwards. */
-type Outcome = { delivers: boolean; draft: 'gone' | 'stays'; answer: number | 'no answer' | 'nonsense' }
+type Outcome = {
+  delivers: boolean
+  draft: 'gone' | 'stays'
+  answer: number | 'no answer' | 'nonsense' | Error
+}
 const outcomes: (Outcome & { state: Record<Provider, State> })[] = []
 const outcome = (
   delivers: boolean,
@@ -27,8 +31,32 @@ for (const draft of ['gone', 'stays'] as const) {
   for (const failure of [500, 502, 503, 504]) outcome(true, draft, failure, 'checking')
 }
 outcome(false, 'stays', 'no answer', 'checking')
-for (const failure of [404, 409, 500, 503]) outcome(false, 'stays', failure, 'checking')
-for (const refusal of [400, 401, 403, 413, 422, 429]) outcome(false, 'stays', refusal, 'rejected')
+/** How `fetch` fails: the reason is in its cause, and there are several when a name has several addresses. */
+const failed = (cause: unknown) => new TypeError('fetch failed', { cause })
+const cause = (code: string, syscall?: string) => Object.assign(new Error(code), { code, syscall })
+const refusedTwice = [cause('ECONNREFUSED', 'connect'), cause('EHOSTUNREACH', 'connect')]
+for (const reason of [
+  cause('ECONNREFUSED', 'connect'),
+  cause('ENOTFOUND', 'getaddrinfo'),
+  cause('EAI_AGAIN', 'getaddrinfo'),
+  cause('UND_ERR_CONNECT_TIMEOUT'),
+  new AggregateError(refusedTwice),
+])
+  outcome(false, 'stays', failed(reason), 'rejected')
+// The connection was there, so the request may have arrived.
+for (const reason of [
+  cause('ECONNRESET', 'read'),
+  cause('EHOSTUNREACH', 'read'),
+  cause('UND_ERR_SOCKET'),
+  new AggregateError([...refusedTwice, cause('ECONNRESET', 'read')]),
+  new AggregateError([]),
+  undefined,
+])
+  outcome(true, 'stays', failed(reason), 'checking')
+for (const failure of [408, 500, 503]) outcome(false, 'stays', failure, 'checking')
+for (const refusal of [400, 401, 403, 404, 409, 413, 422, 429]) outcome(false, 'stays', refusal, 'rejected')
+
+const kinds = new Set<Outcome['answer']>([202, 'no answer', 401])
 
 /** Where a state may go. What was sent or refused stays that way. */
 const next: Record<State, State[]> = {
@@ -68,6 +96,7 @@ function mailbox(provider: Provider, first: Outcome) {
     const { delivers, draft: after, answer } = seen.requests++ ? accepted : first
     if (delivers) seen.deliveries++
     draft = after === 'stays'
+    if (answer instanceof Error) throw answer
     if (answer === 'no answer') throw new Error('connection lost')
     if (answer === 'nonsense') return new Response('accepted, but not JSON')
     return answer === 202 ? json({ id: 'sent' }) : new Response(null, { status: answer })
@@ -134,7 +163,8 @@ async function follow(provider: Provider, first: Outcome, story: Event[], start?
   const state = () => m.db.submission(m.a, 'first')?.state ?? 'rejected'
   let before = state()
   if (start) assert.equal(before, start)
-  const told = () => [provider, JSON.stringify(first), ...story].join(' > ')
+  const reason = first.answer instanceof Error ? String(first.answer.cause) : first.answer
+  const told = () => [provider, first.delivers, first.draft, reason, ...story].join(' > ')
   for (const event of story) {
     // Each event meets a server that has just started: nothing may depend on what was in memory.
     const box = browserOf(appFor(new Service(m.db, m.mail.auth.config), m.people), m.one.cookie).account(
@@ -159,6 +189,9 @@ for (const provider of ['gmail', 'outlook'] as const)
     provider + ' delivers a message at most once, whatever the answer and the next two events',
     async () => {
       for (const { state, ...first } of outcomes)
+        for (const one of names) await follow(provider, first, [one], state[provider])
+      // One answer of each kind is enough for the pairs, because the server keeps only the kind.
+      for (const { state, ...first } of outcomes.filter((o) => kinds.has(o.answer)))
         for (const one of names)
           for (const two of names) await follow(provider, first, [one, two], state[provider])
     },
@@ -180,13 +213,30 @@ for (const provider of ['gmail', 'outlook'] as const) {
   test(
     provider + ': a refused message can be sent again, corrected or as it was, and only once',
     async () => {
-      const refused: Outcome = { delivers: false, draft: 'stays', answer: 401 }
+      const answers = [401, 429, failed(cause('ECONNREFUSED', 'connect'))]
       for (const again of ['an edit, a review and Send now', 'the same draft under another key'] as const) {
-        const { seen } = await follow(provider, refused, [again, again, 'the same request again'])
-        assert.deepEqual([seen.requests, seen.deliveries], [2, 1], again)
+        for (const answer of answers) {
+          const refused: Outcome = { delivers: false, draft: 'stays', answer }
+          const { seen } = await follow(provider, refused, [again, again, 'the same request again'])
+          assert.deepEqual([seen.requests, seen.deliveries], [2, 1], again)
+        }
       }
     },
   )
+  test(provider + ': a send that cannot get a token never reached the provider', async () => {
+    const m = mailbox(provider, accepted)
+    const { token } = m.mail.auth
+    let asked = 0
+    // The first token is for the look at the draft. The next one is for the request to send.
+    m.mail.auth.token = async (...args) => {
+      if (++asked > 1) throw new MailError('provider', 'Authorization service temporarily unavailable.', 503)
+      return token.apply(m.mail.auth, args)
+    }
+    assert.equal((await m.box.send('d', 'v1', 'first')).state, 'rejected')
+    m.mail.auth.token = token
+    assert.notEqual((await m.box.send('d', 'v1', 'second')).state, 'rejected')
+    assert.deepEqual([m.seen.requests, m.seen.deliveries], [1, 1])
+  })
   test(
     provider + ': a server that stopped between its note and the request never sends by itself',
     async () => {
