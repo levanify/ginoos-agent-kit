@@ -149,16 +149,33 @@ test('the page, its style and its script are there for a signed-in person, and n
 })
 
 test('GET /oauth/:provider connects nothing without the state that this browser started with', async () => {
-  const { app, db, one } = setup()
+  // A provider that agrees to everything, so that only the state decides.
+  const { app, db, one, people } = fake('gmail', (path) =>
+    Response.json(
+      path === '/token'
+        ? { access_token: 'a', refresh_token: 'r', expires_in: 3600 }
+        : { id: 'new', email: 'new@example.com' },
+    ),
+  )
+  const two = people.person('Two')
   const before = db.accounts().length
-  for (const path of [
-    '/oauth/gmail',
-    '/oauth/outlook?code=x&state=y',
-    '/oauth/other?code=x',
-    '/oauth/gmail?error=no',
-  ]) {
-    const res = await app.request(origin + path, { headers: { cookie: one.cookie } })
-    assert.deepEqual([res.status, res.headers.get('location')], [302, '/?connection=failed'], path)
+  const start = async () => {
+    const connect = post({ provider: 'gmail' }, { cookie: one.cookie + '; mailBrowser=mine' })
+    const { url } = (await (await app.request(origin + '/api/connect', connect)).json()) as { url: string }
+    return '/oauth/gmail?code=x&state=' + new URL(url).searchParams.get('state')
   }
+  const finish = async (path: string, cookie: string) =>
+    (await app.request(origin + path, { headers: { cookie } })).headers.get('location')
+  for (const [path, cookie] of [
+    ['/oauth/gmail', one.cookie],
+    ['/oauth/outlook?code=x&state=y', one.cookie],
+    ['/oauth/other?code=x', one.cookie],
+    ['/oauth/gmail?error=no', one.cookie],
+    [await start(), one.cookie + '; mailBrowser=another'],
+    [await start(), two.cookie + '; mailBrowser=mine'],
+  ] as const)
+    assert.equal(await finish(path, cookie), '/?connection=failed', path)
   assert.equal(db.accounts().length, before)
+  assert.equal(await finish(await start(), one.cookie + '; mailBrowser=mine'), '/?connected=1')
+  assert.equal(db.accounts().length, before + 1)
 })

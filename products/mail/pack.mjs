@@ -6,7 +6,6 @@ const folder = 'dist/client'
 rmSync(folder, { recursive: true, force: true })
 mkdirSync(folder, { recursive: true })
 for (const f of ['sdk.js', 'sdk.d.ts']) copyFileSync('dist/' + f, folder + '/' + f)
-copyFileSync('LICENSE', folder + '/LICENSE')
 copyFileSync('docs/sdk.md', folder + '/README.md')
 writeFileSync(
   folder + '/package.json',
