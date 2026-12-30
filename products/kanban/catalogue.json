@@ -176,6 +176,9 @@
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
       "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
       "test/http.test.ts: each address takes only what it is for"
+    ],
+    "POST /api/people": [
+      "test/http.test.ts: the page gets the names of the people in a project"
     ]
   },
   "functions": {

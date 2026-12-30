@@ -9,7 +9,8 @@ import {
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
-import { type Kanban, requireThat as check } from "./index.js";
+import { z } from "zod";
+import { type Kanban, key, requireThat as check } from "./index.js";
 import { call, mcp, problem, toolNames } from "./tools.js";
 import { type Visit, visit } from "./visit.js";
 
@@ -90,6 +91,14 @@ export function application(db: Kanban, people: People, origin: string) {
     check(typeof org === "string", "An organization is required", "forbidden");
     c.set("visit", visit(db, people, who, org, traceOf(c.req.raw)));
     return next();
+  });
+  // The page has the first people of the directory. In a large organization a board can show others too.
+  app.post("/api/people", async (c, next) => {
+    if (isAgent(c.req.raw)) return next();
+    const { project } = z
+      .strictObject({ project: key })
+      .parse(await c.req.json().catch(() => null));
+    return c.json(await c.get("visit").involved(project));
   });
   app.post("/mcp", (c) => mcp(c.req.raw, c.get("visit")));
   for (const name of toolNames)

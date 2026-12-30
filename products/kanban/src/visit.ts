@@ -101,6 +101,8 @@ export function visit(
     check(all && self, "Directory unavailable", "forbidden");
     return { all, workspace: open(namesOf(self.people)) };
   }
+  /** For what needs no other people. */
+  const enter = async () => open(await current([actor.id]));
   async function page(offset: number) {
     const [all] = await ask([everybody], offset);
     check(all, "Directory unavailable", "forbidden");
@@ -113,8 +115,15 @@ export function visit(
     record(done: Done) {
       if ("agent" in who) people.record(who, { ...done, trace });
     },
-    /** For what needs no other people. */
-    enter: async () => open(await current([actor.id])),
+    enter,
+    /** Those who have or reported a task of a project, and are members now. */
+    async involved(project: string) {
+      const { tasks } = (await enter()).get(project);
+      const ids = tasks.flatMap(({ assignee, reporter }) =>
+        assignee ? [assignee, reporter] : [reporter],
+      );
+      return current([...new Set(ids)]);
+    },
     async commit(change: Change) {
       const draft = open([actor]);
       const asked = new Set<string>();
