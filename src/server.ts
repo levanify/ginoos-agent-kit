@@ -300,6 +300,12 @@ function settingsOf(env: NodeJS.ProcessEnv) {
   return settings;
 }
 
+/** Everything that Kit answers. The rest is 404. */
+export const ENDPOINTS = [
+  "GET /healthz",
+  "GET /.well-known/oauth-protected-resource/mcp",
+  "POST /mcp",
+] as const;
 export interface Gateway {
   fetch(request: Request): Promise<Response>;
   /** When Agent Access has what agents did. For a server that stops. */
@@ -349,10 +355,12 @@ export function gateway(
 
   async function answer(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (!ENDPOINTS.some((each) => each.endsWith(` ${url.pathname}`)))
+      return new Response(null, { status: 404 });
     if (url.pathname === "/healthz") return Response.json({ ok: true });
     const metadata = agents.metadata(request);
     if (metadata && request.method === "GET") return metadata;
-    if (url.pathname !== "/mcp") return new Response(null, { status: 404 });
+    if (url.pathname !== "/mcp") return new Response(null, { status: 405 });
     const trace = crypto.randomUUID();
     const report: Log = (entry) => {
       try {

@@ -13,7 +13,7 @@ const PRODUCTS = [
 ];
 const REPOSITORIES = [
   ...PRODUCTS.map((name) => `agent-${name}-sdk`),
-  ...["agent-kit", "agent-kit-demo-app", "agent-kit-docs"],
+  ...["agent-kit", "agent-kit-demo-app", "agent-kit-docs", "agent-kit-new-template"],
 ];
 const COPY = "scripts/standard.mjs";
 const here = resolve(import.meta.dirname, "..");

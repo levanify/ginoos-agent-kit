@@ -2,6 +2,7 @@
  * Puts the products that the pilot runs next to this repository, installed and built.
  *   node scripts/siblings.mjs            at the commits in pilot/revisions.txt
  *   node scripts/siblings.mjs --latest   at main, to learn early what no longer fits
+ *   node scripts/siblings.mjs suite      only what `pnpm suite` needs. The same for links and pilot
  * A folder that is there already is never touched.
  */
 import { execFile } from "node:child_process";
@@ -18,10 +19,17 @@ const BUILD = {
   "agent-kanban-sdk": ["pnpm", "build"],
   "agent-office-sdk": ["bun", "--bun", "run", "--filter", "@office/app", "build"],
 };
+const NEEDS = {
+  suite: ["access", "tables", "whiteboard", "brain", "memory", "video"],
+  links: ["access", "harness", "kanban", "crm"],
+  pilot: ["access", "office", "sites"],
+};
+const part = NEEDS[process.argv.slice(2).find((word) => Object.hasOwn(NEEDS, word))];
 const pinned = readFileSync(join(here, "pilot/revisions.txt"), "utf8")
   .trim()
   .split("\n")
-  .map((line) => line.split(" "));
+  .map((line) => line.split(" "))
+  .filter(([name]) => !part || part.some((each) => name === `agent-${each}-sdk`));
 
 async function prepare([name, revision]) {
   const cwd = resolve(here, "..", name);

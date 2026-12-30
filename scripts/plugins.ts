@@ -6,7 +6,7 @@ import { endpoint } from "../src/rpc.ts";
 const url = process.argv[2];
 if (!url || new URL(endpoint(url)).pathname !== "/mcp")
   throw Error("Usage: pnpm plugins https://kit.example.com/mcp");
-const dir = resolve("dist/agent-kit");
+const dir = resolve(process.argv[3] ?? "dist/agent-kit");
 function write(path: string, content: unknown) {
   const file = resolve(dir, path);
   mkdirSync(dirname(file), { recursive: true });

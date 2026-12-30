@@ -1,0 +1,62 @@
+{
+  "tools": {
+    "kit_home": [
+      "tests/degraded.test.ts: The home view puts what was changed last on top, and says how to open it",
+      "tests/degraded.test.ts: A product that never answers holds up neither the home view nor discovery"
+    ],
+    "kit_reference": [
+      "tests/discovery.test.ts: Links convey no authority, recheck live actions and hide restricted results"
+    ],
+    "kit_resolve": [
+      "tests/discovery.test.ts: Links convey no authority, recheck live actions and hide restricted results"
+    ]
+  },
+  "endpoints": {
+    "GET /healthz": ["tests/catalogue.test.ts: Kit answers its addresses and nothing else"],
+    "GET /.well-known/oauth-protected-resource/mcp": [
+      "tests/gateway.test.ts: Clients discover one OAuth audience"
+    ],
+    "POST /mcp": [
+      "tests/outcomes.test.ts: Whatever is asked and answered, nothing is sent without permission and no doubt is hidden"
+    ]
+  },
+  "functions": {
+    "@agent-kit/product readContract": [
+      "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
+    ],
+    "@agent-kit/product contractOf": [
+      "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
+    ],
+    "@agent-kit/product itemsOf": [
+      "packages/product/test/check.test.ts: Work for the home view has to be complete"
+    ],
+    "@agent-kit/product/check inspect": [
+      "packages/product/test/check.test.ts: Everything that Kit cannot work with is named at once"
+    ],
+    "@agent-kit/product/check differences": [
+      "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
+    ],
+    "@agent-kit/product/check checkContract": [
+      "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
+    ],
+    "@agent-kit/product/panel PREFIX_META": [
+      "tests/gateway.test.ts: A panel learns what its tools are called, and stays in standards mode"
+    ],
+    "@agent-kit/product/panel toolName": [
+      "packages/product/test/check.test.ts: A panel uses the names of where it is shown"
+    ],
+    "@agent-kit/product/page panelPage": [
+      "packages/product/test/panel.test.ts: shows and saves, with the names that tools have where it is",
+      "packages/product/test/panel.test.ts: empties itself when access is gone, and hands back what was typed"
+    ],
+    "@agent-kit/product/testing showPanel": [
+      "packages/product/test/panel.test.ts: sends a change whose answer was lost as the same change again"
+    ]
+  },
+  "commands": {
+    "pnpm plugins": ["tests/catalogue.test.ts: The plugins hold the address and no secret"]
+  },
+  "panels": {
+    "kit_home": ["tests/panels.test.ts: The home view asks for an item by its name"]
+  }
+}
