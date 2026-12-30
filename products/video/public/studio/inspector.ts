@@ -1,8 +1,8 @@
 import { $, node, pad, run } from "./dom.ts";
-import { mayEdit, selected, sourceOf, state } from "./state.ts";
+import { drafts, type Value } from "./drafts.ts";
+import { cut, mayEdit, selected, sourceOf, state } from "./state.ts";
 
 const NAMES = { subtitles: "Subtitle", scenes: "Shot", overlays: "Overlay", audio: "Sound" };
-type Value = string | number;
 /** The fields of every kind of clip, in the order they are shown. Two in a row share a line. */
 const FIELDS: [name: string, label: string, choices?: string[]][][] = [
   [["kind", "Audio role", ["music", "voiceover", "effects"]]],
@@ -57,22 +57,25 @@ function editorOf(name: string, value: Value, choices?: string[]) {
     input.type = "number";
     input.step = "any";
     input.min = name === "turns" ? "-8" : "0";
-  } else input.maxLength = state.track === "subtitles" ? 120 : 80;
+  } else input.maxLength = state.selection?.track === "subtitles" ? 120 : 80;
   return input;
 }
 
-/** Shows the selected clip. `touched` hears of the first change and `save` gets the whole clip. */
-export function drawInspector(on: { touched(): void; save(clip: Record<string, Value>): Promise<void> }) {
+/** Shows the selected clip with what is typed for it. The cursor stays in its field. */
+export function drawInspector(on: { typed(): void; save(): Promise<void> }) {
+  const { selection } = state;
   const clip = selected();
-  if (!clip) return;
-  const draft: Record<string, Value> = { ...clip };
+  if (!selection || !clip) return $("inspector").replaceChildren("Select a clip to edit its properties.");
+  const film = cut().id;
+  const values: Record<string, Value> = { ...clip, ...drafts.clip.get(film) };
+  const writing = $("inspector").querySelector<HTMLInputElement>(":focus")?.name;
   const form = node("form");
-  $("inspector").replaceChildren(node("h3", NAMES[state.track] + " " + pad(state.index + 1)), form);
+  $("inspector").replaceChildren(node("h3", NAMES[selection.track] + " " + pad(selection.index + 1)), form);
   const media = sourceOf(clip);
   if (media) form.append(node("small", media.name));
   for (const line of FIELDS) {
     const labels = line.flatMap(([name, label, choices]) => {
-      const value = draft[name];
+      const value = values[name];
       if (value === undefined) return [];
       const editor = editorOf(name, value, choices);
       editor.name = name;
@@ -80,8 +83,9 @@ export function drawInspector(on: { touched(): void; save(clip: Record<string, V
       editor.disabled = !mayEdit();
       editor.required = true;
       editor.oninput = () => {
-        draft[name] = typeof value === "number" ? Number.parseFloat(editor.value) : editor.value;
-        on.touched();
+        const typed = typeof value === "number" ? Number.parseFloat(editor.value) : editor.value;
+        drafts.clip.set(film, { ...drafts.clip.get(film), [name]: typed });
+        on.typed();
       };
       const wrapper = node("label", label);
       wrapper.append(editor);
@@ -93,10 +97,11 @@ export function drawInspector(on: { touched(): void; save(clip: Record<string, V
       form.append(row);
     } else form.append(...labels);
   }
+  if (writing) form.querySelector<HTMLInputElement>(`[name="${writing}"]`)?.focus();
   if (!mayEdit()) return;
   form.append(node("button", "Apply changes", "primary"));
   form.onsubmit = (event) => {
     event.preventDefault();
-    run(() => on.save(draft));
+    run(on.save);
   };
 }

@@ -34,7 +34,9 @@ export async function refreshNotes() {
 }
 export async function drawHistory(restore: (revision: number) => unknown) {
   if (!state.opened) return;
-  const { versions } = await read(cut().id, "/history");
+  const { id } = cut();
+  const { versions } = await read(id, "/history");
+  if (state.opened?.project.id !== id) return;
   $("history").replaceChildren(
     ...versions.map(({ revision, author, updated }) => {
       const el = node("div", undefined, "note");

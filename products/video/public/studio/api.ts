@@ -1,6 +1,7 @@
 import type { Role } from "@agent-access/client";
 import type { z } from "zod";
 import type { comment, Media, savedVersion, summary, Video } from "../../src/engine.ts";
+import { unsaved } from "./drafts.ts";
 
 export type Comment = z.output<typeof comment>;
 export type Opened = { project: Video; media: Media[]; comments: Comment[]; role: Role };
@@ -30,6 +31,7 @@ async function answer(url: string, body?: object, headers: Record<string, string
     body: file ? body : body ? JSON.stringify(body) : null,
   });
   if (response.status === 401) {
+    if (unsaved()) throw Error("Sign in again in another tab. What you typed is still here.");
     location.reload();
     throw Error("Sign in again.");
   }
@@ -46,11 +48,17 @@ export const read = <Part extends "/open" | "/comments" | "/history" | "/status"
   video: string,
   part: Part,
 ): Promise<Answers[Part]> => answer("/videos/" + video + part);
-/** Asks for one change of a project. The new state comes from reading it again. */
+export type Edit = "/edits" | "/cuts" | "/subtitles" | "/restore";
+/** Saves a new revision of the cut and gives it. */
+export const edit = (video: string, part: Edit, body: object): Promise<Video> =>
+  answer("/videos/" + video + part, body);
+/** Asks for something beside the cut. The new state comes from reading it again. */
 export const change = (
   video: string,
-  part: "/edits" | "/cuts" | "/subtitles" | "/restore" | "/comments" | "/resolve" | "/jobs",
+  part: "/comments" | "/resolve" | "/jobs",
   body: object,
 ): Promise<unknown> => answer("/videos/" + video + part, body);
-export const upload = (video: string, file: File, type: string): Promise<Media> =>
-  answer("/videos/" + video + "/media?name=" + encodeURIComponent(file.name), file, { "Content-Type": type });
+export const upload = (video: string, file: File, type: string, operationKey: string): Promise<Media> =>
+  answer(`/videos/${video}/media?${new URLSearchParams({ name: file.name, operationKey })}`, file, {
+    "Content-Type": type,
+  });

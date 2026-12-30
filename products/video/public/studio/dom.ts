@@ -40,6 +40,7 @@ export function say(message: string, error = false) {
 }
 export const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 let working = false;
+const waiting: (() => unknown)[] = [];
 export const busy = () => working;
 /** Runs what a click asks for, one at a time, and shows what went wrong. */
 export function run(action: () => unknown) {
@@ -50,7 +51,14 @@ export function run(action: () => unknown) {
     .catch((error) => say(reason(error), true))
     .finally(() => {
       working = false;
+      const next = waiting.shift();
+      if (next) run(next);
     });
+}
+/** The same for what must not get lost when something else is running: it waits for its turn. */
+export function runNext(action: () => unknown) {
+  if (working) waiting.push(action);
+  else run(action);
 }
 
 export const round = (n: number) => Math.round(n * 1000) / 1000;

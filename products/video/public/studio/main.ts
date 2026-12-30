@@ -1,4 +1,5 @@
 /** Opens a project, saves changes and connects the buttons of studio.html. */
+import type { Video } from "../../src/engine.ts";
 import * as api from "./api.ts";
 import {
   $,
@@ -12,13 +13,27 @@ import {
   reason,
   round,
   run,
+  runNext,
   say,
   select,
 } from "./dom.ts";
+import { drafts, settle, unsaved } from "./drafts.ts";
 import { drawInspector } from "./inspector.ts";
+import { addOnce, follow, newKey } from "./keep.ts";
 import { isPlaying, preview, seek, step, toggle } from "./player.ts";
 import { drawHistory, drawNotes, refreshNotes } from "./review.ts";
-import { type Clip, cut, duration, mayEdit, opened, selected, start, state, type Track } from "./state.ts";
+import {
+  type Clip,
+  cut,
+  duration,
+  mayEdit,
+  opened,
+  type Selection,
+  selected,
+  start,
+  state,
+  type Track,
+} from "./state.ts";
 import { cursor, drawTimeline } from "./timeline.ts";
 import "./connect.ts";
 
@@ -35,21 +50,27 @@ const show = (what: string) => {
   }
   if (what === "history") versions().catch((error) => say(reason(error), true));
 };
-const versions = () => drawHistory((from) => canLeave() && save({ from }, "/restore"));
+const versions = () => drawHistory((from) => canLeave() && save({ from }, { route: "/restore" }));
 for (const b of document.querySelectorAll<HTMLElement>("[data-tab]"))
   b.onclick = () => show(b.dataset.tab ?? "");
 
-function clean() {
-  state.dirty = false;
-  $("saved").textContent = "r" + cut().revision + " · Saved";
+function mark() {
+  const { id, revision } = cut();
+  const isTyped = drafts.clip.has(id) || drafts.title.has(id);
+  $("saved").textContent = `r${revision} · ${isTyped ? "Unapplied" : "Saved"}`;
 }
-function touched() {
-  state.dirty = true;
-  $("saved").textContent = "Unapplied";
+/** Asks before the typed properties of the clip are given up. */
+function canLeave() {
+  const film = state.opened?.project.id;
+  if (!film || !drafts.clip.has(film)) return true;
+  if (!confirm("Discard unapplied changes?")) return false;
+  drafts.clip.delete(film);
+  mark();
+  inspector();
+  return true;
 }
-const canLeave = () => !state.dirty || confirm("Discard unapplied changes?");
 addEventListener("beforeunload", (event) => {
-  if (state.dirty) event.preventDefault();
+  if (unsaved()) event.preventDefault();
 });
 
 function timeline() {
@@ -61,34 +82,40 @@ function timeline() {
         if (track === "scenes") {
           const after = cut().scenes.findIndex((s, i) => at < start(track, i) + s.seconds);
           const to = after < 0 ? cut().scenes.length - 1 : after;
-          await save({ operations: [{ op: "move", index, to }] }, "/cuts");
-          choose(track, to);
+          const operations = [{ op: "move", index, to }];
+          await save({ operations }, { route: "/cuts", next: { track, index: to } });
         } else {
           const clip = cut()[track][index];
           if (!clip) return;
           const moved = { ...clip, start: round(Math.min(at, duration() - clip.seconds)) };
-          choose(track, await put(track, index, moved));
+          await put({ track, index }, moved);
         }
+        reveal();
       }),
   });
 }
 const inspector = () =>
   drawInspector({
-    touched,
-    async save(clip) {
-      const { track, index } = state;
-      const now = await put(track, index, clip);
-      if (now !== index) choose(track, now);
+    typed: mark,
+    async save() {
+      const { selection } = state;
+      if (!selection) return;
+      const { id } = cut();
+      const typed = drafts.clip.get(id);
+      await put(selection, { ...selected(), ...typed }, () => typed && settle(drafts.clip, id, typed));
     },
   });
 function choose(track: Track, index: number) {
   if (!canLeave()) return;
-  clean();
-  state.track = track;
-  state.index = index;
-  seek(start(track, index));
+  state.selection = { track, index };
   timeline();
   inspector();
+  reveal();
+}
+/** Goes to the selected clip, unless somebody is typing. */
+function reveal() {
+  if (!state.selection || drafts.clip.has(cut().id)) return;
+  seek(start(state.selection.track, state.selection.index));
   show("inspector");
 }
 
@@ -98,22 +125,54 @@ async function projects() {
   list.replaceChildren(new Option("Projects", ""), ...library.map(({ title, id }) => new Option(title, id)));
   list.value = state.opened?.project.id ?? "";
 }
-async function load(id: string, reset = false) {
+/** The film that somebody asked for last. An answer about another one is too late. */
+let wanted: string | undefined;
+async function open(id: string) {
+  wanted = id;
+  try {
+    await load(id);
+  } catch (error) {
+    if (wanted === id) wanted = state.opened?.project.id;
+    throw error;
+  }
+}
+/** Our own change: the cut that it made, what was selected before it, and what to select in the new cut. */
+type Own = { project: Video; was: Selection | null; next: Selection };
+/** The clip that is selected now, in a newer cut. */
+function followed(before: Video, after: Video, own?: Own): Selection | null {
+  // Somebody may have selected another clip while the change was on its way.
+  const isOwn = own && own.was === state.selection;
+  const selection = isOwn ? own.next : state.selection;
+  if (!selection) return null;
+  const { track } = selection;
+  const index = follow((isOwn ? own.project : before)[track], after[track], selection.index);
+  return index === null ? null : { track, index };
+}
+/** Shows the newest cut of a film, if somebody still wants to see it. */
+async function load(id: string, own?: Own) {
   const now = await api.read(id, "/open");
-  state.opened = now;
+  if (wanted !== id) return;
+  const before = state.opened?.project;
   const v = now.project;
-  if (reset) {
+  if (before?.id === id) {
+    if (v.revision < before.revision) return;
+    const selection = followed(before, v, own);
+    if (!selection && drafts.clip.has(id)) return say("New revision available. Reload before editing.", true);
+    state.selection = selection;
+  } else {
+    if (!canLeave()) {
+      wanted = before?.id;
+      return;
+    }
     state.playhead = 0;
-    note().value = "";
+    state.selection = { track: "scenes", index: 0 };
+    note().value = drafts.note.get(id) ?? "";
     show("inspector");
   }
-  if (reset || !selected()) {
-    state.track = "scenes";
-    state.index = 0;
-  }
+  state.opened = now;
   history.replaceState(null, "", "#" + v.id);
   input("title").hidden = false;
-  input("title").value = v.title;
+  input("title").value = drafts.title.get(id) ?? v.title;
   document.title = v.title + " · Agent Video";
   $("role").textContent = now.role;
   $("comment").hidden = now.role === "viewer";
@@ -127,9 +186,9 @@ async function load(id: string, reset = false) {
   for (const name of editing.split(" ")) enable(name, mayEdit());
   enable("source", true);
   enable("saveSubs", v.subtitles.length > 0);
-  clean();
+  mark();
   renderMedia();
-  inspector();
+  if (!drafts.clip.has(id)) inspector();
   timeline();
   drawNotes();
   preview();
@@ -139,20 +198,25 @@ async function load(id: string, reset = false) {
   say("Saved to workspace · " + v.scenes.length + " shots");
 }
 /** Every change goes through here. The server refuses it if somebody else saved a newer revision. */
-async function save(changes: object, route: "/edits" | "/cuts" | "/subtitles" | "/restore" = "/edits") {
+async function save(
+  changes: object,
+  { route = "/edits", next, saved }: { route?: api.Edit; next?: Selection; saved?: () => void } = {},
+) {
   const { id, revision } = cut();
-  await api.change(id, route, { revision, ...changes });
-  await load(id);
+  const was = state.selection;
+  const project = await api.edit(id, route, { revision, ...changes });
+  saved?.();
+  await load(id, next && { project, was, next });
 }
 /** A clip with the fields of the inspector. */
 type Changed = { start?: string | number; seconds?: string | number };
-/** Saves a clip in place of the one at `index`, and gives its place from now on. Subtitles stay in order of time. */
-async function put(track: Track, index: number, clip: Changed) {
+/** Saves a clip in place of another one, and selects it. Subtitles stay in order of time. */
+async function put({ track, index }: Selection, clip: Changed, saved?: () => void) {
   const clips: Changed[] = [...cut()[track]];
   clips[index] = clip;
   if (track === "subtitles") clips.sort((a, b) => Number(a.start) - Number(b.start));
-  await save({ [track]: clips });
-  return clips.indexOf(clip);
+  const next = { track, index: clips.indexOf(clip) };
+  await save({ [track]: clips }, { next, ...(saved && { saved }) });
 }
 
 const SAMPLE = {
@@ -165,9 +229,11 @@ const SAMPLE = {
   overlays: [{ text: "01   /   Orbital study", start: 0, seconds: 3.7, size: 36 }],
 };
 async function create(body: object) {
-  const { id } = await api.createVideo(body, select("organization").value);
+  const organization = select("organization").value;
+  const what = JSON.stringify(["film", organization, body]);
+  const { id } = await addOnce(what, body, (input) => api.createVideo(input, organization));
   dialog("create").close();
-  await load(id, true);
+  await open(id);
 }
 for (const id of ["new", "blank"])
   $(id).onclick = () => {
@@ -182,20 +248,37 @@ $("setup").onsubmit = (event) => {
 select("library").onchange = () => {
   const list = select("library");
   const id = list.value;
-  if (id && canLeave()) run(() => load(id, true));
-  else list.value = state.opened?.project.id ?? "";
+  runNext(async () => {
+    try {
+      if (id && canLeave()) await open(id);
+    } finally {
+      list.value = state.opened?.project.id ?? "";
+    }
+  });
 };
 $("reload").onclick = () =>
   run(() => {
     if (state.opened && canLeave()) return load(cut().id);
     return undefined;
   });
-$("source").onclick = () => location.assign(`/api/videos/${cut().id}/source`);
-input("title").onchange = () =>
-  run(async () => {
-    if (canLeave()) await save({ title: input("title").value });
-    else input("title").value = cut().title;
-  });
+$("source").onclick = () => download("", `/api/videos/${cut().id}/source`);
+input("title").oninput = () => {
+  drafts.title.set(cut().id, input("title").value);
+  mark();
+};
+input("title").onblur = () => {
+  const { id } = cut();
+  if (drafts.title.has(id)) runNext(() => saveTitle(id));
+};
+async function saveTitle(id: string) {
+  const title = drafts.title.get(id);
+  if (title === undefined || cut().id !== id) return;
+  const saved = () => settle(drafts.title, id, title);
+  if (title.trim() && title.trim() !== cut().title) return save({ title }, { saved });
+  saved();
+  mark();
+  input("title").value = drafts.title.get(id) ?? cut().title;
+}
 input("title").onkeydown = (event) => {
   if (event.key === "Enter") input("title").blur();
 };
@@ -205,22 +288,23 @@ async function add(track: Track, clip: Record<string, string | number> & { secon
   if (!mayEdit() || !canLeave()) return;
   const v = cut();
   if (track === "scenes") {
-    await save({ scenes: [...v.scenes, clip] });
-    return choose(track, v.scenes.length);
+    await save({ scenes: [...v.scenes, clip] }, { next: { track, index: v.scenes.length } });
+    return reveal();
   }
   const at = state.playhead >= duration() - 0.125 ? 0 : round(state.playhead);
   const added = { ...clip, start: at, seconds: Math.min(clip.seconds, round(duration() - at)) };
   if (track !== "subtitles") {
-    await save({ [track]: [...v[track], added] });
-    return choose(track, v[track].length);
+    await save({ [track]: [...v[track], added] }, { next: { track, index: v[track].length } });
+    return reveal();
   }
   const index = v.subtitles.filter((cue) => cue.start <= at).length;
   const next = v.subtitles[index];
   if (next) added.seconds = Math.min(added.seconds, round(next.start - at));
   const taken = v.subtitles.some((cue) => at >= cue.start && at < cue.start + cue.seconds - 1e-6);
   if (added.seconds < 0.125 || taken) throw Error("Move the playhead to a gap between subtitles.");
-  await save({ subtitles: [...v.subtitles.slice(0, index), added, ...v.subtitles.slice(index)] });
-  choose(track, index);
+  const subtitles = [...v.subtitles.slice(0, index), added, ...v.subtitles.slice(index)];
+  await save({ subtitles }, { next: { track, index } });
+  reveal();
 }
 function renderMedia() {
   $("assets").replaceChildren(
@@ -247,13 +331,20 @@ function renderMedia() {
     }),
   );
 }
+/** The key of each file, for as long as the page is open. A file that is chosen again is the one from before. */
+const uploads = new Map<string, string>();
 async function upload(files: File[]) {
   if (!mayEdit()) throw Error("Open an editable project first.");
-  const { project, media } = opened();
+  const { id } = cut();
   for (const file of files) {
     say("Importing " + file.name + "…");
     const type = file.name.toLowerCase().endsWith(".wav") ? "audio/wav" : file.type;
-    media.push(await api.upload(project.id, file, type));
+    const what = JSON.stringify([id, file.name, file.size, file.lastModified]);
+    const key = uploads.get(what) ?? newKey();
+    uploads.set(what, key);
+    const added = await api.upload(id, file, type, key);
+    const { media } = opened();
+    if (!media.some((m) => m.id === added.id)) media.push(added);
     renderMedia();
   }
   say("Media imported. Select a file to add it to the timeline.");
@@ -284,8 +375,9 @@ input("subtitleFile").onchange = () => {
     if (!file) return;
     if (file.size > 48000) throw Error("Use a subtitle file up to 48 KB.");
     if (cut().subtitles.length && !confirm("Replace subtitles for this cut?")) return;
-    await save({ text: await file.text() }, "/subtitles");
-    choose("subtitles", 0);
+    const next: Selection = { track: "subtitles", index: 0 };
+    await save({ text: await file.text() }, { route: "/subtitles", next });
+    reveal();
   });
   input("subtitleFile").value = "";
 };
@@ -323,36 +415,48 @@ $("split").onclick = () =>
     const at = round(state.playhead - start("scenes", index));
     const shot = scenes[index];
     if (!shot || at < 0.125 || shot.seconds - at < 0.125) throw Error("Position the playhead inside a shot.");
-    await save({ operations: [{ op: "split", index, at }] }, "/cuts");
-    choose("scenes", index + 1);
+    const next: Selection = { track: "scenes", index: index + 1 };
+    await save({ operations: [{ op: "split", index, at }] }, { route: "/cuts", next });
+    reveal();
   });
 $("duplicate").onclick = () =>
   run(async () => {
     const clip = state.opened && selected();
-    if (!clip || !mayEdit() || !canLeave()) return;
-    const { track, index } = state;
+    const next = state.selection;
+    if (!clip || !next || !mayEdit() || !canLeave()) return;
+    const { track, index } = next;
     const clips: Clip[] = [...cut()[track]];
-    if (track !== "subtitles") return save({ [track]: clips.toSpliced(index, 0, clip) });
+    if (track !== "subtitles") return save({ [track]: clips.toSpliced(index, 0, clip) }, { next });
     const from = round(start(track, index) + clip.seconds);
     const end = index + 1 < clips.length ? start(track, index + 1) : duration();
     if (end - from < 0.125) throw Error("Make room after this subtitle before duplicating it.");
     const copy = { ...clip, start: from, seconds: Math.min(clip.seconds, round(end - from)) };
-    return save({ subtitles: clips.toSpliced(index + 1, 0, copy) });
+    return save({ subtitles: clips.toSpliced(index + 1, 0, copy) }, { next });
   });
 $("remove").onclick = () =>
   run(async () => {
-    if (!state.opened || !mayEdit() || !canLeave()) return;
-    const { track, index } = state;
+    if (!state.selection || !mayEdit() || !canLeave()) return;
+    const { track, index } = state.selection;
     await save({ [track]: cut()[track].filter((_, i) => i !== index) });
   });
 
+note().oninput = () => {
+  const { id } = cut();
+  if (note().value) drafts.note.set(id, note().value);
+  else drafts.note.delete(id);
+};
 $("comment").onsubmit = (event) => {
   event.preventDefault();
   run(async () => {
     const { id, revision } = cut();
     const body = note().value;
-    await api.change(id, "/comments", { at: round(state.playhead), revision, body });
-    note().value = "";
+    await addOnce(
+      JSON.stringify(["note", id, body]),
+      { at: round(state.playhead), revision, body },
+      (input) => api.change(id, "/comments", input),
+    );
+    settle(drafts.note, id, body);
+    note().value = drafts.note.get(id) ?? "";
     await refreshNotes();
     say("Comment saved");
   });
@@ -362,7 +466,7 @@ async function checkRender() {
   const now = await api.read(id, "/status");
   if (state.opened?.project.id !== id) return;
   if (now.revision !== revision) {
-    if (state.dirty || document.activeElement === $("title") || isPlaying() || busy())
+    if (drafts.clip.has(id) || document.activeElement === $("title") || isPlaying() || busy())
       say("New revision available. Reload before editing.", true);
     else await load(id);
     return;
@@ -379,7 +483,7 @@ async function checkRender() {
 }
 $("export").onclick = () =>
   run(async () => {
-    if (state.dirty) throw Error("Apply your changes before exporting.");
+    if (drafts.clip.has(cut().id)) throw Error("Apply your changes before exporting.");
     const { id, revision, title } = cut();
     if (render === "ready") return download(title + ".mp4", `/api/videos/${id}/exports/${revision}`);
     await api.change(id, "/jobs", { revision });
@@ -402,10 +506,12 @@ let checking = false;
 async function check() {
   if (!state.opened || busy() || checking || document.hidden) return;
   checking = true;
+  const { id } = cut();
   try {
     await checkRender();
     if (!$("comments").hidden) await refreshNotes();
   } catch (error) {
+    if (wanted !== id) return;
     if (error instanceof api.RequestError && [403, 404].includes(error.status)) location.replace("/studio");
     else say(reason(error), true);
   } finally {
@@ -423,6 +529,6 @@ run(async () => {
   select("organization").replaceChildren(...(organizations.length ? organizations : personal));
   await projects();
   const id = location.hash.slice(1) || library[0]?.id;
-  if (id && /^[a-f0-9-]{36}$/.test(id)) await load(id, true);
+  if (id && /^[a-f0-9-]{36}$/.test(id)) await open(id);
   else say("Workspace ready");
 });
