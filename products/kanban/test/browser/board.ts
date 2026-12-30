@@ -55,7 +55,7 @@ export async function board(t: TestContext, browser: Browser) {
     await page.locator(".lane").first().waitFor();
     return page;
   }
-  return { origin, people, other, ana, ben, as, w, forBen };
+  return { origin, people, org, other, ana, ben, as, w, forBen };
 }
 export const on = (page: Page) => ({
   button: (name: string) => page.getByRole("button", { name, exact: true }),

@@ -84,20 +84,6 @@ test("text of people is never markup", async (t) => {
   assert.equal(await page.locator("img").count(), 0);
 });
 
-test("a stale edit says so and keeps what was typed", async (t) => {
-  const { ana, as, w } = await board(t, await chrome(t));
-  const page = await as(ana);
-  await page.locator('[data-value="BETA-1"]').click();
-  await on(page).field("Title").fill("Mine");
-  w.commit({
-    project: "BETA",
-    edits: [{ type: "comment", task: "BETA-1", body: "Meanwhile" }],
-  });
-  await on(page).button("Save changes").click();
-  await page.getByText("Project changed. Reload before retrying.").waitFor();
-  assert.equal(await on(page).field("Title").inputValue(), "Mine");
-});
-
 test("the page follows what others do, but not while somebody types", async (t) => {
   const { ana, as, w } = await board(t, await chrome(t));
   const page = await as(ana, async (page) => page.clock.install());

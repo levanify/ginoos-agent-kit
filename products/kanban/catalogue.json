@@ -69,7 +69,8 @@
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: a search lists tasks without what can be long, and task has the rest"
     ],
     "metrics": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -371,7 +372,8 @@
       "test/browser/page.browser.ts: every button of the page does its work"
     ],
     "page add": [
-      "test/browser/page.browser.ts: every button of the page does its work"
+      "test/browser/page.browser.ts: every button of the page does its work",
+      "test/browser/forms.browser.ts: other forms and a new task are saved too while others work"
     ],
     "page addCol": [
       "test/browser/page.browser.ts: every button of the page does its work"
@@ -395,16 +397,19 @@
       "test/browser/page.browser.ts: every button of the page does its work"
     ],
     "page hideTask": [
-      "test/browser/page.browser.ts: every button of the page does its work"
+      "test/browser/page.browser.ts: every button of the page does its work",
+      "test/browser/forms.browser.ts: a click counts although others changed something else"
     ],
     "page inbox": [
-      "test/browser/page.browser.ts: every button of the page does its work"
+      "test/browser/page.browser.ts: every button of the page does its work",
+      "test/browser/forms.browser.ts: a task of another project opens from My tasks and the inbox"
     ],
     "page menu": [
       "test/browser/page.browser.ts: every button of the page does its work"
     ],
     "page mine": [
-      "test/browser/page.browser.ts: every button of the page does its work"
+      "test/browser/page.browser.ts: every button of the page does its work",
+      "test/browser/forms.browser.ts: a task of another project opens from My tasks and the inbox"
     ],
     "page new": [
       "test/browser/page.browser.ts: every button of the page does its work"
@@ -431,7 +436,8 @@
       "test/browser/page.browser.ts: every button of the page does its work"
     ],
     "page settings": [
-      "test/browser/page.browser.ts: every button of the page does its work"
+      "test/browser/page.browser.ts: every button of the page does its work",
+      "test/browser/forms.browser.ts: other forms and a new task are saved too while others work"
     ],
     "page step": [
       "test/browser/page.browser.ts: every button of the page does its work"
@@ -442,7 +448,9 @@
     "page task": [
       "test/browser/page.browser.ts: every button of the page does its work",
       "test/browser/board.browser.ts: a task is made, moved, filtered and seen by its assignee",
-      "test/browser/board.browser.ts: a stale edit says so and keeps what was typed"
+      "test/browser/forms.browser.ts: a form saves only what was changed in it",
+      "test/browser/forms.browser.ts: who changed the same as somebody else sees both and chooses",
+      "test/browser/forms.browser.ts: in a large organization everybody has their name"
     ],
     "page up": [
       "test/browser/page.browser.ts: every button of the page does its work"
