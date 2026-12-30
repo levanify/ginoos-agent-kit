@@ -211,6 +211,17 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     ({ edit }) =>
       edit(catalogued, (text) => text.replace(`${title}", `, `$&{ ${"skip"}: true }, `)),
   ],
+  "a test that is off by an option on a line of its own": [
+    /Run every test/,
+    ({ edit }) =>
+      edit(catalogued, (text) =>
+        text.replace(`${title}", `, `$&{\n  timeout: 9,\n  ${"skip"}: true,\n}, `),
+      ),
+  ],
+  "a test that is off by an option without a name": [
+    /Run every test/,
+    ({ edit }) => edit(catalogued, (text) => `${text}\ntest({ ${"skip"}: true }, () => {});\n`),
+  ],
   "a silenced type error": [
     /Fix the type/,
     ({ edit }) => edit("src/main.ts", (text) => `// @ts-${"ignore"}\n${text}`),
@@ -308,6 +319,12 @@ describe("The standard", { concurrency: 6 }, () => {
         const { scripts, ...rest } = JSON.parse(text);
         return JSON.stringify({ ...rest, scripts: { ...scripts, "c++": "echo" } }, null, 2);
       }),
+    );
+    assert.ok(passed, says);
+  });
+  test("does not take the input of another function for a test that is off", async () => {
+    const { passed, says } = await judge(({ edit }) =>
+      edit(catalogued, (text) => `${text}\npreview({ ...all, ${"skip"}: true });\n`),
     );
     assert.ok(passed, says);
   });
