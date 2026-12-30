@@ -13,10 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  client:
-    name: Lint, types and tests
+  check:
+    # The name that branch protection asks for.
+    name: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,17 +25,17 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Exactly what an agent runs before it is done.
       - run: pnpm check
-      - run: pnpm build
       - run: kubectl kustomize deploy/kubernetes > /dev/null
 
   service:
     name: The real service
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 10
     env:
       DOC_PARSER_KEY: only-for-this-run
       DOC_PARSER_WORKERS: "2"
@@ -47,14 +48,12 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The image is large, and holds what the runner has little room for.
-      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
       - run: docker compose up --detach --quiet-pull
-      - run: curl --fail --silent --show-error --retry 60 --retry-delay 3 --retry-all-errors http://localhost:5001/ready
-      - run: pnpm test
+      - run: curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-all-errors http://localhost:5001/ready
+      - run: pnpm test:service
         env:
           DOC_PARSER_URL: http://localhost:5001
       - run: docker stats --no-stream; docker compose logs --tail 200

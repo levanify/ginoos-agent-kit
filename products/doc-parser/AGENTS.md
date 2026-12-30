@@ -1,16 +1,54 @@
 # Working in this repository
 
-Read `docs/design.md` first. Before changing how the service is run, read `docs/self-hosting.md`.
+Read `docs/design.md` first, and before changing how the service is run also `docs/self-hosting.md`. Then make the
+change, and run `pnpm check` until it passes. It is what CI runs, and it decides whether a change is done. Nobody reads
+every change, so what it does not check has to be right by itself.
 
-- We do not change Docling and do not wrap its server. This repository holds a client, and the settings to run it.
+We run [Docling](https://docling.ai) as it is. This repository holds a client for products, and the settings of the
+service. It has no server, no sign-in and no MCP tools of its own.
+
+## Where things go
+
+| What you change | Where |
+| --- | --- |
+| What products call, retries, errors, the queue in the client | `packages/client/src/index.ts` |
+| Which files are worth sending, and which have pages | `packages/client/src/endings.ts`, and an example in `live.test.ts` |
+| Limits, versions and networks of the service | `compose.yaml` and `deploy/kubernetes/`, always both |
+| A test of what a product gets | `packages/client/test/client.test.ts`, over HTTP with `stand-in.ts` |
+| A test of what the service may answer, or of time | `answers.test.ts` and `queue.test.ts`, with a clock that the test moves |
+| A file that could harm the service | `packages/client/test/hostile.ts`, one entry for each |
+| A small file of some kind for a test | a builder in `packages/client/test/documents.ts` |
+
+## Rules
+
+| Rule | Enforced by |
+| --- | --- |
+| `packages/client` uses web APIs only: no `node:` imports, `Buffer` or `process` | lint, and `types: []` in its build |
+| The package has no dependencies and works alone | `test/package.test.ts` |
+| Everything that a product can call is in `catalogue.json` with its tests | `catalogue.test.ts`, `scripts/standard.mjs` |
+| Parsing ends in time with a result or one of the three refusals, whatever the service says | `answers.test.ts` |
+| Compose and Kubernetes have the same versions, limits and rights. Images have exact versions | `test/deploy.test.ts` |
+| A worker reaches the queue and nothing else | `test/deploy.test.ts` |
+| Every ending that the client reads has an example that the real service reads | the type of `EXAMPLES` in `live.test.ts`, CI |
+| Hostile and damaged files end as `hostile.ts` says, and the next file is read | `live.test.ts`, CI, more at night |
+| Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
+| At most 500 lines in a file | `scripts/standard.mjs` |
+
+## Judgment
+
+Nothing fails when you skip these, so read them.
+
+- An error says whose fault it is: `unreadable` the file's, `unavailable` the service's, `refused` the settings'. A caller
+  throws a file away on the first and keeps it on the others, so a wrong code loses documents.
 - Nothing of Docling shows in what the client exports. Its names may change, ours may not.
-- `packages/client` has no dependencies and uses web APIs only: no `node:` imports, `Buffer` or `process`.
-- An error says whose fault it is: `unreadable` the file's, `unavailable` the service's, `refused` the settings'.
-  A caller throws a file away on the first and keeps it on the others, so a wrong code loses documents.
-- Files are untrusted. Workers have no way out to the internet. Do not open one.
-- Images are pinned to a version. When you raise it, read its release notes and let CI run the real service.
+- Files are untrusted, and so is what a worker answers. Do not open a way out of a worker.
+- When you raise a version, read its release notes and let CI run the real service.
 - A number in the docs was measured, and the docs say on what.
+- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
+  the check.
 - Comments say why, not what. No dead code, no speculative options.
+- Releases are plain numbers. Say in `CHANGELOG.md` what changes for users.
 
-Commands: `pnpm check` runs lint, types and tests. `pnpm format` fixes the format. With `DOC_PARSER_URL` and
-`DOC_PARSER_KEY` set, `pnpm test` also asks a real service.
+Commands: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm format` fixes
+what it can. `RUNS=5000 pnpm test` tries more random cases. With `DOC_PARSER_URL` and `DOC_PARSER_KEY` set,
+`pnpm test:service` asks a real service, which `docker compose up -d` starts.

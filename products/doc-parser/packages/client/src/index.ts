@@ -5,6 +5,8 @@
  * Web APIs only and no dependencies: it runs in Node, Bun, Workers and browsers.
  */
 
+import { ENDINGS, endingOf } from "./endings.ts";
+
 export interface DocParserOptions {
   /** Where the service answers, like `http://localhost:5001`. */
   url: string;
@@ -21,9 +23,9 @@ export interface DocParserOptions {
    */
   atOnce?: number | undefined;
   /** Waiting files above this limit stay with the caller. Default 32. */
-  maxWaiting?: number;
+  maxWaiting?: number | undefined;
   /** Largest file this product accepts. Defaults to the service's 200 MiB. */
-  maxBytes?: number;
+  maxBytes?: number | undefined;
   /** One deadline for the local queue, service and all retries. Default 1 hour. */
   timeoutMs?: number | undefined;
   fetch?: typeof fetch | undefined;
@@ -62,9 +64,6 @@ export class DocParserError extends Error {
   }
 }
 
-const READS =
-  /\.(?:pdf|png|jpe?g|tiff?|bmp|webp|docx?|pptx?|xlsx?|odt|ods|odp|rtf|epub|pages|key|numbers)$/i;
-const PAGED = /\.(?:pdf|tiff?|pptx?|odp|key)$/i;
 const PAGE_BREAK = "<!-- next page 7f3a -->";
 /**
  * A worker that is stopped half way does not hand its file to another: the service reports a failure, as it does
@@ -73,33 +72,65 @@ const PAGE_BREAK = "<!-- next page 7f3a -->";
  */
 const ATTEMPTS = 3;
 const POLL_SECONDS = 5;
+/** The largest file of the service, and the most text taken from it: a small file can unfold into any amount. */
+const MOST_BYTES = 209_715_200;
 
 interface Task {
-  task_id: string;
-  task_status: string;
-  error_message?: string | null;
+  id: string;
+  status: string;
+  error: string;
 }
 interface Result {
-  status: string;
-  document?: { md_content?: string | null } | null;
-  errors?: { error_message?: string | null; page_no?: number | null }[] | null;
+  status: (typeof FINISHED)[number];
+  text: string;
+  errors: string[];
 }
+const FINISHED = ["success", "partial_success", "failure", "skipped"] as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const isTask = (v: unknown): v is Task =>
-  isObject(v) && typeof v.task_id === "string" && typeof v.task_status === "string";
-const isResult = (v: unknown): v is Result => isObject(v) && typeof v.status === "string";
+const isAtWork = (task: Task) => task.status === "pending" || task.status === "started";
+const isNone = (v: unknown) => v === null || v === undefined;
+
+/** What the service said, or undefined if a document parser does not talk like that. Null is an endless answer. */
+function taskOf(body: string | null): Task | undefined {
+  const v = fromJson(body);
+  if (!isObject(v) || typeof v.task_id !== "string" || typeof v.task_status !== "string") return;
+  const error = typeof v.error_message === "string" ? v.error_message : "no reason given";
+  return { id: v.task_id, status: v.task_status, error };
+}
+function resultOf(body: string | null): Result | undefined {
+  if (body === null) throw new DocParserError("unreadable", "The file holds too much text.");
+  // A file that is an archive of documents, whatever its name says, comes back as an archive of texts.
+  if (body.startsWith("PK\u0003\u0004"))
+    throw new DocParserError("unreadable", "The file is an archive of several documents.");
+  const v = fromJson(body);
+  if (!isObject(v)) return;
+  const status = FINISHED.find((s) => s === v.status);
+  const said = v.errors ?? [];
+  if (!status || !Array.isArray(said) || !said.every(isObject)) return;
+  const errors = said.flatMap((e) => (typeof e.error_message === "string" ? e.error_message : []));
+  const text = isObject(v.document) ? v.document.md_content : undefined;
+  if (typeof text === "string") return { status, text, errors };
+  // A file that was read has a text, if only an empty one. Otherwise it would pass for a file without any.
+  const read = status === "success" || status === "partial_success";
+  if (!isNone(text) || (read && !errors.some(Boolean))) return;
+  return { status, text: "", errors };
+}
+function fromJson(body: string | null): unknown {
+  try {
+    return body === null ? undefined : JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
 
 class Gone extends Error {}
 
 export function docParser(options: DocParserOptions): DocParser {
-  const url = options.url.replace(/\/+$/, "");
-  if (!/^https?:\/\//.test(url)) {
-    throw new DocParserError("refused", `"${options.url}" is no address of a document parser.`);
-  }
+  const url = address(options.url);
+  const headers = headersFor(options.key);
   const send = options.fetch ?? fetch;
-  const headers: Record<string, string> = options.key ? { "x-api-key": options.key } : {};
-  const { atOnce = 4, maxWaiting = 32, maxBytes = 209715200, timeoutMs = 3600000 } = options;
+  const { atOnce = 4, maxWaiting = 32, maxBytes = MOST_BYTES, timeoutMs = 3600000 } = options;
   if (
     ![atOnce, maxWaiting, maxBytes, timeoutMs].every(Number.isSafeInteger) ||
     atOnce < 1 ||
@@ -114,7 +145,7 @@ export function docParser(options: DocParserOptions): DocParser {
   /** One request. Tries again while the service is busy or cannot be reached, until time is up. */
   async function ask<T>(
     path: string,
-    is: (v: unknown) => v is T,
+    read: (body: string | null) => T | undefined,
     signal: AbortSignal,
     body?: () => FormData,
   ): Promise<T> {
@@ -125,16 +156,16 @@ export function docParser(options: DocParserOptions): DocParser {
         signal.throwIfAborted();
         const res = await send(`${url}/v1${path}`, {
           headers,
-          redirect: "error",
+          redirect: "manual",
           signal: AbortSignal.any([signal, AbortSignal.timeout(300_000)]),
           ...(body ? { method: "POST", body: body() } : {}),
         });
         if (res.ok) {
-          const json: unknown = await res.json();
-          if (is(json)) return json;
+          const answer = read(await bodyOf(res, MOST_BYTES));
+          if (answer) return answer;
           throw new DocParserError("refused", `${url} does not answer like a document parser.`);
         }
-        const said = (await res.text()).slice(0, 300);
+        const said = (await bodyOf(res, 100_000))?.slice(0, 300) ?? "";
         if (res.status === 401 || res.status === 403) {
           throw new DocParserError("refused", "The document parser does not accept the key.");
         }
@@ -156,30 +187,33 @@ export function docParser(options: DocParserOptions): DocParser {
 
   function form(name: string, bytes: Uint8Array): FormData {
     const f = new FormData();
-    // A copy only where the bytes may be shared with another thread, which a Blob does not take.
-    f.append("files", new Blob([bytes as Uint8Array<ArrayBuffer>]), name.split(/[\\/]/).at(-1));
+    f.append(
+      "files",
+      new Blob([isOurs(bytes) ? bytes : new Uint8Array(bytes)]),
+      name.split(/[\\/]/).at(-1),
+    );
     f.append("to_formats", "md");
     f.append("image_export_mode", "placeholder");
     f.append("include_images", "false");
     f.append("md_compact_tables", "true");
-    if (PAGED.test(name)) f.append("md_page_break_placeholder", PAGE_BREAK);
+    if (hasPages(name)) f.append("md_page_break_placeholder", PAGE_BREAK);
     for (const l of options.languages ?? []) f.append("ocr_lang", l);
     return f;
   }
 
   async function attempt(name: string, bytes: Uint8Array, signal: AbortSignal): Promise<Result> {
-    let task = await ask("/convert/file/async", isTask, signal, () => form(name, bytes));
-    const id = encodeURIComponent(task.task_id);
+    let task = await ask("/convert/file/async", taskOf, signal, () => form(name, bytes));
+    const id = encodeURIComponent(task.id);
     // The service may hold its answer back for that long. With its queue it does not and answers at once, so the
     // pause is made here: short at first, for small files, and longer for those that take minutes.
-    for (let pause = 200; task.task_status === "pending" || task.task_status === "started"; ) {
+    for (let pause = 200; isAtWork(task); pause = Math.min(pause * 1.3, 3_000)) {
       const asked = Date.now();
-      task = await ask(`/status/poll/${id}?wait=${POLL_SECONDS}`, isTask, signal);
-      if (Date.now() - asked < 200) await sleep(pause, signal, "it is still at work");
-      pause = Math.min(pause * 1.3, 3_000);
+      task = await ask(`/status/poll/${id}?wait=${POLL_SECONDS}`, taskOf, signal);
+      if (isAtWork(task) && Date.now() - asked < 200)
+        await sleep(pause, signal, "it is still at work");
     }
-    if (task.task_status === "failure") throw new Gone(task.error_message ?? "no reason given");
-    return ask(`/result/${id}`, isResult, signal);
+    if (task.status === "failure") throw new Gone(task.error);
+    return ask(`/result/${id}`, resultOf, signal);
   }
 
   async function parse(name: string, bytes: Uint8Array, signal: AbortSignal): Promise<Parsed> {
@@ -187,20 +221,19 @@ export function docParser(options: DocParserOptions): DocParser {
     for (let n = 1; n <= ATTEMPTS; n++) {
       try {
         const r = await attempt(name, bytes, signal);
-        const errors = [...new Set((r.errors ?? []).flatMap((e) => e.error_message || []))];
-        const why = errors
+        const why = [...new Set(r.errors)]
+          .filter(Boolean)
           .join(" ")
           .replace(/\b[0-9a-f]{64}\b/g, "it")
           .slice(0, 300);
-        const all = r.document?.md_content ?? "";
-        const pages = all.split(PAGE_BREAK).map(tidy);
+        const pages = r.text.split(PAGE_BREAK).map(tidy);
         const text = pages.filter(Boolean).join("\n\n");
         if (r.status === "failure" || r.status === "skipped" || (!text && why)) {
           throw new DocParserError("unreadable", why || "The document parser cannot read it.");
         }
         return {
           text,
-          pages: PAGED.test(name) ? pages : null,
+          pages: hasPages(name) ? pages : null,
           missing: r.status === "partial_success" ? why || "Some of it could not be read." : null,
         };
       } catch (e) {
@@ -215,7 +248,7 @@ export function docParser(options: DocParserOptions): DocParser {
   }
 
   return {
-    reads: (name) => READS.test(name),
+    reads: (name) => endingOf(name) !== undefined,
     async parse(name, bytes, signal) {
       signal?.throwIfAborted();
       if (bytes.length > maxBytes) throw new DocParserError("unreadable", "The file is too large.");
@@ -227,7 +260,8 @@ export function docParser(options: DocParserOptions): DocParser {
         budget.throwIfAborted();
         return await parse(name, bytes, budget);
       } catch (e) {
-        if (signal?.aborted || e instanceof DocParserError) throw e;
+        if (e instanceof DocParserError) throw e;
+        signal?.throwIfAborted();
         throw new DocParserError(
           "unavailable",
           `The document parser did not finish in time: ${e instanceof Error ? e.message : String(e)}`,
@@ -239,12 +273,57 @@ export function docParser(options: DocParserOptions): DocParser {
     },
     async ready() {
       try {
-        return (await send(`${url}/ready`, { signal: AbortSignal.timeout(5_000) })).ok;
+        const signal = AbortSignal.timeout(5_000);
+        return (await send(`${url}/ready`, { signal, redirect: "manual" })).ok;
       } catch {
         return false;
       }
     },
   };
+}
+
+/** Checked here, because fetch refuses these like a service that is down, and that is tried again for an hour. */
+function address(url: string): string {
+  const at = URL.canParse(url) ? new URL(url) : undefined;
+  if (!at || !/^https?:$/.test(at.protocol) || at.username || at.password || at.search || at.hash) {
+    // Without the address itself, which may hold a password.
+    throw new DocParserError("refused", 'This needs an address like "http://localhost:5001".');
+  }
+  return at.href.replace(/\/+$/, "");
+}
+function headersFor(key: string | undefined): Headers {
+  try {
+    return new Headers(key ? { "x-api-key": key } : {});
+  } catch {
+    throw new DocParserError("refused", "The key of the document parser has letters no key has.");
+  }
+}
+
+/** Not memory of several threads, which a Blob does not take. */
+const isOurs = (bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer;
+
+/** The text of an answer, or null when it is longer than `most`. */
+async function bodyOf(res: Response, most: number): Promise<string | null> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (let size = 0; ; ) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.length;
+    if (size > most) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+function hasPages(name: string): boolean {
+  const ending = endingOf(name);
+  return ending !== undefined && ENDINGS[ending].pages;
 }
 
 const tidy = (s: string) =>
@@ -270,7 +349,7 @@ function sleep(ms: number, signal: AbortSignal, why: string): Promise<void> {
 
 /** Lets so many in at a time. Hands out what to call when leaving. */
 function line(places: number, maxWaiting: number): (signal?: AbortSignal) => Promise<() => void> {
-  let free = Math.max(1, places);
+  let free = places;
   const waiting: (() => void)[] = [];
   const leave = () => {
     const next = waiting.shift();
