@@ -13,6 +13,10 @@ describe.concurrent("a file", () => {
     expect(asked.every((a) => a.key === "k")).toBe(true);
     expect(asked[0]?.body).toContain('filename="quote.pdf"');
     expect(asked[0]?.body.match(/name="ocr_lang"/g)).toHaveLength(2);
+    // Without this field there would be one page.
+    expect(asked[0]?.body).toContain(
+      'name="md_page_break_placeholder"\r\n\r\n<!-- next page 7f3a -->',
+    );
   });
 
   it("without any text is empty, and no error", async () => {
@@ -39,6 +43,15 @@ describe.concurrent("a file", () => {
       message: "Could not load it.",
     });
     expect(asked.filter((a) => a.path === SUBMIT)).toHaveLength(1);
+  });
+
+  it.for([
+    ["skipped", { status: "skipped" }],
+    ["read, but for a reason empty", { errors: [{ error_message: "No page could be read." }] }],
+    ["not read, without a reason", { status: "failure", document: null }],
+  ] as const)("that is %s never passes for an empty one", async ([, more]) => {
+    const { parser } = await standIn(works("", more));
+    await expect(parser.parse("a.pdf", file)).rejects.toMatchObject({ code: "unreadable" });
   });
 });
 
@@ -70,17 +83,6 @@ describe.concurrent("a service that fails", () => {
     expect(asked.filter((a) => a.path === SUBMIT)).toHaveLength(3);
   });
 
-  it("is waited for while it is busy", async () => {
-    const { parser } = await standIn((path, n) =>
-      path === SUBMIT && n === 1
-        ? { status: 503, body: "busy", headers: { "retry-after": "1" } }
-        : works("Read")(path, 2),
-    );
-    const from = Date.now();
-    expect((await parser.parse("a.pdf", file)).text).toBe("Read");
-    expect(Date.now() - from).toBeGreaterThan(900);
-  });
-
   it("that cannot be reached is not the fault of the file", async () => {
     const parser = docParser({ url: "http://127.0.0.1:9", timeoutMs: 700 });
     await expect(parser.parse("a.pdf", file)).rejects.toMatchObject({ code: "unavailable" });
@@ -89,7 +91,10 @@ describe.concurrent("a service that fails", () => {
 
   it("says so at once when the key is wrong", async () => {
     const { parser, asked } = await standIn(() => ({ status: 401, body: { detail: "no" } }));
-    await expect(parser.parse("a.pdf", file)).rejects.toMatchObject({ code: "refused" });
+    await expect(parser.parse("a.pdf", file)).rejects.toMatchObject({
+      code: "refused",
+      message: "The document parser does not accept the key.",
+    });
     expect(asked).toHaveLength(1);
   });
 

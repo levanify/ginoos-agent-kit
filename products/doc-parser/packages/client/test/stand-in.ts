@@ -55,6 +55,9 @@ export async function standIn(
   return { parser: docParser({ url: `${url}/`, key: "k", ...options }), asked, url };
 }
 
+/** How many random cases. At night there are more: `RUNS=5000 pnpm test`. */
+export const runs = (usual: number) => ({ numRuns: Number(process.env.RUNS ?? usual) });
+
 /** From here on hours pass at once, for `parse` and its deadline too. */
 export function fastClock(): void {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -72,8 +75,8 @@ export async function settled<T>(work: Promise<T>): Promise<PromiseSettledResult
   });
   while (!result) {
     // Reading a body takes some turns, and no time. The clock moves when nothing else is left to do.
-    for (let turn = 0; turn < 5; turn++) await new Promise((next) => setImmediate(next));
-    if (!result) await vi.advanceTimersToNextTimerAsync();
+    for (let turn = 0; turn < 4; turn++) await new Promise((next) => setImmediate(next));
+    if (!result) vi.advanceTimersToNextTimer();
   }
   return result;
 }

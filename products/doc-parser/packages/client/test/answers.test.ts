@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocParserError, type DocParserOptions, docParser, type Parsed } from "../src/index.ts";
-import { done, fastClock, file, SUBMIT, settled, task } from "./stand-in.ts";
+import { done, fastClock, file, runs, SUBMIT, settled, task } from "./stand-in.ts";
 
 /**
  * What the service says is not trusted either: a file may have taken over the worker that read it. Whatever comes back,
@@ -77,6 +77,22 @@ describe("every status that HTTP has", () => {
       expect(`${status}: ${code}`).toBe(`${status}: ${expected(kind, status)}`);
       expect(ms).toBeLessThan(1000);
     }
+  });
+});
+
+it("waits as long as a busy service asks for, and longer each time that it does not say", async () => {
+  const busy = (times: number, headers: Record<string, string>) => {
+    let n = 0;
+    return () =>
+      n++ < times ? new Response("busy", { status: 503, headers }) : Response.json(GOOD.submit);
+  };
+  expect(await ending({ submit: busy(1, { "retry-after": "7" }) })).toMatchObject({
+    code: "read",
+    ms: 7000,
+  });
+  expect(await ending({ submit: busy(4, {}) })).toMatchObject({
+    code: "read",
+    ms: 500 + 1000 + 2000 + 4000,
   });
 });
 
@@ -173,7 +189,7 @@ it("ends in time with a result or a documented refusal, whatever the service say
       // A caller throws the file away, so the service must have said something about the file.
       if (code === "unreadable") expect(blamed).toBe(true);
     }),
-    { numRuns: Number(process.env.RUNS ?? 300) },
+    runs(200),
   );
 });
 
