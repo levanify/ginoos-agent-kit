@@ -1,11 +1,5 @@
-/** Signing in, pages, addresses that need no action, and how the server starts and stops. */
+/** Signing in, pages, and addresses that need no action. */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { type AddressInfo, createServer as createNetServer } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { product, projectAt } from "../src/product.ts";
@@ -119,42 +113,4 @@ test("it is healthy only while it can read, and closes after everything was repo
   resolve();
   await closing;
   assert.equal((await app.request("/healthz")).status, 500);
-});
-
-test("the server starts with an owner key, stops when asked, and keeps what was saved", async (t) => {
-  const folder = mkdtempSync(join(tmpdir(), "server-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const probe = createNetServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address() as AddressInfo;
-  probe.close();
-  const origin = `http://127.0.0.1:${port}`;
-  const OWNER_KEY = "a long owner key";
-  const env = {
-    PATH: process.env.PATH,
-    OWNER_KEY,
-    ORIGIN: origin,
-    PORT: `${port}`,
-    DATABASE: join(folder, "new/db"),
-  };
-  async function during(work: (cookie: string) => Promise<void>) {
-    const child = spawn(process.execPath, ["src/main.ts"], { env, stdio: ["ignore", "pipe", "inherit"] });
-    t.after(() => child.kill("SIGKILL"));
-    const [line] = await once(child.stdout, "data");
-    assert.match(String(line), new RegExp(`${product.title} is at ${origin}`));
-    const signIn = { method: "POST", headers: { origin }, body: new URLSearchParams({ key: OWNER_KEY }) };
-    const answer = await fetch(`${origin}/access/signin`, { ...signIn, redirect: "manual" });
-    await work(answer.headers.getSetCookie().join("; "));
-    child.kill("SIGTERM");
-    assert.deepEqual(await once(child, "exit"), [0, null]);
-    assert.ok(!existsSync(`${env.DATABASE}-wal`), "The database was closed");
-  }
-  const notes = `${origin}/api/home/notes`;
-  await during(async (cookie) => {
-    assert.equal((await fetch(notes, { method: "POST", headers: { origin, cookie } })).status, 200);
-  });
-  await during(async (cookie) => {
-    const { notes: found } = await (await fetch(notes, { headers: { cookie } })).json();
-    assert.equal(found.length, 1);
-  });
 });

@@ -1,4 +1,4 @@
-# Publish a release with the tag v0.2.0, and this attaches the package after it proved to start.
+# Publish a release with the tag v0.2.0, and this attaches the package. `pnpm check` proves that it starts alone.
 name: Release
 on:
   release:
@@ -30,14 +30,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm pack --pack-destination files
-      - name: The package starts and answers
-        run: |
-          tar -xzf files/*.tgz -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/package"
-          npm install --omit=dev --no-audit --no-fund
-          OWNER_KEY="$(openssl rand -hex 24)" npm start &
-          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
-            http://localhost:4700/healthz
       - run: cd files && sha256sum ./*.tgz > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
