@@ -18,7 +18,9 @@ test("every tool keeps its name, input and contract, directly and through Kit", 
   const alex = access.person("Alex", team);
   const direct = await agent(alex, team).rpc("tools/list");
   assert.deepEqual(direct.tools, read("contract/tools-direct.json"));
-  const kit = await agent(alex, team, { kit: true }).rpc("tools/list");
+  const kit = await agent(alex, team, { kit: { personal: false } }).rpc(
+    "tools/list",
+  );
   assert.deepEqual(kit.tools, read("contract/tools-kit.json"));
 });
 

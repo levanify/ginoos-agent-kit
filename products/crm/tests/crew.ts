@@ -84,7 +84,7 @@ export async function organizations(
 ) {
   let people: Pretend | undefined;
   /** Tokens that came through Kit. */
-  const passes = new Set<string>();
+  const passes = new Map<string, { personal: boolean }>();
   const url = await serve(t, db, (origin) => {
     const pretend = pretendPeople({
       origin,
@@ -96,8 +96,9 @@ export async function organizations(
     pretend.agent = async (request) => {
       const who = await agent(request);
       const token = request.headers.get("authorization")?.slice(7) ?? "";
-      if (who instanceof Response || !passes.has(token)) return who;
-      return { ...who, kit: { personal: false } } satisfies AgentIdentity;
+      const kit = passes.get(token);
+      if (who instanceof Response || !kit) return who;
+      return { ...who, kit } satisfies AgentIdentity;
     };
     return pretend;
   });
@@ -110,15 +111,18 @@ export async function organizations(
     organization: string | null,
     {
       scopes = ["read", "write"],
-      kit = false,
-    }: { scopes?: ("read" | "write")[]; kit?: boolean } = {},
+      kit,
+    }: {
+      scopes?: ("read" | "write")[];
+      kit?: { personal: boolean };
+    } = {},
   ) => {
     const token = access.allow(person.id, {
       organization,
       scopes,
       name: "Planner",
     });
-    if (kit) passes.add(token);
+    if (kit) passes.set(token, kit);
     const send = (
       method: string,
       params: object = {},

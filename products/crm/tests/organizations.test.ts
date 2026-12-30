@@ -170,6 +170,8 @@ test("an agent that may only read cannot write, by HTTP or by the name of a tool
 
   const without = agent(alex, team, { scopes: ["write"] });
   await assert.rejects(without.api.workspace(), { status: 403 });
+  const personal = agent(alex, team, { kit: { personal: true } });
+  assert.equal((await personal.send("tools/list")).status, 403);
   const nowhere = agent(alex, null);
   await assert.rejects(nowhere.api.workspace(), { status: 403 });
 });
@@ -251,7 +253,7 @@ test("a repeated key gives the first receipt and writes once, through every conn
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
   const direct = agent(alex, team);
-  const kit = agent(alex, team, { kit: true });
+  const kit = agent(alex, team, { kit: { personal: false } });
   const trace = "11111111-2222-4333-8444-555555555555";
   const input = { key: "intent", data: { name: "Lumen" } };
   const created = await kit.call("create_company", input, {
@@ -296,7 +298,7 @@ test("one address serves Kit with plain names and a record view, and everybody e
   const { access, agent } = await organizations(t);
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
-  const kit = agent(alex, team, { kit: true });
+  const kit = agent(alex, team, { kit: { personal: false } });
   const { tools } = await kit.rpc("tools/list");
   assert.ok(tools.every((tool) => !tool.name.startsWith("crm_")));
   const { value } =

@@ -68,15 +68,13 @@ export function accessDoor(db: Database, people: People, origin: string): Door {
       );
       const members = new Members(db.of(organization));
       const { everybody, complete } = await directory(people, organization);
-      // The directory is newer than what Agent Access told this server about the person a minute ago.
-      if (complete && !everybody.some(({ id }) => id === who.person.id))
-        refuse("forbidden", OUTSIDE);
       db.transaction("write", () =>
         members.follow(
           complete ? everybody : [...everybody, who.person],
           complete,
         ),
       );
+      // The directory is newer than what Agent Access said about the person a minute ago, so they may have left.
       const member = members.ofPerson(who.person.id);
       if (!member) refuse("forbidden", OUTSIDE);
       const agent = agentOf(who);
