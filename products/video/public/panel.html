@@ -323,7 +323,7 @@
       $("post").onclick = $("comment").onsubmit = (e) => {
         e.preventDefault();
         run(async () => {
-          await call("comment_video", { revision: v.revision, at: time, body: $("message").value });
+          await call("comment_video", { operationKey: crypto.randomUUID(), revision: v.revision, at: time, body: $("message").value });
           $("message").value = "";
           await refresh();
         });

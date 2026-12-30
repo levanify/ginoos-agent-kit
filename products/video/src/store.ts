@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   ROLES,
   roleFrom,
@@ -26,6 +26,7 @@ import {
 export type Actor = Identity & {
   organization: string | null;
   scopes: AgentIdentity["scopes"];
+  trace?: string;
   agent?: AgentIdentity["agent"];
 };
 const by = (actor: Actor) => actor.person.name + (actor.agent ? " via " + actor.agent.name : "");
@@ -43,6 +44,10 @@ export function openStore(path: string) {
  CREATE TABLE IF NOT EXISTS assets(project TEXT REFERENCES projects(id),id TEXT PRIMARY KEY,meta TEXT,bytes BLOB) STRICT;
  CREATE INDEX IF NOT EXISTS library ON assets(project);
  CREATE TABLE IF NOT EXISTS notes(project TEXT REFERENCES projects(id),id TEXT PRIMARY KEY,revision INTEGER,at REAL,author TEXT,body TEXT,created TEXT,resolved INTEGER) STRICT;
+ CREATE TABLE IF NOT EXISTS receipts(person TEXT,organization TEXT,connection TEXT,action TEXT,intent TEXT,hash TEXT,project TEXT,result TEXT,PRIMARY KEY(person,organization,connection,action,intent)) STRICT;
+ CREATE TABLE IF NOT EXISTS jobs(job TEXT PRIMARY KEY,project TEXT,revision INTEGER,status TEXT,lease INTEGER,trace TEXT,updated INTEGER) STRICT;
+ CREATE INDEX IF NOT EXISTS job_project ON jobs(project,revision);
+ CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,project TEXT,revision INTEGER,kind TEXT,trace TEXT,at INTEGER) STRICT;
  CREATE INDEX IF NOT EXISTS discussion ON notes(project,created);`);
   function transaction<T>(fn: () => T) {
     db.exec("BEGIN IMMEDIATE");
@@ -54,6 +59,67 @@ export function openStore(path: string) {
       db.exec("ROLLBACK");
       throw error;
     }
+  }
+  function event(project: string, revision: number, kind: string, trace?: string) {
+    db.prepare("INSERT INTO events VALUES(?,?,?,?,?,?)").run(
+      randomUUID(),
+      project,
+      revision,
+      kind,
+      trace ?? null,
+      Date.now(),
+    );
+  }
+  const scope = (a: Actor, action: string, key: string) => [
+    a.person.id,
+    a.organization ?? "",
+    a.agent?.id ?? "",
+    action,
+    key,
+  ];
+  const digest = (input: unknown) => createHash("sha256").update(JSON.stringify(input)).digest("hex");
+  function receipt(a: Actor, action: string, key: string | undefined, input: unknown) {
+    if (!key) return;
+    const row = db
+      .prepare(
+        "SELECT * FROM receipts WHERE person=? AND organization=? AND connection=? AND action=? AND intent=?",
+      )
+      .get(...scope(a, action, key));
+    if (!row) return;
+    access(a, String(row.project), action === "create" ? "editor" : "commenter");
+    if (row.hash !== digest(input)) invalid("This operationKey has different input. Check the first result.");
+    return String(row.result);
+  }
+  function remember(
+    a: Actor,
+    action: string,
+    key: string | undefined,
+    input: unknown,
+    project: string,
+    result: string,
+    revision: number,
+  ) {
+    event(project, revision, action, a.trace);
+    if (key)
+      db.prepare("INSERT INTO receipts VALUES(?,?,?,?,?,?,?,?)").run(
+        ...scope(a, action, key),
+        digest(input),
+        project,
+        result,
+      );
+  }
+  function expire(now: number) {
+    for (const row of db
+      .prepare(
+        "UPDATE jobs SET status='failed',updated=? WHERE status='rendering' AND lease<=? RETURNING project,revision,trace",
+      )
+      .all(now, now))
+      event(
+        String(row.project),
+        Number(row.revision),
+        "render.expired",
+        row.trace ? String(row.trace) : undefined,
+      );
   }
   function shares(id: string) {
     return db.prepare("SELECT principal,role FROM shares WHERE project=?").all(id) as unknown as Share[];
@@ -134,13 +200,20 @@ export function openStore(path: string) {
         .all(search, a.person.id, a.organization, JSON.stringify(a.principals))
         .map((r) => summary.parse(r));
     },
-    create(a: Actor, input: Cut) {
+    create(a: Actor, input: Cut, key?: string) {
       validateCut(input, []);
       const v = video.parse({ ...input, id: randomUUID(), revision: 1, updated: new Date().toISOString() });
       const org = a.organization;
       const owner = `member:${org}:${a.person.id}` as Principal;
       if (org !== null && !a.principals.includes(owner)) throw denied();
       return transaction(() => {
+        const prior = receipt(a, "create", key, input);
+        if (prior)
+          return video.parse(
+            JSON.parse(
+              String(db.prepare("SELECT data FROM versions WHERE project=? AND revision=1").get(prior)?.data),
+            ),
+          );
         db.prepare("INSERT INTO projects VALUES(?,?,?,?,?,?,?,NULL)").run(
           v.id,
           org,
@@ -151,6 +224,7 @@ export function openStore(path: string) {
           JSON.stringify(v),
         );
         if (org !== null) db.prepare("INSERT INTO shares VALUES(?,?,?)").run(v.id, owner, "owner");
+        remember(a, "create", key, input, v.id, v.id, 1);
         return version(a, v);
       });
     },
@@ -176,21 +250,33 @@ export function openStore(path: string) {
         )
         .all(id);
     },
-    comment(a: Actor, id: string, rev: number, at: number, body: string) {
-      const v = read(a, id, "commenter");
-      if (v.revision !== rev) throw changed();
-      if (at > duration(v) + 0.001) invalid("Place the comment inside the timeline.");
-      const note = randomUUID();
-      db.prepare("INSERT INTO notes VALUES(?,?,?,?,?,?,?,0)").run(
-        id,
-        note,
-        rev,
-        at,
-        by(a),
-        body,
-        new Date().toISOString(),
-      );
-      return { id: note, revision: rev, at, body, author: by(a) };
+    comment(a: Actor, id: string, rev: number, at: number, body: string, key?: string) {
+      return transaction(() => {
+        const request = { id, rev, at, body };
+        const prior = receipt(a, "comment", key, request);
+        if (prior) {
+          const row = db
+            .prepare("SELECT id,revision,at,body,author FROM notes WHERE project=? AND id=?")
+            .get(id, prior);
+          if (!row) throw missing();
+          return row;
+        }
+        const v = read(a, id, "commenter");
+        if (v.revision !== rev) throw changed();
+        if (at > duration(v) + 0.001) invalid("Place the comment inside the timeline.");
+        const note = randomUUID();
+        db.prepare("INSERT INTO notes VALUES(?,?,?,?,?,?,?,0)").run(
+          id,
+          note,
+          rev,
+          at,
+          by(a),
+          body,
+          new Date().toISOString(),
+        );
+        remember(a, "comment", key, request, id, note, rev);
+        return { id: note, revision: rev, at, body, author: by(a) };
+      });
     },
     resolve(a: Actor, id: string, note: string, resolved: boolean) {
       access(a, id, "editor");
@@ -214,10 +300,72 @@ export function openStore(path: string) {
       if (!(row?.bytes instanceof Uint8Array)) throw missing();
       return row.bytes;
     },
-    save(a: Actor, id: string, rev: number, bytes: Uint8Array) {
-      access(a, id, "editor");
-      if (!db.prepare("UPDATE projects SET export=? WHERE id=? AND revision=?").run(bytes, id, rev).changes)
-        throw changed();
+    begin(a: Actor, id: string, rev: number, now = Date.now()) {
+      return transaction(() => {
+        if (read(a, id, "editor").revision !== rev) throw changed();
+        expire(now);
+        if (db.prepare("SELECT job FROM jobs WHERE status='rendering' LIMIT 1").get())
+          throw new Refusal(503, "busy", "Encoder in use. Check render_status.");
+        const job = randomUUID();
+        db.prepare("INSERT INTO jobs VALUES(?,?,?,'rendering',?,?,?)").run(
+          job,
+          id,
+          rev,
+          now + 300_000,
+          a.trace ?? null,
+          now,
+        );
+        event(id, rev, "render.started", a.trace);
+        return job;
+      });
+    },
+    renew(job: string, now = Date.now()) {
+      db.prepare("UPDATE jobs SET lease=? WHERE job=? AND status='rendering' AND lease>?").run(
+        now + 300_000,
+        job,
+        now,
+      );
+    },
+    fail(job: string) {
+      transaction(() => {
+        const row = db
+          .prepare(
+            "UPDATE jobs SET status='failed',updated=? WHERE job=? AND status='rendering' RETURNING project,revision,trace",
+          )
+          .get(Date.now(), job);
+        if (row)
+          event(
+            String(row.project),
+            Number(row.revision),
+            "render.failed",
+            row.trace ? String(row.trace) : undefined,
+          );
+      });
+    },
+    job(a: Actor, id: string, rev: number, now = Date.now()) {
+      access(a, id);
+      return transaction(() => {
+        expire(now);
+        return db
+          .prepare("SELECT job,status FROM jobs WHERE project=? AND revision=? ORDER BY rowid DESC LIMIT 1")
+          .get(id, rev);
+      });
+    },
+    save(a: Actor, id: string, rev: number, bytes: Uint8Array, job: string) {
+      transaction(() => {
+        if (
+          !db
+            .prepare(
+              "UPDATE jobs SET status='ready',updated=? WHERE job=? AND project=? AND revision=? AND status='rendering' AND lease>?",
+            )
+            .run(Date.now(), job, id, rev, Date.now()).changes
+        )
+          throw changed();
+        access(a, id, "editor");
+        if (!db.prepare("UPDATE projects SET export=? WHERE id=? AND revision=?").run(bytes, id, rev).changes)
+          throw changed();
+        event(id, rev, "render.ready", a.trace);
+      });
     },
     rendered(a: Actor, id: string) {
       access(a, id);
