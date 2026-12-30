@@ -4,7 +4,7 @@ export const REFUSALS = {
   invalid: 400,
   /** The token is missing or not valid (any more). */
   unauthorized: 401,
-  /** A browser without a session. Opening the page again leads to the sign-in. */
+  /** A browser without a session, or with that of another member than X-Member names. Opening the page again leads to the sign-in. */
   signed_out: 401,
   forbidden: 403,
   /** There is no such record, or this person may not know that there is. */

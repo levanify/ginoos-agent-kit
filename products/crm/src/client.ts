@@ -24,6 +24,8 @@ export class CrmClient {
   readonly #token: string;
   /** Which of their organizations a person in a browser works in. An agent has exactly one. */
   organization: string | undefined;
+  /** For whom this client writes. When somebody else is signed in by then, the server writes nothing. */
+  member: string | undefined;
   /** Leave the token out in a browser that is signed in. */
   constructor(url: string, token = "") {
     this.url = url;
@@ -43,6 +45,7 @@ export class CrmClient {
         ...(data !== undefined && {
           "Content-Type": "application/json",
           "Idempotency-Key": key ?? crypto.randomUUID(),
+          ...(this.member && { "X-Member": this.member }),
         }),
       },
       ...(data !== undefined && { body: JSON.stringify(data) }),

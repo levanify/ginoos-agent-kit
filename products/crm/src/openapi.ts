@@ -16,6 +16,13 @@ const key = {
   name: "Idempotency-Key",
   schema: { type: "string", maxLength: 160 },
 };
+const member = {
+  in: "header",
+  name: "X-Member",
+  description:
+    "The id of the member who writes. Refused as signed_out when somebody else is signed in by then.",
+  schema: { type: "string", format: "uuid" },
+};
 const refusal = (description: string) => ({
   description,
   content: {
@@ -33,7 +40,10 @@ const responses = {
 function operation(summary: string, schema?: z.ZodType, withId = false) {
   return {
     summary,
-    parameters: [...(withId ? parameters : []), ...(schema ? [key] : [])],
+    parameters: [
+      ...(withId ? parameters : []),
+      ...(schema ? [key, member] : []),
+    ],
     responses,
     ...(schema
       ? {

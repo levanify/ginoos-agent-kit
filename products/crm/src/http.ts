@@ -92,6 +92,15 @@ export function application(db: Database, origin: string, people?: People) {
   });
 
   app.use("/v1/*", enter);
+  app.use("/v1/*", (c, next) => {
+    const asked = c.req.header("x-member");
+    if (asked !== undefined && asked !== c.get("entered").caller.member().id)
+      refuse(
+        "signed_out",
+        "Somebody else is signed in now, and nothing was saved. Sign in again.",
+      );
+    return next();
+  });
   const key = (c: Context<Env>) => c.req.header("idempotency-key");
   app.get("/v1/me", (c) => c.json(c.get("entered").me));
   app.get("/v1/workspace", async (c) => {

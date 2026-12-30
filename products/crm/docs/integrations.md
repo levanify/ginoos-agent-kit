@@ -51,7 +51,7 @@ Resolve names with `crm_search` using `{"kind":"people","q":"Noor"}`. A search t
 
 ## HTTP API
 
-GET `/health` and `/openapi.json` are public. All `/v1` requests need a token, or the session of a browser. Writes require JSON. Send an `Idempotency-Key` header for safe retries. The same key and request give the first receipt again, for the same member and organization, through any connection. Version numbers start at 1.
+GET `/health` and `/openapi.json` are public. All `/v1` requests need a token, or the session of a browser. Writes require JSON. Send an `Idempotency-Key` header for safe retries. The same key and request give the first receipt again, for the same member and organization, through any connection. A page can send `X-Member` with the id of the member for whom it was opened. When somebody else has signed in by then, the answer is `signed_out` and nothing is written. Version numbers start at 1.
 
 ```sh
 export CRM_URL=http://localhost:4620
