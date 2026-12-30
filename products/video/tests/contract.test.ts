@@ -170,3 +170,16 @@ test("Kit can start, find and open a video, and learns that a stale request is n
   assert.equal(gone.isError, true);
   assert.equal(gone._meta, undefined);
 });
+
+test("a wrong input is a mistake of the caller, over MCP as over HTTP", async (t) => {
+  const { key, call, send, sdk } = setup(t);
+  const { id: video } = await sdk.create();
+  const wrong = { revision: 1, operations: [{ op: "remove" }] };
+  const answer = await call(key, "cut_video", { video, ...wrong });
+  assert.equal(answer.isError, true);
+  assert.deepEqual(answer._meta?.kit, { refused: "request" }, "Or a panel thinks that it lost access");
+  const response = await send(key, "POST", `/videos/${video}/cuts`, wrong);
+  const { error } = z.object({ error: z.object({ message: z.string() }) }).parse(await response.json());
+  assert.equal(response.status, 400);
+  assert.equal(answer.content[0]?.text, "Refused (invalid): " + error.message);
+});
