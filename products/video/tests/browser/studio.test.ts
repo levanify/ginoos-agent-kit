@@ -126,6 +126,35 @@ test("changes the timeline with buttons, keys and dragging", async (t) => {
   assert.equal(second.start, first.start + first.seconds);
 });
 
+test("a subtitle can go behind the next one, by dragging and by its start", async (t) => {
+  const { page, click, saved, project, sdk } = await studio(t);
+  await click("#example");
+  await saved(1);
+  const cue = (text: string, start: number) => ({ text, start, seconds: 1 });
+  await sdk.edit((await project()).id, { revision: 1, subtitles: [cue("One", 0), cue("Two", 2)] });
+  await saved(2);
+  const texts = async () => (await project()).subtitles.map(({ text, start }) => [text, start]);
+  const lane = page.locator(".lane.subtitles");
+  const box = await lane.boundingBox();
+  assert.ok(box);
+  await drag(lane.locator("button").first(), lane, box.x + box.width / 2);
+  await saved(3);
+  assert.deepEqual(await texts(), [
+    ["Two", 2],
+    ["One", 5],
+  ]);
+  assert.equal(await page.inputValue('#inspector [name="text"]'), "One", "It stays selected");
+
+  await page.fill('#inspector [name="start"]', "0.5");
+  await click("#inspector button");
+  await saved(4);
+  assert.deepEqual(await texts(), [
+    ["One", 0.5],
+    ["Two", 2],
+  ]);
+  assert.equal(await page.inputValue('#inspector [name="text"]'), "One");
+});
+
 test("keeps changes that are not applied when an agent saves a newer revision", async (t) => {
   const { page, click, saved, status, project, sdk } = await studio(t);
   await click("#example");

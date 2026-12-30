@@ -64,11 +64,10 @@ function timeline() {
           await save({ operations: [{ op: "move", index, to }] }, "/cuts");
           choose(track, to);
         } else {
-          const clips = cut()[track].map((clip, i) =>
-            i === index ? { ...clip, start: round(Math.min(at, duration() - clip.seconds)) } : clip,
-          );
-          await save({ [track]: clips });
-          choose(track, index);
+          const clip = cut()[track][index];
+          if (!clip) return;
+          const moved = { ...clip, start: round(Math.min(at, duration() - clip.seconds)) };
+          choose(track, await put(track, index, moved));
         }
       }),
   });
@@ -76,7 +75,11 @@ function timeline() {
 const inspector = () =>
   drawInspector({
     touched,
-    save: (clip) => save({ [state.track]: cut()[state.track].map((c, i) => (i === state.index ? clip : c)) }),
+    async save(clip) {
+      const { track, index } = state;
+      const now = await put(track, index, clip);
+      if (now !== index) choose(track, now);
+    },
   });
 function choose(track: Track, index: number) {
   if (!canLeave()) return;
@@ -140,6 +143,16 @@ async function save(changes: object, route: "/edits" | "/cuts" | "/subtitles" | 
   const { id, revision } = cut();
   await api.change(id, route, { revision, ...changes });
   await load(id);
+}
+/** A clip with the fields of the inspector. */
+type Changed = { start?: string | number; seconds?: string | number };
+/** Saves a clip in place of the one at `index`, and gives its place from now on. Subtitles stay in order of time. */
+async function put(track: Track, index: number, clip: Changed) {
+  const clips: Changed[] = [...cut()[track]];
+  clips[index] = clip;
+  if (track === "subtitles") clips.sort((a, b) => Number(a.start) - Number(b.start));
+  await save({ [track]: clips });
+  return clips.indexOf(clip);
 }
 
 const SAMPLE = {
