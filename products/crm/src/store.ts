@@ -1,3 +1,4 @@
+import type { Delegation } from "./access.js";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -40,6 +41,9 @@ export class Store {
  CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT,body TEXT);
  CREATE TABLE IF NOT EXISTS history(id TEXT,version INTEGER,actor TEXT,via TEXT,at TEXT,body TEXT,PRIMARY KEY(id,version));
  CREATE TABLE IF NOT EXISTS receipts(actor TEXT,key TEXT,digest TEXT,result TEXT,PRIMARY KEY(actor,key));
+ CREATE TABLE IF NOT EXISTS kit_workspace(singleton INTEGER PRIMARY KEY CHECK(singleton=1),issuer TEXT,project TEXT,organization TEXT);
+ CREATE TABLE IF NOT EXISTS kit_people(person TEXT PRIMARY KEY,member TEXT UNIQUE);
+ CREATE TABLE IF NOT EXISTS kit_events(id INTEGER PRIMARY KEY,actor TEXT,connection TEXT,action TEXT,at TEXT,trace TEXT);
  PRAGMA user_version=1;`);
   }
   add(
@@ -58,7 +62,20 @@ export class Store {
       );
     return { id, token };
   }
-  auth(token: string) {
+  auth(token: string | Delegation) {
+    if (typeof token !== "string") {
+      const member = this.db
+        .prepare(
+          `SELECT id,name,role FROM members
+       JOIN kit_people ON member=id CROSS JOIN kit_workspace
+       WHERE person=? AND token IS NOT NULL AND issuer=? AND project=? AND organization=?`,
+        )
+        .get(token.person, token.issuer, token.project, token.organization) as
+        Member | undefined;
+      if (!member) fail(403, "CRM unavailable");
+      if (!token.write) member.role = "viewer";
+      return member;
+    }
     const m = this.db
       .prepare("SELECT id,name,role FROM members WHERE token=?")
       .get(hash(token)) as Member | undefined;
@@ -77,7 +94,7 @@ export class Store {
     );
   }
   run(
-    token: string,
+    token: string | Delegation,
     method: string,
     url: string,
     data?: unknown,
@@ -105,6 +122,18 @@ export class Store {
         }
       }
       const result = this.execute(me, method, url, data, via);
+      if (write && typeof token !== "string")
+        this.db
+          .prepare(
+            "INSERT INTO kit_events(actor,connection,action,at,trace) VALUES(?,?,?,?,?)",
+          )
+          .run(
+            me.id,
+            token.connection,
+            method + " " + url.split("/")[1],
+            new Date().toISOString(),
+            token.trace ?? null,
+          );
       if (write && key)
         this.db
           .prepare("INSERT INTO receipts VALUES(?,?,?,?)")

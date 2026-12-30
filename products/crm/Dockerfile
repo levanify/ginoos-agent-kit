@@ -1,6 +1,7 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /crm
 COPY package*.json ./
+COPY vendor/ vendor/
 RUN --mount=type=secret,id=ca if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci --no-audit
 COPY tsconfig.json ./
 COPY src/ src/
