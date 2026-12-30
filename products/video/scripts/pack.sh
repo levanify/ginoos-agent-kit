@@ -24,4 +24,4 @@ DATABASE="$work/video.sqlite" node node_modules/@agent-video/sdk/dist/main.js &
 server=$!
 curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors "$ORIGIN/healthz"
 # Studio is sent from files of the package.
-curl --fail --silent --show-error --output /dev/null "$ORIGIN/static/studio/main.js"
+curl --fail --silent --show-error --output /dev/null "$ORIGIN/static/studio/main.ts"
