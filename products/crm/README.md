@@ -69,7 +69,7 @@ With [Agent Access](https://github.com/levanify/agent-access-sdk), one CRM serve
 - Everybody in an organization is a member of its CRM from their first request, and an editor. Being an administrator of the organization adds nothing. Private records and deal teams apply to administrators as well.
 - An agent acts as the person who allowed it, in the organization it was allowed for. It needs the `read` scope for everything and the `write` scope to change anything. A pass for somebody's personal products opens no organization.
 - To let somebody only look, run `pnpm member --organization ORGANIZATION_ID role MEMBER_ID viewer` on the server. `pnpm member --organization ORGANIZATION_ID list` has the ids.
-- Somebody who leaves the organization is out with their next request. Their records stay, and nothing new can be assigned to them. If they come back they are the same member.
+- Somebody who leaves the organization is out with their next request. Their records stay, and nothing new can be assigned to them. If they come back they are the same member. A colleague who joins can take a minute to appear in the list of members.
 
 **Agent Kit** uses the same address. Set `CRM_MCP=http://localhost:4620/mcp` on Kit. For Kit the tools have plain names such as `get`, because Kit adds its own prefix. Every other agent sees `crm_get`.
 
@@ -103,10 +103,14 @@ pnpm check                              # standard, format, lint, types and test
 pnpm build && pnpm test:browser         # once: pnpm exec playwright install chromium
 ```
 
-The browser test can use another browser with `CHROME=/path/to/chrome`. [AGENTS.md](AGENTS.md) says where things go. The React entry point `agent-crm-sdk/react` exports Queue, Timeline, Board and Avatar. See [the app](app/app.tsx) for how to use them and [its stylesheet](app/style.css) for how they look.
+The browser test can use another browser with `CHROMIUM=/path/to/chrome`. [AGENTS.md](AGENTS.md) says where things go. The React entry point `agent-crm-sdk/react` exports Queue, Timeline, Board and Avatar. See [the app](app/app.tsx) for how to use them and [its stylesheet](app/style.css) for how they look.
 
 ## Scope
 
 CRM is made for small teams. The service reads the workspace into memory per operation. The app refreshes every 20 seconds and on window focus. Follow-ups are in-app, with date-only deadlines. There is no external messaging, background calendar sync, automated AI inference, configurable stage builder or hard deletion. Archive people, organizations and deals instead. Audit snapshots persist. Do not use for regulated production data without security, retention and operational review.
 
 [Original SDK proposal](docs/sdk.md) and [implementation plan](docs/plan.md) describe future work as well. The [integration guide](docs/integrations.md) and running server's [OpenAPI document](http://localhost:4620/openapi.json) describe v0.3.
+
+## Licence
+
+[Apache-2.0](LICENSE)

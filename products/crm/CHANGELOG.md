@@ -5,6 +5,11 @@
 - One MCP address, `/mcp`, for Kit and everybody else. `/kit/mcp` is gone. Tool names and inputs are the same.
 - Errors have a stable `code` beside the message.
 - The page has a sign-in through Agent Access and a choice of organization.
+- What agents did in CRM is listed in Agent Access: the tool, whether it worked and the id of the record, and no text.
+- Fast in large organizations: a request asks Agent Access only about the people it concerns.
+- The record view in Kit works under any name that Kit gives to CRM.
+- An import no longer fails when a quoted cell has spaces around it.
+- The licence is Apache-2.0.
 - The default port is 4620, because Kit uses 4600. The server needs Node 26.
 - Existing databases are upgraded on the first start. Read [Upgrading](README.md#upgrading) before: link people with v0.2 first, and make a backup.
 

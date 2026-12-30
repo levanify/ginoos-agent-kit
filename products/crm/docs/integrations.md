@@ -13,6 +13,8 @@ Tokens go into `Authorization: Bearer TOKEN`. Store them outside version control
 
 Every member of an organization is an editor. An agent needs the scope `read` for everything and `write` for changes, and it is never allowed more than its person. A member who was made a viewer on the server only reads, whatever the scopes of their agents say.
 
+CRM tells Agent Access which tool an agent used, whether it worked, how long it took and the id of the record. It never sends names, notes or anything else that somebody wrote.
+
 ## MCP
 
 Use **Streamable HTTP** at `http://localhost:4620/mcp`. The endpoint accepts stateless POST requests. With Agent Access, a client that asks without a token learns where to sign in. Kit uses the same address: it gets the names below without `crm_`, a view of single records, and its trace is kept with each write.
