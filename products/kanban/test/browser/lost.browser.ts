@@ -164,7 +164,7 @@ test("a form stays when the session ends, for the person who opened it", async (
   await field("Title").fill("An hour of work");
   await page.context().clearCookies();
   await create();
-  await isKept(/session has ended.*Sign in again as Ana Park/);
+  await isKept(/session has ended\.\s+Sign in again as Ana Park/);
   // Signed in, but without a network.
   await signIn(b.ana);
   await lose(page, false);
@@ -173,7 +173,7 @@ test("a form stays when the session ends, for the person who opened it", async (
   // Somebody else signed in in another tab.
   await signIn(b.ben);
   await create();
-  await isKept(/session has ended.*Sign in again as Ana Park/);
+  await isKept(/session has ended\.\s+Sign in again as Ana Park/);
   await signIn(b.ana);
   await create();
   await page.locator(".card").filter({ hasText: "An hour of work" }).waitFor();
