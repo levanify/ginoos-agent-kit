@@ -250,6 +250,11 @@ test('a database of the first release still opens, and every operation works on 
       db.accounts('me').map((a) => a.id),
       ['live'],
     )
+    db.remove(live)
+    const again = await mail.attach('me', 'gmail', live.email, must(live.grant))
+    assert.throws(() => db.reserve(again, { ...old.send, draftId: 'd9', id: 'k2', state: 'checking' }), {
+      code: 'duplicate',
+    })
     db.close()
   } finally {
     rmSync(folder, { recursive: true, force: true })

@@ -168,7 +168,9 @@ const examples: Record<Name, Example> = {
   },
 }
 const everything = ({ db }: Known) =>
-  ['accounts', 'messages', 'submissions'].map((table) => db.db.prepare('SELECT * FROM ' + table).all())
+  ['accounts', 'messages', 'submissions', 'sends'].map((table) =>
+    db.db.prepare('SELECT * FROM ' + table).all(),
+  )
 const refuses = (status: number) => (e: unknown) => e instanceof MailError && e.status === status
 
 const asked = new Set<string>()

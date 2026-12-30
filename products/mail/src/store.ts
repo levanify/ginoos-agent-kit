@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { randomBytes, createCipheriv, createDecipheriv, randomUUID } from 'node:crypto'
+import { randomBytes, createCipheriv, createDecipheriv, createHmac, randomUUID } from 'node:crypto'
 import {
   MailError,
   type Account,
@@ -61,10 +61,16 @@ export class Store {
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,owner TEXT,body TEXT);
  CREATE TABLE IF NOT EXISTS messages(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,body TEXT,PRIMARY KEY(account,id));
  CREATE TABLE IF NOT EXISTS submissions(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,draft TEXT,revision TEXT,body TEXT,PRIMARY KEY(account,id),UNIQUE(account,draft,revision));
- CREATE TABLE IF NOT EXISTS meta(id TEXT PRIMARY KEY,body TEXT);`)
+ CREATE TABLE IF NOT EXISTS meta(id TEXT PRIMARY KEY,body TEXT);
+ CREATE TABLE IF NOT EXISTS sends(draft TEXT PRIMARY KEY);`)
     const probe = this.db.prepare('SELECT body FROM meta WHERE id=?').get('key')
     if (probe) this.decode(probe.body)
     else this.db.prepare('INSERT INTO meta VALUES(?,?)').run('key', this.encode('agent-mail'))
+    // A database from before the table `sends` has these notes only with its accounts.
+    this.transaction(() => {
+      for (const a of this.accounts())
+        for (const s of this.submissions(a)) if (s.state !== 'rejected') this.hold(a, s.draftId)
+    })
   }
   encode(obj: unknown) {
     const nonce = randomBytes(12)
@@ -143,6 +149,23 @@ export class Store {
       .all(a.id)
       .map((r) => summary(this.decode<Detail>(r.body)))
   }
+  /**
+   * Stands for one draft of one mailbox in `sends`, also after the account is disconnected and connected
+   * again. A fingerprint, because nothing about the mail may stay after a disconnect.
+   */
+  private draft(a: Local, id: string) {
+    const names = JSON.stringify([a.owner, a.provider, a.grant?.subject ?? a.id, id])
+    return createHmac('sha256', this.key).update(names).digest('base64')
+  }
+  private hold(a: Local, draftId: string) {
+    return this.db.prepare('INSERT OR IGNORE INTO sends VALUES(?)').run(this.draft(a, draftId)).changes
+  }
+  private submissions(a: Local) {
+    return this.db
+      .prepare('SELECT body FROM submissions WHERE account=?')
+      .all(a.id)
+      .map((r) => this.decode<Submission>(r.body))
+  }
   pending(a: Local) {
     return this.db
       .prepare('SELECT body FROM submissions WHERE account=? ORDER BY rowid DESC LIMIT 100')
@@ -159,17 +182,17 @@ export class Store {
    * delivered it although it still shows the draft. Only what the provider refused can be tried again.
    */
   reserve(a: Local, s: Submission) {
-    const earlier = this.db
-      .prepare('SELECT body FROM submissions WHERE account=? AND draft=?')
-      .all(a.id, s.draftId)
-      .map((r) => this.decode<Submission>(r.body))
-    if (earlier.some((e) => e.state !== 'rejected'))
-      throw new MailError('duplicate', 'Already submitted. Check Sent before trying again.', 409)
-    this.db
-      .prepare('INSERT OR REPLACE INTO submissions VALUES(?,?,?,?,?)')
-      .run(a.id, s.id, s.draftId, s.revision, this.encode(s))
+    this.transaction(() => {
+      if (!this.hold(a, s.draftId))
+        throw new MailError('duplicate', 'Already submitted. Check Sent before trying again.', 409)
+      this.db
+        .prepare('INSERT OR REPLACE INTO submissions VALUES(?,?,?,?,?)')
+        .run(a.id, s.id, s.draftId, s.revision, this.encode(s))
+    })
   }
   record(a: Local, s: Submission) {
+    if (s.state === 'rejected')
+      this.db.prepare('DELETE FROM sends WHERE draft=?').run(this.draft(a, s.draftId))
     this.db.prepare('UPDATE submissions SET body=? WHERE account=? AND id=?').run(this.encode(s), a.id, s.id)
   }
   search(owner: string, q: Query): Page {
