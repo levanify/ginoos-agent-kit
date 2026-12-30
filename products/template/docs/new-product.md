@@ -6,7 +6,7 @@ time and keep `pnpm check` passing. Delete this file with the first release.
 
 First make it yours: `pnpm new invoices --title "Invoices" --port 4630`. The name is one word of lowercase letters: Kit puts
 it in front of every tool, as in `invoices_read_invoice`. Add `--item` if one of them is not called like the name without its
-last s. Commit before you go on. Ports that are taken: 4100 Office, 4400 Whiteboard, 4500 Tables, 4600 Kit and Kanban, 4620 CRM,
+last s. Commit before you go on. Ports that are taken: 4100 Office, 4400 Whiteboard, 4500 Tables, 4600 Kit, 4610 Kanban, 4620 CRM,
 4710 Harness, 4800 Video, 8787 Sites, 8788 Access.
 <!-- </only-template> -->
 
