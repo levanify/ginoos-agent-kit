@@ -63,6 +63,8 @@ export function openStore(path: string) {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL");
   migrate(db);
+  // `lower` of SQLite knows only A to Z. One letter with an accent can also be written as two characters.
+  db.function("folded", { deterministic: true }, (text) => String(text).normalize("NFC").toLowerCase());
 
   function access(actor: Actor, id: string, least: Role = "viewer"): Project {
     const row = db.prepare("SELECT organization,owner FROM projects WHERE id=?").get(id);
@@ -187,7 +189,7 @@ export function openStore(path: string) {
     list(actor: Actor, search: string) {
       return db
         .prepare(
-          `SELECT id,title,revision,updated FROM projects WHERE instr(lower(title),lower(?))>0 AND
+          `SELECT id,title,revision,updated FROM projects WHERE instr(folded(title),folded(?))>0 AND
     ((organization IS NULL AND owner=? AND ?) OR id IN
     (SELECT project FROM shares WHERE principal IN (SELECT value FROM json_each(?))))
     ORDER BY updated DESC,rowid DESC LIMIT 30`,

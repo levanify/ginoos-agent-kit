@@ -105,6 +105,18 @@ test("lists the work of one organization, and personal work only for its person"
   assert.deepEqual(store.list(alice, "own"), []);
 });
 
+test("a search does not mind capitals, in any alphabet", (t) => {
+  const { store } = open(t);
+  store.create(alice, { ...input, title: "École d'Été" });
+  store.create(alice, { ...input, title: "ЛЕТО 100%" });
+  const found = (text: string) => store.list(alice, text).map(({ title }) => title);
+  for (const text of ["École", "école", "ÉCOLE D'ÉTÉ", "e\u0301cole", "cole"])
+    assert.deepEqual(found(text), ["École d'Été"], text);
+  assert.deepEqual(found("лето"), ["ЛЕТО 100%"]);
+  assert.deepEqual(found("%"), ["ЛЕТО 100%"]);
+  assert.deepEqual(found("ecole"), []);
+});
+
 test("a retry with the same key gets the first result, also after a restart", (t) => {
   const { store: before, restart } = open(t);
   const first = before.create(alice, input, "one");
