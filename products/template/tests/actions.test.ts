@@ -116,7 +116,7 @@ async function prepare(t: TestContext) {
 for (const [name, { input, gives, least }] of Object.entries(examples)) {
   const isAboutNote = Object.hasOwn(input(""), "note");
 
-  test(`${name}: works the same over MCP, HTTP and the page, and is reported once for an agent`, async (t) => {
+  test(`${name}: works the same over MCP, HTTP and the page, and is reported once if an agent chose it`, async (t) => {
     const mcp = await prepare(t);
     const before = mcp.people.actions.length;
     const trace = "11111111-2222-4333-8444-555555555555";
@@ -127,10 +127,14 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
     assert.deepEqual(JSON.parse(must(answer.content.find((part) => part.type === "text")).text), data);
     const [report, ...more] = mcp.people.actions.slice(before);
     assert.deepEqual(more, []);
-    assert.partialDeepStrictEqual(report, {
-      ...{ action: name, outcome: "ok", trace, person: mcp.alice.id, organization: mcp.studio },
-      item: isAboutNote ? mcp.note : data.id,
-    });
+    // The panel asks for news by itself. That is nothing that the agent did.
+    const isNews = name === "view_note";
+    if (isNews) assert.equal(report, undefined);
+    else
+      assert.partialDeepStrictEqual(report, {
+        ...{ action: name, outcome: "ok", trace, person: mcp.alice.id, organization: mcp.studio },
+        item: isAboutNote ? mcp.note : data.id,
+      });
 
     for (const way of ["http", "page"]) {
       const { http, onPage, key, note, people } = await prepare(t);
@@ -141,7 +145,7 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
       assert.partialDeepStrictEqual(same, gives(note));
       assert.deepEqual(Object.keys(same).sort(), Object.keys(data).sort());
       const reports = people.actions.slice(before).map(({ action, outcome }) => [action, outcome]);
-      assert.deepEqual(reports, way === "http" ? [[name, "ok"]] : []);
+      assert.deepEqual(reports, way === "http" && !isNews ? [[name, "ok"]] : []);
     }
   });
 

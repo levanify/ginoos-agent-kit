@@ -8,7 +8,8 @@ import { type TestContext, test } from "node:test";
 
 const root = new URL("../../", import.meta.url).pathname;
 /** As on GitHub, but without the mark of this run, or `node --test` in there would run nothing. */
-const { NODE_TEST_CONTEXT: _, ...env } = { ...process.env, CI: "true" };
+const { NODE_TEST_CONTEXT: _, ...rest } = process.env;
+const env = { ...rest, CI: "true" };
 
 function copy(t: TestContext) {
   const folder = mkdtempSync(join(tmpdir(), "new-product-"));
