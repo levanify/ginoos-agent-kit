@@ -1,7 +1,10 @@
-import { Store, newAccount } from '../src/store.ts'
+import type { Hono } from 'hono'
+import { pretendPeople } from '@agent-access/client/testing'
+import { newAccount, Store } from '../src/store.ts'
 import { Service } from '../src/service.ts'
+import { appFor } from '../src/server.ts'
 import { seed } from '../src/demo.ts'
-import type { Draft, Provider } from '../src/sdk.ts'
+import { createMail, type Draft, type Provider } from '../src/sdk.ts'
 export const key = Buffer.alloc(32, 45)
 export const origin = 'http://localhost:3000'
 export const client = { id: 'client-id', secret: 'client-secret' }
@@ -21,24 +24,60 @@ export const input: Draft = {
   bcc: [],
   files: [],
 }
+/** The value, or a failed test when there is none. */
+export function must<T>(value: T | undefined | null): T {
+  if (value === undefined || value === null) throw new Error('The test expected a value here.')
+  return value
+}
+export const signedIn = () => pretendPeople({ origin, resource: origin + '/mcp', scopes: [] })
+type App = Pick<Hono, 'request'>
+/** The SDK as somebody's browser uses it: over HTTP, keeping the cookies that the server sets. */
+export function browserOf(app: App, cookie = '') {
+  return createMail({
+    baseUrl: origin,
+    fetch: async (url, init) => {
+      const res = await app.request(String(url), { ...init, headers: { ...init?.headers, cookie } })
+      const set = res.headers.get('set-cookie')?.split(';')[0]
+      if (set) cookie = [cookie, set].filter(Boolean).join('; ')
+      return res
+    },
+  })
+}
+/** Two people with two sample mailboxes each. `a` and `b` belong to the first. */
 export function setup() {
+  const people = signedIn(),
+    one = people.person('One'),
+    two = people.person('Two')
   const db = new Store(':memory:', key),
     mail = new Service(db, { origin, clients: {} })
-  seed(db, 'one')
-  seed(db, 'two')
-  const [a, b] = db.accounts('one')
+  seed(db, one.id)
+  seed(db, two.id)
+  const app = appFor(mail, people),
+    sdk = browserOf(app, one.cookie)
+  const accounts = db.accounts(one.id),
+    a = must(accounts[0]),
+    b = must(accounts[1])
   return {
     db,
     mail,
+    app,
+    people,
+    one,
+    two,
     a,
     b,
-    run: (op: string, body: unknown) => mail.run('one', a.id, op, body) as Promise<any>,
+    sdk,
+    other: browserOf(app, two.cookie),
+    box: sdk.account(a.id),
   }
 }
+/** One live account whose provider is `handler`. */
 export function fake(
   provider: Provider,
   handler: (path: string, init: RequestInit) => Response | Promise<Response>,
 ) {
+  const people = signedIn(),
+    one = people.person('One')
   const db = new Store(':memory:', key)
   const calls: { path: string; init: RequestInit }[] = []
   const mail = new Service(db, {
@@ -51,14 +90,10 @@ export function fake(
       return handler(path, init)
     },
   })
-  const a = newAccount('one', provider, input.from, grant)
+  const a = newAccount(one.id, provider, input.from, grant)
   db.insert(a)
-  return {
-    db,
-    mail,
-    calls,
-    a,
-    api: mail.adapter(a),
-    run: (op: string, body: unknown) => mail.run('one', a.id, op, body) as Promise<any>,
-  }
+  const app = appFor(mail, people),
+    sdk = browserOf(app, one.cookie)
+  return { db, mail, app, people, one, calls, a, api: mail.adapter(a), sdk, box: sdk.account(a.id) }
 }
+export const header = (init: RequestInit, name: string) => new Headers(init.headers).get(name)

@@ -8,14 +8,16 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "node build.mjs && tsc -p tsconfig.sdk.json",
     "dev": "pnpm build && pnpm start",
+    "build": "node build.mjs && tsc -p tsconfig.sdk.json",
     "start": "node src/main.ts",
-    "test": "node --test tests/*.test.ts",
-    "check": "tsc --noEmit && pnpm build && pnpm test",
-    "format": "prettier --write src web tests *.json build.mjs",
-    "pack:sdk": "pnpm build && node pack.mjs",
-    "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts"
+    "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts",
+    "format": "prettier --write .",
+    "lint": "prettier --check . && biome lint --error-on-warnings .",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test \"tests/*.test.ts\"",
+    "check": "node scripts/standard.mjs && pnpm lint && pnpm typecheck && pnpm test",
+    "pack:sdk": "pnpm build && node pack.mjs"
   },
   "exports": {
     ".": {
