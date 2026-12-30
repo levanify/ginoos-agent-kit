@@ -139,6 +139,10 @@
           }
         }
       }
+    },
+    {
+      "includes": ["tests/**", "!tests/support.ts"],
+      "plugins": ["./scripts/exact-lists.grit"]
     }
   ]
 }

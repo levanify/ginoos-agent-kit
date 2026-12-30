@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { unzipSync } from "fflate";
 import type { Locator } from "playwright";
-import { folder } from "../support.ts";
+import { folder, has } from "../support.ts";
 import { listen, openBrowser } from "./support.ts";
 
 const ffmpeg = (...args: string[]) =>
@@ -213,10 +213,7 @@ test("mixes imported footage, layers, voice and captions into an MP4", async (t)
       encoding: "utf8",
     }),
   );
-  assert.partialDeepStrictEqual(streams, [
-    { codec_name: "h264", width: 1280, height: 720, nb_frames: "240" },
-    { codec_name: "aac" },
-  ]);
+  has(streams, [{ codec_name: "h264", width: 1280, height: 720, nb_frames: "240" }, { codec_name: "aac" }]);
   const samples = ffmpeg(
     ...["-ss", "8.2", "-i", out, "-t", "1", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
   );

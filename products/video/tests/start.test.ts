@@ -9,7 +9,7 @@ import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { createClient } from "../src/client.ts";
-import { actor, folder } from "./support.ts";
+import { actor, folder, has } from "./support.ts";
 
 const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 
@@ -77,7 +77,7 @@ test("the server keeps its projects between runs, and tells Agent Access what ag
   const made = await createClient({ origin: first.origin, token: "token" }).create({ title: "Kept" });
   assert.equal(await first.stop(), 0);
   assert.ok(existsSync(settings.DATABASE));
-  assert.partialDeepStrictEqual(heard, [{ action: "create_video", outcome: "ok", item: made.id }]);
+  has(heard, [{ action: "create_video", outcome: "ok", item: made.id }]);
 
   const second = await start(t, settings);
   const kept = await createClient({ origin: second.origin, token: "token" }).read(made.id);

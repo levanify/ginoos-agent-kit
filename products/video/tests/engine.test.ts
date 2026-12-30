@@ -6,7 +6,7 @@ import { z } from "zod";
 import * as engine from "../src/engine.ts";
 import { openStore } from "../src/store.ts";
 import { parseCaptions, serializeCaptions } from "../src/subtitles.ts";
-import { actor, must, NIGHT } from "./support.ts";
+import { actor, has, must, NIGHT } from "./support.ts";
 
 const many = { numRuns: NIGHT ? 20_000 : 500 };
 const ID = "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f";
@@ -107,7 +107,7 @@ for (const [name, { takes, refuses }] of Object.entries(parts))
 
 test("tracks that are left out are empty, and at most so many clips fit", () => {
   const all = z.object(engine.tracks);
-  assert.partialDeepStrictEqual(all.parse({ scenes }), { subtitles: [], audio: [], overlays: [] });
+  has(all.parse({ scenes }), { subtitles: [], audio: [], overlays: [] });
   const cue = { start: 0, seconds: 1, text: "Hi" };
   const sound = { asset: ID, start: 0, seconds: 1 };
   for (const [track, clip, most] of [

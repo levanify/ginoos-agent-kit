@@ -165,14 +165,17 @@
     ],
     "GET /api/me": ["tests/pages.test.ts: the page knows who is signed in and in which organizations"],
     "GET /api/videos/:video/sharing": [
-      "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can"
+      "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "POST /api/videos/:video/sharing": [
       "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can",
-      "tests/access.test.ts: human grants project roles, another agent comments, edits and loses access on revocation"
+      "tests/access.test.ts: human grants project roles, another agent comments, edits and loses access on revocation",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "DELETE /api/videos/:video/sharing": [
-      "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can"
+      "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "GET /api/videos/:video/preview": [
       "tests/pages.test.ts: the preview is the saved cut with its media, for those who may see it",
@@ -278,7 +281,10 @@
       "tests/pages.test.ts: files go in and come out below",
       "tests/http.test.ts: a player can ask for a part of a file"
     ],
-    "POST /v1/videos/:video/media": ["tests/pages.test.ts: files go in and come out below"],
+    "POST /v1/videos/:video/media": [
+      "tests/pages.test.ts: files go in and come out below",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
     "GET /v1/videos/:video/source": ["tests/pages.test.ts: files go in and come out below"],
     "GET /v1/videos/:video/files/:file": ["tests/pages.test.ts: files go in and come out below"],
     "GET /api/videos": ["tests/actions.test.ts: works the same over MCP, HTTP and in the browser"],
@@ -362,7 +368,10 @@
       "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
     ],
     "GET /api/videos/:video/exports/:revision": ["tests/pages.test.ts: files go in and come out below"],
-    "POST /api/videos/:video/media": ["tests/pages.test.ts: files go in and come out below"],
+    "POST /api/videos/:video/media": [
+      "tests/pages.test.ts: files go in and come out below",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
     "GET /api/videos/:video/source": ["tests/pages.test.ts: files go in and come out below"],
     "GET /api/videos/:video/files/:file": ["tests/pages.test.ts: files go in and come out below"]
   },

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { checkContract } from "@agent-kit/product/check";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import { bearer, must, options, setup } from "./support.ts";
+import { bearer, has, must, options, setup } from "./support.ts";
 
 const root = new URL("../", import.meta.url);
 
@@ -135,7 +135,7 @@ test("Kit can start, find and open a video, and learns that a stale request is n
     .parse(found._meta?.kit);
   const { id, open } = must(items[0], "the new video");
   const opened = await call(key, open.tool, open.arguments);
-  assert.partialDeepStrictEqual(must(opened.structuredContent), { project: { id } });
+  has(must(opened.structuredContent), { project: { id } });
   assert.deepEqual(JSON.parse(must(opened.content[0]?.text)), opened.structuredContent);
 
   const stale = await call(key, "render_video", { video: id, revision: 2 });

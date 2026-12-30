@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { createClient, VideoError } from "../src/client.ts";
-import { blackThenWhite, must, origin, setup, tone } from "./support.ts";
+import { blackThenWhite, has, must, origin, setup, tone } from "./support.ts";
 
 const scenes = [
   { text: "One", seconds: 2 },
@@ -34,14 +34,14 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
       scenes,
       subtitles: [{ start: 0, seconds: 1, text: "Hi" }],
     });
-    assert.partialDeepStrictEqual(await sdk.read(made.id), {
+    has(await sdk.read(made.id), {
       title: "Made",
       scenes,
       subtitles: [{ text: "Hi" }],
     });
   },
   async read({ sdk, id }) {
-    assert.partialDeepStrictEqual(await sdk.read(id), { id, title: "Prepared", revision: 1, scenes });
+    has(await sdk.read(id), { id, title: "Prepared", revision: 1, scenes });
   },
   async open({ sdk, id }) {
     const { project, role, url, media, comments } = await sdk.open(id);
@@ -50,11 +50,11 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   },
   async edit({ sdk, id }) {
     assert.equal((await sdk.edit(id, { revision: 1, title: "New" })).revision, 2);
-    assert.partialDeepStrictEqual(await sdk.read(id), { title: "New", revision: 2, scenes });
+    has(await sdk.read(id), { title: "New", revision: 2, scenes });
   },
   async cut({ sdk, id }) {
     await sdk.cut(id, 1, [{ op: "move", index: 1, to: 0 }]);
-    assert.partialDeepStrictEqual((await sdk.read(id)).scenes, [{ text: "Two" }, { text: "One" }]);
+    has((await sdk.read(id)).scenes, [{ text: "Two" }, { text: "One" }]);
   },
   async upload({ sdk, id, key, send }) {
     const { id: asset, name } = await sdk.upload(id, "Ton & Co.wav", "audio/wav", sound);
@@ -70,7 +70,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   async addVoiceover({ sdk, id }) {
     const { id: asset } = await sdk.upload(id, "a.wav", "audio/wav", sound);
     await sdk.addVoiceover(id, 1, { asset, start: 0.5, seconds: 1 });
-    assert.partialDeepStrictEqual((await sdk.read(id)).audio, [{ asset, start: 0.5, kind: "voiceover" }]);
+    has((await sdk.read(id)).audio, [{ asset, start: 0.5, kind: "voiceover" }]);
   },
   async setSubtitles({ sdk, id }) {
     await sdk.setSubtitles(id, 1, srt);
@@ -94,9 +94,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   },
   async comments({ sdk, id }) {
     const { id: note } = await sdk.comment(id, 1, 2, "Too long?");
-    assert.partialDeepStrictEqual(await sdk.comments(id), [
-      { id: note, at: 2, body: "Too long?", resolved: 0 },
-    ]);
+    has(await sdk.comments(id), [{ id: note, at: 2, body: "Too long?", resolved: 0 }]);
   },
   async comment({ sdk, id }) {
     await sdk.comment(id, 1, 2, "First");
@@ -117,7 +115,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   },
   async history({ sdk, id }) {
     await sdk.edit(id, { revision: 1, title: "New" });
-    assert.partialDeepStrictEqual(await sdk.history(id), [{ revision: 2 }, { revision: 1 }]);
+    has(await sdk.history(id), [{ revision: 2 }, { revision: 1 }]);
   },
   async revision({ sdk, id }) {
     const first = await sdk.read(id);
@@ -127,7 +125,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   async restore({ sdk, id }) {
     await sdk.edit(id, { revision: 1, title: "New" });
     await sdk.restore(id, 2, 1);
-    assert.partialDeepStrictEqual(await sdk.read(id), { title: "Prepared", revision: 3 });
+    has(await sdk.read(id), { title: "Prepared", revision: 3 });
   },
   async render({ sdk, id }) {
     const { bytes, url } = await sdk.render(id, 1);
@@ -158,7 +156,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   },
   async source({ sdk, id }) {
     const { id: copy } = await sdk.importSource(await sdk.source(id));
-    assert.partialDeepStrictEqual(await sdk.read(copy), { title: "Prepared", scenes });
+    has(await sdk.read(copy), { title: "Prepared", scenes });
   },
   async importSource({ sdk, id }) {
     const { id: asset } = await sdk.upload(id, "a.wav", "audio/wav", sound);

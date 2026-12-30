@@ -11,7 +11,7 @@ import { type TestContext, test } from "node:test";
 import { ROLES } from "@agent-access/client";
 import { z } from "zod";
 import type { ActionName } from "../src/actions.ts";
-import { bearer, blackThenWhite, folder, invite, must, origin, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, folder, has, invite, must, origin, setup, tone } from "./support.ts";
 
 type Prepared = { video: string; revision: number; clip: string; sound: string; comment: string };
 type Example = {
@@ -227,13 +227,6 @@ async function prepare(t: TestContext) {
   return { ...world, project, http, everything };
 }
 
-/** `partialDeepStrictEqual` alone also accepts a list that has more in it. */
-function has(answer: unknown, part: unknown) {
-  assert.partialDeepStrictEqual(answer, part);
-  if (Array.isArray(part) && Array.isArray(answer)) assert.equal(answer.length, part.length);
-  if (part && typeof part === "object")
-    for (const [key, inner] of Object.entries(part)) has(Reflect.get(Object(answer), key), inner);
-}
 /** How light a picture is, from 0 to 255. */
 const light = (image: string) =>
   must(

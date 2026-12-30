@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { PREFIX_META } from "@agent-kit/product/panel";
 import { showPanel } from "@agent-kit/product/testing";
-import { blackThenWhite, setup } from "../support.ts";
+import { blackThenWhite, has, setup } from "../support.ts";
 import { openBrowser } from "./support.ts";
 
 /** `handle` is what Kit calls this product. Without one, the panel is shown by Agent Video itself. */
@@ -57,10 +57,7 @@ for (const handle of ["", "films_"])
     await frame.locator("#next").click();
     await frame.getByText("r3", { exact: true }).waitFor();
     const { project, comments } = await sdk.open(id);
-    assert.partialDeepStrictEqual(project.scenes, [
-      { text: "The end" },
-      { text: "Light in motion", seconds: 4 },
-    ]);
+    has(project.scenes, [{ text: "The end" }, { text: "Light in motion", seconds: 4 }]);
     assert.equal(comments.length, 1);
 
     await frame.locator("#render").click();

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Refusal } from "../src/engine.ts";
-import { bearer, origin, setup, tone } from "./support.ts";
+import { bearer, has, origin, setup, tone } from "./support.ts";
 
 test("every way that a call can end is reported once, over MCP and HTTP", async (t) => {
   const { people, key, read, call, send, sdk, bob, org, share } = setup(t, {
@@ -30,7 +30,7 @@ test("every way that a call can end is reported once, over MCP and HTTP", async 
       person: token === key ? people.actions[0]?.person : bob.id,
     };
     await call(token, action, { video, ...input });
-    assert.partialDeepStrictEqual(people.actions.slice(length), [expected]);
+    has(people.actions.slice(length), [expected]);
     // The second edit is of an old revision, so only the others end in the same way.
     await send(
       token,
@@ -38,11 +38,11 @@ test("every way that a call can end is reported once, over MCP and HTTP", async 
       `/videos/${video}${path}`,
       outcome === "ok" ? { ...input, revision: 2 } : input,
     );
-    assert.partialDeepStrictEqual(people.actions.slice(length), [expected, expected]);
+    has(people.actions.slice(length), [expected, expected]);
     assert.equal(people.actions.length, length + 2);
   }
   await send(read, "POST", `/videos/${video}/edits`, edit);
-  assert.partialDeepStrictEqual(people.actions.at(-1), {
+  has(people.actions.at(-1), {
     action: "edit_video",
     outcome: "denied",
     item: video,
@@ -72,7 +72,7 @@ test("a report has the ID of the project and the trace of Kit, and never what so
     assert.ok(ms !== undefined && ms >= 0);
   }
   await ask("/v1/videos/Secret", "Secret");
-  assert.partialDeepStrictEqual(people.actions.at(-1), {
+  has(people.actions.at(-1), {
     action: "read_video",
     outcome: "refused",
     trace: null,

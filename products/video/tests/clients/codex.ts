@@ -8,7 +8,7 @@ import { type TestContext, test } from "node:test";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { listen } from "../browser/support.ts";
-import { folder, must, tone } from "../support.ts";
+import { folder, has, must, tone } from "../support.ts";
 
 const reply = z.object({ id: z.number(), result: z.unknown().optional(), error: z.unknown().optional() });
 const answer = z.object({
@@ -90,7 +90,7 @@ test("Codex finds the tools and the panel, and edits a cut", { timeout: 90_000 }
   await call("comment_video", { video, revision, at: 0.5, body: "Start with 3D" });
   await call("cut_video", { video, revision, operations: [{ op: "move", index: 1, to: 0 }] });
   const { project, comments } = await sdk.open(video);
-  assert.partialDeepStrictEqual(project, { revision: 2, scenes: [{ shape: "knot" }, { text: "First cut" }] });
+  has(project, { revision: 2, scenes: [{ shape: "knot" }, { text: "First cut" }] });
   assert.equal(comments.length, 1);
 
   const base64 = tone(1).toString("base64");

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
 import manifest from "../package.json" with { type: "json" };
-import { bearer, blackThenWhite, origin, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, has, origin, setup, tone } from "./support.ts";
 
 test("the health check and the API description name the version of the package", async (t) => {
   const { app } = setup(t);
@@ -46,7 +46,7 @@ test("the page knows who is signed in and in which organizations", async (t) => 
   const { app, bob, org } = setup(t);
   assert.equal((await app.request("/api/me")).status, 401);
   const me = await (await app.request("/api/me", { headers: { cookie: bob.cookie } })).json();
-  assert.partialDeepStrictEqual(me, {
+  has(me, {
     name: "Bob",
     organizations: [{ id: org, name: "Studio" }],
     mode: "access",
@@ -68,7 +68,7 @@ test("only the owner sees who else can be let in and changes it, and no agent ca
     roles: ["viewer", "commenter", "editor"],
     shares: [{ role: "owner" }, { role: "viewer" }],
   });
-  assert.partialDeepStrictEqual(await look(bob.cookie), { roles: [] });
+  has(await look(bob.cookie), { roles: [] });
   assert.equal((await share(id, null, bob.cookie)).status, 403);
 
   const body = JSON.stringify({ principal: bob.in(org), role: "editor" });
@@ -77,14 +77,14 @@ test("only the owner sees who else can be let in and changes it, and no agent ca
     const { status } = await app.request(address, { method: "POST", headers, body });
     assert.ok([401, 404].includes(status), `${address} answered an agent with ${status}`);
   }
-  assert.partialDeepStrictEqual((await sdk.open(id)).role, "owner");
-  assert.partialDeepStrictEqual(await look(alice.cookie), {
+  has((await sdk.open(id)).role, "owner");
+  has(await look(alice.cookie), {
     shares: [{ role: "owner" }, { role: "viewer" }],
   });
 
   await share(id, null);
   assert.equal(await look(bob.cookie), 404);
-  assert.partialDeepStrictEqual(await look(alice.cookie), { shares: [{ role: "owner" }] });
+  has(await look(alice.cookie), { shares: [{ role: "owner" }] });
 });
 
 test("the preview is the saved cut with its media, for those who may see it", async (t) => {
@@ -119,7 +119,7 @@ for (const prefix of ["/v1", "/api"])
 
     const upload = "/media?name=cue.wav";
     const added = await (await ask(alice, upload, new Uint8Array(sound))).json();
-    assert.partialDeepStrictEqual(added, {
+    has(added, {
       name: "cue.wav",
       type: "audio/wav",
       duration: 1,
@@ -130,7 +130,7 @@ for (const prefix of ["/v1", "/api"])
     assert.deepEqual(await bytes(file), sound);
     assert.deepEqual(await bytes("/exports/1"), film);
     const project = unzipSync(await bytes("/source"));
-    assert.partialDeepStrictEqual(JSON.parse(strFromU8(project["timeline.json"] ?? new Uint8Array())), {
+    has(JSON.parse(strFromU8(project["timeline.json"] ?? new Uint8Array())), {
       ...{ id, title: "Prepared", scenes: [{ text: "One", seconds: 3 }] },
     });
     assert.match(await (await ask(alice, "/files/shape.js")).text(), /import /);

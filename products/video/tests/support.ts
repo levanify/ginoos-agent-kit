@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -164,3 +165,11 @@ export const blackThenWhite = () =>
     "color=black:s=320x180:r=24:d=1[a];color=white:s=320x180:r=24:d=1[b];[a][b]concat=n=2:v=1:a=0",
     ...["-c:v", "libx264", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4"],
   );
+
+/** The answer has this part. A list has to be given in full, where `partialDeepStrictEqual` alone accepts more in it. */
+export function has(answer: unknown, part: unknown) {
+  assert.partialDeepStrictEqual(answer, part);
+  if (Array.isArray(part) && Array.isArray(answer)) assert.equal(answer.length, part.length);
+  if (part && typeof part === "object")
+    for (const [key, inner] of Object.entries(part)) has(Reflect.get(Object(answer), key), inner);
+}
