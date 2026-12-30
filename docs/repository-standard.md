@@ -21,6 +21,7 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | `AGENTS.md` with `Where things go` and rules with an `Enforced by` column. `CLAUDE.md` points to it | One guide, read by every agent |
 | One `check` command, which CI also runs, in a job named `check` | Done means the same everywhere |
 | Pinned package manager, committed lockfile | Every agent gets the same tools |
+| Actions of others at a commit, with the version as a comment | Whoever has a tag can move it, and it runs with our rights |
 | The Node, TypeScript and Bun versions named in `standard.mjs`, and no corepack, which Node 26 does not have | One toolchain. An upgrade changes one file and is copied |
 | Jobs on a pull request end within 10 minutes, and older runs are cancelled. Aim for less than 5 | An agent waits for them |
 | `catalogue.json` | Nothing that others use can break or disappear unnoticed |
