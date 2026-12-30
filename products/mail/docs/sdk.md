@@ -31,20 +31,20 @@ const draft = await box.drafts.save({
 
 Show the saved sender, all recipients, subject, content and attachments for review. Preserve the returned draft ID and revision for further saves. A Gmail update can replace the enclosed message ID. Do not use a stale revision.
 
-Only on explicit user submission, persist a fresh intent ID and pass it to `box.send(draft.draftId!, draft.revision, intentId)`. Reuse that same key for a repeated request. Query `box.status(intentId)` for a later check. A checking or submitted result can mean the provider accepted mail before the Sent copy became visible. Never automatically submit again under a different key. A sent result identifies the provider copy. It does not establish recipient delivery.
+Only on explicit user submission, persist a fresh intent ID and pass it to `box.send(draft.draftId!, draft.revision, intentId)`. Reuse that same key for a repeated request. Query `box.status(intentId)` for a later check. A checking or submitted result can mean the provider accepted mail before the Sent copy became visible. Never automatically submit again under a different key. The server refuses it, also for a newer revision of the draft, with the code `duplicate`. `rejected` means that the provider refused the request or never got it. Such a draft can be sent again under a new key. A sent result identifies the provider copy. It does not establish recipient delivery.
 
 ## Operations
 
 | Method | Behavior |
 | --- | --- |
-| `overview()` | Connected accounts, identities, provider availability, sync status and counts |
+| `overview()` | Connected accounts, identities, provider availability, sync status and counts. `missing` counts messages that the provider could not give. |
 | `connect(provider, accountId?)` | Begin OAuth. Navigate the same signed-in browser to the returned URL. Pass an existing account ID for reconnection. |
 | `search(query)` | Search cached metadata and previews, with account, folder, tag, date, recipient, sender, unread and attachment filters. Pass the same filters and returned cursor to continue. |
 | `searchProvider(term, accountId?)` | Bounded live provider search including bodies. Inspect partial and unavailable account IDs. |
-| `account(id).open(messageId)` | Get a single message, sanitized HTML, plain text and base64 file data without changing read state. |
+| `account(id).open(messageId)` | Get a single message, sanitized HTML, plain text and base64 file data without changing read state. `omitted` names attachments that only the provider's own client can open. |
 | `account(id).thread(threadId)` | Chronological list of conversation members |
 | `account(id).update(ids, action)` | Set read, star or tag, move to a folder, archive, trash or restore. Check each result for an error. Up to 100 messages per call. |
-| `account(id).drafts.save(draft)` | Save new, reply, replyAll or forward. Always supply the complete desired recipients, body and attachment list. Include draftId and revision on updates. |
+| `account(id).drafts.save(draft)` | Save new, reply, replyAll or forward. Always supply the complete desired recipients, body and attachment list. Include draftId and revision on updates, and `copyOf` for a new draft in place of one that can no longer be saved. |
 | `account(id).drafts.discard(draftId, revision)` | Discard the identified revision. Gmail discard is permanent. |
 | `account(id).send(draftId, revision, key)` | Submit a reviewed draft. Returns a submission record. |
 | `account(id).status(key)` | Check one submission and attempt reconciliation. |

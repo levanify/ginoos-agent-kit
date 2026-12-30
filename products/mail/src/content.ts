@@ -59,6 +59,21 @@ export const plain = (html: string) =>
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&amp;', '&')
+export const mediaType = /^[\w.+-]+\/[\w.+-]+$/
+const words = (named: unknown) => (typeof named === 'string' ? named : '')
+/** A sender may name any type for a file, or none, and a draft accepts only a real one. */
+export function typeOf(named: unknown) {
+  const type = words(named).split(';')[0]?.trim() ?? ''
+  return mediaType.test(type) ? type : 'application/octet-stream'
+}
+/** The same for its name. */
+export function nameOf(named: unknown) {
+  const name = words(named)
+    .replace(/\p{Cc}+/gu, ' ')
+    .trim()
+    .slice(0, 255)
+  return ['', '.', '..'].includes(name) ? 'Attachment' : name
+}
 export function checkFiles(draft: Draft) {
   let size = 0
   for (const f of draft.files) {
@@ -71,27 +86,27 @@ export function checkFiles(draft: Draft) {
 export async function mime(d: Draft, parent?: Message, prior?: Detail) {
   const replying = d.kind === 'reply' || d.kind === 'replyAll'
   const target = replying ? parent?.internetId : undefined
-  const references = target ? [...(parent?.references ?? []), target] : prior?.references
+  const kept = (prior ?? d.copyOf)?.references
+  const references = target ? [...(parent?.references ?? []), target] : kept
   const compiled = new MailComposer({
     from: d.from,
     to: d.to,
     cc: d.cc,
     bcc: d.bcc,
-    keepBcc: true,
     subject: d.subject,
     text: d.text,
     html: d.html ? safe(d.html) : undefined,
-    inReplyTo: target ?? prior?.references?.at(-1),
+    inReplyTo: target ?? kept?.at(-1),
     references,
     attachments: d.files.map((f) => ({
       filename: f.name,
       contentType: f.type,
       content: Buffer.from(f.data, 'base64'),
-      cid: f.cid,
+      cid: f.cid || undefined,
     })),
     disableFileAccess: true,
     disableUrlAccess: true,
-  } as any).compile()
+  }).compile()
   compiled.keepBcc = true
   const raw = await compiled.build()
   if (raw.length > 36700160) throw new MailError('size', 'Encoded message is too large for Gmail.')
@@ -111,11 +126,11 @@ export async function readMime(raw: string) {
     text: m.text ?? '',
     html: safe(m.html || ''),
     files: m.attachments.map((f) => ({
-      name: f.filename ?? 'Attachment',
-      type: f.contentType,
+      name: nameOf(f.filename),
+      type: typeOf(f.contentType),
       data: f.content.toString('base64'),
       size: f.content.length,
-      cid: f.cid,
+      cid: f.cid || undefined,
     })),
     internetId: m.messageId,
     references: m.references ? [m.references].flat() : m.inReplyTo ? [m.inReplyTo] : [],

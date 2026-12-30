@@ -1,0 +1,230 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/vendor",
+      "!**/*.md",
+      "!**/scripts/standard.mjs",
+      "!**/scripts/bench.mjs",
+      "!**/evals/baselines"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "plugins": [
+    {
+      "path": "./lint/mail-error-text.grit",
+      "includes": ["src/**", "!src/sdk.ts"]
+    },
+    {
+      "path": "./lint/html-sinks.grit",
+      "includes": ["web/**"]
+    },
+    {
+      "path": "./lint/waiting.grit",
+      "includes": ["tests/**"]
+    }
+  ],
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error"
+      },
+      "performance": {
+        "useDomNodeTextContent": "off"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "useTemplate": "off",
+        "noDescendingSpecificity": "off",
+        "useImportType": "error",
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "fetch": "Use `auth.fetch` on the server and `mail` of web/common.tsx on the page."
+            }
+          }
+        },
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "@modelcontextprotocol/**",
+                  "*mcp*",
+                  "**/*mcp*",
+                  "@agent-kit/**",
+                  "agent-kit*",
+                  "openai",
+                  "@openai/**",
+                  "@anthropic-ai/**",
+                  "@google/genai",
+                  "ai",
+                  "@ai-sdk/**"
+                ],
+                "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+              },
+              {
+                "group": ["node:sqlite"],
+                "message": "Only src/store.ts reads and writes the database. Add a method to Store."
+              },
+              {
+                "group": ["**/web/**"],
+                "message": "The server does not know the page."
+              }
+            ]
+          }
+        }
+      },
+      "suspicious": {
+        "noImportCycles": "error",
+        "noExplicitAny": "error",
+        "noConsole": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/sdk.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**"],
+                    "message": "The SDK is one file without dependencies. It runs in the browser and is published alone."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/store.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@modelcontextprotocol/**",
+                      "*mcp*",
+                      "**/*mcp*",
+                      "@agent-kit/**",
+                      "agent-kit*",
+                      "openai",
+                      "@openai/**",
+                      "@anthropic-ai/**",
+                      "@google/genai",
+                      "ai",
+                      "@ai-sdk/**"
+                    ],
+                    "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+                  },
+                  {
+                    "group": ["**/web/**"],
+                    "message": "The server does not know the page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/auth.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/main.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["web/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@modelcontextprotocol/**",
+                      "*mcp*",
+                      "**/*mcp*",
+                      "@agent-kit/**",
+                      "agent-kit*",
+                      "openai",
+                      "@openai/**",
+                      "@anthropic-ai/**",
+                      "@google/genai",
+                      "ai",
+                      "@ai-sdk/**"
+                    ],
+                    "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+                  },
+                  {
+                    "group": ["**/src/**", "!**/src/sdk.ts", "node:*"],
+                    "message": "The page talks to the server through src/sdk.ts only."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**", "evals/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -2,26 +2,23 @@ import { randomUUID } from 'node:crypto'
 import { renew, unsubscribe } from './notifications.ts'
 import { z } from 'zod'
 import { MailError, type Action, type Draft, type Message, type Detail, type Submission } from './sdk.ts'
-import { Store, publicAccount, missing, conflict, type Local, newAccount, type Grant } from './store.ts'
+import { type Store, publicAccount, missing, conflict, type Local, newAccount, type Grant } from './store.ts'
 import { Authorization, type Config } from './auth.ts'
 import { Gmail } from './gmail.ts'
 import { Graph } from './graph.ts'
 import { demoDraft, demoUpdate } from './demo.ts'
-import { checkFiles } from './content.ts'
-const id = z
-  .string()
+import { checkFiles, mediaType } from './content.ts'
+// A line break could add a header or a path segment to a provider request.
+const line = z.string().refine((s) => !['\r', '\n', '\0'].some((c) => s.includes(c)))
+const id = line
   .min(1)
   .max(1024)
-  .regex(/^[^\r\n\x00]+$/)
   .refine((s) => s !== '.' && s !== '..')
-const single = z
-  .string()
-  .max(998)
-  .regex(/^[^\r\n\x00]*$/)
+const single = line.max(998)
 const email = single.pipe(z.email())
 const file = z.object({
   name: id,
-  type: single.regex(/^[\w.+-]+\/[\w.+-]+$/),
+  type: single.regex(mediaType),
   size: z.int().min(0).max(25000000),
   data: z.string(),
   remoteId: id.optional(),
@@ -31,6 +28,7 @@ const draft = z.object({
   draftId: id.optional(),
   revision: id.optional(),
   parent: id.optional(),
+  copyOf: z.object({ id, thread: id, references: z.array(single).max(1000).optional() }).optional(),
   kind: z.enum(['new', 'reply', 'replyAll', 'forward']),
   from: email,
   to: z.array(email).max(100),
@@ -47,6 +45,23 @@ const action = z.union([
   z.object({ type: z.enum(['archive', 'restore', 'trash']) }),
   z.object({ type: z.literal('move'), id }),
   z.object({ type: z.literal('tag'), id, value: z.boolean() }),
+])
+const settings = z.object({ name: single.min(1), signature: z.string().max(5000) })
+const version = z.object({ draftId: id, revision: id })
+const submission = version.extend({ key: id })
+const updates = z.object({ ids: z.array(id).min(1).max(100), action })
+/** What `account(id)` of the SDK can ask for. The switch in `run` answers each. */
+export const operation = z.enum([
+  'sync',
+  'settings',
+  'disconnect',
+  'open',
+  'thread',
+  'draft',
+  'discard',
+  'send',
+  'status',
+  'update',
 ])
 export const query = z
   .object({
@@ -67,6 +82,9 @@ export const query = z
     cursor: z.string().max(20000).optional(),
   })
   .strict()
+/** Providers give the same address with and without capitals. */
+const same = (one: string, other: string) => one.toLowerCase() === other.toLowerCase()
+const verified = (a: Local, sender: string) => a.aliases.some((x) => same(x, sender))
 export class Service {
   db: Store
   auth: Authorization
@@ -85,22 +103,25 @@ export class Service {
       if (this.locks.get(key) === current) this.locks.delete(key)
     }
   }
+  /** Waits for what runs on the mailbox, because that may renew the grant it started with. */
   attach(owner: string, provider: Local['provider'], email: string, grant: Grant, accountId?: string) {
-    const prior = this.db
-      .accounts(owner)
-      .find((a) => a.provider === provider && a.grant?.subject === grant.subject)
-    if (accountId && prior?.id !== accountId)
-      throw new MailError('identity', 'Reconnect the original mailbox.')
-    if (prior) {
-      prior.grant = grant
-      prior.error = undefined
-      prior.email = email
-      this.db.save(prior)
-      return prior
-    }
-    const a = newAccount(owner, provider, email, grant)
-    this.db.insert(a)
-    return a
+    const known = () =>
+      this.db.accounts(owner).find((a) => a.provider === provider && a.grant?.subject === grant.subject)
+    return this.serial(known()?.id ?? 'attach', async () => {
+      const prior = known()
+      if (accountId && prior?.id !== accountId)
+        throw new MailError('identity', 'Reconnect the original mailbox.')
+      if (prior) {
+        const aliases = [email, ...prior.aliases.filter((x) => !same(x, prior.email) && !same(x, email))]
+        // Without `settings` the next sync asks the provider for the senders again.
+        const { settings: _old, ...checkpoints } = prior.checkpoints
+        this.db.change(prior, { grant, email, aliases, checkpoints, error: undefined })
+        return prior
+      }
+      const a = newAccount(owner, provider, email, grant)
+      this.db.insert(a)
+      return a
+    })
   }
   adapter(a: Local) {
     return a.provider === 'gmail' ? new Gmail(a, this.db, this.auth) : new Graph(a, this.db, this.auth)
@@ -139,6 +160,7 @@ export class Service {
   async sync(a: Local) {
     if (a.backoff && a.backoff > Date.now())
       throw new MailError('throttled', 'Retry after the provider cooldown.', 429)
+    const began = Date.now()
     try {
       a.error = undefined
       if (!a.demo) {
@@ -152,12 +174,15 @@ export class Service {
           a.pushError = true
         }
       }
-      if (!a.error) a.synced = Date.now()
+      // From the start, because the next one is due a minute after this one began, however long it took.
+      a.synced = began
     } catch (e) {
       a.error = e instanceof MailError ? e.message : 'Provider unavailable. Showing cached mail.'
       throw e
     } finally {
-      this.db.save(a)
+      const { synced, error, partial, missed, pushError, aliases, collections, folders, checkpoints } = a
+      const seen = { synced, error, partial, missed, pushError }
+      this.db.change(a, { ...seen, aliases, collections, folders, checkpoints })
     }
     return publicAccount(a)
   }
@@ -172,18 +197,18 @@ export class Service {
     return current
   }
   async save(a: Local, d: Draft) {
-    if (!a.aliases.includes(d.from))
-      throw new MailError('sender', 'Select a verified sender on this account.')
+    if (!verified(a, d.from)) throw new MailError('sender', 'Select a verified sender on this account.')
     checkFiles(d)
     if (!d.draftId && d.kind !== 'new' && !d.parent)
       throw new MailError('parent', 'Select the original message.')
     const prior = d.draftId ? await this.checkDraft(a, d.draftId, d.revision) : undefined
     const parent = !prior && d.parent ? await this.open(a, d.parent) : undefined
+    const remote = this.adapter(a)
     let m: Detail
     try {
-      m = a.demo ? demoDraft(a, d, parent, prior) : await this.adapter(a).save(d, parent, prior)
+      m = a.demo ? demoDraft(a, d, parent, prior) : await remote.save(d, parent, prior)
     } catch (e) {
-      if (e instanceof MailError && ['size', 'conflict', 'auth'].includes(e.code)) throw e
+      if (!remote.touched) throw e
       throw new MailError('draft_unknown', 'Save could not be confirmed. Check Drafts before retrying.', 409)
     }
     this.db.transaction(() => {
@@ -196,16 +221,18 @@ export class Service {
     const db = this.db,
       existing = db.submission(a, s.id)
     if (existing) {
-      if (existing.draftId !== s.draftId || existing.revision !== s.revision) throw conflict()
+      if (existing.draftId !== s.draftId || existing.revision !== s.revision)
+        throw new MailError('conflict', 'This key was already used for another message.', 409)
       return existing
     }
     const current = await this.checkDraft(a, s.draftId, s.revision)
     if (!current.to.length && !current.cc.length && !current.bcc.length)
       throw new MailError('recipient', 'Add a recipient.')
-    if (!a.aliases.includes(current.from.email)) throw new MailError('sender', 'Unverified sender.')
+    if (!verified(a, current.from.email)) throw new MailError('sender', 'Unverified sender.')
     s.at = Date.now()
     s.subject = current.subject
     db.reserve(a, s)
+    const remote = this.adapter(a)
     try {
       if (a.demo) {
         const sent = {
@@ -223,12 +250,12 @@ export class Service {
           db.record(a, s)
         })
       } else {
-        s.messageId = await this.adapter(a).send(s.draftId)
+        s.messageId = await remote.send(s.draftId)
         s.state = 'submitted'
         db.drop(a, current.id)
       }
-    } catch (e) {
-      if (e instanceof MailError && [400, 401, 403, 413, 422, 429].includes(e.status)) s.state = 'rejected'
+    } catch {
+      if (!remote.touched) s.state = 'rejected'
     }
     db.record(a, s)
     return this.reconcile(a, s)
@@ -271,16 +298,17 @@ export class Service {
     if (changed.id !== m.id) this.db.drop(a, m.id)
     this.db.put(a, changed)
   }
-  run(owner: string, accountId: string, op: string, input: any) {
+  /** The only way to work with an account. Reads it as `owner`, so nobody reaches one of somebody else. */
+  run(owner: string, accountId: string, name: string, input: unknown) {
     return this.serial(accountId, async () => {
       const a = this.db.account(owner, accountId)
+      const op = operation.safeParse(name).data
+      if (!op) throw missing()
       switch (op) {
         case 'sync':
           return this.sync(a)
         case 'settings':
-          a.name = single.min(1).parse(input.name)
-          a.signature = z.string().max(5000).parse(input.signature)
-          this.db.save(a)
+          this.db.change(a, settings.parse(input))
           return publicAccount(a)
         case 'disconnect': {
           if (!a.demo)
@@ -292,18 +320,17 @@ export class Service {
           this.db.remove(a)
           if (a.provider === 'gmail' && a.grant)
             try {
-              await (this.auth.config.fetch ?? fetch)('https://oauth2.googleapis.com/revoke', {
-                method: 'POST',
-                body: new URLSearchParams({ token: a.grant.refresh }),
-                signal: AbortSignal.timeout(5000),
-              })
-            } catch {}
+              const body = new URLSearchParams({ token: a.grant.refresh })
+              await this.auth.fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body }, 5000)
+            } catch {
+              /* The person can also remove access at Google. */
+            }
           return { ok: true }
         }
         case 'open':
-          return this.open(a, id.parse(input.messageId))
+          return this.open(a, z.object({ messageId: id }).parse(input).messageId)
         case 'thread': {
-          const t = id.parse(input.thread)
+          const t = z.object({ thread: id }).parse(input).thread
           const rows = a.demo
             ? this.db.list(a).filter((m) => m.thread === t)
             : await this.adapter(a).thread(t)
@@ -313,30 +340,27 @@ export class Service {
         case 'draft':
           return this.save(a, draft.parse(input))
         case 'discard': {
-          const m = await this.checkDraft(a, id.parse(input.draftId), id.parse(input.revision))
-          if (!a.demo) await this.adapter(a).discard(input.draftId)
+          const { draftId, revision } = version.parse(input)
+          const m = await this.checkDraft(a, draftId, revision)
+          if (!a.demo) await this.adapter(a).discard(draftId)
           this.db.drop(a, m.id)
           return { ok: true }
         }
-        case 'send':
-          return this.submit(a, {
-            draftId: id.parse(input.draftId),
-            revision: id.parse(input.revision),
-            id: id.parse(input.key),
-            state: 'checking',
-          })
+        case 'send': {
+          const { key, ...reviewed } = submission.parse(input)
+          return this.submit(a, { ...reviewed, id: key, state: 'checking' })
+        }
         case 'status': {
-          const s = this.db.submission(a, id.parse(input.key))
+          const s = this.db.submission(a, z.object({ key: id }).parse(input).key)
           if (!s) throw missing()
           return this.reconcile(a, s)
         }
         case 'update': {
-          const ids = z.array(id).min(1).max(100).parse(input.ids),
-            x = action.parse(input.action),
-            results = []
+          const { ids, action } = updates.parse(input),
+            results: { id: string; error?: string }[] = []
           for (const item of new Set(ids)) {
             try {
-              await this.update(a, this.db.get(a, item), x)
+              await this.update(a, this.db.get(a, item), action)
               results.push({ id: item })
             } catch (e) {
               results.push({
@@ -347,8 +371,6 @@ export class Service {
           }
           return results
         }
-        default:
-          throw missing()
       }
     })
   }

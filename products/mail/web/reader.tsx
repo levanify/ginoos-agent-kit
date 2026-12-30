@@ -1,0 +1,184 @@
+import {
+  Archive,
+  ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Forward,
+  Mail,
+  MailOpen,
+  PenSquare,
+  Reply,
+  ReplyAll,
+  Star,
+  Tag,
+  Trash2,
+  Undo2,
+} from 'lucide-react'
+import type { Account, Action, Detail, Draft, Message } from '../src/sdk.ts'
+import { Avatar, Icon, ProviderIcon, addresses, key, stamp } from './common.tsx'
+import { Letter } from './letter.tsx'
+export function Reader({
+  current,
+  account,
+  detail,
+  thread,
+  index,
+  count,
+  change,
+  step,
+  open,
+  compose,
+  organize,
+  back,
+}: {
+  /** The selected row of the list, and the account it came to. */
+  current: Message | undefined
+  account: Account | undefined
+  /** The opened message: the selected one or another of its thread. Undefined while it loads. */
+  detail: Detail | undefined
+  thread: Message[]
+  index: number
+  count: number
+  change: (action: Action) => void
+  step: (by: number) => void
+  open: (m: Message) => void
+  /** `new` with a draft continues that draft. */
+  compose: (kind: Draft['kind'], draft?: Detail) => void
+  organize: () => void
+  back: () => void
+}) {
+  return (
+    <section className="reader">
+      <div className="toolbar">
+        <button type="button" className="back" aria-label="Back to list" onClick={back}>
+          <ArrowLeft />
+        </button>
+        {current && (
+          <>
+            {current.folder !== 'drafts' && (
+              <>
+                {['archive', 'trash', 'junk', 'other'].includes(current.folder) ? (
+                  <Icon title="Move to inbox" click={() => change({ type: 'restore' })}>
+                    <Undo2 />
+                  </Icon>
+                ) : (
+                  <Icon title="Archive" click={() => change({ type: 'archive' })}>
+                    <Archive />
+                  </Icon>
+                )}
+                <Icon
+                  title={current.unread ? 'Mark read' : 'Mark unread'}
+                  click={() => change({ type: 'read', value: current.unread })}
+                >
+                  {current.unread ? <MailOpen /> : <Mail />}
+                </Icon>
+                {current.folder !== 'trash' && (
+                  <Icon title="Move to trash" click={() => change({ type: 'trash' })}>
+                    <Trash2 />
+                  </Icon>
+                )}
+                <div className="divider" />
+                <Icon title="Organize" click={organize}>
+                  <Tag />
+                </Icon>
+                <Icon
+                  title={current.starred ? 'Unstar message' : 'Star message'}
+                  click={() => change({ type: 'star', value: !current.starred })}
+                >
+                  <Star className={current.starred ? 'gold' : ''} />
+                </Icon>
+              </>
+            )}
+            <span className="spacer" />
+            <span>
+              {index + 1} of {count}
+            </span>
+            <Icon title="Previous message" click={() => step(-1)} disabled={index < 1}>
+              <ChevronLeft />
+            </Icon>
+            <Icon title="Next message" click={() => step(1)} disabled={index === count - 1}>
+              <ChevronRight />
+            </Icon>
+          </>
+        )}
+      </div>
+      {detail &&
+      current &&
+      account &&
+      detail.accountId === current.accountId &&
+      detail.thread === current.thread ? (
+        <div key={key(detail)} className="paper">
+          <div className="context">
+            <ProviderIcon provider={account.provider} />
+            {account.email}
+            {account.collections
+              .filter((c) => (detail.id === current.id ? current : detail).tags.includes(c.id))
+              .map((c) => (
+                <span className="chip" key={c.id}>
+                  {c.name}
+                </span>
+              ))}
+          </div>
+          <h2>{detail.subject || '(No subject)'}</h2>
+          {thread
+            .filter((m) => m.id !== detail.id)
+            .map((m) => (
+              <button type="button" className="collapsed" key={m.id} onClick={() => open(m)}>
+                <Avatar name={m.from.name || m.from.email} />
+                <b>{m.from.name || m.from.email}</b>
+                <span className="cut">{m.preview}</span>
+                <time>{stamp(m.date)}</time>
+              </button>
+            ))}
+          <div className="sender">
+            <Avatar name={detail.from.name || detail.from.email} />
+            <div>
+              <b>{detail.from.name || detail.from.email}</b>
+              <details>
+                <summary>
+                  To {addresses(detail.to) || 'undisclosed recipients'} <ChevronDown />
+                </summary>
+                <div>From {detail.from.email}</div>
+                {!!detail.cc.length && <div>Cc {addresses(detail.cc)}</div>}
+                {!!detail.bcc.length && <div>Bcc {addresses(detail.bcc)}</div>}
+                {!!detail.replyTo.length && <div>Reply to {addresses(detail.replyTo)}</div>}
+                <div>{new Date(detail.date).toLocaleString()}</div>
+              </details>
+            </div>
+            <time>{stamp(detail.date)}</time>
+          </div>
+          <Letter m={detail} />
+          <div className="actions">
+            {detail.draftId ? (
+              <button type="button" className="primary" onClick={() => compose('new', detail)}>
+                <PenSquare />
+                Edit draft
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={() => compose('reply')}>
+                  <Reply />
+                  Reply
+                </button>
+                <button type="button" onClick={() => compose('replyAll')}>
+                  <ReplyAll />
+                  Reply all
+                </button>
+                <button type="button" onClick={() => compose('forward')}>
+                  <Forward />
+                  Forward
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="empty">
+          <MailOpen />
+          {current ? 'Opening message…' : 'Select a message to read'}
+        </div>
+      )}
+    </section>
+  )
+}

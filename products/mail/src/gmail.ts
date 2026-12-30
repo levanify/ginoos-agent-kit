@@ -1,9 +1,60 @@
+import { z } from 'zod'
 import parser from 'nodemailer/lib/addressparser'
 import { Remote } from './auth.ts'
 import { MailError, type Message, type Detail, type Draft, type Action, type Folder } from './sdk.ts'
 import { readMime, mime } from './content.ts'
 import { missing } from './store.ts'
 const enc = encodeURIComponent
+type Part = { filename?: string | undefined; parts?: Part[] | undefined }
+const part: z.ZodType<Part> = z.object({
+  filename: z.string().optional(),
+  get parts() {
+    return z.array(part).optional()
+  },
+})
+const message = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  labelIds: z.array(z.string()).default([]),
+  internalDate: z.coerce.number().default(0),
+  snippet: z.string().default(''),
+  payload: z
+    .object({
+      filename: z.string().optional(),
+      parts: z.array(part).optional(),
+      headers: z.array(z.object({ name: z.string(), value: z.string() })).default([]),
+    })
+    .optional(),
+})
+type Raw = z.infer<typeof message>
+const full = message.extend({ raw: z.string() })
+const created = z.object({ id: z.string() })
+const ids = z.array(created).default([])
+const drafts = z.object({
+  drafts: z.array(z.object({ id: z.string(), message: created })).default([]),
+  nextPageToken: z.string().optional(),
+})
+const labels = z.object({
+  labels: z.array(z.object({ id: z.string(), name: z.string(), type: z.string().optional() })).default([]),
+})
+const senders = z.object({
+  sendAs: z
+    .array(
+      z.object({
+        sendAsEmail: z.string(),
+        isPrimary: z.boolean().optional(),
+        verificationStatus: z.string().optional(),
+      }),
+    )
+    .default([]),
+})
+const changes = z.object({
+  history: z.array(z.object({ messages: ids })).default([]),
+  historyId: z.string(),
+  nextPageToken: z.string().optional(),
+})
+const list = z.object({ messages: ids, nextPageToken: z.string().optional() })
+const attached = (p: Part | undefined): boolean => !!(p?.filename || p?.parts?.some(attached))
 function folder(tags: string[]): Folder {
   for (const [label, folder] of Object.entries({
     TRASH: 'trash',
@@ -16,20 +67,18 @@ function folder(tags: string[]): Folder {
   return 'archive'
 }
 export class Gmail extends Remote {
-  summary(raw: any, draftId?: string): Message {
-    const head = (n: string): string =>
-      raw.payload?.headers?.find((h: any) => h.name.toLowerCase() === n)?.value ?? ''
+  summary(raw: Raw, draftId?: string): Message {
+    const head = (n: string) => raw.payload?.headers.find((h) => h.name.toLowerCase() === n)?.value ?? ''
     const addrs = (n: string) =>
       parser(head(n), { flatten: true }).map((x) => ({ email: x.address, name: x.name }))
-    const tags: string[] = raw.labelIds ?? []
-    const attached = (p: any): boolean => !!(p?.filename || p?.parts?.some(attached))
+    const tags = raw.labelIds
     return {
       accountId: this.a.id,
       id: raw.id,
       revision: raw.id,
       thread: raw.threadId,
-      date: Number(raw.internalDate),
-      preview: raw.snippet ?? '',
+      date: raw.internalDate,
+      preview: raw.snippet,
       tags,
       folder: folder(tags),
       unread: tags.includes('UNREAD'),
@@ -46,17 +95,17 @@ export class Gmail extends Remote {
     }
   }
   async metadata(id: string) {
-    const raw = await this.request('/messages/' + enc(id) + '?format=metadata')
-    return this.summary(raw)
+    return this.summary(await this.read(message, '/messages/' + enc(id) + '?format=metadata'))
   }
   async open(id: string): Promise<Detail> {
-    const raw = await this.request('/messages/' + enc(id) + '?format=raw')
+    const raw = await this.read(full, '/messages/' + enc(id) + '?format=raw')
     const main = this.summary(raw)
     if (main.folder === 'drafts') {
-      let page = ''
+      let page: string | undefined
       do {
-        const data = await this.request('/drafts?maxResults=500' + (page ? '&pageToken=' + enc(page) : ''))
-        main.draftId = data.drafts?.find((d: any) => d.message.id === id)?.id
+        const path: string = '/drafts?maxResults=500' + (page ? '&pageToken=' + enc(page) : '')
+        const data = await this.read(drafts, path)
+        main.draftId = data.drafts.find((d) => d.message.id === id)?.id
         page = data.nextPageToken
       } while (!main.draftId && page)
       if (!main.draftId) throw missing()
@@ -65,31 +114,30 @@ export class Gmail extends Remote {
     return { ...main, ...detail, hasFiles: detail.files.length > 0 }
   }
   async draft(id: string): Promise<Detail> {
-    const raw = (await this.request('/drafts/' + enc(id) + '?format=raw')).message
+    const raw = (await this.read(z.object({ message: full }), '/drafts/' + enc(id) + '?format=raw')).message
     const detail = await readMime(raw.raw)
     return { ...this.summary(raw, id), ...detail, hasFiles: detail.files.length > 0 }
   }
   async save(d: Draft, parent?: Detail, prior?: Detail) {
     const raw = await mime(d, parent, prior)
-    const threadId = prior?.thread ?? (d.kind.startsWith('reply') ? parent?.thread : undefined)
-    const saved = await this.request(
-      '/drafts' + (d.draftId ? '/' + enc(d.draftId) : ''),
-      d.draftId ? 'PUT' : 'POST',
-      { message: { raw, threadId } },
-    )
+    const kept = d.copyOf?.references?.length ? d.copyOf : undefined
+    const threadId = (prior ?? kept ?? (d.kind.startsWith('reply') ? parent : undefined))?.thread
+    const saved = await this.read(created, '/drafts' + (d.draftId ? '/' + enc(d.draftId) : ''), {
+      method: d.draftId ? 'PUT' : 'POST',
+      body: { message: { raw, threadId } },
+    })
     return this.draft(saved.id)
   }
   async discard(id: string) {
-    await this.request('/drafts/' + enc(id), 'DELETE')
+    await this.request('/drafts/' + enc(id), { method: 'DELETE' })
   }
   async send(id: string) {
-    const sent = await this.request('/drafts/send', 'POST', { id })
-    return sent.id as string
+    return (await this.read(created, '/drafts/send', { method: 'POST', body: { id } })).id
   }
   async update(m: Message, x: Action) {
     const path = '/messages/' + enc(m.id)
     if (x.type === 'trash' || (x.type === 'restore' && m.folder === 'trash'))
-      await this.request(path + (x.type === 'trash' ? '/trash' : '/untrash'), 'POST')
+      await this.request(path + (x.type === 'trash' ? '/trash' : '/untrash'), { method: 'POST' })
     if (x.type !== 'trash') {
       const addLabelIds: string[] = [],
         removeLabelIds: string[] = []
@@ -105,92 +153,84 @@ export class Gmail extends Remote {
         )
       }
       if (x.type === 'move') throw new MailError('unsupported', 'Use labels with Gmail.')
-      await this.request(path + '/modify', 'POST', { addLabelIds, removeLabelIds })
+      await this.request(path + '/modify', { method: 'POST', body: { addLabelIds, removeLabelIds } })
     }
     return this.metadata(m.id)
   }
   async sync() {
-    const { a, db } = this,
-      c = a.checkpoints
+    const { a, db } = this
+    let c = a.checkpoints
     if (!c.history || Number(c.settings || 0) < Date.now() - 3600000) {
-      const labels = await this.request('/labels')
-      a.collections = (labels.labels ?? [])
-        .filter((l: any) => l.type === 'user')
-        .map((l: any) => ({ id: l.id, name: l.name, kind: 'label' }))
-      const aliases = await this.request('/settings/sendAs')
+      a.collections = (await this.read(labels, '/labels')).labels
+        .filter((l) => l.type === 'user')
+        .map((l) => ({ id: l.id, name: l.name, kind: 'label' }))
+      const { sendAs } = await this.read(senders, '/settings/sendAs')
       a.aliases = Array.from(
-        new Set<string>([
+        new Set([
           a.email,
-          ...(aliases.sendAs ?? [])
-            .filter((s: any) => s.isPrimary || s.verificationStatus === 'accepted')
-            .map((s: any) => s.sendAsEmail),
+          ...sendAs
+            .filter((s) => s.isPrimary || s.verificationStatus === 'accepted')
+            .map((s) => s.sendAsEmail),
         ]),
       )
       c.settings = String(Date.now())
     }
-    if (!c.history) c.history = (await this.request('/profile')).historyId
-    const ids = new Set<string>()
-    let finalHistory = c.history
-    let more = ''
-    try {
-      do {
-        const info = await this.request(
-          '/history?startHistoryId=' + enc(c.history) + (more ? '&pageToken=' + enc(more) : ''),
-        )
-        for (const change of info.history ?? []) for (const m of change.messages ?? []) ids.add(m.id)
-        more = info.nextPageToken
-        finalHistory = info.historyId
-      } while (more)
-    } catch (e) {
-      if (!(e instanceof MailError && e.status === 404)) throw e
-      a.checkpoints = {}
-      a.partial = true
-      db.transaction(() => {
-        for (const m of db.list(a)) db.drop(a, m.id)
-        db.save(a)
-      })
-      return this.syncFresh()
+    const news = c.history ? await this.changes(c.history) : undefined
+    if (news) {
+      await this.take(news.ids)
+      c.history = news.history
+    } else {
+      // The first sync, or Gmail no longer knows what changed since the last one.
+      const { historyId } = await this.read(z.object({ historyId: z.string() }), '/profile')
+      db.doubt(a, db.list(a))
+      a.checkpoints = c = { settings: c.settings ?? '', history: historyId }
     }
-    let next = c.page
+    const older: string[] = []
+    let next: string | undefined
     if (!c.complete) {
-      const list = await this.request(
-        '/messages?includeSpamTrash=true&maxResults=35' + (c.page ? '&pageToken=' + enc(c.page) : ''),
+      const page = await this.read(
+        list,
+        '/messages?includeSpamTrash=true&maxResults=100' + (c.page ? '&pageToken=' + enc(c.page) : ''),
       )
-      for (const row of list.messages ?? []) ids.add(row.id)
-      next = list.nextPageToken
+      older.push(...page.messages.map((m) => m.id))
+      next = page.nextPageToken
     }
-    const rows = [...ids]
-    for (let i = 0; i < rows.length; i += 4) {
-      const results = await Promise.allSettled(
-        rows.slice(i, i + 4).map(async (id) => {
-          try {
-            db.put(a, await this.metadata(id))
-          } catch (e) {
-            if (e instanceof MailError && e.status === 404) db.drop(a, id)
-            else throw e
-          }
-        }),
-      )
-      const failed = results.find((r) => r.status === 'rejected')
-      if (failed) throw failed.reason
-    }
-    c.history = finalHistory
+    await this.take([...older, ...(a.missed ?? [])])
     if (next) c.page = next
-    else c.complete = '1'
+    else {
+      c.complete = '1'
+      for (const m of db.doubted(a)) db.drop(a, m.id)
+    }
     a.partial = !c.complete
   }
-  private async syncFresh(): Promise<void> {
-    // A reset starts a fresh baseline on the next worker pass.
-    this.a.error = 'Refreshing expired history.'
+  /** The ids of what changed since that point, or nothing when it is too long ago for Gmail. */
+  private async changes(start: string) {
+    const ids = new Set<string>()
+    let history = start,
+      more: string | undefined
+    try {
+      do {
+        const path: string = '/history?startHistoryId=' + enc(start) + (more ? '&pageToken=' + enc(more) : '')
+        const info = await this.read(changes, path)
+        for (const change of info.history) for (const m of change.messages) ids.add(m.id)
+        more = info.nextPageToken
+        history = info.historyId
+      } while (more)
+    } catch (e) {
+      if (e instanceof MailError && e.status === 404) return
+      throw e
+    }
+    return { ids, history }
   }
   async find(term: string) {
-    const data = await this.request('/messages?maxResults=35&q=' + enc(term))
+    const data = await this.read(list, '/messages?maxResults=35&q=' + enc(term))
     const items: Message[] = []
-    for (const { id } of data.messages ?? []) items.push(await this.metadata(id))
+    for (const { id } of data.messages) items.push(await this.metadata(id))
     return { items, partial: !!data.nextPageToken }
   }
   async thread(thread: string) {
-    const r = await this.request('/threads/' + enc(thread) + '?format=metadata')
-    return (r.messages ?? []).map((m: any) => this.summary(m)) as Message[]
+    const found = z.object({ messages: z.array(message).default([]) })
+    const { messages } = await this.read(found, '/threads/' + enc(thread) + '?format=metadata')
+    return messages.map((m) => this.summary(m))
   }
 }

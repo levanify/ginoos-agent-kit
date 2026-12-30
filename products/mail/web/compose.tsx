@@ -1,22 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { Bold, Italic, List, Paperclip, Trash2, X, Send, ChevronDown } from 'lucide-react'
-import { type Account, type Draft, type Detail, type Address, type FilePart, MailError } from '../src/sdk.ts'
+import { type Account, type Draft, type Detail, type FilePart, MailError } from '../src/sdk.ts'
 import { addresses, mail, Modal, size } from './common.tsx'
-export type ComposeState = { account: Account; kind: Draft['kind']; original?: Detail }
-export function recipients(a: Account, m: Detail, all: boolean) {
-  const own = new Set(a.aliases.map((s) => s.toLowerCase()))
-  const filter = (items: Address[]) =>
-    items.filter((x) => {
-      const email = x.email.toLowerCase()
-      if (!x.email || own.has(email)) return false
-      own.add(email)
-      return true
-    })
-  const direct = m.replyTo.length ? m.replyTo : [m.from]
-  const to = filter(direct)
-  if (all || !to.length) to.push(...filter(m.to))
-  return { to, cc: all ? filter(m.cc) : [] }
-}
+import { beginning, type ComposeState } from './beginning.ts'
+/** The saved draft that the person saw in full before sending. Only this can be sent. */
+type Reviewed = Detail & { draftId: string }
+const unclear =
+  'It is not clear whether this message was sent. Look in Sent first. If it is not there, save it as a copy and send that.'
 const split = (v: string) =>
   v
     .split(/[,;]/)
@@ -35,31 +25,22 @@ export function Compose({
     editing = !!m?.draftId,
     reply = kind.startsWith('reply'),
     forward = kind === 'forward'
+  const [first] = useState(() => beginning(start))
   const [a, setAccount] = useState(start.account)
-  const dest = editing ? m : reply && m ? recipients(a, m, kind === 'replyAll') : { to: [], cc: [] }
-  const [from, setFrom] = useState(editing ? m!.from.email : a.email)
-  const [to, setTo] = useState(addresses(dest!.to)),
-    [cc, setCc] = useState(addresses(dest!.cc)),
-    [bcc, setBcc] = useState(editing ? addresses(m!.bcc) : '')
+  const [from, setFrom] = useState(first.from)
+  const [to, setTo] = useState(addresses(first.to)),
+    [cc, setCc] = useState(addresses(first.cc)),
+    [bcc, setBcc] = useState(addresses(first.bcc))
   const [showCc, toggleCc] = useState(!!(cc || bcc))
-  const [subject, setSubject] = useState(
-    m
-      ? editing
-        ? m.subject
-        : forward
-          ? 'Fwd: ' + m.subject
-          : /^re:/i.test(m.subject)
-            ? m.subject
-            : 'Re: ' + m.subject
-      : '',
-  )
-  const [files, setFiles] = useState<FilePart[]>(editing || forward ? m!.files : [])
+  const [subject, setSubject] = useState(first.subject)
+  const [files, setFiles] = useState<FilePart[]>(first.files)
   const [busy, setBusy] = useState(false),
-    [loading, setLoading] = useState(false),
-    [review, setReview] = useState(false)
+    [loading, setLoading] = useState(false)
+  const [reviewed, setReviewed] = useState<Reviewed>()
   const [status, setStatus] = useState(editing ? 'Saved' : '')
   const [error, setError] = useState(''),
-    [blocked, setBlocked] = useState(false)
+    /** Why this draft can only go on as a copy. */
+    [blocked, setBlocked] = useState('')
   const editor = useRef<HTMLDivElement>(null),
     alive = useRef(true),
     dirty = useRef(false),
@@ -68,27 +49,14 @@ export function Compose({
   const queue = useRef(Promise.resolve()),
     timer = useRef<number>(0),
     halt = useRef(false),
-    intent = useRef(crypto.randomUUID())
-  const [snapshot, setSnapshot] = useState<Draft>()
+    /** One key for one revision, until the provider refuses it: a repeated request never sends twice. */
+    intent = useRef({ revision: '', key: '' })
   useEffect(() => {
-    const el = editor.current!
-    if (editing && m?.html) el.innerHTML = m.html
-    else
-      el.innerText = editing
-        ? m!.text
-        : (a.signature ? '\n\n' + a.signature : '') +
-          (forward && m
-            ? '\n\n---------- Forwarded message ----------\nFrom: ' +
-              m.from.email +
-              '\nDate: ' +
-              new Date(m.date).toLocaleString() +
-              '\nSubject: ' +
-              m.subject +
-              '\nTo: ' +
-              addresses(m.to) +
-              '\n\n' +
-              m.text
-            : '')
+    const el = editor.current
+    if (!el) return
+    // biome-ignore lint/plugin: `safe` on the server has cleaned the draft, and it must be editable
+    if (first.html) el.innerHTML = first.html
+    else el.innerText = first.text
     if (reply || editing) el.focus()
     const before = (e: BeforeUnloadEvent) => {
       if (dirty.current) {
@@ -114,6 +82,7 @@ export function Compose({
     return {
       kind,
       parent: !editing ? m?.id : undefined,
+      copyOf: editing && !old ? { id: m.id, thread: m.thread, references: m.references } : undefined,
       draftId: old?.draftId,
       revision: old?.revision,
       from,
@@ -122,12 +91,17 @@ export function Compose({
       bcc: split(bcc),
       subject,
       files,
-      text: editor.current!.innerText,
-      html: editor.current!.innerHTML,
+      text: editor.current?.innerText ?? '',
+      html: editor.current?.innerHTML,
     }
   }
   const latest = useRef(read)
   latest.current = read
+  function block(reason: string) {
+    halt.current = true
+    setBlocked(reason)
+    setReviewed(undefined)
+  }
   function save() {
     clearTimeout(timer.current)
     const task = queue.current.then(async () => {
@@ -147,8 +121,7 @@ export function Compose({
       } catch (e) {
         setStatus('Unsaved')
         if (!(e instanceof MailError) || ['conflict', 'draft_unknown', 'missing'].includes(e.code)) {
-          halt.current = true
-          setBlocked(true)
+          block((e as Error).message)
         }
         throw e
       }
@@ -157,8 +130,9 @@ export function Compose({
     return task
   }
   useEffect(() => {
-    if (!dirty.current || busy || loading || review || blocked) return
-    timer.current = window.setTimeout(() => save().catch((e) => setError(e.message)), 1500)
+    if (!dirty.current || busy || loading || reviewed || blocked) return
+    // After a failure the next try waits, because a provider that refuses is not asked again and again.
+    timer.current = window.setTimeout(() => save().catch((e) => setError(e.message)), error ? 30000 : 1500)
     return () => clearTimeout(timer.current)
   })
   async function run(fn: () => Promise<void>) {
@@ -174,8 +148,8 @@ export function Compose({
     }
   }
   function close() {
-    if (review) {
-      setReview(false)
+    if (reviewed) {
+      setReviewed(undefined)
       return
     }
     void run(async () => {
@@ -188,8 +162,8 @@ export function Compose({
       if (!confirm('Discard this draft and its attachments?')) return
       clearTimeout(timer.current)
       await queue.current
-      if (saved.current && !blocked)
-        await mail.account(a.id).drafts.discard(saved.current.draftId!, saved.current.revision)
+      const d = saved.current
+      if (d?.draftId && !blocked) await mail.account(a.id).drafts.discard(d.draftId, d.revision)
       finish(blocked ? 'Local edits discarded' : 'Draft discarded')
     })
   }
@@ -211,7 +185,7 @@ export function Compose({
                   name: f.name,
                   type: f.type || 'application/octet-stream',
                   size: f.size,
-                  data: String(reader.result).split(',')[1],
+                  data: String(reader.result).split(',')[1] ?? '',
                 })
               reader.onerror = () => reject(new Error('Unable to read ' + f.name))
               reader.readAsDataURL(f)
@@ -230,34 +204,36 @@ export function Compose({
     void run(async () => {
       if (!split(to + ',' + cc + ',' + bcc).length) throw Error('Add a recipient.')
       await save()
-      const current = saved.current!
-      setSnapshot({
-        ...read(),
-        from: current.from.email,
-        to: current.to.map((x) => x.email),
-        cc: current.cc.map((x) => x.email),
-        bcc: current.bcc.map((x) => x.email),
-        subject: current.subject,
-        text: current.text,
-        files: current.files,
-      })
-      setReview(true)
+      const current = saved.current
+      if (!current?.draftId) throw Error('Save the draft before reviewing it.')
+      if (intent.current.revision !== current.revision)
+        intent.current = { revision: current.revision, key: crypto.randomUUID() }
+      setReviewed({ ...current, draftId: current.draftId })
     })
   }
-  function send() {
+  function send({ draftId, revision }: Reviewed) {
     void run(async () => {
-      const d = saved.current!
-      const result = await mail.account(a.id).send(d.draftId!, d.revision, intent.current)
-      if (result.state === 'rejected')
-        throw Error('Provider rejected the message. Reopen Drafts and check the account.')
+      const result = await mail
+        .account(a.id)
+        .send(draftId, revision, intent.current.key)
+        .catch((e: unknown) => {
+          if (e instanceof MailError && e.code === 'duplicate') return undefined
+          throw e
+        })
+      if (!result || result.state === 'checking') {
+        block(unclear)
+        return
+      }
+      if (result.state === 'rejected') {
+        intent.current.key = crypto.randomUUID()
+        throw Error('The message was not sent. Check the account, or try again later.')
+      }
       finish(
         a.demo
           ? 'Sent to demo Sent folder'
           : result.state === 'sent'
             ? 'Message sent'
-            : result.state === 'submitted'
-              ? 'Submitted. Check Sent for confirmation.'
-              : 'Send uncertain. Check Sent before retrying.',
+            : 'Submitted. Check Sent for confirmation.',
       )
     })
   }
@@ -270,7 +246,7 @@ export function Compose({
     <Modal wide title="Composer" close={close}>
       <div className="modalhead">
         <h2>
-          {review
+          {reviewed
             ? 'Review message'
             : editing
               ? 'Edit draft'
@@ -282,11 +258,11 @@ export function Compose({
                     : 'Reply'
                   : 'New message'}
         </h2>
-        <button aria-label="Close composer" disabled={busy || loading} onClick={close}>
+        <button type="button" aria-label="Close composer" disabled={busy || loading} onClick={close}>
           <X />
         </button>
       </div>
-      <div hidden={review}>
+      <div hidden={!!reviewed}>
         <fieldset disabled={busy || loading}>
           <label className="field">
             From
@@ -295,14 +271,16 @@ export function Compose({
               value={a.id + '|' + from}
               onChange={(e) => {
                 const [id, sender] = e.target.value.split('|')
-                const account = accounts.find((ac) => ac.id === id)!
+                const account = accounts.find((ac) => ac.id === id)
+                if (!account || !sender) return
                 if (a.id !== id) {
                   if (dirty.current || saved.current) {
                     setError('Close this draft and start a new message to switch mailboxes.')
                     return
                   }
                   setAccount(account)
-                  editor.current!.innerText = account.signature ? '\n\n' + account.signature : ''
+                  if (editor.current)
+                    editor.current.innerText = account.signature ? '\n\n' + account.signature : ''
                 } else change()
                 setFrom(sender)
               }}
@@ -321,6 +299,7 @@ export function Compose({
             <span>To</span>
             <input
               aria-label="To"
+              // biome-ignore lint/a11y/noAutofocus: whoever opens an empty message types the recipient first
               autoFocus={!m || forward}
               value={to}
               placeholder="Recipients"
@@ -329,7 +308,9 @@ export function Compose({
                 change()
               }}
             />
-            <button onClick={() => toggleCc(!showCc)}>Cc / Bcc</button>
+            <button type="button" onClick={() => toggleCc(!showCc)}>
+              Cc / Bcc
+            </button>
           </div>
           {showCc && (
             <>
@@ -369,12 +350,14 @@ export function Compose({
             />
           </label>
         </fieldset>
+        {/* biome-ignore lint/a11y/useSemanticElements: a textarea cannot hold bold text and lists */}
         <div
           className="editor"
           contentEditable={!busy}
           ref={editor}
           data-placeholder="Write a message…"
           role="textbox"
+          tabIndex={0}
           aria-label="Message body"
           aria-multiline
           onInput={change}
@@ -387,6 +370,7 @@ export function Compose({
         <div className="files">
           {files.map((f, i) => (
             <button
+              type="button"
               key={i}
               disabled={busy || loading}
               onClick={() => {
@@ -399,21 +383,21 @@ export function Compose({
           ))}
         </div>
       </div>
-      {review && snapshot && (
+      {reviewed && (
         <section className="review">
           <p>
-            From <b>{snapshot.from}</b>
+            From <b>{reviewed.from.email}</b>
           </p>
           {(['to', 'cc', 'bcc'] as const).map((k) =>
-            snapshot[k].length ? (
+            reviewed[k].length ? (
               <p key={k}>
-                {k.toUpperCase()} <b>{snapshot[k].join(', ')}</b>
+                {k.toUpperCase()} <b>{addresses(reviewed[k])}</b>
               </p>
             ) : null,
           )}
-          <h2>{snapshot.subject || '(No subject)'}</h2>
-          <div className="plaintext">{snapshot.text}</div>
-          {snapshot.files.map((f, i) => (
+          <h2>{reviewed.subject || '(No subject)'}</h2>
+          <div className="plaintext">{reviewed.text}</div>
+          {reviewed.files.map((f, i) => (
             <p key={i}>
               {f.name} · {size(f.size)}
             </p>
@@ -421,28 +405,29 @@ export function Compose({
           {a.demo && <p>Demo only. No external email will be delivered.</p>}
         </section>
       )}
-      {error && (
+      {(error || blocked) && (
         <div role="alert" className="error">
-          {error}
+          {error || blocked}
         </div>
       )}
       <footer>
-        {review ? (
+        {reviewed ? (
           <>
-            <button disabled={busy} onClick={() => setReview(false)}>
+            <button type="button" disabled={busy} onClick={() => setReviewed(undefined)}>
               Edit
             </button>
-            <button className="primary" disabled={busy} onClick={send}>
+            <button type="button" className="primary" disabled={busy} onClick={() => send(reviewed)}>
               <Send /> {busy ? 'Sending…' : 'Send now'}
             </button>
           </>
         ) : (
           <>
-            <button aria-label="Discard draft" disabled={busy || loading} onClick={discard}>
+            <button type="button" aria-label="Discard draft" disabled={busy || loading} onClick={discard}>
               <Trash2 />
             </button>
             {(['bold', 'italic', 'insertUnorderedList'] as const).map((cmd, i) => (
               <button
+                type="button"
                 key={cmd}
                 disabled={busy}
                 aria-label={cmd}
@@ -470,12 +455,13 @@ export function Compose({
             </span>
             {blocked ? (
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => {
                   if (confirm('Save a separate draft? The provider may already have a copy.')) {
                     saved.current = undefined
                     halt.current = false
-                    setBlocked(false)
+                    setBlocked('')
                     change()
                   }
                 }}
@@ -483,7 +469,7 @@ export function Compose({
                 Save as copy
               </button>
             ) : (
-              <button className="primary" disabled={busy || loading} onClick={prepare}>
+              <button type="button" className="primary" disabled={busy || loading} onClick={prepare}>
                 Review <Send />
               </button>
             )}

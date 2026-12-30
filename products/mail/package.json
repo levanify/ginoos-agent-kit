@@ -1,20 +1,25 @@
 {
   "name": "agent-mail-sdk",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
   "type": "module",
   "private": true,
+  "packageManager": "pnpm@10.11.1",
   "engines": {
-    "node": ">=24.12.0"
+    "node": ">=26"
   },
   "scripts": {
+    "dev": "pnpm build && pnpm start",
     "build": "node build.mjs && tsc -p tsconfig.sdk.json",
-    "dev": "npm run build && npm start",
     "start": "node src/main.ts",
-    "test": "node --test tests/*.test.ts",
-    "check": "tsc --noEmit && npm run build && npm test",
-    "format": "prettier --write src web tests *.json build.mjs",
-    "pack:sdk": "npm run build && node pack.mjs",
-    "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts"
+    "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts",
+    "format": "prettier --write .",
+    "lint": "biome lint --error-on-warnings . && prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test --test-timeout=300000 \"tests/*.test.ts\"",
+    "bench": "node scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
+    "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
+    "pack:sdk": "pnpm build && node pack.mjs"
   },
   "exports": {
     ".": {
@@ -23,7 +28,7 @@
     }
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.2.0.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
     "@hono/node-server": "^2.2.0",
     "hono": "^5.0.6",
     "jose": "^6.3.1",
@@ -37,15 +42,17 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@types/mailparser": "^3.9.0",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/sanitize-html": "^2.16.2",
     "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
-    "typescript": "5.9"
+    "typescript": "7.1.2"
   }
 }

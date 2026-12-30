@@ -1,16 +1,16 @@
 # Private deployment
 
-Run one Agent Mail process per database for this beta. Use a small, controlled pilot with test accounts. The mail service can read, change and send real mail when configured. Protect the service origin and files accordingly.
+Run one Agent Mail process per database. Use a small, controlled pilot with test accounts. The mail service can read, change and send real mail when configured. Protect the service origin and files accordingly.
 
 ## Authentication and storage
 
-1. Run `npm ci` and `npm run build`. Copy `.env.example` to `.env` and make it readable only to the service user.
+1. Run `pnpm install` and `pnpm build`. Copy `.env.example` to `.env` and make it readable only to the service user.
 2. Use the exact browser origin in `MAIL_ORIGIN`, including the port. Use HTTPS outside localhost. A reverse proxy should preserve the host, scheme and request origin, allow uploads up to 39 MB and redact callback query strings. Keep the API and browser on one origin.
 3. Generate two independent secrets. Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` twice. Use one for `MAIL_KEY` and one for `OWNER_KEY`. Keep them out of source control, chat, logs and image layers. Retain the original MAIL_KEY across restarts.
 4. For several people, replace OWNER_KEY with `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` from your Agent Access registration. Register the callback at `/access/callback`. Leave agent tools disabled. Each person owns their own accounts. A single OWNER_KEY is one shared identity and is appropriate only for one operator.
 5. Configure one or both providers below. Start with `node --env-file=.env src/main.ts`. Sign in, then choose Account settings and Connect. Complete provider consent separately for each mailbox. Use Reconnect for lost access.
 
-The service stores encrypted grants, synced metadata including previews, collection state, account preferences, cursors and submission records in `data/mail.sqlite`. The SQLite schema and lookup identifiers remain visible. The service fetches real bodies and file bytes on demand. Outbound drafts live with the provider. Preserve the database and key separately. Validate backups and retention against provider policy before use. Disconnect removes active local records and attempts to stop the notification lease and revoke the Google grant. Also remove access through the provider's security settings, particularly on Microsoft. Separately expire any backup copies. The service does not delete your provider mailbox.
+The service stores encrypted grants, synced metadata including previews, collection state, account preferences, cursors and submission records in `data/mail.sqlite`. The SQLite schema and lookup identifiers remain visible. The service fetches real bodies and file bytes on demand. Outbound drafts live with the provider. Preserve the database and key separately. Validate backups and retention against provider policy before use. Disconnect removes active local records, except a one-way fingerprint for each sent draft, which stops the same draft from being sent again after the mailbox is connected again. It also attempts to stop the notification lease and revoke the Google grant. Also remove access through the provider's security settings, particularly on Microsoft. Separately expire any backup copies. The service does not delete your provider mailbox.
 
 ## Gmail
 
@@ -22,7 +22,7 @@ The service stores encrypted grants, synced metadata including previews, collect
 
 - In Microsoft Entra register a Web application for the intended organizational and personal Microsoft account types. Use `http://localhost:3000/oauth/outlook` or the matching HTTPS callback. This release targets the global Microsoft cloud and the common authorization endpoint.
 - Configure delegated `User.Read`, `Mail.ReadWrite`, `Mail.Send` and `offline_access`. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` to the application ID and secret value. Store the expiration date separately for rotation.
-- A tenant administrator may need to grant consent. See the [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference). Shared mailboxes, Send As and on-premises Exchange are outside this beta.
+- A tenant administrator may need to grant consent. See the [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference). Shared mailboxes, Send As and on-premises Exchange are outside this release.
 
 ## Optional notifications
 
@@ -35,8 +35,8 @@ The default worker polls eligible connected accounts roughly once a minute. The 
 ## Docker
 
 ```sh
-docker build -t agent-mail-sdk:beta .
-docker run --rm -p 127.0.0.1:3000:3000 agent-mail-sdk:beta
+docker build -t agent-mail-sdk .
+docker run --rm -p 127.0.0.1:3000:3000 agent-mail-sdk
 ```
 
 For authenticated mode, pass `--env-file .env -e HOST=0.0.0.0 -v agent-mail-data:/app/data` before the image name. Keep the host port bound to loopback behind a trusted proxy. On a network with a private package registry CA, BuildKit can mount it for the install step using `--secret id=ca,src=/path/to/ca.crt`. The image runs as the unprivileged node user.
