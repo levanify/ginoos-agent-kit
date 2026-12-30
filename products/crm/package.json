@@ -4,8 +4,9 @@
   "type": "module",
   "private": true,
   "description": "A self-hosted relationship CRM with a typed client, React components and MCP",
+  "packageManager": "pnpm@10.11.1",
   "engines": {
-    "node": ">=24.15.0"
+    "node": ">=26"
   },
   "exports": {
     ".": "./dist/src/client.js",
@@ -32,20 +33,23 @@
   ],
   "dependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz",
+    "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "csv-parse": "^7.0.3",
+    "hono": "^4.13.28",
     "lucide-react": "^1.97.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "^26",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
-    "typescript": "^5.9.3",
+    "typescript": "7.1.2",
     "vite": "^8.4.6"
   }
 }

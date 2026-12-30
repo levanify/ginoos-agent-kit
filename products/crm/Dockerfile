@@ -1,14 +1,18 @@
-FROM node:24-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /crm
-COPY package*.json ./
+COPY package.json pnpm-lock.yaml ./
 COPY vendor/ vendor/
-RUN --mount=type=secret,id=ca if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci --no-audit
-COPY tsconfig.json ./
+# A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
+RUN --mount=type=secret,id=ca \
+    if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
+    npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')" && \
+    pnpm install --frozen-lockfile
+COPY tsconfig*.json ./
 COPY src/ src/
 COPY app/ app/
-RUN npm run build && npm prune --omit=dev --no-audit
+RUN pnpm build && pnpm prune --prod
 
-FROM node:24-bookworm-slim
+FROM node:26-bookworm-slim
 WORKDIR /crm
 COPY --from=build /crm/dist dist/
 COPY --from=build /crm/node_modules node_modules/

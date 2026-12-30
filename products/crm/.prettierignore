@@ -1,0 +1,4 @@
+dist
+pnpm-lock.yaml
+scripts/standard.mjs
+vendor
