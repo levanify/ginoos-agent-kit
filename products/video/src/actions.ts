@@ -32,6 +32,15 @@ export type Action = {
   kit: { v: 1; scope: "read" | "write"; home?: { search: string }; start?: string; panel?: boolean };
   run: (actor: Actor, input: unknown) => Promise<Result>;
 };
+// Only panel callbacks get unprefixed aliases in Kit's shared tool namespace.
+const panelCalls = new Set([
+  "open_video",
+  "cut_video",
+  "comment_video",
+  "start_render",
+  "render_status",
+  "inspect_frame",
+]);
 function action<S extends z.ZodObject>(
   name: string,
   path: string,
@@ -48,7 +57,7 @@ function action<S extends z.ZodObject>(
     description,
     input,
     method,
-    kit: { v: 1, scope, panel: true, ...kit },
+    kit: { v: 1, scope, panel: panelCalls.has(name), ...kit },
     async run(actor, given) {
       if (!actor.scopes.includes(scope))
         throw new Refusal(403, "not_allowed", "This connection needs " + scope + " access.");
@@ -107,7 +116,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
       "list_videos",
       "/videos",
       "Find recent personal and shared projects by title.",
-      z.strictObject({ text: z.string().trim().max(120).default("") }),
+      z.strictObject({ text: z.string().trim().max(200).default("") }),
       "read",
       (a, p) => {
         const videos = store.list(a, p.text);
@@ -157,7 +166,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
       (a, p) => ({
         data: {
           project: store.read(a, p.video),
-          role: store.access(a, p.video).role,
+          role: a.scopes.includes("write") ? store.access(a, p.video).role : "viewer",
           media: store.assets(a, p.video),
           comments: store.notes(a, p.video),
           url: origin + "/studio#" + p.video,
@@ -362,7 +371,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
     action(
       "render_status",
       "/videos/:video/status",
-      "Check the current revision's export. Download the URL with a read token.",
+      "Check the current revision's export. For Kit connections, open Studio to download. The API URL requires a direct Video read token.",
       z.strictObject(id),
       "read",
       (a, p) => {
@@ -380,6 +389,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
                   ? "failed"
                   : "unrendered",
             url: ready ? link(p.video, revision) : null,
+            studio: origin + "/studio#" + p.video,
           },
         };
       },

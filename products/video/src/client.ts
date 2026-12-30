@@ -132,6 +132,7 @@ export function createClient(options: { origin: string; token: string; fetch?: t
           revision,
           status: z.enum(["unrendered", "rendering", "ready", "failed"]),
           url: z.url().nullable(),
+          studio: z.url().optional(),
         }),
         path(id) + "/status",
       ),

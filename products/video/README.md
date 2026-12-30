@@ -85,7 +85,14 @@ Set `ORIGIN=https://video.example.com` and the generated `AGENT_ACCESS_URL`, `AG
 
 An owner can grant viewer, commenter or editor access through **Share**. Viewer access includes source files. A commenter can add notes. Editors can change the timeline, import media, resolve notes and render. Only a person who owns the project can change its permissions. API requests check both the connection scope and the project role.
 
-The service supplies Agent Kit v1 tool metadata, home search, a start action and request refusals. The current [Kit product catalog](https://github.com/levanify/agent-kit/blob/main/src/products.ts) has a fixed list. This release connects directly to Video. Adding Video to a Kit deployment also requires a gateway catalog entry, a Video endpoint and a corresponding Access grant.
+## Connect through Agent Kit
+
+With a [Video-enabled Agent Kit gateway](https://github.com/levanify/agent-kit/blob/main/docs/installation.md), Claude and Codex can use the same Kit endpoint for Video and the other products.
+
+1. Register Video and Kit as separate projects on the same Agent Access server. Run Video in Agent Access mode as described above. Keep the personal demo database separate.
+2. Add a grant for the Video project and the intended organization or group to `KIT_POLICY` on Access. Use `read` for review, or `read` and `write` for editing. Set `VIDEO_MCP=https://video.example.com/mcp` on Kit using the exact registered resource URL. Restart the services after configuration changes.
+3. Connect to the Kit URL and select Video at consent. Reconnect existing clients with a fixed selection to add it. In `kit_home` choose **New video** or search by project title. Use `video_open_video` to see the timeline and `video_cut_video` to edit against its revision.
+4. Use `video_start_render`, `video_render_status` and `video_inspect_frame` for exports. Follow the Studio link to download the MP4 as a signed-in person. Send Kit credentials only to Kit. Direct SDK calls and binary downloads require their own Video credentials.
 
 ## Develop
 
