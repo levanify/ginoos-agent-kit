@@ -1,9 +1,11 @@
-import type { TestContext } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { product, projectAt } from "../src/product.ts";
 import { createServer } from "../src/server.ts";
 import type { Actor } from "../src/store.ts";
+
+/** A test, or what else needs to clean up at its end. */
+export type Ending = { after(work: () => unknown): unknown };
 
 /** More runs of the random tests at night. */
 export const runs = (usual: number) => ({ numRuns: usual * Number(process.env.RUNS || 1) });
@@ -18,7 +20,7 @@ export function must<T>(value: T, what = "a value"): NonNullable<T> {
  * A server and two organizations. Alice is in both and Bob is in Studio. `key` is an agent
  * of Alice in Studio, and `read` is one that may only read.
  */
-export function setup(t: TestContext, origin = `http://localhost:${product.port}`) {
+export function setup(t: Ending, origin = `http://localhost:${product.port}`) {
   const project = projectAt(origin);
   const people = pretendPeople(project);
   const { app, close } = createServer({ origin, people, database: ":memory:" });
