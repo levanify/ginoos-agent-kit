@@ -80,7 +80,7 @@ export function setup(t: TestContext) {
         rpc("tools/call", { name, arguments: args }),
     };
   }
-  return { people, org, other, a, b, c, post, agent, asked };
+  return { app, people, org, other, a, b, c, post, agent, asked };
 }
 export const project = "WEB";
 /** A new project with one task. */
