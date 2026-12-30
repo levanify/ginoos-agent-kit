@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocParserError, type DocParserOptions, docParser, type Parsed } from "../src/index.ts";
-import { done, fastClock, file, runs, SUBMIT, settled, task } from "./stand-in.ts";
+import { done, fastClock, file, inside, runs, SUBMIT, settled, task } from "./stand-in.ts";
 
 /**
  * What the service says is not trusted either: a file may have taken over the worker that read it. Whatever comes back,
@@ -28,15 +28,11 @@ function against(replies: Partial<Record<Kind, Reply>>, options: Partial<DocPars
   const parser = docParser({
     url: "http://service",
     ...options,
-    fetch: (input, init) =>
-      new Promise((resolve, reject) => {
-        const signal = init?.signal;
-        signal?.addEventListener("abort", () => reject(signal.reason));
-        const kind = kindOf(String(input));
-        asked.push(kind);
-        const reply = replies[kind] ?? (() => Response.json(GOOD[kind]));
-        void Promise.resolve().then(reply).then(resolve, reject);
-      }),
+    fetch: inside((url) => {
+      const kind = kindOf(url);
+      asked.push(kind);
+      return (replies[kind] ?? (() => Response.json(GOOD[kind])))();
+    }),
   });
   return { parser, asked };
 }

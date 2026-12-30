@@ -55,6 +55,20 @@ export async function standIn(
   return { parser: docParser({ url: `${url}/`, key: "k", ...options }), asked, url };
 }
 
+/** A service inside the test, for a clock that the test moves. Whoever asks without a pause is stopped. */
+export function inside(answer: (url: string, init: RequestInit) => Response | Promise<Response>) {
+  let asked = 0;
+  return ((input, init = {}) =>
+    new Promise((resolve, reject) => {
+      if (++asked > 5000) throw new Error("It asks again and again.");
+      init.signal?.throwIfAborted();
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      void Promise.resolve()
+        .then(() => answer(String(input), init))
+        .then(resolve, reject);
+    })) satisfies typeof fetch;
+}
+
 /** How many random cases. At night there are more: `RUNS=5000 pnpm test`. */
 export const runs = (usual: number) => ({ numRuns: Number(process.env.RUNS ?? usual) });
 

@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { docParser } from "../src/index.ts";
-import { fastClock, file, runs, settled } from "./stand-in.ts";
+import { fastClock, file, inside, runs, settled } from "./stand-in.ts";
 
 beforeEach(fastClock);
 afterEach(() => {
@@ -23,10 +23,7 @@ it("sends away at once whoever finds the queue full", async () => {
     maxWaiting: 1,
     timeoutMs: 60_000,
     // Never answers.
-    fetch: (_, init) =>
-      new Promise((_, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-      }),
+    fetch: inside(() => new Promise(() => {})),
   });
   const others = Promise.allSettled([parser.parse("1.pdf", file), parser.parse("2.pdf", file)]);
   const from = Date.now();
@@ -56,9 +53,7 @@ it("keeps its promises about the queue in every order of coming, finishing and l
         url: "http://service",
         atOnce,
         maxWaiting,
-        fetch: async (input, init) => {
-          init?.signal?.throwIfAborted();
-          const body = init?.body;
+        fetch: inside((url, { body }) => {
           if (body instanceof FormData) {
             const name = (body.get("files") as File).name;
             running.add(name);
@@ -67,14 +62,14 @@ it("keeps its promises about the queue in every order of coming, finishing and l
             ready.set(name, Date.now() + (files[Number.parseInt(name, 10)]?.takes ?? 0));
             return Response.json({ task_id: name, task_status: "pending" });
           }
-          const name = /([^/]+?)(\?.*)?$/.exec(String(input))?.[1] ?? "";
-          if (String(input).includes("/status/")) {
+          const name = /([^/]+?)(\?.*)?$/.exec(url)?.[1] ?? "";
+          if (url.includes("/status/")) {
             const finished = Date.now() >= (ready.get(name) ?? 0);
             return Response.json({ task_id: name, task_status: finished ? "success" : "started" });
           }
           running.delete(name);
           return Response.json({ status: "success", document: { md_content: `Text of ${name}` } });
-        },
+        }),
       });
 
       const came: number[] = [];
