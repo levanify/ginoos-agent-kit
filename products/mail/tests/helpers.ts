@@ -1,7 +1,8 @@
 import type { Hono } from 'hono'
 import { pretendPeople } from '@agent-access/client/testing'
 import { newAccount, Store } from '../src/store.ts'
-import { Service } from '../src/service.ts'
+import type { Config } from '../src/auth.ts'
+import { Service, type operation } from '../src/service.ts'
 import { appFor } from '../src/server.ts'
 import { seed } from '../src/demo.ts'
 import { createMail, type Draft, type Provider } from '../src/sdk.ts'
@@ -32,6 +33,26 @@ export function must<T>(value: T | undefined | null): T {
   return value
 }
 export const signedIn = () => pretendPeople({ origin, resource: origin + '/mcp', scopes: [] })
+/** A request of the page. */
+export const post = (body: unknown, headers: Record<string, string> = {}) => ({
+  method: 'POST',
+  body: JSON.stringify(body),
+  headers: { 'x-mail-client': '1', 'content-type': 'application/json', ...headers },
+})
+/** A valid input for every operation, about the message or draft `id`. */
+export const inputs = (id: string, revision: string, thread: string) =>
+  ({
+    sync: {},
+    settings: { name: 'Taken', signature: '' },
+    disconnect: {},
+    open: { messageId: id },
+    thread: { thread },
+    draft: { ...input, draftId: id, revision },
+    discard: { draftId: id, revision },
+    send: { draftId: id, revision, key: 'k' },
+    status: { key: 'k' },
+    update: { ids: [id], action: { type: 'trash' } },
+  }) satisfies Record<(typeof operation.options)[number], unknown>
 type App = Pick<Hono, 'request'>
 /** The SDK as somebody's browser uses it: over HTTP, keeping the cookies that the server sets. */
 export function browserOf(app: App, cookie = '') {
@@ -46,12 +67,12 @@ export function browserOf(app: App, cookie = '') {
   })
 }
 /** Two people with two sample mailboxes each. `a` and `b` belong to the first. */
-export function setup() {
+export function setup(clients: Config['clients'] = {}) {
   const people = signedIn(),
     one = people.person('One'),
     two = people.person('Two')
   const db = new Store(':memory:', key),
-    mail = new Service(db, { origin, clients: {} })
+    mail = new Service(db, { origin, clients })
   seed(db, one.id)
   seed(db, two.id)
   const app = appFor(mail, people),

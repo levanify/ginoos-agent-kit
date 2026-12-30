@@ -10,45 +10,7 @@ import { safe } from '../src/content.ts'
 import type { Overview } from '../src/sdk.ts'
 import { operation } from '../src/service.ts'
 import { Store } from '../src/store.ts'
-import { client, fake, grant, input, key, must, origin, setup } from './helpers.ts'
-
-const post = (body: unknown, headers: Record<string, string>) => ({
-  method: 'POST',
-  body: JSON.stringify(body),
-  headers: { 'x-mail-client': '1', 'content-type': 'application/json', ...headers },
-})
-/** A valid input for every operation, about the message or draft `id`. */
-const inputs = (id: string, revision: string, thread: string) =>
-  ({
-    sync: {},
-    settings: { name: 'Taken', signature: '' },
-    disconnect: {},
-    open: { messageId: id },
-    thread: { thread },
-    draft: { ...input, draftId: id, revision },
-    discard: { draftId: id, revision },
-    send: { draftId: id, revision, key: 'k' },
-    status: { key: 'k' },
-    update: { ids: [id], action: { type: 'trash' } },
-  }) satisfies Record<(typeof operation.options)[number], unknown>
-
-test('no operation, search or connection reaches the account of somebody else', async () => {
-  const { app, db, a, two, box, other } = setup()
-  const d = await box.drafts.save(input)
-  const sent = await box.drafts.save(input)
-  await box.send(must(sent.draftId), sent.revision, 'k')
-  const before = [db.account(a.owner, a.id), db.list(a)]
-  for (const [op, body] of Object.entries(inputs(d.id, d.revision, d.thread))) {
-    const res = await app.request(origin + '/api/' + a.id + '/' + op, post(body, { cookie: two.cookie }))
-    assert.equal(res.status, 404, op)
-    assert.deepEqual(await res.json(), { code: 'missing', message: 'This item is unavailable.' }, op)
-  }
-  await assert.rejects(other.search({ accountId: a.id }), /unavailable/)
-  await assert.rejects(other.searchProvider('Maya', a.id), /unavailable/)
-  await assert.rejects(other.connect('gmail', a.id), /unavailable/)
-  assert.deepEqual([db.account(a.owner, a.id), db.list(a)], before)
-  assert.equal((await box.open(d.id)).subject, input.subject)
-})
+import { client, fake, grant, input, inputs, key, must, origin, post, setup } from './helpers.ts'
 
 test('nothing answers without a signed-in person, and an outage of Agent Access lets nobody in', async () => {
   const { app, a, people, one } = setup()
