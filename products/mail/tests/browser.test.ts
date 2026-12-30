@@ -256,3 +256,83 @@ test('hostile mail runs no script, loads nothing and cannot cover the page', asy
     await expect(label(p, 'Message body')).toContainText('End of the letter')
   })
 })
+/** Opens the composer with a message to somebody, and reviews it. */
+async function review(p: Page) {
+  await button(p, 'Compose C').click()
+  await label(p, 'To').fill('person@example.com')
+  await label(p, 'Subject').fill('Lunch')
+  await label(p, 'Message body').fill('First text')
+  await button(p, 'Review').click()
+}
+type Asked = { draftId: string; revision: string; key: string }
+/** Answers requests to send as a provider that `state` describes, and lets the rest through to the demo. */
+async function answering(p: Page, answer: (asked: Asked) => { status?: number; json: object } | undefined) {
+  await p.route('**/send', async (route) => {
+    const asked = route.request().postDataJSON() as Asked
+    const own = answer(asked)
+    await (own ? route.fulfill(own) : route.continue())
+  })
+}
+for (const edited of [false, true])
+  test(
+    'a refused message can be sent from the same composer' + (edited ? ' after an edit' : ' as it was'),
+    async () => {
+      await fixture(1280, async (p) => {
+        // As the server does it: the answer to one key never changes.
+        let refused = ''
+        await answering(p, ({ key, ...asked }) => {
+          refused ||= key
+          return key === refused ? { json: { ...asked, id: key, state: 'rejected' } } : undefined
+        })
+        await review(p)
+        await button(p, 'Send now').click()
+        await expect(p.getByRole('alert')).toContainText('was not sent')
+        if (edited) {
+          await button(p, 'Edit').click()
+          await label(p, 'Message body').fill('Second text')
+          await button(p, 'Review').click()
+          await expect(p.locator('.review')).toContainText('Second text')
+        }
+        await button(p, 'Send now').click()
+        await p.getByText('Sent to demo Sent folder', { exact: true }).waitFor()
+        const { items } = await (await owner(p)).search({ folder: 'sent', subject: 'Lunch' })
+        assert.deepEqual(
+          items.map((m) => m.preview),
+          [edited ? 'Second text' : 'First text'],
+        )
+      })
+    },
+  )
+test('a message that may have been sent can only go out as a copy, after a look in Sent', async () => {
+  await fixture(1280, async (p) => {
+    let unclear = ''
+    await answering(p, ({ key, ...asked }) => {
+      if (unclear && asked.draftId !== unclear) return undefined
+      const again = { code: 'duplicate', message: 'Already submitted. Check Sent before trying again.' }
+      if (unclear) return { status: 409, json: again }
+      unclear = asked.draftId
+      return { json: { ...asked, id: key, state: 'checking' } }
+    })
+    await review(p)
+    await button(p, 'Send now').click()
+    await expect(p.getByRole('alert')).toContainText('Look in Sent first')
+    await expect(button(p, 'Save as copy')).toBeVisible()
+    await expect(p.locator('footer button').filter({ hasText: /Review|Send now/ })).toHaveCount(0)
+    // The way out is still there for who comes back later.
+    await button(p, 'Close composer').click()
+    await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
+    await button(p, 'Edit draft').click()
+    await button(p, 'Review').click()
+    await button(p, 'Send now').click()
+    await expect(p.getByRole('alert')).toContainText('Look in Sent first')
+    await label(p, 'Message body').fill('Second text')
+    await expect(p.getByRole('alert')).toContainText('Look in Sent first')
+    p.once('dialog', (d) => d.accept())
+    await button(p, 'Save as copy').click()
+    await button(p, 'Review').click()
+    await expect(p.locator('.review')).toContainText('Second text')
+    await button(p, 'Send now').click()
+    await p.getByText('Sent to demo Sent folder', { exact: true }).waitFor()
+    assert.equal((await (await owner(p)).search({ folder: 'sent', subject: 'Lunch' })).total, 1)
+  })
+})
