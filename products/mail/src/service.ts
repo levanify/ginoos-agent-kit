@@ -99,22 +99,23 @@ export class Service {
       if (this.locks.get(key) === current) this.locks.delete(key)
     }
   }
+  /** Waits for what runs on the mailbox, because a sync saves the account with the grant it started with. */
   attach(owner: string, provider: Local['provider'], email: string, grant: Grant, accountId?: string) {
-    const prior = this.db
-      .accounts(owner)
-      .find((a) => a.provider === provider && a.grant?.subject === grant.subject)
-    if (accountId && prior?.id !== accountId)
-      throw new MailError('identity', 'Reconnect the original mailbox.')
-    if (prior) {
-      prior.grant = grant
-      prior.error = undefined
-      prior.email = email
-      this.db.save(prior)
-      return prior
-    }
-    const a = newAccount(owner, provider, email, grant)
-    this.db.insert(a)
-    return a
+    const known = () =>
+      this.db.accounts(owner).find((a) => a.provider === provider && a.grant?.subject === grant.subject)
+    return this.serial(known()?.id ?? 'attach', async () => {
+      const prior = known()
+      if (accountId && prior?.id !== accountId)
+        throw new MailError('identity', 'Reconnect the original mailbox.')
+      if (prior) {
+        Object.assign(prior, { grant, email, error: undefined })
+        this.db.save(prior)
+        return prior
+      }
+      const a = newAccount(owner, provider, email, grant)
+      this.db.insert(a)
+      return a
+    })
   }
   adapter(a: Local) {
     return a.provider === 'gmail' ? new Gmail(a, this.db, this.auth) : new Graph(a, this.db, this.auth)

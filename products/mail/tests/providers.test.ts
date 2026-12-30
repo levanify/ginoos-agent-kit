@@ -52,8 +52,8 @@ test('rotated refresh grant saved, origin checks, authorization failures and quo
   assert.equal(after.grant?.refresh, 'rotated')
   assert.ok(must(after.backoff) > Date.now() + 25000)
   await assert.rejects(mail.sync(after), /cooldown/)
-  assert.throws(
-    () => mail.attach(a.owner, 'gmail', input.from, { ...grant, subject: 'different' }, a.id),
+  await assert.rejects(
+    mail.attach(a.owner, 'gmail', input.from, { ...grant, subject: 'different' }, a.id),
     /original mailbox/,
   )
   const auth = new Authorization({

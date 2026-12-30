@@ -162,9 +162,7 @@ export function appFor(mail: Service, people?: People) {
         c.var.browser,
         new URL(c.req.url),
       )
-      const a = await mail.serial(accountId ?? 'attach', async () =>
-        mail.attach(c.var.owner, provider, email, grant, accountId),
-      )
+      const a = await mail.attach(c.var.owner, provider, email, grant, accountId)
       void mail.run(a.owner, a.id, 'sync', {}).catch(() => {})
       return c.redirect('/?connected=1')
     } catch {
