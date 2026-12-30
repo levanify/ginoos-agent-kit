@@ -21,6 +21,7 @@ import {
   key,
   report,
   requireThat as check,
+  type Task,
 } from "./index.js";
 import type { Visit } from "./visit.js";
 
@@ -58,6 +59,15 @@ function tool<Input extends z.ZodObject, Result extends object>(given: {
     },
   };
 }
+/** Without what can be long, because an agent reads everything that it gets. */
+const listed = ({
+  description,
+  comments,
+  checklist,
+  links,
+  references,
+  ...task
+}: Task) => task;
 /** Everything that an agent can do. MCP, HTTP and the page are all made from this list. */
 export const tools = {
   projects: tool({
@@ -151,14 +161,14 @@ export const tools = {
   }),
   search: tool({
     description:
-      "Find matching tasks across active projects or in one project. Filter by assignee ID, priority, overdue or blocked.",
-    contract: read,
+      "Find matching tasks across active projects or in one project. Filter by assignee ID, priority, overdue or blocked. Descriptions, comments, checklists, links and references are left out: task or project has them.",
+    contract: { ...read, actionVersion: 2 },
     input: z.strictObject({
       project: key.optional(),
       filter: filters.optional(),
     }),
     run: async (visit, { filter, project }) =>
-      (await visit.enter()).search(filter, project),
+      (await visit.enter()).search(filter, project).map(listed),
   }),
   metrics: tool({
     description:

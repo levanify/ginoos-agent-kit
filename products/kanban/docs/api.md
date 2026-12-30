@@ -13,7 +13,7 @@ Send JSON via POST to `/api/<name>`. A browser uses a session cookie, the matchi
 | members | `{ "text":"ana" }` or `{}` | Up to 100 people by name, with their IDs. `next` is the `after` of the following page. `partial` means that the directory could not be read to its end |
 | task | `{ "project":"WEB","task":"WEB-1" }` | One task with the revision of its project |
 | project | `{ "project":"WEB" }` | Snapshot with revision, tasks including archived items, columns, cycles and views |
-| search | `{ "project":"WEB", "filter":{"priority":"urgent"} }` | Tasks in rank order. Omit project to search all active projects |
+| search | `{ "project":"WEB", "filter":{"priority":"urgent"} }` | Tasks in rank order, without description, comments, checklist, links and references: `task` and `project` have them. Omit project to search all active projects |
 | metrics | Same input as search with a required project | Task, point and flow totals |
 | history | `{ "project":"WEB","after":0,"limit":100 }` | Changes in revision order after the cursor. Limit 1–200 |
 | inbox | `{}` or `{"before":30}` | Up to 100 notifications, newest first |
@@ -42,7 +42,7 @@ Resolve the assignee from the returned member list. Replace the ID in this examp
 }
 ```
 
-Use the returned revision and task key for the next write. Repeating the same request ID and payload returns the original event. The token is scoped to organization, project, person and agent. Reusing it with another payload or writing a stale revision gives HTTP 409. Read the project and reconsider the edit before retrying. Invalid fields return 400, permission failures 403 and missing objects 404. API bodies are limited to 2 MiB. HTTP auth may challenge with 401. MCP reports tool failures through its protocol.
+Use the returned revision and task key for the next write. Repeating the same request ID and payload returns the original event. The token is scoped to organization, project, person and agent. Reusing it with another payload or writing a stale revision gives HTTP 409. Read the project and reconsider the edit before retrying. Invalid fields return 400, permission failures 403 and missing objects 404. API bodies are limited to 2 MiB. HTTP auth may challenge with 401. If Agent Access cannot be reached the answer is 502, and nothing was changed. MCP reports tool failures through its protocol.
 
 ## Edits
 
@@ -51,7 +51,7 @@ See [the runtime schemas](../src/model.ts) for exact keys and limits. The root e
 - `createProject` takes a name and optional description. Project keys start with a capital letter and have up to 12 uppercase letters or digits. Initial column IDs are backlog, todo, doing, review and done.
 - `configure` accepts name, description, archived or a complete ordered columns array. Each entry has id, name, stage and limit. Stages are backlog, todo, active, done or canceled. A null limit is unlimited. Move every task including archived tasks out before removing a column. Only the creator or an organization admin can configure a project.
 - `create` takes fields and optionally column and before. The default is the first column. `update` takes task and partial fields. Arrays replace the entire value. Null clears a nullable property. Only title is required at creation.
-- Fields include title, description, kind, priority (none, low, medium, high, urgent), assignee, start, due, estimate, labels, checklist, parent, blockedBy, cycle and links. Dates use YYYY-MM-DD. The deadline is inclusive in UTC. Task links stay inside one project. Dependencies are informational. They do not prevent closing a task.
+- Fields include title, description, kind, priority (none, low, medium, high, urgent), assignee, start, due, estimate, labels, checklist, parent, blockedBy, cycle and links, each an http or https address. Dates use YYYY-MM-DD. The deadline is inclusive in UTC. Task links stay inside one project. Dependencies are informational. They do not prevent closing a task.
 - `move` takes task, column and an optional before task ID. Omit before to append. `archive` takes task and archived. Archiving frees a work slot. Restoring checks the limit again.
 - `comment` takes task and body. Changes record the person and any agent acting for them. Assignees receive assignment notifications. Moves and comments notify the assignee and reporter. Authors skip their own notifications.
 - `saveCycle` takes a cycle object with id, name, start and end. Reuse the ID to edit it. `saveView` takes a view object with name and filter. Reuse the name to replace it. `deleteView` takes name.
