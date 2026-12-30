@@ -38,7 +38,7 @@
           "options": {
             "paths": {
               "node:sqlite": "Only src/database.ts opens the database. Ask for the rows of one organization with `new Database(path).of(organization)`.",
-              "@agent-access/client": "Only src/people.ts decides who somebody is. Work with the Session it gives."
+              "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
             }
           }
         }
@@ -53,6 +53,7 @@
     {
       "includes": [
         "src/people.ts",
+        "src/directory.ts",
         "src/http.ts",
         "src/server.ts",
         "src/problem.ts"
@@ -81,7 +82,7 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@agent-access/client": "Only src/people.ts decides who somebody is. Work with the Session it gives."
+                  "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
                 }
               }
             }

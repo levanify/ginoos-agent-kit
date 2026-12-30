@@ -17,6 +17,8 @@ import { LOCAL, Members } from "./members.ts";
 import type { Me } from "./schema.ts";
 import type { Session } from "./session.ts";
 
+export type { Done };
+
 export interface Entered {
   session: Session;
   me: Me;

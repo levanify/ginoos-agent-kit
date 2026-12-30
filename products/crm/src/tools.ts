@@ -5,12 +5,12 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { Done } from "@agent-access/client";
 import type { KitTool } from "@agent-kit/product";
 import { z } from "zod";
 import type { Crm } from "./crm.ts";
 import { refuse } from "./errors.ts";
 import { panel } from "./panel.ts";
+import type { Done } from "./people.ts";
 import { problem } from "./problem.ts";
 import { changes, kinds, schemas } from "./schema.ts";
 import { version } from "./version.ts";
