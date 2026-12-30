@@ -25,7 +25,9 @@ test("a selection follows its clip through any change, or goes away", async () =
       // The clip itself is an object that keeps its identity here, which the page does not see.
       assert.ok(clip && after[found]?.text === clip.text);
       const without = (gone: number) => after.filter((_, i) => i !== gone).map(({ text }) => text);
-      if (after.includes(clip)) assert.deepEqual(without(found), without(after.indexOf(clip)));
+      // Two equal clips can change places. Then the cut is as before, and so is what is selected in it.
+      if (JSON.stringify(after) === JSON.stringify(before)) assert.equal(found, index);
+      else if (after.includes(clip)) assert.deepEqual(without(found), without(after.indexOf(clip)));
     }),
     { numRuns: NIGHT ? 20_000 : 1000 },
   );
