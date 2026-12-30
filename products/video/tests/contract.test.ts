@@ -67,7 +67,7 @@ test("Kit can rely on what every tool says about itself", async (t) => {
 
 test("the panel calls exactly the tools that Kit offers to panels", async (t) => {
   const { tools } = setup(t);
-  const panel = readFileSync(new URL("public/panel.html", root), "utf8");
+  const panel = readFileSync(new URL("public/panel.ts", root), "utf8");
   const called = (await tools()).filter(({ name }) => panel.includes(`"${name}"`)).map(({ name }) => name);
   const offered = (await tools()).filter(({ _meta }) => _meta.kit.panel).map(({ name }) => name);
   assert.deepEqual(called.sort(), offered.sort());

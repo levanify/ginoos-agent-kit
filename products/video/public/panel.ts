@@ -1,0 +1,230 @@
+/** The compact editor beside a chat, as an MCP App. It runs in a sandbox and speaks only to its host. */
+import type { Role } from "@agent-access/client";
+import type { z } from "zod";
+import type { ActionName } from "../src/actions.ts";
+import type { comment, Media, operation, Video } from "../src/engine.ts";
+
+type Opened = {
+  project: Video;
+  media: Media[];
+  comments: z.output<typeof comment>[];
+  role: Role;
+  url: string;
+};
+type Answer = { isError?: boolean; content: { type: string; text?: string; data?: string }[] };
+type Message = {
+  jsonrpc?: string;
+  id?: number;
+  method?: string;
+  params?: Answer;
+  result?: unknown;
+  error?: { message: string };
+};
+type Operation = z.input<typeof operation>;
+/** `index` is added for the selected shot. */
+type Cut = Operation extends infer One ? (One extends Operation ? Omit<One, "index"> : never) : never;
+
+const el = <T extends HTMLElement>(id: string, kind: new () => T) => {
+  const found = document.getElementById(id);
+  if (!(found instanceof kind)) throw Error(`panel.html has no ${kind.name} #${id}`);
+  return found;
+};
+const $ = (id: string) => el(id, HTMLElement);
+const input = (id: string) => el(id, HTMLInputElement);
+const enable = (id: string, enabled: boolean) => $(id).toggleAttribute("disabled", !enabled);
+
+let doc: Opened | null = null;
+let index = 0;
+let time = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
+const opened = () => {
+  if (!doc) throw Error("Opening timeline…");
+  return doc;
+};
+
+let last = 0;
+const requests = new Map<number, (message: Message) => void>();
+const post = (message: object) => parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+function rpc(method: string, params: object) {
+  const id = ++last;
+  return new Promise<unknown>((resolve, reject) => {
+    const alarm = setTimeout(() => {
+      requests.delete(id);
+      reject(Error("Host did not respond."));
+    }, 30000);
+    requests.set(id, (message) => {
+      clearTimeout(alarm);
+      if (message.error) reject(Error(message.error.message));
+      else resolve(message.result);
+    });
+    post({ id, method, params });
+  });
+}
+const say = (text: string) => {
+  $("status").textContent = text;
+};
+function run(action: () => unknown) {
+  Promise.resolve()
+    .then(action)
+    .catch((error) => say(error instanceof Error ? error.message : String(error)));
+}
+function unpack(answer: Answer) {
+  const text = answer.content[0]?.text ?? "";
+  if (answer.isError) throw Error(text);
+  return JSON.parse(text);
+}
+async function call(name: ActionName, input: object = {}) {
+  const video = opened().project.id;
+  return (await rpc("tools/call", { name, arguments: { video, ...input } })) as Answer;
+}
+addEventListener("message", ({ source, data }: MessageEvent<Message | undefined>) => {
+  if (source !== parent || data?.jsonrpc !== "2.0") return;
+  const { id, method, params } = data;
+  const waiting = id !== undefined && requests.get(id);
+  if (method === "ui/notifications/tool-result" && params) run(() => show(unpack(params)));
+  else if (method === "ui/resource-teardown") {
+    clearTimeout(timer);
+    document.body.replaceChildren();
+    post({ id, result: {} });
+  } else if (waiting) {
+    requests.delete(id);
+    waiting(data);
+  }
+});
+run(async () => {
+  await rpc("ui/initialize", {
+    appInfo: { name: "Agent Video", version: "0.1.0" },
+    protocolVersion: "2026-01-26",
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+  });
+  post({ method: "ui/notifications/initialized" });
+  new ResizeObserver(() =>
+    post({ method: "ui/notifications/size-changed", params: { height: document.body.offsetHeight } }),
+  ).observe(document.body);
+});
+
+const begin = (shot: number) =>
+  opened()
+    .project.scenes.slice(0, shot)
+    .reduce((sum, s) => sum + s.seconds, 0);
+const nameOf = (s: Video["scenes"][number]) =>
+  "text" in s ? s.text : "shape" in s ? s.shape : opened().media.find((m) => m.id === s.asset)?.name;
+function select(t: number) {
+  const { scenes } = opened().project;
+  time = Math.max(0, Math.min(t, begin(scenes.length) - 0.001));
+  index = scenes.findIndex((_, i) => time < begin(i + 1));
+  const shot = scenes[index];
+  if (!shot) return;
+  input("bar").value = String(time);
+  $("clock").textContent = time.toFixed(2) + " s";
+  for (const [i, b] of Array.from($("track").children).entries()) b.classList.toggle("active", i === index);
+  const title = document.createElement("strong");
+  title.textContent = nameOf(shot) ?? "";
+  title.style.color = "color" in shot ? shot.color : "white";
+  $("display").replaceChildren(title);
+  $("display").style.background = "background" in shot ? shot.background : "#111";
+  $("caption").hidden = !("text" in shot);
+  input("caption").value = "text" in shot ? shot.text : "";
+  input("seconds").value = String(shot.seconds);
+  enable("back", index > 0);
+  enable("next", index < scenes.length - 1);
+}
+async function preview() {
+  clearTimeout(timer);
+  const { revision } = opened().project;
+  const state: { revision: number; status: string } = unpack(await call("render_status"));
+  if (state.revision !== revision) {
+    say("A new edit is available. Refresh to load it.");
+    return;
+  }
+  if (state.status === "rendering") {
+    say("Rendering…");
+    timer = setTimeout(() => run(preview), 2000);
+    return;
+  }
+  if (state.status !== "ready") {
+    say(state.status === "failed" ? "Render failed." : "Timeline preview · Render to inspect frames.");
+    return;
+  }
+  const at = time;
+  const frame = (await call("inspect_frame", { revision, at })).content.find((c) => c.type === "image");
+  if (frame && at === time) {
+    const image = new Image();
+    image.src = "data:image/jpeg;base64," + frame.data;
+    $("display").replaceChildren(image);
+    say("Rendered frame · " + time.toFixed(2) + " s");
+  }
+}
+function show(now: Opened) {
+  doc = now;
+  const { project, comments, role } = now;
+  $("name").textContent = project.title;
+  $("rev").textContent = "r" + project.revision;
+  input("bar").max = String(begin(project.scenes.length));
+  $("track").replaceChildren(
+    ...project.scenes.map((s, i) => {
+      const b = document.createElement("button");
+      b.style.flex = String(s.seconds);
+      b.textContent = "text" in s ? s.text : "shape" in s ? s.shape : "Video";
+      b.onclick = () => {
+        select(begin(i));
+        run(preview);
+      };
+      return b;
+    }),
+  );
+  $("notes").replaceChildren(
+    ...comments.map((note) => {
+      const p = document.createElement("p");
+      p.textContent = (note.resolved ? "✓ " : "") + note.at + "s · " + note.author + " — " + note.body;
+      return p;
+    }),
+  );
+  const readonly = role !== "editor" && role !== "owner";
+  $("edit").hidden = readonly;
+  $("comment").hidden = role === "viewer";
+  for (const id of ["back", "next", "split", "render"]) $(id).hidden = readonly;
+  select(time);
+  return preview();
+}
+
+const refresh = async () => show(unpack(await call("open_video")));
+const cut = (operation: Cut) =>
+  run(async () => {
+    const { revision } = opened().project;
+    unpack(await call("cut_video", { revision, operations: [{ index, ...operation }] }));
+    await refresh();
+  });
+$("back").onclick = () => cut({ op: "move", to: index - 1 });
+$("next").onclick = () => cut({ op: "move", to: index + 1 });
+$("split").onclick = () => cut({ op: "split", at: time - begin(index) });
+input("bar").oninput = () => select(Number(input("bar").value));
+input("bar").onchange = () => run(preview);
+function apply(event: Event) {
+  event.preventDefault();
+  const shot = opened().project.scenes[index];
+  if (!shot) return;
+  const scene = { ...shot, seconds: Number(input("seconds").value) };
+  cut({ op: "replace", scene: "text" in scene ? { ...scene, text: input("caption").value } : scene });
+}
+$("apply").onclick = apply;
+$("edit").onsubmit = apply;
+function send(event: Event) {
+  event.preventDefault();
+  run(async () => {
+    const { revision } = opened().project;
+    const body = input("message").value;
+    unpack(await call("comment_video", { operationKey: crypto.randomUUID(), revision, at: time, body }));
+    input("message").value = "";
+    await refresh();
+  });
+}
+$("post").onclick = send;
+$("comment").onsubmit = send;
+$("refresh").onclick = () => run(refresh);
+$("full").onclick = () => run(() => rpc("ui/open-link", { url: opened().url }));
+$("render").onclick = () =>
+  run(async () => {
+    unpack(await call("start_render", { revision: opened().project.revision }));
+    await preview();
+  });

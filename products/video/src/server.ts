@@ -3,6 +3,7 @@ import { AccessError, answerSharing, type People } from "@agent-access/client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { actions } from "./actions.ts";
+import { page, studioModule } from "./browser.ts";
 import { compose } from "./composition.ts";
 import { invalid, Refusal } from "./engine.ts";
 import { fileRoutes } from "./files.ts";
@@ -23,7 +24,6 @@ export interface VideoOptions {
   render?: Renderer;
 }
 const denied = () => new Refusal(403, "not_allowed", "This connection cannot perform this action.");
-const local = (name: string) => new URL("../public/" + name, import.meta.url);
 export function createVideo({ origin: address, database, people, render = renderVideo }: VideoOptions) {
   const { origin } = peopleOf(address);
   const store = openStore(database);
@@ -41,12 +41,15 @@ export function createVideo({ origin: address, database, people, render = render
   app.get("/healthz", (c) => c.json({ ok: true, version }));
   app.get("/v1/openapi.json", (c) => c.json(spec));
   const assets = new Map<string, URL>([
-    ["studio.js", local("studio.js")],
-    ["studio.css", local("studio.css")],
     ["share-element.js", new URL(import.meta.resolve("@agent-access/client/share-element"))],
     ["share-words.js", new URL("share-words.js", import.meta.resolve("@agent-access/client/share-element"))],
     ["runtime.js", new URL(import.meta.resolve("@hyperframes/core/runtime"))],
   ]);
+  app.get("/static/studio.css", (c) => c.body(page("studio.css"), 200, { "Content-Type": "text/css" }));
+  app.get("/static/studio/:file", (c) => {
+    const code = studioModule(c.req.param("file"));
+    return code === null ? c.notFound() : c.body(code, 200, { "Content-Type": "text/javascript" });
+  });
   app.get("/static/:file", (c) => {
     const name = c.req.param("file");
     const f =
@@ -57,9 +60,7 @@ export function createVideo({ origin: address, database, people, render = render
         ? new URL(name, import.meta.resolve("@hyperframes/player"))
         : null);
     if (!f) return c.notFound();
-    return c.body(readFileSync(f, "utf8"), 200, {
-      "Content-Type": name.endsWith(".css") ? "text/css" : "text/javascript",
-    });
+    return c.body(readFileSync(f, "utf8"), 200, { "Content-Type": "text/javascript" });
   });
   app.use("*", async (c, next) => {
     const upload = c.req.method === "POST" && /^\/(?:api|v1)\/videos\/[a-f0-9-]+\/media$/.test(c.req.path);
@@ -83,7 +84,7 @@ export function createVideo({ origin: address, database, people, render = render
   app.get("/studio", async (c) => {
     if (!(await people.who(c.req.raw))) return people.ask(c.req.raw);
     c.header("X-Frame-Options", "SAMEORIGIN");
-    return c.html(readFileSync(local("studio.html"), "utf8"));
+    return c.html(page("studio.html"));
   });
   app.get("/connect", async (c) => {
     const who = await people.who(c.req.raw);

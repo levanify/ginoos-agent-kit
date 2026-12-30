@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import type { AgentIdentity } from "@agent-access/client";
 import {
   createMcpHandler,
@@ -8,13 +7,14 @@ import {
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import type { Action } from "./action.ts";
+import { page, script } from "./browser.ts";
 import { Refusal } from "./engine.ts";
 
 export const version = "0.2.0";
 export const maxRequestBodySize = 6 * 1024 * 1024;
 
-const studio = readFileSync(new URL("../public/panel.html", import.meta.url), "utf8");
-const hash = createHash("sha256").update(studio).digest("hex").slice(0, 12);
+const panel = page("panel.html").replace("/* panel.ts */", () => script("panel.ts"));
+const hash = createHash("sha256").update(panel).digest("hex").slice(0, 12);
 export async function mcp(request: Request, actor: AgentIdentity, actions: Action[]) {
   function create() {
     const server = new McpServer(
@@ -36,7 +36,7 @@ export async function mcp(request: Request, actor: AgentIdentity, actions: Actio
           _meta: { ui: { prefersBorder: true } },
         },
         async () => ({
-          contents: [{ uri, mimeType, text: studio }],
+          contents: [{ uri, mimeType, text: panel }],
         }),
       );
     for (const action of actions) {
