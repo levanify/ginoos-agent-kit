@@ -140,8 +140,25 @@ describe.concurrent("many files", () => {
 
 it.concurrent("knows what it reads by the ending", async () => {
   const parser = docParser({ url: "http://localhost:5001" });
-  expect(["a.PDF", "b.jpeg", "c.docx", "d.tif"].every((n) => parser.reads(n))).toBe(true);
-  expect(["a.txt", "b.zip", "c", "pdf"].some((n) => parser.reads(n))).toBe(false);
+  const read =
+    "pdf png jpg jpeg tif tiff bmp webp doc docx ppt pptx xls xlsx odt ods odp rtf epub pages key numbers";
+  for (const ending of read.split(" "))
+    expect([
+      ending,
+      parser.reads(`a.b.${ending}`),
+      parser.reads(`A.${ending.toUpperCase()}`),
+    ]).toEqual([ending, true, true]);
+  for (const name of ["a.txt", "b.zip", "c", "pdf", "a.pdf.exe", "a.constructor", "a.pdf ", ""])
+    expect([name, parser.reads(name)]).toEqual([name, false]);
+});
+
+it.concurrent("is ready when the service says so, and only then", async () => {
+  const { parser, asked } = await standIn((_, n) => ({ status: n === 1 ? 200 : 503, body: "" }));
+  expect([await parser.ready(), await parser.ready()]).toEqual([true, false]);
+  expect(asked.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    "GET /ready",
+    "GET /ready",
+  ]);
 });
 
 it.concurrent("refuses every limit out of bounds at the start", async () => {
