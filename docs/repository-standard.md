@@ -71,3 +71,16 @@ products together, large random runs. To make a job fast, first look at where it
 ## Merging
 
 `main` accepts only pull requests whose `check` passed. The rule applies to administrators too. Without it every other rule here is advice.
+
+## What stops an agent that is stuck
+
+An agent that cannot meet a rule could change the rule. So what loosens one is compared with `main`:
+
+- A limit in `maxLines` can only fall. A new file never gets one.
+- `skip` can not grow, and the catalogue can not be switched off.
+- An exception ends within 90 days, and can not be extended.
+- A lint rule has to be an error, also where `overrides` change it. Only tests may use `any`.
+- A test in the catalogue has to exist outside comments, and may not return at once.
+
+`tests/standard.test.ts` tries each way around. One way stays open: a pull request can change `scripts/standard.mjs` or the
+workflow itself. The check called `fleet` compares every repository with this one each night and fails when a copy differs.
