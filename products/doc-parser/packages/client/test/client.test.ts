@@ -19,6 +19,23 @@ describe.concurrent("a file", () => {
     );
   });
 
+  it("of slides has no pages, because the service divides them in the wrong places", async () => {
+    // What Docling 2.159 says about three slides, when it is asked to divide them.
+    const { parser, asked } = await standIn((path, n) =>
+      works(
+        asked[0]?.body.includes("md_page_break_placeholder")
+          ? "One\n\nTwo\n\n<!-- next page 7f3a -->\n\nThree\n\n<!-- next page 7f3a -->"
+          : "One\n\nTwo\n\nThree",
+      )(path, n),
+    );
+    for (const name of ["a.pptx", "a.odp", "a.key"])
+      expect(await parser.parse(name, file)).toEqual({
+        text: "One\n\nTwo\n\nThree",
+        pages: null,
+        missing: null,
+      });
+  });
+
   it("without any text is empty, and no error", async () => {
     const { parser } = await standIn(works("<!-- image -->"));
     expect(await parser.parse("beach.png", file)).toEqual({ text: "", pages: null, missing: null });
@@ -141,14 +158,28 @@ describe.concurrent("many files", () => {
 it.concurrent("knows what it reads by the ending", async () => {
   const parser = docParser({ url: "http://localhost:5001" });
   const read =
-    "pdf png jpg jpeg tif tiff bmp webp doc docx ppt pptx xls xlsx odt ods odp rtf epub pages key numbers";
+    "pdf png jpg jpeg tif tiff bmp webp docx pptx xlsx odt ods odp epub pages key numbers";
   for (const ending of read.split(" "))
     expect([
       ending,
       parser.reads(`a.b.${ending}`),
       parser.reads(`A.${ending.toUpperCase()}`),
     ]).toEqual([ending, true, true]);
-  for (const name of ["a.txt", "b.zip", "c", "pdf", "a.pdf.exe", "a.constructor", "a.pdf ", ""])
+  // The service would need LibreOffice for the old Office formats, and has none: a healthy file would count as broken.
+  for (const name of [
+    "a.doc",
+    "a.ppt",
+    "a.xls",
+    "a.rtf",
+    "a.txt",
+    "b.zip",
+    "c",
+    "pdf",
+    "a.pdf.exe",
+    "a.constructor",
+    "a.pdf ",
+    "",
+  ])
     expect([name, parser.reads(name)]).toEqual([name, false]);
 });
 
