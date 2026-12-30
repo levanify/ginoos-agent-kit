@@ -88,6 +88,7 @@ interface Result {
 const FINISHED = ["success", "partial_success", "failure", "skipped"] as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const isAtWork = (task: Task) => task.status === "pending" || task.status === "started";
 const isNone = (v: unknown) => v === null || v === undefined;
 
 /** What the service said, or undefined if a document parser does not talk like that. Null is an endless answer. */
@@ -202,11 +203,11 @@ export function docParser(options: DocParserOptions): DocParser {
     const id = encodeURIComponent(task.id);
     // The service may hold its answer back for that long. With its queue it does not and answers at once, so the
     // pause is made here: short at first, for small files, and longer for those that take minutes.
-    for (let pause = 200; task.status === "pending" || task.status === "started"; ) {
+    for (let pause = 200; isAtWork(task); pause = Math.min(pause * 1.3, 3_000)) {
       const asked = Date.now();
       task = await ask(`/status/poll/${id}?wait=${POLL_SECONDS}`, taskOf, signal);
-      if (Date.now() - asked < 200) await sleep(pause, signal, "it is still at work");
-      pause = Math.min(pause * 1.3, 3_000);
+      if (isAtWork(task) && Date.now() - asked < 200)
+        await sleep(pause, signal, "it is still at work");
     }
     if (task.status === "failure") throw new Gone(task.error);
     return ask(`/result/${id}`, resultOf, signal);
