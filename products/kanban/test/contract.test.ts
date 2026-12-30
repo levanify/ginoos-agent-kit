@@ -1,27 +1,21 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { checkContract } from "@agent-kit/product/check";
 import { setup } from "./support.ts";
 
 const file = (path: string) => new URL("../" + path, import.meta.url);
 const text = (path: string) => readFileSync(file(path), "utf8");
 
 /**
- * Agents and Agent Kit depend on these names, inputs and contracts. Adding a tool or an optional input
- * is safe. Anything else breaks somebody who has the old list.
+ * Agents and Agent Kit depend on the names, inputs and contracts of what is released. If a change is
+ * meant, raise its `actionVersion` and run `UPDATE_CONTRACT=1 pnpm test`.
  */
-test("the tools that are released stay as they are", async (t) => {
-  const { tools } = await setup(t).agent(["read", "write"]).rpc("tools/list");
-  for (const { _meta } of tools)
-    if (_meta.ui) _meta.ui.resourceUri = "ui://agent-kanban/project-….html";
-  const released = "test/released/tools.json";
-  if (process.env.UPDATE_TOOLS)
-    writeFileSync(file(released), JSON.stringify(tools, null, 2) + "\n");
-  assert.deepEqual(
-    tools,
-    JSON.parse(text(released)),
-    "If the change is meant, run `UPDATE_TOOLS=1 pnpm test` and look at the difference.",
-  );
+test("the tools that are released keep working in Agent Kit", async (t) => {
+  const { rpc } = setup(t).agent(["read", "write"]);
+  const { tools } = await rpc("tools/list");
+  const { resources } = await rpc("resources/list");
+  checkContract("test/released/contract.json", { tools, resources });
 });
 
 test("the guide has every tool and the server has the version of the package", async (t) => {

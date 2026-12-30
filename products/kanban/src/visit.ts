@@ -1,5 +1,6 @@
 import type {
   AgentIdentity,
+  Done,
   Identity,
   Members,
   People,
@@ -14,11 +15,12 @@ import {
 
 type Member = Session["members"][number];
 /** Who asks, and what they may do. Who else is in the organization is asked for when it is needed. */
-export type Visitor = Omit<Session, "members" | "directoryPartial">;
+type Visitor = Omit<Session, "members" | "directoryPartial">;
 
-export function visitorFrom(
+function visitorFrom(
   who: Identity | AgentIdentity,
   org: string,
+  trace: string | null,
 ): Visitor {
   const membership = who.organizations.find((o) => o.id === org);
   check(
@@ -36,6 +38,7 @@ export function visitorFrom(
   return {
     organization: org,
     delegated: !!agent?.kit,
+    ...(agent?.kit && trace ? { trace } : {}),
     actor: { id, name, ...(agent ? { agent: agent.agent } : {}) },
     admin: membership.role === "admin",
     write: !agent || agent.scopes.includes("write"),
@@ -53,7 +56,15 @@ const FIRST = 1000;
  * moment, because an identity can be remembered from before they left. `Kanban.for` refuses them then.
  * Nothing here is kept for the next request.
  */
-export function visit(db: Kanban, people: People, visitor: Visitor) {
+export function visit(
+  db: Kanban,
+  people: People,
+  who: Identity | AgentIdentity,
+  org: string,
+  /** Joins what Kit and we say about one call. */
+  trace: string | null,
+) {
+  const visitor = visitorFrom(who, org, trace);
   const { organization, actor } = visitor;
   const everybody: Principal = `organization:${organization}`;
   const member = (id: string): Principal => `member:${organization}:${id}`;
@@ -98,6 +109,10 @@ export function visit(db: Kanban, people: People, visitor: Visitor) {
 
   return {
     visitor,
+    /** Tells Agent Access what an agent did. What a person does here is in the history of the project. */
+    record(done: Done) {
+      if ("agent" in who) people.record(who, { ...done, trace });
+    },
     /** For what needs no other people. */
     enter: async () => open(await current([actor.id])),
     async commit(change: Change) {

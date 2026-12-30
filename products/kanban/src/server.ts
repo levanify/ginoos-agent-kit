@@ -47,6 +47,15 @@ if (demo && people.kind === "me")
     }),
   );
 const app = application(db, people, origin);
-serve({ fetch: app.fetch, hostname: env.HOST || "127.0.0.1", port }, () =>
-  console.log("Agent Kanban", origin),
+const server = serve(
+  { fetch: app.fetch, hostname: env.HOST || "127.0.0.1", port },
+  () => console.log("Agent Kanban", origin),
 );
+/** Ends what is under way, and tells Agent Access what agents did until now. */
+function stop() {
+  server.close(() => {
+    void people.recorded().finally(() => db.close());
+  });
+}
+process.once("SIGINT", stop);
+process.once("SIGTERM", stop);

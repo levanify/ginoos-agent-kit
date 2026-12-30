@@ -43,11 +43,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
+    "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
     "lucide": "^1.96.0",
     "prettier": "^3.10.3",
     "typescript": "7.1.2"

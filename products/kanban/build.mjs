@@ -1,5 +1,7 @@
 import { build } from "esbuild";
-import { copyFile } from "node:fs/promises";
+import { copyFile, readFile } from "node:fs/promises";
+
+const { dependencies } = JSON.parse(await readFile("package.json", "utf8"));
 await build({
   entryPoints: ["web/app.ts"],
   bundle: true,
@@ -8,12 +10,19 @@ await build({
 });
 for (const file of ["index.html", "style.css", "panel.html"])
   await copyFile("web/" + file, "dist/web/" + file);
-// Agent Access is distributed as a local tarball. Inline its runtime so consumers can install from a packed SDK.
+// @agent-access/client is not published, so the files that run its code have it inside.
 await build({
-  entryPoints: ["src/server.ts"],
+  entryPoints: ["src/server.ts", "src/http.ts"],
   bundle: true,
   format: "esm",
   platform: "node",
-  external: ["./http.js", "./index.js", "./demo.js", "@hono/node-server"],
-  outfile: "dist/server.js",
+  external: [
+    "./demo.js",
+    "./http.js",
+    "./index.js",
+    "./tools.js",
+    "./visit.js",
+    ...Object.keys(dependencies),
+  ],
+  outdir: "dist",
 });
