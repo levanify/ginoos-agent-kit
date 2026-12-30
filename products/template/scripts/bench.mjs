@@ -16,11 +16,13 @@
  *   "bench": "node scripts/bench.mjs sh -c 'pnpm build && node evals/headline.ts'"
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const KEPT = "evals/baselines";
+/** What was downloaded. It stays out of git, and can be large. */
+const DATA = "evals/data";
 const FORMS = ["public", "synthetic", "comparison"];
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 const say = (text = "") => console.log(text);
@@ -62,9 +64,10 @@ function problemsOf(result) {
 const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
 /**
  * The 95% interval of the mean difference, from drawing the cases again 2,000 times. The same input gives the same answer.
+ * One of many groups looks different by chance, so the more there are, the wider the interval of each.
  * Cases with the same `from`, such as one document or one template, are drawn together, because they rise and fall together.
  */
-function interval(some, difference) {
+function interval(some, difference, groups = 1) {
   const drawn = [...Map.groupBy(some, ([, { id, from }]) => from ?? id).values()].map((pairs) => pairs.map(difference));
   let seed = 1;
   const random = () => {
@@ -74,7 +77,8 @@ function interval(some, difference) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   const means = Array.from({ length: 2000 }, () => mean(drawn.flatMap(() => drawn[Math.floor(random() * drawn.length)]))).sort((a, b) => a - b);
-  return [means[49], means[1949]];
+  const cut = Math.floor(50 / groups);
+  return [means[cut], means[1999 - cut]];
 }
 
 const isTime = (unit) => /^(ms|s)$/.test(unit);
@@ -117,10 +121,11 @@ function compare(old, now) {
     }
     const both = pairs.filter((pair) => pair.every(({ values }) => Number.isFinite(values[name])));
     if (!both.length) continue;
-    const row = (title, some) => {
+    const groups = new Set(both.map(([, { group }]) => group));
+    const row = (title, some, among) => {
       const sides = [0, 1].map((side) => some.map((pair) => pair[side].values[name]));
       const scale = scaleOf(unit, sides.flat());
-      const [low, high] = interval(some, ([a, b]) => scale.to(b.values[name]) - scale.to(a.values[name]));
+      const [low, high] = interval(some, ([a, b]) => scale.to(b.values[name]) - scale.to(a.values[name]), among);
       const sources = new Set(some.map(([, { id, from }]) => from ?? id)).size;
       const good = better === "higher" ? low > 0 : high < 0;
       const bad = better === "higher" ? high < 0 : low > 0;
@@ -131,7 +136,7 @@ function compare(old, now) {
     };
     row(name + (name === now.main ? " (main)" : ""), both);
     if (name !== now.main) continue;
-    for (const group of new Set(both.map(([, { group }]) => group))) row(`  ${group}`, both.filter(([, one]) => one.group === group));
+    for (const group of groups) row(`  ${group}`, both.filter(([, one]) => one.group === group), groups.size);
     const worse = both.filter(([a, b]) => !b.held && (better === "higher" ? b.values[name] < a.values[name] : b.values[name] > a.values[name]));
     if (worse.length) say(`  Got worse: ${worse.slice(0, 20).map(([, { id }]) => id).join("; ")}${worse.length > 20 ? ` and ${worse.length - 20} more` : ""}`);
   }
@@ -171,18 +176,24 @@ function run(command, folder, version) {
   return checked(out);
 }
 
+const INSTALL = {
+  "pnpm-lock.yaml": ["pnpm", "install", "--frozen-lockfile"],
+  "package-lock.json": ["npm", "ci"],
+  "bun.lock": ["bun", "install", "--frozen-lockfile"],
+};
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 /** The older version in a folder of its own, measured with the benchmark of today. */
 function runOld(command, ref) {
-  const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const commit = git("rev-parse", "--short", `${ref}^{commit}`);
   const folder = join(mkdtempSync(join(tmpdir(), "bench-old-")), "repo");
   git("worktree", "add", "--detach", "--quiet", folder, commit);
   try {
     rmSync(join(folder, "evals"), { recursive: true, force: true });
-    cpSync("evals", join(folder, "evals"), { recursive: true });
-    const manager = (read("package.json").packageManager ?? "npm").split("@")[0];
-    if (["pnpm-lock.yaml", "package-lock.json", "bun.lock"].some((name) => existsSync(join(folder, name))))
-      execFileSync(manager, manager === "npm" ? ["ci"] : ["install", "--frozen-lockfile"], { cwd: folder, stdio: "inherit" });
+    cpSync("evals", join(folder, "evals"), { recursive: true, filter: (path) => path !== DATA });
+    if (existsSync(DATA)) symlinkSync(resolve(DATA), join(folder, DATA));
+    // The older version can have had another package manager.
+    const [, install] = Object.entries(INSTALL).find(([lockfile]) => existsSync(join(folder, lockfile))) ?? [];
+    if (install) execFileSync(install[0], install.slice(1), { cwd: folder, stdio: ["ignore", 2, 2] });
     return run(command, folder, `${ref} (${commit})`);
   } finally {
     git("worktree", "remove", "--force", folder);
@@ -205,7 +216,8 @@ else {
   const save = take("--save", 0);
   if (!command.length) stop("Say how to run the benchmark: node scripts/bench.mjs tsx evals/headline.ts");
   const old = against && runOld(command, against);
-  const now = run(command, resolve("."), `${read("package.json").version ?? "0.0.0"}`);
+  const changed = git("status", "--porcelain", "--", ".", `:!${KEPT}`) ? ", with changes" : "";
+  const now = run(command, resolve("."), `${read("package.json").version ?? "0.0.0"} (${git("rev-parse", "--short", "HEAD")}${changed})`);
   summary(now);
   if (old) compare(old, now);
   else for (const path of kept()) if (read(path).benchmark === now.benchmark) compare(checked(path), now);

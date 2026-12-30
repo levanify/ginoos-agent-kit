@@ -22,6 +22,17 @@ function copy(t: TestContext) {
     if (path && existsSync(join(root, path))) cpSync(join(root, path), join(folder, path));
   run("git", "init", "--quiet");
   run("git", "add", "--all");
+  run(
+    "git",
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "--quiet",
+    "--message",
+    "x",
+  );
   run("pnpm", "install", "--frozen-lockfile", "--prefer-offline");
   return { folder, run };
 }
@@ -59,5 +70,5 @@ test("pnpm new refuses a name that Agent Kit or the code could not use", (t) => 
   const { run } = copy(t);
   for (const name of ["Client-Invoices", "", "pages", "version"])
     assert.throws(() => run("pnpm", "new", name), /Use one word|uses the word/, name);
-  assert.equal(run("git", "status", "--porcelain").replaceAll(/^A .*\n/gm, ""), "");
+  assert.equal(run("git", "status", "--porcelain"), "");
 });
