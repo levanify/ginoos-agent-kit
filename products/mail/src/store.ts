@@ -107,12 +107,14 @@ export class Store {
   insert(a: Local) {
     this.db.prepare('INSERT INTO accounts VALUES(?,?,?)').run(a.id, a.owner, this.encode(a))
   }
-  save(a: Local) {
-    if (
-      !this.db.prepare('UPDATE accounts SET body=? WHERE id=? AND owner=?').run(this.encode(a), a.id, a.owner)
-        .changes
-    )
-      throw missing()
+  /**
+   * Writes these fields, here and in the database, and no others: `a` may be as old as a long sync,
+   * and somebody else may have written the rest since.
+   */
+  change(a: Local, fields: Partial<Omit<Local, 'id' | 'owner' | 'provider'>>) {
+    const body = this.encode({ ...this.account(a.owner, a.id), ...fields })
+    this.db.prepare('UPDATE accounts SET body=? WHERE id=? AND owner=?').run(body, a.id, a.owner)
+    Object.assign(a, fields)
   }
   remove(a: Local) {
     this.db.prepare('DELETE FROM accounts WHERE id=? AND owner=?').run(a.id, a.owner)

@@ -149,11 +149,8 @@ export class Authorization {
     if (!a.grant) throw AUTH()
     if (a.grant.expires < Date.now() + 60000) {
       const { refresh, subject } = a.grant
-      a.grant = {
-        ...(await this.exchange(a.provider, { grant_type: 'refresh_token', refresh_token: refresh })),
-        subject,
-      }
-      db.save(a)
+      const fresh = await this.exchange(a.provider, { grant_type: 'refresh_token', refresh_token: refresh })
+      db.change(a, { grant: { ...fresh, subject } })
     }
     return a.grant.access
   }
@@ -252,8 +249,8 @@ export class Remote {
       response.status === 429 ||
       (response.status === 403 && /rateLimit|quota/i.test(await response.text()))
     ) {
-      a.backoff = Date.now() + 1000 * (Number(response.headers.get('Retry-After')) || 60)
-      this.db.save(a)
+      const seconds = Number(response.headers.get('Retry-After')) || 60
+      this.db.change(a, { backoff: Date.now() + 1000 * seconds })
       throw new MailError('throttled', 'Provider limit reached. Retry later.', 429)
     }
     if (!response.ok)

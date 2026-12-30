@@ -99,7 +99,7 @@ export class Service {
       if (this.locks.get(key) === current) this.locks.delete(key)
     }
   }
-  /** Waits for what runs on the mailbox, because a sync saves the account with the grant it started with. */
+  /** Waits for what runs on the mailbox, because that may renew the grant it started with. */
   attach(owner: string, provider: Local['provider'], email: string, grant: Grant, accountId?: string) {
     const known = () =>
       this.db.accounts(owner).find((a) => a.provider === provider && a.grant?.subject === grant.subject)
@@ -108,8 +108,7 @@ export class Service {
       if (accountId && prior?.id !== accountId)
         throw new MailError('identity', 'Reconnect the original mailbox.')
       if (prior) {
-        Object.assign(prior, { grant, email, error: undefined })
-        this.db.save(prior)
+        this.db.change(prior, { grant, email, error: undefined })
         return prior
       }
       const a = newAccount(owner, provider, email, grant)
@@ -172,7 +171,8 @@ export class Service {
       a.error = e instanceof MailError ? e.message : 'Provider unavailable. Showing cached mail.'
       throw e
     } finally {
-      this.db.save(a)
+      const { synced, error, partial, pushError, aliases, collections, folders, checkpoints } = a
+      this.db.change(a, { synced, error, partial, pushError, aliases, collections, folders, checkpoints })
     }
     return publicAccount(a)
   }
@@ -299,8 +299,7 @@ export class Service {
         case 'sync':
           return this.sync(a)
         case 'settings':
-          Object.assign(a, settings.parse(input))
-          this.db.save(a)
+          this.db.change(a, settings.parse(input))
           return publicAccount(a)
         case 'disconnect': {
           if (!a.demo)

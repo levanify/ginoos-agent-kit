@@ -189,11 +189,9 @@ export class Gmail extends Remote {
       } while (more)
     } catch (e) {
       if (!(e instanceof MailError && e.status === 404)) throw e
-      a.checkpoints = {}
-      a.partial = true
       db.transaction(() => {
         for (const m of db.list(a)) db.drop(a, m.id)
-        db.save(a)
+        db.change(a, { checkpoints: {}, partial: true })
       })
       return this.syncFresh()
     }

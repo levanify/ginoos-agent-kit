@@ -13,7 +13,7 @@ const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2
 const day = 86400000
 const lease = z.object({ id: z.string(), expirationDateTime: z.string() })
 export async function renew(remote: Remote) {
-  const { a, auth } = remote,
+  const { a, auth, db } = remote,
     { push, origin } = auth.config
   if (!push || a.demo || (a.watch && a.watch.renew > Date.now())) return
   if (a.provider === 'gmail' && push.google) {
@@ -21,7 +21,7 @@ export async function renew(remote: Remote) {
       method: 'POST',
       body: { topicName: push.google.topic },
     })
-    a.watch = { id: a.email, renew: Math.min(expiration - 3600000, Date.now() + day) }
+    db.change(a, { watch: { id: a.email, renew: Math.min(expiration - 3600000, Date.now() + day) } })
   }
   if (a.provider === 'outlook' && push.microsoft) {
     const expirationDateTime = new Date(Date.now() + 5 * day).toISOString()
@@ -31,7 +31,7 @@ export async function renew(remote: Remote) {
           method: 'PATCH',
           body: { expirationDateTime },
         })
-        a.watch.renew = Date.parse(r.expirationDateTime) - day
+        db.change(a, { watch: { ...a.watch, renew: Date.parse(r.expirationDateTime) - day } })
         return
       } catch (e) {
         if (!(e instanceof MailError && [404, 410].includes(e.status))) throw e
@@ -49,7 +49,7 @@ export async function renew(remote: Remote) {
         clientState: secret,
       },
     })
-    a.watch = { id: r.id, secret, renew: Date.parse(r.expirationDateTime) - day }
+    db.change(a, { watch: { id: r.id, secret, renew: Date.parse(r.expirationDateTime) - day } })
   }
 }
 export async function unsubscribe(remote: Remote) {

@@ -117,8 +117,7 @@ function mailbox(provider: Provider, first: Outcome) {
     if (path === '/profile' || path.startsWith('/history')) return json({ historyId: '1' })
     return json({ value: [] })
   })
-  setup.a.folders = { sentitems: 'sent', drafts: 'drafts' }
-  setup.db.save(setup.a)
+  setup.db.change(setup.a, { folders: { sentitems: 'sent', drafts: 'drafts' } })
   return {
     ...setup,
     seen,

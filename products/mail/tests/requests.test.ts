@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mime } from '../src/content.ts'
-import type { Action, Provider } from '../src/sdk.ts'
+import type { Action, Collection, Folder, Provider } from '../src/sdk.ts'
 import { operation } from '../src/service.ts'
 import { fake, grant, input, inputs, origin, post } from './helpers.ts'
 
@@ -38,13 +38,19 @@ function account(provider: Provider, folder: Place, tags: string[] = []) {
     return Response.json({ historyId: '7', value: [] })
   })
   const { db, a, calls } = f
-  a.folders = { inbox: 'inbox', archive: 'archive', trash: 'trash', junk: 'junk', drafts: 'drafts' }
-  a.collections = [
+  const folders: Record<string, Folder> = {
+    inbox: 'inbox',
+    archive: 'archive',
+    trash: 'trash',
+    junk: 'junk',
+    drafts: 'drafts',
+  }
+  const collections: Collection[] = [
     { id: 'Work', name: 'Work', kind: 'label' },
     { id: 'cat:Work', name: 'Work', kind: 'category' },
     { id: 'Later', name: 'Later', kind: 'folder' },
   ]
-  db.save(a)
+  db.change(a, { folders, collections })
   const row = {
     accountId: a.id,
     id: 'm',

@@ -29,7 +29,7 @@ async function known() {
   const d = await s.box.drafts.save({ ...input, subject: 'Waiting' })
   const { id, revision } = await s.box.drafts.save({ ...input, subject: 'Gone out' })
   const sent = await s.box.send(id, revision, 'sent')
-  s.db.save({ ...s.a, synced: 0 })
+  s.db.change(s.a, { synced: 0 })
   return { ...s, m, d, sent }
 }
 type Known = Awaited<ReturnType<typeof known>>

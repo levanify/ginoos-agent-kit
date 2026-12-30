@@ -225,8 +225,7 @@ for (const outcome of ['accepted', 'timeout', 'rejected']) {
       }
       throw Error(path)
     })
-    a.folders.s = 'sent'
-    db.save(a)
+    db.change(a, { folders: { s: 'sent' } })
     const send = () => box.send('fixed', 'rev', 'a')
     const [x, y] = await Promise.all([send(), send()])
     assert.equal(

@@ -20,8 +20,7 @@ async function notified(
 ) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const f = fake(provider, answer, push)
-  f.a.watch = { id: 'lease', secret: 'lease-secret', renew: Date.now() + 1e9 }
-  f.db.save(f.a)
+  f.db.change(f.a, { watch: { id: 'lease', secret: 'lease-secret', renew: Date.now() + 1e9 } })
   /** How many syncs have started one second later. */
   const later = async () => {
     t.mock.timers.tick(1000)

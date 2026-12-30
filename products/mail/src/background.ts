@@ -15,10 +15,7 @@ export function backgroundSync(mail: Service, people: People) {
   return {
     /** After a notification of the provider. Several within a second are one sync. */
     wake(a: Local, renew = false) {
-      if (renew && a.watch) {
-        a.watch.renew = 0
-        db.save(a)
-      }
+      if (renew && a.watch) db.change(a, { watch: { ...a.watch, renew: 0 } })
       if (scheduled.has(a.id)) return
       scheduled.add(a.id)
       setTimeout(() => {
