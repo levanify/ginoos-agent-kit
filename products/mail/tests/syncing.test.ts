@@ -129,26 +129,35 @@ test('Outlook may name only what changed in a message, and the rest stays as it 
     categories: ['Home'],
     parentFolderId: 'archive',
     hasAttachments: false,
-    changeKey: 'k2',
     internetMessageId: '<new@example.com>',
   }
-  const after = async (change: Row) => {
-    const { box, news, list } = outlook()
+  /** Outlook gives the new version in one of two ways. Without it the message could not be changed. */
+  const versions = { key: { changeKey: 'k2' }, etag: { '@odata.etag': 'W/"k2"' }, none: {} }
+  const after = async (change: Row, now: Row) => {
+    const { box, mails, news, list } = outlook()
+    mails.set('m1', now)
     news.inbox = [outlookRow('m1')]
     await box.sync()
     news.inbox = [change]
     await box.sync()
     return must(list()[0])
   }
-  const names = Object.keys(changed)
+  const names = Object.keys(changed),
+    ways = ['key', 'etag', 'none'] as const,
+    version = fc.constantFrom(...ways)
   await fc.assert(
-    fc.asyncProperty(fc.subarray(names), async (some) => {
+    fc.asyncProperty(fc.subarray(names), version, async (some, how) => {
       const change = { id: 'm1', ...Object.fromEntries(some.map((name) => [name, changed[name]])) }
-      const { accountId: _a, ...partly } = await after(change)
-      const { accountId: _b, ...whole } = await after({ ...outlookRow('m1'), ...change })
+      const now = { ...outlookRow('m1'), ...change, changeKey: 'k2' }
+      const { accountId: _a, ...partly } = await after({ ...change, ...versions[how] }, now)
+      const { accountId: _b, ...whole } = await after(now, now)
+      assert.equal(partly.revision, 'k2')
       assert.deepEqual(partly, whole)
     }),
-    { numRuns: runs, examples: [[['isRead']], ...names.map((name): [string[]] => [[name]])] },
+    {
+      numRuns: runs,
+      examples: ways.flatMap((how) => names.map((name): [string[], typeof how] => [[name], how])),
+    },
   )
 })
 
