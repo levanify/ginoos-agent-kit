@@ -79,7 +79,8 @@ export async function perform(
 ) {
   const started = performance.now();
   const report = (outcome: Outcome, item = about.safeParse(given).data?.note) => {
-    if (!actor.agent) return;
+    // The panel looks for news by itself. That is nothing that the agent did.
+    if (!actor.agent || (action.hidden && action.scope === "read")) return;
     const agent: AgentIdentity = { ...actor, agent: actor.agent };
     const ms = performance.now() - started;
     people.record(agent, { action: action.name, outcome, trace: traceOf(request), item, ms });

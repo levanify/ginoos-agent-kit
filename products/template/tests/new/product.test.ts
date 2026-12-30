@@ -21,7 +21,8 @@ function copy(t: TestContext) {
   });
   for (const path of files.split("\n"))
     if (path && existsSync(join(root, path))) cpSync(join(root, path), join(folder, path));
-  run("git", "init", "--quiet");
+  run("git", "init", "--quiet", "--initial-branch", "main");
+  run("git", "remote", "add", "origin", folder);
   run("git", "add", "--all");
   run(
     "git",
@@ -70,6 +71,6 @@ for (const [name, item, ...options] of [
 test("pnpm new refuses a name that Agent Kit or the code could not use", (t) => {
   const { run } = copy(t);
   for (const name of ["Client-Invoices", "", "pages", "version", "cases", "groups"])
-    assert.throws(() => run("pnpm", "new", name), /Use one word|uses the word/, name);
+    assert.throws(() => run("pnpm", "new", name), /Use one word|uses the word|is a word of/, name);
   assert.equal(run("git", "status", "--porcelain"), "");
 });

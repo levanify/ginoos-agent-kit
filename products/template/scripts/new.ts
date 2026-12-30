@@ -8,7 +8,9 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
+import { Script } from "node:vm";
 
 const text = { type: "string" } as const;
 const { values, positionals } = parseArgs({
@@ -26,7 +28,13 @@ for (const word of [name, item])
   if (!/^[a-z][a-z0-9]{1,19}$/.test(word))
     throw Error(`Use one word of lowercase letters instead of "${word}": pnpm new invoices --item invoice`);
 if (!/^\d{4,5}$/.test(port)) throw Error("The port is a number, such as 4630.");
-for (const word of [name, item])
+for (const word of [name, item]) {
+  try {
+    new Script(`"use strict"; async () => { let ${word}; }`);
+    new DatabaseSync(":memory:").exec(`CREATE TABLE ${word}(${word} TEXT)`);
+  } catch {
+    throw Error(`"${word}" is a word of JavaScript or SQL. Choose another name or --item.`);
+  }
   if (
     run("git", "ls-files", "src", "public")
       .split("\n")
@@ -35,6 +43,7 @@ for (const word of [name, item])
     throw Error(
       `The code uses the word "${word}" for something else already. Choose another name or --item.`,
     );
+}
 function has(path: string, word: string) {
   return new RegExp(`\\b${word}\\b`, "i").test(readFileSync(path, "utf8"));
 }

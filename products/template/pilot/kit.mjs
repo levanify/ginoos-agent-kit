@@ -95,7 +95,7 @@ await withSuite(19870, async (suite) => {
   assert.ok((await colleague.raw(through("add_to_note"), { note, text: "No" })).isError);
   console.log(`${name} signed in and shared it with ${found.name}: passed`);
 
-  const done = (await actions()).filter(({ action }) => action !== "view_note");
+  const done = await actions();
   const about = done.filter((one) => one.item === note).map(({ action, outcome }) => `${action} ${outcome}`);
   const times = (call) => about.filter((one) => one === call).length;
   // Kit and the product both report each call, and Agent Access shows it once.
