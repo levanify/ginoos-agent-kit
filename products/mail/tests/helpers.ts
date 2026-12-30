@@ -24,6 +24,8 @@ export const input: Draft = {
   bcc: [],
   files: [],
 }
+/** How many random cases a property tries. The nightly run sets more. */
+export const runs = Number(process.env.RANDOM_RUNS ?? 100)
 /** The value, or a failed test when there is none. */
 export function must<T>(value: T | undefined | null): T {
   if (value === undefined || value === null) throw new Error('The test expected a value here.')
