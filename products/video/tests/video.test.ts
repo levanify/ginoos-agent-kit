@@ -61,6 +61,10 @@ test("read scopes, organization and person boundaries, revocation", async (t) =>
   const video = await sdk.create();
   await sdk.render(video.id, video.revision);
   assert.deepEqual(await client(read).read(video.id), video);
+  assert.equal((await sdk.open(video.id)).role, "owner");
+  assert.equal((await client(read).open(video.id)).role, "viewer");
+  assert.equal((await client(read).status(video.id)).studio, origin + "/studio#" + video.id);
+  assert.equal((await sdk.list("x".repeat(200))).length, 0);
   await assert.rejects(client(read).create(), { status: 403 });
   for (const token of [
     people.allow(bob.id, { organization: org }),
@@ -207,8 +211,15 @@ test("Kit can discover, start, search and open a video without an MCP session", 
   };
   const { tools } = await rpc("tools/list", {});
   const kit = (name: string) => tools.find((tool: { name: string }) => tool.name === name)._meta.kit;
-  assert.deepEqual(kit("list_videos"), { v: 1, panel: true, scope: "read", home: { search: "text" } });
-  assert.deepEqual(kit("create_video"), { v: 1, panel: true, scope: "write", start: "New video" });
+  assert.deepEqual(kit("list_videos"), { v: 1, panel: false, scope: "read", home: { search: "text" } });
+  assert.deepEqual(kit("create_video"), { v: 1, panel: false, scope: "write", start: "New video" });
+  assert.deepEqual(
+    tools
+      .filter(({ name }: { name: string }) => kit(name).panel)
+      .map(({ name }: { name: string }) => name)
+      .sort(),
+    ["comment_video", "cut_video", "inspect_frame", "open_video", "render_status", "start_render"],
+  );
   const call = (name: string, args: object) => rpc("tools/call", { name, arguments: args });
   await call("create_video", {});
   const [project] = await sdk.list();
