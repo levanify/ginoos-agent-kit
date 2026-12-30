@@ -13,9 +13,13 @@ const syncs = (calls: { path: string }[]) =>
   calls.filter((c) => /^\/(labels|mailFolders\/inbox)/.test(c.path)).length
 
 /** A live account with a notification lease, and a clock that the test moves. */
-async function notified(t: TestContext, provider: Provider) {
+async function notified(
+  t: TestContext,
+  provider: Provider,
+  answer: (path: string) => Response | Promise<Response> = () => new Response(null, { status: 503 }),
+) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const f = fake(provider, () => new Response(null, { status: 503 }), push)
+  const f = fake(provider, answer, push)
   f.a.watch = { id: 'lease', secret: 'lease-secret', renew: Date.now() + 1e9 }
   f.db.save(f.a)
   /** How many syncs have started one second later. */
@@ -45,6 +49,33 @@ test('POST /hooks/outlook syncs only for the secret of the lease, and once for m
   assert.equal(must(db.account(a.owner, a.id).watch).renew, 0)
   assert.equal(await send([{ subscriptionId: 'lease' }]), 400)
   assert.equal(await send(Array(501).fill(event)), 400)
+})
+
+test('POST /hooks/outlook during a sync still renews the lease afterwards', async (t) => {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  const { app, db, a, box, calls, later } = await notified(t, 'outlook', async (path) => {
+    const lease = { id: 'lease', expirationDateTime: new Date(Date.now() + 1e9).toISOString() }
+    if (path.includes('/subscriptions')) return Response.json(lease)
+    await held
+    const folder = /^\/mailFolders\/(\w+)\?/.exec(path)?.[1]
+    return Response.json(folder ? { id: folder } : { value: [] })
+  })
+  const renewals = () => calls.filter((c) => c.path.includes('/subscriptions')).length
+  const running = box.sync()
+  while (!calls.length) await new Promise(setImmediate)
+  const event = {
+    subscriptionId: 'lease',
+    clientState: 'lease-secret',
+    lifecycleEvent: 'reauthorizationRequired',
+  }
+  assert.equal((await app.request(origin + '/hooks/outlook', post({ value: [event] }))).status, 202)
+  release()
+  await running
+  assert.equal(renewals(), 0)
+  assert.equal(db.account(a.owner, a.id).watch?.renew, 0)
+  await later()
+  assert.equal(renewals(), 1)
+  assert.ok(must(db.account(a.owner, a.id).watch).renew > Date.now())
 })
 
 test('POST /hooks/outlook repeats the question of Microsoft as plain text', async () => {
