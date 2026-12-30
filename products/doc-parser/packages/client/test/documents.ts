@@ -12,11 +12,13 @@ export function zip(members: Record<string, string | Uint8Array>): Uint8Array<Ar
   let offset = 0;
   for (const [name, data] of Object.entries(members)) {
     const content = Buffer.from(data as Uint8Array);
-    const packed = deflateRawSync(content);
+    // Whoever opens an EPUB or an OpenDocument file knows it by this member, which is not packed.
+    const plain = name === "mimetype";
+    const packed = plain ? content : deflateRawSync(content);
     const path = Buffer.from(name);
     const about = Buffer.alloc(26);
     about.writeUInt16LE(20, 0);
-    about.writeUInt16LE(8, 4);
+    about.writeUInt16LE(plain ? 0 : 8, 4);
     about.writeUInt32LE(crc32(content), 10);
     about.writeUInt32LE(packed.length, 14);
     about.writeUInt32LE(content.length, 18);
