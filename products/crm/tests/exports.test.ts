@@ -134,17 +134,16 @@ test("the lists that forms are made of are what the server accepts", async (t) =
     assert.ok(!changes[kind].safeParse({ surprise: 1 }).success);
     assert.ok(!schemas[kind].safeParse({}).success);
   }
-  assert.deepEqual(filters.parse({ limit: "5" }), {
-    limit: 5,
-    offset: 0,
-    q: "",
-  });
+  const followUp = { name: "Next", due: "2026-05-01" };
+  assert.ok(!changes.interactions.safeParse({ followUp }).success);
+  const all = { limit: 100, offset: 0, q: "" };
+  assert.deepEqual(filters.parse({}), all);
+  assert.deepEqual(filters.parse({ limit: "5" }), { ...all, limit: 5 });
   for (const channel of channels)
     await api.create("interactions", {
       ...{ name: channel, channel, occurredAt: "2026-05-01T09:00:00Z" },
     });
   for (const pipeline of ["Sales", "Investment", "Fundraising"] as const) {
-    assert.ok(templates[pipeline].some((stage) => closed.includes(stage)));
     for (const stage of templates[pipeline]) {
       const deal = { name: stage, companyId, pipeline, stage };
       if (lost.includes(stage))
@@ -152,7 +151,32 @@ test("the lists that forms are made of are what the server accepts", async (t) =
       await api.create("deals", { ...deal, reason: "Price" });
     }
   }
-  assert.ok(lost.every((stage) => closed.includes(stage)));
+});
+
+test("channels and stages keep their names and order, because records hold them", () => {
+  assert.deepEqual(channels, [
+    "Meeting",
+    "Call",
+    "Email",
+    "Introduction",
+    "Note",
+  ]);
+  const { Sales, Investment, Fundraising, ...others } = templates;
+  assert.deepEqual(others, {});
+  assert.equal(
+    Sales.join(),
+    "Discovery,Qualified,Proposal,Negotiation,Won,Lost",
+  );
+  assert.equal(
+    Investment.join(),
+    "Sourced,Screening,Diligence,Committee,Invested,Passed",
+  );
+  assert.equal(
+    Fundraising.join(),
+    "Target,Contacted,Meeting,Diligence,Soft circle,Signed,Declined",
+  );
+  assert.equal(closed.join(), "Won,Lost,Invested,Passed,Signed,Declined");
+  assert.deepEqual(lost, ["Passed", "Lost", "Declined"]);
 });
 
 /** Node cannot read JSX, so Vite does, as for the page. */

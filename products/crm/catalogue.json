@@ -197,10 +197,12 @@
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
     ],
     "agent-crm-sdk channels": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ],
     "agent-crm-sdk closed": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ],
     "agent-crm-sdk day": [
       "tests/exports.test.ts: a day is the date in a time zone, some days from now"
@@ -218,7 +220,8 @@
       "tests/exports.test.ts: links are the ids of everything a record points to"
     ],
     "agent-crm-sdk lost": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ],
     "agent-crm-sdk openTasks": [
       "tests/exports.test.ts: open tasks are those to do now, by date and then priority"
@@ -227,7 +230,8 @@
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
     ],
     "agent-crm-sdk templates": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ],
     "agent-crm-sdk/react Avatar": [
       "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
@@ -254,10 +258,12 @@
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
     ],
     "agent-crm-sdk/schema channels": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ],
     "agent-crm-sdk/schema closed": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ],
     "agent-crm-sdk/schema day": [
       "tests/exports.test.ts: a day is the date in a time zone, some days from now"
@@ -275,7 +281,8 @@
       "tests/exports.test.ts: links are the ids of everything a record points to"
     ],
     "agent-crm-sdk/schema lost": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ],
     "agent-crm-sdk/schema openTasks": [
       "tests/exports.test.ts: open tasks are those to do now, by date and then priority"
@@ -284,7 +291,8 @@
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
     ],
     "agent-crm-sdk/schema templates": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
+      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
     ]
   },
   "commands": {

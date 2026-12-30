@@ -10,7 +10,7 @@ pnpm build && pnpm test:browser     # run it after a change of the page. CHROMIU
 pnpm build && pnpm demo             # http://localhost:4620 with sample data
 ```
 
-`node --test tests/organizations.test.ts` runs one file, and needs no build. `FC_RUNS=20000 node --test tests/random.test.ts` looks for
+`node --test tests/organizations.test.ts` runs one file, and needs no build. `FC_RUNS=10000 node --test tests/random.test.ts` looks for
 rare cases, as `.github/workflows/nightly.yml` does.
 
 ## Where things go

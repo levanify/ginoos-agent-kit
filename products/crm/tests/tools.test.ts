@@ -18,6 +18,8 @@ type Prepared = Record<
 type Input = Record<string, unknown>;
 type Example = {
   input(p: Prepared): Input;
+  /** How many records there are more afterwards. */
+  adds?: number;
   /** A part of what the tool gives. */
   gives(p: Prepared): unknown;
   /** The same over HTTP, for tools that have an endpoint of their own. */
@@ -36,7 +38,9 @@ const create = (
   data: (p: Prepared) => Input,
   gives: (p: Prepared) => Input = data,
   hidden?: (p: Prepared) => Input,
+  adds = 1,
 ): Example => ({
+  adds,
   input: (p) => ({ key: "new", data: data(p) }),
   gives: (p) => ({ ...gives(p), version: 1, createdBy: p.me }),
   http: (_, { data }) => ["POST", `/v1/${kind}`, data as object],
@@ -63,9 +67,9 @@ const secretDeal = (p: Prepared) => ({ kind: "deals", id: p.secret });
 
 const examples: Record<ToolName, Example> = {
   search: {
-    input: () => ({ kind: "people", q: "noor" }),
-    gives: (p) => ({ total: 1, items: [{ id: p.person, name: "Noor" }] }),
-    http: () => ["GET", "/v1/people?q=noor"],
+    input: () => ({ kind: "deals", q: "RENEW" }),
+    gives: (p) => ({ total: 1, items: [{ id: p.deal, name: "Renewal" }] }),
+    http: () => ["GET", "/v1/deals?q=RENEW"],
   },
   get: {
     input: (p) => ({ kind: "deals", id: p.deal }),
@@ -140,6 +144,7 @@ const examples: Record<ToolName, Example> = {
     // The company of the person at that time.
     (p) => ({ name: "Second call", companyIds: [p.company] }),
     (p) => ({ name: "Call", channel: "Call", occurredAt, dealIds: [p.secret] }),
+    2,
   ),
   update_interaction: update("interactions", (p) => p.meeting, {
     notes: "They agreed",
@@ -244,7 +249,9 @@ async function prepare(t: TestContext) {
 const codeOf = (reply: { _meta?: unknown }) =>
   (reply._meta as { error?: { code: string } } | undefined)?.error?.code;
 
-for (const [name, { input, gives, http, hidden }] of Object.entries(examples)) {
+for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
+  examples,
+)) {
   test(`${name}: gives the same directly, through Kit and over HTTP`, async (t) => {
     for (const way of ["direct", "kit"] as const) {
       const world = await prepare(t);
@@ -308,6 +315,7 @@ for (const [name, { input, gives, http, hidden }] of Object.entries(examples)) {
       JSON.stringify(before) === JSON.stringify(once),
       !writes(name),
     );
+    assert.equal(first(once).length - first(before).length, adds);
     assert.deepEqual(await direct.call(`crm_${name}`, given), answer);
     assert.deepEqual(everything(), once);
   });
