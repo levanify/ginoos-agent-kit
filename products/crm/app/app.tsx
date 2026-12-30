@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   CrmError,
+  fold,
   type Kind,
   type Me,
   type Pipeline,
@@ -406,11 +407,11 @@ function Found({
   query: string;
   open: (item: Item) => void;
 }) {
+  const wanted = fold(query);
   const found = itemsOf(w).filter(({ record }: { record: Draft }) =>
-    [record.name, record.notes, record.email, record.domain]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+    fold(
+      [record.name, record.notes, record.email, record.domain].join(" "),
+    ).includes(wanted),
   );
   return (
     <>

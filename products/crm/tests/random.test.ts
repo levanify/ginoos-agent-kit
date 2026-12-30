@@ -7,7 +7,7 @@ import { Database } from "../src/database.ts";
 import { localDirectory } from "../src/directory.ts";
 import { CrmError } from "../src/errors.ts";
 import { LOCAL, Members } from "../src/members.ts";
-import { type Kind, kinds, linksOf } from "../src/schema.ts";
+import { fold, type Kind, kinds, linksOf } from "../src/schema.ts";
 import { first } from "./crew.ts";
 
 const numRuns = Number(process.env.FC_RUNS ?? 60);
@@ -289,5 +289,26 @@ test("an import adds what its preview said, and nothing when it is repeated", as
       db.close();
     }),
     { numRuns },
+  );
+});
+
+test("a text is found by any part of it, in any case and Unicode form", async () => {
+  const forms = ["NFC", "NFD", "NFKC", "NFKD"] as const;
+  const text = fc.oneof(
+    fc.string({ unit: "grapheme", maxLength: 20 }),
+    fc.string({
+      unit: fc.constantFrom(..."aéßøŁİıςΣёй가각がｶﾞकि אָأ"),
+      maxLength: 20,
+    }),
+  );
+  await fc.assert(
+    fc.property(text, text, text, (before, part, after) => {
+      const whole = fold(`${before} ${part} ${after}`);
+      for (const form of forms)
+        assert.ok(whole.includes(fold(part.normalize(form))));
+      assert.ok(whole.includes(fold(part.toUpperCase())));
+      assert.equal(fold(whole), whole);
+    }),
+    { numRuns: numRuns * 10 },
   );
 });

@@ -10,7 +10,7 @@ const names: [name: string, typed: string[], other: string][] = [
   ["Nguyễn Văn Đức", ["Nguyen Van Duc", "nguyễn"], "Nguyan"],
   ["Łukasz Żółć", ["Lukasz Zolc"], "Lukosz"],
   ["Søren Ærø", ["Soren Aero"], "Saren"],
-  ["Jürgen Straße", ["jurgen strasse", "STRASSE"], "strase"],
+  ["Jürgen Straße", ["jurgen strasse", "STRASSE", "STRAẞE"], "strase"],
   ["İpek Işık", ["ipek isik"], "ipak"],
   ["Þóra Guðrún", ["Thora Gudrun"], "Thura"],
   ["Νικόστρατος", ["ΝΙΚΟΣ", "νικοστρατος"], "νικοτ"],

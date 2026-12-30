@@ -11,6 +11,7 @@ import {
   type Context,
   type Kind,
   filters,
+  fold,
   type Links,
   linksOf,
   type Member,
@@ -301,6 +302,6 @@ function matches(record: Searchable, wanted: z.output<typeof filters>) {
     (!wanted.status || record.status === wanted.status) &&
     (!wanted.dueThrough ||
       (record.due !== undefined && record.due <= wanted.dueThrough)) &&
-    words.join(" ").toLowerCase().includes(wanted.q.toLowerCase())
+    fold(words.join(" ")).includes(fold(wanted.q))
   );
 }

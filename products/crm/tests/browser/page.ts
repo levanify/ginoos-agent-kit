@@ -84,6 +84,11 @@ test("a local member works with every kind of record", async (t) => {
   const peer = new CrmClient(url, b.token);
   assert.equal((await peer.list("tasks", { q: "Personal" })).total, 0);
 
+  await api.create("people", { name: "José García" });
+  await page.reload();
+  await page.getByPlaceholder("Search your workspace").fill("jose garcia");
+  await page.locator("article").getByText("José García").waitFor();
+
   // Editing the notes must not round the time or lose its zone.
   const occurredAt = "2027-02-05T09:15:42.175+03:00";
   const timed = await api.create("interactions", {
