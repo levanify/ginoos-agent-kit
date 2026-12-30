@@ -14,7 +14,8 @@
 - Fixed: a server went down when the database was closed or busy for some seconds during a render.
 - Fixed: WebVTT files with a header, notes, styles or regions can be imported.
 - Fixed: Studio refused to move a subtitle behind the next one.
-- Fixed: a caption covered the text layer at the bottom of the picture. The layer now moves up while captions share its time.
+- Fixed: labels and captions at the same place covered each other when they shared some time. Now they stand below each
+  other, labels in their order and captions at the bottom.
 - Fixed: a player that asks for the last bytes of a file gets them.
 - Releases have a package to install, `agent-video-sdk-0.3.0.tgz`, with the client, the server and the engine.
 - The server needs Node 26. An existing database is upgraded when it starts, so copy it first.

@@ -2,12 +2,9 @@ import { readFileSync } from "node:fs";
 import { openComposition } from "@hyperframes/sdk";
 import { strToU8 } from "fflate";
 import { duration, type Media, type Video, video } from "./engine.ts";
+import { escapeText, stack } from "./stack.ts";
 import { serializeCaptions } from "./subtitles.ts";
 
-const escapeText = (value: string) =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const captionText = (text: string) =>
-  `<span style="font-size:${text.length > 85 ? 30 : 36}px">${escapeText(text)}</span>`;
 const effects = {
   none: "",
   noir: "grayscale(1)",
@@ -55,21 +52,16 @@ export async function compose(input: Video, media: Media[], base = "") {
     }
     pos += s.seconds;
   }
+  const aside = stack(
+    v.overlays.filter((s) => "text" in s),
+    v.subtitles,
+  );
   for (const [i, s] of v.overlays.entries()) {
     if ("asset" in s) {
       clips.push(
         `<video ${attributes(s.start, s.seconds, i + 1)} src="${base}${mediaPath(source(s.asset))}" muted playsinline preload="auto" data-has-audio="false" data-media-start="${s.trim}" style="inset:auto;left:${s.x}%;top:${s.y}%;width:${s.width}%;height:${s.width}%;object-fit:cover;opacity:${s.opacity}"></video>`,
       );
-    } else {
-      const captions = v.subtitles.filter(
-        (c) => c.start < s.start + s.seconds && s.start < c.start + c.seconds && s.position === "bottom",
-      );
-      // The captions once more, unseen, so that the browser leaves as much room as they need.
-      const room = captions.map((c) => captionText(c.text)).join("");
-      clips.push(
-        `<aside ${attributes(s.start, s.seconds, i + 1)} style="color:${s.color};font-size:${s.size}px;align-items:${room ? "center" : { top: "flex-start", center: "center", bottom: "flex-end" }[s.position]}"${room && ' data-above=""'}><span>${escapeText(s.text)}</span>${room && `<div class="room" aria-hidden="true">${room}</div>`}</aside>`,
-      );
-    }
+    } else clips.push(aside(s, attributes(s.start, s.seconds, i + 1)));
   }
   for (const [i, s] of v.audio.entries()) {
     clips.push(
@@ -77,17 +69,15 @@ export async function compose(input: Video, media: Media[], base = "") {
     );
   }
   for (const s of v.subtitles)
-    clips.push(
-      `<aside ${attributes(s.start, s.seconds, 1 + v.overlays.length + v.audio.length)} style="align-items:flex-end;color:white;padding:0 44px 36px">${captionText(s.text)}</aside>`,
-    );
+    clips.push(aside(s, attributes(s.start, s.seconds, 1 + v.overlays.length + v.audio.length)));
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
  *{box-sizing:border-box;margin:0}body,#root{width:1280px;height:720px;overflow:hidden;background:black}
  #root{position:relative;font:700 60px "DejaVu Sans",sans-serif;text-align:center}
  .clip{position:absolute;inset:0;width:100%;height:100%}
  section,aside{display:flex;align-items:center;justify-content:center;padding:64px}
  span{overflow-wrap:anywhere;max-width:100%;white-space:pre-wrap;line-height:1.16}
- aside[data-above]{flex-direction:column;justify-content:flex-end;gap:12px;padding-bottom:36px}
- .room{display:grid;justify-items:center;margin:0 -20px;visibility:hidden}.room span{grid-area:1/1;align-self:end}
+ aside{flex-direction:column;gap:12px}aside div{display:grid;place-items:center}aside div>span{grid-area:1/1}
+ .captions{margin:0 -20px}.captions span{align-self:end}.room{visibility:hidden}
  aside span{padding:.22em .45em;background:#090c15b8;border-radius:.18em}
  </style></head><body><div id="root" data-composition-id="root" data-no-timeline data-width="1280" data-height="720" data-start="0" data-duration="${duration(v)}">${clips.join("\n")}</div>
  <script>window.addEventListener("hf-seek",e=>{for(const el of document.querySelectorAll("[data-transition]")){
