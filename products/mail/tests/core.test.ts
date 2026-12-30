@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { input, key, setup, grant, must } from './helpers.ts'
+import { fake, input, key, setup, grant, must } from './helpers.ts'
 import { Store, newAccount } from '../src/store.ts'
 import { safe, mime, readMime } from '../src/content.ts'
 import type { Action } from '../src/sdk.ts'
@@ -171,3 +171,43 @@ test('account operation queue keeps edits serialized and other accounts responsi
   assert.deepEqual(log, ['first', 'other', 'released', 'second'])
   assert.equal(mail.locks.size, 0)
 })
+for (const provider of ['gmail', 'outlook'] as const)
+  test(provider + ': a mailbox that got a new address sends from it, in capitals or not', async () => {
+    const raw = await mime({ ...input, from: 'New.Name@Example.com' })
+    const google = { id: 'v', threadId: 't', labelIds: ['DRAFT'], raw }
+    const row = {
+      id: 'd',
+      changeKey: 'v',
+      isDraft: true,
+      from: { emailAddress: { address: 'New.Name@Example.com' } },
+    }
+    const recipients = [{ emailAddress: { address: 'person@example.com' } }]
+    const { mail, db, a, one, box } = fake(provider, (path, init) => {
+      if (path === '/drafts/send' || path.endsWith('/send')) return Response.json({ id: 'sent' })
+      if (path === '/settings/sendAs')
+        return Response.json({
+          sendAs: [{ sendAsEmail: 'team@example.com', verificationStatus: 'accepted' }],
+        })
+      if (path === '/drafts' || (path === '/messages' && init.method === 'POST'))
+        return Response.json({ id: 'd' })
+      if (path.startsWith('/drafts/d'))
+        return Response.json({
+          message: { ...google, payload: { headers: [{ name: 'From', value: 'New.Name@Example.com' }] } },
+        })
+      if (path.startsWith('/messages/d')) return Response.json({ ...row, toRecipients: recipients })
+      return Response.json({ value: [], historyId: '1', id: path })
+    })
+    await box.sync()
+    const others = provider === 'gmail' ? ['team@example.com'] : []
+    await mail.attach(one.id, provider, 'new.name@example.com', grant)
+    assert.deepEqual(db.account(one.id, a.id).aliases, ['new.name@example.com', ...others])
+    const save = (from: string) => box.drafts.save({ ...input, from })
+    await assert.rejects(save(input.from), /verified sender/)
+    await save('new.name@example.com')
+    const saved = await save('New.Name@Example.com')
+    assert.equal((await box.send('d', saved.revision, 'k')).state, 'submitted')
+    // An account from before this was repaired has the address, and not the sender.
+    db.change(db.account(one.id, a.id), { aliases: [input.from], checkpoints: {} })
+    await box.sync()
+    assert.deepEqual(db.account(one.id, a.id).aliases, ['new.name@example.com', ...others])
+  })

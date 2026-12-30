@@ -212,6 +212,18 @@ test('a message that is only a remote picture says why it looks empty', async ()
     await expect(p.locator('.paper')).not.toContainText('tracker.example')
   })
 })
+test('a draft opens with the sender that the account offers, in whatever capitals it was saved', async () => {
+  await fixture(1280, async (p) => {
+    const { box, account } = await owner(p)
+    await box.drafts.save({ ...input, from: account.email.toUpperCase(), subject: 'Capitals' })
+    await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
+    await button(p, 'Edit draft').click()
+    await expect(label(p, 'Subject')).toHaveValue('Capitals')
+    await label(p, 'Message body').fill('Changed')
+    await button(p, 'Review').click()
+    await expect(p.locator('.review')).toContainText('From ' + account.email)
+  })
+})
 test('the list says how many messages the provider could not give, and the accounts say whose', async () => {
   await fixture(1360, async (p) => {
     await p.route('**/api/overview', async (route) => {
