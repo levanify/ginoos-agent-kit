@@ -18,6 +18,10 @@ export type Summary = z.output<typeof summary>;
 export const version = summary.omit({ id: true }).extend({ author: z.string() });
 export type Version = z.output<typeof version>;
 
+/** The same for every way to write a word: capitals and accents make no difference. */
+export const fold = (text: string) =>
+  text.normalize("NFKD").replace(/\p{M}/gu, "").toUpperCase().toLowerCase();
+
 /** Adds lines at the end, whatever was written there since. */
 export function append(now: Content, text: string): Content {
   const next = body.safeParse(now.body ? `${now.body}\n${text}` : text);

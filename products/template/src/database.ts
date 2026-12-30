@@ -2,6 +2,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from "node:sqlite";
+import { fold } from "./model.ts";
 import { STEPS } from "./schema.ts";
 
 /** SQL about one organization, and SQL about one note in it. */
@@ -22,6 +23,7 @@ export function openDatabase(path: string) {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL");
+  db.function("fold", { deterministic: true }, (text) => fold(String(text)));
   try {
     migrate(db);
   } catch (error) {

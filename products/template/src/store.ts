@@ -10,7 +10,7 @@ import {
 } from "@agent-access/client";
 import { z } from "zod";
 import { type NoteRows, openDatabase } from "./database.ts";
-import { append, type Content, type Note, note, Refusal, revision, summary, version } from "./model.ts";
+import { append, type Content, fold, type Note, note, Refusal, revision, summary, version } from "./model.ts";
 
 /** Who asks, and in which organization: a person in the browser, or an agent for a person. */
 export type Actor = Identity & {
@@ -126,19 +126,23 @@ export function openStore(path: string) {
   }
 
   return {
-    /** The 30 that this actor may open and that were changed last. */
-    list: (actor: Actor, text: string) =>
-      db
+    /** What this actor may open, changed last first, 30 at once. `next` is the `after` for the ones that follow. */
+    list(actor: Actor, text: string, after = "") {
+      const found = db
         .of(actor.organization)
         .all(
           `SELECT DISTINCT note AS id, revision, title, updated
            FROM shares JOIN notes USING(organization, note) JOIN versions USING(organization, note, revision)
            WHERE organization=:organization AND principal IN (SELECT value FROM json_each(:principals))
-             AND instr(lower(title), lower(:text)) > 0
-           ORDER BY updated DESC, note LIMIT 30`,
-          { text, principals: JSON.stringify(actor.principals) },
+             AND instr(fold(title), :text) > 0 AND (:after = '' OR updated || note < :after)
+           ORDER BY updated DESC, note DESC LIMIT 31`,
+          { text: fold(text), after, principals: JSON.stringify(actor.principals) },
         )
-        .map((row) => summary.parse(row)),
+        .map((row) => summary.parse(row));
+      const notes = found.slice(0, 30);
+      const last = found.length > notes.length && notes.at(-1);
+      return { notes, next: last ? last.updated + last.id : null };
+    },
     create(actor: Actor, content: Content, key?: string) {
       const principal: Principal = `member:${actor.organization}:${actor.person.id}`;
       if (!actor.principals.includes(principal))

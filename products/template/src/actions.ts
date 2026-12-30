@@ -30,19 +30,27 @@ export function actions(store: Store, origin: string) {
     action({
       name: "list_notes",
       path: "/notes",
-      description: "Find notes by title. Without a text, the ones changed last.",
+      description:
+        "Find notes by title, 30 at once. Without a text, the ones changed last. `next` is there if there are more.",
       scope: "read",
-      input: z.strictObject({ text: z.string().trim().max(200).default("") }),
+      input: z.strictObject({
+        text: z.string().trim().max(200).default(""),
+        after: z
+          .string()
+          .max(100)
+          .default("")
+          .describe("The `next` of the answer before, to get what follows."),
+      }),
       kit: { home: { search: "text" } },
-      run(actor, { text }) {
-        const notes = store.list(actor, text);
+      run(actor, { text, after }) {
+        const { notes, next } = store.list(actor, text, after);
         const items = notes.map(
           ({ id, title, updated }): KitItem => ({
             ...{ id, title, type: "note", at: updated },
             open: { tool: "read_note", arguments: { note: id } },
           }),
         );
-        return { data: { notes }, items };
+        return { data: { notes, next }, items };
       },
     }),
     action({
