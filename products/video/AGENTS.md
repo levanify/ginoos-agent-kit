@@ -55,6 +55,7 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 | A released tool keeps its name. If its input or Kit contract changes, its `actionVersion` rises | `tests/contract.test.ts` with `tests/kit-contract.json` |
 | Every tool, address, export, method of the client and command is in `catalogue.json` with a test | `tests/catalogue.test.ts`, `scripts/standard.mjs` |
 | Agent Access hears once of everything that an agent does, and never what somebody wrote | `tests/report.test.ts`, `tests/actions.test.ts` |
+| A test compares lists in full, with `has` of `tests/support.ts` | lint, with `scripts/exact-lists.grit` |
 | One worker renders at a time, and a late one publishes nothing | `tests/lease.test.ts`, in every order of events |
 | A cut operation can be taken back, and a restored revision is the same as before | `tests/engine.test.ts`, with random cuts |
 | The panel calls tools with `toolName`, so it works under any name of the product | `tests/browser/panel.test.ts` |
