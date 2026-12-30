@@ -116,7 +116,11 @@ async function startSuite(port, close) {
       const result = await raw(name, args);
       const data = result.content.find(({ type }) => type === "text")?.text;
       if (result.isError) throw Error(`${name} ${data?.slice(0, 300)}`);
-      return /^(tables|whiteboard|video|kit)_/.test(name) ? JSON.parse(data) : data;
+      try {
+        return JSON.parse(data);
+      } catch {
+        return data; // Some products answer in words.
+      }
     };
     const tools = async () => (await client.listTools()).tools.map(({ name }) => name);
     return { client, call, raw, tools };

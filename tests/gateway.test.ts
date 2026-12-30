@@ -174,10 +174,13 @@ test("What is personal says so, and never stands next to shared work", async (t)
 
 test("Admins can read what each agent did, without anything that somebody wrote", async (t) => {
   let answer: () => Response = () => reply(text("Secret plan"));
+  const refresh = tool("refresh_base", {}, true);
+  refresh._meta.ui = { visibility: ["app"] };
   const { call, reported } = await kit(t, {
-    tables: product([tool("edit_base"), tool("read_base", {}, true)], () => answer()),
+    tables: product([tool("edit_base"), tool("read_base", {}, true), refresh], () => answer()),
   });
   await call("tables_edit_base", { says: "Secret plan" });
+  await call("tables_refresh_base");
   await call("tables_Secret plan");
   answer = () => new Response(null, { status: 502 });
   await call("tables_edit_base");

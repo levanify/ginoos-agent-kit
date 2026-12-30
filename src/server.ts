@@ -197,6 +197,8 @@ function createServer({ session, who, organization, trace, log, recorder, links 
     let product: { handle: string; name: string } | undefined;
     let tool: string | undefined;
     let sent: { reads: boolean; retry: string } | undefined;
+    // A panel looks for news every few seconds. No agent did that.
+    let refresh = false;
     const note = (outcome: Outcome, reason?: string) => {
       const ms = Date.now() - started;
       log({
@@ -210,7 +212,7 @@ function createServer({ session, who, organization, trace, log, recorder, links 
         ...(reason && { reason }),
         ms,
       });
-      if (product && tool)
+      if (product && tool && !refresh)
         recorder.record(who, { action: tool, product: product.handle, outcome, trace, ms });
     };
     try {
@@ -238,6 +240,7 @@ function createServer({ session, who, organization, trace, log, recorder, links 
       if (!found || (target.plain && !found.panel))
         throw new ProductError("denied", "no such tool");
       tool = target.tool;
+      refresh = !found.model && found.reads;
       if (!found.allowed) {
         note("denied", "no scope");
         return failure(

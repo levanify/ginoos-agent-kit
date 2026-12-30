@@ -94,8 +94,11 @@ people.record(agent, { action: "edit_base", outcome: "ok", trace: traceOf(reques
 ```
 
 `agent` is what `people.agent(request)` returned. `item` is an id, and never a title or anything that somebody wrote. It
-does not wait and does not throw. Call `await people.recorded()` when the server stops. Kit reports its calls too, and
-Agent Access shows each once. See the page **Agent actions** there.
+does not wait and does not throw. Call `await people.recorded()` when the server stops.
+
+- Report where the action runs, and not at `/mcp`: an agent can come in over HTTP too.
+- Leave out reads by tools that only a panel can call. A panel that looks for news is not an agent that did something.
+- Kit reports its calls too, and Agent Access shows each once. See the page **Agent actions** there.
 
 ## When a product does not answer
 
