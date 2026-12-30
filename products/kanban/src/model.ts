@@ -31,6 +31,10 @@ const cycle = z.strictObject({ id, name: title, start: date, end: date });
 const checklist = z
   .array(z.strictObject({ title, done: z.boolean() }))
   .max(200);
+/** Also in an own network, such as http://wiki/page. The page makes a link of it, so never another protocol. */
+const link = z
+  .url({ protocol: /^https?$/, error: "Use an http or https link" })
+  .max(2048);
 const unique = (v: string[]) => new Set(v).size === v.length;
 const fields = z.strictObject({
   title,
@@ -50,7 +54,7 @@ const fields = z.strictObject({
     .array(z.string().regex(/^kitref[.]v1[.][A-Za-z0-9_-]{32,4096}$/))
     .max(20)
     .optional(),
-  links: z.array(z.httpUrl().max(2048)).max(40),
+  links: z.array(link).max(40),
 });
 export const filters = z
   .strictObject({
