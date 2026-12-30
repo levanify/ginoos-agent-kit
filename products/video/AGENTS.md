@@ -66,6 +66,7 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 | A write that is sent twice happens once | `tests/actions.test.ts` |
 | `engine.ts` is pure, `client.ts` imports only the engine, and actions do not know who calls them | lint |
 | Browser code imports only types from `src`. The server sends it without types, and there is no build | `tests/http.test.ts` |
+| Typed text is a draft of its film until it is saved (`drafts.ts`). An answer never writes over it, and a selection follows its clip or goes away (`keep.ts`) | `tests/browser/studio.test.ts`, `tests/browser/panel.test.ts`, `tests/keep.test.ts` |
 | No lost promises, import cycles, `any` or `!` | lint |
 
 What no check can see:

@@ -57,12 +57,13 @@ const card = (text: string) => ({ text, seconds: 2 });
 const TEXT = '#inspector [name="text"]';
 
 /** Drops one thing on another. Chromium does not start a native drag for a synthetic mouse in every version. */
-async function drag(from: Locator, to: Locator, clientX: number) {
+async function drag(from: Locator, to: Locator, clientX: number, meanwhile?: () => Promise<void>) {
   const dataTransfer = await from.evaluateHandle((el) => {
     const data = new DataTransfer();
     el.dispatchEvent(new DragEvent("dragstart", { dataTransfer: data, bubbles: true }));
     return data;
   });
+  await meanwhile?.();
   await to.dispatchEvent("drop", { dataTransfer, clientX });
 }
 
@@ -264,7 +265,7 @@ test("a title that was refused stays, and can be saved again or given up", async
 });
 
 test("the selection follows its clip when somebody else changes the cut, or goes away", async (t) => {
-  const { page, click, film, saved, sdk } = await studio(t);
+  const { page, click, film, saved, sdk, status } = await studio(t);
   const id = await film("Story", "keep me", "delete me", "last");
   const left = async () => (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
   await page.locator(".lane.scenes button").nth(1).click();
@@ -285,6 +286,14 @@ test("the selection follows its clip when somebody else changes the cut, or goes
   await click("#remove");
   await page.waitForTimeout(300);
   assert.deepEqual(await left(), ["changed", "intro", "last"], "Nothing is selected");
+
+  const lane = page.locator(".lane.scenes");
+  await drag(lane.locator("button").first(), lane, 1400, async () => {
+    await sdk.cut(id, 4, [{ op: "remove", index: 0 }]);
+    await saved(5);
+  });
+  await status("The cut changed while you dragged");
+  assert.deepEqual(await left(), ["intro", "last"]);
 });
 
 test("a late answer does not take the page back to another film, or to an older cut", async (t) => {
@@ -308,9 +317,25 @@ test("a late answer does not take the page back to another film, or to an older 
   await sdk.edit(a, { revision: 3, title: "A2" });
   await page.click("#reload");
   await saved(4);
+  const shown = await page.evaluateHandle(() => {
+    const seen: (string | null)[] = [];
+    const saved = document.querySelector("#saved");
+    if (saved) new MutationObserver(() => seen.push(saved.textContent)).observe(saved, { childList: true });
+    return seen;
+  });
   older.release();
   await page.waitForTimeout(500);
+  assert.deepEqual(await shown.jsonValue(), [], "It never showed revision 3 again");
   assert.equal(await page.inputValue("#title"), "A2");
+
+  const versions = await hold(page, (request) => request.url().endsWith(a + "/history"));
+  await page.click('[data-tab="history"]');
+  await versions.asked;
+  await page.selectOption("#library", b);
+  await shows("#title", "B");
+  versions.release();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator("#history .note").count(), 0, "Restoring one would change film B");
 });
 
 test("pressing again after a lost answer makes one note, one project and one file", async (t) => {

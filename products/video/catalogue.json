@@ -4,7 +4,8 @@
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/store.test.ts: lists the work of one organization, and personal work only for its person",
-      "tests/contract.test.ts: Kit can start, find and open a video, and learns that a stale request is not lost access"
+      "tests/contract.test.ts: Kit can start, find and open a video, and learns that a stale request is not lost access",
+      "tests/store.test.ts: a search does not mind capitals, in any alphabet"
     ],
     "create_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -80,7 +81,8 @@
       "tests/engine.test.ts: each cut operation does what it says, and can be taken back",
       "tests/store.test.ts: and a stranger does not learn that the project exists",
       "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot",
-      "tests/engine.test.ts: a cut says which clips start at another moment of their shot, if somebody can see it"
+      "tests/engine.test.ts: a cut says which clips start at another moment of their shot, if somebody can see it",
+      "tests/engine.test.ts: a film of the greatest length can be split anywhere"
     ],
     "list_comments": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -163,7 +165,12 @@
     "GET /": ["tests/pages.test.ts: Studio opens for somebody who is signed in, and sends others to sign in"],
     "GET /studio": [
       "tests/pages.test.ts: Studio opens for somebody who is signed in, and sends others to sign in",
-      "tests/browser/studio.test.ts: plays the example, and takes notes, edits and restores"
+      "tests/browser/studio.test.ts: plays the example, and takes notes, edits and restores",
+      "tests/browser/studio.test.ts: a half-written note waits at its film",
+      "tests/browser/studio.test.ts: no answer writes over what somebody is typing",
+      "tests/browser/studio.test.ts: a title that was refused stays, and can be saved again or given up",
+      "tests/browser/studio.test.ts: the selection follows its clip when somebody else changes the cut, or goes away",
+      "tests/browser/studio.test.ts: a late answer does not take the page back to another film, or to an older cut"
     ],
     "GET /connect": [
       "tests/access.test.ts: owner login and agent authorization use separate credentials",
@@ -293,10 +300,14 @@
     ],
     "GET /v1/videos/:video/source": ["tests/pages.test.ts: files go in and come out below"],
     "GET /v1/videos/:video/files/:file": ["tests/pages.test.ts: files go in and come out below"],
-    "GET /api/videos": ["tests/actions.test.ts: works the same over MCP, HTTP and in the browser"],
+    "GET /api/videos": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/access.test.ts: a film from before somebody joined an organization stays theirs, and only theirs"
+    ],
     "POST /api/videos": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person",
+      "tests/browser/studio.test.ts: pressing again after a lost answer makes one note, one project and one file"
     ],
     "GET /api/videos/:video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -344,7 +355,8 @@
     ],
     "POST /api/videos/:video/comments": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person",
+      "tests/browser/studio.test.ts: pressing again after a lost answer makes one note, one project and one file"
     ],
     "POST /api/videos/:video/resolve": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -379,7 +391,8 @@
     "GET /api/videos/:video/exports/:revision": ["tests/pages.test.ts: files go in and come out below"],
     "POST /api/videos/:video/media": [
       "tests/pages.test.ts: files go in and come out below",
-      "tests/store.test.ts: and a stranger does not learn that the project exists"
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/browser/studio.test.ts: pressing again after a lost answer makes one note, one project and one file"
     ],
     "GET /api/videos/:video/source": ["tests/pages.test.ts: files go in and come out below"],
     "GET /api/videos/:video/files/:file": ["tests/pages.test.ts: files go in and come out below"]
@@ -509,7 +522,9 @@
       "tests/browser/panel.test.ts: edits, notes and renders, with",
       "tests/browser/panel.test.ts: splits a shot where the playhead is, and shows what somebody else changed",
       "tests/browser/panel.test.ts: offers nothing that a viewer may not do",
-      "tests/contract.test.ts: the panel calls exactly the tools that Kit offers to panels"
+      "tests/contract.test.ts: the panel calls exactly the tools that Kit offers to panels",
+      "tests/browser/panel.test.ts: keeps a caption that is typed for a shot, and its shot, while the cut changes",
+      "tests/browser/panel.test.ts: a note is added once, and never takes the next one with it"
     ]
   }
 }

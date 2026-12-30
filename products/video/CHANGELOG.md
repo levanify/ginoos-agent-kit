@@ -16,6 +16,19 @@
 - Fixed: Studio refused to move a subtitle behind the next one.
 - Fixed: labels and captions at the same place covered each other when they shared some time. Now they stand below each
   other, labels in their order and captions at the bottom.
+- Fixed: somebody who joined an organization no longer saw the films from before, and their links gave 404. Their own
+  films are private to them as before. An agent for the organization does not see them.
+- Fixed: Studio and the compact editor lost typed text when an answer came in: a half-written note, a caption, the
+  properties of a clip or a title. It now stays with its film until it is saved.
+- Fixed: Delete in Studio could remove another shot after an agent changed the cut. The selection follows its clip, and
+  if that is gone or changed, nothing is selected.
+- Fixed: a late answer switched Studio back to the film from before.
+- Fixed: pressing again after a lost answer, or a double click, made two comments, projects or files. Uploads over HTTP
+  take an `operationKey` in the query for this.
+- Fixed: `inspect_frame` and `inspect_media` failed in the last moments of a film. They now give the picture that a
+  player shows at that time, where they gave the next one before.
+- Fixed: a film of 180 seconds could sometimes not be split.
+- Fixed: the search for titles ignores capitals in every alphabet, so "école" finds "École".
 - Fixed: a player that asks for the last bytes of a file gets them.
 - Releases have a package to install, `agent-video-sdk-0.3.0.tgz`, with the client, the server and the engine.
 - The server needs Node 26. An existing database is upgraded when it starts, so copy it first.
