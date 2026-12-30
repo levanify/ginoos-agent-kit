@@ -122,7 +122,8 @@ export function Compose({
   }
   useEffect(() => {
     if (!dirty.current || busy || loading || reviewed || blocked) return
-    timer.current = window.setTimeout(() => save().catch((e) => setError(e.message)), 1500)
+    // After a failure the next try waits, because a provider that refuses is not asked again and again.
+    timer.current = window.setTimeout(() => save().catch((e) => setError(e.message)), error ? 30000 : 1500)
     return () => clearTimeout(timer.current)
   })
   async function run(fn: () => Promise<void>) {

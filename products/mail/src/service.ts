@@ -194,11 +194,12 @@ export class Service {
       throw new MailError('parent', 'Select the original message.')
     const prior = d.draftId ? await this.checkDraft(a, d.draftId, d.revision) : undefined
     const parent = !prior && d.parent ? await this.open(a, d.parent) : undefined
+    const remote = this.adapter(a)
     let m: Detail
     try {
-      m = a.demo ? demoDraft(a, d, parent, prior) : await this.adapter(a).save(d, parent, prior)
+      m = a.demo ? demoDraft(a, d, parent, prior) : await remote.save(d, parent, prior)
     } catch (e) {
-      if (e instanceof MailError && ['size', 'conflict', 'auth'].includes(e.code)) throw e
+      if (!remote.touched) throw e
       throw new MailError('draft_unknown', 'Save could not be confirmed. Check Drafts before retrying.', 409)
     }
     this.db.transaction(() => {
