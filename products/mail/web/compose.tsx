@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { Bold, Italic, List, Paperclip, Trash2, X, Send, ChevronDown } from 'lucide-react'
 import { type Account, type Draft, type Detail, type Address, type FilePart, MailError } from '../src/sdk.ts'
 import { addresses, mail, Modal, size } from './common.tsx'
+/** The saved draft that the person saw in full before sending. Only this can be sent. */
+type Reviewed = Detail & { draftId: string }
 export type ComposeState = { account: Account; kind: Draft['kind']; original?: Detail }
 export function recipients(a: Account, m: Detail, all: boolean) {
   const own = new Set(a.aliases.map((s) => s.toLowerCase()))
@@ -16,6 +18,36 @@ export function recipients(a: Account, m: Detail, all: boolean) {
   const to = filter(direct)
   if (all || !to.length) to.push(...filter(m.to))
   return { to, cc: all ? filter(m.cc) : [] }
+}
+/** What the fields hold when the composer opens. */
+function beginning({ account: a, kind, original: m }: ComposeState) {
+  const signature = a.signature ? '\n\n' + a.signature : ''
+  if (!m) return { from: a.email, to: [], cc: [], bcc: [], subject: '', files: [], html: '', text: signature }
+  if (m.draftId) return { ...m, from: m.from.email }
+  const common = { from: a.email, bcc: [], html: '' }
+  if (kind !== 'forward')
+    return {
+      ...common,
+      ...recipients(a, m, kind === 'replyAll'),
+      subject: /^re:/i.test(m.subject) ? m.subject : 'Re: ' + m.subject,
+      files: [],
+      text: signature,
+    }
+  const header = [
+    '---------- Forwarded message ----------',
+    'From: ' + m.from.email,
+    'Date: ' + new Date(m.date).toLocaleString(),
+    'Subject: ' + m.subject,
+    'To: ' + addresses(m.to),
+  ].join('\n')
+  return {
+    ...common,
+    to: [],
+    cc: [],
+    subject: 'Fwd: ' + m.subject,
+    files: m.files,
+    text: signature + '\n\n' + header + '\n\n' + m.text,
+  }
 }
 const split = (v: string) =>
   v
@@ -35,28 +67,18 @@ export function Compose({
     editing = !!m?.draftId,
     reply = kind.startsWith('reply'),
     forward = kind === 'forward'
+  const [first] = useState(() => beginning(start))
   const [a, setAccount] = useState(start.account)
-  const dest = editing ? m : reply && m ? recipients(a, m, kind === 'replyAll') : { to: [], cc: [] }
-  const [from, setFrom] = useState(editing ? m!.from.email : a.email)
-  const [to, setTo] = useState(addresses(dest!.to)),
-    [cc, setCc] = useState(addresses(dest!.cc)),
-    [bcc, setBcc] = useState(editing ? addresses(m!.bcc) : '')
+  const [from, setFrom] = useState(first.from)
+  const [to, setTo] = useState(addresses(first.to)),
+    [cc, setCc] = useState(addresses(first.cc)),
+    [bcc, setBcc] = useState(addresses(first.bcc))
   const [showCc, toggleCc] = useState(!!(cc || bcc))
-  const [subject, setSubject] = useState(
-    m
-      ? editing
-        ? m.subject
-        : forward
-          ? 'Fwd: ' + m.subject
-          : /^re:/i.test(m.subject)
-            ? m.subject
-            : 'Re: ' + m.subject
-      : '',
-  )
-  const [files, setFiles] = useState<FilePart[]>(editing || forward ? m!.files : [])
+  const [subject, setSubject] = useState(first.subject)
+  const [files, setFiles] = useState<FilePart[]>(first.files)
   const [busy, setBusy] = useState(false),
-    [loading, setLoading] = useState(false),
-    [review, setReview] = useState(false)
+    [loading, setLoading] = useState(false)
+  const [reviewed, setReviewed] = useState<Reviewed>()
   const [status, setStatus] = useState(editing ? 'Saved' : '')
   const [error, setError] = useState(''),
     [blocked, setBlocked] = useState(false)
@@ -69,26 +91,12 @@ export function Compose({
     timer = useRef<number>(0),
     halt = useRef(false),
     intent = useRef(crypto.randomUUID())
-  const [snapshot, setSnapshot] = useState<Draft>()
   useEffect(() => {
-    const el = editor.current!
-    if (editing && m?.html) el.innerHTML = m.html
-    else
-      el.innerText = editing
-        ? m!.text
-        : (a.signature ? '\n\n' + a.signature : '') +
-          (forward && m
-            ? '\n\n---------- Forwarded message ----------\nFrom: ' +
-              m.from.email +
-              '\nDate: ' +
-              new Date(m.date).toLocaleString() +
-              '\nSubject: ' +
-              m.subject +
-              '\nTo: ' +
-              addresses(m.to) +
-              '\n\n' +
-              m.text
-            : '')
+    const el = editor.current
+    if (!el) return
+    // biome-ignore lint/plugin: `safe` on the server has cleaned the draft, and it must be editable
+    if (first.html) el.innerHTML = first.html
+    else el.innerText = first.text
     if (reply || editing) el.focus()
     const before = (e: BeforeUnloadEvent) => {
       if (dirty.current) {
@@ -122,8 +130,8 @@ export function Compose({
       bcc: split(bcc),
       subject,
       files,
-      text: editor.current!.innerText,
-      html: editor.current!.innerHTML,
+      text: editor.current?.innerText ?? '',
+      html: editor.current?.innerHTML,
     }
   }
   const latest = useRef(read)
@@ -157,7 +165,7 @@ export function Compose({
     return task
   }
   useEffect(() => {
-    if (!dirty.current || busy || loading || review || blocked) return
+    if (!dirty.current || busy || loading || reviewed || blocked) return
     timer.current = window.setTimeout(() => save().catch((e) => setError(e.message)), 1500)
     return () => clearTimeout(timer.current)
   })
@@ -174,8 +182,8 @@ export function Compose({
     }
   }
   function close() {
-    if (review) {
-      setReview(false)
+    if (reviewed) {
+      setReviewed(undefined)
       return
     }
     void run(async () => {
@@ -188,8 +196,8 @@ export function Compose({
       if (!confirm('Discard this draft and its attachments?')) return
       clearTimeout(timer.current)
       await queue.current
-      if (saved.current && !blocked)
-        await mail.account(a.id).drafts.discard(saved.current.draftId!, saved.current.revision)
+      const d = saved.current
+      if (d?.draftId && !blocked) await mail.account(a.id).drafts.discard(d.draftId, d.revision)
       finish(blocked ? 'Local edits discarded' : 'Draft discarded')
     })
   }
@@ -211,7 +219,7 @@ export function Compose({
                   name: f.name,
                   type: f.type || 'application/octet-stream',
                   size: f.size,
-                  data: String(reader.result).split(',')[1],
+                  data: String(reader.result).split(',')[1] ?? '',
                 })
               reader.onerror = () => reject(new Error('Unable to read ' + f.name))
               reader.readAsDataURL(f)
@@ -230,24 +238,14 @@ export function Compose({
     void run(async () => {
       if (!split(to + ',' + cc + ',' + bcc).length) throw Error('Add a recipient.')
       await save()
-      const current = saved.current!
-      setSnapshot({
-        ...read(),
-        from: current.from.email,
-        to: current.to.map((x) => x.email),
-        cc: current.cc.map((x) => x.email),
-        bcc: current.bcc.map((x) => x.email),
-        subject: current.subject,
-        text: current.text,
-        files: current.files,
-      })
-      setReview(true)
+      const current = saved.current
+      if (!current?.draftId) throw Error('Save the draft before reviewing it.')
+      setReviewed({ ...current, draftId: current.draftId })
     })
   }
-  function send() {
+  function send({ draftId, revision }: Reviewed) {
     void run(async () => {
-      const d = saved.current!
-      const result = await mail.account(a.id).send(d.draftId!, d.revision, intent.current)
+      const result = await mail.account(a.id).send(draftId, revision, intent.current)
       if (result.state === 'rejected')
         throw Error('Provider rejected the message. Reopen Drafts and check the account.')
       finish(
@@ -270,7 +268,7 @@ export function Compose({
     <Modal wide title="Composer" close={close}>
       <div className="modalhead">
         <h2>
-          {review
+          {reviewed
             ? 'Review message'
             : editing
               ? 'Edit draft'
@@ -282,11 +280,11 @@ export function Compose({
                     : 'Reply'
                   : 'New message'}
         </h2>
-        <button aria-label="Close composer" disabled={busy || loading} onClick={close}>
+        <button type="button" aria-label="Close composer" disabled={busy || loading} onClick={close}>
           <X />
         </button>
       </div>
-      <div hidden={review}>
+      <div hidden={!!reviewed}>
         <fieldset disabled={busy || loading}>
           <label className="field">
             From
@@ -295,14 +293,16 @@ export function Compose({
               value={a.id + '|' + from}
               onChange={(e) => {
                 const [id, sender] = e.target.value.split('|')
-                const account = accounts.find((ac) => ac.id === id)!
+                const account = accounts.find((ac) => ac.id === id)
+                if (!account || !sender) return
                 if (a.id !== id) {
                   if (dirty.current || saved.current) {
                     setError('Close this draft and start a new message to switch mailboxes.')
                     return
                   }
                   setAccount(account)
-                  editor.current!.innerText = account.signature ? '\n\n' + account.signature : ''
+                  if (editor.current)
+                    editor.current.innerText = account.signature ? '\n\n' + account.signature : ''
                 } else change()
                 setFrom(sender)
               }}
@@ -321,6 +321,7 @@ export function Compose({
             <span>To</span>
             <input
               aria-label="To"
+              // biome-ignore lint/a11y/noAutofocus: whoever opens an empty message types the recipient first
               autoFocus={!m || forward}
               value={to}
               placeholder="Recipients"
@@ -329,7 +330,9 @@ export function Compose({
                 change()
               }}
             />
-            <button onClick={() => toggleCc(!showCc)}>Cc / Bcc</button>
+            <button type="button" onClick={() => toggleCc(!showCc)}>
+              Cc / Bcc
+            </button>
           </div>
           {showCc && (
             <>
@@ -369,12 +372,14 @@ export function Compose({
             />
           </label>
         </fieldset>
+        {/* biome-ignore lint/a11y/useSemanticElements: a textarea cannot hold bold text and lists */}
         <div
           className="editor"
           contentEditable={!busy}
           ref={editor}
           data-placeholder="Write a message…"
           role="textbox"
+          tabIndex={0}
           aria-label="Message body"
           aria-multiline
           onInput={change}
@@ -387,6 +392,7 @@ export function Compose({
         <div className="files">
           {files.map((f, i) => (
             <button
+              type="button"
               key={i}
               disabled={busy || loading}
               onClick={() => {
@@ -399,21 +405,21 @@ export function Compose({
           ))}
         </div>
       </div>
-      {review && snapshot && (
+      {reviewed && (
         <section className="review">
           <p>
-            From <b>{snapshot.from}</b>
+            From <b>{reviewed.from.email}</b>
           </p>
           {(['to', 'cc', 'bcc'] as const).map((k) =>
-            snapshot[k].length ? (
+            reviewed[k].length ? (
               <p key={k}>
-                {k.toUpperCase()} <b>{snapshot[k].join(', ')}</b>
+                {k.toUpperCase()} <b>{addresses(reviewed[k])}</b>
               </p>
             ) : null,
           )}
-          <h2>{snapshot.subject || '(No subject)'}</h2>
-          <div className="plaintext">{snapshot.text}</div>
-          {snapshot.files.map((f, i) => (
+          <h2>{reviewed.subject || '(No subject)'}</h2>
+          <div className="plaintext">{reviewed.text}</div>
+          {reviewed.files.map((f, i) => (
             <p key={i}>
               {f.name} · {size(f.size)}
             </p>
@@ -427,22 +433,23 @@ export function Compose({
         </div>
       )}
       <footer>
-        {review ? (
+        {reviewed ? (
           <>
-            <button disabled={busy} onClick={() => setReview(false)}>
+            <button type="button" disabled={busy} onClick={() => setReviewed(undefined)}>
               Edit
             </button>
-            <button className="primary" disabled={busy} onClick={send}>
+            <button type="button" className="primary" disabled={busy} onClick={() => send(reviewed)}>
               <Send /> {busy ? 'Sending…' : 'Send now'}
             </button>
           </>
         ) : (
           <>
-            <button aria-label="Discard draft" disabled={busy || loading} onClick={discard}>
+            <button type="button" aria-label="Discard draft" disabled={busy || loading} onClick={discard}>
               <Trash2 />
             </button>
             {(['bold', 'italic', 'insertUnorderedList'] as const).map((cmd, i) => (
               <button
+                type="button"
                 key={cmd}
                 disabled={busy}
                 aria-label={cmd}
@@ -470,6 +477,7 @@ export function Compose({
             </span>
             {blocked ? (
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => {
                   if (confirm('Save a separate draft? The provider may already have a copy.')) {
@@ -483,7 +491,7 @@ export function Compose({
                 Save as copy
               </button>
             ) : (
-              <button className="primary" disabled={busy || loading} onClick={prepare}>
+              <button type="button" className="primary" disabled={busy || loading} onClick={prepare}>
                 Review <Send />
               </button>
             )}
