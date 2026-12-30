@@ -86,8 +86,7 @@ const operations: Record<(typeof operation.options)[number], Asked> = {
       'GET /labels',
       'GET /settings/sendAs',
       'GET /profile',
-      'GET /history?startHistoryId=7',
-      'GET /messages?includeSpamTrash=true&maxResults=35',
+      'GET /messages?includeSpamTrash=true&maxResults=100',
       'GET /messages/m?format=metadata',
     ],
     outlook: [

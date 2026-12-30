@@ -29,27 +29,32 @@ const outlookRow = (id: string, folder = 'inbox'): Row => ({
   changeKey: 'k1',
   internetMessageId: '<' + id + '@example.com>',
 })
-/** An Outlook mailbox. `news` holds what the next delta of a folder brings, and `mails` what Outlook has. */
+/**
+ * An Outlook mailbox. `news` holds what the next deltas of a folder bring, two messages in each, and `mails`
+ * what Outlook has. It no longer knows the last delta of the folders in `expired`.
+ */
 function outlook() {
   const mails = new Map<string, Row>(),
     news: Record<string, Row[]> = {},
-    broken = new Set<string>()
+    broken = new Set<string>(),
+    expired = new Set<string>()
   const m = fake('outlook', (path) => {
     const url = new URL('https://x.example' + path),
       [, kind, id = ''] = url.pathname.split('/')
     if (url.pathname.endsWith('/delta')) {
-      const value = news[id] ?? []
-      delete news[id]
+      if (url.searchParams.has('$deltatoken') && expired.delete(id)) return status(410)
+      const value = news[id]?.splice(0, 2) ?? []
+      const [link, token] = news[id]?.length ? ['next', 'skip'] : ['delta', 'delta']
       return json({
         value,
-        '@odata.deltaLink': `https://graph.microsoft.com/v1.0/me/mailFolders/${id}/messages/delta?$deltatoken=1`,
+        [`@odata.${link}Link`]: `https://graph.microsoft.com/v1.0/me/mailFolders/${id}/messages/delta?$${token}token=1`,
       })
     }
     if (kind === 'mailFolders') return json(id ? { id } : { value: [] })
     if (broken.has(id)) return status(500)
     return mails.has(id) ? json(mails.get(id)) : status(404)
   })
-  return { ...m, mails, news, broken, list: () => m.db.list(m.a) }
+  return { ...m, mails, news, broken, expired, list: () => m.db.list(m.a) }
 }
 /** A Gmail mailbox. Its history is the ids in `history`, and it no longer knows points before `oldest`. */
 function gmail() {
@@ -84,6 +89,7 @@ function gmail() {
   return {
     ...m,
     mails,
+    history,
     broken,
     gmail: box,
     list: () =>
@@ -227,4 +233,71 @@ test('an outage of Gmail ends the sync early, and then everything comes, whateve
   for (let pass = 0; pass < 4; pass++) await m.box.sync().catch(() => {})
   assert.deepEqual(m.list(), news.slice(10))
   assert.equal(m.account().missed?.length, 10)
+})
+
+test('the list stays while Gmail is read again after its history expired, and only what is gone goes', async () => {
+  const m = gmail(),
+    done = async () => {
+      let passes = 0
+      do {
+        await m.box.sync()
+        passes++
+        for (const id of m.mails) assert.ok(m.list().includes(id), id + ' is away in pass ' + passes)
+      } while (m.account().partial)
+      return passes
+    }
+  for (const id of many(250)) m.mails.add(id)
+  do await m.box.sync()
+  while (m.account().partial)
+  // Nobody hears of these, because Gmail no longer has the history.
+  m.leave('m0007')
+  m.arrive('n0001')
+  m.gmail.oldest = m.history.length
+  m.broken.set('m0100', 500)
+  await m.box.sync()
+  assert.ok(m.account().partial)
+  assert.equal(m.account().error, undefined)
+  // This one goes and that one comes while the rest is read again.
+  m.leave('m0008')
+  m.arrive('n0002')
+  assert.ok((await done()) > 1)
+  assert.deepEqual(m.list(), [...m.mails].sort())
+})
+
+test('the list stays while an Outlook folder is read again, and only what is gone goes', async () => {
+  const { box, news, list, expired, broken, a, db } = outlook()
+  const ids = () =>
+    list()
+      .map((m) => m.id)
+      .sort()
+  const folder = ['a', 'b', 'c', 'd', 'e'].map((id) => outlookRow(id))
+  news.inbox = folder.slice()
+  news.archive = [outlookRow('other', 'archive')]
+  const again = async () => {
+    do await box.sync()
+    while (db.account(a.owner, a.id).partial)
+  }
+  await again()
+  assert.equal(ids().length, 6)
+  expired.add('inbox')
+  // Without `b`, and `e` cannot be read when its turn comes.
+  news.inbox = [...folder.filter((m) => !['b', 'e'].includes(m.id)), { id: 'e', isRead: true }]
+  broken.add('e')
+  await box.sync()
+  assert.deepEqual(ids(), ['a', 'b', 'c', 'd', 'e', 'other'])
+  await again()
+  assert.deepEqual(ids(), ['a', 'c', 'd', 'e', 'other'])
+})
+
+test('new mail comes before older mail, which comes a hundred messages at a time', async () => {
+  const m = gmail()
+  for (const id of many(250)) m.mails.add(id)
+  await m.box.sync()
+  assert.equal(m.list().length, 100)
+  m.arrive('new')
+  const before = m.calls.length
+  await m.box.sync()
+  const asked = m.calls.slice(before).map((c) => c.path.replace(/\?.*/, ''))
+  assert.deepEqual(asked.slice(0, 3), ['/history', '/messages/new', '/messages'])
+  assert.equal(m.list().length, 200)
 })

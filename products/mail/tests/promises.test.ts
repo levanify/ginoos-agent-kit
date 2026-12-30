@@ -166,6 +166,24 @@ test('a link in an answer never takes the token out of the mailbox of its owner'
   }
 })
 
+test('every poll looks for mail, however long the sync before it took', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  let syncs = 0
+  const { mail, people } = fake('gmail', (path) => {
+    if (path.startsWith('/messages?')) t.mock.timers.setTime(Date.now() + 20000)
+    if (path === '/labels') syncs++
+    return Response.json({ historyId: '1' })
+  })
+  const { poll } = backgroundSync(mail, people)
+  const began = Date.now()
+  for (let minute = 0; minute < 5; minute++) {
+    t.mock.timers.setTime(began + minute * 60000)
+    for (const a of mail.db.accounts()) mail.db.change(a, { checkpoints: {} })
+    await poll()
+  }
+  assert.equal(syncs, 5)
+})
+
 test('a background sync asks first whether the owner of the account still exists', async () => {
   const { mail, people, one, calls } = fake('gmail', () => new Response(null, { status: 500 }))
   const { poll } = backgroundSync(mail, people)
