@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
 const root = new URL("../../", import.meta.url).pathname;
-/** Without the mark of this run, or `node --test` in there would run nothing. */
-const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+/** As on GitHub, but without the mark of this run, or `node --test` in there would run nothing. */
+const { NODE_TEST_CONTEXT: _, ...env } = { ...process.env, CI: "true" };
 
 function copy(t: TestContext) {
   const folder = mkdtempSync(join(tmpdir(), "new-product-"));
@@ -68,7 +68,7 @@ for (const [name, item, ...options] of [
 
 test("pnpm new refuses a name that Agent Kit or the code could not use", (t) => {
   const { run } = copy(t);
-  for (const name of ["Client-Invoices", "", "pages", "version"])
+  for (const name of ["Client-Invoices", "", "pages", "version", "cases", "groups"])
     assert.throws(() => run("pnpm", "new", name), /Use one word|uses the word/, name);
   assert.equal(run("git", "status", "--porcelain"), "");
 });
