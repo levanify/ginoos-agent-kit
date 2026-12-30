@@ -50,14 +50,17 @@
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/tools.test.ts: changes nothing when it is sent again",
       "tests/tools.test.ts: refuses a key that was used for something else",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them"
+      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them",
+      "tests/crm.test.ts: a deal keeps its currency, and has only members in its team",
+      "tests/crm.test.ts: a deal is lost only with a reason, and spaces are none"
     ],
     "create_task": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/tools.test.ts: changes nothing when it is sent again",
       "tests/tools.test.ts: refuses a key that was used for something else",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them"
+      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them",
+      "tests/crm.test.ts: a task and its meeting stay linked, with the companies and deals of the meeting"
     ],
     "log_interaction": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
@@ -83,13 +86,16 @@
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/tools.test.ts: changes nothing when it is sent again",
       "tests/tools.test.ts: refuses an old version",
-      "tests/tools.test.ts: answers for a hidden record as for one that never was"
+      "tests/tools.test.ts: answers for a hidden record as for one that never was",
+      "tests/crm.test.ts: a deal keeps its currency, and has only members in its team",
+      "tests/crm.test.ts: a deal is lost only with a reason, and spaces are none"
     ],
     "update_interaction": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses an old version"
+      "tests/tools.test.ts: refuses an old version",
+      "tests/crm.test.ts: a task and its meeting stay linked, with the companies and deals of the meeting"
     ],
     "update_task": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
@@ -328,7 +334,8 @@
     ],
     "pnpm mcp": [
       "tests/crm.test.ts: client can log, query and edit via a shared database",
-      "tests/server.test.ts: MCP over stdio needs the token of a member"
+      "tests/server.test.ts: MCP over stdio needs the token of a member",
+      "tests/migrations.test.ts: a write waits for another process that is writing"
     ],
     "pnpm backup": [
       "tests/commands.test.ts: a backup is made while CRM is used, holds everything, and overwrites nothing"

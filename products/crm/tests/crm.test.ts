@@ -419,3 +419,79 @@ test("an import takes quoted cells without the spaces around them, as its previe
   assert.equal(first(people).companyId, first(companies).id);
   assert.equal(companies.length, 1);
 });
+
+test("a deal keeps its currency, and has only members in its team", async (t) => {
+  const { api, a, b, members } = await setup(t);
+  const { id: companyId } = await api.create("companies", { name: "Lumen" });
+  const deal = {
+    ...{ name: "Renewal", companyId, amount: 100 },
+    ...{ pipeline: "Sales" as const, stage: "Discovery" },
+  };
+  const euro = await api.create("deals", { ...deal, currency: "EUR" });
+  assert.equal(euro.currency, "EUR");
+  const later = await api.update("deals", euro.id, 1, { amount: 200 });
+  assert.deepEqual([later.currency, later.amount], ["EUR", 200]);
+  assert.equal((await api.create("deals", deal)).currency, "USD");
+
+  const shared = await api.create("deals", { ...deal, team: [b.id] });
+  assert.deepEqual(shared.team, [b.id]);
+  const before = (await api.list("deals")).total;
+  members.revoke(b.id);
+  for (const id of [crypto.randomUUID(), b.id])
+    await assert.rejects(api.create("deals", { ...deal, team: [a.id, id] }), {
+      code: "invalid",
+      message: "Unknown member",
+    });
+  assert.equal((await api.list("deals")).total, before);
+});
+
+test("a deal is lost only with a reason, and spaces are none", async (t) => {
+  const { api } = await setup(t);
+  const { id: companyId } = await api.create("companies", { name: "Lumen" });
+  const deal = { name: "Renewal", companyId, pipeline: "Sales" as const };
+  const lost = { stage: "Lost", reason: " \t\n " };
+  const refused = { message: "Provide a pass or loss reason" };
+  await assert.rejects(api.create("deals", { ...deal, ...lost }), refused);
+  const { id } = await api.create("deals", { ...deal, stage: "Discovery" });
+  await assert.rejects(api.update("deals", id, 1, lost), refused);
+  const reason = " Too expensive ";
+  const saved = await api.update("deals", id, 1, { ...lost, reason });
+  assert.deepEqual([saved.stage, saved.reason], ["Lost", "Too expensive"]);
+});
+
+test("a task and its meeting stay linked, with the companies and deals of the meeting", async (t) => {
+  const { api } = await setup(t);
+  const { id: companyId } = await api.create("companies", { name: "Lumen" });
+  const logged = await api.create("interactions", {
+    ...{ ...meeting, companyIds: [companyId] },
+  });
+  assert.ok(logged.followUpId);
+  const edited = await api.update("interactions", logged.id, 1, {
+    notes: "Ok",
+  });
+  assert.equal(edited.followUpId, logged.followUpId);
+  const task = { name: "Prepare", due: "2026-05-03" };
+  const linked = await api.create("tasks", {
+    ...{ ...task, interactionId: logged.id },
+  });
+  assert.deepEqual(linked.companyIds, [companyId]);
+
+  // Together with its own, a task has at most 100 deals.
+  const deal = { companyId, pipeline: "Sales" as const, stage: "Discovery" };
+  const deals: string[] = [];
+  for (let n = 0; n < 101; n++)
+    deals.push((await api.create("deals", { ...deal, name: `Deal ${n}` })).id);
+  const { id: interactionId } = await api.create("interactions", {
+    ...{ ...meeting, dealIds: deals.slice(0, 60) },
+  });
+  const add = (dealIds: string[]) =>
+    api.create("tasks", { ...task, interactionId, dealIds });
+  assert.deepEqual(
+    (await add(deals.slice(50, 100))).dealIds,
+    deals.slice(0, 100),
+  );
+  await assert.rejects(add(deals.slice(50)), {
+    code: "invalid",
+    message: "Too many linked deals",
+  });
+});

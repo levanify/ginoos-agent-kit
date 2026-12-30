@@ -160,7 +160,7 @@ export class Records {
       if (!previous) for (const id of fields.team ?? []) this.#colleague(id);
       if (!templates[fields.pipeline].includes(fields.stage))
         refuse("invalid", "Invalid stage for this pipeline");
-      if (lost.includes(fields.stage) && !fields.reason?.trim())
+      if (lost.includes(fields.stage) && !fields.reason)
         refuse("invalid", "Provide a pass or loss reason");
       const ownerId = this.#owner(fields, previous);
       return this.#seenBy(

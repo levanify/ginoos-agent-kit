@@ -1,10 +1,11 @@
-/** Databases of earlier versions, as those versions wrote them. */
+/** Databases of earlier versions, as those versions wrote them, and one that several processes use. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
+import { Worker } from "node:worker_threads";
 import { CrmClient } from "../src/client.ts";
 import { Database } from "../src/database.ts";
 import { LOCAL, Members } from "../src/members.ts";
@@ -257,4 +258,46 @@ test("a migration that fails leaves the old database as it was", (t) => {
     "org_team",
   );
   assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 1);
+});
+
+test("a write has the database to itself from its start, and a read does not", (t) => {
+  const path = join(temporary(t), "crm.sqlite");
+  const db = new Database(path);
+  const other = new DatabaseSync(path);
+  t.after(() => {
+    other.close();
+    db.close();
+  });
+  const write = () => other.exec("BEGIN IMMEDIATE; ROLLBACK");
+  db.transaction("write", () => assert.throws(write, /database is locked/));
+  db.transaction("read", write);
+});
+
+test("a write waits for another process that is writing", async (t) => {
+  const path = join(temporary(t), "crm.sqlite");
+  const db = new Database(path);
+  /** Turns 1 when the other one has the database, and 2 when this one asks for it. */
+  const turn = new Int32Array(new SharedArrayBuffer(4));
+  const other = new Worker(
+    `const { DatabaseSync } = require("node:sqlite");
+     const { path, turn } = require("node:worker_threads").workerData;
+     const db = new DatabaseSync(path);
+     db.exec("BEGIN IMMEDIATE");
+     Atomics.store(turn, 0, 1);
+     Atomics.notify(turn, 0);
+     Atomics.wait(turn, 0, 1);
+     Atomics.wait(turn, 0, 2, 200);
+     db.exec("COMMIT");
+     db.close();`,
+    { eval: true, workerData: { path, turn } },
+  );
+  t.after(async () => {
+    await other.terminate();
+    db.close();
+  });
+  assert.notEqual(Atomics.wait(turn, 0, 0, 10_000), "timed-out");
+  Atomics.store(turn, 0, 2);
+  Atomics.notify(turn, 0);
+  const { id } = new Members(db.of(LOCAL)).add("Alex");
+  assert.equal(new Members(db.of(LOCAL)).get(id)?.name, "Alex");
 });
