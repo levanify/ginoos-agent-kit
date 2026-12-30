@@ -37,6 +37,8 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The server tests n
 | Errors and logs never hold mail, addresses or tokens. `MailError` has a fixed text, and only `src/main.ts` prints | `lint/mail-error-text.grit`, `noConsole`, failure tests in `tests/promises.test.ts` |
 | Mail is sent only when a person pressed Send now under the message they reviewed. The page sends a `Reviewed` draft, and the server refuses any other revision | Type `Reviewed` in `web/compose.tsx`, review test in `tests/browser.test.ts` |
 | A send that may have worked is never repeated, not even after an edit. `Store.reserve` comes before the request, and lets a draft through again only after a refusal | `tests/sending.test.ts`: every answer of the provider with every event after it |
+| A write that failed is "refused" only when the provider cannot have acted on it. `Remote.touched` decides that in one place, for sending and for saving | `tests/sending.test.ts`, `tests/providers.test.ts` |
+| Whoever changes an account writes only the fields it owns, with `Store.change`. A sync holds an old copy for a long time | There is no way to write a whole account. `tests/endpoints.test.ts` |
 | The provider is asked for exactly what an operation means | Request tables in `tests/requests.test.ts` |
 | Everything that others can call is in `catalogue.json` with a test that fails when it breaks | `tests/catalogue.test.ts`, `scripts/standard.mjs` |
 | Work with an account goes through `Service.run`, which reads it as its owner | `tests/operations.test.ts`: every function as owner, stranger, agent, removed person and nobody |
