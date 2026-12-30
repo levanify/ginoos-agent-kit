@@ -1,30 +1,23 @@
 import {
   type AgentIdentity,
-  type Done,
   type Identity,
   type People,
   traceOf,
 } from "@agent-access/client";
 import type { Database } from "./database.ts";
-import {
-  accessDirectories,
-  type Directory,
-  localDirectory,
-  OUTSIDE,
-} from "./directory.ts";
+import { type Caller, callerOf } from "./actions.ts";
+import { Crm } from "./crm.ts";
+import { accessDirectories, localDirectory, OUTSIDE } from "./directory.ts";
 import { refuse } from "./errors.ts";
 import { LOCAL, Members } from "./members.ts";
 import type { Me } from "./schema.ts";
 import type { Session } from "./session.ts";
 
-export type { Done };
-
 export interface Entered {
-  session: Session;
   me: Me;
-  directory: Directory;
-  /** Tells Agent Access what an agent did. Not there for a member of a CRM without it. */
-  report?: (done: Done) => void;
+  /** Whether Agent Kit asks for them. */
+  kit: boolean;
+  caller: Caller;
 }
 /** Says who sent a request. There is one for a CRM with Agent Access and one for a CRM without. */
 export interface Door {
@@ -91,16 +84,17 @@ export function accessDoor(db: Database, people: People, origin: string): Door {
       const member = await memberOf(who.person.id);
       const agent = agentOf(who);
       const trace = traceOf(request);
+      const via = !forAgents(request) ? "api" : agent?.kit ? "kit" : "mcp";
+      const session: Session = {
+        organization,
+        member,
+        write: !agent || agent.scopes.includes("write"),
+        via,
+        ...(agent && {
+          agent: { id: agent.agent.id, ...(trace && { trace }) },
+        }),
+      };
       return {
-        session: {
-          organization,
-          member,
-          write: !agent || agent.scopes.includes("write"),
-          via: !forAgents(request) ? "api" : agent?.kit ? "kit" : "mcp",
-          ...(agent && {
-            agent: { id: agent.agent.id, ...(trace && { trace }) },
-          }),
-        },
         me: {
           organization,
           organizations: who.organizations.map(({ id, name }) => ({
@@ -108,10 +102,13 @@ export function accessDoor(db: Database, people: People, origin: string): Door {
             name,
           })),
         },
-        directory,
-        ...(agent && {
-          report: (done: Done) => people.record(agent, { ...done, trace }),
-        }),
+        kit: via === "kit",
+        caller: callerOf(
+          () => new Crm(db, session, directory),
+          agent
+            ? (ended) => people.record(agent, { ...ended, trace })
+            : undefined,
+        ),
       };
     },
   };
@@ -146,18 +143,19 @@ export function localDoor(db: Database): Door {
           "A valid CRM token is required",
           new Headers({ "www-authenticate": "Bearer" }),
         );
+      const session: Session = {
+        organization: LOCAL,
+        member,
+        write: true,
+        via: forAgents(request) ? "mcp" : "api",
+      };
       return {
-        session: {
-          organization: LOCAL,
-          member,
-          write: true,
-          via: forAgents(request) ? "mcp" : "api",
-        },
         me: {
           organization: LOCAL,
           organizations: [{ id: LOCAL, name: "This computer" }],
         },
-        directory: localDirectory,
+        kit: false,
+        caller: callerOf(() => new Crm(db, session, localDirectory)),
       };
     },
   };

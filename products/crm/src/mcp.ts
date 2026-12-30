@@ -1,5 +1,6 @@
 /** MCP over stdio, for one member of a CRM that runs without Agent Access. */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { callerOf } from "./actions.ts";
 import { Crm } from "./crm.ts";
 import { Database, dbPath } from "./database.ts";
 import { localDirectory } from "./directory.ts";
@@ -20,4 +21,4 @@ function enter() {
   );
 }
 enter();
-await createMcp(enter).connect(new StdioServerTransport());
+await createMcp(callerOf(enter)).connect(new StdioServerTransport());

@@ -4,7 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { Crm } from "./crm.ts";
+import { creates, updates } from "./actions.ts";
 import type { Database } from "./database.ts";
 import { refuse } from "./errors.ts";
 import { spec } from "./openapi.ts";
@@ -76,18 +76,10 @@ export function application(db: Database, origin: string, people?: People) {
     c.set("entered", entered);
     return next();
   };
-  const crmOf = (c: Context<Env>) => {
-    const { session, directory } = c.get("entered");
-    return new Crm(db, session, directory);
-  };
-
   app.use("/mcp", enter);
   app.post("/mcp", async (c) => {
-    const { session, report } = c.get("entered");
-    const server = createMcp(() => crmOf(c), {
-      kit: session.via === "kit",
-      report,
-    });
+    const { caller, kit } = c.get("entered");
+    const server = createMcp(caller, { kit });
     const transport = new WebStandardStreamableHTTPServerTransport({
       enableJsonResponse: true,
     });
@@ -102,41 +94,62 @@ export function application(db: Database, origin: string, people?: People) {
   app.use("/v1/*", enter);
   const key = (c: Context<Env>) => c.req.header("idempotency-key");
   app.get("/v1/me", (c) => c.json(c.get("entered").me));
-  app.get("/v1/workspace", async (c) => c.json(await crmOf(c).workspace()));
-  app.post("/v1/import", async (c) =>
-    c.json(await crmOf(c).importPeople(await body(c), key(c))),
-  );
-  app.get("/v1/:kind", (c) =>
-    c.json(crmOf(c).list(kindOf.parse(c.req.param("kind")), c.req.query())),
-  );
-  app.post("/v1/:kind", async (c) =>
-    c.json(
-      await crmOf(c).create(
-        kindOf.parse(c.req.param("kind")),
-        await body(c),
-        key(c),
-      ),
-    ),
-  );
-  app.get("/v1/:kind/:id", (c) =>
-    c.json(crmOf(c).get(kindOf.parse(c.req.param("kind")), c.req.param("id"))),
-  );
-  app.patch("/v1/:kind/:id", async (c) => {
-    const { kind, id } = c.req.param();
+  app.get("/v1/workspace", async (c) => {
+    const { act } = c.get("entered").caller;
+    return c.json(await act("workspace", {}, (crm) => crm.workspace()));
+  });
+  app.post("/v1/import", async (c) => {
+    const { act } = c.get("entered").caller;
     return c.json(
-      await crmOf(c).update(kindOf.parse(kind), id, await body(c), key(c)),
+      await act("import_people", {}, async (crm) =>
+        crm.importPeople(await body(c), key(c)),
+      ),
     );
   });
-  app.get("/v1/:kind/:id/context", (c) =>
-    c.json(
-      crmOf(c).context(kindOf.parse(c.req.param("kind")), c.req.param("id")),
-    ),
-  );
-  app.get("/v1/:kind/:id/history", (c) =>
-    c.json(
-      crmOf(c).history(kindOf.parse(c.req.param("kind")), c.req.param("id")),
-    ),
-  );
+  app.get("/v1/:kind", async (c) => {
+    const { act } = c.get("entered").caller;
+    const kind = kindOf.parse(c.req.param("kind"));
+    return c.json(
+      await act("search", {}, (crm) => crm.list(kind, c.req.query())),
+    );
+  });
+  app.post("/v1/:kind", async (c) => {
+    const { act } = c.get("entered").caller;
+    const kind = kindOf.parse(c.req.param("kind"));
+    return c.json(
+      await act(creates[kind], {}, async (crm) =>
+        crm.create(kind, await body(c), key(c)),
+      ),
+    );
+  });
+  /** The routes of one record. The id is what the action is about. */
+  const one = (c: Context<Env, "/v1/:kind/:id">) => {
+    const { kind, id } = c.req.param();
+    const { act } = c.get("entered").caller;
+    return { kind: kindOf.parse(kind), id, act };
+  };
+  app.get("/v1/:kind/:id", async (c) => {
+    const { kind, id, act } = one(c);
+    return c.json(await act("get", { id }, (crm) => crm.get(kind, id)));
+  });
+  app.patch("/v1/:kind/:id", async (c) => {
+    const { kind, id, act } = one(c);
+    return c.json(
+      await act(updates[kind], { id }, async (crm) =>
+        crm.update(kind, id, await body(c), key(c)),
+      ),
+    );
+  });
+  app.get("/v1/:kind/:id/context", async (c) => {
+    const { kind, id, act } = one(c);
+    return c.json(
+      await act("get_context", { id }, (crm) => crm.context(kind, id)),
+    );
+  });
+  app.get("/v1/:kind/:id/history", async (c) => {
+    const { kind, id, act } = one(c);
+    return c.json(await act("history", { id }, (crm) => crm.history(kind, id)));
+  });
   app.on(["PUT", "PATCH", "POST", "DELETE"], "/v1/*", () =>
     refuse("unsupported", "Unsupported operation"),
   );

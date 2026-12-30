@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { type TestContext, test } from "node:test";
 import type { Done } from "@agent-access/client";
 import { Members } from "../src/members.ts";
-import type { ToolName } from "../src/tools.ts";
+import type { ToolName } from "../src/actions.ts";
 import { first, organizations } from "./crew.ts";
 
 /** Records of Alex, at version 1. The deal is only for Alex. */

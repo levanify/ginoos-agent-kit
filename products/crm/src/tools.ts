@@ -7,12 +7,12 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { KitTool } from "@agent-kit/product";
 import { z } from "zod";
+import { type Caller, creates, type ToolName, updates } from "./actions.ts";
 import type { Crm } from "./crm.ts";
 import { refuse } from "./errors.ts";
 import { panel } from "./panel.ts";
-import type { Done } from "./people.ts";
 import { problem } from "./problem.ts";
-import { changes, kinds, schemas } from "./schema.ts";
+import { changes, type Kind, kinds, schemas } from "./schema.ts";
 import { version } from "./version.ts";
 
 const id = z.uuid();
@@ -29,18 +29,7 @@ const nouns = {
   tasks: "task",
   deals: "deal",
   interactions: "interaction",
-} as const;
-type Noun = (typeof nouns)[keyof typeof nouns];
-export type ToolName =
-  | "search"
-  | "get"
-  | "get_context"
-  | "history"
-  | "settings"
-  | "follow_ups"
-  | "log_interaction"
-  | `create_${Exclude<Noun, "interaction">}`
-  | `update_${Noun}`;
+} as const satisfies Record<Kind, string>;
 
 interface Tool {
   name: ToolName;
@@ -115,7 +104,7 @@ const tools: Tool[] = [
   ),
   ...kinds.flatMap((kind) => [
     tool(
-      kind === "interactions" ? "log_interaction" : `create_${nouns[kind]}`,
+      creates[kind],
       `Create a ${nouns[kind]}${
         kind === "interactions"
           ? " with an optional atomic followUp."
@@ -126,7 +115,7 @@ const tools: Tool[] = [
       true,
     ),
     tool(
-      `update_${nouns[kind]}`,
+      updates[kind],
       "Edit only the requested fields. Use the latest version. Visibility, pipeline and linked deals are fixed.",
       z.strictObject({
         key,
@@ -172,19 +161,10 @@ const catalog = {
   kit: tools.map((tool) => listed(tool, true)),
 };
 
-/** What the call was about: a record's id, and never what somebody wrote. */
-const itemOf = (value: unknown) => about.safeParse(value).data?.id ?? null;
-const about = z.object({ id });
-
-interface Options {
-  kit?: boolean;
-  /** Hears about every call of a tool, however it ended. */
-  report?: ((done: Done) => void) | undefined;
-}
-/** `enter` gives the CRM of whoever is connected, and throws when they may not come in any more. */
+/** The tools for one caller. */
 export function createMcp(
-  enter: () => Crm,
-  { kit = false, report }: Options = {},
+  { member, act }: Caller,
+  { kit = false }: { kit?: boolean } = {},
 ) {
   const shown = kit ? catalog.kit : catalog.direct;
   const server = new Server(
@@ -206,7 +186,7 @@ export function createMcp(
     });
   }
   server.setRequestHandler(ListToolsRequestSchema, () => {
-    const writes = enter().me().role === "editor";
+    const writes = member().role === "editor";
     return {
       tools: shown.filter((tool) => writes || tool.annotations.readOnlyHint),
     };
@@ -214,16 +194,10 @@ export function createMcp(
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     const tool = tools[shown.findIndex(({ name }) => name === params.name)];
     const input = params.arguments ?? {};
-    const started = performance.now();
-    const ended = (outcome: Done["outcome"], item: string | null) => {
-      const ms = performance.now() - started;
-      // A name that no tool has is what somebody wrote.
-      if (tool) report?.({ action: tool.name, outcome, item, ms });
-    };
     try {
+      // A name that no tool has is what somebody wrote, and not an action.
       if (!tool) refuse("not_found", "Unknown tool");
-      const value = await tool.run(enter(), input);
-      ended("ok", itemOf(input) ?? itemOf(value));
+      const value = await act(tool.name, input, (crm) => tool.run(crm, input));
       return {
         structuredContent: {
           value,
@@ -234,7 +208,6 @@ export function createMcp(
       };
     } catch (error) {
       const { message, code, status } = problem(error);
-      ended(status >= 500 ? "failed" : "refused", itemOf(input));
       return {
         isError: true,
         content: [
