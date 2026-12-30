@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 import { serve } from "@hono/node-server";
 import { readPeople } from "@agent-access/client";
 import { Kanban } from "./index.js";
@@ -52,11 +53,19 @@ const server = serve(
   { fetch: app.fetch, hostname: env.HOST || "127.0.0.1", port },
   () => console.log("Agent Kanban", origin),
 );
-/** Ends what is under way, and tells Agent Access what agents did until now. */
-function stop() {
-  server.close(() => {
-    void people.recorded().finally(() => db.close());
+/** Finishes what is under way, and tells Agent Access what agents did until now. */
+async function stop() {
+  const finished = new Promise<void>((resolve) => {
+    server.close(() => resolve());
   });
+  // The other half of a request may never come.
+  await Promise.race([finished, setTimeout(3000, undefined, { ref: false })]);
+  try {
+    await people.recorded();
+  } finally {
+    if ("closeAllConnections" in server) server.closeAllConnections();
+    db.close();
+  }
 }
-process.once("SIGINT", stop);
-process.once("SIGTERM", stop);
+process.once("SIGINT", () => void stop());
+process.once("SIGTERM", () => void stop());
