@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@agent-access/client':
-        specifier: file:vendor/agent-access-client-0.2.0.tgz
-        version: file:vendor/agent-access-client-0.2.0.tgz
+        specifier: file:vendor/agent-access-client-0.3.0.tgz
+        version: file:vendor/agent-access-client-0.3.0.tgz
       '@hono/node-server':
         specifier: ^2.2.0
         version: 2.2.0(hono@5.0.6)
@@ -81,9 +81,9 @@ importers:
 
 packages:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.2.0.tgz':
-    resolution: {integrity: sha512-icfZbtBcDpU3GQ2RLl3oCeBnqbaT63NdEd3pno9oXbjWhdZY/2Av9FcZDZUj1csn82S4h6N9CBsM2X9/AUHkrA==, tarball: file:vendor/agent-access-client-0.2.0.tgz}
-    version: 0.2.0
+  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz':
+    resolution: {integrity: sha512-qJ5TNheuHs1rmib6an8eCg3y1rZ5dw9EuTrv5vFt/XrOhdWsSUCDt1XcIXjOGtkW69dRtWqDmOFsAOssyb4+2w==, tarball: file:vendor/agent-access-client-0.3.0.tgz}
+    version: 0.3.0
 
   '@biomejs/biome@2.6.12':
     resolution: {integrity: sha512-gOBoblH1yDwGDBlg0uk8lc+Gwynfcj38FzUljRRR+6bG8m+ehK+FjRf3NbrcwRR90v3/4lBs09/Whmfzx+viRA==}
@@ -650,7 +650,7 @@ packages:
 
 snapshots:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.2.0.tgz': {}
+  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz': {}
 
   '@biomejs/biome@2.6.12':
     optionalDependencies:

@@ -27,7 +27,7 @@
     }
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.2.0.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
     "@hono/node-server": "^2.2.0",
     "hono": "^5.0.6",
     "jose": "^6.3.1",
