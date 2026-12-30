@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/page.js"></script>
+    <script type="module" src="/share-element.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>{{title}}</h1>
+      <select id="organization" aria-label="Organization" hidden></select>
+      <details>
+        <summary>Connect an agent</summary>
+        <p>Give your agent this address: <code id="address"></code></p>
+        <p id="key" hidden>With this key: <code></code></p>
+        <a id="agents" href="/" hidden>Your agents</a>
+      </details>
+      <form method="post" action="/access/signout"><button type="submit">Sign out</button></form>
+    </header>
+    <p id="status" role="status"></p>
+    <main>
+      <nav>
+        <button id="new" type="button">New note</button>
+        <ul id="notes"></ul>
+      </nav>
+      <form id="editor" hidden>
+        <input id="title" aria-label="Title" maxlength="200" required />
+        <textarea id="body" aria-label="Text" maxlength="20000" rows="16"></textarea>
+        <div class="row">
+          <button id="save" type="submit" class="main">Save</button>
+          <agent-share id="share"></agent-share>
+        </div>
+        <h2>History</h2>
+        <ol id="history"></ol>
+      </form>
+    </main>
+  </body>
+</html>
