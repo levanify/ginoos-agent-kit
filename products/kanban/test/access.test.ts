@@ -128,10 +128,18 @@ test("an outage of Agent Access is named, and nothing is changed", async (t) => 
     assert.equal(answer.status, 502);
     assert.match((await answer.json()).message, says);
   }
+  // An agent is remembered for a while, so its call can come further.
+  people.away = false;
+  const directory = people.call;
+  people.call = ((...question: Parameters<typeof directory>) => {
+    people.away = true;
+    return directory(...question);
+  }) as typeof directory;
   const { isError, content, _meta } = await call("commit", { project, edits });
   assert(isError);
   assert.match(JSON.parse(content[0].text).message, says);
   assert.deepEqual(_meta, { kit: {}, error: { code: "upstream" } });
+  people.call = directory;
   people.away = false;
   const read = await post("/api/project", { project }, cookie);
   assert.equal((await read.json()).name, "Web");

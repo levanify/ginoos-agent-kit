@@ -222,11 +222,17 @@ export async function call(visit: Visit, action: ToolName, value: unknown) {
     return answer;
   } catch (err) {
     // Every write is one transaction, so nothing changed.
-    record(problem(err).status === 500 ? "failed" : "refused");
+    record(problem(err).status >= 500 ? "failed" : "refused");
     throw err;
   }
 }
 
+/** By name, because build.mjs puts the class itself into more than one file. */
+const isOutage = (err: unknown) =>
+  err instanceof Error &&
+  err.name === "AccessError" &&
+  "code" in err &&
+  err.code === "upstream";
 export function problem(err: unknown) {
   if (err instanceof z.ZodError)
     return {
@@ -243,6 +249,14 @@ export function problem(err: unknown) {
       ],
       error: err.code,
       message: err.message,
+    };
+  // Every tool asks who may do it before it changes anything.
+  if (isOutage(err))
+    return {
+      status: 502,
+      error: "upstream",
+      message:
+        "Agent Access cannot be reached, so nothing was changed. Try again soon.",
     };
   return { status: 500, error: "internal", message: "Request failed" };
 }
@@ -322,9 +336,11 @@ export async function mcp(request: Request, visit: Visit) {
         isError: true,
         _meta: {
           kit:
-            failure.status === 500
-              ? { unconfirmed: true }
-              : { refused: "request" },
+            failure.status < 500
+              ? { refused: "request" }
+              : failure.status === 500
+                ? { unconfirmed: true }
+                : {},
           error: { code: failure.error },
         },
         content: [{ type: "text", text: JSON.stringify(failure) }],
