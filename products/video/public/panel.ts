@@ -277,7 +277,7 @@ function send(event: Event) {
     const { id, revision } = opened().project;
     const body = input("message").value;
     if (!body.trim()) return;
-    await addOnce(JSON.stringify([id, body]), { revision, at: time, body }, async (note) =>
+    await addOnce(id, { revision, at: time, body }, async (note) =>
       unpack(await call("comment_video", note)),
     );
     if (input("message").value === body) input("message").value = "";

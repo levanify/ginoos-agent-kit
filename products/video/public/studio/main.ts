@@ -139,10 +139,12 @@ async function load(id: string, own?: Own) {
   if (wanted !== id) return;
   const before = state.opened?.project;
   const v = now.project;
+  let isLost = false;
   if (before?.id === id) {
     if (v.revision < before.revision) return;
     const selection = followed(before, v, own);
     if (!selection && drafts.clip.has(id)) return say("New revision available. Reload before editing.", true);
+    isLost = state.selection !== null && selection === null;
     state.selection = selection;
   } else {
     if (!canLeave()) {
@@ -180,7 +182,11 @@ async function load(id: string, own?: Own) {
   await projects();
   await checkRender();
   if (!$("history").hidden) await versions();
-  say("Saved to workspace · " + v.scenes.length + " shots");
+  say(
+    isLost
+      ? "The cut changed. Your clip is gone, or cannot be told from an equal one. Select it again."
+      : `Saved to workspace · ${v.scenes.length} shots`,
+  );
 }
 /** Every change goes through here. The server refuses it if somebody else saved a newer revision. */
 async function save(
@@ -213,10 +219,9 @@ const SAMPLE = {
   ],
   overlays: [{ text: "01   /   Orbital study", start: 0, seconds: 3.7, size: 36 }],
 };
-async function create(body: object) {
+async function create(body: Record<string, unknown>) {
   const organization = select("organization").value;
-  const what = JSON.stringify(["film", organization, body]);
-  const { id } = await addOnce(what, body, (input) => api.createVideo(input, organization));
+  const { id } = await addOnce(organization, body, (input) => api.createVideo(input, organization));
   dialog("create").close();
   await open(id);
 }
@@ -351,11 +356,13 @@ $("split").onclick = () =>
     await save({ operations: [{ op: "split", index, at }] }, { route: "/cuts", next });
     reveal();
   });
+const UNSELECTED = "Nothing is selected. Select a clip first.";
 $("duplicate").onclick = () =>
   run(async () => {
     const clip = state.opened && selected();
     const next = state.selection;
-    if (!clip || !next || !mayEdit() || !canLeave()) return;
+    if (!clip || !next) throw Error(UNSELECTED);
+    if (!mayEdit() || !canLeave()) return;
     const { track, index } = next;
     const clips: Clip[] = [...cut()[track]];
     if (track !== "subtitles") return save({ [track]: clips.toSpliced(index, 0, clip) }, { next });
@@ -367,9 +374,13 @@ $("duplicate").onclick = () =>
   });
 $("remove").onclick = () =>
   run(async () => {
-    if (!state.selection || !mayEdit() || !canLeave()) return;
+    if (!state.selection) throw Error(UNSELECTED);
+    if (!mayEdit() || !canLeave()) return;
     const { track, index } = state.selection;
-    await save({ [track]: cut()[track].filter((_, i) => i !== index) });
+    const saved = () => {
+      state.selection = null;
+    };
+    await save({ [track]: cut()[track].filter((_, i) => i !== index) }, { saved });
   });
 
 note().oninput = () => {
@@ -382,10 +393,8 @@ $("comment").onsubmit = (event) => {
   run(async () => {
     const { id, revision } = cut();
     const body = note().value;
-    await addOnce(
-      JSON.stringify(["note", id, body]),
-      { at: round(state.playhead), revision, body },
-      (input) => api.change(id, "/comments", input),
+    await addOnce(id, { at: round(state.playhead), revision, body }, (input) =>
+      api.change(id, "/comments", input),
     );
     settle(drafts.note, id, body);
     note().value = drafts.note.get(id) ?? "";

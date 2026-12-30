@@ -283,9 +283,10 @@ test("the selection follows its clip when somebody else changes the cut, or goes
     { op: "move", index: 1, to: 0 },
   ]);
   await saved(4);
+  await status("The cut changed");
   await click("#remove");
-  await page.waitForTimeout(300);
-  assert.deepEqual(await left(), ["changed", "intro", "last"], "Nothing is selected");
+  await status("Nothing is selected");
+  assert.deepEqual(await left(), ["changed", "intro", "last"]);
 
   const lane = page.locator(".lane.scenes");
   await drag(lane.locator("button").first(), lane, 1400, async () => {
@@ -294,6 +295,14 @@ test("the selection follows its clip when somebody else changes the cut, or goes
   });
   await status("The cut changed while you dragged");
   assert.deepEqual(await left(), ["intro", "last"]);
+
+  await lane.locator("button").first().click();
+  await sdk.cut(id, 5, [{ op: "insert", index: 2, scene: card("intro") }]);
+  await saved(6);
+  await status("The cut changed");
+  await click("#remove");
+  await status("Nothing is selected");
+  assert.deepEqual(await left(), ["intro", "last", "intro"], "Which of the two equal ones is not certain");
 });
 
 test("a late answer does not take the page back to another film, or to an older cut", async (t) => {
@@ -347,12 +356,23 @@ test("pressing again after a lost answer makes one note, one project and one fil
   await click("#comment button");
   await status("fetch");
   assert.equal(await page.inputValue("#note"), "Is this too fast?");
-  await click("#ruler");
   await sdk.edit(id, { revision: 1, title: "Changed since" });
   await shows("#title", "Changed since");
   await click("#comment button");
   await status("Comment saved");
   assert.equal((await sdk.comments(id)).length, 1);
+
+  await page.fill("#note", "Too fast");
+  await lose(page, writes("/comments"));
+  await click("#comment button");
+  await status("fetch");
+  await page.fill("#note", "");
+  await click("#ruler");
+  await page.fill("#note", "Too fast");
+  await click("#comment button");
+  await status("Comment saved");
+  const [later, first] = (await sdk.comments(id)).filter(({ body }) => body === "Too fast");
+  assert.ok(first?.at === 0 && later && later.at > 0, "The same words at another moment are another note");
 
   const files = folder(t);
   const [one, two] = [join(files, "one.wav"), join(files, "two.wav")];

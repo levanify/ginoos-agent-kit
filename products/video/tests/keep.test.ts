@@ -46,7 +46,7 @@ function notes() {
     if (!server.answers) throw Error("Lost on the way back");
     return input;
   };
-  const press = (body: string, revision: number) => addOnce(body, { body, revision }, send);
+  const press = (body: string, revision: number, at = 0) => addOnce("film", { body, at, revision }, send);
   return { added, server, press };
 }
 
@@ -65,6 +65,27 @@ test("pressing again adds once, wherever the first try was lost", async () => {
       await press(body, server.revision);
       assert.equal(added.size, 2, "The same words again, after an answer, are another note");
     }
+});
+
+test("after a lost answer, the same words at another moment or in another film are another note", async () => {
+  const { added, server, press } = notes();
+  server.answers = false;
+  await assert.rejects(press("Too fast", 1, 0), /Lost/);
+  server.answers = true;
+  await press("Too fast", 1, 2);
+  assert.deepEqual(
+    [...added.values()].map((note) => Reflect.get(note, "at")),
+    [0, 2],
+  );
+  server.answers = false;
+  await assert.rejects(press("Again", 1), /Lost/);
+  server.answers = true;
+  await addOnce("other film", { body: "Again", at: 0, revision: 1 }, async (note) => {
+    added.set("other", note);
+  });
+  assert.equal(added.size, 4);
+  await press("Again", 1);
+  assert.equal(added.size, 4, "The film from before still knows its own");
 });
 
 test("a double click adds once, and a refusal can be tried again", async () => {

@@ -18,15 +18,18 @@ export const newKey = () => crypto.getRandomValues(new Uint32Array(4)).join("-")
 
 const unanswered = new Map<string, object>();
 /**
- * Adds something once, however often somebody presses. `what` says what it is for a person: until an answer says that
- * it was added, pressing again for the same repeats the first request with its key. If that is refused, for example
- * because the cut changed, it was never added, and the request of now follows. It has the same key, to be sure.
+ * Adds something to a film or an organization once, however often somebody presses. Until an answer says that it was
+ * added, pressing again with the same content repeats the first request with its key. The revision is no content: if
+ * the repeat is refused because the cut changed, it was never added, and follows for the revision of now. It has the
+ * same key, to be sure.
  */
 export async function addOnce<Answer>(
-  what: string,
-  input: object,
+  to: string,
+  input: { revision?: number; [content: string]: unknown },
   send: (input: object) => Promise<Answer>,
 ): Promise<Answer> {
+  const { revision: _, ...content } = input;
+  const what = JSON.stringify([to, content]);
   const first = unanswered.get(what);
   const request = first ?? { ...input, operationKey: newKey() };
   unanswered.set(what, request);
