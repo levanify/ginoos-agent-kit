@@ -1,7 +1,7 @@
 let current;
 async function open(action, query) {
   query = { ...query, brain: brainId || query.brain || args.brain };
-  const content = await tool("brain_" + action, query);
+  const content = await tool(`brain_${action}`, query);
   current = { action, query };
   show(content);
 }
@@ -23,9 +23,7 @@ function show(content) {
     ),
     answer(content, /\b[scek]_[a-f0-9]{16}(?:#\d+)?\b/g, (id) => [
       link("Open", id, () => open("open", { id })),
-      ...(id.startsWith("e_")
-        ? [link("Related", id, () => open("related", { from: id }))]
-        : []),
+      ...(id.startsWith("e_") ? [link("Related", id, () => open("related", { from: id }))] : []),
     ]),
   );
   say("Shared evidence · Verify the source before relying on it.");

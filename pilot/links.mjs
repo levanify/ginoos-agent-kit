@@ -1,33 +1,36 @@
-import { Kanban } from "../../agent-kanban-sdk/dist/index.js";
 import { application } from "../../agent-kanban-sdk/dist/http.js";
+import { Kanban } from "../../agent-kanban-sdk/dist/index.js";
+
 const privateSuite = !process.argv.includes("--public");
-import { startGateway } from "../../agent-harness-sdk/packages/harnesses/src/gateway.ts";
-import { projectOf } from "../../agent-harness-sdk/packages/server/src/people.ts";
-import { readPeople } from "../../agent-access-sdk/packages/client/src/index.ts";
-import { connectedProducts } from "../../agent-harness-sdk/packages/server/src/products.ts";
+
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
-import { once } from "node:events";
-import assert from "node:assert/strict";
-import { serve } from "@hono/node-server";
 import { agentAccess } from "@agent-access/client";
+import { serve } from "@hono/node-server";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { gateway } from "../src/server.ts";
+import { readPeople } from "../../agent-access-sdk/packages/client/src/index.ts";
 import {
-  World,
-  organization,
   connectAgent,
   idOf,
   join as invite,
+  organization,
+  World,
 } from "../../agent-access-sdk/packages/core/test/support.ts";
+import { startGateway } from "../../agent-harness-sdk/packages/harnesses/src/gateway.ts";
+import { projectOf } from "../../agent-harness-sdk/packages/server/src/people.ts";
+import { connectedProducts } from "../../agent-harness-sdk/packages/server/src/products.ts";
+import { gateway } from "../src/server.ts";
+
 const tmp = mkdtempSync(join(tmpdir(), "kit-suite-"));
 process.env.HOME = tmp;
 process.env.AGENT_MEMORY_HOME = join(tmp, "memory");
 const close = [];
-const host = (port) => "http://127.0.0.1:" + port;
+const host = (port) => `http://127.0.0.1:${port}`;
 async function listen(port, handler) {
   const s = serve({
     port,
@@ -60,15 +63,11 @@ try {
   const person = await idOf(owner, front);
   const policy = { gateway: front.id, personal: [], grants: [] };
   world.config.kit = policy;
-  let counts = {};
+  const counts = {};
   await listen(19871, async (req) => {
     const path = new URL(req.url).pathname;
     counts[path] = (counts[path] ?? 0) + 1;
-    if (
-      !path.startsWith("/v1/") ||
-      req.method !== "POST" ||
-      path.startsWith("/v1/operator/")
-    )
+    if (!path.startsWith("/v1/") || req.method !== "POST" || path.startsWith("/v1/operator/"))
       return new Response(null, { status: 404 });
     return world.fetch(path, {
       method: "POST",
@@ -100,10 +99,10 @@ try {
     if (name === "memory") policy.personal.push(p.id);
     policy.grants.push({
       target: p.id,
-      principals: ["organization:" + org],
+      principals: [`organization:${org}`],
       scopes: ["read", "write"],
     });
-    env[name.toUpperCase() + "_MCP"] = p.resource;
+    env[`${name.toUpperCase()}_MCP`] = p.resource;
   };
   const board = new Kanban();
   await add("kanban", 19776, async (origin, people) => ({
@@ -113,18 +112,9 @@ try {
   let store;
   if (privateSuite) {
     const { Store } = await import("../../agent-crm-sdk/dist/src/store.js");
-    const { serve: serveCRM } = await import(
-      "../../agent-crm-sdk/dist/src/server.js"
-    );
-    const { bind, link, managed } = await import(
-      "../../agent-crm-sdk/dist/src/access.js"
-    );
-    const crm = await world.project(
-      "CRM",
-      ["read", "write"],
-      host(19777),
-      "/kit/mcp",
-    );
+    const { serve: serveCRM } = await import("../../agent-crm-sdk/dist/src/server.js");
+    const { bind, link, managed } = await import("../../agent-crm-sdk/dist/src/access.js");
+    const crm = await world.project("CRM", ["read", "write"], host(19777), "/kit/mcp");
     assert(crm.id);
     store = new Store(":memory:");
     bind(store.db, { issuer: access, project: crm.id, organization: org });
@@ -148,7 +138,7 @@ try {
 
     policy.grants.push({
       target: crm.id,
-      principals: ["organization:" + org],
+      principals: [`organization:${org}`],
       scopes: ["read", "write"],
     });
   }
@@ -158,12 +148,7 @@ try {
     19870,
     gateway(env, (entry) => logs.push(entry)),
   );
-  async function connect(
-    targets,
-    scope = ["read", "write"],
-    browser = owner,
-    team = org,
-  ) {
+  async function connect(targets, scope = ["read", "write"], browser = owner, team = org) {
     const { access_token: token } = await connectAgent(
       browser,
       front,
@@ -175,7 +160,7 @@ try {
     const client = new Client({ name: "host", version: "1" });
     await client.connect(
       new StreamableHTTPClientTransport(new URL(front.resource), {
-        requestInit: { headers: { authorization: "Bearer " + token } },
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
       }),
     );
     close.push(() => client.close());
@@ -183,7 +168,7 @@ try {
     const call = async (name, args = {}) => {
       const r = await raw(name, args);
       const data = r.content.find((c) => c.type === "text")?.text;
-      if (r.isError) throw Error(name + " " + data?.slice(0, 300));
+      if (r.isError) throw Error(`${name} ${data?.slice(0, 300)}`);
       if (/^(tables|whiteboard|video|kit)_/.test(name)) return JSON.parse(data);
       return data;
     };
@@ -202,7 +187,7 @@ try {
     resource: front.resource,
     return: harness.origin,
   });
-  await owner.post("/agents/allow?" + query, {
+  await owner.post(`/agents/allow?${query}`, {
     do: "allow",
     organization: org,
     scope: ["read", "write"],
@@ -210,11 +195,7 @@ try {
     product: [],
   });
   const people = readPeople(settings(harness), projectOf(harness.origin));
-  const h = await connectedProducts(
-    people,
-    { person, organization: org },
-    front.resource,
-  );
+  const h = await connectedProducts(people, { person, organization: org }, front.resource);
   assert.equal(h.length, 1);
   assert.equal(h[0].name, "agent-kit");
   const single = new Client({ name: "demo-test", version: "1" });
@@ -236,10 +217,7 @@ try {
   assert(!names.some((n) => n.startsWith("crm_crm_")));
   assert(!(await second.tools()).includes("crm_update_deal"));
   assert(!(await onlyBoard.tools()).includes("crm_get"));
-  assert.deepEqual(
-    (await single.listTools()).tools.map((t) => t.name).sort(),
-    names.sort(),
-  );
+  assert.deepEqual((await single.listTools()).tools.map((t) => t.name).sort(), names.sort());
   async function invoke(name, args) {
     const r = await single.callTool({ name, arguments: args });
     assert(!r.isError, JSON.stringify(r.content).slice(0, 180));
@@ -307,36 +285,19 @@ try {
     "Next steps",
   );
   const resources = (await first.client.listResources()).resources;
-  for (const prefix of [
-    "ui://agent-kanban/",
-    ...(privateSuite ? ["ui://agent-crm/"] : []),
-  ]) {
+  for (const prefix of ["ui://agent-kanban/", ...(privateSuite ? ["ui://agent-crm/"] : [])]) {
     const uri = resources.find((r) => r.uri.startsWith(prefix)).uri;
-    assert.match(
-      (await first.client.readResource({ uri })).contents[0].text,
-      /ui\/initialize/,
-    );
+    assert.match((await first.client.readResource({ uri })).contents[0].text, /ui\/initialize/);
   }
   if (privateSuite) {
     const events = store.db.prepare("SELECT trace FROM kit_events").all();
     assert.equal(events.length, 2);
     for (const event of events)
-      assert(
-        logs.some(
-          (l) =>
-            l.event === "tool" && l.trace === event.trace && l.outcome === "ok",
-        ),
-      );
+      assert(logs.some((l) => l.event === "tool" && l.trace === event.trace && l.outcome === "ok"));
     assert(!JSON.stringify(logs).includes("Confidential"));
     assert(!JSON.stringify(logs).includes(linkToDeal.reference));
     assert(
-      logs.some(
-        (e) =>
-          e.event === "tool" &&
-          e.trace &&
-          e.person === person &&
-          e.product === "crm",
-      ),
+      logs.some((e) => e.event === "tool" && e.trace && e.person === person && e.product === "crm"),
     );
   }
   console.log(

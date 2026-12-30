@@ -40,18 +40,18 @@ async function display(snapshot) {
   function place() {
     if (area)
       Object.assign(picture.style, {
-        left: area.x * zoom + ox + "px",
-        top: area.y * zoom + oy + "px",
-        width: area.width * zoom + "px",
-        height: area.height * zoom + "px",
+        left: `${area.x * zoom + ox}px`,
+        top: `${area.y * zoom + oy}px`,
+        width: `${area.width * zoom}px`,
+        height: `${area.height * zoom}px`,
       });
     for (const [frame, element] of shapes) {
       element.setAttribute("aria-pressed", String(selected === frame.id));
       Object.assign(element.style, {
-        left: frame.x * zoom + ox + "px",
-        top: frame.y * zoom + oy + "px",
-        width: frame.width * zoom + "px",
-        height: frame.height * zoom + "px",
+        left: `${frame.x * zoom + ox}px`,
+        top: `${frame.y * zoom + oy}px`,
+        width: `${frame.width * zoom}px`,
+        height: `${frame.height * zoom}px`,
       });
       if (area) {
         element.style.background = "transparent";
@@ -79,11 +79,7 @@ async function display(snapshot) {
         label,
         button(
           "Save text",
-          () =>
-            update(
-              { edit: "renameFrame", id, label: label.value },
-              "Changed frame text",
-            ),
+          () => update({ edit: "renameFrame", id, label: label.value }, "Changed frame text"),
           "main",
         ),
       ),
@@ -93,8 +89,7 @@ async function display(snapshot) {
     e.preventDefault();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
-    el.onpointermove = (move) =>
-      onMove(move.clientX - e.clientX, move.clientY - e.clientY);
+    el.onpointermove = (move) => onMove(move.clientX - e.clientX, move.clientY - e.clientY);
     el.onpointercancel = () => {
       el.onpointermove = null;
       place();
@@ -117,25 +112,18 @@ async function display(snapshot) {
   for (const f of state.frames) {
     if (f.outOfSight) continue;
     const element = node("button", f.label || "Frame");
-    element.setAttribute("aria-label", "Frame " + (f.label || f.id));
+    element.setAttribute("aria-label", `Frame ${f.label || f.id}`);
     element.onkeydown = (e) => {
       if (e.key === "Enter" || e.key === " ") choose(f.id);
-      if (
-        writable &&
-        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
-      ) {
+      if (writable && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
         e.preventDefault();
         run(() =>
           update(
             {
               edit: "moveFrame",
               id: f.id,
-              x:
-                f.x +
-                (e.key === "ArrowLeft" ? -10 : e.key === "ArrowRight" ? 10 : 0),
-              y:
-                f.y +
-                (e.key === "ArrowUp" ? -10 : e.key === "ArrowDown" ? 10 : 0),
+              x: f.x + (e.key === "ArrowLeft" ? -10 : e.key === "ArrowRight" ? 10 : 0),
+              y: f.y + (e.key === "ArrowUp" ? -10 : e.key === "ArrowDown" ? 10 : 0),
             },
             "Moved frame",
           ),
@@ -148,7 +136,7 @@ async function display(snapshot) {
       drag(
         e,
         (x, y) => {
-          element.style.transform = "translate(" + x + "px," + y + "px)";
+          element.style.transform = `translate(${x}px,${y}px)`;
         },
         (dx, dy) => {
           element.style.transform = "";
@@ -212,11 +200,7 @@ async function display(snapshot) {
   if (lastChange && writable)
     controls.append(
       button("Undo", async () => {
-        await edit(
-          "whiteboard_undo_change",
-          { ...board(), change: lastChange },
-          read,
-        );
+        await edit("whiteboard_undo_change", { ...board(), change: lastChange }, read);
         lastChange = null;
         await refresh();
       }),
@@ -244,9 +228,7 @@ async function display(snapshot) {
   const { result, text } = drawn;
   const details = JSON.parse(text);
   if (details.revision !== state.revision) return;
-  const image = result.content.find(
-    (c) => c.type === "image" && c.mimeType === "image/png",
-  );
+  const image = result.content.find((c) => c.type === "image" && c.mimeType === "image/png");
   if (image) {
     picture.onload = () => {
       area = details.region;
@@ -261,7 +243,7 @@ async function display(snapshot) {
       }
       place();
     };
-    picture.src = "data:image/png;base64," + image.data;
+    picture.src = `data:image/png;base64,${image.data}`;
   }
 }
 boot(async (text) => {

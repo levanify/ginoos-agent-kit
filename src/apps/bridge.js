@@ -20,14 +20,10 @@ const button = (text, click, klass) => {
 };
 /** An answer written for the agent: without what only the agent needs, and with `act(id)` in place of each id. */
 function answer(content, ids, act) {
-  const text = content
-    .replace(/^<agent-\w+>\n.*\n/, "")
-    .replace(/\n?<\/agent-\w+>\s*$/, "");
+  const text = content.replace(/^<agent-\w+>\n.*\n/, "").replace(/\n?<\/agent-\w+>\s*$/, "");
   const shown = node("pre");
   if (resultIds !== undefined) {
-    const present = new Set(
-      resultIds.filter((id) => typeof id === "string" && id.length <= 180),
-    );
+    const present = new Set(resultIds.filter((id) => typeof id === "string" && id.length <= 180));
     const seen = new Set();
     const words = text.split(/([a-zA-Z0-9_]+(?:#\d+)?)/g);
     for (const word of words) {
@@ -51,7 +47,7 @@ function answer(content, ids, act) {
 }
 const link = (text, id, click) => {
   const b = button(text, click, "link");
-  b.setAttribute("aria-label", text + " " + id);
+  b.setAttribute("aria-label", `${text} ${id}`);
   return b;
 };
 function input(label, value = "") {
@@ -64,8 +60,7 @@ function input(label, value = "") {
 const select = (label, entries, id, change) => {
   const s = node("select");
   s.setAttribute("aria-label", label);
-  for (const option of entries)
-    s.add(new Option(option.name, option.id, false, option.id === id));
+  for (const option of entries) s.add(new Option(option.name, option.id, false, option.id === id));
   s.onchange = () => run(() => change(s.value));
   return s;
 };
@@ -116,7 +111,7 @@ function unsaved() {
   const text = dirty && work.querySelector("[data-draft]")?.value;
   dirty = false;
   return () => {
-    if (text) work.append(node("p", "Not saved: " + text));
+    if (text) work.append(node("p", `Not saved: ${text}`));
   };
 }
 /** Shows the panel anew. */
@@ -132,26 +127,18 @@ function draft(label, value) {
   i.addEventListener("input", () => (dirty = true));
   return i;
 }
-const post = (message) =>
-  parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+const post = (message) => parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
 function request(method, params) {
   return new Promise((resolve, reject) => {
     const id = ++serial;
     const timeout = setTimeout(() => {
       pending.delete(id);
-      reject(
-        problem(
-          "unconfirmed",
-          "No reply yet. Check the latest state before retrying.",
-        ),
-      );
+      reject(problem("unconfirmed", "No reply yet. Check the latest state before retrying."));
     }, 30000);
     pending.set(id, (message) => {
       clearTimeout(timeout);
       if (message.error)
-        reject(
-          problem("denied", "Connection unavailable. Check access and reopen."),
-        );
+        reject(problem("denied", "Connection unavailable. Check access and reopen."));
       else resolve(message.result);
     });
     post({ id, method, params });
@@ -258,8 +245,7 @@ function watch(read, show) {
   const next = (time) => {
     pause = time;
     clearTimeout(timer);
-    if (active)
-      timer = setTimeout(check, time + Math.floor(Math.random() * 300));
+    if (active) timer = setTimeout(check, time + Math.floor(Math.random() * 300));
   };
   async function check() {
     if (document.hidden || !seen) return;
@@ -290,7 +276,7 @@ function watch(read, show) {
   const wake = () => {
     pause = soon;
     clearTimeout(timer);
-    if (active) check();
+    if (active) void check();
   };
   new IntersectionObserver((entries) => {
     const was = seen;
@@ -316,8 +302,7 @@ function boot(onOpen, onReload, onEmpty) {
       giveBack();
     });
   addEventListener("message", (event) => {
-    if (event.source !== parent || event.data?.jsonrpc !== "2.0" || !active)
-      return;
+    if (event.source !== parent || event.data?.jsonrpc !== "2.0" || !active) return;
     const m = event.data;
     if (!m.method) {
       pending.get(m.id)?.(m);
@@ -326,9 +311,8 @@ function boot(onOpen, onReload, onEmpty) {
       args = m.params?.arguments || {};
     else if (m.method === "ui/notifications/tool-result" && !loaded) {
       loaded = true;
-      run(() => receive(unpack(m.params)));
-    } else if (m.method === "ui/notifications/host-context-changed")
-      applyTheme(m.params);
+      void run(() => receive(unpack(m.params)));
+    } else if (m.method === "ui/notifications/host-context-changed") applyTheme(m.params);
     else if (m.method === "ui/resource-teardown") {
       active = false;
       clearTimeout(timer);
@@ -349,7 +333,7 @@ function boot(onOpen, onReload, onEmpty) {
       document.documentElement.style.colorScheme = info.theme;
   }
   request("ui/initialize", {
-    appInfo: { name: "Agent Kit", version: "0.1.0-beta.5" },
+    appInfo: { name: "Agent Kit", version: "1" },
     protocolVersion: "2026-01-26",
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   })

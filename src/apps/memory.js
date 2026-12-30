@@ -31,9 +31,7 @@ function show(content) {
         button("Confirm forget", async () => {
           await change("memory_forget", { id: query.id }, check);
           await recall({});
-          say(
-            "Forgotten. Permanent erasure is available in the Memory dashboard.",
-          );
+          say("Forgotten. Permanent erasure is available in the Memory dashboard.");
         }),
         button("Cancel", () => show(content)),
       );
@@ -44,11 +42,9 @@ function show(content) {
     row(q, button("Recall", search)),
     ...(writable ? [row(fact, save)] : []),
     actions,
-    answer(
-      content.replace(/\[(f_[a-z0-9]+)\]/g, "$1"),
-      /\bf_[a-z0-9]+\b/g,
-      (id) => [link("Review", id, () => recall({ id }))],
-    ),
+    answer(content.replace(/\[(f_[a-z0-9]+)\]/g, "$1"), /\bf_[a-z0-9]+\b/g, (id) => [
+      link("Review", id, () => recall({ id })),
+    ]),
     node(
       "small",
       "Only save a fact you want to share with your own authorized connections. Manage confirmations and erasure in your Memory dashboard.",

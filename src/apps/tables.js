@@ -81,11 +81,7 @@ async function display(snapshot) {
   if (base.mayEdit && lastChange)
     controls.append(
       button("Undo", async () => {
-        await edit(
-          "tables_undo_change",
-          { ...ref(), change: lastChange },
-          read,
-        );
+        await edit("tables_undo_change", { ...ref(), change: lastChange }, read);
         lastChange = null;
         await refresh();
       }),
@@ -101,8 +97,7 @@ async function display(snapshot) {
     for (const field of fields) {
       const value = record.values[field.name] ?? "";
       const td = node("td");
-      const label =
-        typeof value === "object" ? JSON.stringify(value) : String(value);
+      const label = typeof value === "object" ? JSON.stringify(value) : String(value);
       const cell = button(label || "—", () => {
         context({
           product: "tables",
@@ -122,7 +117,7 @@ async function display(snapshot) {
           editor.replaceChildren(node("p", label));
           return;
         }
-        const i = draft("New value for " + field.name, label);
+        const i = draft(`New value for ${field.name}`, label);
         const save = async () => {
           const parsed =
             typeof value === "number"
@@ -132,10 +127,7 @@ async function display(snapshot) {
                 : i.value;
           if (typeof parsed === "number" && !Number.isFinite(parsed))
             throw Error("Enter a number.");
-          if (
-            typeof value === "boolean" &&
-            !["true", "false"].includes(i.value)
-          )
+          if (typeof value === "boolean" && !["true", "false"].includes(i.value))
             throw Error("Enter true or false.");
           await update(
             {
@@ -148,7 +140,7 @@ async function display(snapshot) {
                 },
               ],
             },
-            "Updated " + field.name,
+            `Updated ${field.name}`,
           );
         };
         dirty = true;
@@ -168,7 +160,7 @@ async function display(snapshot) {
         i.focus();
         i.select();
       });
-      cell.setAttribute("aria-label", field.name + " " + label);
+      cell.setAttribute("aria-label", `${field.name} ${label}`);
       td.append(cell);
       tr.append(td);
     }
@@ -177,14 +169,10 @@ async function display(snapshot) {
   const scroll = node("div", null, "scroll");
   scroll.append(grid);
   const pages = row();
-  if (after)
-    pages.append(
-      button("Previous", () => next(() => (after = Math.max(0, after - 40)))),
-    );
-  if (page.next != null)
-    pages.append(button("Next", () => next(() => (after = page.next))));
+  if (after) pages.append(button("Previous", () => next(() => (after = Math.max(0, after - 40)))));
+  if (page.next != null) pages.append(button("Next", () => next(() => (after = page.next))));
   draw(controls, editor, scroll, pages);
-  say(page.count + " records · Revision " + revision + " · " + base.yourRole);
+  say(`${page.count} records · Revision ${revision} · ${base.yourRole}`);
 }
 boot(async (text) => {
   await display(JSON.parse(text));

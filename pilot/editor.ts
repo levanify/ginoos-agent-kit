@@ -1,13 +1,15 @@
 import { z } from "zod";
+
 declare global {
   interface Window {
     attachPanel(data: unknown): void;
     messages: string[];
   }
 }
-import { chromium, type FrameLocator } from "playwright";
+
 import assert from "node:assert/strict";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { chromium, type FrameLocator } from "playwright";
 
 export async function panel(
   client: Client,
@@ -16,9 +18,7 @@ export async function panel(
   check: (frame: FrameLocator) => Promise<void>,
 ) {
   const browser = await chromium.launch({
-    ...(process.env.CHROMIUM
-      ? { executablePath: process.env.CHROMIUM }
-      : { channel: "chrome" }),
+    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }),
     headless: true,
   });
   try {
@@ -33,8 +33,7 @@ export async function panel(
     const page = (await client.readResource({ uri })).contents[0];
     assert.ok("text" in page);
     assert.equal(
-      page._meta?.ui &&
-        (page._meta.ui as Record<string, unknown>).preferredDisplayMode,
+      page._meta?.ui && (page._meta.ui as Record<string, unknown>).preferredDisplayMode,
       "fullscreen",
     );
     const result = await client.callTool({ name, arguments: args });
@@ -61,8 +60,7 @@ export async function panel(
         assert.ok(
           allowed.has(params.name) ||
             (["tables", "whiteboard", "brain", "memory"].some(
-              (key) =>
-                name.startsWith(key + "_") && params.name.startsWith(key + "_"),
+              (key) => name.startsWith(`${key}_`) && params.name.startsWith(`${key}_`),
             ) &&
               tools.some((t) => t.name === params.name)),
         );
@@ -89,10 +87,7 @@ export async function panel(
       await check(frame);
       assert.deepEqual(errors, []);
     } catch (err) {
-      console.error(
-        errors.slice(0, 2),
-        (await frame.locator("body").innerText()).slice(0, 300),
-      );
+      console.error(errors.slice(0, 2), (await frame.locator("body").innerText()).slice(0, 300));
       throw err;
     }
   } finally {
@@ -100,44 +95,24 @@ export async function panel(
   }
 }
 
-export function panelEdit(
-  client: Client,
-  sheet: string,
-  afterSave: () => Promise<void>,
-) {
-  return panel(
-    client,
-    "office_open",
-    { id: sheet, place: "Sheet1!B1" },
-    async (frame) => {
-      await frame.getByRole("gridcell", { name: /^B1 / }).dblclick();
-      const field = frame.getByRole("textbox", { name: "New value for B1" });
-      await field.fill("150");
-      await field.press("Enter");
-      await frame.getByLabel("B1 150", { exact: true }).waitFor();
-      await afterSave();
-      await frame
-        .getByLabel("B2 55", { exact: true })
-        .waitFor({ timeout: 20000 });
-    },
-  );
+export function panelEdit(client: Client, sheet: string, afterSave: () => Promise<void>) {
+  return panel(client, "office_open", { id: sheet, place: "Sheet1!B1" }, async (frame) => {
+    await frame.getByRole("gridcell", { name: /^B1 / }).dblclick();
+    const field = frame.getByRole("textbox", { name: "New value for B1" });
+    await field.fill("150");
+    await field.press("Enter");
+    await frame.getByLabel("B1 150", { exact: true }).waitFor();
+    await afterSave();
+    await frame.getByLabel("B2 55", { exact: true }).waitFor({ timeout: 20000 });
+  });
 }
-export function editText(
-  client: Client,
-  id: string,
-  original: string,
-  after: string,
-) {
+export function editText(client: Client, id: string, original: string, after: string) {
   return panel(client, "office_open", { id }, async (frame) => {
-    await frame
-      .getByRole("button", { name: new RegExp(": " + original + "$") })
-      .dblclick();
+    await frame.getByRole("button", { name: new RegExp(`: ${original}$`) }).dblclick();
     const field = frame.getByRole("textbox", { name: /New text for/ });
     await field.fill(after);
     await field.press("Control+Enter");
-    await frame
-      .getByRole("button", { name: new RegExp(": " + after + "$") })
-      .waitFor();
+    await frame.getByRole("button", { name: new RegExp(`: ${after}$`) }).waitFor();
   });
 }
 export function picker(client: Client, id: string) {
@@ -157,9 +132,6 @@ export function picker(client: Client, id: string) {
 
 export function sitePreview(client: Client, site: string) {
   return panel(client, "sites_preview_site", { site }, async (frame) => {
-    await frame
-      .frameLocator("iframe")
-      .getByRole("heading", { name: "Investor update" })
-      .waitFor();
+    await frame.frameLocator("iframe").getByRole("heading", { name: "Investor update" }).waitFor();
   });
 }

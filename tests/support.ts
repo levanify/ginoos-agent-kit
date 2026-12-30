@@ -1,0 +1,156 @@
+/** Kit as clients reach it, with stand-ins for Agent Access and the products. */
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import type { TestContext } from "node:test";
+import type { ActionRecord } from "@agent-access/client";
+import type { KitTool } from "@agent-kit/product";
+import { serve } from "@hono/node-server";
+import { gateway } from "../src/server.ts";
+
+export type Handler = (request: Request) => Response | Promise<Response>;
+export async function listen(t: TestContext, fetch: Handler) {
+  const service = serve({ port: 0, hostname: "127.0.0.1", fetch });
+  await once(service, "listening");
+  t.after(() => {
+    service.close();
+    if ("closeAllConnections" in service) service.closeAllConnections();
+  });
+  const address = service.address();
+  assert.ok(address && typeof address === "object");
+  return `http://127.0.0.1:${address.port}`;
+}
+
+interface Grant {
+  scopes?: string[];
+  personal?: boolean;
+}
+interface Options {
+  /** What Agent Access permits. Null for nothing, or its own answer when something is wrong with it. */
+  grant?: (handle: string) => Grant | Response | null;
+  connection?: () => string;
+  organization?: () => string;
+  env?: NodeJS.ProcessEnv;
+}
+interface Answer {
+  // biome-ignore lint/suspicious/noExplicitAny: tests look into answers of many shapes, and fail when one is not there
+  result?: any;
+  error?: { code: number; message: string };
+}
+export type Called = Record<string, unknown>;
+
+export async function kit(
+  t: TestContext,
+  services: Record<string, Handler>,
+  {
+    grant = () => ({}),
+    connection = () => "con_1",
+    organization = () => "org_1",
+    env: more,
+  }: Options = {},
+) {
+  const actions: ActionRecord[] = [];
+  const resources = new Map<string, string>();
+  for (const [handle, handler] of Object.entries(services))
+    resources.set(handle, `${await listen(t, handler)}/mcp`);
+
+  const products = (handle?: string) => {
+    const all: object[] = [];
+    for (const [each, resource] of resources) {
+      if (handle !== undefined && each !== handle) continue;
+      const given = grant(each);
+      if (given instanceof Response) return given;
+      if (!given) continue;
+      const { scopes = ["read", "write"], personal = false } = given;
+      const pass = { token: `kit_${each}`, expiresAt: new Date(Date.now() + 60_000).toISOString() };
+      const name = each.slice(0, 1).toUpperCase() + each.slice(1);
+      all.push({ handle: each, name, resource, personal, scopes, pass });
+    }
+    return Response.json(all);
+  };
+  const access: Handler = async (request) => {
+    const body = (await request.json()) as { handle?: string; actions?: ActionRecord[] };
+    switch (new URL(request.url).pathname) {
+      case "/v1/agent":
+        return Response.json({
+          person: { id: "usr_1" },
+          organization: organization(),
+          agent: { id: connection(), name: "Claude" },
+          scopes: ["read", "write", "publish"],
+        });
+      case "/v1/products":
+        return products(body.handle);
+      case "/v1/record":
+        actions.push(...(body.actions ?? []));
+        return Response.json({});
+      default:
+        return new Response(null, { status: 404 });
+    }
+  };
+  const origin = "http://127.0.0.1:4600";
+  const env: NodeJS.ProcessEnv = {
+    ...more,
+    AGENT_ACCESS_URL: await listen(t, access),
+    AGENT_ACCESS_ID: "project_kit",
+    AGENT_ACCESS_SECRET: "secret",
+    KIT_ORIGIN: origin,
+  };
+  const logs: Called[] = [];
+  const { fetch: handle, recorded } = gateway(env, (entry) => logs.push(entry));
+  const send = (method: string, params: object = {}) =>
+    handle(
+      new Request(`${origin}/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer private-token",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-11-25",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }),
+      }),
+    );
+  const ask = async (method: string, params?: object) =>
+    (await (await send(method, params)).json()) as Answer;
+  const call = (name: string, args: object = {}) => ask("tools/call", { name, arguments: args });
+  /** What the admins of the organization can read. */
+  const reported = async () => {
+    await recorded();
+    return actions;
+  };
+  return { env, logs, send, ask, call, reported };
+}
+
+export const reply = (result: object) => Response.json({ jsonrpc: "2.0", id: 1, result });
+export const text = (value: string) => ({ content: [{ type: "text", text: value }] });
+export const tool = (name: string, says: Partial<KitTool> = {}, readOnlyHint = false) => ({
+  name,
+  inputSchema: { type: "object" as const },
+  annotations: { readOnlyHint },
+  _meta: { kit: { v: 1, ...says } } as Record<string, unknown>,
+});
+/** A product as Kit sees it: the tools it describes, and what it answers to a call. */
+export const product =
+  (tools: object[], answer: Handler): Handler =>
+  async (request) =>
+    ((await request.clone().json()) as { method: string }).method === "tools/list"
+      ? reply({ tools })
+      : answer(request);
+export const names = ({ result }: Answer): string[] =>
+  result.tools.map((one: { name: string }) => one.name);
+
+const work = (opens: string, items: { id: string; at?: string }[]) =>
+  reply({
+    ...text("{}"),
+    _meta: {
+      kit: {
+        items: items.map((item) => ({
+          ...{ title: "Sales", type: "base", ...item },
+          open: { tool: opens, arguments: { base: item.id } },
+        })),
+      },
+    },
+  });
+export const listBases = tool("list_bases", { home: { search: "text" } }, true);
+export const editBase = tool("edit_base");
+export const tables = product([listBases, editBase], () => work("read_base", [{ id: "b_1" }]));
+export { work };

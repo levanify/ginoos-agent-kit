@@ -1,107 +1,17 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { randomBytes, randomUUID } from "node:crypto";
-import { once } from "node:events";
+/** Tables, Whiteboard, Brain, Memory and Video together, as agents and panels use them through Kit. */
 import assert from "node:assert/strict";
-import { serve } from "@hono/node-server";
-import { agentAccess } from "@agent-access/client";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { organization } from "../../agent-access-sdk/packages/core/test/support.ts";
 import { panel } from "./editor.ts";
-import { gateway } from "../src/server.ts";
-import {
-  World,
-  organization,
-  connectAgent,
-  idOf,
-  join as invite,
-} from "../../agent-access-sdk/packages/core/test/support.ts";
-const tmp = mkdtempSync(join(tmpdir(), "kit-suite-"));
-process.env.HOME = tmp;
-process.env.AGENT_MEMORY_HOME = join(tmp, "memory");
-const close = [];
-const host = (port) => "http://127.0.0.1:" + port;
-async function listen(port, handler) {
-  const s = serve({
-    port,
-    hostname: "127.0.0.1",
-    overrideGlobalObjects: false,
-    fetch: handler,
-  });
-  await once(s, "listening");
-  close.push(() => {
-    s.close();
-    s.closeAllConnections();
-  });
-}
-try {
-  const access = host(19771),
-    url = host(19770);
-  const world = await World.start({
-    appOrigin: access,
-    masterKey: randomBytes(32).toString("base64"),
-    credits: false,
-  });
-  const owner = await world.operator(),
-    org = await organization(owner),
-    elsewhere = await organization(owner, "Elsewhere");
-  const bob = await invite(owner, org, {
-    name: "Bob",
-    email: "second@example.com",
-  });
-  const front = await world.project("Kit", ["read", "write"], url);
-  const person = await idOf(owner, front);
-  const policy = { gateway: front.id, personal: [], grants: [] };
-  world.config.kit = policy;
-  await listen(19771, async (req) => {
-    const path = new URL(req.url).pathname;
-    if (
-      !path.startsWith("/v1/") ||
-      req.method !== "POST" ||
-      path.startsWith("/v1/operator/")
-    )
-      return new Response(null, { status: 404 });
-    return world.fetch(path, {
-      method: "POST",
-      headers: req.headers,
-      body: await req.text(),
-    });
-  });
-  const settings = (p) => ({
-    AGENT_ACCESS_ID: p.id,
-    AGENT_ACCESS_SECRET: p.secret,
-    AGENT_ACCESS_URL: access,
-  });
-  const env = { ...settings(front), KIT_ORIGIN: url };
-  const product = {};
-  const add = async (name, port, make) => {
-    const origin = host(port),
-      p = await world.project(name, ["read", "write"], origin);
-    product[name] = p;
-    const people = agentAccess({
-      origin,
-      project: name,
-      resource: p.resource,
-      scopes: ["read", "write"],
-      settings: { id: p.id, secret: p.secret, url: access },
-    });
-    const { app, stop } = await make(origin, people);
-    close.push(stop);
-    await listen(port, (r) => app.fetch(r));
-    if (name === "memory") policy.personal.push(p.id);
-    policy.grants.push({
-      target: p.id,
-      principals: ["organization:" + org],
-      scopes: ["read", "write"],
-    });
-    env[name.toUpperCase() + "_MCP"] = p.resource;
-  };
-  for (const [i, name] of ["tables", "whiteboard"].entries()) {
-    await add(name, 19772 + i, async (origin, people) => {
-      const mod = await import(
-        "../../agent-" + name + "-sdk/packages/server/src/index.ts"
-      );
+import { withSuite } from "./suite.mjs";
+
+await withSuite(19770, async (suite) => {
+  const { world, owner, bob, org, person, products, add, connect, actions } = suite;
+  const elsewhere = await organization(owner, "Elsewhere");
+  for (const name of ["tables", "whiteboard"]) {
+    await add(name, async ({ origin, people }) => {
+      const mod = await import(`../../agent-${name}-sdk/packages/server/src/index.ts`);
       const { app, close } = (mod.createTables ?? mod.createWhiteboard)({
         people,
         database: ":memory:",
@@ -110,14 +20,10 @@ try {
       return { app, stop: close };
     });
   }
-  await add("brain", 19774, async (origin, people) => {
+  await add("brain", async ({ origin, people }) => {
     const { openDb } = await import("../../agent-brain-sdk/src/core/db.ts");
-    const { createBrain } = await import(
-      "../../agent-brain-sdk/src/core/access.ts"
-    );
-    const { createApp } = await import(
-      "../../agent-brain-sdk/src/server/http.ts"
-    );
+    const { createBrain } = await import("../../agent-brain-sdk/src/core/access.ts");
+    const { createApp } = await import("../../agent-brain-sdk/src/server/http.ts");
     const db = await openDb("memory:");
     await createBrain(db, await people.identity(person), {
       name: "Research",
@@ -133,13 +39,9 @@ try {
     return { app, stop: () => db.close() };
   });
   let memory;
-  await add("memory", 19775, async (origin, people) => {
-    const { Service } = await import(
-      "../../agent-memory-sdk/src/core/service.ts"
-    );
-    const { createApp } = await import(
-      "../../agent-memory-sdk/src/server/http.ts"
-    );
+  await add("memory", async ({ origin, people }) => {
+    const { Service } = await import("../../agent-memory-sdk/src/core/service.ts");
+    const { createApp } = await import("../../agent-memory-sdk/src/server/http.ts");
     memory = await Service.open({ database: "memory:", people });
     const app = await createApp({
       service: memory,
@@ -149,7 +51,7 @@ try {
     });
     return { app, stop: () => memory.close() };
   });
-  await add("video", 19776, async (origin, people) => {
+  await add("video", async ({ origin, people }) => {
     const { createVideo } = await import("../../agent-video-sdk/src/server.ts");
     const { app, close } = createVideo({
       people,
@@ -158,59 +60,13 @@ try {
     });
     return { app, stop: close };
   });
-  await listen(
-    19770,
-    gateway(env, () => {}),
-  );
-  async function connect(
-    targets,
-    scope = ["read", "write"],
-    browser = owner,
-    team = org,
-  ) {
-    const { access_token: token } = await connectAgent(
-      browser,
-      front,
-      team,
-      scope,
-      undefined,
-      targets,
-    );
-    const client = new Client({ name: "host", version: "1" });
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(front.resource), {
-        requestInit: { headers: { authorization: "Bearer " + token } },
-      }),
-    );
-    close.push(() => client.close());
-    const raw = (name, args = {}) =>
-      client.callTool({ name, arguments: args }).catch((error) => {
-        if (error instanceof Error) error.message = name + " " + error.message;
-        throw error;
-      });
-    const call = async (name, args = {}) => {
-      const r = await raw(name, args);
-      const data = r.content.find((c) => c.type === "text")?.text;
-      if (r.isError) throw Error(name + " " + data?.slice(0, 300));
-      if (/^(tables|whiteboard|video|kit)_/.test(name)) return JSON.parse(data);
-      return data;
-    };
-    return {
-      client,
-      call,
-      raw,
-      token,
-      tools: async () => (await client.listTools()).tools.map((t) => t.name),
-    };
-  }
-  const personal = ["*", product.memory.id];
+  const personal = ["*", products.memory.id];
   const first = await connect(personal),
     second = await connect(personal),
     noMemory = await connect(["*"]),
     viewer = await connect(personal, ["read"]);
   const colleague = await connect(personal, undefined, bob);
-  for (const grant of policy.grants)
-    grant.principals.push("organization:" + elsewhere);
+  for (const each of Object.values(products)) await world.permit(each, `organization:${elsewhere}`);
   const other = await connect(personal, undefined, owner, elsewhere);
   const list = await first.tools();
   for (const name of [
@@ -224,8 +80,7 @@ try {
     assert.ok(list.includes(name));
   const restricted = await viewer.tools();
   assert.ok(
-    !restricted.includes("tables_edit_base") &&
-      !restricted.includes("whiteboard_edit_board"),
+    !restricted.includes("tables_edit_base") && !restricted.includes("whiteboard_edit_board"),
   );
   const { exerciseVideo } = await import("./video.mjs");
   await exerciseVideo({
@@ -234,7 +89,7 @@ try {
     viewer,
     colleague,
     other,
-    excluded: await connect([product.tables.id]),
+    excluded: await connect([products.tables.id]),
   });
   console.log("Full product discovery and read-only controls passed");
   assert.ok(!(await noMemory.tools()).includes("memory_recall"));
@@ -245,10 +100,10 @@ try {
     item.uri.startsWith("ui://kit/memory/"),
   ).uri;
   await assert.rejects(noMemory.client.readResource({ uri }));
-  await assert.rejects(
-    viewer.raw("memory_remember", { text: "Not permitted." }),
-    { code: -32602, message: /not shared/ },
-  );
+  await assert.rejects(viewer.raw("memory_remember", { text: "Not permitted." }), {
+    code: -32602,
+    message: /not shared/,
+  });
   await panel(viewer.client, "memory_recall", {}, async (frame) => {
     await frame.getByRole("button", { name: "Recall", exact: true }).waitFor();
     assert.equal(await frame.getByPlaceholder("Fact to remember").count(), 0);
@@ -265,8 +120,7 @@ try {
       says: "Kit pilot edit",
       ...input,
     });
-  const records = () =>
-    second.call("tables_read_records", { base, table: "Orders" });
+  const records = () => second.call("tables_read_records", { base, table: "Orders" });
   const tableEdit = (revision, value) => ({
     base,
     revision,
@@ -295,10 +149,7 @@ try {
     ],
   };
   const saved = await apply(first, "tables_edit_base", initial);
-  assert.equal(
-    (await apply(first, "tables_edit_base", initial)).revision,
-    saved.revision,
-  );
+  assert.equal((await apply(first, "tables_edit_base", initial)).revision, saved.revision);
   const rev = (await records()).revision;
   await apply(first, "tables_edit_base", tableEdit(rev, "Edited"));
   assert.ok(
@@ -373,23 +224,17 @@ try {
     ).isError,
   );
   console.log("Board independent moves and conflict passed");
-  await panel(
-    first.client,
-    "whiteboard_read_board",
-    { board },
-    async (frame) => {
-      await frame.getByRole("button", { name: "Frame Start" }).click();
-      await frame.getByLabel("Frame text").fill("Revised");
-      await frame.getByRole("button", { name: "Save text" }).click();
-      await frame.getByRole("button", { name: "Frame Revised" }).waitFor();
-      assert.equal(
-        (await second.call("whiteboard_read_board", { board })).frames.find(
-          (f) => f.id === "b_box",
-        ).label,
-        "Revised",
-      );
-    },
-  );
+  await panel(first.client, "whiteboard_read_board", { board }, async (frame) => {
+    await frame.getByRole("button", { name: "Frame Start" }).click();
+    await frame.getByLabel("Frame text").fill("Revised");
+    await frame.getByRole("button", { name: "Save text" }).click();
+    await frame.getByRole("button", { name: "Frame Revised" }).waitFor();
+    assert.equal(
+      (await second.call("whiteboard_read_board", { board })).frames.find((f) => f.id === "b_box")
+        .label,
+      "Revised",
+    );
+  });
   console.log("Whiteboard panel edit passed");
   const text = "The Aurora delivery is scheduled for May.";
   const feed = {
@@ -397,71 +242,41 @@ try {
   };
   const id = (await first.call("brain_feed", feed)).match(/s_[a-f0-9]{16}/)[0];
   assert.ok((await second.call("brain_feed", feed)).includes(id));
-  assert.match(
-    await second.call("brain_search", { query: "Aurora" }),
-    /Aurora/,
-  );
-  await panel(
-    second.client,
-    "brain_search",
-    { query: "Aurora" },
-    async (frame) => {
-      await frame
-        .getByRole("button", { name: "Open " + id })
-        .first()
-        .click();
-      await frame.getByText(/Aurora delivery/).waitFor();
-    },
-  );
+  assert.match(await second.call("brain_search", { query: "Aurora" }), /Aurora/);
+  await panel(second.client, "brain_search", { query: "Aurora" }, async (frame) => {
+    await frame
+      .getByRole("button", { name: `Open ${id}` })
+      .first()
+      .click();
+    await frame.getByText(/Aurora delivery/).waitFor();
+  });
   console.log("Brain source provenance, deduplication and panel passed");
   const fact = { text: "Prefer maple tea for the morning." };
-  const remembered = (await first.call("memory_remember", fact)).match(
-    /f_[a-z0-9]+/,
-  )[0];
+  const remembered = (await first.call("memory_remember", fact)).match(/f_[a-z0-9]+/)[0];
   assert.ok((await second.call("memory_remember", fact)).includes(remembered));
   assert.match(await second.call("memory_recall", { query: "maple" }), /maple/);
-  await panel(
-    first.client,
-    "memory_recall",
-    { query: "maple" },
-    async (frame) => {
-      await frame.getByText(/Prefer maple tea/).waitFor();
-      await frame
-        .getByPlaceholder("Fact to remember")
-        .fill("Prefer quiet evenings.");
-      await frame
-        .getByRole("button", { name: "Remember", exact: true })
-        .click();
-      await frame.getByText(/Prefer quiet evenings/).waitFor();
-    },
-  );
+  await panel(first.client, "memory_recall", { query: "maple" }, async (frame) => {
+    await frame.getByText(/Prefer maple tea/).waitFor();
+    await frame.getByPlaceholder("Fact to remember").fill("Prefer quiet evenings.");
+    await frame.getByRole("button", { name: "Remember", exact: true }).click();
+    await frame.getByText(/Prefer quiet evenings/).waitFor();
+  });
   assert.match(await second.call("memory_recall", { query: "quiet" }), /quiet/);
   console.log("Explicit personal memory consent and panel passed");
   for (const stranger of [colleague, other]) {
     const recent = await stranger.call("kit_home");
     assert.ok(
-      !JSON.stringify(recent).includes("Forecast") &&
-        !JSON.stringify(recent).includes("Plan"),
+      !JSON.stringify(recent).includes("Forecast") && !JSON.stringify(recent).includes("Plan"),
     );
     assert.ok((await stranger.raw("tables_read_base", { base })).isError);
     assert.ok((await stranger.raw("whiteboard_read_board", { board })).isError);
-    assert.ok(
-      !JSON.stringify(await stranger.raw("brain_open", { id })).includes(
-        "Aurora",
-      ),
-    );
-    assert.ok(
-      !(await stranger.call("memory_recall", { query: "maple" })).includes(
-        "maple tea",
-      ),
-    );
+    assert.ok(!JSON.stringify(await stranger.raw("brain_open", { id })).includes("Aurora"));
+    assert.ok(!(await stranger.call("memory_recall", { query: "maple" })).includes("maple tea"));
   }
   const replace = { text: "Prefer coffee instead.", replaces: [remembered] };
   const replacement = await first.call("memory_remember", replace);
   assert.ok(
-    (await second.call("memory_remember", replace)).includes(
-      replacement.match(/f_[a-z0-9]+/)[0],
-    ),
+    (await second.call("memory_remember", replace)).includes(replacement.match(/f_[a-z0-9]+/)[0]),
   );
   assert.ok(
     (
@@ -471,9 +286,7 @@ try {
       })
     ).isError,
   );
-  console.log(
-    "Other people and organizations isolated. Conflicting memory replacements refused.",
-  );
+  console.log("Other people and organizations isolated. Conflicting memory replacements refused.");
   const home = await first.call("kit_home");
   assert.equal(home.partial, false);
   // What a product says about opening its work has to be true.
@@ -483,13 +296,10 @@ try {
     home.start.map(({ open }) => open.tool),
     ["brain_search", "video_create_video", "memory_recall"],
   );
-  const [found, ...others] = (
-    await first.call("kit_home", { query: "forecast" })
-  ).items;
+  const [found, ...others] = (await first.call("kit_home", { query: "forecast" })).items;
   assert.deepEqual([found.id, others], [base, []]);
   assert.ok(
-    home.items.some((row) => row.id === base) &&
-      home.items.some((row) => row.id === board),
+    home.items.some((row) => row.id === base) && home.items.some((row) => row.id === board),
   );
   assert.ok(!JSON.stringify(home).includes("maple"));
   const { userId } = await memory.connections.forPerson({
@@ -497,14 +307,15 @@ try {
     organization: org,
   });
   const clients = await memory.connections.list(userId);
-  for (const client of clients)
-    await memory.connections.update(userId, client.id, { muted: true });
-  await assert.rejects(
-    first.raw("memory_recall", { query: "maple" }),
-    /not shared/,
-  );
+  for (const client of clients) await memory.connections.update(userId, client.id, { muted: true });
+  await assert.rejects(first.raw("memory_recall", { query: "maple" }), /not shared/);
   console.log("Personal memory absent from shared recent work and mute passed");
-} finally {
-  for (const stop of close.reverse()) await stop();
-  rmSync(tmp, { recursive: true, force: true });
-}
+  const did = await actions();
+  // Every call of an agent is there once, with who made it, and without what was in it.
+  assert.ok(did.some((one) => one.product === "tables" && one.action === "edit_base"));
+  assert.equal(new Set(did.map((one) => `${one.trace} ${one.product}`)).size, did.length);
+  assert.ok(did.every((one) => one.person && one.agent && one.connection));
+  assert.doesNotMatch(JSON.stringify(did), /maple|Aurora|Forecast/);
+  assert.ok(did.filter((one) => one.product === "memory").every((one) => one.action === "private"));
+  console.log(`Admins can read all ${did.length} actions, and nothing that somebody wrote`);
+});
