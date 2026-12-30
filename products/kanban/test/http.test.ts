@@ -44,6 +44,30 @@ test("the page learns who somebody is and how to connect an agent", async (t) =>
   assert.equal((await post("/api/me", {}, headers)).status, 404);
 });
 
+test("the page gets the names of the people in a project", async (t) => {
+  const { people, org, a, b, c, post, agent } = setup(t);
+  const cookie = { cookie: b.cookie };
+  const left = people.person("Lea", org);
+  await post("/api/commit", create(a.id), cookie);
+  const fields = { title: "Second", assignee: left.id };
+  const edits = [{ type: "create", fields }];
+  await post("/api/commit", { project, edits }, cookie);
+  people.leave(left.id, org);
+  const names = await post("/api/people", { project }, cookie);
+  assert.deepEqual(await names.json(), [
+    { id: a.id, name: "Anna" },
+    { id: b.id, name: "Bob" },
+  ]);
+  for (const [body, who, status] of [
+    [{ project }, { cookie: c.cookie }, 403],
+    [{ project }, {}, 401],
+    [{ project: "NONE" }, cookie, 404],
+    [{ project: "no key" }, cookie, 400],
+    [{ project }, agent(["read"]).headers, 404],
+  ] as const)
+    assert.equal((await post("/api/people", body, who)).status, status);
+});
+
 test("each address takes only what it is for", async (t) => {
   const { app, a, other, post, agent } = setup(t);
   const { headers } = agent(["read"]);
