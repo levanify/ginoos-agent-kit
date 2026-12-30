@@ -35,10 +35,11 @@ function binary(bytes: Uint8Array, type: string, range?: string) {
     "X-Content-Type-Options": "nosniff",
   });
   if (!range) return new Response(new Uint8Array(bytes), { headers });
-  const match = /^bytes=(\d+)-(\d*)$/.exec(range);
-  const from = Number(match?.[1]),
-    to = match?.[2] ? Math.min(Number(match[2]), bytes.length - 1) : bytes.length - 1;
-  if (!match || from > to)
+  const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
+  // `bytes=-10` asks for the last 10.
+  const from = first ? Number(first) : last ? Math.max(0, bytes.length - Number(last)) : bytes.length;
+  const to = first && last ? Math.min(Number(last), bytes.length - 1) : bytes.length - 1;
+  if (from > to)
     return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + bytes.length } });
   headers.set("Content-Range", `bytes ${from}-${to}/${bytes.length}`);
   return new Response(new Uint8Array(bytes.subarray(from, to + 1)), { headers, status: 206 });

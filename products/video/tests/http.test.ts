@@ -59,13 +59,15 @@ test("a player can ask for a part of a file", async (t) => {
     ["bytes=2-4", "bytes 2-4/10", [2, 3, 4]],
     ["bytes=8-", "bytes 8-9/10", [8, 9]],
     ["bytes=8-99", "bytes 8-9/10", [8, 9]],
+    ["bytes=-3", "bytes 7-9/10", [7, 8, 9]],
+    ["bytes=-99", "bytes 0-9/10", [...bytes]],
   ] as const) {
     const part = await get(range);
     assert.equal(part.status, 206);
     assert.equal(part.headers.get("content-range"), content);
     assert.deepEqual([...new Uint8Array(await part.arrayBuffer())], expected);
   }
-  for (const range of ["bytes=10-", "bytes=4-2", "bytes=-5", "lines=1-2"])
+  for (const range of ["bytes=10-", "bytes=4-2", "bytes=-0", "bytes=-", "lines=1-2"])
     assert.equal((await get(range)).status, 416, range);
 });
 
