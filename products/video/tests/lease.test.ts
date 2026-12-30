@@ -193,3 +193,22 @@ test("a render of an hour keeps its lease, and gives it back at the end", async 
   assert.equal(store.job(alice, id, 1)?.status, "failed");
   store.begin(alice, id, 1);
 });
+
+test("a heartbeat that fails ends nothing but the lease", async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
+  const path = join(folder(t), "video.sqlite");
+  const store = openStore(path);
+  const { id } = store.create(alice, input);
+  const output = Promise.withResolvers<Uint8Array>();
+  const encoding = encode(store, () => output.promise, store.begin(alice, id, 1));
+  store.close();
+  t.mock.timers.tick(MINUTE); // Four heartbeats, and the database does not answer.
+  output.resolve(Uint8Array.of(7));
+  await assert.rejects(encoding);
+
+  const next = openStore(path);
+  t.after(() => next.close());
+  assert.throws(() => next.begin(alice, id, 1), { status: 503 });
+  t.mock.timers.tick(5 * MINUTE);
+  next.begin(alice, id, 1);
+});

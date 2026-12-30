@@ -10,7 +10,13 @@ export type Renderer = (
 /** Renders what the lease is for and saves it. Keeps the lease while it works, and gives it back at the end. */
 export async function encode(store: Store, render: Renderer, lease: Lease) {
   const { actor, video, revision } = lease;
-  const heartbeat = setInterval(() => store.renew(lease), 15_000);
+  const heartbeat = setInterval(() => {
+    try {
+      store.renew(lease);
+    } catch {
+      // The database is closed or busy. A later heartbeat keeps the lease, or it ends and `save` refuses the film.
+    }
+  }, 15_000);
   heartbeat.unref();
   try {
     const cut = store.past(actor, video, revision);
