@@ -413,6 +413,42 @@ test("a cut says which sounds, layers and captions now lie over another shot", (
   assert.deepEqual(over({ op: "move", index: 0, to: 1 }, { op: "move", index: 0, to: 1 }), []);
 });
 
+test("a cut says which clips start at another moment of their shot, if somebody can see it", () => {
+  const cue = { text: "About two", start: 4.5, seconds: 1 };
+  const music = { asset: ID, start: 0, seconds: 8 };
+  const before = engine.video.parse({
+    ...{ id: ID, title: "Test", revision: 1, updated },
+    scenes: [
+      { text: "One", seconds: 4 },
+      { asset: ID, trim: 10, seconds: 4 },
+    ],
+    subtitles: [cue],
+    audio: [music, { ...music, start: 4.5, seconds: 1, kind: "voiceover" }],
+  });
+  const over = (...operations: z.input<typeof engine.operation>[]) =>
+    engine
+      .misplaced(before, z.array(engine.operation).parse(operations))
+      .map(({ track, index, over }) => `${track} ${index} over ${over}`);
+  const one = (seconds: number) => ({ op: "replace", index: 0, scene: { text: "One", seconds } }) as const;
+  const two = (trim: number) =>
+    ({ op: "replace", index: 1, scene: { asset: ID, trim, seconds: 4 } }) as const;
+  const both = ["subtitles 0 over 1", "audio 1 over 1"];
+
+  for (const seconds of [4.4, 4.1, 3.9, 3])
+    assert.deepEqual(over(one(seconds)), both, `One takes ${seconds} s`);
+  for (const seconds of [4.04, 4.08, 3.96])
+    assert.deepEqual(over(one(seconds)), [], `One takes ${seconds} s`);
+  // Other footage under the same words, in a shot that starts when it did.
+  assert.deepEqual(over(two(11)), both);
+  assert.deepEqual(over(two(10)), []);
+  // The first half second of the shot is cut off, once with the rest in its place and once moved up.
+  assert.deepEqual(over({ op: "split", index: 1, at: 0.5 }), []);
+  assert.deepEqual(over({ op: "split", index: 1, at: 0.5 }, { op: "remove", index: 1 }), both);
+  assert.deepEqual(over({ op: "split", index: 1, at: 0.5 }, { op: "remove", index: 1 }, one(4.5)), []);
+  // Music that starts with the film belongs to the film.
+  assert.deepEqual(over({ op: "split", index: 0, at: 1 }, { op: "remove", index: 0 }), both);
+});
+
 test("a cut that is too short for a sound, layer or caption names it", () => {
   const scenes = [{ text: "A", seconds: 2 }];
   const words = { text: "Words", start: 0, seconds: 1 };

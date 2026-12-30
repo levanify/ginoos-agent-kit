@@ -134,28 +134,35 @@ export const operation = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("split"), index, at: seconds }),
 ]);
 type Operation = z.output<typeof operation>;
-type Shot = { scene: Cut["scenes"][number] /** Its place before the operations. */; was: number | null };
+type Shot = {
+  scene: Cut["scenes"][number];
+  /** Its place before the operations. */
+  was: number | null;
+  /** How many seconds of the shot were cut off before this piece. Footage has that in its `trim`. */
+  from: number;
+};
 /** Other words or another shape in place of a shot are still that shot. Other footage is another one. */
 const material = (scene: Shot["scene"]) =>
   "asset" in scene ? scene.asset : "shape" in scene ? "shape" : "text";
 
 function operate(input: Cut, operations: Operation[]): Shot[] {
-  const shots: Shot[] = input.scenes.map((scene, was) => ({ scene, was }));
+  const shots: Shot[] = input.scenes.map((scene, was) => ({ scene, was, from: 0 }));
   for (const op of operations) {
     if (op.op === "insert" && op.index === shots.length) {
-      shots.push({ scene: op.scene, was: null });
+      shots.push({ scene: op.scene, was: null, from: 0 });
       continue;
     }
     const old = shots[op.index];
     if (!old) invalid("Scene index out of range.");
     switch (op.op) {
       case "replace":
-        shots[op.index] = {
-          ...{ scene: op.scene, was: material(op.scene) === material(old.scene) ? old.was : null },
-        };
+        shots[op.index] =
+          material(op.scene) === material(old.scene)
+            ? { ...old, scene: op.scene }
+            : { scene: op.scene, was: null, from: 0 };
         break;
       case "insert":
-        shots.splice(op.index, 0, { scene: op.scene, was: null });
+        shots.splice(op.index, 0, { scene: op.scene, was: null, from: 0 });
         break;
       case "remove":
         shots.splice(op.index, 1);
@@ -166,12 +173,17 @@ function operate(input: Cut, operations: Operation[]): Shot[] {
         shots.splice(op.to, 0, old);
         break;
       case "split": {
-        const { scene, was } = old;
+        const { scene, was, from } = old;
         const seconds = scene.seconds - op.at;
         if (seconds < 0.125) invalid("Each piece needs at least 0.125 seconds.");
         const rest =
           "asset" in scene ? { ...scene, seconds, trim: scene.trim + op.at } : { ...scene, seconds };
-        shots.splice(op.index, 1, { scene: { ...scene, seconds: op.at }, was }, { scene: rest, was });
+        shots.splice(
+          op.index,
+          1,
+          { ...old, scene: { ...scene, seconds: op.at } },
+          { scene: rest, was, from: from + op.at },
+        );
         break;
       }
     }
@@ -183,7 +195,7 @@ export const applyOperations = (input: Video, operations: Operation[]): Video =>
   scenes: operate(input, operations).map(({ scene }) => scene),
 });
 
-/** A clip that kept its time while the shots below it changed. `over` are the shots that it lies over now. */
+/** A clip that is out of place, because it kept its time while the shots changed. It lies `over` these shots now. */
 const misplacedClip = z.object({
   track: z.enum(["subtitles", "audio", "overlays"]),
   index,
@@ -191,27 +203,36 @@ const misplacedClip = z.object({
   seconds,
   over: z.array(index),
 });
-/** What a cut answers. `misplaced` is missing when every clip lies over the shots that it lay over before. */
+/** What a cut answers. `misplaced` is missing when every clip is still where it was in its shot. */
 export const afterCut = video.extend({ misplaced: z.array(misplacedClip).optional() });
 
-/** The clips that lie over a shot after the operations that they did not lie over before. */
+/** Two frames. Nobody sees a smaller difference. */
+const SEEN = 2 / 24 + 1e-6;
+/**
+ * The clips that the operations left out of place: they lie over a shot that they did not lie over before, or start at
+ * another moment of their shot. Music that starts with the film belongs to the film, whatever its first shot is.
+ */
 export function misplaced(input: Cut, operations: Operation[]): z.output<typeof misplacedClip>[] {
-  const below = (shots: Shot[], clip: { start: number; seconds: number }) => {
+  /** The shots below a clip, each with the time at which its first moment is or would be. */
+  const below = (shots: Shot[], clip: { start: number; seconds: number }, least: number) => {
     let end = 0;
-    return shots.flatMap(({ scene, was }, index) => {
+    return shots.flatMap(({ scene, was, from }, index) => {
       const start = end;
       end += scene.seconds;
       const together = Math.min(end, clip.start + clip.seconds) - Math.max(start, clip.start);
-      return together > 0.001 ? [{ index, was }] : [];
+      return together > least ? [{ index, was, zero: start - ("asset" in scene ? scene.trim : from) }] : [];
     });
   };
   const before = operate(input, []);
   const after = operate(input, operations);
   return (["subtitles", "audio", "overlays"] as const).flatMap((track) =>
     input[track].flatMap((clip, index) => {
-      const known = new Set<number | null>(below(before, clip).map(({ was }) => was));
-      const now = below(after, clip);
-      if (now.every(({ was }) => known.has(was))) return [];
+      const known = new Map(below(before, clip, 0.001).map(({ was, zero }) => [was, zero]));
+      const now = below(after, clip, Math.min(SEEN, clip.seconds / 4));
+      const [first] = now;
+      const shift = first ? Math.abs(first.zero - (known.get(first.was) ?? first.zero)) : 0;
+      const isOfFilm = "kind" in clip && clip.kind === "music" && clip.start === 0;
+      if (now.every(({ was }) => known.has(was)) && (shift <= SEEN || isOfFilm)) return [];
       return [
         { track, index, start: clip.start, seconds: clip.seconds, over: now.map((shot) => shot.index) },
       ];

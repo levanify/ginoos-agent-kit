@@ -78,7 +78,8 @@
       "tests/actions.test.ts: is safe to send again",
       "tests/engine.test.ts: each cut operation does what it says, and can be taken back",
       "tests/store.test.ts: and a stranger does not learn that the project exists",
-      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot"
+      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot",
+      "tests/engine.test.ts: a cut says which clips start at another moment of their shot, if somebody can see it"
     ],
     "list_comments": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -486,7 +487,8 @@
       "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
     ],
     "@agent-video/sdk/engine misplaced": [
-      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot"
+      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot",
+      "tests/engine.test.ts: a cut says which clips start at another moment of their shot, if somebody can see it"
     ]
   },
   "commands": {

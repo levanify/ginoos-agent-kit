@@ -9,8 +9,8 @@
 - The compact editor also works in a Kit that gives the product another name.
 - Fixed: a wrong input over MCP is now refused in the same words as over HTTP, and marked as a mistake in the request.
 - Fixed: imported captions keep their exact times. `00:00:01,707` could become 1.7069999999999999 seconds.
-- `cut_video` says in `misplaced` which sounds, layers and captions lie over another shot after the cut. The field is only
-  there when it has something to say. A client of 0.2.0 refuses an answer that has it, so update clients too.
+- `cut_video` says in `misplaced` which sounds, layers and captions lie over another shot after the cut, or start at
+  another moment of their shot. The field is only there when it has something to say. A client of 0.2.0 refuses an answer that has it, so update clients too.
 - Fixed: a server went down when the database was closed or busy for some seconds during a render.
 - Fixed: WebVTT files with a header, notes, styles or regions can be imported.
 - Fixed: Studio refused to move a subtitle behind the next one.

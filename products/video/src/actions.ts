@@ -226,7 +226,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
       name: "cut_video",
       path: "/videos/:video/cuts",
       description:
-        "Atomically insert, remove, replace, move or split shots. Zero-based indices refer to the result of each preceding operation. Split at seconds relative to that shot. Sounds, layers and captions keep their time. `misplaced` lists those that lie over another shot now: move them with edit_video.",
+        "Atomically insert, remove, replace, move or split shots. Zero-based indices refer to the result of each preceding operation. Split at seconds relative to that shot. Sounds, layers and captions keep their time. `misplaced` lists those that lie over another shot now, or start at another moment of their shot: move them with edit_video.",
       scope: "write",
       panel: true,
       destructive: true,
