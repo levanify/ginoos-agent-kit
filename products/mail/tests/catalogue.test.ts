@@ -48,6 +48,11 @@ test('the catalogue has every command that is not for work on this repository', 
   assert.deepEqual(listed('commands'), commands.map((name) => 'pnpm ' + name).sort())
 })
 
+test('every test runs, because nothing ends a file early', () => {
+  // `--test-force-exit` ends a file at its first top-level await, and leaves out the tests behind it in silence.
+  assert.doesNotMatch(read('package.json').scripts.test, /force-exit|only|skip-pattern|name-pattern/)
+})
+
 test('there are no tools and no panels, because Mail stays outside Agent Kit', () => {
   assert.deepEqual(Object.keys(catalogue).sort(), ['commands', 'endpoints', 'functions'])
 })
