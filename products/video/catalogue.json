@@ -13,108 +13,129 @@
     ],
     "read_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/actions.test.ts: needs the right scope, organization and role"
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "open_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/actions.test.ts: needs the right scope, organization and role"
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "list_media": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/actions.test.ts: needs the right scope, organization and role"
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "import_media": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/media.test.ts: only real media of the right kind gets in"
+      "tests/media.test.ts: only real media of the right kind gets in",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "add_voiceover": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/actions.test.ts: is safe to send again"
+      "tests/actions.test.ts: is safe to send again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "set_subtitles": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT"
+      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "read_subtitles": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT"
+      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "inspect_media": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/media.test.ts: agents can locate cuts and look at a source before they render"
+      "tests/media.test.ts: agents can locate cuts and look at a source before they render",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "analyze_media": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/media.test.ts: timed speech, caption interchange, conflicts and validation"
+      "tests/media.test.ts: timed speech, caption interchange, conflicts and validation",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "edit_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/engine.test.ts: cuts that are sent twice happen once, and any revision can be restored"
+      "tests/engine.test.ts: cuts that are sent twice happen once, and any revision can be restored",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "cut_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/engine.test.ts: each cut operation does what it says, and can be taken back"
+      "tests/engine.test.ts: each cut operation does what it says, and can be taken back",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "list_comments": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/actions.test.ts: needs the right scope, organization and role"
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "comment_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/actions.test.ts: is safe to send again"
+      "tests/actions.test.ts: is safe to send again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "resolve_comment": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/actions.test.ts: is safe to send again"
+      "tests/actions.test.ts: is safe to send again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "video_history": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/actions.test.ts: needs the right scope, organization and role"
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "read_revision": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/actions.test.ts: needs the right scope, organization and role"
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "restore_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/engine.test.ts: cuts that are sent twice happen once, and any revision can be restored"
+      "tests/engine.test.ts: cuts that are sent twice happen once, and any revision can be restored",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "render_video": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/media.test.ts: a cut becomes an MP4, and editing it ends the export"
+      "tests/media.test.ts: a cut becomes an MP4, and editing it ends the export",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "start_render": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again"
+      "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "render_status": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again"
+      "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "inspect_frame": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
-      "tests/actions.test.ts: needs the right scope, organization and role"
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
     ]
   },
   "endpoints": {

@@ -4,6 +4,7 @@
  * an old revision.
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
@@ -15,8 +16,10 @@ import { bearer, blackThenWhite, folder, invite, must, origin, setup, tone } fro
 type Prepared = { video: string; revision: number; clip: string; sound: string; comment: string };
 type Example = {
   input(p: Prepared): Record<string, unknown>;
-  /** A part of the answer that shows that it worked. */
+  /** A part of the answer that shows that it worked. Lists are given in full. */
   gives(p: Prepared): object;
+  /** The answer has a picture of the white half of the footage, which starts after a second. */
+  white?: true;
   /** Who may do it in a project that is shared with them. */
   least: "viewer" | "commenter" | "editor" | "anyone";
   /** For the rare write that does its work once more when it is sent again. Say why that is harmless. */
@@ -67,7 +70,10 @@ const examples: Record<ActionName, Example> = {
   add_voiceover: {
     least: "editor",
     input: ({ video, revision, sound }) => ({ video, revision, asset: sound, start: 1, seconds: 0.5 }),
-    gives: (p) => ({ revision: 3, audio: [{ asset: p.sound, start: 1, seconds: 0.5, kind: "voiceover" }] }),
+    gives: (p) => ({
+      revision: 3,
+      audio: [{ kind: "music" }, { asset: p.sound, start: 1, seconds: 0.5, kind: "voiceover" }],
+    }),
   },
   set_subtitles: {
     least: "editor",
@@ -83,6 +89,7 @@ const examples: Record<ActionName, Example> = {
     least: "viewer",
     input: ({ video, clip }) => ({ video, asset: clip, at: 1.5 }),
     gives: ({ clip }) => ({ asset: clip, at: 1.5 }),
+    white: true,
   },
   analyze_media: {
     least: "viewer",
@@ -152,8 +159,9 @@ const examples: Record<ActionName, Example> = {
   },
   inspect_frame: {
     least: "viewer",
-    input: ({ video, revision }) => ({ video, revision, at: 0.5 }),
-    gives: () => ({ revision: 2, at: 0.5 }),
+    input: ({ video, revision }) => ({ video, revision, at: 1.5 }),
+    gives: () => ({ revision: 2, at: 1.5 }),
+    white: true,
   },
 };
 
@@ -174,7 +182,9 @@ async function fill({ sdk }: ReturnType<typeof setup>): Promise<Prepared> {
     revision: 1,
     scenes: [opening, { asset: footage.id, seconds: 1 }],
     subtitles: [{ start: 0.5, seconds: 1, text: "First words" }],
+    audio: [{ asset: voice.id, start: 0, seconds: 0.5, kind: "music" }],
   });
+  await sdk.create({ title: "Another" });
   const comment = await sdk.comment(video, revision, 1, "Too long?");
   await sdk.render(video, revision);
   return { video, revision, clip: footage.id, sound: voice.id, comment: comment.id };
@@ -217,7 +227,26 @@ async function prepare(t: TestContext) {
   return { ...world, project, http, everything };
 }
 
-for (const [name, { input, gives, least, repeats }] of Object.entries(examples)) {
+/** `partialDeepStrictEqual` alone also accepts a list that has more in it. */
+function has(answer: unknown, part: unknown) {
+  assert.partialDeepStrictEqual(answer, part);
+  if (Array.isArray(part) && Array.isArray(answer)) assert.equal(answer.length, part.length);
+  if (part && typeof part === "object")
+    for (const [key, inner] of Object.entries(part)) has(Reflect.get(Object(answer), key), inner);
+}
+/** How light a picture is, from 0 to 255. */
+const light = (image: string) =>
+  must(
+    execFileSync(
+      "ffmpeg",
+      ["-v", "error", "-i", "-", "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+      {
+        input: Buffer.from(image, "base64"),
+      },
+    )[0],
+  );
+
+for (const [name, { input, gives, white, least, repeats }] of Object.entries(examples)) {
   const title = (text: string) => name + ": " + text;
 
   test(title("works the same over MCP, HTTP and in the browser"), async (t) => {
@@ -225,7 +254,8 @@ for (const [name, { input, gives, least, repeats }] of Object.entries(examples))
     const before = mcp.people.actions.length;
     const answer = await mcp.call(mcp.key, name, input(mcp.project));
     assert.equal(answer.isError, false, answer.content[0]?.text);
-    assert.partialDeepStrictEqual(must(answer.structuredContent), gives(mcp.project));
+    has(answer.structuredContent, gives(mcp.project));
+    if (white) assert.ok(light(must(answer.content[1]?.data)) > 200, "The picture of another moment");
     const { video = answer.structuredContent?.id } = input(mcp.project);
     assert.deepEqual(
       mcp.people.actions.slice(before).map(({ action, outcome, item }) => [action, outcome, item]),
@@ -239,7 +269,7 @@ for (const [name, { input, gives, least, repeats }] of Object.entries(examples))
       const response = await world.http(agent ? world.key : null, name, input(world.project));
       const { image, ...data } = z.record(z.string(), z.unknown()).parse(await response.json());
       assert.equal(response.status, 200, JSON.stringify(data));
-      assert.partialDeepStrictEqual(data, gives(world.project));
+      has(data, gives(world.project));
       assert.deepEqual(Object.keys(data).sort(), Object.keys(must(answer.structuredContent)).sort());
       assert.equal(image, answer.content[1]?.data);
       const reported = world.people.actions.slice(length).map(({ action, outcome }) => [action, outcome]);
