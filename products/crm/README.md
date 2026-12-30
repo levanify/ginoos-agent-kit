@@ -52,10 +52,8 @@ With [Agent Access](https://github.com/levanify/agent-access-sdk), one CRM serve
 1. In the Agent Access checkout, register CRM with the address people will visit. Use HTTPS outside local development.
 
    ```sh
-   pnpm agent-access connect --server http://localhost:8788 --name CRM --url http://localhost:4620 --scopes read,write --out crm.env
+   pnpm agent-access connect --server http://localhost:8788 --name CRM --url http://localhost:4620 --agents http://localhost:4620/mcp --scopes read,write --out crm.env
    ```
-
-   The registered resource must be the exact MCP address, `http://localhost:4620/mcp`. Older versions of that command suggest `/kit/mcp`, which v0.3.0 does not have.
 
 2. In this checkout, build and start CRM with that file. It sets `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET`. Behind a proxy, also set `CRM_ORIGIN` to the public address.
 
