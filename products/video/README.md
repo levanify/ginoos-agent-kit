@@ -78,7 +78,7 @@ Try a handoff across clients.
 Single-owner mode shares one identity across its agents. For individual accounts, register a Video project in [Agent Access](https://github.com/levanify/agent-access-sdk) and configure the service with its credentials. In an Agent Access checkout, use your own domains.
 
 ```sh
-pnpm agent-access connect --server https://access.example.com --name Video --url https://video.example.com --scopes read,write --out video.env
+pnpm agent-access connect video --server https://access.example.com --url https://video.example.com --out video.env
 ```
 
 Set `ORIGIN=https://video.example.com` and the generated `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET`. Remove `OWNER_KEY` from this process. The registered resource is exactly `https://video.example.com/mcp`. An embedded installation can instead use `HOST_APP_SECRET` and `HOST_APP_URL`. Configure one identity mode per deployment, with its own database.
@@ -87,18 +87,31 @@ An owner can grant viewer, commenter or editor access through **Share**. Viewer 
 
 ## Connect through Agent Kit
 
-With a [Video-enabled Agent Kit gateway](https://github.com/levanify/agent-kit/blob/main/docs/installation.md), Claude and Codex can use the same Kit endpoint for Video and the other products.
+With [Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/installation.md), Claude and Codex use one Kit address for Video and the other products.
 
-1. Register Video and Kit as separate projects on the same Agent Access server. Run Video in Agent Access mode as described above. Keep the personal demo database separate.
-2. Add a grant for the Video project and the intended organization or group to `KIT_POLICY` on Access. Use `read` for review, or `read` and `write` for editing. Set `VIDEO_MCP=https://video.example.com/mcp` on Kit using the exact registered resource URL. Restart the services after configuration changes.
-3. Connect to the Kit URL and select Video at consent. Reconnect existing clients with a fixed selection to add it. In `kit_home` choose **New video** or search by project title. Use `video_open_video` to see the timeline and `video_cut_video` to edit against its revision.
+1. Connect Video to the Agent Access server that Kit uses, as described above, and start it with the settings in `video.env`. Keep the personal demo database separate.
+
+   ```sh
+   agent-access connect video --url https://video.example.com --out video.env
+   ```
+
+2. Say who may use Video through Kit, here or on the page **Products** of Agent Access. Use `read` for review, or `read,write` for editing. It works at once, and nothing changes or restarts in Kit. To withdraw Video, use `--scopes none`.
+
+   ```sh
+   agent-access permit video --to "Acme" --scopes read,write
+   ```
+
+3. Connect to the Kit address. Whoever allowed future products there has Video the next time their app reads the list of tools. Others connect again and tick it. In `kit_home` choose **New video** or search by project title. Use `video_open_video` to see the timeline and `video_cut_video` to edit against its revision.
 4. Use `video_start_render`, `video_render_status` and `video_inspect_frame` for exports. Follow the Studio link to download the MP4 as a signed-in person. Send Kit credentials only to Kit. Direct SDK calls and binary downloads require their own Video credentials.
+
+The page **Agent actions** of Agent Access lists what agents did in Video, with and without Kit: the tool, how it ended and the ID of the project. It never has titles, captions or comments.
 
 ## Develop
 
 ```sh
 pnpm check          # Repository standard, lint, format, types and tests, with a real encoding
 pnpm test:browser   # Studio and the compact panel in Chromium, from import to export
+pnpm test:night     # Many more random cases, and the films of the examples. Runs every night on GitHub
 pnpm build          # JavaScript and declarations in dist
 pnpm verify         # All of the above
 pnpm test:codex     # The installed Codex as a client, no model turn

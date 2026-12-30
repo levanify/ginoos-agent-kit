@@ -28,7 +28,7 @@ This example needs a source at least four seconds long. For long exports call `s
 
 ## Discovery
 
-The public endpoints are `GET /healthz` and `GET /v1/openapi.json`. Streamable HTTP MCP is at `/mcp`. REST calls under `/v1/videos` and MCP use `Authorization: Bearer …`. Same-origin browser sessions use `/api`. Write requests from the browser require a matching Origin. An agent bearer cannot administer sharing. Use the OpenAPI operation IDs or the MCP tool schemas for exact fields.
+The public endpoints are `GET /healthz` and `GET /v1/openapi.json`. Streamable HTTP MCP is at `/mcp`. REST calls under `/v1/videos` and MCP use `Authorization: Bearer …`. Same-origin browser sessions use `/api`. Write requests from the browser require a matching Origin. An agent bearer cannot administer sharing. Agent Access hears of each call of an agent: the operation, how it ended and the ID of the project, for the page **Agent actions**. Use the OpenAPI operation IDs or the MCP tool schemas for exact fields.
 
 | Work | MCP tools |
 | --- | --- |
