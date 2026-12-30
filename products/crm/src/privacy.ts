@@ -1,76 +1,77 @@
-import { DatabaseSync } from "node:sqlite";
-import { dbPath } from "./store.js";
-import type { Row } from "./schema.js";
+import { existsSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { Database, dbPath, type Rows } from "./database.ts";
+import { LOCAL } from "./members.ts";
+import type { Row } from "./schema.ts";
 
-// Local maintenance only. Do not create a database for a misspelled path.
-export function review(db: DatabaseSync) {
-  return db
-    .prepare(
-      `
- SELECT id, json_extract(body,'$.createdBy') AS creator,
- json_extract(body,'$.createdAt') AS created, json_extract(body,'$.version') AS version
- FROM records WHERE kind='tasks'
- AND json_extract(body,'$.interactionId') IS NOT NULL
- AND NOT coalesce(json_extract(body,'$.private'),0)
- ORDER BY created
- `,
-    )
-    .all();
+/** Linked tasks that v0.1.0 may have shown to more people than their creator asked for. */
+export function review(rows: Rows) {
+  return rows.all(
+    `SELECT id, json_extract(body,'$.createdBy') AS creator,
+     json_extract(body,'$.createdAt') AS created, json_extract(body,'$.version') AS version
+     FROM records WHERE organization=:organization AND kind='tasks'
+     AND json_extract(body,'$.interactionId') IS NOT NULL
+     AND NOT coalesce(json_extract(body,'$.private'),0)
+     ORDER BY created`,
+  );
 }
-export function restrict(db: DatabaseSync, id: string, version: number) {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const stored = db
-      .prepare("SELECT body FROM records WHERE kind='tasks' AND id=?")
-      .get(id);
-    if (!stored) throw Error("Unknown task");
-    const task: Row<"tasks"> = JSON.parse(String(stored.body));
-    if (task.private || !task.interactionId)
-      throw Error("Expected a non-private linked task");
-    if (task.version !== version)
-      throw Error("Version changed. Review the task again.");
-    task.private = true;
-    task.ownerId = task.createdBy;
-    task.version++;
-    task.updatedAt = new Date().toISOString();
-    const body = JSON.stringify(task);
-    db.prepare("UPDATE records SET body=? WHERE id=?").run(body, id);
-    db.prepare("INSERT INTO history VALUES(?,?,?,?,?,?)").run(
+/** Makes one of them private to its creator, with its history. Run it in a transaction. */
+export function restrict(rows: Rows, id: string, version: number) {
+  const stored = rows.get(
+    "SELECT body FROM records WHERE organization=:organization AND kind='tasks' AND id=:id",
+    { id },
+  );
+  if (!stored) throw Error("Unknown task");
+  const task: Row<"tasks"> = JSON.parse(String(stored.body));
+  if (task.private || !task.interactionId)
+    throw Error("Expected a non-private linked task");
+  if (task.version !== version)
+    throw Error("Version changed. Review the task again.");
+  task.private = true;
+  task.ownerId = task.createdBy;
+  task.version++;
+  task.updatedAt = new Date().toISOString();
+  const body = JSON.stringify(task);
+  rows.run(
+    "UPDATE records SET body=:body WHERE organization=:organization AND id=:id",
+    {
       id,
-      task.version,
-      "local-admin",
-      "privacy",
-      task.updatedAt,
       body,
-    );
-    // Old responses can contain the task body. Keep the keys occupied so a
-    // retry can neither disclose the previous response nor recreate the task.
-    db.prepare(
-      "UPDATE receipts SET result=NULL WHERE json_extract(result,'$.id')=?",
-    ).run(id);
-    db.exec("COMMIT");
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
+    },
+  );
+  rows.run(
+    "INSERT INTO history VALUES(:organization,:id,:version,'local-admin','privacy',:at,:body)",
+    { id, version: task.version, at: task.updatedAt, body },
+  );
+  // Old answers can contain the task. The keys stay taken, so that a retry can neither show the earlier
+  // answer nor create the task again.
+  rows.run(
+    `UPDATE receipts SET result=NULL
+     WHERE organization=:organization AND json_extract(result,'$.id')=:id`,
+    { id },
+  );
 }
+
 if (import.meta.main) {
   process.umask(0o077);
-  const [action, id, version] = process.argv.slice(2);
-  if (action !== "review" && action !== "restrict")
-    throw Error("Use review or restrict TASK_ID VERSION");
-  const path = dbPath();
-  const { realpathSync } = await import("node:fs");
-  const db = new DatabaseSync(realpathSync(path), {
-    readOnly: action === "review",
+  const {
+    values: { organization = LOCAL },
+    positionals: [action, id, version],
+  } = parseArgs({
+    allowPositionals: true,
+    options: { organization: { type: "string" } },
   });
-  try {
-    if (action === "review") console.table(review(db));
-    else {
-      restrict(db, id, Number(version));
-      console.log("Restricted linked task to its creator:", id);
-    }
-  } finally {
-    db.close();
-  }
+  if (!existsSync(dbPath())) throw Error(`There is no database at ${dbPath()}`);
+  const db = new Database(dbPath());
+  const rows = db.of(organization);
+  if (action === "review") console.table(review(rows));
+  else if (action === "restrict" && id) {
+    db.transaction("write", () => restrict(rows, id, Number(version)));
+    console.log("Restricted linked task to its creator:", id);
+  } else
+    throw Error(`Expected one of
+  review
+  restrict TASK_ID VERSION
+With --organization ID for an organization of Agent Access.`);
+  db.close();
 }

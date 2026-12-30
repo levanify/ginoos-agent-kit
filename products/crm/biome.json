@@ -1,0 +1,129 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/vendor",
+      "!**/scripts/standard.mjs",
+      "!**/scripts/bench.mjs",
+      "!**/*.css"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "node:sqlite": "Only src/database.ts opens the database. Ask for the rows of one organization with `new Database(path).of(organization)`.",
+              "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
+            }
+          }
+        }
+      },
+      "suspicious": {
+        "noImportCycles": "error",
+        "noExplicitAny": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "src/people.ts",
+        "src/directory.ts",
+        "src/http.ts",
+        "src/server.ts",
+        "src/problem.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/database.ts opens the database. Ask for the rows of one organization with `new Database(path).of(organization)`."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/database.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["app/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/src/*",
+                      "!**/src/client.ts",
+                      "!**/src/views.tsx"
+                    ],
+                    "message": "The page is a client like any other. Import src/client.ts or src/views.tsx, and ask the server for the rest."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@ services:
   crm:
     build: .
     ports:
-      - "127.0.0.1:4600:4600"
+      - "127.0.0.1:4620:4620"
     volumes:
       - crm-data:/crm/data
 volumes:

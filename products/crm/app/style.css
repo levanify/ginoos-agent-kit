@@ -124,6 +124,18 @@ aside > small {
   letter-spacing: 1.6px;
   font-weight: 600;
 }
+aside > select {
+  margin: 8px 0;
+  padding: 9px 10px;
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+aside option {
+  color: #17302f;
+}
 aside > button {
   padding: 12px 14px;
   justify-content: flex-start;
@@ -523,6 +535,9 @@ i {
 }
 .card strong {
   color: var(--green);
+}
+[hidden] {
+  display: none !important;
 }
 dialog {
   border: 0;

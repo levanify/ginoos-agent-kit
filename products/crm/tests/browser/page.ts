@@ -1,0 +1,173 @@
+/** The page in a real browser: once for a local member, once for people of Agent Access. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Page } from "playwright";
+import { CrmClient } from "../../src/client.ts";
+import { seed } from "../../src/demo.ts";
+import { first, local, organizations } from "../crew.ts";
+import { add, edit, find, launch, save, visit } from "../desk.ts";
+
+const { SCREENSHOTS } = process.env;
+/** Keeps what the page looks like, when SCREENSHOTS names a folder. */
+async function picture(page: Page, name: string) {
+  if (SCREENSHOTS)
+    await page.screenshot({ path: `${SCREENSHOTS}/${name}.png` });
+}
+test("a local member works with every kind of record", async (t) => {
+  const browser = await launch(t);
+  const { db, a, b, api, url } = await local(t);
+  await seed(db, a.id);
+  const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
+  await page.getByText("My follow-ups").waitFor();
+  assert.equal(new URL(page.url()).hash, "");
+  // No other site can show the page inside its own, and nothing but its own scripts run on it.
+  const policy =
+    (await fetch(url)).headers.get("content-security-policy") ?? "";
+  assert.match(policy, /default-src 'self'.*frame-ancestors 'none'/);
+  await picture(page, "local");
+
+  await page.getByText("Log interaction").click();
+  await page.getByLabel("Title").fill("Intro conversation");
+  await page.getByLabel("People").selectOption({ label: "Noor Khan" });
+  await page.getByLabel("Create a follow-up").check();
+  await page.getByLabel("Next action").fill("Review contract");
+  await save(page, "interaction");
+  await page.getByLabel("Complete Review contract").click();
+  await page.getByText("Follow-up completed").waitFor();
+  await page.reload();
+  await find(page, "Review contract");
+  await page.getByText("Done", { exact: true }).waitFor();
+  await edit(page);
+  await page.getByLabel("Title").fill("Review new contract");
+  await save(page, "follow-up");
+  assert.equal((await api.list("tasks", { q: "Review new" })).total, 1);
+
+  await find(page, "Intro conversation");
+  await page.getByText("+ Follow-up", { exact: true }).click();
+  await page.getByLabel("Title").fill("Personal notes");
+  await page.getByLabel("Private to me").check();
+  await save(page, "follow-up");
+  assert.equal((await api.list("tasks", { q: "Personal" })).total, 1);
+  const peer = new CrmClient(url, b.token);
+  assert.equal((await peer.list("tasks", { q: "Personal" })).total, 0);
+
+  await api.create("people", { name: "José García" });
+  await page.reload();
+  await page.getByPlaceholder("Search your workspace").fill("garcia jose");
+  await page.locator("article").getByText("José García").waitFor();
+
+  // Editing the notes must not round the time or lose its zone.
+  const occurredAt = "2027-02-05T09:15:42.175+03:00";
+  const timed = await api.create("interactions", {
+    name: "Timed meeting",
+    occurredAt,
+    channel: "Meeting",
+  });
+  await page.reload();
+  await find(page, "Timed meeting");
+  await edit(page);
+  // Somebody else was faster: the form says so, and takes the new revision only when asked.
+  await api.update("interactions", timed.id, 1, { name: "Timed call" });
+  await page.getByLabel("Notes", { exact: true }).fill("New meeting minutes");
+  await page.getByText("Save interaction").click();
+  await page.locator("dialog [role=alert]").waitFor();
+  await page.getByText("New revision · reload record").click();
+  await edit(page);
+  await page.getByLabel("Notes", { exact: true }).fill("New meeting minutes");
+  await save(page, "interaction");
+  const saved = await api.get("interactions", timed.id);
+  assert.deepEqual(
+    [saved.occurredAt, saved.name, saved.notes],
+    [occurredAt, "Timed call", "New meeting minutes"],
+  );
+  await find(page, "Timed call");
+  await page.getByText("History", { exact: true }).click();
+  await page.getByText("v3 · Alex").waitFor();
+  await page.getByLabel("Close", { exact: true }).click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Navigation", { exact: true }).click();
+  await page.getByText("Pipeline", { exact: true }).click();
+  await page.getByText("Discovery", { exact: false }).first().waitFor();
+  assert.ok(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    "A narrow page must not scroll sideways",
+  );
+  await add(page, "company");
+  await page.getByLabel("Company name").fill("Sample partners");
+  await save(page, "company");
+  await add(page, "person");
+  await page.getByLabel("Full name").fill("Sample partner");
+  await page.getByLabel("Company").selectOption({ label: "Sample partners" });
+  await save(page, "person");
+  await add(page, "deal");
+  await page.getByLabel("Title").fill("Renewal 2027");
+  await page.getByLabel("Company").selectOption({ label: "Sample partners" });
+  await page.getByLabel("Value").fill("1234.56");
+  await save(page, "deal");
+  await page.getByText("Renewal 2027").click();
+  await edit(page);
+  await page.getByLabel("Stage").selectOption({ label: "Qualified" });
+  await save(page, "deal");
+  const deal = first((await api.list("deals", { q: "Renewal" })).items);
+  assert.deepEqual([deal.amount, deal.stage], [123456, "Qualified"]);
+
+  await page.getByLabel("Navigation", { exact: true }).click();
+  await page.locator("aside").getByText("People", { exact: true }).click();
+  await page.getByText("Import CSV").click();
+  await page.getByLabel("CSV file").setInputFiles({
+    name: "people.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("name,email,company\nIda Import,ida@example.com,\n"),
+  });
+  await page.getByText("Import 1 new people").click();
+  await page.getByText("Import complete").waitFor();
+  assert.equal((await api.list("people", { q: "Ida" })).total, 1);
+
+  await page.getByLabel("Navigation", { exact: true }).click();
+  await page.getByTitle("Sign out").click();
+  await page.getByLabel("Access token").fill(b.token);
+  await page.getByText("Sign in", { exact: true }).click();
+  await page.getByText("Welcome back, Pat").waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test("somebody of two organizations switches between them, and is out when they leave", async (t) => {
+  const browser = await launch(t);
+  const { access, agent, url } = await organizations(t);
+  const team = access.organization("Team");
+  const rival = access.organization("Rival");
+  const robin = access.person("Robin", team, rival);
+  await agent(robin, team).api.create("companies", { name: "Lumen" });
+  await agent(robin, rival).api.create("companies", { name: "Another" });
+
+  const { page, errors } = await visit(browser, url, robin.cookie);
+  const companies = page.locator("aside").getByText("Companies");
+  await companies.click();
+  await page.getByText("Lumen").waitFor();
+  assert.equal(await page.getByText("Another").count(), 0);
+  await picture(page, "access");
+  await page.getByLabel("Organization").selectOption({ label: "Rival" });
+  await companies.click();
+  await page.getByText("Another").waitFor();
+  assert.equal(await page.getByText("Lumen").count(), 0);
+  await add(page, "company");
+  await page.getByLabel("Company name").fill("From the browser");
+  await save(page, "company");
+  const names = (await agent(robin, rival).api.workspace()).companies.map(
+    ({ name }) => name,
+  );
+  assert.deepEqual(names.sort(), ["Another", "From the browser"]);
+
+  // The page goes on in the organization that is left, and shows nothing without one.
+  access.leave(robin.id, rival);
+  await page.reload();
+  await companies.click();
+  await page.getByText("Lumen").waitFor();
+  access.leave(robin.id, team);
+  await page.reload();
+  await page.locator(".login [role=alert]").waitFor();
+  assert.equal(await page.getByLabel("Access token").count(), 0);
+  assert.equal(await page.getByText("Lumen").count(), 0);
+  assert.deepEqual(errors, []);
+});

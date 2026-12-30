@@ -2,42 +2,20 @@
 
 Self-hosted CRM for investment and sales teams. Track people, companies, interactions, deals and follow-ups in the browser, from TypeScript, over HTTP or through MCP.
 
-**v0.2.0 · Pilot release** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
+**v0.3.0** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
 
 ![Agent CRM daily workspace with sample data](docs/dashboard.png)
 
-## Agent Kit integration
-
-Direct HTTP, the web app and stdio continue to accept local member credentials. Managed deployments have a separate `/kit/mcp` endpoint. It accepts delegated work passes for the bound organization only. The local editor or viewer role and all record restrictions still apply. Use one CRM database and one Access project per workspace.
-
-1. Stop writers and back up the workspace. Review historic linked tasks as described below. Set `CRM_DB`, `PORT=4620` and `CRM_ORIGIN=http://localhost:4620` for local use. Use a trusted HTTPS origin for a remote deployment.
-2. Register that origin and the exact resource `http://localhost:4620/kit/mcp` with Access. Set `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` and `CRM_ACCESS_ORGANIZATION` on the CRM server. Confirm the issuer, project and organization against the workspace owner before running `npm run member -- bind`. An existing binding cannot be silently replaced.
-3. Use `npm run member -- list` and `npm run member -- link ACCESS_PERSON_ID CRM_MEMBER_ID` for each verified person. Only active members can be linked. A member may be linked once. Use `npm run member -- unlink ACCESS_PERSON_ID` to remove delegated access. Revoking the member also prevents delegated requests.
-4. Start CRM. Set `CRM_MCP` on Kit to the registered resource, then enable that target in Access policy. Connect once to Kit and check `crm_settings`. Managed tools have local names such as `get` so Kit can qualify them once. A viewer sees six read operations. An editor with write scope sees sixteen. No CRM content is listed in Home.
-
-The read-only record view rechecks access when opened, refreshed and brought back into view. Use `crm_get` without a panel when needed. With Kit links enabled, an opaque locator can be attached to a task after reviewing its destination. A link cannot grant permission. Meeting follow-ups commit within CRM. Creating a shared board task is a separate write.
-
-New tables store the installation binding, local mappings and a trace for committed agent writes. Restrict database access and protect backups. To disable the integration, withdraw the target, stop managed requests and remove the managed environment settings. Retain the binding and receipt history. Review membership and token revocation before using a restored backup.
-
-## Upgrading from v0.1.0
-
-Earlier API and MCP writes could discard a task's own private flag or deal restrictions when attaching it to a shared interaction. **Upgrading prevents new exposures. Existing records retain their stored permissions.** A shared task may be intentional, so the upgrade does not guess which tasks to change.
-
-1. Stop the server and stdio agents. Back up the database, update to v0.2.0, then run `npm ci && npm run build`. For Compose, stop the service and rebuild the image. Keep the existing volume.
-2. Run `npm run privacy -- review` against the same database. For Compose use `docker compose run --rm crm npm run privacy -- review`. This lists IDs, creators, creation times and versions of all non-private linked tasks. Check with their creators to identify tasks that should be restricted.
-3. For each confirmed task, run `npm run privacy -- restrict TASK_ID VERSION` using the current version in the review. For Compose prefix the command with `docker compose run --rm crm`. This makes the task and its history creator-only, reassigns ownership to the creator, and retires earlier write receipts for that task. There is no in-app undo. The source interaction retains its existing visibility and may still contain the task ID.
-4. Repeat the review and restart the upgraded service and agents. The command cannot recall previous views or exports. Check who had access and protect earlier backups.
-
 ## Try it
 
-Use Node.js 24.15+ and npm.
+Use Node.js 26 and pnpm (`npm install --global pnpm@10.11.1`).
 
 ```sh
 git clone https://github.com/levanify/agent-crm-sdk.git
 cd agent-crm-sdk
-npm ci
-npm run build
-npm run demo
+pnpm install --frozen-lockfile
+pnpm build
+pnpm demo
 ```
 
 Open the private link printed in your terminal. Demo data is fictional and disappears when you stop the process.
@@ -47,45 +25,92 @@ Open the private link printed in your terminal. Demo data is fictional and disap
 3. Find the task in **Follow-ups**. Open it to see the source, change its due date or snooze it. Check the circle to finish it.
 4. Open **Pipeline** and select Sales, Investment or Fundraising. Open a deal and choose **Edit** to move it. **History** shows who changed what. Use **Reports** to find deals without an open task.
 
-## Start a persistent workspace
+## Keep a workspace on your own computer
 
-Stop the demo. Run `CRM_NAME="Your name" npm start` or `docker compose up --build`. Open the generated link on the server's first run. Save the token securely. The browser stores it for the tab session and removes the fragment from the address bar. Terminal and Docker logs can contain the initial credential. To avoid printing one, set a strong random `CRM_TOKEN` in the server environment before initializing an empty database. It is ignored on subsequent starts. Use the member CLI for rotation.
+Stop the demo. Run `CRM_NAME="Your name" pnpm start` or `docker compose up --build`, and open the link that the first start prints. The browser keeps its token for the tab and removes it from the address bar. Terminal and Docker logs can hold that first token. To avoid printing one, set a strong random `CRM_TOKEN` before the first start. Later starts ignore it.
 
-Defaults are http://localhost:4600 and SQLite at `data/crm.sqlite`. Compose uses a named volume. One database represents one workspace. Use separate files and ports for separate workspaces. Options are `CRM_DB`, `HOST`, `PORT` and the first-run settings above. Bind to loopback or place behind a trusted HTTPS proxy that preserves Host. Do not expose plain HTTP or the database directory publicly.
+The address is http://localhost:4620 and the database is `data/crm.sqlite`. Change them with `PORT`, `HOST`, `CRM_ORIGIN` and `CRM_DB`. `CRM_ORIGIN` is the address that people type: requests from pages of any other address are refused. Do not expose plain HTTP or the database directory publicly.
 
-### Members and agents
-
-Run these on the host with the same database. For Compose, prefix npm commands with `docker compose exec crm`.
+Without Agent Access there is one organization, and members sign in with tokens that you give them on the server:
 
 ```sh
-npm run member -- add "Sales assistant" editor
-npm run member -- add "Observer" viewer
-npm run member -- list
-npm run member -- rotate MEMBER_ID
-npm run member -- revoke MEMBER_ID
+pnpm member add "Sales assistant" editor
+pnpm member add "Observer" viewer
+pnpm member list
+pnpm member rotate MEMBER_ID
+pnpm member revoke MEMBER_ID
 ```
 
-Give each agent its own token. Editors can change every record visible to them. Viewers can read and export visible records. Members share the directory. A deal without a team is shared. Supply `team: []` to restrict it to its creator or list additional member IDs. Linked interactions and tasks require access to every linked deal. A private note or task is creator-only. Sharing boundaries are fixed on creation to protect previous revisions. Use non-sensitive titles on shared records.
+In a container, use `docker compose exec crm node dist/src/member.js` instead of `pnpm member`. Give each agent its own member.
+
+These tokens open nothing once Agent Access is set. Its organizations start empty, and a workspace that v0.3.0 started without Agent Access cannot be moved into one yet.
+
+## Work with your organization
+
+With [Agent Access](https://github.com/levanify/agent-access-sdk), one CRM serves any number of organizations. People and agents come from there, so there is nobody to add or link here.
+
+1. In the Agent Access checkout, register CRM with the address people will visit. Use HTTPS outside local development.
+
+   ```sh
+   pnpm agent-access connect --server http://localhost:8788 --name CRM --url http://localhost:4620 --agents http://localhost:4620/mcp --scopes read,write --out crm.env
+   ```
+
+2. In this checkout, build and start CRM with that file. It sets `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET`. Behind a proxy, also set `CRM_ORIGIN` to the public address.
+
+   ```sh
+   pnpm build
+   node --env-file=/path/to/crm.env dist/src/server.js
+   ```
+
+3. Open the address and sign in. Somebody who belongs to several organizations chooses one in the sidebar.
+
+**Who may do what**
+
+- Everybody in an organization is a member of its CRM from their first request, and an editor. Being an administrator of the organization adds nothing. Private records and deal teams apply to administrators as well.
+- An agent acts as the person who allowed it, in the organization it was allowed for. It needs the `read` scope for everything and the `write` scope to change anything. A pass for somebody's personal products opens no organization.
+- To let somebody only look, run `pnpm member --organization ORGANIZATION_ID role MEMBER_ID viewer` on the server. `pnpm member --organization ORGANIZATION_ID list` has the ids.
+- Somebody who leaves the organization is out with their next request. Their records stay, and nothing new can be assigned to them. If they come back they are the same member. A colleague who joins can take a minute to appear in the list of members.
+
+**Agent Kit** uses the same address. Set `CRM_MCP=http://localhost:4620/mcp` on Kit. For Kit the tools have plain names such as `get`, because Kit adds its own prefix. Every other agent sees `crm_get`.
+
+## Who sees what
+
+Editors can change every record they can see, and viewers can read and export those. All members see all people and companies. A deal without a team is shared. Give it `team: []` to keep it to its creator, or list more members. Interactions and tasks that are linked to deals need access to every one of them. A private note or task is only for its creator. These limits are set when a record is created, so that earlier revisions stay protected. Use titles that give nothing away on shared records.
 
 ### Import, export and backup
 
 **People → Import CSV** previews up to 1,000 rows with the exact header `name,email,company`. Provide a valid email. The importer skips duplicate emails, invalid rows and ambiguous company matches. It creates missing companies by name. **Reports → Export JSON** downloads the current visible records.
 
-For a full backup, run `npm run backup -- data/snapshot.sqlite` with a new destination. This uses SQLite's online backup and verifies integrity. Protect copies like the live database, including history and token hashes. To test a restore, copy the backup to a new file and run `CRM_DB=data/restored.sqlite PORT=4601 npm start`. Verify records and permissions before switching. Restoring also restores earlier credentials. Revoke or rotate affected tokens.
+For a full backup of every organization, run `pnpm backup data/snapshot.sqlite` with a new destination. This uses SQLite's online backup and verifies integrity. Protect copies like the live database, including history and token hashes. To test a restore, copy the backup to a new file and run `CRM_DB=data/restored.sqlite PORT=4621 pnpm start`. Verify records and permissions before switching. Restoring also restores earlier credentials. Revoke or rotate affected tokens.
 
-### Development
+## Upgrading
+
+**From v0.2.** The first start changes the database, and v0.2 cannot open it afterwards. If anything fails, the database stays as it was.
+
+1. With v0.2 still installed, link everybody who should keep their records: `npm run member -- link ACCESS_PERSON_ID CRM_MEMBER_ID`. v0.3.0 has no such command. Somebody who was not linked gets a new, empty member, and their old one stays in the history as a former member.
+2. Stop the server and stdio agents. Make a backup with v0.2 (`npm run backup -- FILE`).
+3. A database that was bound to an organization needs the Agent Access settings from now on. All its records, history and receipts go to that organization. Linked people keep their member and role, so viewers stay viewers. Other local tokens stop working for it. **Everybody else in the organization can now sign in**, so check who belongs to it first.
+4. Change the registered resource and Kit's `CRM_MCP` from `/kit/mcp` to `/mcp`. Agents that connected to the old address connect again. Remove `CRM_ACCESS_ORGANIZATION`. Set `CRM_ORIGIN` if CRM is behind a proxy. The default port is now 4620 instead of 4600.
+
+A database that was not bound becomes the local organization, and its tokens keep working.
+
+**From v0.1.0.** Its API and MCP could drop a task's own privacy or deal limits when it was attached to a shared interaction. Stored permissions stay as they are, because sharing may have been intended. After the upgrade, run `pnpm privacy review` with the server stopped. It lists linked tasks that are not private. Ask their creators, then run `pnpm privacy restrict TASK_ID VERSION` for each one that should have been. This makes the task and its history visible to its creator only, gives it back to them and withdraws the receipts that contain it. It cannot be undone in the app, and it cannot recall what was seen or exported before. Add `--organization ORGANIZATION_ID` for a database that was bound.
+
+## Develop
 
 ```sh
-npm run build
-npm test
-npx playwright install chromium
-npm run test:browser
+pnpm check                              # standard, format, lint, types and tests
+pnpm build && pnpm test:browser         # once: pnpm exec playwright install chromium
 ```
 
-The browser test can also use `CHROME=/path/to/chromium`. Run the build after edits. Tests use isolated temporary databases. The React entry point `agent-crm-sdk/react` exports Queue, Timeline, Board and Avatar. See [the reference app](app/main.tsx) for callbacks and [its stylesheet](app/style.css) for presentation.
+The browser test can use another browser with `CHROMIUM=/path/to/chrome`. [AGENTS.md](AGENTS.md) says where things go. The React entry point `agent-crm-sdk/react` exports Queue, Timeline, Board and Avatar. See [the app](app/app.tsx) for how to use them and [its stylesheet](app/style.css) for how they look.
 
 ## Scope
 
-This release targets small trusted pilots. The service reads the workspace into memory per operation. The app refreshes every 20 seconds and on window focus. Follow-ups are in-app, with date-only deadlines. There is no external messaging, background calendar sync, hosted identity provider, automated AI inference, configurable stage builder or hard deletion. Archive people, organizations and deals instead. Audit snapshots persist. Do not use for regulated production data without security, retention and operational review.
+CRM is made for small teams. The service reads the workspace into memory per operation. The app refreshes every 20 seconds and on window focus. Follow-ups are in-app, with date-only deadlines. There is no external messaging, background calendar sync, automated AI inference, configurable stage builder or hard deletion. Archive people, organizations and deals instead. Audit snapshots persist. Do not use for regulated production data without security, retention and operational review.
 
-[Original SDK proposal](docs/sdk.md) and [implementation plan](docs/plan.md) describe future work as well. The [integration guide](docs/integrations.md) and running server's [OpenAPI document](http://localhost:4600/openapi.json) describe v0.1.
+[Original SDK proposal](docs/sdk.md) and [implementation plan](docs/plan.md) describe future work as well. The [integration guide](docs/integrations.md) and running server's [OpenAPI document](http://localhost:4620/openapi.json) describe v0.3.
+
+## Licence
+
+[Apache-2.0](LICENSE)

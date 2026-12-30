@@ -1,0 +1,6 @@
+dist
+pnpm-lock.yaml
+scripts/standard.mjs
+vendor
+scripts/bench.mjs
+evals/baselines
