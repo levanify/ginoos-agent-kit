@@ -160,9 +160,10 @@ export const ffmpeg = (...args: string[]) =>
 export const tone = (seconds: number, hertz = 440) =>
   ffmpeg(`sine=frequency=${hertz}:duration=${seconds}`, "-f", "wav");
 /** One second of black and then one of white. */
-export const blackThenWhite = () =>
+export const blackThenWhite = (frames = 24) =>
   ffmpeg(
-    "color=black:s=320x180:r=24:d=1[a];color=white:s=320x180:r=24:d=1[b];[a][b]concat=n=2:v=1:a=0",
+    ["black", "white"].map((color) => `color=${color}:s=320x180:r=${frames}:d=1[${color}];`).join("") +
+      "[black][white]concat=n=2:v=1:a=0",
     ...["-c:v", "libx264", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4"],
   );
 

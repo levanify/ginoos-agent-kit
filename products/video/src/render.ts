@@ -109,34 +109,28 @@ export async function renderVideo(
   }
 }
 
+/**
+ * The frame that a player shows at a time: the last one that began by then. So FFmpeg writes each picture over the
+ * one before and stops at that time. It starts two seconds early, because just before a key frame it would jump to
+ * that one. A first frame that begins late counts from the start.
+ */
 export async function frame(bytes: Uint8Array, at: number) {
   const dir = await mkdtemp(join(tmpdir(), "video-frame-"));
   try {
-    const path = join(dir, "movie.mp4");
-    await writeFile(path, bytes);
-    const { stdout } = await exec(
+    const [movie, picture] = [join(dir, "movie.mp4"), join(dir, "frame.jpg")];
+    await writeFile(movie, bytes);
+    const from = Math.max(0, at - 2);
+    const untilThen = `setpts='if(eq(N,0),min(PTS,0),PTS)',trim=end=${at - from + 0.001},scale=768:-2`;
+    await exec(
       "ffmpeg",
       [
-        "-loglevel",
-        "error",
-        "-ss",
-        String(at),
-        "-i",
-        path,
-        "-frames:v",
-        "1",
-        "-vf",
-        "scale=768:-2",
-        "-c:v",
-        "mjpeg",
-        "-f",
-        "image2pipe",
-        "-",
+        ...["-loglevel", "error", ...(from ? ["-noaccurate_seek", "-ss", String(from)] : []), "-i", movie],
+        ...["-vf", untilThen, "-fps_mode", "passthrough", "-c:v", "mjpeg", "-f", "image2", "-update", "1"],
+        picture,
       ],
-      { encoding: "buffer", timeout: 15000 },
+      { timeout: 15000 },
     );
-    if (!stdout.length) invalid("Choose a time inside the rendered movie.");
-    return stdout.toString("base64");
+    return await readFile(picture, "base64");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

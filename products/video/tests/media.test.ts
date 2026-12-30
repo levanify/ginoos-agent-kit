@@ -179,6 +179,29 @@ test("agents can locate cuts and look at a source before they render", async (t)
   await assert.rejects(sdk.inspect(other.id, clip, 0), { status: 400 });
 });
 
+test("a time gives the frame that a player shows then, until the last moment", async (t) => {
+  for (const film of [blackThenWhite(), blackThenWhite(2)]) {
+    const { sdk } = setup(t, { render: async () => film });
+    const { id } = await sdk.create({ scenes: [{ text: "Two seconds", seconds: 2 }] });
+    await sdk.render(id, 1);
+    const { id: asset } = await sdk.upload(id, "two.mp4", "video/mp4", film);
+    const light = (jpeg: string) =>
+      execFileSync(
+        "ffmpeg",
+        ["-v", "error", "-i", "pipe:0", ...["-vf", "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "-"]],
+        { input: Buffer.from(jpeg, "base64") },
+      )[0];
+    for (const [at, white] of [
+      ...[0, 0.5, 0.97].map((at) => [at, false] as const),
+      ...[1, 1.5, 1.95, 1.97, 1.999].map((at) => [at, true] as const),
+    ])
+      for (const { image } of [await sdk.frame(id, 1, at), await sdk.inspect(id, asset, at)])
+        assert.equal(must(light(image)) > 128, white, String(at));
+    await assert.rejects(sdk.frame(id, 1, 2), { status: 400 });
+    await assert.rejects(sdk.inspect(id, asset, 2), { status: 400 });
+  }
+});
+
 test("only real media of the right kind gets in", async (t) => {
   const { sdk } = setup(t);
   const { id } = await sdk.create();

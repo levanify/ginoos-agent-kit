@@ -3,6 +3,7 @@ import { action } from "./action.ts";
 import { analyze } from "./analysis.ts";
 import {
   applyOperations,
+  duration,
   invalid,
   misplaced,
   operation,
@@ -177,8 +178,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
       method: "POST",
       input: z.strictObject({ ...id, asset: videoId, at: z.number().min(0).max(3600) }),
       async run(actor, p) {
-        const { type, duration } = source(actor, p);
-        if (type !== "video/mp4" || p.at >= duration) invalid("Pick a time inside an MP4.");
+        const media = source(actor, p);
+        if (media.type !== "video/mp4" || p.at >= media.duration) invalid("Pick a time inside an MP4.");
         return { data: { ...p }, image: await frame(store.asset(actor, p.video, p.asset), p.at) };
       },
     }),
@@ -368,10 +369,11 @@ export function actions(store: Store, render: Renderer, origin: string) {
       method: "POST",
       panel: true,
       input: z.strictObject({ ...target, at: z.number().min(0).max(180) }),
-      run: async (actor, p) => ({
-        data: { ...p },
-        image: await frame(store.video(actor, p.video, p.revision), p.at),
-      }),
+      async run(actor, p) {
+        const film = store.video(actor, p.video, p.revision);
+        if (p.at >= duration(store.past(actor, p.video, p.revision))) invalid("Pick a time inside the film.");
+        return { data: { ...p }, image: await frame(film, p.at) };
+      },
     }),
   ];
 }

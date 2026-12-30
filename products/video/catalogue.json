@@ -57,7 +57,8 @@
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/media.test.ts: agents can locate cuts and look at a source before they render",
-      "tests/store.test.ts: and a stranger does not learn that the project exists"
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/media.test.ts: a time gives the frame that a player shows then, until the last moment"
     ],
     "analyze_media": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -139,7 +140,8 @@
     "inspect_frame": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/store.test.ts: and a stranger does not learn that the project exists"
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/media.test.ts: a time gives the frame that a player shows then, until the last moment"
     ]
   },
   "endpoints": {
@@ -296,7 +298,10 @@
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
     ],
-    "GET /api/videos/:video": ["tests/actions.test.ts: works the same over MCP, HTTP and in the browser"],
+    "GET /api/videos/:video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/access.test.ts: a film from before somebody joined an organization stays theirs, and only theirs"
+    ],
     "GET /api/videos/:video/open": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
     ],
