@@ -14,6 +14,7 @@ import type {
 
 export { CrmError, REFUSALS, type RefusalCode } from "./errors.ts";
 export * from "./schema.ts";
+export { type Searchable, search } from "./search.ts";
 
 const isCode = (code: unknown): code is RefusalCode =>
   typeof code === "string" && Object.hasOwn(REFUSALS, code);

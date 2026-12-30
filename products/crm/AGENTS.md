@@ -20,6 +20,7 @@ rare cases, as `.github/workflows/nightly.yml` does.
 | A field, or what a kind of record accepts      | `src/schema.ts`. The page, HTTP, OpenAPI, the tools and the client take it from there                |
 | What a write does, receipts, history           | `src/crm.ts`                                                                                         |
 | Who sees a record, and which links are allowed | `src/records.ts`                                                                                     |
+| What a search finds, and in which order        | `src/search.ts`, then `tests/search.test.ts`                                                         |
 | Who gets in, with Agent Access and without     | `src/people.ts`. What it asks about others is in `src/directory.ts`                                  |
 | Who belongs to an organization, roles, tokens  | `src/members.ts`, and `src/member.ts` for its commands                                               |
 | What is stored                                 | A new step at the end of `src/migrations.ts`                                                         |

@@ -47,7 +47,7 @@ Whoever only reads gets the six read tools. An editor can write directly. Config
 
 **Try asking your agent** “Find Noor Khan. If there’s one match, show me the last conversation and open promises. Record a call about the investment memo today and create one follow-up for me next Thursday. Return both IDs.”
 
-Resolve names with `crm_search` using `{"kind":"people","q":"Noor"}`. Use `crm_settings` for member IDs and stages. Create arguments are `{key,data}`. Edit arguments are `{key,id,version,changes}`. Send only changed fields. Generate one key per user intent and reuse it for an identical retry. Fetch the latest version after a conflict and reconcile changes before submitting a new intent.
+Resolve names with `crm_search` using `{"kind":"people","q":"Noor"}`. A search takes words from the name, the company, the email or the notes, in any order and without accents, and gives the whole name first. It does not correct typing errors. Use `crm_settings` for member IDs and stages. Create arguments are `{key,data}`. Edit arguments are `{key,id,version,changes}`. Send only changed fields. Generate one key per user intent and reuse it for an identical retry. Fetch the latest version after a conflict and reconcile changes before submitting a new intent.
 
 ## HTTP API
 

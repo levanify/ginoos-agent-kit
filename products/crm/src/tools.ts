@@ -68,7 +68,7 @@ function tool<S extends z.ZodObject>(
 const tools: Tool[] = [
   tool(
     "search",
-    "List one collection or search by name, notes or email. Use related for a linked record ID.",
+    "List one collection, or search it for words from the name, company, email or notes, in any order and without accents. Use related for a linked record ID.",
     z.strictObject({
       kind,
       q: z.string().optional(),

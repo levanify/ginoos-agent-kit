@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   CrmError,
-  fold,
   type Kind,
   type Me,
   type Pipeline,
   type Row,
+  search,
   type Workspace,
 } from "../src/client.ts";
 import { Board, Queue, Timeline } from "../src/views.tsx";
@@ -407,11 +407,12 @@ function Found({
   query: string;
   open: (item: Item) => void;
 }) {
-  const wanted = fold(query);
-  const found = itemsOf(w).filter(({ record }: { record: Draft }) =>
-    fold(
-      [record.name, record.notes, record.email, record.domain].join(" "),
-    ).includes(wanted),
+  const names = new Map(w.companies.map(({ id, name }) => [id, name]));
+  const found = search(
+    itemsOf(w),
+    query,
+    ({ record }) => record,
+    (id) => names.get(id),
   );
   return (
     <>

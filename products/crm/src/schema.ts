@@ -274,27 +274,3 @@ export function openTasks(tasks: Row<"tasks">[]) {
         Number(b.priority === "High") - Number(a.priority === "High"),
     );
 }
-
-/** Letters that Unicode does not take apart, as people type them on another keyboard. */
-const LETTERS: Record<string, string> = {
-  ...{ ß: "ss", æ: "ae", œ: "oe", þ: "th" },
-  ...{ ø: "o", ł: "l", đ: "d", ð: "d", ħ: "h", ς: "σ" },
-};
-const LETTER = new RegExp(`[${Object.keys(LETTERS).join("")}]`, "g");
-/** The accents of Latin, Greek and Cyrillic, and the vowel points of Hebrew and Arabic. */
-const MARKS =
-  /[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670]/g;
-/**
- * The form in which texts are compared in a search: without case, accents and other ways to write the same.
- * Marks that make another letter stay, as in Japanese, Korean and Hindi.
- */
-export const fold = (text: string) =>
-  text
-    .normalize("NFKD")
-    // Some letters are only the same through their capitals, such as ı and i.
-    .toUpperCase()
-    .normalize("NFKD")
-    .replace(MARKS, "")
-    .toLowerCase()
-    .replace(LETTER, (letter) => LETTERS[letter] ?? letter)
-    .normalize("NFC");

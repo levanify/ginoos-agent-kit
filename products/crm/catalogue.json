@@ -4,7 +4,9 @@
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them",
-      "tests/search.test.ts: whatever accents, case or form it types"
+      "tests/search.test.ts: whatever accents, case or form it types",
+      "tests/search.test.ts: an agent finds a record by words from any of its fields, in any order",
+      "tests/search.test.ts: the best match comes first: the whole name, then words of the name, then the rest"
     ],
     "get": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
@@ -211,10 +213,6 @@
     "agent-crm-sdk filters": [
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
     ],
-    "agent-crm-sdk fold": [
-      "tests/search.test.ts: whatever accents, case or form it types",
-      "tests/random.test.ts: a text is found by any part of it, in any case and Unicode form"
-    ],
     "agent-crm-sdk isKind": [
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
     ],
@@ -233,6 +231,11 @@
     ],
     "agent-crm-sdk schemas": [
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
+    ],
+    "agent-crm-sdk search": [
+      "tests/search.test.ts: whatever accents, case or form it types",
+      "tests/search.test.ts: an agent finds a record by words from any of its fields, in any order",
+      "tests/search.test.ts: the best match comes first: the whole name, then words of the name, then the rest"
     ],
     "agent-crm-sdk templates": [
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
@@ -275,10 +278,6 @@
     ],
     "agent-crm-sdk/schema filters": [
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk/schema fold": [
-      "tests/search.test.ts: whatever accents, case or form it types",
-      "tests/random.test.ts: a text is found by any part of it, in any case and Unicode form"
     ],
     "agent-crm-sdk/schema isKind": [
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts"

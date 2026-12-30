@@ -86,7 +86,7 @@ test("a local member works with every kind of record", async (t) => {
 
   await api.create("people", { name: "José García" });
   await page.reload();
-  await page.getByPlaceholder("Search your workspace").fill("jose garcia");
+  await page.getByPlaceholder("Search your workspace").fill("garcia jose");
   await page.locator("article").getByText("José García").waitFor();
 
   // Editing the notes must not round the time or lose its zone.

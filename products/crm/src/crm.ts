@@ -11,7 +11,6 @@ import {
   type Context,
   type Kind,
   filters,
-  fold,
   type Links,
   linksOf,
   type Member,
@@ -22,6 +21,7 @@ import {
   templates,
   type Workspace,
 } from "./schema.ts";
+import { search } from "./search.ts";
 import type { Session } from "./session.ts";
 
 /** What was asked, in the words of the HTTP API. Receipts hold a hash of it, so its form never changes. */
@@ -105,9 +105,12 @@ export class Crm {
   ): { total: number; items: Row<K>[] } {
     const wanted = filters.parse(filter);
     return this.#read((records) => {
-      const items = records
-        .list(kind)
-        .filter((record) => matches(record, wanted));
+      const items = search(
+        records.list(kind).filter((record) => matches(record, wanted)),
+        wanted.q,
+        (record) => record,
+        (id) => records.get("companies", id).name,
+      );
       return {
         total: items.length,
         items: items.slice(wanted.offset, wanted.offset + wanted.limit),
@@ -272,36 +275,14 @@ export class Crm {
 }
 
 /** The fields that a list can be narrowed by. Records of some kinds have only a part of them. */
-interface Searchable extends Links {
-  name: string;
-  email?: string | null | undefined;
-  phone?: string | undefined;
-  notes?: string | undefined;
-  domain?: string | undefined;
-  title?: string | undefined;
-  source?: string | undefined;
-  tags?: string[] | undefined;
+interface Filterable extends Links {
   ownerId?: string | undefined;
   status?: string | undefined;
   due?: string | undefined;
 }
-function matches(record: Searchable, wanted: z.output<typeof filters>) {
-  const words = [
-    record.name,
-    record.email,
-    record.phone,
-    record.notes,
-    record.domain,
-    record.title,
-    record.source,
-    ...(record.tags ?? []),
-  ];
-  return (
-    (!wanted.related || linksOf(record).includes(wanted.related)) &&
-    (!wanted.ownerId || record.ownerId === wanted.ownerId) &&
-    (!wanted.status || record.status === wanted.status) &&
-    (!wanted.dueThrough ||
-      (record.due !== undefined && record.due <= wanted.dueThrough)) &&
-    fold(words.join(" ")).includes(fold(wanted.q))
-  );
-}
+const matches = (record: Filterable, wanted: z.output<typeof filters>) =>
+  (!wanted.related || linksOf(record).includes(wanted.related)) &&
+  (!wanted.ownerId || record.ownerId === wanted.ownerId) &&
+  (!wanted.status || record.status === wanted.status) &&
+  (!wanted.dueThrough ||
+    (record.due !== undefined && record.due <= wanted.dueThrough));

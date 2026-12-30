@@ -7,7 +7,8 @@ import { Database } from "../src/database.ts";
 import { localDirectory } from "../src/directory.ts";
 import { CrmError } from "../src/errors.ts";
 import { LOCAL, Members } from "../src/members.ts";
-import { fold, type Kind, kinds, linksOf } from "../src/schema.ts";
+import { type Kind, kinds, linksOf } from "../src/schema.ts";
+import { fold } from "../src/search.ts";
 import { first } from "./crew.ts";
 
 const numRuns = Number(process.env.FC_RUNS ?? 60);
