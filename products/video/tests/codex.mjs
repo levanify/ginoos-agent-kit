@@ -110,7 +110,34 @@ try {
   assert.equal(comments.length, 1);
   assert.equal(project.revision, result.revision);
   if (process.env.VIDEO_RENDER === "1") {
-    const job = { video: v.id, revision: result.revision };
+    const { stdout: audio } = await promisify(execFile)(
+      "ffmpeg",
+      ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-ar", "16000", "-f", "wav", "-"],
+      { encoding: "buffer" },
+    );
+    const asset = await call("import_media", {
+      video: v.id,
+      name: "test.wav",
+      type: "audio/wav",
+      base64: audio.toString("base64"),
+    });
+    const levels = await call("analyze_media", { video: v.id, asset: asset.id });
+    assert.ok(levels.peakDb);
+    const dubbed = await call("add_voiceover", {
+      video: v.id,
+      revision: result.revision,
+      asset: asset.id,
+      start: 0.1,
+      seconds: 0.9,
+    });
+    assert.equal(dubbed.audio[0].kind, "voiceover");
+    const captioned = await call("set_subtitles", {
+      video: v.id,
+      revision: dubbed.revision,
+      text: "WEBVTT\n\n00:00.200 --> 00:00.800\nAgent cut",
+    });
+    assert.match((await call("read_subtitles", { video: v.id })).text, /Agent cut/);
+    const job = { video: v.id, revision: captioned.revision };
     await call("start_render", job);
     for (let i = 0; i < 60; i++) {
       await new Promise((resolve) => setTimeout(resolve, 2000));

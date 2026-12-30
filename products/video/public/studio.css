@@ -492,6 +492,16 @@ textarea {
 .lane .sel {
   box-shadow: inset 0 0 0 2px #f1eaff;
 }
+.lane.subtitles button {
+  background: #234768;
+  border-color: #4c85ad;
+}
+#importSubs,
+#saveSubs {
+  font-size: 11px;
+  padding: 6px;
+  white-space: nowrap;
+}
 .lane.audio button {
   background: #174e4c;
   border-color: #358878;

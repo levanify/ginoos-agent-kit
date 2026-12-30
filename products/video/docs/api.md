@@ -33,20 +33,41 @@ The public endpoints are `GET /healthz` and `GET /v1/openapi.json`. Streamable H
 | Work | MCP tools |
 | --- | --- |
 | Find, create, resume | `list_videos`, `create_video`, `open_video`, `read_video`, `list_media` |
+| Import and inspect | `import_media`, `inspect_media`, `analyze_media` |
+| Narrate and caption | `add_voiceover`, `set_subtitles`, `read_subtitles` |
 | Modify a sequence | `edit_video`, `cut_video` |
 | Review | `list_comments`, `comment_video`, `resolve_comment` |
 | History | `video_history`, `read_revision`, `restore_video` |
 | Export and verify | `render_video`, `start_render`, `render_status`, `inspect_frame` |
 
-Upload raw bytes with `POST /v1/videos/{video}/media?name=clip.mp4`, specifying the correct media type. An agent uses the returned asset ID on the timeline. The MCP tools reference existing assets. File transfer goes through REST or Studio. `GET /v1/videos/{video}/source` returns the editable ZIP. `GET /v1/videos/{video}/exports/{revision}` serves the last render. Editing invalidates it.
+Upload raw bytes with `POST /v1/videos/{video}/media?name=clip.mp4`, specifying the correct media type. An agent uses the returned asset ID on the timeline. For small files a programmatic client can call `import_media` with name, MIME type and base64 data. Prefer SDK binary transfer for large files. `GET /v1/videos/{video}/source` returns the editable ZIP. `GET /v1/videos/{video}/exports/{revision}` serves the last render. Editing invalidates it.
 
 `cut_video` applies zero-based operations in order, with one atomic revision increment. `edit_video` replaces the supplied tracks in full. Omitted tracks remain intact. Times are seconds. A split adjusts the source in-point of the second piece of footage. For generated 3D and transition clips each resulting shot starts its own animation. Audio and overlay positions stay anchored to timeline time. A stale revision returns HTTP 409 or an MCP tool refusal. Reread and reapply the intended change.
+
+## Agent workflow for narrated edits
+
+Call `inspect_media` for individual source frames and `analyze_media` for cuts, levels and silence. Analysis covers up to 180 seconds at a time. Set `offset` to move the source window. Defaults are −35 dB, a minimum pause of 0.6 seconds and 0.12 seconds of margin. The `keep` array gives source in-points and durations. Check suggested cuts against the transcript, breaths and visuals before applying them. After shortening a shot, adjust any absolute subtitle and sound times affected by the change.
+
+```ts
+const speech = await video.upload(cut.id, "speech.wav", "audio/wav", await readFile("speech.wav"));
+const analysis = await video.analyze(cut.id, speech.id, { pause: 0.4 });
+console.log(analysis.gaps, analysis.peakDb);
+const mix = await video.addVoiceover(cut.id, cut.revision, {
+  asset: speech.id, start: 0, seconds: Math.min(5, speech.duration), fadeOut: 0.1
+});
+const titled = await video.setSubtitles(cut.id, mix.revision, await readFile("speech.srt", "utf8"));
+await writeFile("review.vtt", (await video.subtitles(cut.id, "vtt")).text);
+await video.render(titled.id, titled.revision);
+```
+
+The example continues the five-second sequence above. Keep all cues inside that duration. Plain-text SRT and WebVTT cues must be ordered and non-overlapping, with at most 120 characters each. Multiline cues become a single line of text that wraps to fit. Styling and WebVTT metadata blocks are unsupported. Supply `subtitles: []` to clear captions or `subtitles: [{ start: 0, seconds: 2, text: "Here we go" }]` to author them directly in `edit_video`. A source ZIP includes `captions.srt` for captioned projects. Use `video.importSource(bytes)` on trusted ZIPs from this SDK to copy the timeline and media to a new project. A failed import can leave a partial private project.
+
 
 ## Deployment boundary
 
 - Node 24 is recommended. Set `HOST`, `PORT`, `ORIGIN` and `DATABASE` as needed. Defaults are loopback, 4800, `http://localhost:4800` and `data/video.sqlite`. Terminate TLS at a reverse proxy and preserve authorization, authentication challenge and origin headers. Files, versions, discussions, permissions and the latest render live in one SQLite database with WAL. Use a SQLite online backup or stop the service before copying the database. Protect backups like source footage.
 - Run one process per database. The worker accepts one active render and refuses another with 503. A restart interrupts that render. Job state is in memory. A completed render only attaches to the revision it started from. Long-running work needs the asynchronous endpoint. Configure timeout, disk and CPU quotas in the host environment.
 - The browser checks for saved revisions every three seconds and preserves unapplied inspector changes. Collaboration is optimistic and revision-based. The current release has no live cursors or simultaneous merging of individual fields.
-- Maximum project length is 180 seconds, with 48 shots, 32 overlays and 12 audio clips. Individual clips require at least 0.125 seconds. Uploads are limited to 32 MiB per file and 256 MiB per project. Input files can run up to one hour. JSON requests are limited to 64 KiB. The recent project list shows up to 30 matches. The discussion and history lists show the latest 200 notes and 100 revisions.
+- Maximum project length is 180 seconds, with 48 shots, 32 overlays, 150 subtitle cues and 12 audio clips. Individual clips require at least 0.125 seconds. Uploads are limited to 32 MiB per file and 256 MiB per project. Input files can run up to one hour. Standard REST JSON requests are limited to 64 KiB. MCP and the inline import endpoint allow 6 MiB requests for up to 4 MiB of base64-encoded source media before encoding. The recent project list shows up to 30 matches. The discussion and history lists show the latest 200 notes and 100 revisions.
 - The renderer generates controlled HTML from validated fields. It accepts no arbitrary agent scripts or remote source URLs. Keep native decoders and Chromium updated. For a public service accepting untrusted uploads, isolate rendering and media probing in restricted workers, set tenant quotas, add rate limiting and monitor file growth. This release is intended for a trusted team.
 - `vendor/agent-access-client-0.2.2.tgz` was packed from [Agent Access](https://github.com/levanify/agent-access-sdk/tree/ed6c0dc9d8d7325bfafeedbe3ddfb56247258fe6/packages/client). Refresh the archive and lockfile together.

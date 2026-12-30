@@ -77,7 +77,8 @@ export function createVideo({ origin: address, database, people, render = render
   });
   app.use("*", async (c, next) => {
     const upload = c.req.method === "POST" && /^\/(?:api|v1)\/videos\/[a-f0-9-]+\/media$/.test(c.req.path);
-    const maxSize = upload ? 32 * 1024 * 1024 : maxRequestBodySize;
+    const inline = c.req.path === "/mcp" || /^\/(?:api|v1)\/videos\/[a-f0-9-]+\/import$/.test(c.req.path);
+    const maxSize = upload ? 32 * 1024 * 1024 : inline ? maxRequestBodySize : 64 * 1024;
     return bodyLimit({
       maxSize,
       onError: (c) => c.json({ error: { code: "limit", message: "Payload too large." } }, 413),

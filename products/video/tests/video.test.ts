@@ -366,3 +366,91 @@ test("two separate agent sessions resume the project, history, notes and media a
   const other = await next.create();
   await assert.rejects(next.edit(other.id, { revision: 1, audio: updated.audio }), { status: 400 });
 });
+
+test("timed speech, caption interchange, conflicts and validation", async (t) => {
+  const { sdk, client, read } = setup(t);
+  const { id } = await sdk.create({});
+  const data = execFileSync("ffmpeg", [
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=frequency=660:duration=3",
+    "-af",
+    "volume=enable='between(t,1,2)':volume=0",
+    "-f",
+    "wav",
+    "-",
+  ]);
+  const speech = await sdk.upload(id, "spoken.wav", "audio/wav", data);
+  const info = await sdk.analyze(id, speech.id);
+  assert.equal(info.gaps.length, 1);
+  assert.ok(Math.abs(info.gaps[0].start - 1) < 0.05 && Math.abs(info.gaps[0].end - 2) < 0.05);
+  assert.equal(info.keep.length, 2);
+  assert.ok(info.keep[0].seconds > 1.1 && info.keep[1].trim < 1.95);
+  await assert.rejects(sdk.inspect(id, speech.id, 0), { status: 400 });
+  await assert.rejects(client(read).addVoiceover(id, 1, { asset: speech.id, start: 0, seconds: 2 }), {
+    status: 403,
+  });
+  const mix = await sdk.addVoiceover(id, 1, { asset: speech.id, start: 0.5, seconds: 2, volume: 0.8 });
+  assert.equal(mix.audio[0].kind, "voiceover");
+  const text =
+    "WEBVTT\r\n\r\n00:00.100 --> 00:00.990\r\nA test\r\nline\r\n\r\nid\n00:01.500 --> 00:02.300\nNext";
+  await assert.rejects(sdk.setSubtitles(id, 1, text), { status: 409 });
+  const withSubs = await sdk.setSubtitles(id, 2, text);
+  assert.equal(withSubs.subtitles[0].text, "A test line");
+  assert.equal(
+    (await sdk.subtitles(id)).text,
+    "1\n00:00:00,100 --> 00:00:00,990\nA test line\n\n2\n00:00:01,500 --> 00:00:02,300\nNext\n",
+  );
+  assert.match((await sdk.subtitles(id, "vtt")).text, /^WEBVTT/);
+  for (const input of [
+    "",
+    text.replace("02.300", "04.300"),
+    text.replace("01.500", "00.500"),
+    "bad",
+    text.replace("01.500", "02.299"),
+  ])
+    await assert.rejects(sdk.setSubtitles(id, 3, input), { status: 400 });
+  const renamed = await sdk.edit(id, { revision: 3, title: "Revised" });
+  assert.deepEqual(renamed.subtitles, withSubs.subtitles);
+  assert.deepEqual(renamed.audio, mix.audio);
+  const copy = await sdk.importSource(await sdk.source(id));
+  assert.notEqual(copy.id, id);
+  assert.deepEqual(copy.subtitles, renamed.subtitles);
+  assert.notEqual(copy.audio[0].asset, speech.id);
+  assert.equal(copy.audio[0].kind, "voiceover");
+
+  assert.deepEqual((await sdk.restore(id, 4, 2)).subtitles, []);
+});
+
+test("agents can locate cuts and inspect a source without a render", async (t) => {
+  const { sdk } = setup(t);
+  const { id } = await sdk.create();
+  const mp4 = execFileSync("ffmpeg", [
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "color=black:s=320x180:r=24:d=1[a];color=white:s=320x180:r=24:d=1[b];[a][b]concat=n=2:v=1:a=0",
+    "-c:v",
+    "libx264",
+    "-movflags",
+    "frag_keyframe+empty_moov",
+    "-f",
+    "mp4",
+    "-",
+  ]);
+  const m = await sdk.upload(id, "two.mp4", "video/mp4", mp4);
+  const scan = await sdk.analyze(id, m.id);
+  assert.ok(
+    scan.sceneChanges.some((t) => Math.abs(t - 1) < 0.1),
+    JSON.stringify(scan),
+  );
+  assert.ok((await sdk.inspect(id, m.id, 1.2)).image.startsWith("/9j/"));
+  const other = await sdk.create();
+  await assert.rejects(sdk.analyze(other.id, m.id), { status: 400 });
+  await assert.rejects(sdk.inspect(other.id, m.id, 0), { status: 400 });
+});

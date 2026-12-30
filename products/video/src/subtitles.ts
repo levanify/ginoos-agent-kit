@@ -1,0 +1,44 @@
+import { invalid, type Cut } from "./engine.ts";
+
+function parseTime(value: string) {
+  const m = /^(?:(\d{1,2}):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value);
+  if (!m) invalid("Use SRT or WebVTT timecodes with milliseconds.");
+  return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+}
+export function parseCaptions(text: string): Cut["subtitles"] {
+  const normalized = text
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n")
+    .trim()
+    .replace(/^WEBVTT[^\n]*\n+/, "");
+  if (!normalized) invalid("Supply at least one subtitle.");
+  return normalized.split(/\n[ \t]*\n+/).map((block, i) => {
+    const lines = block.split("\n");
+    if (!lines[0].includes("-->")) lines.shift();
+    const times = lines
+      .shift()
+      ?.trim()
+      .split(/\s+-->\s+/);
+    if (times?.length !== 2 || !lines.length) invalid("Invalid cue " + (i + 1));
+    const start = parseTime(times[0]),
+      end = parseTime(times[1].split(/\s/)[0]);
+    return { start, seconds: Math.round((end - start) * 1000) / 1000, text: lines.join(" ").trim() };
+  });
+}
+export function serializeCaptions(cues: Cut["subtitles"], format: "srt" | "vtt" = "srt") {
+  const pad = (v: number) => String(v).padStart(2, "0");
+  const stamp = (value: number) => {
+    const t = Math.round(value * 1000);
+    return (
+      [Math.floor(t / 3600000), Math.floor(t / 60000) % 60, Math.floor(t / 1000) % 60].map(pad).join(":") +
+      (format === "srt" ? "," : ".") +
+      String(t % 1000).padStart(3, "0")
+    );
+  };
+  return (
+    (format === "vtt" ? "WEBVTT\n\n" : "") +
+    cues
+      .map((c, i) => `${i + 1}\n${stamp(c.start)} --> ${stamp(c.start + c.seconds)}\n${c.text}\n`)
+      .join("\n")
+  );
+}

@@ -176,8 +176,19 @@ async function load(id, reset = false) {
     share.setAttribute("src", "/api" + path() + "/sharing");
     $("share").append(share);
   }
-  for (const name of ["upload", "addText", "addShape", "addOverlay", "duplicate", "remove", "split"])
+  for (const name of [
+    "addCue",
+    "importSubs",
+    "upload",
+    "addText",
+    "addShape",
+    "addOverlay",
+    "duplicate",
+    "remove",
+    "split",
+  ])
     $(name).disabled = !editor();
+  $("saveSubs").disabled = !v.subtitles.length;
   clearDirty();
   renderMedia();
   inspector();
@@ -264,13 +275,20 @@ function renderMedia() {
       label.append(node("small", m.duration.toFixed(2) + " s"));
       b.append(node("i", video ? "▶︎" : "♫"), label, node("span", "＋"));
       b.disabled = !editor();
-      if (!video || !editor()) return b;
+      if (!editor()) return b;
       const wrap = node("div", undefined, "assetWrap");
       wrap.append(b);
       const clip = () => ({ asset: m.id, seconds: Math.min(10, Math.floor(m.duration * 1000) / 1000) });
       const tools = node("div", undefined, "row");
-      tools.append(button("＋ Layer", () => add("overlays", clip())));
-      if (m.hasAudio) tools.append(button("＋ Audio", () => add("audio", clip())));
+      if (video) tools.append(button("＋ Layer", () => add("overlays", clip())));
+      if (m.hasAudio) {
+        if (video) tools.append(button("＋ Audio", () => add("audio", clip())));
+        tools.append(
+          button("＋ Voiceover", () =>
+            add("audio", { asset: m.id, kind: "voiceover", seconds: Math.floor(m.duration * 1000) / 1000 }),
+          ),
+        );
+      }
       wrap.append(tools);
       return wrap;
     }),
@@ -306,15 +324,49 @@ async function add(k, s) {
     s.start = playhead >= duration() - 0.125 ? 0 : round(playhead);
     s.seconds = Math.min(s.seconds, round(duration() - s.start));
   }
-  const i = v[k].length;
-  await save({ [k]: [...v[k], s] });
-  choose(k, i);
+  const list = [...v[k], s];
+  if (k === "subtitles") {
+    list.sort((a, b) => a.start - b.start);
+    const next = list[list.indexOf(s) + 1];
+    if (next) s.seconds = Math.min(s.seconds, round(next.start - s.start));
+    if (
+      s.seconds < 0.125 ||
+      v.subtitles.some((c) => s.start >= c.start && s.start < c.start + c.seconds - 1e-6)
+    )
+      throw Error("Move the playhead to a gap between subtitles.");
+  }
+  await save({ [k]: list });
+  choose(k, list.indexOf(s));
 }
 $("addText").onclick = () =>
   run(() => add("scenes", { text: "New title", seconds: 3, background: "#302659" }));
 $("addShape").onclick = () =>
   run(() => add("scenes", { shape: "knot", seconds: 4, color: "#a899ff", background: "#13122a" }));
 $("addOverlay").onclick = () => run(() => add("overlays", { text: "New caption", seconds: 2 }));
+$("addCue").onclick = () => run(() => add("subtitles", { text: "New subtitle", seconds: 2 }));
+$("importSubs").onclick = () => {
+  if (canLeave()) $("subtitleFile").click();
+};
+$("subtitleFile").onchange = (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  run(async () => {
+    if (file.size > 48000) throw Error("Use a subtitle file up to 48 KB.");
+    if (v.subtitles.length && !confirm("Replace subtitles for this cut?")) return;
+    await save({ text: await file.text() }, "/subtitles");
+    choose("subtitles", 0);
+  });
+};
+$("saveSubs").onclick = () =>
+  run(async () => {
+    const { text } = await api(path() + "/subtitles");
+    const a = node("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/x-subrip" }));
+    a.download = v.title + ".srt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  });
 function inspector() {
   const s = selected(),
     box = $("inspector");
@@ -322,7 +374,9 @@ function inspector() {
   const draft = { ...s };
   const heading = node(
     "h3",
-    { scenes: "Shot", overlays: "Overlay", audio: "Sound" }[track] + " " + pad(index + 1),
+    { subtitles: "Subtitle", scenes: "Shot", overlays: "Overlay", audio: "Sound" }[track] +
+      " " +
+      pad(index + 1),
   );
   box.replaceChildren(heading, form);
   function field(key, label, choices) {
@@ -335,7 +389,7 @@ function inspector() {
       input.type = "number";
       input.step = "any";
       input.min = key === "turns" ? -8 : 0;
-    } else input.maxLength = 80;
+    } else input.maxLength = track === "subtitles" ? 120 : 80;
     input.name = key;
     input.value = s[key];
     input.disabled = !editor();
@@ -358,6 +412,7 @@ function inspector() {
     }
   }
   if (s.asset) form.append(node("small", asset(s)?.name));
+  field("kind", "Audio role", ["music", "voiceover", "effects"]);
   field("text", "Text");
   field("shape", "Geometry", ["knot", "icosahedron", "torus"]);
   pair(
@@ -423,10 +478,12 @@ function timeline() {
   $("names").replaceChildren();
   $("lanes").replaceChildren();
   for (const [k, letter, label] of [
+    ["subtitles", "C", "Captions"],
     ["overlays", "L", "Layers"],
     ["scenes", "V", "Picture"],
     ["audio", "A", "Sound"],
   ]) {
+    if (k === "subtitles" && !v[k].length) continue;
     const lanes = [];
     for (const [i, s] of v[k].entries()) {
       const at = start(k, i);
@@ -447,7 +504,7 @@ function timeline() {
         thumb.style.color = s.color || "white";
         b.append(thumb);
       }
-      b.title = s.text || s.shape || asset(s)?.name || "Clip";
+      b.title = s.text || s.shape || (s.kind === "voiceover" ? "Voice · " : "") + (asset(s)?.name || "Clip");
       b.append(node("b", b.title), node("small", round(s.seconds) + "s"));
       lanes[n].el.append(b);
     }
@@ -526,7 +583,13 @@ for (const action of ["duplicate", "remove"])
     run(async () => {
       if (!v || !editor() || !canLeave()) return;
       const list = v[track].slice();
-      if (action === "duplicate") list.splice(index, 0, selected());
+      if (action === "duplicate" && track === "subtitles") {
+        const s = selected(),
+          start = round(s.start + s.seconds),
+          end = list[index + 1]?.start ?? duration();
+        if (end - start < 0.125) throw Error("Make room after this subtitle before duplicating it.");
+        list.splice(index + 1, 0, { ...s, start, seconds: Math.min(s.seconds, round(end - start)) });
+      } else if (action === "duplicate") list.splice(index, 0, selected());
       else list.splice(index, 1);
       await save({ [track]: list });
     });

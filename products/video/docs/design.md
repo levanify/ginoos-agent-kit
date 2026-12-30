@@ -14,3 +14,11 @@ A coding agent can build an excellent video on a local machine. The next editor 
 [Agent Access](https://github.com/levanify/agent-access-sdk) supplies identities, browser sign-in, agent token validation, directory lookup and the sharing component. The service owns project roles and revision checks. The same actions implement REST and MCP. The [Agent Kit product contract](https://github.com/levanify/agent-kit/blob/main/docs/product-contract.md) describes how the gateway can discover those actions.
 
 The editable source of truth is a structured timeline plus immutable media assets. This keeps agent changes reviewable. An agent can change the cut without generating executable code or needing to read every source file. The ZIP export is a one-way handoff for projects that need custom HTML or animation code.
+
+## How agents can plan a cut
+
+- [FireRed OpenStoryline](https://github.com/FireRedTeam/FireRed-OpenStoryline) uses a timestamped transcript to make a rough cut of spoken material. [Whisper](https://github.com/openai/whisper) can produce timed subtitle files and [WhisperX](https://github.com/m-bain/whisperX) supports more precise word alignment and speaker attribution. Video accepts plain SRT or WebVTT cues from an agent or external transcriber. The agent can change timing and wording on the same timeline as the footage.
+- [Auto-Editor](https://github.com/WyattBlue/auto-editor) uses audio thresholds and margins for automatic edits. [LosslessCut](https://github.com/mifi/lossless-cut) offers scene and silence detection. Our `analyze_media` measures levels, pauses and scene changes locally using FFmpeg. It returns proposed source intervals with breathing room. An editor can keep an intentional pause. For example, the narrated pendulum demonstration holds the pause while the pendulums form two rows.
+- [Shorz](https://github.com/Vossy/ai-video-agent) exposes video operations to multiple coding agents through MCP. Here a client can inspect frames from both the original source and the exported video. It can compare the result with a time-coded review note, then revise a track and share the new revision across clients.
+
+These are workflow references. Video runs the media analysis locally. There are no bundled transcription, voice synthesis or diarization models.

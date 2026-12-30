@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { openComposition } from "@hyperframes/sdk";
 import { duration, video, type Media, type Video } from "./engine.ts";
+import { serializeCaptions } from "./subtitles.ts";
 import { strToU8 } from "fflate";
 
 const escape = (value: string) =>
@@ -62,6 +63,10 @@ export async function compose(input: Video, media: Media[], base = "") {
       `<audio ${attributes(s.start, s.seconds, 1 + i + v.overlays.length)} src="${base}${mediaPath(source(s.asset))}" data-volume="${s.volume}" data-media-start="${s.trim}" data-fade-in="${s.fadeIn}" data-fade-out="${s.fadeOut}"></audio>`,
     );
   }
+  for (const s of v.subtitles)
+    clips.push(
+      `<aside ${attributes(s.start, s.seconds, 1 + v.overlays.length + v.audio.length)} style="align-items:flex-end;color:white;font-size:${s.text.length > 85 ? 30 : 36}px;padding:0 44px 36px"><span>${escape(s.text)}</span></aside>`,
+    );
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
  *{box-sizing:border-box;margin:0}body,#root{width:1280px;height:720px;overflow:hidden;background:black}
  #root{position:relative;font:700 60px "DejaVu Sans",sans-serif;text-align:center}
@@ -90,6 +95,7 @@ export async function projectFiles(v: Video, media: Media[], asset: (id: string)
     "index.html": strToU8(await compose(v, media)),
     "timeline.json": strToU8(JSON.stringify(v, null, 2)),
   };
+  if (v.subtitles.length) files["captions.srt"] = strToU8(serializeCaptions(v.subtitles));
   for (const clip of [...v.scenes, ...v.audio, ...v.overlays])
     if ("asset" in clip) {
       const file = mediaPath(media.find((m) => m.id === clip.asset)!);

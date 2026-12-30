@@ -7,13 +7,16 @@ import {
   Refusal,
   revision,
   title,
+  soundtrack,
   tracks,
   videoId,
   type Video,
   type Media,
 } from "./engine.ts";
 import type { Actor, Store } from "./store.ts";
-import { frame } from "./render.ts";
+import { parseCaptions, serializeCaptions } from "./subtitles.ts";
+import { analyze } from "./analysis.ts";
+import { frame, probe } from "./render.ts";
 export type Renderer = (
   video: Video,
   media: Media[],
@@ -61,6 +64,7 @@ const ready = {
   video: videoId,
   revision,
   title: title.optional(),
+  subtitles: tracks.subtitles.unwrap().optional(),
   scenes: tracks.scenes.optional(),
   audio: tracks.audio.unwrap().optional(),
   overlays: tracks.overlays.unwrap().optional(),
@@ -92,7 +96,12 @@ export function actions(store: Store, render: Renderer, origin: string) {
       running = null;
     }
   }
-  const failed = new Set<string>();
+  function source(a: Actor, p: { video: string; asset: string }) {
+    const m = store.assets(a, p.video).find((x) => x.id === p.asset);
+    if (!m) invalid("Choose a media file from this project.");
+    return m;
+  }
+  const failed = new Map<string, number>();
   return [
     action(
       "list_videos",
@@ -162,6 +171,98 @@ export function actions(store: Store, render: Renderer, origin: string) {
       z.strictObject(id),
       "read",
       (a, p) => ({ data: { media: store.assets(a, p.video) } }),
+    ),
+    action(
+      "import_media",
+      "/videos/:video/import",
+      "Add a small base64-encoded MP4, MP3 or WAV from a client, up to 4 MiB. Prefer the binary SDK upload for files up to 32 MiB. Never paste media into chat.",
+      z.strictObject({
+        ...id,
+        name: title,
+        type: z.enum(["audio/mpeg", "audio/wav", "video/mp4"]),
+        base64: z.string().min(4).max(5592408),
+      }),
+      "write",
+      async (a, p) => {
+        store.access(a, p.video, "editor");
+        const data = Buffer.from(p.base64, "base64");
+        if (data.length > 4 * 1024 * 1024 || data.toString("base64") !== p.base64)
+          invalid("Supply valid base64 for at most 4 MiB.");
+        const meta = await probe(data, p.name, p.type);
+        return { data: store.add(a, p.video, meta, data) };
+      },
+    ),
+    action(
+      "add_voiceover",
+      "/videos/:video/voiceover",
+      "Mix an imported spoken track with the existing audio. Start is timeline time, trim is source time, both in seconds.",
+      z.strictObject({ ...target, ...soundtrack.omit({ kind: true }).shape }),
+      "write",
+      (a, p) => {
+        const v = current(a, p);
+        const { video, revision, ...clip } = p;
+        return {
+          data: store.edit(a, video, revision, { ...v, audio: [...v.audio, { ...clip, kind: "voiceover" }] }),
+        };
+      },
+    ),
+    action(
+      "set_subtitles",
+      "/videos/:video/subtitles",
+      "Replace subtitles with plain SRT or WebVTT text. Use edit_video with subtitles for individual timed cues or [] to clear.",
+      z.strictObject({ ...target, text: z.string().max(48000) }),
+      "write",
+      (a, p) => {
+        const v = current(a, p);
+        return { data: store.edit(a, p.video, p.revision, { ...v, subtitles: parseCaptions(p.text) }) };
+      },
+    ),
+    action(
+      "read_subtitles",
+      "/videos/:video/subtitles",
+      "Export current subtitles in SRT or WebVTT format.",
+      z.strictObject({ ...id, format: z.enum(["srt", "vtt"]).default("srt") }),
+      "read",
+      (a, p) => {
+        const v = store.read(a, p.video);
+        return { data: { revision: v.revision, text: serializeCaptions(v.subtitles, p.format) } };
+      },
+    ),
+    action(
+      "inspect_media",
+      "/videos/:video/inspect",
+      "Inspect a source MP4 frame before cutting. Time in seconds.",
+      z.strictObject({ ...id, asset: videoId, at: z.number().min(0).max(3600) }),
+      "read",
+      async (a, p) => {
+        const m = source(a, p);
+        if (m.type !== "video/mp4" || p.at >= m.duration) invalid("Pick a time inside an MP4.");
+        return { data: { ...p }, image: await frame(store.asset(a, p.video, p.asset), p.at) };
+      },
+      {},
+      "POST",
+    ),
+    action(
+      "analyze_media",
+      "/videos/:video/analyze",
+      "Find scene changes, audio levels, pauses and suggested keep ranges over up to 180 source seconds. Review before using suggested trims with edit_video. Threshold in dB and pause, margin and offset in seconds.",
+      z.strictObject({
+        ...id,
+        asset: videoId,
+        threshold: z.number().min(-80).max(-10).default(-35),
+        pause: z.number().min(0.15).max(10).default(0.6),
+        margin: z.number().min(0).max(2).default(0.12),
+        offset: z.number().min(0).max(3600).default(0),
+      }),
+      "read",
+      async (a, p) => {
+        const m = source(a, p);
+        return {
+          data: await analyze(store.asset(a, p.video, p.asset), m, p.threshold, p.pause, p.margin, p.offset),
+        };
+      },
+      {},
+      "POST",
     ),
     action(
       "edit_video",
@@ -254,7 +355,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
         const v = current(a, p);
         if (running) throw new Refusal(503, "busy", "Encoder in use. Retry shortly.");
         failed.delete(p.video);
-        void encode(a, v).catch(() => failed.add(p.video));
+        void encode(a, v).catch(() => failed.set(p.video, p.revision));
         return { data: { status: "rendering", revision: v.revision } };
       },
     ),
@@ -271,7 +372,13 @@ export function actions(store: Store, render: Renderer, origin: string) {
         return {
           data: {
             revision,
-            status: rendering ? "rendering" : ready ? "ready" : failed.has(p.video) ? "failed" : "unrendered",
+            status: rendering
+              ? "rendering"
+              : ready
+                ? "ready"
+                : failed.get(p.video) === revision
+                  ? "failed"
+                  : "unrendered",
             url: ready ? link(p.video, revision) : null,
           },
         };

@@ -49,6 +49,7 @@ export const scene = z.union([
   }),
 ]);
 export const soundtrack = z.strictObject({
+  kind: z.enum(["music", "voiceover", "effects"]).default("music"),
   asset: videoId,
   start: time,
   trim: time.default(0),
@@ -80,7 +81,18 @@ export const overlay = z.union([
     .describe("Muted 16:9 video over the picture. x, y and width are percentages of the frame."),
 ]);
 export const timeline = z.array(scene).min(1).max(48);
+export const cue = z.strictObject({
+  start: time,
+  seconds,
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[^\p{Cc}]+$/u),
+});
 export const tracks = {
+  subtitles: z.array(cue).max(150).default([]),
   scenes: timeline,
   audio: z.array(soundtrack).max(12).default([]),
   overlays: z.array(overlay).max(32).default([]),
@@ -149,8 +161,14 @@ export function applyOperations(input: Video, operations: z.output<typeof operat
 export function validateCut(v: Cut, assets: Media[]) {
   const end = duration(v);
   if (end > 180) invalid("A sequence can be up to 180 seconds.");
-  for (const clip of [...v.audio, ...v.overlays]) {
-    if (clip.start + clip.seconds > end + 1e-6) invalid("A sound or text overlay ends after the picture.");
+  let previous = 0;
+  for (const cue of v.subtitles) {
+    if (cue.start < previous - 1e-6) invalid("Keep subtitle cues in order without overlaps.");
+    previous = cue.start + cue.seconds;
+  }
+  for (const clip of [...v.audio, ...v.overlays, ...v.subtitles]) {
+    if (clip.start + clip.seconds > end + 1e-6)
+      invalid("A sound, subtitle or overlay ends after the picture.");
   }
   for (const clip of [...v.scenes, ...v.audio, ...v.overlays]) {
     if (!("asset" in clip)) continue;

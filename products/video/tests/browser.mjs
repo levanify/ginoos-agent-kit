@@ -100,7 +100,7 @@ try {
   await page.fill('[name="seconds"]', "2");
   await click("#inspector button");
   await page.locator("#saved", { hasText: "r4" }).waitFor();
-  await page.locator("#assets .asset").nth(1).click();
+  await page.getByText("＋ Voiceover", { exact: true }).last().click();
   await page.locator("#saved", { hasText: "r5" }).waitFor();
   await page.waitForTimeout(1400);
   await snap("studio-media");
@@ -109,10 +109,24 @@ try {
   await page.locator("#saved", { hasText: "r6" }).waitFor();
   await page.waitForTimeout(1400);
   await snap("studio-layer");
+  await page.setInputFiles("#subtitleFile", {
+    name: "speech.srt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("1\n00:00:02,100 --> 00:00:03,950\nA first draft\n"),
+  });
+  await page.locator(".lane.subtitles button").click();
+  await page.fill('[name="text"]', "Revised words");
+  await click("#inspector button");
+  await page.locator("#saved", { hasText: "r8" }).waitFor();
+  const savedSubs = page.waitForEvent("download");
+  await click("#saveSubs");
+  assert.match(await readFile(await (await savedSubs).path(), "utf8"), /Revised words/);
   const zipPromise = page.waitForEvent("download");
   await click("#source");
   const zip = unzipSync(await readFile(await (await zipPromise).path()));
   assert.ok(zip["index.html"] && zip["timeline.json"] && zip["shape.js"] && zip["three.core.js"]);
+  assert.ok(zip["captions.srt"]);
+  assert.equal(JSON.parse(new TextDecoder().decode(zip["timeline.json"])).audio[0].kind, "voiceover");
   console.log("Source bundle", Object.keys(zip).length);
   if (!process.env.SKIP_RENDER) {
     await click("#export");

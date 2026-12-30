@@ -26,6 +26,23 @@ For Docker Compose, put `OWNER_KEY` in a private `.env` and run `docker compose 
 - In **Review**, pin a note to the playhead. Notes retain the revision and time they refer to. In **History**, restore a cut as a new revision. Another person's edit never overwrites an already saved revision. If two edits start from the same revision, the second receives a conflict and must be reapplied.
 - **Export MP4** renders 1280 × 720 H.264 at 24 fps, with AAC when there is audio. **Source ZIP** downloads the current HTML composition, timeline JSON and referenced media. Unzip it and run `npx hyperframes@0.10.82 preview` in that folder for HyperFrames Studio. Local changes to that copy do not sync back.
 
+## Speech and subtitles
+
+Import a spoken WAV or MP3, move the playhead and choose **Voiceover** under the asset. Adjust its source in-point, duration, volume and fades independently from music, effects and camera audio. Lower the music volume where necessary. The audio role is a label. The mixer does not automatically adjust gain.
+
+Use **Import SRT / VTT** to replace the caption track or **Subtitle at playhead** to add one cue. Select a cue to revise the text and timing. Exports show the captions in the picture. **Save SRT** downloads editable captions separately. Clients can supply a recording or use a speech service of their choice.
+
+The [narrated example](examples/narrated.ts) shows how to assemble a 21.5-second lesson from an animated source clip, speech and six timed cues. Place your recording in `lesson/narration.wav` using the script and timings in [pendulums.srt](examples/pendulums.srt).
+
+```sh
+mkdir -p lesson
+node examples/pendulums.mjs lesson/master.mp4
+node examples/narrated.ts lesson
+```
+
+The second script uses the SDK to analyze speech, inspect the source, assemble the timeline and write `finished.mp4`, `finished.srt` and `finished.zip`. To open a trusted Agent Video source ZIP as a **new** private project, set `VIDEO_TOKEN` for the running service and run `node examples/import.ts lesson/finished.zip`. Set `ORIGIN` if the service runs elsewhere. The importer reads the timeline and referenced media. It ignores HTML and scripts. Discussion, history, access grants and rendered files stay with the original project.
+
+
 ## Connect Codex and Claude
 
 Use the same server URL and organization in each client. For the single-owner setup, put the **Connect agent** token in `VIDEO_TOKEN` in the client environment. Keep it out of code and chat.

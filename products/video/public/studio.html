@@ -46,6 +46,13 @@
             ><input id="upload" type="file" multiple accept="video/mp4,audio/mpeg,audio/wav" hidden
           /></label>
           <div id="assets"></div>
+          <h3>Subtitles</h3>
+          <input id="subtitleFile" type="file" accept=".srt,.vtt" hidden />
+          <div class="row">
+            <button id="importSubs" disabled>Import SRT / VTT</button
+            ><button id="saveSubs" disabled>Save SRT</button>
+          </div>
+          <button class="asset" id="addCue" disabled><i>CC</i>Subtitle at playhead<span>＋</span></button>
           <h3>Add to timeline</h3>
           <button class="asset" id="addText"><i>T</i>Title card<span>＋</span></button>
           <button class="asset" id="addShape"><i>◇</i>3D object<span>＋</span></button>

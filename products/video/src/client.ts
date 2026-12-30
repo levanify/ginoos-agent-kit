@@ -1,5 +1,6 @@
+import { unzipSync, strFromU8 } from "fflate";
 import { z } from "zod";
-import { cut, media, operation, revision, summary, video, videoId } from "./engine.ts";
+import { soundtrack, cut, media, operation, revision, summary, video, videoId } from "./engine.ts";
 export type { Scene, Video, Media, Cut } from "./engine.ts";
 
 const listing = z.object({ videos: z.array(summary) });
@@ -54,7 +55,7 @@ export function createClient(options: { origin: string; token: string; fetch?: t
   async function bytes(suffix: string) {
     return new Uint8Array(await (await request(suffix)).arrayBuffer());
   }
-  return {
+  const thisClient = {
     async list(text = "") {
       return (await json(listing, "?text=" + encodeURIComponent(text))).videos;
     },
@@ -82,6 +83,33 @@ export function createClient(options: { origin: string; token: string; fetch?: t
     async media(id: string) {
       return (await json(z.object({ media: z.array(media) }), path(id) + "/media")).media;
     },
+    addVoiceover: (id: string, revision: number, clip: Omit<z.input<typeof soundtrack>, "kind">) =>
+      json(video, path(id) + "/voiceover", { revision, ...clip }),
+    setSubtitles: (id: string, revision: number, text: string) =>
+      json(video, path(id) + "/subtitles", { revision, text }),
+    subtitles: (id: string, format: "srt" | "vtt" = "srt") =>
+      json(z.object({ revision, text: z.string() }), path(id) + "/subtitles?format=" + format),
+    inspect: (id: string, asset: string, at: number) =>
+      json(z.object({ image: z.string() }), path(id) + "/inspect", { asset, at }),
+    analyze: (
+      id: string,
+      asset: string,
+      settings: { threshold?: number; pause?: number; margin?: number; offset?: number } = {},
+    ) =>
+      json(
+        z.object({
+          asset: videoId,
+          offset: z.number(),
+          end: z.number(),
+          sceneChanges: z.array(z.number()),
+          gaps: z.array(z.object({ start: z.number(), end: z.number() })),
+          keep: z.array(z.object({ trim: z.number(), seconds: z.number() })),
+          meanDb: z.string().nullable(),
+          peakDb: z.string().nullable(),
+        }),
+        path(id) + "/analyze",
+        { asset, ...settings },
+      ),
     async comments(id: string) {
       return (await json(z.object({ comments: z.array(comment) }), path(id) + "/comments")).comments;
     },
@@ -111,5 +139,46 @@ export function createClient(options: { origin: string; token: string; fetch?: t
       json(z.object({ image: z.string() }), path(id) + "/frame", { revision, at }),
     download: (id: string, rev: number) => bytes(path(id) + "/exports/" + revision.parse(rev)),
     source: (id: string) => bytes(path(id) + "/source"),
+    importSource: (zip: Uint8Array): Promise<z.output<typeof video>> => importSource(thisClient, zip),
   };
+  return thisClient;
+}
+
+// Only import a trusted Agent Video archive. Never execute or extract its HTML or JavaScript.
+async function importSource(
+  client: Pick<ReturnType<typeof createClient>, "upload" | "create" | "edit">,
+  zip: Uint8Array,
+): Promise<z.output<typeof video>> {
+  if (zip.byteLength > 270 * 1024 * 1024) throw Error("Archive is too large.");
+  let total = 0;
+  const files = unzipSync(zip, {
+    filter(file) {
+      const timeline = file.name === "timeline.json";
+      if (!timeline && !/^[a-f0-9-]{36}\.(mp4|mp3|wav)$/.test(file.name)) return false;
+      total += file.originalSize;
+      if (file.originalSize > (timeline ? 1 : 32) * 1024 * 1024 || total > 257 * 1024 * 1024)
+        throw Error("Source exceeds project limits.");
+      return true;
+    },
+  });
+  if (!files["timeline.json"]) throw Error("Missing timeline.json");
+  const { title, scenes, overlays, audio, subtitles } = video.parse(
+    JSON.parse(strFromU8(files["timeline.json"])),
+  );
+  const tracks = [...scenes, ...overlays, ...audio];
+  const names = new Map<string, string>();
+  for (const clip of tracks)
+    if ("asset" in clip) {
+      const file = Object.keys(files).find((f) => f.startsWith(clip.asset + "."));
+      if (!file) throw Error("Missing source file for " + clip.asset);
+      names.set(clip.asset, file);
+    }
+  const { id, revision } = await client.create({ title });
+  const ids = new Map<string, string>();
+  for (const [asset, file] of names) {
+    const type = file.endsWith(".mp4") ? "video/mp4" : file.endsWith(".wav") ? "audio/wav" : "audio/mpeg";
+    ids.set(asset, (await client.upload(id, file, type, files[file])).id);
+  }
+  for (const clip of tracks) if ("asset" in clip) clip.asset = ids.get(clip.asset)!;
+  return client.edit(id, { revision, scenes, overlays, audio, subtitles });
 }
