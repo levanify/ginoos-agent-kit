@@ -1,0 +1,19 @@
+{
+  "functions": {
+    "@agent-doc-parser/client docParser": [
+      "packages/client/test/client.test.ts: are refused at the start, and not for an hour"
+    ],
+    "@agent-doc-parser/client docParser().parse": [
+      "packages/client/test/client.test.ts: becomes markdown, with its pages"
+    ],
+    "@agent-doc-parser/client docParser().reads": [
+      "packages/client/test/client.test.ts: knows what it reads by the ending"
+    ],
+    "@agent-doc-parser/client docParser().ready": [
+      "packages/client/test/client.test.ts: that cannot be reached is not the fault of the file"
+    ],
+    "@agent-doc-parser/client DocParserError": [
+      "packages/client/test/answers.test.ts: ends in time with a result or a documented refusal, whatever the service says"
+    ]
+  }
+}
