@@ -167,11 +167,26 @@ type Call = {
   body?: unknown
   headers?: Record<string, string>
 }
+/** Whether `fetch` failed before there was a connection, so that nothing can have arrived. */
+function neverConnected(error: unknown) {
+  const cause = error instanceof Error ? error.cause : undefined
+  const reasons: unknown[] = cause instanceof AggregateError ? cause.errors : [cause]
+  const known = z.union([
+    z.object({ code: z.enum(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']) }),
+    z.object({ syscall: z.enum(['connect', 'getaddrinfo']) }),
+  ])
+  return reasons.length > 0 && reasons.every((reason) => known.safeParse(reason).success)
+}
 /** What Gmail and Graph share: a signed request that stays inside one account of the provider. */
 export class Remote {
   a: Local
   db: Store
   auth: Authorization
+  /**
+   * True once a write may have changed something at the provider. One that it refused, or that never
+   * reached it, does not count. An unclear answer does.
+   */
+  touched = false
   constructor(a: Local, db: Store, auth: Authorization) {
     this.a = a
     this.db = db
@@ -203,7 +218,8 @@ export class Remote {
     )
       throw new MailError('cursor', 'Invalid provider continuation.')
     const token = await this.auth.token(this.db, a)
-    const response = await this.auth.fetch(
+    const write = method !== 'GET'
+    const sent = this.auth.fetch(
       url,
       {
         method,
@@ -217,7 +233,13 @@ export class Remote {
       },
       20000,
     )
-    if (response.status === 401 && a.grant && retry && method === 'GET') {
+    const response = await sent.catch((error: unknown) => {
+      if (write && !neverConnected(error)) this.touched = true
+      throw error
+    })
+    const refused = response.status >= 400 && response.status < 500 && response.status !== 408
+    if (write && !refused) this.touched = true
+    if (response.status === 401 && a.grant && retry && !write) {
       a.grant.expires = 0
       return this.request(path, call, false)
     }

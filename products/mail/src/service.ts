@@ -221,6 +221,7 @@ export class Service {
     s.at = Date.now()
     s.subject = current.subject
     db.reserve(a, s)
+    const remote = this.adapter(a)
     try {
       if (a.demo) {
         const sent = {
@@ -238,12 +239,12 @@ export class Service {
           db.record(a, s)
         })
       } else {
-        s.messageId = await this.adapter(a).send(s.draftId)
+        s.messageId = await remote.send(s.draftId)
         s.state = 'submitted'
         db.drop(a, current.id)
       }
-    } catch (e) {
-      if (e instanceof MailError && [400, 401, 403, 413, 422, 429].includes(e.status)) s.state = 'rejected'
+    } catch {
+      if (!remote.touched) s.state = 'rejected'
     }
     db.record(a, s)
     return this.reconcile(a, s)
