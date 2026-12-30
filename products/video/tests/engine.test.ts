@@ -36,6 +36,8 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
       { ...text, text: "line\nline" },
       { ...text, text: "x".repeat(81) },
       { ...text, background: "red;}</style>" },
+      { ...text, background: "#000000;}</style>" },
+      { ...text, color: "x#000000" },
       { ...text, onclick: "alert(1)" },
       { shape: "cube", seconds: 1 },
       { asset: ID, seconds: 1, brightness: 0 },
