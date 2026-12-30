@@ -1,6 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
 import { readPeople } from "@agent-access/client";
 import { createClient } from "../src/client.ts";
 import { createVideo, peopleOf } from "../src/server.ts";

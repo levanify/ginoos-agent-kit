@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { test, type TestContext } from "node:test";
+import { type TestContext, test } from "node:test";
 import { readPeople } from "@agent-access/client";
 import { pretendPeople } from "@agent-access/client/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";

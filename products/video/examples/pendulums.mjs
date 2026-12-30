@@ -1,7 +1,8 @@
 // Local agent artwork. Feed this H.264 master to the SDK just like camera footage.
-import { chromium } from "playwright";
+
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { chromium } from "playwright";
 
 function paint(frame) {
   const c = document.querySelector("canvas").getContext("2d");

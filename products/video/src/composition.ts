@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { openComposition } from "@hyperframes/sdk";
-import { duration, video, type Media, type Video } from "./engine.ts";
-import { serializeCaptions } from "./subtitles.ts";
 import { strToU8 } from "fflate";
+import { duration, type Media, type Video, video } from "./engine.ts";
+import { serializeCaptions } from "./subtitles.ts";
 
 const escape = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");

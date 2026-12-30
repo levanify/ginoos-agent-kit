@@ -1,10 +1,11 @@
 // Run the panel in an isolated iframe with an MCP Apps postMessage host.
-import { chromium } from "playwright";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+
+import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readPeople } from "@agent-access/client";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { chromium } from "playwright";
 import { createVideo, peopleOf } from "../src/server.ts";
-import assert from "node:assert/strict";
 
 const origin = "http://localhost:4800";
 const people = readPeople({ OWNER_KEY: randomUUID() }, peopleOf(origin));
@@ -41,7 +42,9 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.exposeFunction("invoke", (args) => call(args.name, args.arguments));
-  await page.route("https://host.test/", route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+  await page.route("https://host.test/", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
   await page.goto("https://host.test/");
   await page.setContent(
     '<style>body{margin:0;background:#14151b}iframe{width:100%;height:790px;border:0}</style><iframe sandbox="allow-scripts"></iframe>',

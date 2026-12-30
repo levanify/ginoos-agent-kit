@@ -1,10 +1,10 @@
 import {
-  TorusKnotGeometry,
-  TorusGeometry,
-  IcosahedronGeometry,
-  Vector3,
-  Euler,
   Color,
+  Euler,
+  IcosahedronGeometry,
+  TorusGeometry,
+  TorusKnotGeometry,
+  Vector3,
 } from "./three.core.js";
 
 // Project the same Three.js mesh at any seek time, including on CPU-only workers.

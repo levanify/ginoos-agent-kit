@@ -1,13 +1,15 @@
 // Optional integration with an adjacent Agent Access checkout, no network or pre-existing identities.
+
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import assert from "node:assert/strict";
 import { readPeople } from "@agent-access/client";
-import { createVideo, peopleOf } from "../src/server.ts";
 import { createClient } from "../src/client.ts";
+import { createVideo, peopleOf } from "../src/server.ts";
+
 const temp = await mkdtemp(join(tmpdir(), "video-access-"));
 try {
   const support = join(temp, "support.mjs");

@@ -1,15 +1,15 @@
+import { readFileSync } from "node:fs";
 import { AccessError, answerSharing, type People } from "@agent-access/client";
+import { zipSync } from "fflate";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { readFileSync } from "node:fs";
-import { zipSync } from "fflate";
 import { actions, type Renderer } from "./actions.ts";
-import { Refusal, revision, videoId, invalid, title } from "./engine.ts";
+import { compose, mediaPath, projectFiles, shapeFile, threeFile } from "./composition.ts";
+import { invalid, Refusal, revision, title, videoId } from "./engine.ts";
 import { maxRequestBodySize, mcp, version } from "./mcp.ts";
 import { openApi } from "./openapi.ts";
 import { probe, renderVideo } from "./render.ts";
-import { openStore, type Actor } from "./store.ts";
-import { compose, threeFile, shapeFile, mediaPath, projectFiles } from "./composition.ts";
+import { type Actor, openStore } from "./store.ts";
 
 export function peopleOf(address: string) {
   const origin = new URL(address).origin;

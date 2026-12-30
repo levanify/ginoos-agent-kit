@@ -1,4 +1,4 @@
-import { invalid, type Cut } from "./engine.ts";
+import { type Cut, invalid } from "./engine.ts";
 
 function parseTime(value: string) {
   const m = /^(?:(\d{1,2}):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value);

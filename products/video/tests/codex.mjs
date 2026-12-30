@@ -1,15 +1,16 @@
 // Exercise the Codex app-server transport directly, without a model turn or user config changes.
-import { promisify } from "node:util";
-import { spawn, execFile } from "node:child_process";
+
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createInterface } from "node:readline";
+import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { once } from "node:events";
-import assert from "node:assert/strict";
-import { serve } from "@hono/node-server";
+import { createInterface } from "node:readline";
+import { promisify } from "node:util";
 import { readPeople } from "@agent-access/client";
+import { serve } from "@hono/node-server";
 import { createVideo, peopleOf } from "../src/server.ts";
 
 const home = await mkdtemp(join(tmpdir(), "codex-video-"));

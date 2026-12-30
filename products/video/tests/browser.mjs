@@ -1,15 +1,15 @@
-import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { readPeople } from "@agent-access/client";
 import { serve } from "@hono/node-server";
-import { createVideo, peopleOf } from "../src/server.ts";
-import { once } from "node:events";
-import { randomUUID } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-import assert from "node:assert/strict";
 import { unzipSync } from "fflate";
+import { chromium } from "playwright";
+import { createVideo, peopleOf } from "../src/server.ts";
 
 const temp = await mkdtemp(join(tmpdir(), "studio-browser-"));
 const artifacts = process.env.ARTIFACTS || temp;
