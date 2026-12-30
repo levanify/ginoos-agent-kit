@@ -5,6 +5,8 @@ import { addresses, mail, Modal, size } from './common.tsx'
 import { beginning, type ComposeState } from './beginning.ts'
 /** The saved draft that the person saw in full before sending. Only this can be sent. */
 type Reviewed = Detail & { draftId: string }
+const unclear =
+  'It is not clear whether this message was sent. Look in Sent first. If it is not there, save it as a copy and send that.'
 const split = (v: string) =>
   v
     .split(/[,;]/)
@@ -37,7 +39,8 @@ export function Compose({
   const [reviewed, setReviewed] = useState<Reviewed>()
   const [status, setStatus] = useState(editing ? 'Saved' : '')
   const [error, setError] = useState(''),
-    [blocked, setBlocked] = useState(false)
+    /** Why this draft can only go on as a copy. */
+    [blocked, setBlocked] = useState('')
   const editor = useRef<HTMLDivElement>(null),
     alive = useRef(true),
     dirty = useRef(false),
@@ -46,7 +49,8 @@ export function Compose({
   const queue = useRef(Promise.resolve()),
     timer = useRef<number>(0),
     halt = useRef(false),
-    intent = useRef(crypto.randomUUID())
+    /** One key for one revision, until the provider refuses it: a repeated request never sends twice. */
+    intent = useRef({ revision: '', key: '' })
   useEffect(() => {
     const el = editor.current
     if (!el) return
@@ -92,6 +96,11 @@ export function Compose({
   }
   const latest = useRef(read)
   latest.current = read
+  function block(reason: string) {
+    halt.current = true
+    setBlocked(reason)
+    setReviewed(undefined)
+  }
   function save() {
     clearTimeout(timer.current)
     const task = queue.current.then(async () => {
@@ -111,8 +120,7 @@ export function Compose({
       } catch (e) {
         setStatus('Unsaved')
         if (!(e instanceof MailError) || ['conflict', 'draft_unknown', 'missing'].includes(e.code)) {
-          halt.current = true
-          setBlocked(true)
+          block((e as Error).message)
         }
         throw e
       }
@@ -197,22 +205,34 @@ export function Compose({
       await save()
       const current = saved.current
       if (!current?.draftId) throw Error('Save the draft before reviewing it.')
+      if (intent.current.revision !== current.revision)
+        intent.current = { revision: current.revision, key: crypto.randomUUID() }
       setReviewed({ ...current, draftId: current.draftId })
     })
   }
   function send({ draftId, revision }: Reviewed) {
     void run(async () => {
-      const result = await mail.account(a.id).send(draftId, revision, intent.current)
-      if (result.state === 'rejected')
-        throw Error('Provider rejected the message. Reopen Drafts and check the account.')
+      const result = await mail
+        .account(a.id)
+        .send(draftId, revision, intent.current.key)
+        .catch((e: unknown) => {
+          if (e instanceof MailError && e.code === 'duplicate') return undefined
+          throw e
+        })
+      if (!result || result.state === 'checking') {
+        block(unclear)
+        return
+      }
+      if (result.state === 'rejected') {
+        intent.current.key = crypto.randomUUID()
+        throw Error('The message was not sent. Check the account, or try again later.')
+      }
       finish(
         a.demo
           ? 'Sent to demo Sent folder'
           : result.state === 'sent'
             ? 'Message sent'
-            : result.state === 'submitted'
-              ? 'Submitted. Check Sent for confirmation.'
-              : 'Send uncertain. Check Sent before retrying.',
+            : 'Submitted. Check Sent for confirmation.',
       )
     })
   }
@@ -384,9 +404,9 @@ export function Compose({
           {a.demo && <p>Demo only. No external email will be delivered.</p>}
         </section>
       )}
-      {error && (
+      {(error || blocked) && (
         <div role="alert" className="error">
-          {error}
+          {error || blocked}
         </div>
       )}
       <footer>
@@ -440,7 +460,7 @@ export function Compose({
                   if (confirm('Save a separate draft? The provider may already have a copy.')) {
                     saved.current = undefined
                     halt.current = false
-                    setBlocked(false)
+                    setBlocked('')
                     change()
                   }
                 }}

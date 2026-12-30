@@ -212,7 +212,8 @@ export class Service {
     const db = this.db,
       existing = db.submission(a, s.id)
     if (existing) {
-      if (existing.draftId !== s.draftId || existing.revision !== s.revision) throw conflict()
+      if (existing.draftId !== s.draftId || existing.revision !== s.revision)
+        throw new MailError('conflict', 'This key was already used for another message.', 409)
       return existing
     }
     const current = await this.checkDraft(a, s.draftId, s.revision)

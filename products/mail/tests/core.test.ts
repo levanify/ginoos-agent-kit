@@ -80,6 +80,7 @@ test('draft conflict, idempotent concurrent submission, and access revocation', 
   const messageId = must(sent.messageId)
   assert.equal(db.get(a, messageId).text, 'Latest')
   await assert.rejects(box.send(draftId, next.revision, 'another'))
+  await assert.rejects(box.send(draftId, first.revision, key), /key was already used/)
   assert.equal(db.search(one.id, { subject: 'Lunch' }).total, 1)
   assert.deepEqual(await box.status(key), sent)
   await box.disconnect()
