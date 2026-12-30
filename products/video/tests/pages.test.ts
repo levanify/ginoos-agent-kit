@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
 import manifest from "../package.json" with { type: "json" };
-import { bearer, blackThenWhite, has, origin, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
 
 test("the health check and the API description name the version of the package", async (t) => {
   const { app } = setup(t);
@@ -127,8 +127,8 @@ for (const prefix of ["/v1", "/api"])
     });
     const file = `/files/${added.id}.wav`;
     const bytes = async (path: string) => Buffer.from(await (await ask(alice, path)).arrayBuffer());
-    assert.deepEqual(await bytes(file), sound);
-    assert.deepEqual(await bytes("/exports/1"), film);
+    sameFile(await bytes(file), sound);
+    sameFile(await bytes("/exports/1"), film);
     const project = unzipSync(await bytes("/source"));
     has(JSON.parse(strFromU8(project["timeline.json"] ?? new Uint8Array())), {
       ...{ id, title: "Prepared", scenes: [{ text: "One", seconds: 3 }] },

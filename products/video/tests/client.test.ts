@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { createClient, VideoError } from "../src/client.ts";
-import { blackThenWhite, has, must, origin, setup, tone } from "./support.ts";
+import { blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
 
 const scenes = [
   { text: "One", seconds: 2 },
@@ -61,7 +61,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
     assert.equal(name, "Ton & Co.wav");
     const file = await send(key, "GET", `/videos/${id}/files/${asset}.wav`);
     assert.equal(file.headers.get("content-type"), "audio/wav");
-    assert.deepEqual(Buffer.from(await file.arrayBuffer()), sound);
+    sameFile(await file.bytes(), sound);
   },
   async media({ sdk, id }) {
     const added = await sdk.upload(id, "a.wav", "audio/wav", sound);
@@ -130,12 +130,12 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   async render({ sdk, id }) {
     const { bytes, url } = await sdk.render(id, 1);
     assert.deepEqual([bytes, url], [film.length, `${origin}/v1/videos/${id}/exports/1`]);
-    assert.deepEqual(Buffer.from(await sdk.download(id, 1)), film);
+    sameFile(await sdk.download(id, 1), film);
   },
   async startRender({ sdk, id }) {
     assert.deepEqual(await sdk.startRender(id, 1), { revision: 1, status: "rendering" });
     while ((await sdk.status(id)).status === "rendering") await new Promise(setImmediate);
-    assert.deepEqual(Buffer.from(await sdk.download(id, 1)), film);
+    sameFile(await sdk.download(id, 1), film);
   },
   async status({ sdk, id }) {
     const studio = origin + "/studio#" + id;
@@ -152,7 +152,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   async download({ sdk, id }) {
     await assert.rejects(sdk.download(id, 1), { status: 404 });
     await sdk.render(id, 1);
-    assert.deepEqual(Buffer.from(await sdk.download(id, 1)), film);
+    sameFile(await sdk.download(id, 1), film);
   },
   async source({ sdk, id }) {
     const { id: copy } = await sdk.importSource(await sdk.source(id));

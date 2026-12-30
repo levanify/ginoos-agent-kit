@@ -173,3 +173,6 @@ export function has(answer: unknown, part: unknown) {
   if (part && typeof part === "object")
     for (const [key, inner] of Object.entries(part)) has(Reflect.get(Object(answer), key), inner);
 }
+/** For files. `deepEqual` takes minutes to show the difference between two of them. */
+export const sameFile = (found: Uint8Array, sent: Uint8Array) =>
+  assert.ok(Buffer.from(found).equals(sent), `Not the file that was sent, which has ${sent.length} bytes`);
