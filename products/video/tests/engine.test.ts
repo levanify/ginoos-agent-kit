@@ -261,6 +261,24 @@ test("each cut operation does what it says, and can be taken back", async () => 
   assert.ok(done > many.numRuns / 4, "Most operations were refused, so this shows little");
 });
 
+test("a film of the greatest length can be split anywhere", async () => {
+  const whole = { ...text, seconds: 180 };
+  const film = engine.video.parse({ title: "A", id: ID, revision: 1, updated, scenes: [whole] });
+  const split = fc.record({ index, at: fc.integer({ min: 125, max: 90_000 }).map((ms) => ms / 1000) });
+  await fc.assert(
+    fc.property(fc.array(split), (splits) => {
+      let now = film;
+      for (const { index, at } of splits)
+        if ((now.scenes[index]?.seconds ?? 0) - at > 0.125)
+          now = engine.applyOperations(now, [{ op: "split", index, at }]);
+      engine.validateCut(now, []);
+    }),
+    many,
+  );
+  const longer = { ...film, scenes: [...film.scenes, engine.scene.parse({ ...text, seconds: 0.125 })] };
+  assert.throws(() => engine.validateCut(longer, []), { status: 400 });
+});
+
 test("operations sent together do the same as one after another, or nothing at all", async () => {
   await fc.assert(
     fc.property(video, fc.array(change, { maxLength: 5 }), (before, operations) => {

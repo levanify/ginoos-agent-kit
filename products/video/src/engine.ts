@@ -241,7 +241,8 @@ export function misplaced(input: Cut, operations: Operation[]): z.output<typeof 
 }
 export function validateCut(v: Cut, assets: Media[]) {
   const end = duration(v);
-  if (end > 180) invalid("A sequence can be up to 180 seconds.");
+  // Pieces of a split film can add up to a hair more.
+  if (end > 180 + 1e-6) invalid("A sequence can be up to 180 seconds.");
   let previous = 0;
   for (const cue of v.subtitles) {
     if (cue.start < previous - 1e-6) invalid("Keep subtitle cues in order without overlaps.");
