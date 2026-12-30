@@ -312,6 +312,33 @@ test("long lists come in parts", async (t) => {
   );
 });
 
+test("a search lists tasks without what can be long, and task has the rest", async (t) => {
+  const p = await prepare(t);
+  const { call } = p.agent(["read", "write"]);
+  const long = {
+    description: "Long ".repeat(1000),
+    checklist: [{ title: "Step", done: true }],
+    links: ["https://example.com/" + "a".repeat(1000)],
+    references: ["kitref.v1." + "a".repeat(1000)],
+  };
+  await call("commit", {
+    project,
+    edits: [
+      { type: "update", task, fields: { ...long, labels: ["Paid"] } },
+      { type: "comment", task, body: "Long ".repeat(1000) },
+    ],
+  });
+  const found = await call("search", { filter: { text: "long" } });
+  assert(found.content[0].text.length < 1000, found.content[0].text);
+  const [listed] = found.structuredContent.items;
+  const whole = (await call("task", { project, task })).structuredContent.task;
+  assert.deepEqual(part(whole, long), long);
+  assert.equal(whole.comments.length, 2);
+  const { comments: _, ...rest } = whole;
+  for (const name of Object.keys(long)) delete rest[name];
+  assert.deepEqual(listed, rest);
+});
+
 test("every tool says in its contract what it does", async (t) => {
   const p = await prepare(t);
   const { rpc, call } = p.agent(["read", "write"]);
