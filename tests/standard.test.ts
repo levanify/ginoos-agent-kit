@@ -1,7 +1,15 @@
 /** The standard is what stops an agent that nobody watches. So each way around it is tried here. */
 import assert from "node:assert/strict";
 import { execFile, execSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -23,10 +31,11 @@ git("-c user.name=Test -c user.email=test@example.com commit -qm before --no-gpg
 git("update-ref refs/remotes/origin/main HEAD");
 
 /** What the standard says about a change on top of it. */
-async function judge(change: Change) {
+async function judge(change: Change, ...more: string[]) {
   const folder = mkdtempSync(join(tmpdir(), "kit-standard-"));
   try {
     cpSync(main, folder, { recursive: true });
+    if (more.length) symlinkSync(join(process.cwd(), "node_modules"), join(folder, "node_modules"));
     const edit: Edit = (path, by) => {
       const file = join(folder, path);
       const before = existsSync(file) ? readFileSync(file, "utf8") : "";
@@ -34,9 +43,10 @@ async function judge(change: Change) {
       assert.notEqual(next, before, `nothing changed in ${path}`);
       writeFileSync(file, next);
     };
-    change({ edit, settings: (now) => edit("standard.json", () => JSON.stringify(now)) });
+    const remove = (path: string) => rmSync(join(folder, path));
+    change({ edit, remove, settings: (now) => edit("standard.json", () => JSON.stringify(now)) });
     inside(folder)("add -A");
-    return await run(process.execPath, [CHECK, folder]).then(
+    return await run(process.execPath, [CHECK, folder, ...more]).then(
       () => ({ passed: true, says: "" }),
       ({ stderr }: { stderr: string }) => ({ passed: false, says: stderr }),
     );
@@ -44,7 +54,11 @@ async function judge(change: Change) {
     rmSync(folder, { recursive: true, force: true });
   }
 }
-type Change = (folder: { edit: Edit; settings: (now: Settings) => void }) => void;
+type Change = (folder: {
+  edit: Edit;
+  remove: (path: string) => void;
+  settings: (now: Settings) => void;
+}) => void;
 type Edit = (path: string, by: (text: string) => string) => void;
 const run = promisify(execFile);
 const day = (from: number) => new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
@@ -64,11 +78,16 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   "an exception for ever": [
     /more than 90 days/,
     ({ settings }) =>
-      settings({ exceptions: [{ rule: "size", reason: "Later", until: "2099-01-01" }] }),
+      settings({
+        exceptions: [{ rule: "size", path: "src/new.ts", reason: "Later", until: "2099-01-01" }],
+      }),
   ],
   "an exception that ended": [
     /ended on/,
-    ({ settings }) => settings({ exceptions: [{ rule: "size", reason: "Later", until: day(-1) }] }),
+    ({ settings }) =>
+      settings({
+        exceptions: [{ rule: "size", path: "src/new.ts", reason: "Later", until: day(-1) }],
+      }),
   ],
   "skipping the code": [/Do not skip more files/, ({ settings }) => settings({ skip: ["src/"] })],
   "no catalogue any more": [
@@ -112,6 +131,56 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     /Let `check` run `node scripts\/standard\.mjs`/,
     ({ edit }) => edit("package.json", (text) => text.replace("pnpm run standard && ", "")),
   ],
+  "an exception for every file": [
+    /a rule, a path, a reason/,
+    ({ settings }) => settings({ exceptions: [{ rule: "size", reason: "Later", until: day(80) }] }),
+  ],
+  "a new exception": [
+    /Meet the rule "size" instead/,
+    ({ settings }) =>
+      settings({
+        exceptions: [{ rule: "size", path: "src/new.ts", reason: "Later", until: day(80) }],
+      }),
+  ],
+  "an exception from the lint": [
+    /There is no exception from "lint"/,
+    ({ settings }) =>
+      settings({
+        exceptions: [{ rule: "lint", path: "biome.json", reason: "Later", until: day(80) }],
+      }),
+  ],
+  "tests that cannot fail": [
+    /Let a failing command fail/,
+    ({ edit }) =>
+      edit("package.json", (text) => text.replace('"test": "', '"test": "true || true; ')),
+  ],
+  "a check that only prints": [
+    /Let `check` run the tests/,
+    ({ edit }) =>
+      edit("package.json", (text) =>
+        text.replace(
+          /"check": "[^"]+"/,
+          '"check": "node scripts/standard.mjs && echo node --test"',
+        ),
+      ),
+  ],
+  "a step of the required job that is off": [
+    /Let every step of the job `check` run/,
+    ({ edit }) =>
+      edit(".github/workflows/ci.yml", (text) =>
+        text.replace("- run: pnpm check\n", "- run: pnpm check\n        if: false\n"),
+      ),
+  ],
+  "a file that silences the lint": [
+    /Silence one line/,
+    ({ edit }) =>
+      edit("src/main.ts", (text) => `/** biome-${"ignore"}-all lint: later */\n${text}`),
+  ],
+  "a test that is off by an option": [
+    /Run every test/,
+    ({ edit }) =>
+      edit(catalogued, (text) => text.replace(`${title}", `, `$&{ ${"skip"}: true }, `)),
+  ],
   "a silenced type error": [
     /Fix the type/,
     ({ edit }) => edit("src/main.ts", (text) => `// @ts-${"ignore"}\n${text}`),
@@ -141,6 +210,47 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
         text.replace("timeout-minutes: 10", "timeout-minutes: 60"),
       ),
   ],
+  "a required job that runs nothing": [
+    /Let the job `check` run the check command/,
+    ({ edit }) =>
+      edit(".github/workflows/ci.yml", (text) =>
+        text.replace("- run: pnpm check\n", "- run: true # pnpm check\n"),
+      ),
+  ],
+  "a required job that is left out": [
+    /counts as passed/,
+    ({ edit }) =>
+      edit(".github/workflows/ci.yml", (text) =>
+        text.replace("  check:\n", "  check:\n    if: github.actor == 'somebody'\n"),
+      ),
+  ],
+  "no guard": [
+    /guard\.yml[\s\S]*Copy it unchanged/,
+    ({ edit, remove }) => {
+      edit("README.md", (text) => `${text}\n`);
+      remove(".github/workflows/guard.yml");
+    },
+  ],
+  "a standard of its own": [
+    /cannot change the rules that judge it/,
+    ({ edit, remove }) => {
+      remove("standard/standard.mjs");
+      edit("scripts/standard.mjs", () => "console.log('All good');\n");
+    },
+  ],
+};
+
+/** These say that all is on. Only code with a mistake shows that it is not. */
+const SETTINGS_THAT_LIE: typeof WAYS_AROUND = {
+  "a lint that leaves the code out": [
+    /src[\s\S]*does not notice an `any` here/,
+    ({ edit }) => edit("biome.json", (text) => text.replace('"**",', '"**", "!src/**",')),
+  ],
+  "a compiler that leaves the code out": [
+    /src[\s\S]*does not notice a wrong type here/,
+    ({ edit }) =>
+      edit("tsconfig.json", (text) => text.replace(/\}\s*$/, ', "exclude": ["src/**"] }')),
+  ],
 };
 
 describe("The standard", { concurrency: 6 }, () => {
@@ -148,6 +258,13 @@ describe("The standard", { concurrency: 6 }, () => {
     const { passed, says } = await judge(({ edit }) => edit("README.md", (text) => `${text}\n`));
     assert.ok(passed, says);
   });
+  for (const [way, [expected, change]] of Object.entries(SETTINGS_THAT_LIE))
+    test(`plants a mistake, and sees ${way}`, async () => {
+      const { passed, says } = await judge(change, "--prove");
+      assert.equal(passed, false);
+      assert.match(says, expected);
+      assert.equal(says.includes("proof"), true, says);
+    });
   for (const [way, [expected, change]] of Object.entries(WAYS_AROUND))
     test(`refuses ${way}`, async () => {
       const { passed, says } = await judge(change);

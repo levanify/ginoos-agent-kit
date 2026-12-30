@@ -12,7 +12,7 @@
       "!**/vendor",
       "!**/*.md",
       "!**/scripts/standard.mjs",
-      "!standard/standard.mjs"
+      "!standard/*.mjs"
     ]
   },
   "formatter": {
