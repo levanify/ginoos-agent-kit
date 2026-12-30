@@ -67,6 +67,36 @@ for (const [path, text] of workflows)
   if (/continue-on-error:\s*true/.test(text)) report("ci", path, "Remove `continue-on-error`: a check that cannot fail protects nothing.");
 if (!manifest.packageManager) report("pinned", "package.json", "Pin `packageManager` to an exact version, so that every agent installs the same thing.");
 if (!files.some((path) => /^(pnpm-lock\.yaml|package-lock\.json|bun\.lock)$/.test(path))) report("pinned", "lockfile", "Commit the lockfile.");
+
+// One toolchain everywhere. To upgrade, change it here and copy this file to every repository.
+const NODE = "26.15.1";
+const TYPESCRIPT = "7.1.2";
+const BUN = "1.5.0";
+const nodeMajor = NODE.split(".")[0];
+const usesBun = manifest.packageManager?.startsWith("bun@") ?? false;
+if (usesBun && manifest.packageManager !== `bun@${BUN}`) report("toolchain", "package.json", `Use bun@${BUN} as \`packageManager\`.`);
+if (!usesBun && (!files.includes(".node-version") || read(".node-version").trim() !== NODE)) report("toolchain", ".node-version", `Write ${NODE} in it. CI reads it with \`node-version-file\`.`);
+if (manifest.engines?.node && !manifest.engines.node.startsWith(`>=${nodeMajor}`)) report("toolchain", "package.json", `Say \`"node": ">=${nodeMajor}"\` in \`engines\`.`);
+const manifests = ours.filter((path) => /(^|\/)package\.json$/.test(path)).map((path) => [path, JSON.parse(read(path))]);
+for (const [path, { version, dependencies, devDependencies }] of manifests) {
+  const uses = { ...dependencies, ...devDependencies };
+  for (const [name, wanted] of [["typescript", TYPESCRIPT], ["bun", BUN], ["@types/bun", BUN]])
+    if (uses[name] && uses[name] !== wanted && !uses[name].startsWith("catalog:")) report("toolchain", path, `Use ${name} ${wanted}, without a range.`);
+  if (uses["@types/node"] && !new RegExp(`^[~^]?${nodeMajor}\\.`).test(uses["@types/node"])) report("toolchain", path, `Use @types/node ${nodeMajor}.`);
+  // A release is a plain number, so that every one is newer than the last and none needs a flag to install.
+  if (version && !/^\d+\.\d+\.\d+$/.test(version)) report("release", path, `Release ${version.split("-")[0]} instead of ${version}.`);
+}
+for (const [path, text] of workflows) {
+  if (/node-version:\s*['"]?\d/.test(text)) report("toolchain", path, "Use `node-version-file: .node-version`.");
+  for (const [, version] of text.matchAll(/bun-version:\s*['"]?([\d.]+)/g)) if (version !== BUN) report("toolchain", path, `Use Bun ${BUN}.`);
+  if (/--prerelease\b|prerelease:\s*true/.test(text)) report("release", path, "Publish plain numbered releases, not prereleases.");
+}
+for (const path of ours.filter((path) => /(^|\/)[^/]*Dockerfile[^/]*$/.test(path)))
+  for (const [, image, version] of read(path).matchAll(/^FROM\s+(?:--\S+\s+)?(node|oven\/bun):([\d.]+)/gm))
+    if (image === "node" ? version.split(".")[0] !== nodeMajor : version !== BUN) report("toolchain", path, `Start from ${image}:${image === "node" ? nodeMajor : BUN}.`);
+for (const path of ours.filter((path) => /(^|\/)[^/]*Dockerfile[^/]*$|^\.github\/workflows\//.test(path)))
+  if (/\bcorepack\b/.test(read(path))) report("toolchain", path, "Node 26 has no corepack. In a container use `npm install --global` with the `packageManager` of package.json, and in CI pnpm/action-setup.");
+
 if (!files.some((path) => /^LICEN[CS]E/i.test(path))) report("licence", "LICENSE", "Add the licence that package.json names.");
 
 // 3. The compiler refuses what an agent gets wrong most often.

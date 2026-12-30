@@ -1,14 +1,14 @@
-FROM node:24-bookworm-slim AS dependencies
+FROM node:26-bookworm-slim AS dependencies
 WORKDIR /srv/video
 COPY package.json pnpm-lock.yaml ./
 COPY vendor ./vendor
 # A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
 RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
-    npm install -g pnpm@10.11.1 --no-audit --no-fund && \
+    npm install --global "$(node -p 'require("./package.json").packageManager')" --no-audit --no-fund && \
     pnpm install --prod --frozen-lockfile --ignore-scripts
 
-FROM node:24-bookworm-slim
+FROM node:26-bookworm-slim
 WORKDIR /srv/video
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates chromium ffmpeg fonts-dejavu-core \

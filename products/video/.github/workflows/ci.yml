@@ -14,11 +14,14 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pnpm install --frozen-lockfile
-      - run: |
-          export CHROMIUM="$(command -v google-chrome)"
-          export PRODUCER_HEADLESS_SHELL_PATH="$CHROMIUM"
-          pnpm verify
+      - name: Point the tests at Chrome
+        run: |
+          echo "CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          echo "PRODUCER_HEADLESS_SHELL_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - run: pnpm check
+      - run: pnpm build
+      - run: pnpm test:browser
