@@ -1,6 +1,7 @@
-# Documents are formatted by hand. scripts/standard.mjs is an unchanged copy.
+# Documents are formatted by hand. scripts/standard.mjs and scripts/bench.mjs are unchanged copies.
 *.md
 dist/
 vendor/
 pnpm-lock.yaml
 scripts/standard.mjs
+scripts/bench.mjs
