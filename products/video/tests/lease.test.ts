@@ -139,8 +139,11 @@ test("one worker renders at a time and none publishes late, in every order of ev
       writeFileSync(path, database);
       const store = openStore(path);
       const next = step(store, world, event);
+      const isKnown = known.has(essence(next));
+      // The store has to know the same, and not only what one step showed.
+      if (isKnown) step(store, step(store, next, { what: "look" }), { what: "begin" });
       store.close();
-      if (known.has(essence(next))) continue;
+      if (isKnown) continue;
       known.add(essence(next));
       states.push({ world: next, database: readFileSync(path) });
     }
@@ -151,7 +154,7 @@ test("one worker renders at a time and none publishes late, in every order of ev
 test("the same holds in long random orders, with and without restarts", async (t) => {
   const path = join(folder(t), "video.sqlite");
   await fc.assert(
-    fc.property(fc.array(fc.constantFrom(...events), { maxLength: 60 }), (order) => {
+    fc.property(fc.array(fc.constantFrom(...events), { maxLength: 60, size: "max" }), (order) => {
       let store = openStore(path);
       try {
         let world = start(store);
