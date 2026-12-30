@@ -21,6 +21,8 @@
 5. Start Kit with `docker compose up -d --build`, or with the Node version in `.node-version`: `pnpm install
    --frozen-lockfile`, then `node --env-file=kit.env src/main.ts`. It listens on port 4600 of this computer. Put a proxy
    with HTTPS in front, which passes on the headers `Authorization` and `WWW-Authenticate`.
+   Give it 60 seconds to stop, as `compose.yaml` does. It finishes the calls under way and then reports them to
+   Agent Access. Docker by itself waits only ten: `docker run --stop-timeout 60`.
 6. Check that `/healthz` answers, and that `POST /mcp` without a token gives 401.
 
 Keep the MCP addresses of the products private if agents should only come in through Kit.
