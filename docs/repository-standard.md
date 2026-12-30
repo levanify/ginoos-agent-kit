@@ -21,6 +21,8 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | `AGENTS.md` with `Where things go` and rules with an `Enforced by` column. `CLAUDE.md` points to it | One guide, read by every agent |
 | One `check` command, which CI also runs | Done means the same everywhere |
 | Pinned package manager, committed lockfile | Every agent gets the same tools |
+| The Node, TypeScript and Bun versions named in `standard.mjs`, and no corepack, which Node 26 does not have | One toolchain. An upgrade changes one file and is copied |
+| Plain version numbers such as `0.3.0`, and no prereleases | Every release is newer than the last, and installs without a flag |
 | Eight strict compiler settings | They catch what agents get wrong most |
 | Lint errors for floating and misused promises, import cycles and `any` | They compile and fail later |
 | A reason behind every silenced rule, and no skipped test | Silence hides the next mistake |
