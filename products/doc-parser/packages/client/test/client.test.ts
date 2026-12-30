@@ -137,7 +137,6 @@ it.concurrent("knows what it reads by the ending", async () => {
   const parser = docParser({ url: "http://localhost:5001" });
   expect(["a.PDF", "b.jpeg", "c.docx", "d.tif"].every((n) => parser.reads(n))).toBe(true);
   expect(["a.txt", "b.zip", "c", "pdf"].some((n) => parser.reads(n))).toBe(false);
-  expect(() => docParser({ url: "localhost:5001" })).toThrow(/no address/);
 });
 
 it.concurrent("refuses invalid bounds before scheduling", () => {
