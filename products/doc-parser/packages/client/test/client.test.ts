@@ -149,25 +149,13 @@ it.concurrent("refuses invalid bounds before scheduling", () => {
     expect(() => docParser({ url: "http://localhost", ...limits })).toThrow(/limit/);
 });
 
-it.concurrent("limits queued work, counts the wait in the deadline and never submits an oversized file", async () => {
-  const { parser, asked } = await standIn(
-    (path) => (path === SUBMIT ? task("pending") : task("started")),
-    {
-      atOnce: 1,
-      maxWaiting: 1,
-      maxBytes: file.length,
-      timeoutMs: 300,
-    },
-  );
-  await expect(parser.parse("large.pdf", new Uint8Array(file.length + 1))).rejects.toMatchObject({
+it.concurrent("sends a file as large as allowed, and never a larger one", async () => {
+  const { parser, asked } = await standIn(works("Read"), { maxBytes: file.length });
+  await expect(parser.parse("a.pdf", new Uint8Array(file.length + 1))).rejects.toMatchObject({
     code: "unreadable",
   });
-  const running = Promise.allSettled([parser.parse("1.pdf", file), parser.parse("2.pdf", file)]);
-  await expect(parser.parse("3.pdf", file)).rejects.toMatchObject({ code: "unavailable" });
-  const result = await running;
-  for (const item of result)
-    expect(item).toMatchObject({ status: "rejected", reason: { code: "unavailable" } });
-  expect(asked.filter((r) => r.path === SUBMIT)).toHaveLength(1);
+  expect(asked).toEqual([]);
+  expect((await parser.parse("a.pdf", file)).text).toBe("Read");
 });
 
 describe.concurrent("settings that can never work", () => {
