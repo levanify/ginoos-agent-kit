@@ -9,6 +9,7 @@
 - Fast in large organizations: a request asks Agent Access only about the people it concerns.
 - The record view in Kit works under any name that Kit gives to CRM.
 - A search finds a record by words from any field, in any order and without accents: `garcia jose` finds José García, and `jose lumen` finds the José who works at Lumen. The best match comes first. Agents, the API and the page search alike.
+- Saving a form again after a lost connection no longer creates the record twice.
 - An import no longer fails when a quoted cell has spaces around it.
 - The package file of a release can be installed in other projects. That of v0.2.0 could not.
 - The licence is Apache-2.0.

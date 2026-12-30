@@ -64,13 +64,34 @@ export async function load(): Promise<{ me: Me; workspace: Workspace }> {
 
 const creating: { [K in Kind]: { parse(data: unknown): Input<K> } } = schemas;
 const changing: { [K in Kind]: { parse(data: unknown): Changes<K> } } = changes;
+/**
+ * The keys of one form that is open. The same content always has the same key, so a save that is repeated
+ * because its answer was lost is not done twice.
+ */
+export function keysOfForm() {
+  const keys = new Map<string, string>();
+  return (data: unknown) => {
+    const content = JSON.stringify(data);
+    const key = keys.get(content) ?? crypto.randomUUID();
+    keys.set(content, key);
+    return key;
+  };
+}
+
 /** Changes the record, or creates one when there is none yet. */
 export async function store<K extends Kind>(
   kind: K,
   record: Row<K> | undefined,
   data: unknown,
+  key: string,
 ) {
   return record
-    ? api.update(kind, record.id, record.version, changing[kind].parse(data))
-    : api.create(kind, creating[kind].parse(data));
+    ? api.update(
+        kind,
+        record.id,
+        record.version,
+        changing[kind].parse(data),
+        key,
+      )
+    : api.create(kind, creating[kind].parse(data), key);
 }

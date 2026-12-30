@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { Change, Kind, Row, Workspace } from "../src/client.ts";
-import { store } from "./api.ts";
+import { keysOfForm, store } from "./api.ts";
 import { Detail } from "./detail.tsx";
 import { CompanyForm } from "./forms/company.tsx";
 import { DealForm } from "./forms/deal.tsx";
@@ -92,10 +93,11 @@ function Editor({
   save: (work: () => Promise<unknown>) => void;
 }) {
   const shared = { w, busy };
+  const [keyOf] = useState(keysOfForm);
   const submit =
     <K extends Kind>(kind: K, record?: Row<K>) =>
     (data: unknown) =>
-      save(() => store(kind, record, data));
+      save(() => store(kind, record, data, keyOf(data)));
   switch (editing.kind) {
     case "companies":
       return (
