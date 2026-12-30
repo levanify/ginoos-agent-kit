@@ -36,6 +36,7 @@ const created = team.commit({
 
 const teammate = db.for({ ...session, actor: ben });
 const [notice] = teammate.inbox();
+if (!notice) throw Error("Ben was not told");
 teammate.commit({
   project: "WEB",
   expectedRevision: created.revision,

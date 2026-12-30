@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { create, project, setup } from "./support.ts";
+
+const commit = "/api/commit";
+
+test("only current members get in, and only current members are assigned", async (t) => {
+  const { people, org, a, b, c, post } = setup(t);
+  const status = async (...request: Parameters<typeof post>) =>
+    (await post(...request)).status;
+  assert.equal(await status(commit, create(b.id)), 401);
+  assert.equal(await status(commit, create(b.id), { cookie: c.cookie }), 403);
+  assert.equal(
+    await status(commit, create(b.id), {
+      cookie: a.cookie,
+      origin: "https://elsewhere.test",
+    }),
+    403,
+  );
+  assert.equal(await status(commit, create(c.id), { cookie: a.cookie }), 400);
+  assert.equal(await status(commit, create(b.id), { cookie: a.cookie }), 200);
+  const found = await post(
+    "/api/search",
+    { filter: { assignee: b.id } },
+    { cookie: b.cookie },
+  );
+  assert.equal((await found.json())[0].id, "WEB-1");
+  people.leave(b.id, org);
+  assert.equal(
+    await status("/api/project", { project }, { cookie: b.cookie }),
+    403,
+  );
+  const next = [{ type: "create", fields: { title: "Next", assignee: b.id } }];
+  assert.equal(
+    await status(commit, { project, edits: next }, { cookie: a.cookie }),
+    400,
+  );
+});
+
+test("agents keep to their scopes and organization, and changes carry their name", async (t) => {
+  const { other, b, post, agent } = setup(t);
+  const read = agent(["read"]),
+    write = agent(["read", "write"]);
+  const elsewhere = { ...read.headers, "x-organization": other };
+  assert.equal((await post("/api/workspace", {}, elsewhere)).status, 403);
+  assert.equal((await post(commit, create(b.id), read.headers)).status, 403);
+  const { tools } = await read.rpc("tools/list");
+  const names = tools.map((tool: { name: string }) => tool.name);
+  assert(names.includes("workspace"));
+  assert(!names.includes("commit") && !names.includes("markRead"));
+  const result = await write.call("commit", create(b.id));
+  assert.equal(result.structuredContent.author.agent.name, "Planner");
+  const response = await post("/api/project", { project }, read.headers);
+  assert.equal((await response.json()).tasks[0].assignee, b.id);
+});
+
+test("Kit gets contracts, private references and a panel, and cannot write blindly", async (t) => {
+  const { b, agent } = setup(t);
+  const { rpc, call } = agent(["read", "write"], { delegated: true });
+  const { tools } = await rpc("tools/list");
+  const naive = create(b.id);
+  assert((await call("commit", naive)).isError);
+  const id = "kitref.v1." + "a".repeat(50);
+  const [start, task] = naive.edits;
+  const cmd = {
+    project,
+    expectedRevision: 0,
+    requestId: "op1",
+    edits: [start, { ...task, fields: { ...task?.fields, references: [id] } }],
+  };
+  const first = await call("commit", cmd);
+  assert(!first.isError, JSON.stringify(first.content));
+  assert.deepEqual(await call("commit", cmd), first);
+  assert((await call("commit", { ...cmd, edits: [start] })).isError);
+  const found = await call("task", { project, task: "WEB-1" });
+  assert.deepEqual(found.structuredContent.task.references, [id]);
+  const list = await call("projects", { text: "web" });
+  assert.equal(list._meta.kit.items[0].id, "WEB");
+  assert(!JSON.stringify(list).includes(id));
+  const { uri } = (await rpc("resources/list")).resources[0];
+  const shown = tools.find((tool: { name: string }) => tool.name === "project");
+  assert.equal(uri, shown._meta.ui.resourceUri);
+  const { contents } = await rpc("resources/read", { uri });
+  assert.match(contents[0].text, /ui\/initialize/);
+});
+
+test("somebody beyond the first thousand can be assigned", async (t) => {
+  const { people, org, a, post } = setup(t);
+  for (let i = 0; i < 1001; i++) people.person("Teammate " + i, org);
+  const last = people.person("Zoe", org);
+  const response = await post(commit, create(last.id), { cookie: a.cookie });
+  assert.equal(response.status, 200, await response.text());
+});

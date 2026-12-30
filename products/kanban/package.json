@@ -23,11 +23,11 @@
     "agent-kanban": "dist/server.js"
   },
   "scripts": {
-    "build": "tsc && node build.mjs",
+    "build": "rm -rf dist && tsc && node build.mjs",
     "start": "node dist/server.js",
     "dev": "pnpm build && node dist/server.js --demo",
-    "test": "node --test test/*.test.mjs",
-    "check": "pnpm build && tsc -p web && pnpm test",
+    "test": "pnpm build && node --test test/*.test.ts",
+    "check": "pnpm build && tsc -p web && tsc -p test && pnpm test",
     "prepack": "pnpm build",
     "test:browser": "node test/browser.mjs"
   },
