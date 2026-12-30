@@ -8,6 +8,7 @@ import {
 } from "@agent-access/client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
 import { type Kanban, requireThat as check } from "./index.js";
 import { call, mcp, problem, toolNames } from "./tools.js";
 import { type Visit, visit } from "./visit.js";
@@ -31,6 +32,7 @@ export function application(db: Kanban, people: People, origin: string) {
   const isAgent = (req: Request) =>
     new URL(req.url).pathname === "/mcp" || req.headers.has("authorization");
   app.onError((err) => {
+    if (err instanceof HTTPException) return err.getResponse();
     const failure = problem(err);
     if (failure.status === 500) console.error(err.name);
     return Response.json(failure, { status: failure.status });
