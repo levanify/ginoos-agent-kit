@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { z } from "zod";
+import type { Action } from "../src/action.ts";
 import { createClient } from "../src/client.ts";
 import { createVideo, peopleOf } from "../src/server.ts";
 import type { Actor } from "../src/store.ts";
@@ -56,6 +57,12 @@ export function setup(t: TestContext, { render, database = ":memory:" }: Partial
     return z.object({ result: z.unknown() }).parse(await response.json()).result;
   }
   const tools = async (token = key) => toolList.parse(await rpc(token, "tools/list")).tools;
+  const resources = async (token = key) => resourceList.parse(await rpc(token, "resources/list")).resources;
+  /** The page of the compact editor, as a chat app gets it. */
+  async function panel(token = key) {
+    const { uri } = must((await resources(token))[0], "the panel");
+    return resource.parse(await rpc(token, "resources/read", { uri })).contents[0].text;
+  }
   const call = async (token: string, name: string, input: object) =>
     toolResult.parse(await rpc(token, "tools/call", { name, arguments: input }));
   /** Alice gives Bob a role in the browser, or takes it away. */
@@ -78,6 +85,8 @@ export function setup(t: TestContext, { render, database = ":memory:" }: Partial
     sdk: client(key),
     send,
     tools,
+    resources,
+    panel,
     call,
     share,
   };
@@ -86,31 +95,23 @@ type Setup = { render: Renderer; database: string };
 
 const toolList = z.object({
   tools: z.array(
-    z.object({
+    z.looseObject({
       name: z.string(),
       description: z.string(),
-      inputSchema: z.object({
+      inputSchema: z.looseObject({
         properties: z.record(z.string(), z.unknown()).default({}),
         required: z.array(z.string()).default([]),
       }),
       annotations: z.object({ readOnlyHint: z.boolean(), destructiveHint: z.boolean() }),
-      _meta: z.object({
-        kit: z.strictObject({
-          v: z.literal(1),
-          scope: z.enum(["read", "write"]),
-          panel: z.boolean(),
-          home: z.strictObject({ search: z.string() }).optional(),
-          start: z.string().optional(),
-          retry: z.enum(["key", "job"]).optional(),
-          reference: z.array(z.string()).optional(),
-          actionVersion: z.int().positive().optional(),
-        }),
+      _meta: z.looseObject({
+        kit: z.custom<Action["kit"]>((kit) => typeof kit === "object"),
         ui: z.object({ resourceUri: z.string() }).optional(),
       }),
     }),
   ),
 });
-export type Tool = z.output<typeof toolList>["tools"][number];
+const resourceList = z.object({ resources: z.array(z.object({ uri: z.string(), mimeType: z.string() })) });
+const resource = z.object({ contents: z.tuple([z.object({ text: z.string() })]) });
 const toolResult = z.object({
   isError: z.boolean().default(false),
   structuredContent: z.record(z.string(), z.unknown()).optional(),

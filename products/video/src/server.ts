@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
-import { AccessError, answerSharing, type People } from "@agent-access/client";
+import { AccessError, answerSharing, type People, traceOf } from "@agent-access/client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { Action } from "./action.ts";
 import { actions } from "./actions.ts";
 import { page, studioModule } from "./browser.ts";
 import { compose } from "./composition.ts";
@@ -10,6 +11,7 @@ import { fileRoutes } from "./files.ts";
 import { maxRequestBodySize, mcp, version } from "./mcp.ts";
 import { openApi } from "./openapi.ts";
 import { renderVideo } from "./render.ts";
+import { reporter } from "./report.ts";
 import { type Actor, openStore } from "./store.ts";
 import type { Renderer } from "./worker.ts";
 
@@ -30,6 +32,15 @@ export function createVideo({ origin: address, database, people, render = render
   const available = actions(store, render, origin);
   const files = fileRoutes(store);
   const spec = openApi(origin, available, files);
+  const reported = reporter(people);
+  /** What anybody does with an action, over MCP or HTTP. */
+  const perform = (actor: Actor, action: Action, input: { video?: unknown }) =>
+    reported(actor, action.name, input.video, () => action.run(actor, input));
+  /** The agent that sent this, or the answer that makes it sign in. */
+  async function agentOf(request: Request): Promise<Actor | Response> {
+    const agent = await people.agent(request);
+    return agent instanceof Response ? agent : { ...agent, trace: traceOf(request) };
+  }
   const app = new Hono<{ Variables: { actor: Actor } }>();
   app.onError((e, c) => {
     if (e instanceof Refusal) return c.json({ error: { code: e.refused, message: e.message } }, e.status);
@@ -128,15 +139,15 @@ export function createVideo({ origin: address, database, people, render = render
     return c.html(html.replace("</head>", '<script src="/static/runtime.js"></script></head>'));
   });
   app.use("/v1/*", async (c, next) => {
-    const actor = await people.agent(c.req.raw);
+    const actor = await agentOf(c.req.raw);
     if (actor instanceof Response) return actor;
     c.set("actor", actor);
     return next();
   });
   app.all("/mcp", async (c) => {
-    const actor = await people.agent(c.req.raw);
+    const actor = await agentOf(c.req.raw);
     if (actor instanceof Response) return actor;
-    return mcp(c.req.raw, actor, available);
+    return mcp(c.req.raw, actor.scopes, available, (action, input) => perform(actor, action, input));
   });
   for (const prefix of ["/v1", "/api"]) {
     for (const action of available)
@@ -152,14 +163,17 @@ export function createVideo({ origin: address, database, people, render = render
         }
         if (!input || typeof input !== "object" || Array.isArray(input) || Object.hasOwn(input, "video"))
           invalid("Supply a JSON object with the video ID only in the path.");
-        const { data, image } = await action.run(c.get("actor"), { ...input, ...c.req.param() });
+        const { data, image } = await perform(c.get("actor"), action, { ...input, ...c.req.param() });
         return c.json(image ? { ...data, image } : data);
       });
-    for (const { method, path, scope, answer } of files)
+    for (const { method, path, scope, spec, answer } of files)
       app.on(method, prefix + path, (c) => {
         const actor = c.get("actor");
-        if (!actor.scopes.includes(scope)) throw denied();
-        return answer(actor, c.req.param("video") ?? "", c);
+        const video = c.req.param("video") ?? "";
+        return reported(actor, spec.operationId, video, () => {
+          if (!actor.scopes.includes(scope)) throw denied();
+          return answer(actor, video, c);
+        });
       });
   }
   return { app, close: store.close };

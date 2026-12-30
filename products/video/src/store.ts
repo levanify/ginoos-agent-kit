@@ -31,7 +31,7 @@ import { migrate, transaction } from "./schema.ts";
 export type Actor = Identity & {
   organization: string | null;
   scopes: AgentIdentity["scopes"];
-  trace?: string;
+  trace?: string | null;
   agent?: AgentIdentity["agent"];
 };
 /** A project that this actor may open in this role. Only `access` makes one. */

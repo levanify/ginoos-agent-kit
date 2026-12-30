@@ -1,21 +1,37 @@
 import { createHash } from "node:crypto";
-import type { AgentIdentity } from "@agent-access/client";
 import {
   createMcpHandler,
   isLegacyRequest,
   McpServer,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
-import type { Action } from "./action.ts";
-import { page, script } from "./browser.ts";
+import type { Action, Result } from "./action.ts";
+import { panelPage } from "./browser.ts";
 import { Refusal } from "./engine.ts";
+import type { Actor } from "./store.ts";
 
 export const version = "0.2.0";
 export const maxRequestBodySize = 6 * 1024 * 1024;
 
-const panel = page("panel.html").replace("/* panel.ts */", () => script("panel.ts"));
+const panel = panelPage();
 const hash = createHash("sha256").update(panel).digest("hex").slice(0, 12);
-export async function mcp(request: Request, actor: AgentIdentity, actions: Action[]) {
+
+/** What a client reads about the input. `run` checks it, as for HTTP, so a refusal says the same everywhere. */
+const unchecked = ({ input }: Action) => ({
+  "~standard": {
+    ...input["~standard"],
+    validate: (value: unknown) =>
+      typeof value === "object" && value ? { value } : { issues: [{ message: "Expected an object." }] },
+  },
+});
+
+/** Answers one request of an agent that may do these. */
+export async function mcp(
+  request: Request,
+  scopes: Actor["scopes"],
+  actions: Action[],
+  run: (action: Action, input: object) => Promise<Result>,
+) {
   function create() {
     const server = new McpServer(
       { name: "agent-video", title: "Agent Video", version },
@@ -26,7 +42,7 @@ export async function mcp(request: Request, actor: AgentIdentity, actions: Actio
     );
     const uri = "ui://agent-video/studio-" + hash + ".html";
     const mimeType = "text/html;profile=mcp-app";
-    if (actor.scopes.includes("read"))
+    if (scopes.includes("read"))
       server.registerResource(
         "Video timeline",
         uri,
@@ -40,12 +56,12 @@ export async function mcp(request: Request, actor: AgentIdentity, actions: Actio
         }),
       );
     for (const action of actions) {
-      if (!actor.scopes.includes(action.kit.scope)) continue;
+      if (!scopes.includes(action.kit.scope)) continue;
       server.registerTool(
         action.name,
         {
           description: action.description,
-          inputSchema: action.input,
+          inputSchema: unchecked(action),
           annotations: {
             readOnlyHint: action.kit.scope === "read",
             destructiveHint: action.destructive,
@@ -56,13 +72,9 @@ export async function mcp(request: Request, actor: AgentIdentity, actions: Actio
             ...(action.opensPanel && { ui: { resourceUri: uri }, "ui/resourceUri": uri }),
           },
         },
-        async (input: unknown) => {
+        async (input: object) => {
           try {
-            const trace = request.headers.get("x-kit-trace");
-            const { data, items, image } = await action.run(
-              { ...actor, ...(trace && /^[0-9a-f-]{36}$/i.test(trace) && { trace }) },
-              input,
-            );
+            const { data, items, image } = await run(action, input);
             return {
               structuredContent: { ...data },
               content: [

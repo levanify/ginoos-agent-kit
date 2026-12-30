@@ -201,6 +201,7 @@ for (const [name, { input, gives, least, repeats }] of Object.entries(examples))
 
   test(title("works the same over MCP and HTTP"), async (t) => {
     const mcp = await prepare(t);
+    const before = mcp.people.actions.length;
     const answer = await mcp.call(mcp.key, name, input(mcp.project));
     assert.equal(answer.isError, false, answer.content[0]?.text);
     assert.partialDeepStrictEqual(must(answer.structuredContent), gives(mcp.project));
@@ -212,6 +213,16 @@ for (const [name, { input, gives, least, repeats }] of Object.entries(examples))
     assert.partialDeepStrictEqual(data, gives(http.project));
     assert.deepEqual(Object.keys(data).sort(), Object.keys(must(answer.structuredContent)).sort());
     assert.equal(image, answer.content[1]?.data);
+
+    const about = (video: unknown) =>
+      input(mcp.project).video ?? (name === "create_video" ? video : undefined);
+    assert.partialDeepStrictEqual(
+      mcp.people.actions.slice(before),
+      [{ action: name, outcome: "ok", item: about(answer.structuredContent?.id), person: mcp.alice.id }],
+      "Agent Access hears of it once",
+    );
+    assert.equal(mcp.people.actions.length, before + 1);
+    assert.partialDeepStrictEqual(must(http.people.actions.at(-1)), { action: name, outcome: "ok" });
   });
 
   test(title("needs the right scope, organization and role"), async (t) => {
