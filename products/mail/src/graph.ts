@@ -60,7 +60,10 @@ const attachment = z.object({
 })
 const mailFolder = z.object({ id: z.string(), displayName: text, childFolderCount: z.number().nullish() })
 const created = z.object({ id: z.string() })
-const change = z.union([z.object({ id: z.string(), '@removed': z.unknown().nonoptional() }), message])
+const change = z.union([
+  z.object({ id: z.string(), '@removed': z.unknown().nonoptional() }),
+  message.extend({ '@odata.etag': text }),
+])
 const pageOf = <T>(row: z.ZodType<T>) =>
   z.object({
     value: z.array(row),
@@ -392,8 +395,10 @@ export class Graph extends Remote {
         } else {
           for (const cat of row.categories ?? []) cats.add(cat)
           const known = db.find(a, row.id)
-          if (known) db.put(a, this.summary({ ...stored(known), ...row }))
-          else if (whole(row)) db.put(a, this.summary(row))
+          // Without the new version every later change of the message would be refused.
+          const changeKey = row.changeKey ?? /^(?:W\/)?"(.+)"$/.exec(row['@odata.etag'] ?? '')?.[1]
+          if (changeKey && known) db.put(a, this.summary({ ...stored(known), ...row, changeKey }))
+          else if (changeKey && whole(row)) db.put(a, this.summary({ ...row, changeKey }))
           else unknown.push(row.id)
         }
       }

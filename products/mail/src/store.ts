@@ -176,8 +176,8 @@ export class Store {
       .map((r) => summary(this.decode<Detail>(r.body)))
   }
   /**
-   * Stands for one draft of one mailbox in `sends`, whoever connected it, and also after the account is disconnected and connected
-   * again. A fingerprint, because nothing about the mail may stay after a disconnect.
+   * Stands for one draft of one mailbox in `sends`, whoever connected it, and also after the account is
+   * disconnected and connected again. A fingerprint, because nothing about the mail may stay after that.
    */
   private draft(a: Local, id: string) {
     const names = JSON.stringify([a.provider, a.grant?.subject ?? a.id, id])
