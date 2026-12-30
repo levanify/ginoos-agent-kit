@@ -183,7 +183,11 @@ try {
       }),
     );
     close.push(() => client.close());
-    const raw = (name, args = {}) => client.callTool({ name, arguments: args });
+    const raw = (name, args = {}) =>
+      client.callTool({ name, arguments: args }).catch((error) => {
+        if (error instanceof Error) error.message = name + " " + error.message;
+        throw error;
+      });
     const call = async (name, args = {}) => {
       const r = await raw(name, args);
       const data = r.content.find((c) => c.type === "text")?.text;
@@ -241,8 +245,9 @@ try {
     item.uri.startsWith("ui://kit/memory/"),
   ).uri;
   await assert.rejects(noMemory.client.readResource({ uri }));
-  assert.ok(
-    (await viewer.raw("memory_remember", { text: "Not permitted." })).isError,
+  await assert.rejects(
+    viewer.raw("memory_remember", { text: "Not permitted." }),
+    { code: -32602, message: /not shared/ },
   );
   await panel(viewer.client, "memory_recall", {}, async (frame) => {
     await frame.getByRole("button", { name: "Recall", exact: true }).waitFor();

@@ -743,3 +743,65 @@ test("Links convey no authority, recheck live actions and hide restricted result
   assert.equal(calls, 2);
   assert(!JSON.stringify(logs).includes("secret"));
 });
+
+test("A full tenant sheds excess work while another can read, then recovers its slot", async (t) => {
+  let team = "org_a";
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  const service = product([tool("read_base", {}, true)], async () => {
+    calls++;
+    if (calls === 1) {
+      entered();
+      await gate;
+    }
+    return reply(text("{}"));
+  });
+  const { send, logs } = await kit(
+    t,
+    { tables: service },
+    undefined,
+    undefined,
+    { KIT_MAX_IN_FLIGHT: "1" },
+    () => team,
+  );
+  const read = () =>
+    send("tools/call", {
+      name: "tables_read_base",
+      arguments: { base: "b_1" },
+    });
+  const first = read();
+  try {
+    await Promise.race([
+      started,
+      first.then(() => {
+        throw Error("Initial read did not reach the product");
+      }),
+    ]);
+    const crowded = await read();
+    assert.equal(crowded.status, 429);
+    assert.equal(crowded.headers.get("retry-after"), "2");
+    assert.equal(calls, 1);
+    team = "org_b";
+    const other = await read();
+    assert.equal(other.status, 200);
+    assert.equal(calls, 2);
+  } finally {
+    release();
+  }
+  assert.equal((await first).status, 200);
+  team = "org_a";
+  assert.equal((await read()).status, 200);
+  assert.equal(calls, 3);
+  assert.equal(
+    logs.filter((e) => e.reason === "capacity" && e.organization === "org_a")
+      .length,
+    1,
+  );
+});
