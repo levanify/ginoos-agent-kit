@@ -9,6 +9,7 @@
 - The compact editor also works in a Kit that gives the product another name.
 - Fixed: a wrong input over MCP is now refused in the same words as over HTTP, and marked as a mistake in the request.
 - Fixed: imported captions keep their exact times. `00:00:01,707` could become 1.7069999999999999 seconds.
+- Releases have a package to install, `agent-video-sdk-0.3.0.tgz`, with the client, the server and the engine.
 - The server needs Node 26. An existing database is upgraded when it starts, so copy it first.
 
 ## 0.2.0

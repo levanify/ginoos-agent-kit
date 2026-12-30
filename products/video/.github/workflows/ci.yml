@@ -64,8 +64,8 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      # The package of a release: built, installed in an empty project and started.
+      - run: scripts/pack.sh files
 
   image:
     name: Container image

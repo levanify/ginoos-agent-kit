@@ -14,6 +14,31 @@
     "./server": "./src/server.ts",
     "./engine": "./src/engine.ts"
   },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/client.d.ts",
+        "default": "./dist/client.js"
+      },
+      "./server": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
+      },
+      "./engine": {
+        "types": "./dist/engine.d.ts",
+        "default": "./dist/engine.js"
+      }
+    }
+  },
+  "files": [
+    "CHANGELOG.md",
+    "dist",
+    "public"
+  ],
+  "bundleDependencies": [
+    "@agent-access/client",
+    "@agent-kit/product"
+  ],
   "scripts": {
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
@@ -27,6 +52,7 @@
     "test:codex": "node --test tests/clients/codex.ts",
     "test:access": "node tests/clients/access.ts",
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm build",
     "verify": "pnpm check && pnpm build && pnpm test:browser",
     "demo": "node examples/demo.ts"
   },
