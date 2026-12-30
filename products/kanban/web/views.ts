@@ -1,12 +1,12 @@
 import { report, select } from "../src/engine.js";
 import type { Column, Project, Task } from "../src/model.js";
-import { btn, options, small } from "./controls.js";
+import type { Found } from "./api.js";
+import { btn, options, small, taskButton } from "./controls.js";
 import { type Html, html } from "./html.js";
 import { icon } from "./icons.js";
 import { state, tabs } from "./state.js";
 
-export const nameOf = (id: string) =>
-  state.space.members.find((m) => m.id === id)?.name ?? "Former member";
+export const nameOf = (id: string) => state.people.get(id) ?? "Former member";
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -35,7 +35,9 @@ const priorityIcons = {
   low: "ChevronDown",
   none: "Minus",
 } as const;
-export function card(t: Task) {
+/** A search leaves out the checklist and the comments. */
+type Shown = Found & Partial<Pick<Task, "checklist" | "comments">>;
+export function card(t: Shown) {
   const late =
     t.due && !t.completed && t.due < new Date().toISOString().slice(0, 10);
   const date =
@@ -44,28 +46,25 @@ export function card(t: Task) {
       month: "short",
       day: "numeric",
     });
-  const steps = t.checklist;
-  return html`<button
-    class="card"
-    draggable="${String(!t.archived && !state.project?.archived)}"
-    data-action="task"
-    data-value="${t.id}"
-  >
-    <span class="meta"
-      ><span class="priority ${t.priority}" title="${t.priority} priority"
-        >${icon(priorityIcons[t.priority])}</span
-      >${t.id} ${t.kind !== "task" && t.kind}<span class="push"></span
-      >${t.labels.map(label)}</span
-    >
-    <strong>${t.title}</strong>
-    <span class="details"
-      >${date && html`<span class="${late && "late"}">${icon("CalendarDays")}${date}</span>`}
-      ${steps.length > 0 && html`<span>${icon("SquareCheckBig")}${steps.filter((x) => x.done).length}/${steps.length}</span>`}
-      ${t.comments.length > 0 && html`<span>${icon("MessageSquare")}${t.comments.length}</span>`}
-      ${t.blockedBy.length > 0 && icon("Link")}<span class="push"></span
-      >${avatar(t.assignee)}</span
-    >
-  </button>`;
+  const { checklist: steps = [], comments = [] } = t;
+  return taskButton(
+    t.id,
+    html`<span class="meta"
+        ><span class="priority ${t.priority}" title="${t.priority} priority"
+          >${icon(priorityIcons[t.priority])}</span
+        >${t.id} ${t.kind !== "task" && t.kind}<span class="push"></span
+        >${t.labels.map(label)}</span
+      >
+      <strong>${t.title}</strong>
+      <span class="details"
+        >${date && html`<span class="${late && "late"}">${icon("CalendarDays")}${date}</span>`}
+        ${steps.length > 0 && html`<span>${icon("SquareCheckBig")}${steps.filter((x) => x.done).length}/${steps.length}</span>`}
+        ${comments.length > 0 && html`<span>${icon("MessageSquare")}${comments.length}</span>`}
+        ${t.blockedBy.length > 0 && icon("Link")}<span class="push"></span
+        >${avatar(t.assignee)}</span
+      >`,
+    !t.archived && !state.project?.archived,
+  );
 }
 const stageIcons = {
   active: "CircleDot",

@@ -18,8 +18,8 @@ export interface State {
   organization: string;
   space: Space;
   project: Project | undefined;
-  /** The project as it was when the dialog opened. What it saves is about that revision. */
-  editing: Project | undefined;
+  /** The name of everybody who is known here, by ID. */
+  people: Map<string, string>;
   /** The key of the project to stay with. */
   current: string;
   tab: Tab;
@@ -40,7 +40,7 @@ export const state: State = {
     unread: 0,
   },
   project: undefined,
-  editing: undefined,
+  people: new Map(),
   current: "",
   tab: "Board",
   filter: {},

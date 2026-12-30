@@ -2,8 +2,9 @@ import { select } from "../src/engine.js";
 import type { Project } from "../src/model.js";
 import type { Action } from "./actions.js";
 import { api, whoAmI } from "./api.js";
-import { btn } from "./controls.js";
+import { btn, taskButton } from "./controls.js";
 import { modal, open, warn } from "./dialog.js";
+import { click } from "./editing.js";
 import {
   colForm,
   cycleForm,
@@ -18,14 +19,7 @@ import { $, append, html } from "./html.js";
 import { draw } from "./icons.js";
 import { state, type Tab, tabs } from "./state.js";
 import { card } from "./views.js";
-import {
-  commit,
-  generation,
-  load,
-  render,
-  root,
-  switchTo,
-} from "./workspace.js";
+import { generation, load, render, root, switchTo } from "./workspace.js";
 
 const orElse = <T>(list: T[], none: string) =>
   list.length ? list : html`<p>${none}</p>`;
@@ -63,14 +57,14 @@ const anywhere = {
     open(
       "Inbox",
       html`${latest && notes.some((n) => !n.seen) && btn("seen", "Mark all read", "SquareCheckBig", String(latest.id))}${orElse(
-        notes.map(
-          (n) =>
-            html`<button class="card" data-action="task" data-value="${n.task}">
-              <span
+        notes.map((n) =>
+          taskButton(
+            n.task,
+            html`<span
                 >${!n.seen && "● "}${n.author.name} · ${n.reason} ·
                 ${n.at.slice(0, 10)}</span
-              ><b>${n.task} ${n.title}</b>
-            </button>`,
+              ><b>${n.task} ${n.title}</b>`,
+          ),
         ),
         "No notifications.",
       )}${oldest && notes.length === 100 && btn("inbox", "Older", "History", String(oldest.id))}`,
@@ -123,7 +117,7 @@ const inProject: Record<
     if (isIn(tabs, name)) goTo(name);
   },
   add: (p, column) => taskForm(p, undefined, column),
-  hideTask: (_, task) => commit([{ type: "archive", task, archived: true }]),
+  hideTask: (_, task) => click({ type: "archive", task, archived: true }),
   step() {
     append($("#steps"), step());
     draw();
@@ -147,8 +141,8 @@ const inProject: Record<
     draw();
   },
   settings: settingsForm,
-  hideProject: () => commit([{ type: "configure", archived: true }]),
-  restoreProject: () => commit([{ type: "configure", archived: false }]),
+  hideProject: () => click({ type: "configure", archived: true }),
+  restoreProject: () => click({ type: "configure", archived: false }),
   async activity(p) {
     const events = await api("history", {
       project: p.key,
@@ -229,9 +223,12 @@ document.ondrop = (e) => {
   e.preventDefault();
   const before = closest(e, ".card")?.dataset.value;
   if (before !== drag)
-    commit([
-      { type: "move", task: drag, column, ...(before ? { before } : {}) },
-    ]).catch(warn);
+    click({
+      type: "move",
+      task: drag,
+      column,
+      ...(before ? { before } : {}),
+    }).catch(warn);
 };
 
 /** Shows what others changed, unless that would disturb what somebody is doing. */

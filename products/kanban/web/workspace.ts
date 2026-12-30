@@ -1,9 +1,8 @@
-import type { Edit } from "../src/model.js";
-import { api } from "./api.js";
-import { modal, warn } from "./dialog.js";
+import { api, peopleOf } from "./api.js";
+import { warn } from "./dialog.js";
 import { $, show } from "./html.js";
 import { draw } from "./icons.js";
-import { state } from "./state.js";
+import { type State, state } from "./state.js";
 import { page } from "./views.js";
 
 export const root = $("#root");
@@ -11,6 +10,18 @@ let loads = 0;
 /** Changes with every load, so that an answer from before the last one can be dropped. */
 export const generation = () => loads;
 
+/** With the names of its people who are not among the first of a large directory. */
+export async function fetchProject(
+  project: string,
+  { space, people }: Pick<State, "space" | "people"> = state,
+) {
+  const [item, more] = await Promise.all([
+    api("project", { project }),
+    space.directoryPartial ? peopleOf(project) : [],
+  ]);
+  for (const { id, name } of more) people.set(id, name);
+  return item;
+}
 export async function load(key = state.current) {
   const run = ++loads;
   const next = await api("workspace", {});
@@ -18,25 +29,16 @@ export async function load(key = state.current) {
   const chosen =
     next.projects.find((p) => p.key === key) ??
     next.projects.find((p) => !p.archived);
-  const item = chosen
-    ? await api("project", { project: chosen.key })
-    : undefined;
+  const known = [...next.members, next.actor];
+  const people = new Map(known.map(({ id, name }) => [id, name]));
+  const item =
+    chosen && (await fetchProject(chosen.key, { space: next, people }));
   if (run !== loads) return;
   state.space = next;
+  state.people = people;
   state.project = item;
   state.current = item?.key ?? "";
   render();
-}
-export async function commit(edits: Edit[], key = state.current) {
-  const snapshot = modal.open ? state.editing : state.project;
-  await api("commit", {
-    edits,
-    project: key,
-    expectedRevision: snapshot?.key === key ? snapshot.revision : 0,
-    requestId: crypto.randomUUID(),
-  });
-  modal.close();
-  await load(key);
 }
 export function switchTo(key: string) {
   state.tab = "Board";

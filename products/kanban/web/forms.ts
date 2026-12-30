@@ -20,10 +20,11 @@ import {
   small,
 } from "./controls.js";
 import { modal, open } from "./dialog.js";
+import { click, edit } from "./editing.js";
 import { $, html } from "./html.js";
 import { state } from "./state.js";
 import { nameOf } from "./views.js";
-import { commit, render, switchTo } from "./workspace.js";
+import { render, switchTo } from "./workspace.js";
 
 const priorities = [
   "none",
@@ -55,115 +56,155 @@ export const step = (title = "", done = false) =>
       value="${title}"
     />${small("remove", "Remove", "X")}
   </header>`;
+const everybody = () =>
+  Array.from(state.people, ([id, name]) => ({ id, name }));
 const list = (text: string, between: RegExp) =>
   text
     .split(between)
     .map((x) => x.trim())
     .filter(Boolean);
 
-export function taskForm(p: Project, t?: Task, column?: string) {
-  const archived = t?.archived;
-  const peers = p.tasks
+/** A label with a comma in it stays whole. */
+function labelsIn(text: string, known: string[]) {
+  const whole = known.filter((x) => x.includes(",") && text.includes(x));
+  const rest = whole.reduce((left, x) => left.replace(x, ""), text);
+  return [...new Set([...whole, ...list(rest, /[,\n]/)])];
+}
+const stepsIn = (form: HTMLFormElement) =>
+  Array.from(form.querySelectorAll("#steps header"), (row) => ({
+    done: $<HTMLInputElement>("[type=checkbox]", row).checked,
+    title: $<HTMLInputElement>("[placeholder]", row).value,
+  }));
+
+/** What the form about a task shows. Without an ID it is a new one. */
+function taskIn(p: Project, id?: string, column?: string) {
+  const t = p.tasks.find((x) => x.id === id);
+  const stage = state.tab === "Backlog" ? "backlog" : "todo";
+  const first = p.columns.find((c) => c.stage === stage) ?? p.columns[0];
+  const values = {
+    title: t?.title ?? "",
+    description: t?.description ?? "",
+    column: t?.column ?? column ?? first?.id ?? "",
+    assignee: t?.assignee ?? null,
+    priority: t?.priority ?? "none",
+    kind: t?.kind ?? "task",
+    start: t?.start ?? null,
+    due: t?.due ?? null,
+    labels: t?.labels ?? [],
+    cycle: t?.cycle ?? null,
+    parent: t?.parent ?? null,
+    estimate: t?.estimate ?? null,
+    blockedBy: t?.blockedBy ?? [],
+    links: t?.links ?? [],
+    checklist: t?.checklist ?? [],
+    comment: "",
+  };
+  type Fields = typeof values;
+  const others = p.tasks
     .filter((x) => x !== t)
     .map((x) => ({ id: x.id, name: x.id + " " + x.title }));
-  const stage = state.tab === "Backlog" ? "backlog" : "todo";
-  const initial =
-    column ||
-    t?.column ||
-    p.columns.find((c) => c.stage === stage)?.id ||
-    p.columns[0]?.id;
-  const { members } = state.space;
-  const left = t?.assignee && !members.some((m) => m.id === t.assignee);
-  open(
-    t?.id || "New task",
-    html`<fieldset ${archived && "disabled"}>
-      ${input("title", "Title", t?.title, html`required autofocus maxlength="240"`)}
-      ${area("description", "Description", t?.description)}
-      <div class="grid">
-        ${dropdown("column", "Status", options(p.columns, initial))}
-        ${dropdown("assignee", "Assignee", [
-          blank("Unassigned"),
-          ...options(members, t?.assignee),
-          ...(left
-            ? [option(t.assignee ?? "", "Former member", t.assignee)]
-            : []),
-        ])}
-        ${dropdown("priority", "Priority", choices(priorities, t?.priority))}
-        ${dropdown("kind", "Type", choices(kinds, t?.kind))}
-        ${input("start", "Start date", t?.start, html`type="date"`)}${input("due", "Deadline", t?.due, html`type="date"`)}
-        ${input("labels", "Labels (comma separated)", t?.labels.join(", "))}
-        ${dropdown("cycle", "Cycle", [blank("No cycle"), ...options(p.cycles, t?.cycle)])}
-      </div>
-      <details
-        ${(t?.parent || t?.blockedBy.length || t?.links.length || t?.estimate) && "open"}
-      >
-        <summary>Planning and links</summary>
+  return {
+    values,
+    content: (v: Fields) =>
+      html`${input("title", "Title", v.title, html`required autofocus maxlength="240"`)}
+        ${area("description", "Description", v.description)}
         <div class="grid">
-          ${dropdown("parent", "Parent", [blank("None"), ...options(peers, t?.parent)])}
-          ${input("estimate", "Estimate (points)", t?.estimate, html`type="number" min="0" step="any"`)}
+          ${dropdown("column", "Status", options(p.columns, v.column))}
+          ${dropdown("assignee", "Assignee", [
+            blank("Unassigned"),
+            ...options(everybody(), v.assignee),
+            // Somebody who left keeps an old task, but cannot be assigned again.
+            ...(v.assignee && !state.people.has(v.assignee)
+              ? [option(v.assignee, nameOf(v.assignee), v.assignee)]
+              : []),
+          ])}
+          ${dropdown("priority", "Priority", choices(priorities, v.priority))}
+          ${dropdown("kind", "Type", choices(kinds, v.kind))}
+          ${input("start", "Start date", v.start, html`type="date"`)}${input("due", "Deadline", v.due, html`type="date"`)}
+          ${input("labels", "Labels (comma separated)", v.labels.join(", "))}
+          ${dropdown("cycle", "Cycle", [blank("No cycle"), ...options(p.cycles, v.cycle)])}
         </div>
-        ${input("blockedBy", "Blocked by (comma-separated task IDs)", t?.blockedBy.join(", "))}
-        ${area("links", "Attachments (one HTTP or HTTPS link per line)", t?.links.join("\n"))}
-        ${t?.links.map((link) => html`<a rel="noreferrer" target="_blank" href="${link}">${link}</a>`)}
-      </details>
-      <header>
-        <b>Checklist</b>${small("step", "Add checklist item", "Plus")}
-      </header>
-      <div id="steps">${t?.checklist.map((x) => step(x.title, x.done))}</div>
-      ${t && html`<p>Reported by ${nameOf(t.reporter)} · ${t.created.slice(0, 10)}</p>`}
-      ${t?.comments.map(
-        (c) =>
-          html`<article>
-            <b>${c.author.name}</b> ${c.author.agent?.name} ·
-            ${c.at.slice(0, 10)}
-            <p>${c.body}</p>
-          </article>`,
-      )}
-      ${area("comment", "Comment")}
-    </fieldset>`,
-    async (form) => {
-      if (archived)
-        return commit([{ type: "archive", task: t.id, archived: false }]);
-      const val = (name: string) => read(form, name);
-      const assignee = val("assignee") || null;
-      const fields = {
+        <details
+          ${(v.parent || v.blockedBy.length || v.links.length || v.estimate) && "open"}
+        >
+          <summary>Planning and links</summary>
+          <div class="grid">
+            ${dropdown("parent", "Parent", [blank("None"), ...options(others, v.parent)])}
+            ${input("estimate", "Estimate (points)", v.estimate, html`type="number" min="0" step="any"`)}
+          </div>
+          ${input("blockedBy", "Blocked by (comma-separated task IDs)", v.blockedBy.join(", "))}
+          ${area("links", "Attachments (one HTTP or HTTPS link per line)", v.links.join("\n"))}
+          ${v.links.map((link) => html`<a rel="noreferrer" target="_blank" href="${link}">${link}</a>`)}
+        </details>
+        <header>
+          <b>Checklist</b>${small("step", "Add checklist item", "Plus")}
+        </header>
+        <div id="steps" data-list="checklist" aria-label="Checklist">
+          ${v.checklist.map((x) => step(x.title, x.done))}
+        </div>
+        ${t && html`<p>Reported by ${nameOf(t.reporter)} · ${t.created.slice(0, 10)}</p>`}
+        ${t?.comments.map(
+          (c) =>
+            html`<article>
+              <b>${c.author.name}</b> ${c.author.agent?.name} ·
+              ${c.at.slice(0, 10)}
+              <p>${c.body}</p>
+            </article>`,
+        )}
+        ${area("comment", "Comment", v.comment)}`,
+    read(from: HTMLFormElement): Fields {
+      const form = new FormData(from);
+      const val = (name: keyof Fields) => read(form, name);
+      return {
         title: val("title"),
-        kind: pick(form, "kind", kinds),
         description: val("description"),
+        column: val("column"),
+        assignee: val("assignee") || null,
         priority: pick(form, "priority", priorities),
-        // Somebody who left keeps an old task, but cannot be assigned again.
-        ...(t?.assignee === assignee ? {} : { assignee }),
-        labels: list(val("labels"), /[,\n]/),
+        kind: pick(form, "kind", kinds),
         start: val("start") || null,
         due: val("due") || null,
-        estimate: val("estimate") ? Number(val("estimate")) : null,
+        labels: labelsIn(val("labels"), values.labels),
         cycle: val("cycle") || null,
         parent: val("parent") || null,
+        estimate: val("estimate") ? Number(val("estimate")) : null,
         blockedBy: list(val("blockedBy"), /[,\n]/),
         links: list(val("links"), /\n/),
-        checklist: Array.from(
-          document.querySelectorAll("#steps header"),
-          (row) => ({
-            done: $<HTMLInputElement>("[type=checkbox]", row).checked,
-            title: $<HTMLInputElement>("[placeholder]", row).value,
-          }),
-        ),
+        checklist: stepsIn(from),
+        comment: val("comment"),
       };
-      const edits: Edit[] = t
-        ? [{ type: "update", task: t.id, fields }]
-        : [{ type: "create", column: val("column"), fields }];
-      if (t && val("column") !== t.column)
-        edits.push({ type: "move", task: t.id, column: val("column") });
-      if (val("comment"))
-        edits.push({
-          type: "comment",
-          task: t?.id ?? p.key + "-" + (p.tasks.length + 1),
-          body: val("comment"),
-        });
-      await commit(edits);
     },
-    archived ? "Restore task" : t ? "Save changes" : "Create task",
-    t && !archived ? btn("hideTask", "Archive", "Archive", t.id) : "",
+    edits(changed: Partial<Fields>, all: Fields): Edit[] {
+      const { column, comment, ...fields } = changed;
+      const { column: _, comment: __, ...every } = all;
+      const task = t?.id ?? p.key + "-" + (p.tasks.length + 1);
+      const edits: Edit[] = [];
+      if (!t) edits.push({ type: "create", column: all.column, fields: every });
+      else {
+        if (Object.keys(fields).length)
+          edits.push({ type: "update", task, fields });
+        if (column) edits.push({ type: "move", task, column });
+      }
+      if (comment) edits.push({ type: "comment", task, body: comment });
+      return edits;
+    },
+  };
+}
+export function taskForm(p: Project, t?: Task, column?: string) {
+  if (t?.archived) {
+    const { content, values } = taskIn(p, t.id);
+    return open(
+      t.id,
+      html`<fieldset disabled>${content(values)}</fieldset>`,
+      () => click({ type: "archive", task: t.id, archived: false }),
+      "Restore task",
+    );
+  }
+  return edit(
+    t?.id ?? "New task",
+    (now) => taskIn(now, t?.id, column),
+    t ? "Save changes" : "Create task",
+    t && btn("hideTask", "Archive", "Archive", t.id),
   );
 }
 
@@ -181,43 +222,55 @@ export const colForm = (c: Column) =>
       value="${c.limit}"
     />${small("up", "Move left", "ChevronUp")}${small("remove", "Remove column", "X")}
   </header>`;
-export const settingsForm = (p: Project) =>
-  open(
+const columnsIn = (form: HTMLFormElement) =>
+  Array.from(
+    form.querySelectorAll<HTMLElement>("#columns header"),
+    (row): Column => {
+      const stage = $<HTMLSelectElement>("select", row).value;
+      return {
+        id: row.dataset.id ?? "",
+        name: $<HTMLInputElement>("[aria-label='Column name']", row).value,
+        limit: Number($<HTMLInputElement>("[type=number]", row).value) || null,
+        stage: stages.find((x) => x === stage) ?? "active",
+      };
+    },
+  );
+export const settingsForm = () =>
+  edit<Pick<Project, "name" | "description" | "columns">>(
     "Project settings",
-    html`${input("name", "Name", p.name, html`required`)}${area("description", "Description", p.description)}
-      <header>
-        <b>Workflow and work limits</b>${small("addCol", "New column", "Plus")}
-      </header>
-      <p>
-        Move tasks out before removing a column. An empty limit means unlimited
-        work.
-      </p>
-      <div id="columns">${p.columns.map(colForm)}</div>`,
-    async (form) => {
-      const columns = Array.from(
-        document.querySelectorAll<HTMLElement>("#columns header"),
-        (row) => {
-          const stage = $<HTMLSelectElement>("select", row).value;
-          return {
-            id: row.dataset.id ?? "",
-            name: $<HTMLInputElement>("[aria-label='Column name']", row).value,
-            limit:
-              Number($<HTMLInputElement>("[type=number]", row).value) || null,
-            stage: stages.find((x) => x === stage) ?? "active",
-          };
-        },
-      );
-      if (!columns.some((c) => c.stage !== "backlog"))
-        throw Error("Keep at least one board column.");
-      await commit([
-        {
-          type: "configure",
-          columns,
+    ({ name, description, columns }) => ({
+      values: { name, description, columns },
+      content: (v) =>
+        html`${input("name", "Name", v.name, html`required`)}${area("description", "Description", v.description)}
+          <header>
+            <b>Workflow and work limits</b
+            >${small("addCol", "New column", "Plus")}
+          </header>
+          <p>
+            Move tasks out before removing a column. An empty limit means
+            unlimited work.
+          </p>
+          <div
+            id="columns"
+            data-list="columns"
+            aria-label="Workflow and work limits"
+          >
+            ${v.columns.map(colForm)}
+          </div>`,
+      read(from) {
+        const form = new FormData(from);
+        return {
           name: read(form, "name"),
           description: read(form, "description"),
-        },
-      ]);
-    },
+          columns: columnsIn(from),
+        };
+      },
+      edits(changed, all) {
+        if (!all.columns.some((c) => c.stage !== "backlog"))
+          throw Error("Keep at least one board column.");
+        return [{ type: "configure", ...changed }];
+      },
+    }),
     "Save changes",
     btn("hideProject", "Archive", "Archive"),
   );
@@ -250,49 +303,52 @@ export const projectForm = () =>
     "Create project",
   );
 
-export function cycleForm(p: Project, id: string) {
-  const c = p.cycles.find((x) => x.id === id);
-  open(
-    "Cycle",
-    html`${input("name", "Name", c?.name, html`required`)}${input("start", "Starts", c?.start, html`required type="date"`)}${input("end", "Ends", c?.end, html`required type="date"`)}`,
-    (form) =>
-      commit([
-        {
-          type: "saveCycle",
-          cycle: {
-            id: id || crypto.randomUUID(),
-            name: read(form, "name"),
-            start: read(form, "start"),
-            end: read(form, "end"),
-          },
-        },
-      ]),
-  );
+export function cycleForm(_: Project, chosen: string) {
+  const id = chosen || crypto.randomUUID();
+  edit<{ name: string; start: string; end: string }>("Cycle", (p) => {
+    const c = p.cycles.find((x) => x.id === id);
+    return {
+      values: {
+        name: c?.name ?? "",
+        start: c?.start ?? "",
+        end: c?.end ?? "",
+      },
+      content: (v) =>
+        html`${input("name", "Name", v.name, html`required`)}${input("start", "Starts", v.start, html`required type="date"`)}${input("end", "Ends", v.end, html`required type="date"`)}`,
+      read(from) {
+        const form = new FormData(from);
+        return {
+          name: read(form, "name"),
+          start: read(form, "start"),
+          end: read(form, "end"),
+        };
+      },
+      edits: (_, all) => [{ type: "saveCycle", cycle: { id, ...all } }],
+    };
+  });
 }
 export const viewForm = () =>
-  open(
-    "Save shared view",
-    input("name", "View name", "", html`required autofocus`),
-    (form) =>
-      commit([
-        {
-          type: "saveView",
-          view: { name: read(form, "name"), filter: state.filter },
-        },
-      ]),
-  );
+  edit("Save shared view", () => ({
+    values: { name: "" },
+    content: ({ name }) =>
+      input("name", "View name", name, html`required autofocus`),
+    read: (from) => ({ name: read(new FormData(from), "name") }),
+    edits: (_, { name }) => [
+      { type: "saveView", view: { name, filter: state.filter } },
+    ],
+  }));
 
 /** Stands for tasks without an assignee, because an empty choice means anyone. */
 const NOBODY = "~";
 export function filterForm(p: Project) {
-  const { filter, space } = state;
+  const { filter } = state;
   open(
     "Filter tasks",
     html`<div class="grid">
         ${dropdown("assignee", "Assignee", [
           blank("Anyone"),
           option(NOBODY, "Unassigned", filter.assignee === null ? NOBODY : ""),
-          ...options(space.members, filter.assignee),
+          ...options(everybody(), filter.assignee),
         ])}
         ${dropdown("priority", "Priority", [blank("Any"), ...choices(priorities, filter.priority)])}
         ${dropdown("kind", "Type", [blank("Any"), ...choices(kinds, filter.kind)])}

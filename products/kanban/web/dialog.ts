@@ -1,7 +1,6 @@
 import { small } from "./controls.js";
 import { $, type Html, html, show } from "./html.js";
 import { draw } from "./icons.js";
-import { state } from "./state.js";
 
 export const modal = $<HTMLDialogElement>("dialog");
 const toast = $("#toast");
@@ -28,7 +27,6 @@ export function open(
   submit = "Save changes",
   extra: Html | "" = "",
 ) {
-  state.editing = state.project;
   show(
     modal,
     html`<form>
@@ -41,19 +39,20 @@ export function open(
     </form>`,
   );
   const form = $<HTMLFormElement>("form", modal);
-  if (save)
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const button = e.submitter;
-      button?.toggleAttribute("disabled", true);
-      try {
-        await save(new FormData(form));
-      } catch (err) {
-        warn(err);
-      } finally {
-        button?.toggleAttribute("disabled", false);
-      }
-    };
+  form.onsubmit = async (e) => {
+    // Without this the browser would load the page again.
+    e.preventDefault();
+    if (!save) return;
+    const button = e.submitter;
+    button?.toggleAttribute("disabled", true);
+    try {
+      await save(new FormData(form));
+    } catch (err) {
+      warn(err);
+    } finally {
+      button?.toggleAttribute("disabled", false);
+    }
+  };
   draw();
   modal.showModal();
 }

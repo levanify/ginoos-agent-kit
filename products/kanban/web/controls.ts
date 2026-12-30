@@ -30,6 +30,18 @@ export const small = (action: Action, label: string, ico: Icon, value = "") =>
     ${icon(ico)}
   </button>`;
 
+/** A task in a list. A click opens it. */
+export const taskButton = (id: string, content: Html, draggable = false) =>
+  html`<button
+    type="button"
+    class="card"
+    draggable="${String(draggable)}"
+    data-action="task"
+    data-value="${id}"
+  >
+    ${content}
+  </button>`;
+
 export const option = (
   value: string,
   title: string,
