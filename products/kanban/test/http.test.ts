@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { toolNames } from "../dist/tools.js";
+import { create, origin, project, setup } from "./support.ts";
+
+test("everybody gets the files of the page, and only who is signed in the page", async (t) => {
+  const { app, a } = setup(t);
+  const get = (path: string, headers = {}) =>
+    app.request(origin + path, { headers });
+  for (const [path, type] of [
+    ["/app.js", /javascript/],
+    ["/style.css", /css/],
+  ] as const) {
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type") ?? "", type);
+    assert((await response.text()).length > 1000);
+  }
+  assert.equal((await get("/favicon.ico")).status, 204);
+  const ask = await get("/");
+  assert.equal(ask.status, 303);
+  assert.equal(ask.headers.get("location"), "/access/signin?return=%2F");
+  const page = await get("/", { cookie: a.cookie });
+  assert.match(await page.text(), /<script src="\/app\.js" defer>/);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const rules = page.headers.get("content-security-policy") ?? "";
+  assert.match(rules, /default-src 'self'.*frame-ancestors 'none'/);
+});
+
+test("the page learns who somebody is and how to connect an agent", async (t) => {
+  const { org, other, a, c, post, agent } = setup(t);
+  const me = async (cookie: string) =>
+    (await post("/api/me", {}, { cookie })).json();
+  const { organizations, connecting } = await me(a.cookie);
+  assert.deepEqual(organizations, [
+    { id: org, name: "Team" },
+    { id: other, name: "Other" },
+  ]);
+  assert.equal(connecting.address, origin + "/mcp");
+  assert.equal((await me(c.cookie)).organizations.length, 1);
+  assert.equal((await post("/api/me")).status, 401);
+  // It is for the page. An agent has the tool `workspace`.
+  const { headers } = agent(["read"]);
+  assert.equal((await post("/api/me", {}, headers)).status, 404);
+});
+
+test("each address takes only what it is for", async (t) => {
+  const { app, a, other, post, agent } = setup(t);
+  const { headers } = agent(["read"]);
+  const cookie = { cookie: a.cookie };
+  const get = async (path: string, headers: Record<string, string>) =>
+    (await app.request(origin + path, { headers })).status;
+  for (const path of ["/mcp", ...toolNames.map((name) => "/api/" + name)])
+    assert.equal(await get(path, headers), 405, path);
+  for (const path of ["/api/nothing", "/api/toString", "/nothing", "/api/"])
+    assert.equal((await post(path, {}, cookie)).status, 404, path);
+  assert.equal((await post("/mcp", {}, cookie)).status, 401, "Not for people");
+  const large = { text: "x".repeat(2 * 1024 * 1024) };
+  assert.equal((await post("/api/projects", large, cookie)).status, 413);
+  // Without a choice it is the first organization of a person.
+  await post("/api/commit", create(null), cookie);
+  const { headers: json } = new Request(origin, {
+    headers: { ...cookie, origin, "content-type": "application/json" },
+  });
+  const list = await app.request(origin + "/api/projects", {
+    method: "POST",
+    headers: json,
+    body: "{}",
+  });
+  assert.equal((await list.json()).projects[0].key, project);
+  const elsewhere = { ...cookie, "x-organization": other };
+  const none = await post("/api/projects", {}, elsewhere);
+  assert.deepEqual((await none.json()).projects, []);
+});
