@@ -1,0 +1,48 @@
+{
+  "name": "@agent-kit/product",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "What a product needs to work in Agent Kit: the contract of its tools, a check for its CI, and its panel's connection to the chat.",
+  "private": true,
+  "exports": {
+    ".": "./src/contract.ts",
+    "./check": "./src/check.ts",
+    "./panel": "./src/panel.ts",
+    "./page": "./src/page.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/contract.d.ts",
+        "default": "./dist/contract.js"
+      },
+      "./check": {
+        "types": "./dist/check.d.ts",
+        "default": "./dist/check.js"
+      },
+      "./panel": {
+        "types": "./dist/panel.d.ts",
+        "default": "./dist/panel.js"
+      },
+      "./page": {
+        "types": "./dist/page.d.ts",
+        "default": "./dist/page.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  }
+}

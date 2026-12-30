@@ -9,8 +9,11 @@ importers:
   .:
     dependencies:
       '@agent-access/client':
-        specifier: file:vendor/agent-access-client-0.2.3.tgz
-        version: file:vendor/agent-access-client-0.2.3.tgz
+        specifier: file:vendor/agent-access-client-0.3.0.tgz
+        version: file:vendor/agent-access-client-0.3.0.tgz
+      '@agent-kit/product':
+        specifier: workspace:*
+        version: link:packages/product
       '@hono/node-server':
         specifier: ^1.19.5
         version: 1.19.20(hono@4.13.28)
@@ -24,15 +27,15 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@biomejs/biome':
+        specifier: 2.6.12
+        version: 2.6.12
       '@types/node':
-        specifier: 22.20.8
-        version: 22.20.8
+        specifier: ^26.6.12
+        version: 26.6.12
       playwright:
         specifier: 1.66.1
         version: 1.66.1
-      prettier:
-        specifier: ^3.5.3
-        version: 3.5.3
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -40,11 +43,78 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
 
+  packages/product: {}
+
 packages:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.2.3.tgz':
-    resolution: {integrity: sha512-bXK1iqMDbtQCNovKr6HVo/53lC4AciLyUbKswo+MqPQ5ifF4rgOFeYHsTmtvv+tE6HAkDcPKzxGIejU9cBfMjQ==, tarball: file:vendor/agent-access-client-0.2.3.tgz}
-    version: 0.2.3
+  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz':
+    resolution: {integrity: sha512-6XjXEjbD81FsNDtFKkz92wsDPwJPiGt06gP780Nq04aQSawNTZFv3eDr5hZnCiPa+uXY4W8KxIksemjxP8pmSw==, tarball: file:vendor/agent-access-client-0.3.0.tgz}
+    version: 0.3.0
+
+  '@biomejs/biome@2.6.12':
+    resolution: {integrity: sha512-gOBoblH1yDwGDBlg0uk8lc+Gwynfcj38FzUljRRR+6bG8m+ehK+FjRf3NbrcwRR90v3/4lBs09/Whmfzx+viRA==}
+    engines: {node: '>=14.21.3'}
+    hasBin: true
+
+  '@biomejs/cli-android-arm64@2.6.12':
+    resolution: {integrity: sha512-IomsLUHUkuYpYpouD7AYqECfCM46xsyXemo7xjkd5C+zlcSJvjIPPa0wzzGfTfmCBUiC+rKuW9sXYn0Vfk8tpw==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [android]
+
+  '@biomejs/cli-android-x64@2.6.12':
+    resolution: {integrity: sha512-z28SizvS6u+HPCfK/S+3nTGYFyOiGxIopQfJpEJ3aoVqeGNxeFr5pT1lW7BVVMtLNa0z7ksjcee+n75V/rvg+A==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [android]
+
+  '@biomejs/cli-darwin-arm64@2.6.12':
+    resolution: {integrity: sha512-vr6zQkC+ZFPbKWaoO4PKNPy/mW/zRT+OoEj4GiZhWuRQqZKECen+VY9RVeWYl6gTkiuOIQFsrjOA1M9jtimF9A==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@biomejs/cli-darwin-x64@2.6.12':
+    resolution: {integrity: sha512-+BJVm/dCeYKnWnlsnM1NKt1Gaix31R3NN9BP9T9gTIxJe81nLmeqmtRoaD2EVdcUzmf24y5HltNxStKZA+KUGQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@biomejs/cli-linux-arm64-musl@2.6.12':
+    resolution: {integrity: sha512-Bb+f8G090Id/nwU0JZ5wim/B5yvc8WneKrvKuSkHhBjohMhPPLB470HkcZFXMVUHo9+wDafyCwA7JdARsNTkqQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@biomejs/cli-linux-arm64@2.6.12':
+    resolution: {integrity: sha512-svID4XcOK/+/UHp6g0zdxoomMs2lNKFBVq3/92w95FGUV3AWfcA6Oi/Rl8pqT6h0kUPFqlZTtd/oSlyXQIuIBQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@biomejs/cli-linux-x64-musl@2.6.12':
+    resolution: {integrity: sha512-VJfiN8dhl4X3OIqFPEArb4mDpZIkXZIQ87QuldjNgECPm7qJBYTpWxzGKHK+e5dTEYf7VxMgObzASAUZiQK2DA==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [linux]
+
+  '@biomejs/cli-linux-x64@2.6.12':
+    resolution: {integrity: sha512-EcrU1ZkYOeGu6lzA5SGqtb2VwJlU3oYg9s5e5X8stKwcPO6KnOT4pZnMAxq6T9iTUbOgT1v5TG2jLjKkM3dTAg==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [linux]
+
+  '@biomejs/cli-win32-arm64@2.6.12':
+    resolution: {integrity: sha512-1vENcqyuHk6T7BhHofv5WwEjqJe4l2GFYEsSuWdLPqeliWMuS4/DLJ7tE759KlVukKcX9W1+u22Wngfr/7w5lQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@biomejs/cli-win32-x64@2.6.12':
+    resolution: {integrity: sha512-qhKrlRlhBo0gnkcWEgewBMBnq9Czv79vZvywR6PtVPO72KLdLF5pjsL+tOSSxXeCtHCCjObsEg+RLjF3L33sNw==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [win32]
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -218,8 +288,8 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@types/node@22.20.8':
-    resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -623,11 +693,6 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  prettier@3.5.3:
-    resolution: {integrity: sha512-QQtaxnoDJeAkDvDKWCLiwIXkTgRhwYDEQCghU9Z6q03iyek/rxRh/2lC3HB7P8sWT2xC/y5JDctPLBIGzHKbhw==}
-    engines: {node: '>=14'}
-    hasBin: true
-
   proxy-addr@2.0.8:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
@@ -712,8 +777,8 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
-  undici-types@6.21.0:
-    resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+  undici-types@8.9.0:
+    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
   unpipe@1.0.0:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
@@ -741,7 +806,50 @@ packages:
 
 snapshots:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.2.3.tgz': {}
+  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz': {}
+
+  '@biomejs/biome@2.6.12':
+    optionalDependencies:
+      '@biomejs/cli-android-arm64': 2.6.12
+      '@biomejs/cli-android-x64': 2.6.12
+      '@biomejs/cli-darwin-arm64': 2.6.12
+      '@biomejs/cli-darwin-x64': 2.6.12
+      '@biomejs/cli-linux-arm64': 2.6.12
+      '@biomejs/cli-linux-arm64-musl': 2.6.12
+      '@biomejs/cli-linux-x64': 2.6.12
+      '@biomejs/cli-linux-x64-musl': 2.6.12
+      '@biomejs/cli-win32-arm64': 2.6.12
+      '@biomejs/cli-win32-x64': 2.6.12
+
+  '@biomejs/cli-android-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-android-x64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-darwin-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-darwin-x64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-arm64-musl@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-x64-musl@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-x64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-win32-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-win32-x64@2.6.12':
+    optional: true
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -847,9 +955,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@types/node@22.20.8':
+  '@types/node@26.6.12':
     dependencies:
-      undici-types: 6.21.0
+      undici-types: 8.9.0
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
@@ -1205,8 +1313,6 @@ snapshots:
     dependencies:
       playwright-core: 1.66.1
 
-  prettier@3.5.3: {}
-
   proxy-addr@2.0.8:
     dependencies:
       forwarded: 0.2.0
@@ -1341,7 +1447,7 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.1.2
       '@typescript/typescript-win32-x64': 7.1.2
 
-  undici-types@6.21.0: {}
+  undici-types@8.9.0: {}
 
   unpipe@1.0.0: {}
 

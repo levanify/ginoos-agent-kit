@@ -1,7 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { Tool, CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { Session, Product } from "./products.ts";
+import type { Session } from "./session.ts";
+import { route } from "./tools.ts";
 
 const keyName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/);
 const request = z.strictObject({
@@ -50,21 +51,17 @@ export const referenceTools: Tool[] = [
 
 /** Authenticated locators are bound to the installation, organization, product endpoint and action version.
  * The first configured key issues links. Older keys are decryption-only during rotation. */
-export function references(
-  raw: string | undefined,
-  origin: string,
-  configured: Map<Product, string>,
-) {
+export function references(raw: string | undefined, origin: string) {
   if (!raw) return;
   const keys = raw.split(",").map((s) => {
-    if (!/^[a-fA-F0-9]{64}$/.test(s))
-      throw Error("KIT_REFERENCE_KEYS requires 32-byte hex keys");
+    if (!/^[a-fA-F0-9]{64}$/.test(s)) throw Error("KIT_REFERENCE_KEYS requires 32-byte hex keys");
     return Buffer.from(s, "hex");
   });
+  const [issuing = Buffer.alloc(0)] = keys;
   if (keys.length > 4) throw Error("At most four reference keys");
   function seal(value: z.infer<typeof sealed>, aad: Buffer) {
     const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", keys[0]!, iv);
+    const cipher = createCipheriv("aes-256-gcm", issuing, iv);
     cipher.setAAD(aad);
     const data = Buffer.concat([
       iv,
@@ -73,20 +70,16 @@ export function references(
       cipher.getAuthTag(),
     ]);
     return encoded.parse({
-      reference: "kitref.v1." + data.toString("base64url"),
+      reference: `kitref.v1.${data.toString("base64url")}`,
     });
   }
-  function open(ref: string, aad: Buffer) {
+  function open(ref: string, aad: Buffer): z.infer<typeof sealed> | undefined {
     const payload = ref.slice(10);
     const data = Buffer.from(payload, "base64url");
     if (data.toString("base64url") !== payload || data.length < 29) return;
     for (const key of keys) {
       try {
-        const decipher = createDecipheriv(
-          "aes-256-gcm",
-          key,
-          data.subarray(0, 12),
-        );
+        const decipher = createDecipheriv("aes-256-gcm", key, data.subarray(0, 12));
         decipher.setAAD(aad);
         decipher.setAuthTag(data.subarray(-16));
         const json = Buffer.concat([
@@ -95,31 +88,30 @@ export function references(
         ]).toString();
         return sealed.parse(JSON.parse(json));
       } catch {
-        continue;
+        // Made with another key, or not by us.
       }
     }
+    return undefined;
   }
   return async function use(
     session: Session,
     organization: string,
     issue: boolean,
     input: unknown,
-    record: (product: Product, tool: string) => void,
+    record: (product: { handle: string; name: string; personal: boolean }, tool: string) => void,
   ): Promise<CallToolResult | undefined> {
-    const aad = Buffer.from(
-      JSON.stringify(["kitref.v1", origin, organization]),
-    );
+    const aad = Buffer.from(JSON.stringify(["kitref.v1", origin, organization]));
     const prior = issue ? undefined : open(encoded.parse(input).reference, aad);
     const intent = issue ? request.parse(input) : prior;
     if (!intent) return;
-    const target = await session.route(intent.tool);
-    if (!target || target.plain || target.name === "memory") return;
-    const resource = configured.get(target.name);
-    if (!resource || (prior && prior.resource !== resource)) return;
-    const service = await session.connect(target.name);
-    const action = await service?.find(target.tool);
+    const target = route(intent.tool);
+    const service = target && !target.plain && (await session.connect(target.handle));
+    // What is personal is never linked from shared work.
+    if (!service || service.product.personal) return;
+    const { resource } = service.product;
+    if (prior && prior.resource !== resource) return;
+    const action = await service.find(target.tool);
     if (
-      !service ||
       !action?.allowed ||
       !action.model ||
       !action.reads ||
@@ -134,20 +126,15 @@ export function references(
       !action.reference.every((f) => fields.includes(f))
     )
       return;
-    record(target.name, target.tool);
+    record(service.product, target.tool);
     const result = await service.call(target.tool, intent.locator);
     if (result.isError) return;
     if (!issue)
       return {
         content: result.content,
-        ...(result.structuredContent
-          ? { structuredContent: result.structuredContent }
-          : {}),
+        ...(result.structuredContent ? { structuredContent: result.structuredContent } : {}),
       };
-    const link = seal(
-      { ...intent, version: action.actionVersion, resource },
-      aad,
-    );
+    const link = seal({ ...intent, version: action.actionVersion, resource }, aad);
     return {
       content: [{ type: "text", text: JSON.stringify(link) }],
       structuredContent: link,

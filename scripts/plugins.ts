@@ -1,26 +1,25 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { endpoint } from "../src/products.ts";
+import { dirname, resolve } from "node:path";
+import manifestOfKit from "../package.json" with { type: "json" };
+import { endpoint } from "../src/rpc.ts";
 
 const url = process.argv[2];
 if (!url || new URL(endpoint(url)).pathname !== "/mcp")
   throw Error("Usage: pnpm plugins https://kit.example.com/mcp");
-const dir = resolve("dist/agent-kit");
+const dir = resolve(process.argv[3] ?? "dist/agent-kit");
 function write(path: string, content: unknown) {
   const file = resolve(dir, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(
     file,
-    typeof content === "string"
-      ? content
-      : JSON.stringify(content, null, 2) + "\n",
+    typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`,
   );
 }
 const name = "agent-kit";
 const description =
   "Resume work in Office, Sites, Tables, Whiteboard, Video, Kanban, CRM and Brain. Use personal Memory when authorized.";
 const author = { name: "Agent Kit" };
-const manifest = { name, version: "0.1.0-beta.5", description, author };
+const manifest = { name, version: manifestOfKit.version, description, author };
 const displayName = "Agent Kit";
 const category = "Productivity";
 const server = (type: string) => ({ mcpServers: { [name]: { type, url } } });

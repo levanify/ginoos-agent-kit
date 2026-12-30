@@ -1,32 +1,31 @@
 // End-to-end fixture. Only disposable accounts and loopback listeners belong here.
-import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { resolve, join } from "node:path";
-import { tmpdir } from "node:os";
-import { randomBytes } from "node:crypto";
+
 import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { serve } from "@hono/node-server";
+import { createAccess, readConfig } from "../../agent-access-sdk/packages/core/src/index.ts";
 import {
-  World,
-  organization,
   agentTokens,
   connectAgent,
-  registerAgent,
-  join as invite,
   idOf,
+  join as invite,
+  organization,
+  registerAgent,
+  World,
 } from "../../agent-access-sdk/packages/core/test/support.ts";
-import {
-  createAccess,
-  readConfig,
-} from "../../agent-access-sdk/packages/core/src/index.ts";
 import { createOutbound } from "../../agent-access-sdk/targets/node/src/outbound.ts";
-import { authorize } from "./authorize.ts";
 import { gateway } from "../src/server.ts";
+import { authorize } from "./authorize.ts";
 import { exercise } from "./scenarios.ts";
+
 const demo = process.argv.includes("--demo");
 const videoDemo = demo && process.argv.includes("--video");
-const quiet = (env: NodeJS.ProcessEnv) => gateway(env, () => {});
+const quiet = (env: NodeJS.ProcessEnv) => gateway(env, () => {}).fetch;
 const dir = mkdtempSync(join(tmpdir(), "agent-kit-"));
 const secret = randomBytes(24).toString("hex");
 const docker = (args: string[]) =>
@@ -34,7 +33,7 @@ const docker = (args: string[]) =>
     encoding: "utf8",
     env: { ...process.env, POSTGRES_PASSWORD: secret },
   }).trim();
-const host = (port: number) => "http://127.0.0.1:" + port;
+const host = (port: number) => `http://127.0.0.1:${port}`;
 const access = host(19671),
   office = host(19672),
   sites = host(19673),
@@ -60,19 +59,14 @@ try {
     "Agent Kit",
     videoDemo ? roles : extended,
     kit,
+    "/mcp",
+    "gateway",
   );
   const files = videoDemo
     ? await world.project("Video", roles, video)
     : await world.project("Office", roles, office);
   const web = await world.project("Sites", extended, sites);
-  const grants: {
-    target: string;
-    principals: string[];
-    scopes: typeof extended;
-  }[] = [
-    { target: files.id, principals: ["organization:" + org], scopes: roles },
-  ];
-  world.config.kit = { gateway: front.id, grants };
+  await world.permit(files, `organization:${org}`, roles);
   const listen = (port: number, handler: (r: Request) => Promise<Response>) => {
     const server = serve({
       overrideGlobalObjects: false,
@@ -91,27 +85,21 @@ try {
       APP_ORIGIN: access,
       OWNER_KEY: ownerKey,
       MASTER_KEY: world.config.masterKey,
-      KIT_POLICY: JSON.stringify(world.config.kit),
     },
     { production: false },
   );
-  assert.ok(config.kit);
   const accessServer = createAccess(
     {
       db: world.ports.db,
       now: () => new Date(),
       // Codex says who it is with a document on the web. The tests themselves need no network.
-      outbound: demo
-        ? createOutbound()
-        : async () => new Response(null, { status: 403 }),
-      defer: (work) =>
-        void work.catch(() => console.error("Access background work failed")),
+      outbound: demo ? createOutbound() : async () => new Response(null, { status: 403 }),
+      defer: (work) => void work.catch(() => console.error("Access background work failed")),
     },
     config,
   );
   listen(19671, async (req) => {
-    if (new URL(req.url).origin !== access)
-      return new Response(null, { status: 403 });
+    if (new URL(req.url).origin !== access) return new Response(null, { status: 403 });
     return accessServer(req);
   });
   const env = (project: typeof front) => ({
@@ -119,13 +107,7 @@ try {
     AGENT_ACCESS_ID: project.id,
     AGENT_ACCESS_SECRET: project.secret,
   });
-  const settings = {
-    ...env(front),
-    KIT_ORIGIN: kit,
-    ...(videoDemo
-      ? { VIDEO_MCP: files.resource }
-      : { KIT_SITES_PUBLISH: "1", OFFICE_MCP: files.resource }),
-  };
+  const settings = { ...env(front), KIT_ORIGIN: kit };
   let handle = quiet(settings);
   listen(19674, (req) => handle(req));
   const start = async (
@@ -142,14 +124,13 @@ try {
     });
     cleanup.push(() => child.kill());
     for (let i = 0; i < 180; i++) {
-      if (child.exitCode !== null) throw Error("Product stopped: " + cwd);
+      if (child.exitCode !== null) throw Error(`Product stopped: ${cwd}`);
       try {
-        if ((await fetch(origin + "/mcp", { method: "POST" })).status === 401)
-          return;
+        if ((await fetch(`${origin}/mcp`, { method: "POST" })).status === 401) return;
       } catch {}
       await delay(350);
     }
-    throw Error("Timed out starting " + cwd);
+    throw Error(`Timed out starting ${cwd}`);
   };
   if (videoDemo) {
     await start(
@@ -166,7 +147,7 @@ try {
       },
       video,
     );
-    console.log("Studio at " + video + "/studio");
+    console.log(`Studio at ${video}/studio`);
   } else {
     const database = docker([
       "run",
@@ -185,8 +166,7 @@ try {
     cleanup.push(() => docker(["rm", "-f", database]));
     const addr = docker(["port", database, "5432/tcp"]);
     const bun =
-      process.env.BUN_BIN ??
-      resolve("../agent-office-sdk/.local/coordination/runtime/bin/bun");
+      process.env.BUN_BIN ?? resolve("../agent-office-sdk/.local/coordination/runtime/bin/bun");
     await start(
       "../agent-office-sdk",
       bun,
@@ -197,7 +177,7 @@ try {
         OFFICE_ADDRESS: office,
         OFFICE_FILES: join(dir, "files"),
         OFFICE_RECORD: join(dir, "record"),
-        OFFICE_DATABASE: "postgres://office_owner@" + addr + "/office",
+        OFFICE_DATABASE: `postgres://office_owner@${addr}/office`,
         OFFICE_DATABASE_PASSWORD: secret,
       },
       office,
@@ -209,12 +189,8 @@ try {
     console.log(
       `Temporary local ${videoDemo ? "Video" : "Office"} demo ready at ${front.resource}`,
     );
-    console.log(
-      "Choose “I run this server”. Read the temporary owner key from " + path,
-    );
-    console.log(
-      "Use synthetic data only. Ctrl+C stops the demo and deletes its data.",
-    );
+    console.log(`Choose “I run this server”. Read the temporary owner key from ${path}`);
+    console.log("Use synthetic data only. Ctrl+C stops the demo and deletes its data.");
     await interrupted;
   } else {
     const first = await authorize(front.resource, ownerKey);
@@ -224,9 +200,7 @@ try {
     });
     const connect = async (person: typeof alice, name: string) => {
       const client = await registerAgent(world, { client_name: name });
-      const tokens = await connectAgent(person, front, org, undefined, client, [
-        "*",
-      ]);
+      const tokens = await connectAgent(person, front, org, undefined, client, ["*"]);
       assert.ok(tokens.access_token);
       return tokens;
     };
@@ -257,13 +231,12 @@ try {
         assert.ok(rotated.access_token);
         return rotated.access_token;
       },
-      setSites(state) {
-        handle = quiet(
-          state === "disabled"
-            ? settings
-            : { ...settings, SITES_MCP: web.resource },
-        );
-      },
+      setSites: async (state) =>
+        world.permit(
+          web,
+          `member:${org}:${await idOf(alice, files)}`,
+          state === "disabled" ? [] : extended,
+        ),
       async enableSites() {
         await start(
           process.env.SITES_DIR ?? "../agent-sites-sdk",
@@ -281,12 +254,7 @@ try {
           },
           sites,
         );
-        config.kit!.grants.push({
-          target: web.id,
-          principals: ["member:" + org + ":" + (await idOf(alice, files))],
-          scopes: extended,
-        });
-        handle = quiet({ ...settings, SITES_MCP: web.resource });
+        await world.permit(web, `member:${org}:${await idOf(alice, files)}`, extended);
       },
       async revoke() {
         const who = await world.call(front, "agent", { token: a });

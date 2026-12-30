@@ -1,5 +1,10 @@
 *
 !package.json
 !pnpm-lock.yaml
+!pnpm-workspace.yaml
 !vendor
+!packages
 !src
+**/node_modules
+**/dist
+**/test

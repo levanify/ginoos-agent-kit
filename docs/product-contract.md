@@ -1,54 +1,114 @@
 # What a product tells Kit
 
-Kit keeps the product names and panel address prefixes in [its catalog](../src/products.ts). Everything else about them, it reads from the products themselves.
+Kit knows no product by name. Agent Access says that a product exists, where it is, and its **handle**: the word in front
+of its tools, such as `tables` in `tables_read_base`. Everything else Kit reads from the product, in `_meta.kit` of its
+normal MCP answers. Models do not see that, and other clients ignore it.
 
-## Why
+## Connect a product of your own
 
-Kit used to keep its own copy of each product's tools, date fields and refusal words. When a product changed, Kit broke without any error. Two bugs in the home view came from that, and `sites_trash_site` was offered to connections that Sites would always refuse. Now the product owns these facts, and its own tests check them.
+1. Serve MCP over HTTP at `/mcp`, and take people and agents from Agent Access with `@agent-access/client`.
+2. Give each tool a contract, as below. The types are in `@agent-kit/product`.
+3. Commit a snapshot of the tools, and compare it in a test, as below.
+4. Report what agents did, as below.
+5. `agent-access connect --name Invoices --url https://invoices.example.com --handle invoices`, then
+   `agent-access permit Invoices --to "Acme" --scopes read,write`.
 
-## The contract, version 1
+[Agent Video](https://github.com/levanify/agent-video-sdk) is the smallest complete example.
 
-A product adds `_meta.kit` to its normal MCP answers. Models do not see it, and clients other than Kit ignore it. No extra tool or address is needed.
+## On a tool, in `tools/list`
 
-### On a tool, in `tools/list`
+| Field | Meaning |
+| --- | --- |
+| `v` | Always `1`. Kit leaves out a tool without it |
+| `scope` | `read`, `write` or `publish`: what a connection needs. Otherwise `read` for a tool with `readOnlyHint`, and `write` for any other |
+| `retry` | What to do when nobody heard whether a call was done. `read`: send it again. `key`: send the same call with the same key again, and it happens once. `job`: look the job up. `reconcile`: look at the current state first, which is assumed if nothing is said about a write |
+| `requires` | Arguments that are optional in the product, but not through Kit, such as the revision that an edit is for |
+| `reference` | On a read: the arguments that say which item it opens. Turns on links to it |
+| `actionVersion` | Goes up with each change of what the tool takes, returns or needs. Otherwise 1 |
+| `home` | `{ "search": "text" }` on the one tool that lists recent work: the argument that takes the words to look for |
+| `start` | The text of a button in the home view that calls this tool without arguments |
 
-| Field      | Meaning                                                                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `v`        | Always `1`. Kit offers only tools that have this. A tool without it, or with a version Kit does not know, stays out.                     |
-| `scope`    | `read`, `write` or `publish`: what a connection needs. If left out, a tool with `readOnlyHint` needs `read` and any other needs `write`. |
-| `panel`    | `true` if the product's own panel calls the tool by its plain name. Kit then also offers that name, to panels only.                      |
-| `requires` | Arguments that are optional in the product, but not through Kit.                                                                         |
-| `home`     | `{ "search": "text" }` on the one tool that lists recent work. `search` names the argument that takes the words to look for.             |
-| `start`    | The text of a button in the home view that calls this tool without arguments.                                                            |
+A tool that only the product's panel should call has `ui.visibility: ["app"]`, as MCP Apps define it. Kit offers it as
+`<handle>_<tool>`, marked in the same way, and chat apps keep it from the model.
 
-A tool whose standard `ui.visibility` is `["app"]` is offered only by its plain name, to panels.
+`panel` is only for panels from before 0.1, which call their tools by plain names. New products do not use it.
 
-### On a result, in `tools/call`
+## On a result, in `tools/call`
 
-| Field     | Meaning                                                                                                                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`   | From the `home` tool: at most 30 pieces of work, latest change first, or best match first after a search.                                                                                                             |
-| `refused` | `"request"` if something is wrong with the request itself, such as a stale revision. A panel may then keep what it shows. Without this, a panel takes an error as a sign that access may be gone, and empties itself. |
+| Field | Meaning |
+| --- | --- |
+| `items` | From the `home` tool: at most 30 pieces of work, the latest change first, or the best match after a search |
+| `refused` | `"request"` if something is wrong with the request itself, such as an old revision. A panel then keeps what it shows. Without this it takes an error as a sign that access may be gone, and empties itself |
+| `unconfirmed` | `true` if the product itself does not know whether it was done |
+| `writable` | `false` if this person or connection may only read. A panel then offers no way to change something |
 
-An item has `id`, `title`, `type`, and `open`, which is `{ "tool", "arguments" }` with the plain name of the tool. `at` (ISO time of the last change) and `place` are optional.
+An item has `id`, `title`, `type` and `open`, which is `{ "tool", "arguments" }` with the plain name of the tool. `at`
+(ISO time of the last change) and `place` are optional.
 
-New fields can be added to version 1 if older readers can ignore them. Anything else is version 2.
+## Panels
 
-## What Kit still decides
+A panel is a `ui://` resource of the product, with the type `text/html;profile=mcp-app`. Kit passes it on with an
+address of its own, so two products can use the same one. It writes the handle into the page. Call tools like this, and
+the panel works in Kit and without it:
 
-- Which products exist, their addresses, and that Memory is personal.
-- Access. Marking a tool never grants anything: Agent Access limits every pass, and the product checks it again.
-- The panels for Tables, Whiteboard, Brain and Memory, until these move into their products.
+```ts
+import { toolName } from "@agent-kit/product/panel";
+app.callServerTool({ name: toolName("edit_base"), arguments: { base, revision, edits } });
+```
+
+Without a build step, `panelPage` makes the whole panel from one script. It brings the connection to the chat, and what
+every panel has to get right: it empties itself when access ends, keeps what somebody typed, sends a change whose
+answer was lost as the same change, and asks less often when nobody looks.
+
+```ts
+import { panelPage } from "@agent-kit/product/page";
+const panel = panelPage("agent-invoices", "Invoices", readFileSync("panel.js", "utf8"));
+// panel.resource goes into resources/list, panel.contents into resources/read, and panel.resource.uri into
+// `_meta.ui.resourceUri` of the tool that opens it.
+```
+
+`showPanel` of `@agent-kit/product/testing` shows any panel in a real browser with a stand-in for the chat app.
+
+Put a version or a hash into the address of the panel when its page changes, because chat apps keep pages.
+
+## Stay compatible
+
+Products are released without asking Kit, so each checks itself. In a test of the product, with the lists that it serves
+to somebody who may do everything:
+
+```ts
+import { checkContract } from "@agent-kit/product/check";
+checkContract("tests/kit-contract.json", { tools, resources });
+```
+
+It fails if Kit could not work with the tools, if one is gone, or if one changed without a higher `actionVersion`.
+`UPDATE_CONTRACT=1` writes the file. Commit it with the change.
+
+Agents also keep old tool lists in open chats. So add an optional argument rather than change one, and keep an old tool
+until nobody calls it.
+
+## Report what agents did
+
+```ts
+people.record(agent, { action: "edit_base", outcome: "ok", trace: traceOf(request), item: base, ms });
+```
+
+`agent` is what `people.agent(request)` returned. `item` is an id, and never a title or anything that somebody wrote. It
+does not wait and does not throw. Call `await people.recorded()` when the server stops.
+
+- Report where the action runs, and not at `/mcp`: an agent can come in over HTTP too.
+- Leave out reads by tools that only a panel can call. A panel that looks for news is not an agent that did something.
+- Kit reports its calls too, and Agent Access shows each once. See the page **Agent actions** there.
 
 ## When a product does not answer
 
-Kit remembers the last tool list of each connection and uses it when the product is slow or down, so its tools stay in the chat.
+Kit remembers the last list of tools for each connection, and uses it when the product is slow or down, so its tools stay
+in the chat.
 
 - **Per connection, never shared.** Descriptions can hold details of one organization.
-- **Access first.** The list is used only after Agent Access has agreed again, and only for what the connection may do now. If the product itself says no, nothing is shown.
-- **In memory only**, for the 500 lists used last. A restart forgets them, and Kit still stores nothing.
-- For a connection that Kit has not seen before, the description of `kit_home` names the products that are missing, so the model can say so.
+- **Access first.** The list is only used after Agent Access has agreed again, and only for what the connection may do
+  now. If the product itself says no, nothing is shown.
+- **In memory only**, for the 500 lists used last. A restart forgets them.
+- For a connection that Kit has not seen, the description of `kit_home` names the products that are missing.
 
-## Order of release
-
-Products first, then Kit. A product with the contract works with older versions of Kit. This version of Kit leaves out a product without the contract and logs `no contract`.
+New fields can be added to version 1 if an older reader can ignore them. Anything else is version 2.

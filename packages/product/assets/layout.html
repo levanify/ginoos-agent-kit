@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{name}}</title>
+  <style>
+    :root {
+      font: 14px system-ui;
+      color-scheme: light dark;
+      --edge: color-mix(in srgb, currentColor 18%, transparent);
+      --accent: #08776b;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+    }
+    h1 {
+      font-size: 1.25rem;
+      letter-spacing: -0.03em;
+      margin: 4px 0 12px;
+    }
+    h2 {
+      font-size: 1.05rem;
+    }
+    header,
+    .row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 8px 0;
+    }
+    header {
+      justify-content: space-between;
+    }
+    input,
+    textarea,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 1px solid var(--edge);
+      padding: 8px 10px;
+      border-radius: 8px;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    input,
+    textarea {
+      flex: 1;
+      min-width: 0;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    button.main {
+      color: white;
+      background: var(--accent);
+    }
+    button:focus-visible,
+    input:focus,
+    select:focus {
+      outline: 2px solid #00a192;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: inherit;
+      line-height: 1.65;
+    }
+    button.link {
+      padding: 0 6px;
+      margin: 0 2px;
+      font-size: 0.85em;
+    }
+    #status {
+      min-height: 1.5em;
+      margin: 8px 0;
+      overflow-wrap: anywhere;
+    }
+    #status[data-alert="yes"] {
+      color: light-dark(#982f13, #ffb292);
+    }
+    .scroll {
+      overflow: auto;
+      /* A chat that fits the panel to its content gives it almost no height at first. */
+      max-height: max(62vh, 320px);
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    td,
+    th {
+      text-align: left;
+      border-bottom: 1px solid var(--edge);
+      padding: 6px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: Canvas;
+    }
+    td button {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      min-width: 6em;
+      overflow-wrap: anywhere;
+    }
+    td button:hover,
+    button[aria-pressed="true"] {
+      background: color-mix(in srgb, #0aa68b 15%, transparent);
+    }
+    #canvas {
+      position: relative;
+      height: max(52vh, 320px);
+      touch-action: none;
+      overflow: hidden;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: radial-gradient(var(--edge) 1px, transparent 1px) 0 0/16px
+        16px;
+    }
+    #canvas button {
+      position: absolute;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      background: Canvas;
+      min-width: 12px;
+      min-height: 12px;
+      padding: 2px;
+      white-space: pre-wrap;
+      touch-action: none;
+    }
+    #canvas button[aria-pressed="true"] {
+      outline: 2px solid #0aa68b;
+    }
+    small {
+      opacity: 0.75;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    #work {
+      min-height: 5rem;
+    }
+  </style>
+  <header>
+    <h1>{{name}}</h1>
+    <button type="button" id="refresh">Refresh</button>
+  </header>
+  <div id="status" role="status">Opening…</div>
+  <main id="work"></main>
+  <!--script-->
+</html>

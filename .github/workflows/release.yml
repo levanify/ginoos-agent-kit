@@ -13,40 +13,43 @@ env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
 jobs:
   package:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]'
-      - uses: actions/checkout@v5
+      - run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
       - run: |
           test "v$(node -p 'require("./package.json").version')" = "$TAG"
-          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm install --frozen-lockfile
           pnpm plugins http://127.0.0.1:19674/mcp
           mkdir files
+          pnpm -C packages/product pack --pack-destination "$PWD/files"
           git archive --format=tar.gz --prefix="agent-kit-$TAG/" -o "files/agent-kit-$TAG.tar.gz" HEAD
           (cd dist && zip -qr "../files/agent-kit-local-demo-$TAG.zip" agent-kit)
           cd files
-          sha256sum *.tar.gz *.zip > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+          sha256sum *.tar.gz *.zip *.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gateway
           path: files/
   attach:
     needs: package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gateway
-      - run: gh release upload "$TAG" *.tar.gz *.zip SHA256SUMS --repo "$GITHUB_REPOSITORY"
+      - run: gh release upload "$TAG" *.tar.gz *.zip *.tgz SHA256SUMS --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
