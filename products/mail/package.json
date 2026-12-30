@@ -14,7 +14,7 @@
     "start": "node src/main.ts",
     "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts",
     "format": "prettier --write .",
-    "lint": "prettier --check . && biome lint --error-on-warnings .",
+    "lint": "biome lint --error-on-warnings . && prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test --test-force-exit --test-timeout=120000 \"tests/*.test.ts\"",
     "check": "node scripts/standard.mjs && pnpm lint && pnpm typecheck && pnpm test",

@@ -50,6 +50,9 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The server tests n
 | A background sync asks Agent Access first whether the person still exists | `tests/promises.test.ts` |
 | Browser tests use assertions that wait | `lint/waiting.grit` |
 | No real mail, address or token in tests, fixtures, documents or commits. Use `example.com` | Your care |
+| The rules that judge a pull request come from `main`. `scripts/standard.mjs` and `guard.yml` are copies of agent-kit and are never edited here | `.github/workflows/guard.yml` |
 | Say in `docs/release.md` what only simulated providers have shown | Your care |
+
+When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
 
 A bug fix starts with a test that fails without it. Commits read `type(scope): subject`. Releases are plain numbers, and `CHANGELOG.md` says what changed for users.
