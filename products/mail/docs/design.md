@@ -109,6 +109,8 @@ A later bounce is a separate delivery event. The service can deduplicate its own
 
 ## Agent Kit integration
 
+**Not built, and not to be built without the owner's decision.** Mail stays outside Agent Kit and has no MCP tools, because of the Google rules in the next section. [AGENTS.md](../AGENTS.md) says what enforces this. The rest of this section is the original proposal.
+
 The local [Agent Access guide](https://github.com/levanify/agent-access-sdk/blob/ed6c0dc9d8d7325bfafeedbe3ddfb56247258fe6/docs/connect.md) and [Kit contract](https://github.com/levanify/agent-kit/blob/318b83d3264d95c47d9acea76e5db3918d9b5835/docs/product-contract.md) describe identity, product passes and MCP metadata. Mail would need a new entry in [Kit’s catalog](https://github.com/levanify/agent-kit/blob/318b83d3264d95c47d9acea76e5db3918d9b5835/src/products.ts). These are proposed changes for a later release.
 
 - Register Mail as private to the connected person. Use Access for app identity and product passes. Mail separately authorizes the mailbox, provider transport and requested action on every call. Being in the same organization grants no mailbox access.
