@@ -333,7 +333,7 @@ test("agents learn how to sign in, and browsers are sent there", async (t) => {
   assert.match(visitor.headers.get("location") ?? "", /\/access\/signin/);
   const signedOut = await fetch(`${url}/v1/workspace`);
   assert.equal((await signedOut.json()).code, "signed_out");
-  assert.equal((await browser(alex)("/")).status, 200);
+  assert.equal((await browser(alex)("/v1/workspace")).status, 200);
   // The token of a local member opens nothing here.
   await assert.rejects(new CrmClient(url, "x".repeat(64)).workspace(), {
     code: "unauthorized",
