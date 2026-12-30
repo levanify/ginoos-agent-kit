@@ -342,3 +342,24 @@ test("captions keep their words and times through SRT and WebVTT", async () => {
     many,
   );
 });
+
+test("WebVTT may have a header, notes and styles, which are no captions", () => {
+  const cue = "00:01.000 --> 00:02.000\nHello";
+  const hello = [{ start: 1, seconds: 1, text: "Hello" }];
+  for (const text of [
+    `WEBVTT\n\n${cue}`,
+    `WEBVTT\n${cue}`,
+    `WEBVTT - Lesson one\nKind: captions\nLanguage: en\n\n${cue}`,
+    `WEBVTT\n\nNOTE made by a tool\n\n${cue}\n\nNOTE\nThe end\nof the file`,
+    `WEBVTT\r\n\r\nSTYLE\r\n::cue { color: red }\r\n\r\nREGION\r\nid:a\r\n\r\n${cue}`,
+    `WEBVTT\n\nNOTE\n${cue}`, // A cue may be called NOTE.
+  ])
+    assert.deepEqual(parseCaptions(text), hello, text);
+  for (const text of [
+    "WEBVTT",
+    "WEBVTT\n\nNOTE nothing else",
+    `NOTE in SRT\n\n1\n${cue}`,
+    "WEBVTT\n\nNOTES\n\n" + cue,
+  ])
+    assert.throws(() => parseCaptions(text), { status: 400 }, text);
+});

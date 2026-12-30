@@ -6,14 +6,22 @@ function parseTime(value: string) {
   // Whole milliseconds first: 1 + 0.707 is not 1.707.
   return ((Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) * 1000 + Number(m[4])) / 1000;
 }
+/** Reads SRT, and WebVTT without its header, notes, styles and regions. */
 export function parseCaptions(text: string): Cut["subtitles"] {
   const normalized = text
     .replace(/^\uFEFF/, "")
     .replace(/\r\n?/g, "\n")
-    .trim()
-    .replace(/^WEBVTT[^\n]*\n+/, "");
-  if (!normalized) invalid("Supply at least one subtitle.");
-  return normalized.split(/\n[ \t]*\n+/).map((block, i) => {
+    .trim();
+  const web = /^WEBVTT(?=\s|$)/.test(normalized);
+  // The header ends at an empty line or at the first cue.
+  const body = web ? normalized.replace(/^.*(?:\n(?!.*-->).+)*/, "").trim() : normalized;
+  const blocks = body
+    .split(/\n[ \t]*\n+/)
+    .filter(
+      (block) => block && !(web && /^(?:NOTE|STYLE|REGION)(?=\s|$)/.test(block) && !block.includes("-->")),
+    );
+  if (!blocks.length) invalid("Supply at least one subtitle.");
+  return blocks.map((block, i) => {
     const lines = block.split("\n");
     if (!lines[0]?.includes("-->")) lines.shift();
     const [from, to, ...rest] = (lines.shift() ?? "").trim().split(/\s+-->\s+/);
