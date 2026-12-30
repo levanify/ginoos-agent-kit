@@ -75,5 +75,7 @@ What no check can see:
 - Name the columns in an `INSERT`. Without them the next `ADD COLUMN` breaks it.
 - Never change `tests/fixtures/before-steps.sql`. It is a database that 0.2.0 made.
 - A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
+- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
+  the check.
 - Releases are plain numbers such as `0.3.0`: in `package.json`, `src/mcp.ts` and `CHANGELOG.md`, which says what changed
   for users.
