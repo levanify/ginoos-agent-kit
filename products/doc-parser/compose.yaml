@@ -6,6 +6,9 @@
 x-docling: &docling
   image: ghcr.io/docling-project/docling-serve-cpu:v1.43.0
   restart: unless-stopped
+  # Whatever a file does to a worker, it does as nobody.
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   environment: &settings
     DOCLING_SERVE_ENG_KIND: rq
     DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://queue:6379/
@@ -52,8 +55,12 @@ services:
         limits: { cpus: "${DOC_PARSER_WORKER_CPUS:-4}", memory: "${DOC_PARSER_WORKER_MEMORY:-6g}" }
 
   queue:
-    image: redis:8-alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
+    user: "999:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     # Files wait here, in memory. Full, it refuses new ones instead of dropping some. Nothing is kept on disk: a client
     # that finds its file gone sends it again.
     command:
