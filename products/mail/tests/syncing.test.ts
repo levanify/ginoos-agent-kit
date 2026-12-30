@@ -51,6 +51,61 @@ function outlook() {
   })
   return { ...m, mails, news, broken, list: () => m.db.list(m.a) }
 }
+/** A Gmail mailbox. Its history is the ids in `history`, and it no longer knows points before `oldest`. */
+function gmail() {
+  const mails = new Set<string>(),
+    history: string[] = [],
+    broken = new Map<string, number>(),
+    box = { oldest: 0 }
+  const m = fake('gmail', (path) => {
+    const url = new URL('https://x.example' + path),
+      ask = (name: string) => Number(url.searchParams.get(name) ?? 0),
+      [, kind, id = ''] = url.pathname.split('/')
+    const historyId = String(history.length)
+    if (kind === 'profile') return json({ historyId })
+    if (kind === 'history') {
+      const from = ask('startHistoryId')
+      if (from < box.oldest) return status(404)
+      return json({ historyId, history: [{ messages: history.slice(from).map((id) => ({ id })) }] })
+    }
+    if (kind !== 'messages') return json({})
+    if (id) {
+      if (broken.has(id)) return status(must(broken.get(id)))
+      return mails.has(id) ? json({ id, threadId: id, labelIds: ['INBOX'] }) : status(404)
+    }
+    const from = ask('pageToken'),
+      to = from + ask('maxResults')
+    const messages = [...mails].reverse().map((id) => ({ id }))
+    return json({
+      messages: messages.slice(from, to),
+      ...(to < messages.length && { nextPageToken: String(to) }),
+    })
+  })
+  return {
+    ...m,
+    mails,
+    broken,
+    gmail: box,
+    list: () =>
+      m.db
+        .list(m.a)
+        .map((x) => x.id)
+        .sort(),
+    account: () => must(m.db.accounts()[0]),
+    arrive(...ids: string[]) {
+      for (const id of ids) {
+        mails.add(id)
+        history.push(id)
+      }
+    },
+    leave(id: string) {
+      mails.delete(id)
+      history.push(id)
+    },
+  }
+}
+const many = (count: number, name = 'm') =>
+  Array.from({ length: count }, (_, n) => name + String(n).padStart(4, '0'))
 
 test('Outlook may name only what changed in a message, and the rest stays as it was', async () => {
   const changed: Partial<Row> = {
@@ -103,4 +158,73 @@ test('a change of an Outlook message that is not here yet brings the whole messa
     list().map((m) => [m.subject, m.from.email]),
     [['About m1', 'boss@example.com']],
   )
+})
+
+test('a message that Gmail cannot give holds up no other, is counted, and comes when Gmail can give it', async () => {
+  const m = gmail(),
+    synced = async (missing: number | undefined) => {
+      const account = await m.box.sync()
+      assert.deepEqual([account.missing, account.error], [missing, undefined])
+    }
+  await m.box.sync()
+  m.broken.set('m0001', 500)
+  m.arrive(...many(9))
+  await synced(1)
+  assert.deepEqual(
+    m.list(),
+    many(9).filter((id) => id !== 'm0001'),
+  )
+  m.arrive(...many(5, 'n'))
+  await synced(1)
+  assert.equal(m.list().length, 13)
+  m.broken.clear()
+  await synced(undefined)
+  assert.equal(m.list().length, 14)
+  // The same for one that was deleted in the meantime.
+  m.broken.set('o0000', 500)
+  m.arrive(...many(2, 'o'))
+  await synced(1)
+  m.broken.clear()
+  m.mails.delete('o0000')
+  await synced(undefined)
+  assert.equal(m.list().length, 15)
+})
+
+test('one message that Outlook cannot give holds up no other', async () => {
+  const { box, mails, news, broken, list } = outlook()
+  mails.set('bad', outlookRow('bad'))
+  broken.add('bad')
+  news.inbox = [{ id: 'bad', isRead: true }, outlookRow('good')]
+  assert.equal((await box.sync()).missing, 1)
+  assert.deepEqual(
+    list().map((m) => m.id),
+    ['good'],
+  )
+  broken.clear()
+  assert.equal((await box.sync()).missing, undefined)
+  assert.equal(list().length, 2)
+})
+
+test('an outage of Gmail ends the sync early, and then everything comes, whatever stays broken', async () => {
+  const m = gmail()
+  await m.box.sync()
+  const news = many(60)
+  m.arrive(...news)
+  for (const [answer, asked] of [
+    [429, 4],
+    [500, 4],
+  ] as const) {
+    for (const id of news) m.broken.set(id, answer)
+    const before = m.calls.length
+    await assert.rejects(m.box.sync())
+    assert.ok(m.calls.length - before <= asked + 2, 'asked ' + (m.calls.length - before) + ' times')
+    assert.deepEqual(m.list(), [])
+    m.db.change(m.account(), { backoff: 0 })
+  }
+  // More broken messages than one group holds, and next to each other.
+  m.broken.clear()
+  for (const id of news.slice(0, 10)) m.broken.set(id, 500)
+  for (let pass = 0; pass < 4; pass++) await m.box.sync().catch(() => {})
+  assert.deepEqual(m.list(), news.slice(10))
+  assert.equal(m.account().missed?.length, 10)
 })
