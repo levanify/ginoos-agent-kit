@@ -4,6 +4,7 @@ import { Authorization } from '../src/auth.ts'
 import { client, origin, grant, input, fake, header, must } from './helpers.ts'
 import { mime, readMime } from '../src/content.ts'
 import { Graph } from '../src/graph.ts'
+import type { MailError } from '../src/sdk.ts'
 const json = Response.json.bind(Response)
 const status = (n: number) => new Response(null, { status: n })
 for (const p of ['gmail', 'outlook'] as const) {
@@ -330,3 +331,55 @@ test('push leases renew, use per-subscription state, and stop on disconnect', as
     assert.equal(calls[2]?.init.method, p === 'gmail' ? 'POST' : 'DELETE')
   }
 })
+for (const provider of ['gmail', 'outlook'] as const)
+  test(provider + ' that refuses to save a draft says so, and an unclear save stays unclear', async () => {
+    const raw = await mime(input)
+    /** Saves over the draft `d` when the write is answered with `write`, and the look at the result with `look`. */
+    const saving = async (write: () => Response, look: () => Response, kind: 'new' | 'reply' = 'new') => {
+      let written = false
+      const { box } = fake(provider, (path, init) => {
+        if (path.endsWith('/createReply')) return json({ id: 'd' })
+        if (path.startsWith('/messages/p?'))
+          return json(
+            provider === 'gmail' ? { ...googleRow('p'), raw } : graphRow({ id: 'p', isDraft: false }),
+          )
+        if (init.method !== 'GET') {
+          written = true
+          return write()
+        }
+        if (written) return look()
+        if (provider === 'outlook') return json(graphRow({ id: 'd' }))
+        return json({ message: { ...googleRow('rev', ['DRAFT']), raw } })
+      })
+      const of = kind === 'new' ? { draftId: 'd', revision: 'rev' } : { parent: 'p' }
+      return box.drafts.save({ ...input, ...of, kind }).then(
+        () => 'saved',
+        (e: MailError) => e.code,
+      )
+    }
+    const good = () => json({ id: 'd' }),
+      lost = () => {
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
+      },
+      unreached = () => {
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } })
+      }
+    const refusals = {
+      400: 'provider',
+      401: 'auth',
+      403: 'provider',
+      404: 'missing',
+      412: 'conflict',
+      429: 'throttled',
+    }
+    for (const [answer, code] of Object.entries(refusals)) {
+      assert.equal(await saving(() => status(Number(answer)), good), code, answer)
+      assert.equal(await saving(good, () => status(Number(answer))), 'draft_unknown', 'look ' + answer)
+    }
+    assert.equal(await saving(unreached, good), 'failed')
+    for (const unclear of [lost, () => status(500), () => status(408)])
+      assert.equal(await saving(unclear, good), 'draft_unknown')
+    // Outlook has made the reply by the time that it refuses the text, so a part of the draft is there.
+    const partly = provider === 'outlook' ? 'draft_unknown' : 'throttled'
+    assert.equal(await saving(() => status(429), good, 'reply'), partly)
+  })
