@@ -7,7 +7,7 @@ import {
   McpServer,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
-import type { Action } from "./actions.ts";
+import type { Action } from "./action.ts";
 import { Refusal } from "./engine.ts";
 
 export const version = "0.2.0";
@@ -48,14 +48,12 @@ export async function mcp(request: Request, actor: AgentIdentity, actions: Actio
           inputSchema: action.input,
           annotations: {
             readOnlyHint: action.kit.scope === "read",
-            destructiveHint: ["edit_video", "cut_video", "set_subtitles", "restore_video"].includes(
-              action.name,
-            ),
+            destructiveHint: action.destructive,
             openWorldHint: false,
           },
           _meta: {
             kit: action.kit,
-            ...(action.name === "open_video" && { ui: { resourceUri: uri }, "ui/resourceUri": uri }),
+            ...(action.opensPanel && { ui: { resourceUri: uri }, "ui/resourceUri": uri }),
           },
         },
         async (input: unknown) => {

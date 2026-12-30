@@ -1,6 +1,17 @@
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
-import { cut, media, operation, revision, soundtrack, summary, video, videoId } from "./engine.ts";
+import {
+  comment,
+  type cut,
+  media,
+  type operation,
+  revision,
+  savedVersion,
+  type soundtrack,
+  summary,
+  video,
+  videoId,
+} from "./engine.ts";
 
 export type { Cut, Media, Scene, Video } from "./engine.ts";
 
@@ -12,18 +23,7 @@ const exported = z.object({
   type: z.literal("video/mp4"),
   bytes: z.int().positive(),
 });
-const comment = z.object({
-  id: videoId,
-  author: z.string(),
-  body: z.string(),
-  at: z.number(),
-  revision,
-  resolved: z.number().optional(),
-  created: z.string().optional(),
-});
-const history = z.object({
-  versions: z.array(z.object({ revision, author: z.string(), updated: z.string() })),
-});
+const history = z.object({ versions: z.array(savedVersion) });
 type Edit = Partial<z.input<typeof cut>>;
 export class VideoError extends Error {
   readonly status: number;
@@ -41,7 +41,7 @@ export function createClient(options: { origin: string; token: string; fetch?: t
       method: body ? "POST" : "GET",
       redirect: "error",
       headers: { Authorization: "Bearer " + options.token, ...(body && { "Content-Type": type }) },
-      body: body instanceof Uint8Array ? new Uint8Array(body) : body && JSON.stringify(body),
+      body: body instanceof Uint8Array ? new Uint8Array(body) : body ? JSON.stringify(body) : null,
     });
     if (!response.ok) {
       const failure = await response.json().catch(() => null);
@@ -168,19 +168,19 @@ async function importSource(
     JSON.parse(strFromU8(files["timeline.json"])),
   );
   const tracks = [...scenes, ...overlays, ...audio];
-  const names = new Map<string, string>();
+  const sources = new Map<string, { name: string; bytes: Uint8Array }>();
   for (const clip of tracks)
     if ("asset" in clip) {
-      const file = Object.keys(files).find((f) => f.startsWith(clip.asset + "."));
-      if (!file) throw Error("Missing source file for " + clip.asset);
-      names.set(clip.asset, file);
+      const [name, bytes] = Object.entries(files).find(([name]) => name.startsWith(clip.asset + ".")) ?? [];
+      if (!name || !bytes) throw Error("Missing source file for " + clip.asset);
+      sources.set(clip.asset, { name, bytes });
     }
   const { id, revision } = await client.create({ title });
   const ids = new Map<string, string>();
-  for (const [asset, file] of names) {
-    const type = file.endsWith(".mp4") ? "video/mp4" : file.endsWith(".wav") ? "audio/wav" : "audio/mpeg";
-    ids.set(asset, (await client.upload(id, file, type, files[file])).id);
+  for (const [asset, { name, bytes }] of sources) {
+    const type = name.endsWith(".mp4") ? "video/mp4" : name.endsWith(".wav") ? "audio/wav" : "audio/mpeg";
+    ids.set(asset, (await client.upload(id, name, type, bytes)).id);
   }
-  for (const clip of tracks) if ("asset" in clip) clip.asset = ids.get(clip.asset)!;
+  for (const clip of tracks) if ("asset" in clip) clip.asset = ids.get(clip.asset) ?? clip.asset;
   return client.edit(id, { revision, scenes, overlays, audio, subtitles });
 }

@@ -9,187 +9,180 @@ import {
   roleFrom,
   type Share,
 } from "@agent-access/client";
+import { z } from "zod";
 import {
   type Cut,
   changed,
+  comment,
   duration,
   invalid,
   type Media,
   media,
   Refusal,
+  savedVersion,
   summary,
   type Video,
   validateCut,
   video,
 } from "./engine.ts";
+import { migrate, transaction } from "./schema.ts";
 
+/** Who asks: a person in the browser, or an agent for a person. Without an organization it is their own work. */
 export type Actor = Identity & {
   organization: string | null;
   scopes: AgentIdentity["scopes"];
   trace?: string;
   agent?: AgentIdentity["agent"];
 };
+/** A project that this actor may open in this role. Only `access` makes one. */
+type Project = { id: string; organization: string | null; role: Role };
+/** The right to render one revision. Only `begin` makes one, for an editor. */
+export type Lease = { job: string; video: string; revision: number; actor: Actor };
+
+const LEASE = 5 * 60_000;
+const MEDIA_LIMIT = 256 * 1024 * 1024;
+const rows = {
+  project: z.object({ organization: z.string().nullable(), owner: z.string() }),
+  share: z.object({ principal: z.custom<Principal>((p) => typeof p === "string"), role: z.enum(ROLES) }),
+  receipt: z.object({ hash: z.string(), project: z.string(), result: z.string() }),
+  job: z.object({ job: z.string(), status: z.enum(["rendering", "ready", "failed"]) }),
+  ended: z.object({ project: z.string(), revision: z.number(), trace: z.string().nullable() }),
+};
 const by = (actor: Actor) => actor.person.name + (actor.agent ? " via " + actor.agent.name : "");
 const missing = () => new Refusal(404, "not_found", "Video or asset unavailable.");
 const denied = () => new Refusal(403, "not_allowed", "This action needs a higher project role.");
+const digest = (input: unknown) => createHash("sha256").update(JSON.stringify(input)).digest("hex");
+
+/**
+ * The only owner of the database. Everything about a project goes through `reads` or `changes`, which say
+ * the least role it needs. They look that role up before anything else happens.
+ */
 export function openStore(path: string) {
   const db = new DatabaseSync(path);
-  db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
- CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, organization TEXT, owner TEXT NOT NULL, title TEXT NOT NULL,
- revision INTEGER NOT NULL, updated TEXT NOT NULL, data TEXT NOT NULL, export BLOB) STRICT;
- CREATE INDEX IF NOT EXISTS recent ON projects(updated DESC);
- CREATE TABLE IF NOT EXISTS shares(project TEXT REFERENCES projects(id),principal TEXT,role TEXT NOT NULL,PRIMARY KEY(project,principal)) STRICT;
- CREATE INDEX IF NOT EXISTS permissions ON shares(principal,project);
- CREATE TABLE IF NOT EXISTS versions(project TEXT REFERENCES projects(id),revision INTEGER,author TEXT,updated TEXT,data TEXT,PRIMARY KEY(project,revision)) STRICT;
- CREATE TABLE IF NOT EXISTS assets(project TEXT REFERENCES projects(id),id TEXT PRIMARY KEY,meta TEXT,bytes BLOB) STRICT;
- CREATE INDEX IF NOT EXISTS library ON assets(project);
- CREATE TABLE IF NOT EXISTS notes(project TEXT REFERENCES projects(id),id TEXT PRIMARY KEY,revision INTEGER,at REAL,author TEXT,body TEXT,created TEXT,resolved INTEGER) STRICT;
- CREATE TABLE IF NOT EXISTS receipts(person TEXT,organization TEXT,connection TEXT,action TEXT,intent TEXT,hash TEXT,project TEXT,result TEXT,PRIMARY KEY(person,organization,connection,action,intent)) STRICT;
- CREATE TABLE IF NOT EXISTS jobs(job TEXT PRIMARY KEY,project TEXT,revision INTEGER,status TEXT,lease INTEGER,trace TEXT,updated INTEGER) STRICT;
- CREATE INDEX IF NOT EXISTS job_project ON jobs(project,revision);
- CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,project TEXT,revision INTEGER,kind TEXT,trace TEXT,at INTEGER) STRICT;
- CREATE INDEX IF NOT EXISTS discussion ON notes(project,created);`);
-  function transaction<T>(fn: () => T) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const result = fn();
-      db.exec("COMMIT");
-      return result;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-  }
-  function event(project: string, revision: number, kind: string, trace?: string) {
-    db.prepare("INSERT INTO events VALUES(?,?,?,?,?,?)").run(
-      randomUUID(),
-      project,
-      revision,
-      kind,
-      trace ?? null,
-      Date.now(),
-    );
-  }
-  const scope = (a: Actor, action: string, key: string) => [
-    a.person.id,
-    a.organization ?? "",
-    a.agent?.id ?? "",
-    action,
-    key,
-  ];
-  const digest = (input: unknown) => createHash("sha256").update(JSON.stringify(input)).digest("hex");
-  function receipt(a: Actor, action: string, key: string | undefined, input: unknown) {
-    if (!key) return;
-    const row = db
-      .prepare(
-        "SELECT * FROM receipts WHERE person=? AND organization=? AND connection=? AND action=? AND intent=?",
-      )
-      .get(...scope(a, action, key));
-    if (!row) return;
-    access(a, String(row.project), action === "create" ? "editor" : "commenter");
-    if (row.hash !== digest(input)) invalid("This operationKey has different input. Check the first result.");
-    return String(row.result);
-  }
-  function remember(
-    a: Actor,
-    action: string,
-    key: string | undefined,
-    input: unknown,
-    project: string,
-    result: string,
-    revision: number,
-  ) {
-    event(project, revision, action, a.trace);
-    if (key)
-      db.prepare("INSERT INTO receipts VALUES(?,?,?,?,?,?,?,?)").run(
-        ...scope(a, action, key),
-        digest(input),
-        project,
-        result,
-      );
-  }
-  function expire(now: number) {
-    for (const row of db
-      .prepare(
-        "UPDATE jobs SET status='failed',updated=? WHERE status='rendering' AND lease<=? RETURNING project,revision,trace",
-      )
-      .all(now, now))
-      event(
-        String(row.project),
-        Number(row.revision),
-        "render.expired",
-        row.trace ? String(row.trace) : undefined,
-      );
-  }
-  function shares(id: string) {
-    return db.prepare("SELECT principal,role FROM shares WHERE project=?").all(id) as unknown as Share[];
-  }
-  function access(a: Actor, id: string, min: Role = "viewer") {
+  db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL");
+  migrate(db);
+
+  function access(actor: Actor, id: string, least: Role = "viewer"): Project {
     const row = db.prepare("SELECT organization,owner FROM projects WHERE id=?").get(id);
     if (!row) throw missing();
-    const organization = row.organization as string | null;
+    const { organization, owner } = rows.project.parse(row);
+    const own = actor.organization === null && actor.person.id === owner;
     const role =
-      organization === null
-        ? a.organization === null && a.person.id === row.owner
-          ? "owner"
-          : null
-        : roleFrom(shares(id), a, { sharePublicly: false });
+      organization === null ? own && "owner" : roleFrom(sharesOf({ id }), actor, { sharePublicly: false });
     if (!role) throw missing();
-    if (ROLES.indexOf(role) < ROLES.indexOf(min)) throw denied();
-    return { role, organization };
+    if (ROLES.indexOf(role) < ROLES.indexOf(least)) throw denied();
+    return { id, organization, role };
   }
-  function read(a: Actor, id: string, min: Role = "viewer") {
-    access(a, id, min);
-    const row = db.prepare("SELECT data FROM projects WHERE id=?").get(id)!;
+  /** What needs `least` and changes nothing. */
+  function reads<Input extends unknown[], T>(
+    least: Role,
+    work: (project: Project, actor: Actor, ...input: Input) => T,
+  ) {
+    return (actor: Actor, id: string, ...input: Input) => work(access(actor, id, least), actor, ...input);
+  }
+  /** What needs `least` and writes. All of it is saved, or nothing. */
+  function changes<Input extends unknown[], T>(
+    least: Role,
+    work: (project: Project, actor: Actor, ...input: Input) => T,
+  ) {
+    return (actor: Actor, id: string, ...input: Input) =>
+      transaction(db, () => work(access(actor, id, least), actor, ...input));
+  }
+
+  function sharesOf({ id }: Pick<Project, "id">): Share[] {
+    return db
+      .prepare("SELECT principal,role FROM shares WHERE project=?")
+      .all(id)
+      .map((row) => rows.share.parse(row));
+  }
+  function latest({ id }: Project): Video {
+    const row = db.prepare("SELECT data FROM projects WHERE id=?").get(id);
+    return video.parse(JSON.parse(String(row?.data)));
+  }
+  function past({ id }: Project, revision: number): Video {
+    const row = db.prepare("SELECT data FROM versions WHERE project=? AND revision=?").get(id, revision);
+    if (!row) throw missing();
     return video.parse(JSON.parse(String(row.data)));
   }
-  function assets(a: Actor, id: string) {
-    access(a, id);
+  function assetsOf({ id }: Project): Media[] {
     return db
       .prepare("SELECT meta FROM assets WHERE project=? ORDER BY rowid")
       .all(id)
-      .map((r) => media.parse(JSON.parse(String(r.meta))));
+      .map((row) => media.parse(JSON.parse(String(row.meta))));
   }
-  function version(a: Actor, v: Video) {
-    db.prepare("INSERT INTO versions VALUES(?,?,?,?,?)").run(
+  function keepVersion(actor: Actor, v: Video) {
+    db.prepare("INSERT INTO versions(project,revision,author,updated,data) VALUES(?,?,?,?,?)").run(
       v.id,
       v.revision,
-      by(a),
+      by(actor),
       v.updated,
       JSON.stringify(v),
     );
     return v;
   }
-  function edit(a: Actor, id: string, rev: number, input: Cut) {
-    return transaction(() => {
-      access(a, id, "editor");
-      const parsed = video.safeParse({ ...input, id, revision: rev + 1, updated: new Date().toISOString() });
-      if (!parsed.success) invalid("Check the sequence length and clip settings.");
-      const v = parsed.data;
-      validateCut(v, assets(a, id));
-      const result = db
-        .prepare(
-          "UPDATE projects SET title=?,revision=?,updated=?,data=?,export=NULL WHERE id=? AND revision=?",
-        )
-        .run(v.title, v.revision, v.updated, JSON.stringify(v), id, rev);
-      if (!result.changes) throw changed();
-      return version(a, v);
-    });
+  function event(project: string, revision: number, kind: string, trace: string | null = null) {
+    db.prepare("INSERT INTO events(id,project,revision,kind,trace,at) VALUES(?,?,?,?,?,?)").run(
+      randomUUID(),
+      project,
+      revision,
+      kind,
+      trace,
+      Date.now(),
+    );
   }
+
+  /**
+   * Does something at most once for each key of a connection. A retry gets the first `result` and runs
+   * `work` no more. The same key with another input is refused.
+   */
+  function once(
+    actor: Actor,
+    action: "create" | "comment",
+    key: string | undefined,
+    input: unknown,
+    work: () => { project: string; revision: number; result: string },
+  ): { project: string; result: string } {
+    const intent = [actor.person.id, actor.organization ?? "", actor.agent?.id ?? "", action, key ?? null];
+    const row = db
+      .prepare(
+        "SELECT hash,project,result FROM receipts WHERE person=? AND organization=? AND connection=? AND action=? AND intent=?",
+      )
+      .get(...intent);
+    if (row) {
+      const prior = rows.receipt.parse(row);
+      access(actor, prior.project, action === "create" ? "editor" : "commenter");
+      if (prior.hash !== digest(input))
+        invalid("This operationKey has different input. Check the first result.");
+      return prior;
+    }
+    const { project, revision, result } = work();
+    event(project, revision, action, actor.trace);
+    if (key)
+      db.prepare(
+        "INSERT INTO receipts(person,organization,connection,action,intent,hash,project,result) VALUES(?,?,?,?,?,?,?,?)",
+      ).run(...intent, digest(input), project, result);
+    return { project, result };
+  }
+
+  /** Frees the encoder from workers that stopped renewing their lease. */
+  function expire(now: number) {
+    const ended = db
+      .prepare(
+        "UPDATE jobs SET status='failed',updated=? WHERE status='rendering' AND lease<=? RETURNING project,revision,trace",
+      )
+      .all(now, now);
+    for (const row of ended) {
+      const { project, revision, trace } = rows.ended.parse(row);
+      event(project, revision, "render.expired", trace);
+    }
+  }
+
   return {
     close: () => db.close(),
     access,
-    read,
-    edit,
-    assets,
-    shares,
-    share(id: string, s: Share) {
-      db.prepare("INSERT OR REPLACE INTO shares VALUES(?,?,?)").run(id, s.principal, s.role);
-    },
-    remove(id: string, p: Principal) {
-      db.prepare("DELETE FROM shares WHERE project=? AND principal=?").run(id, p);
-    },
-    list(a: Actor, search: string) {
+
+    /** The 30 projects changed last that this actor may open. */
+    list(actor: Actor, search: string) {
       return db
         .prepare(
           `SELECT id,title,revision,updated FROM projects WHERE instr(lower(title),lower(?))>0 AND
@@ -197,188 +190,190 @@ export function openStore(path: string) {
     (SELECT project FROM shares WHERE principal IN (SELECT value FROM json_each(?))))
     ORDER BY updated DESC,rowid DESC LIMIT 30`,
         )
-        .all(search, a.person.id, a.organization, JSON.stringify(a.principals))
-        .map((r) => summary.parse(r));
+        .all(search, actor.person.id, actor.organization, JSON.stringify(actor.principals))
+        .map((row) => summary.parse(row));
     },
-    create(a: Actor, input: Cut, key?: string) {
+    create(actor: Actor, input: Cut, key?: string) {
       validateCut(input, []);
       const v = video.parse({ ...input, id: randomUUID(), revision: 1, updated: new Date().toISOString() });
-      const org = a.organization;
-      const owner = `member:${org}:${a.person.id}` as Principal;
-      if (org !== null && !a.principals.includes(owner)) throw denied();
-      return transaction(() => {
-        const prior = receipt(a, "create", key, input);
-        if (prior)
-          return video.parse(
-            JSON.parse(
-              String(db.prepare("SELECT data FROM versions WHERE project=? AND revision=1").get(prior)?.data),
-            ),
-          );
-        db.prepare("INSERT INTO projects VALUES(?,?,?,?,?,?,?,NULL)").run(
-          v.id,
-          org,
-          a.person.id,
-          v.title,
-          1,
-          v.updated,
-          JSON.stringify(v),
-        );
-        if (org !== null) db.prepare("INSERT INTO shares VALUES(?,?,?)").run(v.id, owner, "owner");
-        remember(a, "create", key, input, v.id, v.id, 1);
-        return version(a, v);
+      const { organization, person } = actor;
+      const owner: Principal = `member:${organization}:${person.id}`;
+      if (organization !== null && !actor.principals.includes(owner)) throw denied();
+      return transaction(db, () => {
+        const { project } = once(actor, "create", key, input, () => {
+          db.prepare(
+            "INSERT INTO projects(id,organization,owner,title,revision,updated,data) VALUES(?,?,?,?,?,?,?)",
+          ).run(v.id, organization, person.id, v.title, v.revision, v.updated, JSON.stringify(v));
+          if (organization !== null)
+            db.prepare("INSERT INTO shares(project,principal,role) VALUES(?,?,'owner')").run(v.id, owner);
+          keepVersion(actor, v);
+          return { project: v.id, revision: v.revision, result: v.id };
+        });
+        return past(access(actor, project, "editor"), 1);
       });
     },
-    history(a: Actor, id: string) {
-      access(a, id);
-      return db
+
+    read: reads("viewer", latest),
+    /** Saves what `change` makes of the cut as the next revision. Refuses when `revision` is not the latest. */
+    edit: changes("editor", (project, actor, revision: number, change: (now: Video) => Cut) => {
+      const now = latest(project);
+      if (now.revision !== revision) throw changed();
+      const next = {
+        ...change(now),
+        id: project.id,
+        revision: revision + 1,
+        updated: new Date().toISOString(),
+      };
+      const parsed = video.safeParse(next);
+      if (!parsed.success) invalid("Check the sequence length and clip settings.");
+      const v = parsed.data;
+      validateCut(v, assetsOf(project));
+      db.prepare("UPDATE projects SET title=?,revision=?,updated=?,data=?,export=NULL WHERE id=?").run(
+        v.title,
+        v.revision,
+        v.updated,
+        JSON.stringify(v),
+        v.id,
+      );
+      return keepVersion(actor, v);
+    }),
+    history: reads("viewer", ({ id }) =>
+      db
         .prepare(
           "SELECT revision,author,updated FROM versions WHERE project=? ORDER BY revision DESC LIMIT 100",
         )
-        .all(id);
-    },
-    past(a: Actor, id: string, rev: number) {
-      access(a, id);
-      const row = db.prepare("SELECT data FROM versions WHERE project=? AND revision=?").get(id, rev);
-      if (!row) throw missing();
-      return video.parse(JSON.parse(String(row.data)));
-    },
-    notes(a: Actor, id: string) {
-      access(a, id);
-      return db
+        .all(id)
+        .map((row) => savedVersion.parse(row)),
+    ),
+    past: reads("viewer", (project, _actor, revision: number) => past(project, revision)),
+
+    shares: reads("viewer", sharesOf),
+    share: changes("owner", ({ id }, _actor, { principal, role }: Share) => {
+      db.prepare("INSERT OR REPLACE INTO shares(project,principal,role) VALUES(?,?,?)").run(
+        id,
+        principal,
+        role,
+      );
+    }),
+    unshare: changes("owner", ({ id }, _actor, principal: Principal) => {
+      db.prepare("DELETE FROM shares WHERE project=? AND principal=?").run(id, principal);
+    }),
+
+    notes: reads("viewer", ({ id }) =>
+      db
         .prepare(
           "SELECT id,revision,at,author,body,created,resolved FROM notes WHERE project=? ORDER BY created DESC LIMIT 200",
         )
-        .all(id);
-    },
-    comment(a: Actor, id: string, rev: number, at: number, body: string, key?: string) {
-      return transaction(() => {
-        const request = { id, rev, at, body };
-        const prior = receipt(a, "comment", key, request);
-        if (prior) {
-          const row = db
-            .prepare("SELECT id,revision,at,body,author FROM notes WHERE project=? AND id=?")
-            .get(id, prior);
-          if (!row) throw missing();
-          return row;
-        }
-        const v = read(a, id, "commenter");
-        if (v.revision !== rev) throw changed();
-        if (at > duration(v) + 0.001) invalid("Place the comment inside the timeline.");
-        const note = randomUUID();
-        db.prepare("INSERT INTO notes VALUES(?,?,?,?,?,?,?,0)").run(
-          id,
-          note,
-          rev,
-          at,
-          by(a),
-          body,
-          new Date().toISOString(),
-        );
-        remember(a, "comment", key, request, id, note, rev);
-        return { id: note, revision: rev, at, body, author: by(a) };
-      });
-    },
-    resolve(a: Actor, id: string, note: string, resolved: boolean) {
-      access(a, id, "editor");
-      if (
-        !db.prepare("UPDATE notes SET resolved=? WHERE project=? AND id=?").run(Number(resolved), id, note)
-          .changes
-      )
-        throw missing();
+        .all(id)
+        .map((row) => comment.parse(row)),
+    ),
+    comment: changes(
+      "commenter",
+      (project, actor, revision: number, at: number, body: string, key?: string) => {
+        const { id } = project;
+        const { result } = once(actor, "comment", key, { id, rev: revision, at, body }, () => {
+          const v = latest(project);
+          if (v.revision !== revision) throw changed();
+          if (at > duration(v) + 0.001) invalid("Place the comment inside the timeline.");
+          const note = randomUUID();
+          db.prepare(
+            "INSERT INTO notes(project,id,revision,at,author,body,created,resolved) VALUES(?,?,?,?,?,?,?,0)",
+          ).run(id, note, revision, at, by(actor), body, new Date().toISOString());
+          return { project: id, revision, result: note };
+        });
+        const row = db
+          .prepare("SELECT id,revision,at,body,author FROM notes WHERE project=? AND id=?")
+          .get(id, result);
+        if (!row) throw missing();
+        return comment.parse(row);
+      },
+    ),
+    resolve: changes("editor", ({ id }, _actor, note: string, resolved: boolean) => {
+      const { changes } = db
+        .prepare("UPDATE notes SET resolved=? WHERE project=? AND id=?")
+        .run(Number(resolved), id, note);
+      if (!changes) throw missing();
       return { id: note, resolved };
-    },
-    add(a: Actor, id: string, meta: Media, bytes: Uint8Array) {
-      access(a, id, "editor");
-      const total = assets(a, id).reduce((sum, m) => sum + m.bytes, 0);
-      if (total + bytes.length > 256 * 1024 * 1024) invalid("Project media limit is 256 MiB.");
-      db.prepare("INSERT INTO assets VALUES(?,?,?,?)").run(id, meta.id, JSON.stringify(meta), bytes);
-      return meta;
-    },
-    asset(a: Actor, id: string, asset: string) {
-      access(a, id);
+    }),
+
+    assets: reads("viewer", assetsOf),
+    asset: reads("viewer", ({ id }, _actor, asset: string) => {
       const row = db.prepare("SELECT bytes FROM assets WHERE project=? AND id=?").get(id, asset);
       if (!(row?.bytes instanceof Uint8Array)) throw missing();
       return row.bytes;
-    },
-    begin(a: Actor, id: string, rev: number, now = Date.now()) {
-      return transaction(() => {
-        if (read(a, id, "editor").revision !== rev) throw changed();
-        expire(now);
-        if (db.prepare("SELECT job FROM jobs WHERE status='rendering' LIMIT 1").get())
-          throw new Refusal(503, "busy", "Encoder in use. Check render_status.");
-        const job = randomUUID();
-        db.prepare("INSERT INTO jobs VALUES(?,?,?,'rendering',?,?,?)").run(
-          job,
-          id,
-          rev,
-          now + 300_000,
-          a.trace ?? null,
-          now,
-        );
-        event(id, rev, "render.started", a.trace);
-        return job;
-      });
-    },
-    renew(job: string, now = Date.now()) {
+    }),
+    add: changes("editor", (project, _actor, meta: Media, bytes: Uint8Array) => {
+      const total = assetsOf(project).reduce((sum, m) => sum + m.bytes, bytes.length);
+      if (total > MEDIA_LIMIT) invalid("Project media limit is 256 MiB.");
+      db.prepare("INSERT INTO assets(project,id,meta,bytes) VALUES(?,?,?,?)").run(
+        project.id,
+        meta.id,
+        JSON.stringify(meta),
+        bytes,
+      );
+      return meta;
+    }),
+
+    /** Takes the one encoder for five minutes. `renew` keeps it, and `save` or `fail` gives it back. */
+    begin: changes("editor", (project, actor, revision: number, now: number = Date.now()): Lease => {
+      if (latest(project).revision !== revision) throw changed();
+      expire(now);
+      if (db.prepare("SELECT job FROM jobs WHERE status='rendering' LIMIT 1").get())
+        throw new Refusal(503, "busy", "Encoder in use. Check render_status.");
+      const job = randomUUID();
+      db.prepare(
+        "INSERT INTO jobs(job,project,revision,status,lease,trace,updated) VALUES(?,?,?,'rendering',?,?,?)",
+      ).run(job, project.id, revision, now + LEASE, actor.trace ?? null, now);
+      event(project.id, revision, "render.started", actor.trace);
+      return { job, video: project.id, revision, actor };
+    }),
+    renew({ job }: Lease, now = Date.now()) {
       db.prepare("UPDATE jobs SET lease=? WHERE job=? AND status='rendering' AND lease>?").run(
-        now + 300_000,
+        now + LEASE,
         job,
         now,
       );
     },
-    fail(job: string) {
-      transaction(() => {
-        const row = db
-          .prepare(
-            "UPDATE jobs SET status='failed',updated=? WHERE job=? AND status='rendering' RETURNING project,revision,trace",
-          )
-          .get(Date.now(), job);
-        if (row)
-          event(
-            String(row.project),
-            Number(row.revision),
-            "render.failed",
-            row.trace ? String(row.trace) : undefined,
-          );
+    fail({ job, video, revision, actor }: Lease) {
+      transaction(db, () => {
+        const { changes } = db
+          .prepare("UPDATE jobs SET status='failed',updated=? WHERE job=? AND status='rendering'")
+          .run(Date.now(), job);
+        if (changes) event(video, revision, "render.failed", actor.trace);
       });
     },
-    job(a: Actor, id: string, rev: number, now = Date.now()) {
-      access(a, id);
-      return transaction(() => {
-        expire(now);
-        return db
-          .prepare("SELECT job,status FROM jobs WHERE project=? AND revision=? ORDER BY rowid DESC LIMIT 1")
-          .get(id, rev);
+    /** Refuses a render whose lease ended, whose cut changed or whose person may no longer edit. */
+    save({ job, video, revision, actor }: Lease, bytes: Uint8Array) {
+      transaction(db, () => {
+        const now = Date.now();
+        const held = db
+          .prepare("UPDATE jobs SET status='ready',updated=? WHERE job=? AND status='rendering' AND lease>?")
+          .run(now, job, now);
+        if (!held.changes) throw changed();
+        access(actor, video, "editor");
+        const kept = db
+          .prepare("UPDATE projects SET export=? WHERE id=? AND revision=?")
+          .run(bytes, video, revision);
+        if (!kept.changes) throw changed();
+        event(video, revision, "render.ready", actor.trace);
       });
     },
-    save(a: Actor, id: string, rev: number, bytes: Uint8Array, job: string) {
-      transaction(() => {
-        if (
-          !db
-            .prepare(
-              "UPDATE jobs SET status='ready',updated=? WHERE job=? AND project=? AND revision=? AND status='rendering' AND lease>?",
-            )
-            .run(Date.now(), job, id, rev, Date.now()).changes
-        )
-          throw changed();
-        access(a, id, "editor");
-        if (!db.prepare("UPDATE projects SET export=? WHERE id=? AND revision=?").run(bytes, id, rev).changes)
-          throw changed();
-        event(id, rev, "render.ready", a.trace);
-      });
-    },
-    rendered(a: Actor, id: string) {
-      access(a, id);
-      return Boolean(
-        db.prepare("SELECT export IS NOT NULL AS ready FROM projects WHERE id=?").get(id)?.ready,
-      );
-    },
-    video(a: Actor, id: string, rev: number) {
-      access(a, id);
-      const row = db.prepare("SELECT export FROM projects WHERE id=? AND revision=?").get(id, rev);
+    job: changes("viewer", ({ id }, _actor, revision: number, now: number = Date.now()) => {
+      expire(now);
+      const row = db
+        .prepare("SELECT job,status FROM jobs WHERE project=? AND revision=? ORDER BY rowid DESC LIMIT 1")
+        .get(id, revision);
+      return row && rows.job.parse(row);
+    }),
+    rendered: reads("viewer", ({ id }) => {
+      const row = db.prepare("SELECT export IS NOT NULL AS ready FROM projects WHERE id=?").get(id);
+      return Boolean(row?.ready);
+    }),
+    video: reads("viewer", ({ id }, _actor, revision: number) => {
+      const row = db.prepare("SELECT export FROM projects WHERE id=? AND revision=?").get(id, revision);
       if (!(row?.export instanceof Uint8Array)) throw missing();
       return row.export;
-    },
+    }),
   };
 }
 export type Store = ReturnType<typeof openStore>;

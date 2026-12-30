@@ -14,14 +14,12 @@ export function parseCaptions(text: string): Cut["subtitles"] {
   if (!normalized) invalid("Supply at least one subtitle.");
   return normalized.split(/\n[ \t]*\n+/).map((block, i) => {
     const lines = block.split("\n");
-    if (!lines[0].includes("-->")) lines.shift();
-    const times = lines
-      .shift()
-      ?.trim()
-      .split(/\s+-->\s+/);
-    if (times?.length !== 2 || !lines.length) invalid("Invalid cue " + (i + 1));
-    const start = parseTime(times[0]),
-      end = parseTime(times[1].split(/\s/)[0]);
+    if (!lines[0]?.includes("-->")) lines.shift();
+    const [from, to, ...rest] = (lines.shift() ?? "").trim().split(/\s+-->\s+/);
+    if (from === undefined || to === undefined || rest.length || !lines.length)
+      invalid("Invalid cue " + (i + 1));
+    const start = parseTime(from),
+      end = parseTime(to.replace(/\s.*/, ""));
     return { start, seconds: Math.round((end - start) * 1000) / 1000, text: lines.join(" ").trim() };
   });
 }

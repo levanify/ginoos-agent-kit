@@ -4,7 +4,7 @@ import { strToU8 } from "fflate";
 import { duration, type Media, type Video, video } from "./engine.ts";
 import { serializeCaptions } from "./subtitles.ts";
 
-const escape = (value: string) =>
+const escapeText = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const effects = {
   none: "",
@@ -15,6 +15,11 @@ const effects = {
 };
 export function mediaPath(m: Media) {
   return m.id + "." + { "video/mp4": "mp4", "audio/wav": "wav", "audio/mpeg": "mp3" }[m.type];
+}
+function sourceOf(media: Media[], id: string) {
+  const found = media.find((m) => m.id === id);
+  if (!found) throw Error("The timeline uses media that is not in the project: " + id);
+  return found;
 }
 export const threeFile = new URL("./three.core.js", import.meta.resolve("three"));
 export const shapeFile = new URL("../public/shape.js", import.meta.url);
@@ -28,7 +33,7 @@ export async function compose(input: Video, media: Media[], base = "") {
     timing.push({ start, duration: seconds, trackIndex });
     return `id="${id}" data-hf-id="${id}" class="clip" data-start="0" data-duration="1"`;
   }
-  const source = (id: string) => media.find((m) => m.id === id)!;
+  const source = (id: string) => sourceOf(media, id);
   let pos = 0;
   for (const s of v.scenes) {
     const attr = attributes(pos, s.seconds, 0) + ` data-transition="${s.transition}"`;
@@ -43,7 +48,7 @@ export async function compose(input: Video, media: Media[], base = "") {
       );
     } else {
       clips.push(
-        `<section ${attr} style="background:${s.background};color:${s.color};font-size:${Math.min(92, Math.floor(2400 / s.text.length))}px"><span>${escape(s.text)}</span></section>`,
+        `<section ${attr} style="background:${s.background};color:${s.color};font-size:${Math.min(92, Math.floor(2400 / s.text.length))}px"><span>${escapeText(s.text)}</span></section>`,
       );
     }
     pos += s.seconds;
@@ -55,7 +60,7 @@ export async function compose(input: Video, media: Media[], base = "") {
       );
     } else
       clips.push(
-        `<aside ${attributes(s.start, s.seconds, i + 1)} style="color:${s.color};font-size:${s.size}px;align-items:${{ top: "flex-start", center: "center", bottom: "flex-end" }[s.position]}"><span>${escape(s.text)}</span></aside>`,
+        `<aside ${attributes(s.start, s.seconds, i + 1)} style="color:${s.color};font-size:${s.size}px;align-items:${{ top: "flex-start", center: "center", bottom: "flex-end" }[s.position]}"><span>${escapeText(s.text)}</span></aside>`,
       );
   }
   for (const [i, s] of v.audio.entries()) {
@@ -65,7 +70,7 @@ export async function compose(input: Video, media: Media[], base = "") {
   }
   for (const s of v.subtitles)
     clips.push(
-      `<aside ${attributes(s.start, s.seconds, 1 + v.overlays.length + v.audio.length)} style="align-items:flex-end;color:white;font-size:${s.text.length > 85 ? 30 : 36}px;padding:0 44px 36px"><span>${escape(s.text)}</span></aside>`,
+      `<aside ${attributes(s.start, s.seconds, 1 + v.overlays.length + v.audio.length)} style="align-items:flex-end;color:white;font-size:${s.text.length > 85 ? 30 : 36}px;padding:0 44px 36px"><span>${escapeText(s.text)}</span></aside>`,
     );
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
  *{box-sizing:border-box;margin:0}body,#root{width:1280px;height:720px;overflow:hidden;background:black}
@@ -84,7 +89,9 @@ export async function compose(input: Video, media: Media[], base = "") {
  </body></html>`;
   const comp = await openComposition(html);
   try {
-    comp.batch(() => timing.forEach((t, i) => comp.setTiming("hf-clip-" + i, t)));
+    comp.batch(() => {
+      for (const [i, t] of timing.entries()) comp.setTiming("hf-clip-" + i, t);
+    });
     return comp.serialize();
   } finally {
     comp.dispose();
@@ -98,7 +105,7 @@ export async function projectFiles(v: Video, media: Media[], asset: (id: string)
   if (v.subtitles.length) files["captions.srt"] = strToU8(serializeCaptions(v.subtitles));
   for (const clip of [...v.scenes, ...v.audio, ...v.overlays])
     if ("asset" in clip) {
-      const file = mediaPath(media.find((m) => m.id === clip.asset)!);
+      const file = mediaPath(sourceOf(media, clip.asset));
       files[file] ??= asset(clip.asset);
     }
   if (v.scenes.some((s) => "shape" in s)) {

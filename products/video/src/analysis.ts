@@ -10,10 +10,7 @@ const round = (v: number) => Math.round(v * 1000) / 1000;
 export async function analyze(
   bytes: Uint8Array,
   m: Media,
-  threshold: number,
-  pause: number,
-  margin: number,
-  offset: number,
+  { threshold, pause, margin, offset }: { threshold: number; pause: number; margin: number; offset: number },
 ) {
   const dir = await mkdtemp(join(tmpdir(), "agent-video-analysis-"));
   try {

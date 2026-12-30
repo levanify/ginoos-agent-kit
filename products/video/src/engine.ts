@@ -108,6 +108,18 @@ export const media = z.object({
   hasAudio: z.boolean(),
   bytes: z.int().positive(),
 });
+/** A review note. `resolved` and `created` are missing right after somebody wrote it. */
+export const comment = z.object({
+  id: videoId,
+  revision,
+  at: z.number(),
+  author: z.string(),
+  body: z.string(),
+  created: z.string().optional(),
+  resolved: z.number().optional(),
+});
+/** Who saved a revision, and when. */
+export const savedVersion = z.object({ revision, author: z.string(), updated: z.string() });
 export type Media = z.output<typeof media>;
 export type Video = z.output<typeof video>;
 export type Cut = z.output<typeof cut>;

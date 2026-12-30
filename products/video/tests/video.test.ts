@@ -505,7 +505,7 @@ test("scoped intent receipts keep independent comments and a restarted worker fe
   assert.notEqual(store.comment(actor, v.id, 1, 0, "Here", "two").id, comment.id);
   assert.equal(store.job(actor, v.id, 1)?.status, "failed");
   const next = store.begin(actor, v.id, 1);
-  assert.throws(() => store.save(actor, v.id, 1, new Uint8Array([1]), job));
-  store.save(actor, v.id, 1, new Uint8Array([2]), next);
+  assert.throws(() => store.save(job, new Uint8Array([1])));
+  store.save(next, new Uint8Array([2]));
   assert.equal(store.job(actor, v.id, 1)?.status, "ready");
 });
