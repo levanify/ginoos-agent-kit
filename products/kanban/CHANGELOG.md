@@ -1,6 +1,6 @@
 # v0.3.0 · Fast in large organizations
 
-- An edit asks Agent Access only about the people in it. Before, every request read the whole directory, so people beyond the first 1,000 could not be found by an ID.
+- An edit asks Agent Access only about the people in it. Before, every request read the whole directory.
 - What agents did in Kanban is listed in Agent Access: the tool, how it ended and the ID of the project or task, and no text.
 - The board in a chat works under any name that Agent Kit gives to Kanban.
 - A request that is too large gets the status 413. It was 500.
