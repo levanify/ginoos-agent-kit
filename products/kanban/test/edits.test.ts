@@ -140,8 +140,13 @@ const edits: Record<Kind, Example> = {
     onlyNew: true,
   },
   configure: {
-    edit: { type: "configure", name: "Shop", description: "", archived: true },
-    changes: () => ({ name: "Shop", archived: true }),
+    edit: {
+      type: "configure",
+      name: "Shop",
+      description: "New",
+      archived: true,
+    },
+    changes: () => ({ name: "Shop", description: "New", archived: true }),
     tells: [],
     owner: true,
   },
@@ -440,6 +445,28 @@ test("every filter finds what it names, alone and with others", (t) => {
           all.filter((id) => first.includes(id) && second.includes(id)),
           JSON.stringify({ ...one, ...other }),
         );
+});
+test("what is done or canceled is closed, blocks nothing and is not late", (t) => {
+  const w = prepare(t).for(session(ana));
+  const { columns } = w.get(project);
+  const canceled = {
+    id: "no",
+    name: "No",
+    stage: "canceled" as const,
+    limit: null,
+  };
+  w.commit({
+    project,
+    edits: [
+      { type: "configure", columns: [...columns, canceled] },
+      { type: "move", task: "WEB-1", column: "no" },
+      { type: "move", task: "WEB-3", column: "no" },
+    ],
+  });
+  const found = (filter: Filter) => w.search(filter).map(({ id }) => id);
+  assert.deepEqual(found({ closed: true }), ["WEB-5", "WEB-1", "WEB-3"]);
+  assert.deepEqual(found({ blocked: true }), []);
+  assert.deepEqual(found({ overdue: true }), []);
 });
 test("a task is late from the day after its deadline", (t) => {
   const p = prepare(t).for(session(ana)).get(project);

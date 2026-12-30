@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
 
-/** `@agent-access/client` is not published: build.mjs puts it into server.js, and others use its types. */
+/** `@agent-access/client` is not published: build.mjs puts what runs into server.js and http.js. */
 test("the package runs with only its dependencies", () => {
   const { dependencies } = JSON.parse(
     readFileSync(new URL("package.json", root), "utf8"),

@@ -6,14 +6,16 @@
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: long lists come in parts"
     ],
     "task": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
       "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words"
+      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
+      "test/tools.test.ts: every tool says in its contract what it does"
     ],
     "workspace": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -21,7 +23,9 @@
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/directory.test.ts: everybody in a large organization can be found by name"
+      "test/directory.test.ts: everybody in a large organization can be found by name",
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one"
     ],
     "members": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -30,7 +34,8 @@
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/directory.test.ts: everybody in a large organization can be found by name",
-      "test/directory.test.ts: a directory that ignores the offset gives a partial answer"
+      "test/directory.test.ts: a directory that ignores the offset gives a partial answer",
+      "test/tools.test.ts: every tool says in its contract what it does"
     ],
     "inbox": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -38,42 +43,50 @@
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/directory.test.ts: people are told of their tasks unless they left"
+      "test/directory.test.ts: people are told of their tasks unless they left",
+      "test/tools.test.ts: every tool says in its contract what it does"
     ],
     "markRead": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
       "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words"
+      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
+      "test/tools.test.ts: every tool says in its contract what it does"
     ],
     "project": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
       "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words"
+      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one"
     ],
     "search": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
       "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words"
+      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
+      "test/tools.test.ts: every tool says in its contract what it does"
     ],
     "metrics": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
       "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words"
+      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
+      "test/tools.test.ts: every tool says in its contract what it does"
     ],
     "history": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
       "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words"
+      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: long lists come in parts"
     ],
     "commit": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -83,7 +96,8 @@
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/access.test.ts: Kit gets contracts, private references and a panel, and cannot write blindly",
       "test/directory.test.ts: the largest change asks about everybody in it in two questions",
-      "test/properties.test.ts: nothing that somebody sends makes a tool fail"
+      "test/properties.test.ts: nothing that somebody sends makes a tool fail",
+      "test/tools.test.ts: every tool says in its contract what it does"
     ]
   },
   "endpoints": {
@@ -208,7 +222,8 @@
       "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/core.test.ts: durable concurrent sessions, stale writes and retry tokens"
+      "test/core.test.ts: durable concurrent sessions, stale writes and retry tokens",
+      "test/core.test.ts: a request ID belongs to one person or agent"
     ],
     "workspace.concerns": [
       "test/properties.test.ts: knowing only the people whom a change concerns gives the same as knowing all"
@@ -227,7 +242,8 @@
       "test/core.test.ts: org isolation, assignment and access control"
     ],
     "workspace.search": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
+      "test/edits.test.ts: every filter finds what it names, alone and with others",
+      "test/edits.test.ts: what is archived takes no edits until it is restored"
     ],
     "workspace.history": [
       "test/properties.test.ts: the history of a project makes the same project again",
@@ -235,17 +251,21 @@
     ],
     "edit createProject": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins"
+      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "edit configure": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing"
+      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
+      "test/edits.test.ts: what is archived takes no edits until it is restored",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "edit saveCycle": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing"
+      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "edit saveView": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
@@ -258,27 +278,33 @@
     "edit create": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing"
+      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "edit update": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing"
+      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "edit move": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing"
+      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "edit archive": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing"
+      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
+      "test/edits.test.ts: what is archived takes no edits until it is restored",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "edit comment": [
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing"
+      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
+      "test/edits.test.ts: every edit of what is not there is refused"
     ],
     "filter text": [
       "test/edits.test.ts: every filter finds what it names, alone and with others"
@@ -305,10 +331,12 @@
       "test/edits.test.ts: every filter finds what it names, alone and with others"
     ],
     "filter blocked": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
+      "test/edits.test.ts: every filter finds what it names, alone and with others",
+      "test/edits.test.ts: what is done or canceled is closed, blocks nothing and is not late"
     ],
     "filter overdue": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
+      "test/edits.test.ts: every filter finds what it names, alone and with others",
+      "test/edits.test.ts: what is done or canceled is closed, blocks nothing and is not late"
     ],
     "filter archived": [
       "test/edits.test.ts: every filter finds what it names, alone and with others"
@@ -317,7 +345,8 @@
       "test/edits.test.ts: every filter finds what it names, alone and with others"
     ],
     "filter closed": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
+      "test/edits.test.ts: every filter finds what it names, alone and with others",
+      "test/edits.test.ts: what is done or canceled is closed, blocks nothing and is not late"
     ]
   },
   "commands": {

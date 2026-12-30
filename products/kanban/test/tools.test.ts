@@ -18,13 +18,14 @@ type Example = {
 };
 const task = "WEB-1";
 
-/** Bob made a project with one task for Anna, and commented on it. The agents are Anna's. */
+/** Bob made a project with a task for Anna and another one, and commented on the first. The agents are Anna's. */
 async function prepare(t: TestContext) {
   const w = setup(t);
   const { edits } = create(w.a.id);
   const comment = { type: "comment", task, body: "Look" };
+  const second = { type: "create", fields: { title: "Second" } };
   const bob = { cookie: w.b.cookie };
-  const change = { project, edits: [...edits, comment] };
+  const change = { project, edits: [...edits, comment, second] };
   assert.equal((await w.post("/api/commit", change, bob)).status, 200);
   const read = async (path: string, body: object, headers = bob) =>
     (await w.post(path, body, headers)).json();
@@ -100,7 +101,7 @@ const examples: Record<ToolName, Example> = {
       name: "Web",
       owner: b.id,
       revision: 1,
-      tasks: [{ id: task, comments: [{ body: "Look" }] }],
+      tasks: [{ id: task, comments: [{ body: "Look" }] }, { id: "WEB-2" }],
     }),
     about: project,
   },
@@ -110,7 +111,7 @@ const examples: Record<ToolName, Example> = {
     about: project,
   },
   metrics: {
-    input: { project },
+    input: { project, filter: { text: "first" } },
     gives: () => ({ total: 1, done: 0, points: 0, overdue: 0, blocked: 0 }),
     about: project,
   },
@@ -120,7 +121,7 @@ const examples: Record<ToolName, Example> = {
       {
         revision: 1,
         author: { id: b.id, name: "Bob" },
-        edits: [{ action: { type: "createProject" } }, { task }, { task }],
+        edits: [{ action: { type: "createProject" } }, { task }, { task }, {}],
       },
     ],
     about: project,
@@ -204,6 +205,11 @@ test("every tool is refused to whoever may not use it, and nothing changes", asy
       const callers: [string, Record<string, string>, number][] = [
         ["nobody", {}, 401],
         ["another website", { cookie, origin: "https://other.test" }, 403],
+        [
+          "an agent on another website",
+          { ...writer, origin: "https://other.test" },
+          403,
+        ],
         ["a page without an origin", { cookie, origin: "" }, 403],
         ["somebody of another organization", { cookie: p.c.cookie }, 403],
         ["somebody who left", { cookie: left.cookie }, 403],
@@ -273,6 +279,37 @@ test("every tool refuses what it does not take, and says so", async (t) => {
   const unknown = await call("nothing");
   assert.deepEqual(unknown._meta.error, { code: "missing" });
   assert.deepEqual(await p.stored(), before);
+});
+
+test("long lists come in parts", async (t) => {
+  const p = await prepare(t);
+  const { call } = p.agent(["read", "write"]);
+  for (let i = 0; i < 60; i++)
+    await call("commit", {
+      project: "P" + i,
+      edits: [{ type: "createProject", name: "Project" }],
+    });
+  const found: string[] = [];
+  for (let after: number | undefined = 0; after !== undefined;) {
+    const { structuredContent } = await call("projects", { after });
+    const { projects, next } = structuredContent;
+    assert(projects.length <= 30);
+    found.push(...projects.map(({ key }: { key: string }) => key));
+    after = next;
+  }
+  assert.equal(found.length, 61);
+  assert.equal(new Set(found).size, 61);
+  for (const body of ["One", "Two"])
+    await call("commit", { project, edits: [{ type: "comment", task, body }] });
+  const { structuredContent } = await call("history", {
+    project,
+    after: 1,
+    limit: 1,
+  });
+  assert.deepEqual(
+    structuredContent.items.map((e: { revision: number }) => e.revision),
+    [2],
+  );
 });
 
 test("every tool says in its contract what it does", async (t) => {

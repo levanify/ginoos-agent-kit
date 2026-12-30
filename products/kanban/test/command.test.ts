@@ -134,6 +134,7 @@ test("the command does not start open when it should be managed", async (t) => {
     { AGENT_ACCESS_URL: "http://127.0.0.1:1" },
   ]) {
     const { ended, said } = await start(t, cwd, settings);
+    assert.doesNotMatch(said(), /Agent Kanban http/, "It is open");
     assert.notEqual((await ended)[0], 0, said());
     assert.match(said(), /Agent Access|AGENT_ACCESS/);
   }

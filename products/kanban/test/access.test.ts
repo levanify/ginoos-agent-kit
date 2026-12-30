@@ -91,3 +91,26 @@ test("somebody beyond the first thousand can be assigned", async (t) => {
   const response = await post(commit, create(last.id), { cookie: a.cookie });
   assert.equal(response.status, 200, await response.text());
 });
+
+test("who is said to be a member, or an agent of it, has to be one", async (t) => {
+  const { people, org, other, a, post } = setup(t);
+  const anna = await people.identity(a.id);
+  assert(anna);
+  const status = async (headers = {}) =>
+    (await post("/api/workspace", {}, headers)).status;
+  people.who = async () => anna;
+  assert.equal(await status(), 200);
+  people.who = async () => ({ ...anna, principals: [`person:${a.id}`] });
+  assert.equal(await status(), 403);
+  // Its person is in both organizations, and it only works in the first.
+  people.agent = async () => ({
+    ...anna,
+    agent: { id: "con", name: "Planner" },
+    scopes: ["read"],
+    organization: org,
+  });
+  const authorization = "Bearer token";
+  assert.equal(await status({ authorization }), 200);
+  const elsewhere = { authorization, "x-organization": other };
+  assert.equal(await status(elsewhere), 403);
+});
