@@ -1,0 +1,342 @@
+/** The rules of a cut: what it can hold, and that no edit loses or invents anything. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as fc from "fast-check";
+import { z } from "zod";
+import * as engine from "../src/engine.ts";
+import { openStore } from "../src/store.ts";
+import { parseCaptions, serializeCaptions } from "../src/subtitles.ts";
+import { actor, must, NIGHT } from "./support.ts";
+
+const many = { numRuns: NIGHT ? 20_000 : 500 };
+const ID = "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f";
+const OTHER = "0b8f6d1e-3c1a-4a55-8b4e-7a1d2c3b4a5f";
+const updated = "2026-12-30T12:00:00.000Z";
+const text = { text: "Opening", seconds: 3 };
+const scenes = [text];
+
+type SchemaName = {
+  [Name in keyof typeof engine]: (typeof engine)[Name] extends z.ZodType ? Name : never;
+}[keyof typeof engine];
+/** For each part: values that it takes, and values just outside of what it takes. */
+const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
+  videoId: { takes: [ID], refuses: ["", "../x", 1] },
+  revision: { takes: [1, 99], refuses: [0, -1, 1.5, "1"] },
+  title: { takes: ["A", " A ", "x".repeat(120)], refuses: ["", "  ", "x".repeat(121)] },
+  scene: {
+    takes: [
+      text,
+      { ...text, transition: "fade", background: "#000000", color: "#ABCDEF" },
+      { shape: "knot", seconds: 0.125, turns: -8 },
+      { asset: ID, seconds: 180, trim: 3600, volume: 0, fit: "cover", effect: "noir", brightness: 2 },
+    ],
+    refuses: [
+      { ...text, seconds: 0.1 },
+      { ...text, seconds: 181 },
+      { ...text, text: "line\nline" },
+      { ...text, text: "x".repeat(81) },
+      { ...text, background: "red;}</style>" },
+      { ...text, onclick: "alert(1)" },
+      { shape: "cube", seconds: 1 },
+      { asset: ID, seconds: 1, brightness: 0 },
+      { asset: "https://example.com/a.mp4", seconds: 1 },
+    ],
+  },
+  soundtrack: {
+    takes: [{ asset: ID, start: 0, seconds: 1, kind: "effects", volume: 1, fadeIn: 0.5 }],
+    refuses: [
+      { asset: ID, start: -1, seconds: 1 },
+      { asset: ID, start: 0, seconds: 1, volume: 1.1 },
+      { asset: ID, seconds: 1 },
+    ],
+  },
+  overlay: {
+    takes: [
+      { text: "Act I", start: 0, seconds: 2, size: 18, position: "top" },
+      { asset: ID, start: 1, seconds: 2, x: 0, y: 95, width: 5, opacity: 0 },
+    ],
+    refuses: [
+      { text: "Act I", start: 0, seconds: 2, size: 200 },
+      { asset: ID, start: 1, seconds: 2, width: 101 },
+    ],
+  },
+  timeline: { takes: [scenes, Array(48).fill(text)], refuses: [[], Array(49).fill(text)] },
+  cue: {
+    takes: [{ start: 0, seconds: 1, text: "Hello" }],
+    refuses: [
+      { start: 0, seconds: 1, text: "x".repeat(121) },
+      { start: 0, seconds: 1, text: "two\nlines" },
+    ],
+  },
+  cut: { takes: [{ title: "A", scenes }], refuses: [{ title: "A" }, { title: "A", scenes, id: ID }] },
+  video: {
+    takes: [{ title: "A", scenes, id: ID, revision: 1, updated }],
+    refuses: [{ title: "A", scenes, id: ID, revision: 1, updated: "today" }],
+  },
+  summary: { takes: [{ id: ID, title: "A", revision: 1, updated }], refuses: [{ id: ID, title: "A" }] },
+  media: {
+    takes: [{ id: ID, name: "a.wav", type: "audio/wav", duration: 1, hasAudio: true, bytes: 1 }],
+    refuses: [{ id: ID, name: "a.gif", type: "image/gif", duration: 1, hasAudio: true, bytes: 1 }],
+  },
+  comment: {
+    takes: [{ id: ID, revision: 1, at: 0.5, author: "Alice", body: "Too long?" }],
+    refuses: [{ id: ID, revision: 1, at: 0.5, author: "Alice" }],
+  },
+  savedVersion: { takes: [{ revision: 1, author: "Alice", updated }], refuses: [{ revision: 1, updated }] },
+  operation: {
+    takes: [
+      { op: "split", index: 0, at: 1 },
+      { op: "move", index: 0, to: 1 },
+      { op: "insert", index: 0, scene: text },
+    ],
+    refuses: [
+      { op: "split", index: 0 },
+      { op: "move", index: -1, to: 1 },
+      { op: "wipe", index: 0 },
+    ],
+  },
+};
+const schemas = new Map<string, z.ZodType>();
+for (const [name, value] of Object.entries(engine)) if (value instanceof z.ZodType) schemas.set(name, value);
+for (const [name, { takes, refuses }] of Object.entries(parts))
+  test(`${name} takes what a cut can hold and refuses the rest`, () => {
+    const schema = must(schemas.get(name));
+    for (const value of takes) assert.ok(schema.safeParse(value).success, JSON.stringify(value));
+    for (const value of refuses) assert.ok(!schema.safeParse(value).success, JSON.stringify(value));
+  });
+
+test("tracks that are left out are empty, and at most so many clips fit", () => {
+  const all = z.object(engine.tracks);
+  assert.partialDeepStrictEqual(all.parse({ scenes }), { subtitles: [], audio: [], overlays: [] });
+  const cue = { start: 0, seconds: 1, text: "Hi" };
+  const sound = { asset: ID, start: 0, seconds: 1 };
+  for (const [track, clip, most] of [
+    ["subtitles", cue, 150],
+    ["overlays", cue, 32],
+    ["audio", sound, 12],
+  ] as const) {
+    assert.ok(all.safeParse({ scenes, [track]: Array(most).fill(clip) }).success, track);
+    assert.ok(!all.safeParse({ scenes, [track]: Array(most + 1).fill(clip) }).success, track);
+  }
+});
+
+test("a refusal says what kind it is, and a caller can tell a conflict from a mistake", () => {
+  assert.throws(
+    () => {
+      throw engine.changed();
+    },
+    { status: 409, refused: "changed_since" },
+  );
+  assert.throws(() => engine.invalid("Too long."), { status: 400, refused: "invalid", message: "Too long." });
+  const refusal = new engine.Refusal(403, "not_allowed", "No.");
+  assert.ok(refusal instanceof Error);
+  assert.deepEqual([refusal.status, refusal.refused, refusal.message], [403, "not_allowed", "No."]);
+});
+
+const footage = engine.media.parse(must(parts.media.takes[0]));
+const clip = { ...footage, type: "video/mp4", duration: 10 } as const;
+test("a cut can only use media of its project, inside of the file and of the timeline", () => {
+  const check = (given: object, assets = [clip, { ...footage, id: OTHER }]) =>
+    engine.validateCut(engine.cut.parse({ title: "A", scenes, ...given }), assets);
+  const shot = { asset: ID, seconds: 3 };
+  const sound = { asset: OTHER, start: 0, seconds: 1 };
+  const layer = { asset: ID, start: 0, seconds: 1, x: 0, y: 0, width: 50 };
+  const cue = (start: number, seconds: number) => ({ start, seconds, text: "Hi" });
+  for (const right of [
+    { scenes: [{ ...shot, trim: 7 }] },
+    { audio: [{ ...sound, fadeIn: 0.5, fadeOut: 0.5 }] },
+    { overlays: [{ ...layer, x: 50, y: 50 }] },
+    { subtitles: [cue(0, 1), cue(1, 2)] },
+    { scenes: Array(3).fill({ ...text, seconds: 60 }) },
+  ])
+    assert.doesNotThrow(() => check(right), JSON.stringify(right));
+  for (const wrong of [
+    { scenes: [{ ...shot, trim: 7.1 }] },
+    { scenes: [{ ...shot, asset: OTHER, seconds: 1 }] },
+    { scenes: [{ ...shot, asset: crypto.randomUUID() }] },
+    { scenes: [...Array(3).fill({ ...text, seconds: 60 }), text] },
+    { audio: [{ ...sound, start: 2.5 }] },
+    { audio: [{ ...sound, fadeIn: 0.6, fadeOut: 0.5 }] },
+    { audio: [{ ...sound, seconds: 2 }] },
+    { overlays: [{ ...layer, x: 51 }] },
+    { overlays: [{ ...layer, y: 51 }] },
+    { overlays: [{ ...layer, asset: OTHER }] },
+    { overlays: [{ ...cue(2.5, 1) }] },
+    { subtitles: [cue(1, 2), cue(0, 1)] },
+    { subtitles: [cue(0, 1.5), cue(1, 1)] },
+    { subtitles: [cue(2.5, 1)] },
+  ])
+    assert.throws(() => check(wrong), { status: 400 }, JSON.stringify(wrong));
+  assert.throws(() => check({ audio: [sound] }, [{ ...footage, id: OTHER, hasAudio: false }]), {
+    status: 400,
+  });
+});
+
+/** Lengths that add up exactly, so that a difference is a mistake and not a rounding. */
+const seconds = fc.integer({ min: 1, max: 32 }).map((n) => n / 8);
+const shots = fc
+  .oneof(
+    fc.record({ text: fc.constantFrom("One", "Two", "Three"), seconds }),
+    fc.record({ shape: fc.constantFrom("knot", "torus"), seconds, turns: fc.integer({ min: -8, max: 8 }) }),
+    fc.record({ asset: fc.constant(ID), seconds, trim: fc.integer({ min: 0, max: 6 }) }),
+  )
+  .map((shot) => engine.scene.parse(shot));
+const index = fc.nat({ max: 7 });
+const change = fc
+  .oneof(
+    fc.record({ op: fc.constant("replace"), index, scene: shots }),
+    fc.record({ op: fc.constant("insert"), index, scene: shots }),
+    fc.record({ op: fc.constant("remove"), index }),
+    fc.record({ op: fc.constant("move"), index, to: index }),
+    fc.record({ op: fc.constant("split"), index, at: seconds }),
+  )
+  .map((op) => engine.operation.parse(op));
+const video = fc
+  .array(shots, { minLength: 1, maxLength: 6 })
+  .map((scenes) => engine.video.parse({ title: "A", id: ID, revision: 1, updated, scenes }));
+type Operation = z.output<typeof engine.operation>;
+
+/** What takes one operation back, for somebody who knows the shots from before it. */
+function undo(before: engine.Video["scenes"], operation: Operation): Operation[] {
+  const { index } = operation;
+  const old = before[index];
+  if (operation.op === "insert") return [{ op: "remove", index }];
+  assert.ok(old);
+  if (operation.op === "remove") return [{ op: "insert", index, scene: old }];
+  if (operation.op === "move") return [{ op: "move", index: operation.to, to: index }];
+  if (operation.op === "replace") return [{ op: "replace", index, scene: old }];
+  return [
+    { op: "remove", index },
+    { op: "replace", index, scene: old },
+  ];
+}
+
+test("each cut operation does what it says, and can be taken back", async () => {
+  let done = 0;
+  await fc.assert(
+    fc.property(video, change, (before, operation) => {
+      const untouched = structuredClone(before);
+      let after: engine.Video["scenes"];
+      try {
+        after = engine.applyOperations(before, [operation]).scenes;
+      } catch (error) {
+        assert.ok(error instanceof engine.Refusal && error.status === 400, String(error));
+        return;
+      } finally {
+        assert.deepEqual(before, untouched, "It changed what it was given");
+      }
+      done++;
+      const { index, op } = operation;
+      const added = { insert: 1, split: 1, remove: -1, move: 0, replace: 0 }[op];
+      assert.equal(after.length, before.scenes.length + added);
+      if (op === "insert" || op === "replace") assert.deepEqual(after[index], operation.scene);
+      if (op === "move") assert.deepEqual(after[operation.to], before.scenes[index]);
+      if (op === "move" || op === "split") {
+        const length = (scenes: typeof after) => engine.duration({ ...before, scenes });
+        assert.equal(length(after), length(before.scenes));
+      }
+      if (op === "split") {
+        const [first, second] = [must(after[index]), must(after[index + 1])];
+        assert.equal(first.seconds, operation.at);
+        if ("asset" in first && "asset" in second) assert.equal(second.trim, first.trim + first.seconds);
+      }
+      const back = engine.applyOperations({ ...before, scenes: after }, undo(before.scenes, operation));
+      assert.deepEqual(back.scenes, before.scenes);
+    }),
+    many,
+  );
+  assert.ok(done > many.numRuns / 4, "Most operations were refused, so this shows little");
+});
+
+test("operations sent together do the same as one after another, or nothing at all", async () => {
+  await fc.assert(
+    fc.property(video, fc.array(change, { maxLength: 5 }), (before, operations) => {
+      const attempt = <T>(work: () => T) => {
+        try {
+          return work();
+        } catch (error) {
+          assert.ok(error instanceof engine.Refusal);
+          return "refused";
+        }
+      };
+      assert.deepEqual(
+        attempt(() => engine.applyOperations(before, operations)),
+        attempt(() => operations.reduce((now, one) => engine.applyOperations(now, [one]), before)),
+      );
+    }),
+    many,
+  );
+});
+
+test("cuts that are sent twice happen once, and any revision can be restored", async () => {
+  const store = openStore(":memory:");
+  const alice = actor("Alice");
+  await fc.assert(
+    fc.property(
+      video,
+      fc.array(fc.array(change, { minLength: 1, maxLength: 3 }), { maxLength: 6 }),
+      (v, cuts) => {
+        const { id } = store.create(alice, engine.cut.parse({ title: "Shared", scenes }));
+        store.add(alice, id, { ...clip, id: crypto.randomUUID() }, Uint8Array.of(1));
+        const media = must(store.assets(alice, id)[0]).id;
+        const own = <T extends object>(shot: T) => ("asset" in shot ? { ...shot, asset: media } : shot);
+        const revisions = [store.read(alice, id)];
+        const save = (change: Parameters<typeof store.edit>[3]) => {
+          const { revision } = must(revisions.at(-1));
+          try {
+            revisions.push(store.edit(alice, id, revision, change));
+          } catch (error) {
+            assert.ok(error instanceof engine.Refusal && error.status === 400, String(error));
+            assert.deepEqual(store.read(alice, id), revisions.at(-1), "A refused cut changed something");
+            return;
+          }
+          assert.throws(() => store.edit(alice, id, revision, change), { status: 409 }, "Sent again");
+          assert.deepEqual(store.read(alice, id), revisions.at(-1));
+        };
+        save((now) => ({ ...now, scenes: v.scenes.map(own) }));
+        for (const operations of cuts)
+          save((now) => {
+            const next = engine.applyOperations(now, operations);
+            return { ...next, scenes: next.scenes.map(own) };
+          });
+        for (const old of revisions.slice()) {
+          assert.deepEqual(store.past(alice, id, old.revision), old, "History changed");
+          save(() => store.past(alice, id, old.revision));
+          const { id: _, revision, updated, ...content } = must(revisions.at(-1));
+          const { id: __, revision: ___, updated: ____, ...was } = old;
+          assert.deepEqual(content, was, `Restored ${old.revision} as ${revision} at ${updated}`);
+        }
+      },
+    ),
+    { numRuns: NIGHT ? 2000 : 60 },
+  );
+  store.close();
+});
+
+test("captions keep their words and times through SRT and WebVTT", async () => {
+  const words = fc
+    .string({ unit: "grapheme", minLength: 1, maxLength: 40 })
+    .filter((text) => engine.cue.safeParse({ start: 0, seconds: 1, text }).success)
+    .map((text) => text.trim());
+  const cues = fc
+    .array(fc.tuple(fc.nat({ max: 20_000 }), fc.integer({ min: 125, max: 9_000 }), words), {
+      minLength: 1,
+      maxLength: 8,
+    })
+    .map((all) => {
+      let at = 0;
+      return all.map(([gap, length, text]) => {
+        const cue = { start: (at + gap) / 1000, seconds: length / 1000, text };
+        at += gap + length;
+        return cue;
+      });
+    });
+  await fc.assert(
+    fc.property(cues, fc.constantFrom("srt", "vtt"), (cues, format) => {
+      const again = parseCaptions(serializeCaptions(cues, format));
+      assert.deepEqual(again, cues);
+      assert.equal(serializeCaptions(again, format), serializeCaptions(cues, format));
+    }),
+    many,
+  );
+});

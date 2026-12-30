@@ -15,6 +15,9 @@ export const origin = "http://localhost:4800";
 export const options = peopleOf(origin);
 export const bearer = (token: string) => ({ authorization: "Bearer " + token });
 
+/** Set by the checks that run at night, which try many more cases. */
+export const NIGHT = process.env.NIGHT === "1";
+
 /** The value, or a failed test that says what was missing. */
 export function must<T>(value: T, what = "a value"): NonNullable<T> {
   if (value === undefined || value === null) throw Error("Expected " + what);
