@@ -11,7 +11,7 @@ import {
   type Workspace,
 } from "../src/client.ts";
 import { Board, Queue, Timeline } from "../src/views.tsx";
-import { api, load } from "./api.ts";
+import { api, load, signInAgain } from "./api.ts";
 import { Dialog, type Focus } from "./dialog.tsx";
 import { Header } from "./header.tsx";
 import { ImportPeople } from "./import-people.tsx";
@@ -39,6 +39,9 @@ const messageOf = (error: unknown) =>
       ? error.message
       : String(error);
 
+const hasEnded = (error: unknown) =>
+  error instanceof CrmError && error.code === "signed_out";
+
 /** Loads the workspace, and again when somebody comes back to the page or 20 seconds have passed. */
 export function App() {
   const [loaded, setLoaded] = useState<{ me: Me; workspace: Workspace }>();
@@ -53,8 +56,13 @@ export function App() {
       setFailure(undefined);
     } catch (error) {
       if (serial !== lastRequest.current) return;
-      // Whoever may not come in any more must not keep looking at what is on the page.
-      if (error instanceof CrmError && [401, 403].includes(error.status))
+      // Whoever may not come in any more must not keep looking at what is on the page. When only the session
+      // ended, the desk hides it and keeps a form that is open.
+      if (
+        error instanceof CrmError &&
+        [401, 403].includes(error.status) &&
+        !hasEnded(error)
+      )
         setLoaded(undefined);
       setFailure(error);
       throw error;
@@ -74,9 +82,16 @@ export function App() {
     };
   }, [reload]);
   const message = failure ? messageOf(failure) : "";
+  const ended = hasEnded(failure);
+  useEffect(() => {
+    if (ended && !loaded) signInAgain();
+  }, [ended, loaded]);
   if (loaded)
     return (
       <Desk
+        // Somebody else, or another organization, starts with an empty desk.
+        key={`${loaded.me.organization} ${loaded.workspace.me.id}`}
+        ended={ended}
         w={loaded.workspace}
         me={loaded.me}
         stale={message}
@@ -89,11 +104,14 @@ export function App() {
 }
 
 function Desk({
+  ended,
   w,
   me,
   stale,
   reload,
 }: {
+  /** The session is over. Until they sign in again, only a form that is open stays. */
+  ended: boolean;
   w: Workspace;
   me: Me;
   /** Why the page could not be brought up to date. */
@@ -125,6 +143,11 @@ function Desk({
     return () => clearTimeout(timer);
   }, [notice]);
 
+  const filling = importing || focus?.mode === "edit";
+  useEffect(() => {
+    if (ended && !filling) signInAgain();
+  }, [ended, filling]);
+
   function visit(next: Page, tab = "Open") {
     setPage(next);
     select(tab);
@@ -154,7 +177,8 @@ function Desk({
       close();
       say(done);
     } catch (error) {
-      setError(messageOf(error));
+      // The reload below finds the same, and says it until they are back.
+      if (!hasEnded(error)) setError(messageOf(error));
     } finally {
       setBusy(false);
     }
@@ -208,15 +232,17 @@ function Desk({
     error || (stale && `This page could not be brought up to date. ${stale}`);
   return (
     <div className="shell">
-      <Sidebar
-        w={w}
-        me={me}
-        page={page}
-        due={numbers.due.length}
-        shown={menu}
-        visit={visit}
-      />
-      {menu && (
+      {!ended && (
+        <Sidebar
+          w={w}
+          me={me}
+          page={page}
+          due={numbers.due.length}
+          shown={menu}
+          visit={visit}
+        />
+      )}
+      {!ended && menu && (
         <button
           type="button"
           className="scrim"
@@ -224,132 +250,134 @@ function Desk({
           onClick={() => setMenu(false)}
         />
       )}
-      <main>
-        <Header
-          query={query}
-          search={search}
-          openMenu={() => setMenu(true)}
-          create={
-            writes
-              ? (kind) => create(kind, kind === "deals" ? { pipeline } : {})
-              : undefined
-          }
-        />
-        <article>
-          {said && !focus && !importing && <p role="alert">{said}</p>}
-          {query ? (
-            <Found w={w} query={query} open={open} />
-          ) : (
-            <>
-              <div className="title">
-                <Title page={page} name={w.me.name} />
-                {page === "Today" && writes && (
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() => create("interactions")}
-                  >
-                    <Plus size={16} />
-                    Log interaction
-                  </button>
-                )}
-                {page === "people" && writes && (
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() => setImporting(true)}
-                  >
-                    <Upload size={16} />
-                    Import CSV
-                  </button>
-                )}
-                {page === "Reports" && (
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() => download(w)}
-                  >
-                    <Download size={16} />
-                    Export JSON
-                  </button>
-                )}
-              </div>
-              {page === "Today" && (
-                <Today
-                  {...overview}
-                  tab={tab}
-                  select={select}
-                  addTask={writes ? () => create("tasks") : undefined}
-                  queue={queue}
-                  timeline={timeline}
-                />
-              )}
-              {page === "Reports" && <Reports {...overview} open={open} />}
-              {page === "tasks" && (
-                <section className="panel">
-                  <Tabs
-                    options={["Open", "Due", "Waiting", "Done", "Team"]}
-                    chosen={tab}
-                    choose={select}
-                  />
-                  {queue(tasksOf(tab, w, numbers))}
-                </section>
-              )}
-              {page === "interactions" && (
-                <section className="panel">
-                  {timeline(numbers.interactions)}
-                </section>
-              )}
-              {(page === "companies" || page === "people") && (
-                <section className="panel">
-                  <Tabs
-                    options={["Open", "Archived"]}
-                    chosen={tab}
-                    choose={select}
-                  />
-                  {itemsOf(w)
-                    .filter(
-                      ({ kind, record }: { kind: Kind; record: Draft }) =>
-                        kind === page &&
-                        !!record.archived === (tab === "Archived"),
-                    )
-                    .map((item) => (
-                      <RecordLink
-                        key={item.record.id}
-                        w={w}
-                        item={item}
-                        open={open}
-                      />
-                    ))}
-                  {!w[page].length && (
-                    <div className="empty">
-                      Use New to add a {singular[page]}.
-                    </div>
+      {!ended && (
+        <main>
+          <Header
+            query={query}
+            search={search}
+            openMenu={() => setMenu(true)}
+            create={
+              writes
+                ? (kind) => create(kind, kind === "deals" ? { pipeline } : {})
+                : undefined
+            }
+          />
+          <article>
+            {said && !focus && !importing && <p role="alert">{said}</p>}
+            {query ? (
+              <Found w={w} query={query} open={open} />
+            ) : (
+              <>
+                <div className="title">
+                  <Title page={page} name={w.me.name} />
+                  {page === "Today" && writes && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => create("interactions")}
+                    >
+                      <Plus size={16} />
+                      Log interaction
+                    </button>
                   )}
-                </section>
-              )}
-              {page === "deals" && (
-                <>
-                  <Tabs
-                    options={["Sales", "Investment", "Fundraising"]}
-                    chosen={pipeline}
-                    choose={setPipeline}
+                  {page === "people" && writes && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => setImporting(true)}
+                    >
+                      <Upload size={16} />
+                      Import CSV
+                    </button>
+                  )}
+                  {page === "Reports" && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => download(w)}
+                    >
+                      <Download size={16} />
+                      Export JSON
+                    </button>
+                  )}
+                </div>
+                {page === "Today" && (
+                  <Today
+                    {...overview}
+                    tab={tab}
+                    select={select}
+                    addTask={writes ? () => create("tasks") : undefined}
+                    queue={queue}
+                    timeline={timeline}
                   />
-                  <Board
-                    workspace={w}
-                    deals={w.deals.filter((deal) => !deal.archived)}
-                    pipeline={pipeline}
-                    onOpen={(record) => open({ kind: "deals", record })}
-                  />
-                </>
-              )}
-            </>
-          )}
-        </article>
-      </main>
+                )}
+                {page === "Reports" && <Reports {...overview} open={open} />}
+                {page === "tasks" && (
+                  <section className="panel">
+                    <Tabs
+                      options={["Open", "Due", "Waiting", "Done", "Team"]}
+                      chosen={tab}
+                      choose={select}
+                    />
+                    {queue(tasksOf(tab, w, numbers))}
+                  </section>
+                )}
+                {page === "interactions" && (
+                  <section className="panel">
+                    {timeline(numbers.interactions)}
+                  </section>
+                )}
+                {(page === "companies" || page === "people") && (
+                  <section className="panel">
+                    <Tabs
+                      options={["Open", "Archived"]}
+                      chosen={tab}
+                      choose={select}
+                    />
+                    {itemsOf(w)
+                      .filter(
+                        ({ kind, record }: { kind: Kind; record: Draft }) =>
+                          kind === page &&
+                          !!record.archived === (tab === "Archived"),
+                      )
+                      .map((item) => (
+                        <RecordLink
+                          key={item.record.id}
+                          w={w}
+                          item={item}
+                          open={open}
+                        />
+                      ))}
+                    {!w[page].length && (
+                      <div className="empty">
+                        Use New to add a {singular[page]}.
+                      </div>
+                    )}
+                  </section>
+                )}
+                {page === "deals" && (
+                  <>
+                    <Tabs
+                      options={["Sales", "Investment", "Fundraising"]}
+                      chosen={pipeline}
+                      choose={setPipeline}
+                    />
+                    <Board
+                      workspace={w}
+                      deals={w.deals.filter((deal) => !deal.archived)}
+                      pipeline={pipeline}
+                      onOpen={(record) => open({ kind: "deals", record })}
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </article>
+        </main>
+      )}
       {notice && <div role="status">{notice}</div>}
       {focus && (
-        <Modal close={close}>
+        <Modal close={close} ended={ended}>
           <Dialog
             w={w}
             focus={focus}
@@ -362,7 +390,7 @@ function Desk({
         </Modal>
       )}
       {importing && (
-        <Modal close={close}>
+        <Modal close={close} ended={ended}>
           <ImportPeople
             busy={busy}
             error={error}

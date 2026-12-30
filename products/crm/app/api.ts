@@ -29,6 +29,8 @@ export function signIn(token: string) {
   sessionStorage.setItem(TOKEN, token);
   location.reload();
 }
+/** The server sends a page without a session to the sign-in. */
+export const signInAgain = () => location.reload();
 export async function signOut() {
   sessionStorage.removeItem(TOKEN);
   sessionStorage.removeItem(ORGANIZATION);
@@ -46,8 +48,6 @@ export async function load(): Promise<{ me: Me; workspace: Workspace }> {
     const [me, workspace] = await Promise.all([api.me(), api.workspace()]);
     return { me, workspace };
   } catch (error) {
-    if (error instanceof CrmError && error.code === "signed_out")
-      location.reload();
     // Somebody who left the organization of this tab goes on in the next one.
     if (
       error instanceof CrmError &&
