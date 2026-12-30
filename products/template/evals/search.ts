@@ -12,12 +12,14 @@ const TOPICS = [
   "Travel rules",
   "Customer feedback",
 ];
-const PLACES = ["Berlin", "Singapore", "Toronto", "Nairobi", "Lisbon", "Osaka", "Bogota", "Tallinn"];
+const PLACES = ["Berlin", "Singapore", "Malmö", "Nairobi", "São Paulo", "Osaka", "Bogotá", "Tallinn"];
 const YEARS = ["2024", "2025", "2026"];
 /** The ways in which people ask for the same title. */
 const ASKED = {
   "words that stand together": (topic: string, place: string) => `${topic} for ${place}`.toLowerCase(),
   "the start of a word": (topic: string, place: string) => `${topic} for ${place.slice(0, 4)}`,
+  "capitals and no accents": (topic: string, place: string) =>
+    `${topic} for ${place}`.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase(),
   "words that stand apart": (topic: string, place: string) => `${topic} ${place}`,
   "another order": (topic: string, place: string) => `${place} ${topic}`,
   "a wrong letter": (topic: string, place: string) => `${topic} for ${place.slice(0, -1)}x`,
@@ -63,7 +65,7 @@ writeFileSync(
     benchmark: "search",
     form: "synthetic",
     question: "Is the note that somebody means among the first five?",
-    data: { source: "evals/search.ts", version: "1", licence: "Apache-2.0" },
+    data: { source: "evals/search.ts", version: "2", licence: "Apache-2.0" },
     subject: { name: "notes", version: BENCH_VERSION },
     run: { command: "pnpm bench", machine: BENCH_MACHINE, at: new Date().toISOString(), model: null },
     main: "found",

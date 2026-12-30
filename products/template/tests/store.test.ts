@@ -53,13 +53,36 @@ test("lists what is shared with somebody in one organization, once", (t) => {
   const { id } = store.create(alice, plan);
   store.create(actor("Alice", "other"), { title: "Elsewhere", body: "" });
   store.share(alice, id, { principal: "organization:studio", role: "viewer" });
-  const titles = (who: Actor, text = "") => store.list(who, text).map(({ title }) => title);
+  const titles = (who: Actor, text = "") => store.list(who, text).notes.map(({ title }) => title);
   const colleague: Actor = { ...alice, principals: [...alice.principals, "organization:studio"] };
   assert.deepEqual(titles(colleague), ["Plan"]);
   assert.deepEqual(titles(actor("Alice", "other")), ["Elsewhere"]);
   assert.deepEqual(titles(bob), []);
   assert.deepEqual(titles(alice, "LAN"), ["Plan"]);
   assert.deepEqual(titles(alice, "%"), []);
+});
+
+test("finds a title whatever its capitals and accents", (t) => {
+  const store = open(t);
+  store.create(alice, { title: "Überblick für Málaga", body: "" });
+  for (const text of ["überblick", "UBERBLICK", "FÜR MALAGA", "Ma\u0301laga"])
+    assert.equal(store.list(alice, text).notes.length, 1, text);
+});
+
+test("lists everything, in parts, also what was changed at the same moment", (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const store = open(t);
+  const made = Array.from({ length: 65 }, () => store.create(alice, plan).id);
+  const found: string[] = [];
+  const parts: number[] = [];
+  for (let after: string | null = ""; after !== null; ) {
+    const { notes, next } = store.list(alice, "plan", after);
+    found.push(...notes.map(({ id }) => id));
+    parts.push(notes.length);
+    after = next;
+  }
+  assert.deepEqual(parts, [30, 30, 5]);
+  assert.deepEqual(found.sort(), made.sort());
 });
 
 test("somebody from outside the organization works in what is shared with them, and adds nothing", (t) => {

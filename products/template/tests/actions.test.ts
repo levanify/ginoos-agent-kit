@@ -29,7 +29,7 @@ const examples: Record<ActionName, Example> = {
   list_notes: {
     least: "member",
     input: () => ({ text: "pla" }),
-    gives: (note) => ({ notes: [{ id: note, title: "Plan", revision: 2 }] }),
+    gives: (note) => ({ notes: [{ id: note, title: "Plan", revision: 2 }], next: null }),
   },
   create_note: {
     least: "member",
