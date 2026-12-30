@@ -51,6 +51,6 @@ jobs:
       - run: pnpm test:service
         env:
           DOC_PARSER_URL: http://localhost:5001
-          RUNS: 2000
+          RUNS: 500
       - run: docker stats --no-stream; docker compose logs --tail 200
         if: always()

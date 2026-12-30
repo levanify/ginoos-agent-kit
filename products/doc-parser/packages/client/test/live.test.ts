@@ -76,8 +76,20 @@ const cuts = fc.array(
   { minLength: 1, maxLength: 4 },
 );
 
+const damageOf =
+  (all: { at: number; length: number; times: number; put: string }[]) => (whole: string) =>
+    all.reduce((text, { at, length, times, put }) => {
+      const from = Math.floor(at * text.length);
+      const part = text.slice(from, from + length);
+      return text.slice(0, from) + part.repeat(times) + put + text.slice(from + length);
+    }, whole);
+
+/** What takes longer than this hangs. */
+const TOO_LONG = 200_000;
+const LONG = process.env.RUNS ? 4_800_000 : 300_000;
+
 describe.skipIf(!url)("a real service", { timeout: 300_000 }, () => {
-  const parser = docParser(service);
+  const parser = docParser({ ...service, timeoutMs: TOO_LONG });
 
   it("is up", async () => expect(await parser.ready()).toBe(true));
 
@@ -121,26 +133,29 @@ describe.skipIf(!url)("a real service", { timeout: 300_000 }, () => {
     if (hostile.not) expect(end.text).not.toContain(hostile.not);
   });
 
-  it("ends every damaged file as read or unreadable, and goes on with the next", async () => {
+  it("ends every damaged file in time without blaming the settings, and reads the next", {
+    timeout: LONG,
+  }, async () => {
+    const four = fc.array(fc.tuple(fc.constantFrom(...Object.entries(DAMAGED)), cuts), {
+      minLength: 4,
+      maxLength: 4,
+    });
     await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom(...Object.entries(DAMAGED)),
-        cuts,
-        async ([name, make], all) => {
-          const damage = (whole: string) =>
-            all.reduce((text, { at, length, times, put }) => {
-              const from = Math.floor(at * text.length);
-              const part = text.slice(from, from + length);
-              return text.slice(0, from) + part.repeat(times) + put + text.slice(from + length);
-            }, whole);
-          const end = await parser.parse(name, make(damage)).then(
-            () => "read",
-            (e: DocParserError) => e.code,
-          );
-          expect(["read", "unreadable"]).toContain(end);
-        },
-      ),
-      runs(40),
+      fc.asyncProperty(four, async (files) => {
+        const from = Date.now();
+        const ends = await Promise.all(
+          files.map(([[name, make], all]) =>
+            parser.parse(name, make(damageOf(all))).then(
+              () => "read",
+              (e: DocParserError) => e.code,
+            ),
+          ),
+        );
+        expect(ends).not.toContain("refused");
+        expect(Date.now() - from).toBeLessThan(TOO_LONG);
+      }),
+      // The same files on every pull request, so that it fails for what changed there. At night they are new.
+      { ...runs(10), endOnFailure: true, ...(process.env.RUNS ? {} : { seed: 1 }) },
     );
     expect((await parser.parse("a.docx", docx(paragraph("Kestrel 4711")))).text).toBe(
       "Kestrel 4711",

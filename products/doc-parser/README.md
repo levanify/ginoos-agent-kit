@@ -1,6 +1,6 @@
 # Agent Doc Parser
 
-Turns files into text that a search or a model can use: PDFs with their layout, tables, scans, photos of documents, Office files. The reading is done by [Docling](https://docling.ai), which is open source and runs on your own machines. Nothing is sent to anyone.
+Turns files into text that a search or a model can use: PDFs with their layout, tables, scans, photos of documents, and files of Office, LibreOffice and iWork. The reading is done by [Docling](https://docling.ai), which is open source and runs on your own machines. Nothing is sent to anyone.
 
 It is a service of its own because reading a document takes far more CPU and memory than anything around it. Products send it a file and get text back. When there are many files, you add workers. The products stay as they are.
 
@@ -40,7 +40,7 @@ if (parser.reads('quote.pdf')) {
 }
 ```
 
-- `text` is markdown, with tables as tables. `pages` is the same by page, or null for formats without pages. `missing` says why a part could not be read.
+- `text` is markdown, with tables as tables. `pages` is the same by page for PDF and TIFF, and null for the rest. `missing` says why a part could not be read.
 - It waits its turn, tries again when the service is busy or a worker died, and gives up after an hour unless you say otherwise (`timeoutMs`).
 - It throws a `DocParserError` with a `code` that says what to do:
 
@@ -51,6 +51,8 @@ if (parser.reads('quote.pdf')) {
 | `refused` | the settings | A person has to fix the key or the address. |
 
 The client has no dependencies and uses web APIs only. It is not on npm yet: `pnpm --filter @agent-doc-parser/client pack` makes a file you can install.
+
+It does not read the old Office formats `.doc`, `.xls`, `.ppt` and `.rtf`: Docling needs LibreOffice for them, which its image does not have. `reads` says no to them.
 
 For scans in other languages, pass `languages: ['en', 'zh-Hans']`. The names are those of the OCR engine the service uses.
 

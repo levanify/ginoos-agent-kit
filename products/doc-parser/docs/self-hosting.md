@@ -44,6 +44,7 @@ All of these were tried on a running service, except where it says otherwise.
 | A worker is asked to stop, as in a deploy | It finishes its file and leaves. Give it time: 15 minutes in `compose.yaml`, an hour on Kubernetes. |
 | There are two API copies | A file sent to one can be followed and fetched at the other. No sticky sessions needed. |
 | A file is cut off, empty or not what its name says | The client throws `unreadable`. The worker goes on. |
+| A file breaks something in Docling that it does not expect, such as an `.ods` with an undefined entity | The service says the same as for a worker that was lost. The client sends the file three times and throws `unavailable`. So give up on a file after some tries of your own. |
 | The queue restarts | Tasks are gone, and clients send their files again. (Covered by a test of the client, not tried live.) |
 | A file takes for ever | It is stopped after 2 hours (`DOC_PARSER_MAX_SECONDS`). (From Docling's documentation, not tried.) |
 
@@ -53,6 +54,8 @@ Documents come from strangers, so a worker is treated as a program that may be t
 
 - Workers have no way to the internet. Compose uses an internal network, Kubernetes a network policy. Check that your cluster enforces those policies: some do not.
 - The service takes files from the request only, and never fetches an address someone names. Docling's setting for this does not cover every request, so the closed network is what really holds.
+- A small file can unfold into a huge one. Docling refuses archives and pictures that are too large, a worker has a memory limit, and the client takes at most 200 MB of text. Every kind of hostile file that we know is in `packages/client/test/hostile.ts`, and CI sends all of them to the real service.
+- No container has more rights than it needs, and none runs as root.
 - There is one key, for all who use it. Do not put the API on the internet. If products are in other networks, put TLS in front.
 - Files are in the memory of the queue while they wait, and results until they are fetched. Nothing is written to disk by the queue.
 
