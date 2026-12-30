@@ -9,12 +9,12 @@
  },
  "subject": {
   "name": "notes",
-  "version": "0.1.0"
+  "version": "0.1.0 (32ca007)"
  },
  "run": {
   "command": "pnpm bench",
   "machine": "Apple M4 x10",
-  "at": "2026-12-30T16:35:00.556Z",
+  "at": "2026-12-30T16:50:53.200Z",
   "model": null
  },
  "main": "found",
