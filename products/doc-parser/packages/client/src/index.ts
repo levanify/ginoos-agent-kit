@@ -5,6 +5,8 @@
  * Web APIs only and no dependencies: it runs in Node, Bun, Workers and browsers.
  */
 
+import { ENDINGS, endingOf } from "./endings.ts";
+
 export interface DocParserOptions {
   /** Where the service answers, like `http://localhost:5001`. */
   url: string;
@@ -62,9 +64,6 @@ export class DocParserError extends Error {
   }
 }
 
-const READS =
-  /\.(?:pdf|png|jpe?g|tiff?|bmp|webp|docx?|pptx?|xlsx?|odt|ods|odp|rtf|epub|pages|key|numbers)$/i;
-const PAGED = /\.(?:pdf|tiff?|pptx?|odp|key)$/i;
 const PAGE_BREAK = "<!-- next page 7f3a -->";
 /**
  * A worker that is stopped half way does not hand its file to another: the service reports a failure, as it does
@@ -193,7 +192,7 @@ export function docParser(options: DocParserOptions): DocParser {
     f.append("image_export_mode", "placeholder");
     f.append("include_images", "false");
     f.append("md_compact_tables", "true");
-    if (PAGED.test(name)) f.append("md_page_break_placeholder", PAGE_BREAK);
+    if (hasPages(name)) f.append("md_page_break_placeholder", PAGE_BREAK);
     for (const l of options.languages ?? []) f.append("ocr_lang", l);
     return f;
   }
@@ -230,7 +229,7 @@ export function docParser(options: DocParserOptions): DocParser {
         }
         return {
           text,
-          pages: PAGED.test(name) ? pages : null,
+          pages: hasPages(name) ? pages : null,
           missing: r.status === "partial_success" ? why || "Some of it could not be read." : null,
         };
       } catch (e) {
@@ -245,7 +244,7 @@ export function docParser(options: DocParserOptions): DocParser {
   }
 
   return {
-    reads: (name) => READS.test(name),
+    reads: (name) => endingOf(name) !== undefined,
     async parse(name, bytes, signal) {
       signal?.throwIfAborted();
       if (bytes.length > maxBytes) throw new DocParserError("unreadable", "The file is too large.");
@@ -316,6 +315,11 @@ async function bodyOf(res: Response, most: number): Promise<string | null> {
     }
     text += decoder.decode(value, { stream: true });
   }
+}
+
+function hasPages(name: string): boolean {
+  const ending = endingOf(name);
+  return ending !== undefined && ENDINGS[ending].pages;
 }
 
 const tidy = (s: string) =>
