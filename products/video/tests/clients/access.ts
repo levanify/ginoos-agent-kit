@@ -1,13 +1,36 @@
 // Optional integration with an adjacent Agent Access checkout, no network or pre-existing identities.
+
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import assert from "node:assert/strict";
 import { readPeople } from "@agent-access/client";
-import { createVideo, peopleOf } from "../src/server.ts";
-import { createClient } from "../src/client.ts";
+import { createClient } from "../../src/client.ts";
+import { createVideo, peopleOf } from "../../src/server.ts";
+
+/** What this test uses of `packages/core/test/support.ts` in Agent Access. */
+type Browser = { readonly signedIn?: never };
+type Project = { id: string; secret: string; origin: string };
+type Support = {
+  World: {
+    start(): Promise<{
+      config: { appOrigin: string };
+      fetch(url: string, init?: RequestInit): Promise<Response>;
+      operator(): Promise<Browser>;
+      project(name: string): Promise<Project>;
+    }>;
+  };
+  organization(browser: Browser): Promise<string>;
+  connectAgent(
+    browser: Browser,
+    project: Project,
+    organization: string,
+    scopes: string[],
+  ): Promise<{ access_token: string }>;
+};
+
 const temp = await mkdtemp(join(tmpdir(), "video-access-"));
 try {
   const support = join(temp, "support.mjs");
@@ -24,7 +47,7 @@ try {
     ],
     { cwd },
   );
-  const { World, organization, connectAgent } = await import(pathToFileURL(support).href);
+  const { World, organization, connectAgent }: Support = await import(pathToFileURL(support).href);
   const world = await World.start();
   const browser = await world.operator();
   const org = await organization(browser);
@@ -42,15 +65,15 @@ try {
   try {
     const challenge = await app.request(origin + "/mcp", { method: "POST" });
     assert.equal(challenge.status, 401);
-    assert.match(challenge.headers.get("www-authenticate"), /oauth-protected-resource/);
+    assert.match(challenge.headers.get("www-authenticate") ?? "", /oauth-protected-resource/);
     const meta = await app.request(origin + "/.well-known/oauth-protected-resource/mcp");
     assert.equal((await meta.json()).resource, origin + "/mcp");
-    const connect = async (scopes) => {
+    const connect = async (scopes: string[]) => {
       const { access_token } = await connectAgent(browser, project, org, scopes);
       return createClient({
         origin,
         token: access_token,
-        fetch: (url, init) => app.request(url.toString(), init),
+        fetch: async (url, init) => app.request(url.toString(), init),
       });
     };
     const editor = await connect(["read", "write"]);

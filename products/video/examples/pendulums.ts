@@ -1,10 +1,13 @@
 // Local agent artwork. Feed this H.264 master to the SDK just like camera footage.
-import { chromium } from "playwright";
+
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { chromium } from "playwright";
 
-function paint(frame) {
-  const c = document.querySelector("canvas").getContext("2d");
+function paint(frame: number) {
+  const context = document.querySelector("canvas")?.getContext("2d");
+  if (!context) throw Error("No canvas");
+  const c = context; // Known to exist in the functions below too.
   const t = frame / 24,
     tau = 2 * Math.PI,
     elapsed = Math.min(18, Math.max(0, t - 2.15));
@@ -13,13 +16,22 @@ function paint(frame) {
   bg.addColorStop(1, "#07111f");
   c.fillStyle = bg;
   c.fillRect(0, 0, 1280, 720);
-  function text(x, y, size, word, color = "#ecf4ff", font = "DejaVu Sans", weight = 400, align = "left") {
+  function text(
+    x: number,
+    y: number,
+    size: number,
+    word: string,
+    color = "#ecf4ff",
+    font = "DejaVu Sans",
+    weight = 400,
+    align: CanvasTextAlign = "left",
+  ) {
     c.fillStyle = color;
     c.font = weight + " " + size + "px '" + font + "'";
     c.textAlign = align;
     c.fillText(word, x, y);
   }
-  function line(x, y, a, b, color, width = 1) {
+  function line(x: number, y: number, a: number, b: number, color: string, width = 1) {
     c.beginPath();
     c.moveTo(x, y);
     c.lineTo(a, b);
@@ -27,7 +39,7 @@ function paint(frame) {
     c.lineWidth = width;
     c.stroke();
   }
-  function dot(x, y, r, color) {
+  function dot(x: number, y: number, r: number, color: string | CanvasGradient) {
     c.beginPath();
     c.arc(x, y, r, 0, tau);
     c.fillStyle = color;
@@ -55,7 +67,7 @@ function paint(frame) {
   line(70, 143, 70 + (1140 * elapsed) / 18, 143, gold, 3);
   for (let i = 0; i <= 18; i++)
     dot(70 + (1140 * i) / 18, 143, i % 9 === 0 ? 4 : 1.8, i <= elapsed ? gold : "#6b7f8f");
-  const position = (i, s) => 339 - 138 * Math.cos((tau * (12 + i) * s) / 18);
+  const position = (i: number, s: number) => 339 - 138 * Math.cos((tau * (12 + i) * s) / 18);
   for (let j = 0; j < 3; j++) line(75, 201 + j * 138, 1205, 201 + j * 138, j === 1 ? "#354553" : "#203748");
   for (let i = 0; i < 12; i++) {
     const x = 112 + i * 96,
@@ -83,10 +95,14 @@ function paint(frame) {
     c.shadowColor = "#02070b";
     c.shadowOffsetY = 12;
     const g = c.createRadialGradient(x - 9, y - 11, 1, x - 3, y - 5, 32);
-    (pick
-      ? ["#f3feff", "#7cdeff", "#078cf8", "#034693", "#84ccff"]
-      : ["#fffeee", "#ffe3a4", "#edac58", "#874319", "#edc379"]
-    ).forEach((color, n) => g.addColorStop([0, 0.22, 0.58, 0.87, 1][n], color));
+    const [light, near, middle, dark, edge] = pick
+      ? (["#f3feff", "#7cdeff", "#078cf8", "#034693", "#84ccff"] as const)
+      : (["#fffeee", "#ffe3a4", "#edac58", "#874319", "#edc379"] as const);
+    g.addColorStop(0, light);
+    g.addColorStop(0.22, near);
+    g.addColorStop(0.58, middle);
+    g.addColorStop(0.87, dark);
+    g.addColorStop(1, edge);
     dot(x, y, 23, g);
     c.shadowBlur = 0;
     c.shadowOffsetY = 0;
@@ -136,8 +152,8 @@ try {
   await page.addScriptTag({ content: paint.toString() });
   for (let frame = 0; frame < 516; frame++) {
     const jpeg = await page.evaluate((n) => {
-      window.paint(n);
-      return document.querySelector("canvas").toDataURL("image/jpeg", 0.965).split(",")[1];
+      paint(n); // The one added to the page above.
+      return document.querySelector("canvas")?.toDataURL("image/jpeg", 0.965).split(",")[1] ?? "";
     }, frame);
     if (!encoder.stdin.write(Buffer.from(jpeg, "base64"))) await once(encoder.stdin, "drain");
   }

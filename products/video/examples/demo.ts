@@ -1,9 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { readPeople } from "@agent-access/client";
-import { createClient } from "../src/client.ts";
-import { createVideo, peopleOf } from "../src/server.ts";
+import { writeFile } from "node:fs/promises";
+import { local } from "./local.ts";
 
 // A short original score made from decaying notes. No network or external media.
 function score() {
@@ -31,17 +28,8 @@ function score() {
     { input: pcm },
   );
 }
-const origin = "http://localhost:4800";
-const people = readPeople({ OWNER_KEY: randomUUID() }, peopleOf(origin));
-const { app, close } = createVideo({ origin, people, database: ":memory:" });
+const { sdk, close } = await local();
 try {
-  const me = await people.identity("me");
-  const { key } = await people.connecting(me!);
-  const sdk = createClient({
-    origin,
-    token: key!,
-    fetch: async (url, init) => app.request(url.toString(), init),
-  });
   const project = await sdk.create({
     title: "Orbit studies",
     scenes: [

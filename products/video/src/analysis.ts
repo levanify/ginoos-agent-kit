@@ -1,19 +1,16 @@
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { join } from "node:path";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
-import { type Media, invalid, Refusal } from "./engine.ts";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { invalid, type Media, Refusal } from "./engine.ts";
 
 const exec = promisify(execFile);
 const round = (v: number) => Math.round(v * 1000) / 1000;
 export async function analyze(
   bytes: Uint8Array,
   m: Media,
-  threshold: number,
-  pause: number,
-  margin: number,
-  offset: number,
+  { threshold, pause, margin, offset }: { threshold: number; pause: number; margin: number; offset: number },
 ) {
   const dir = await mkdtemp(join(tmpdir(), "agent-video-analysis-"));
   try {

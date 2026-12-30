@@ -14,4 +14,10 @@ const { app, close } = createVideo({ origin: options.origin, people, database })
 const server = serve({ fetch: app.fetch, port, hostname }, () => {
   console.log("Agent Video listening at " + options.origin);
 });
-for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close(close));
+async function stop() {
+  await new Promise((resolve) => server.close(resolve));
+  close();
+  // Agent Access still has to hear what agents did last.
+  await people.recorded();
+}
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void stop());

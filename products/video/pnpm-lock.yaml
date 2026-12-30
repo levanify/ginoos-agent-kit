@@ -9,20 +9,23 @@ importers:
   .:
     dependencies:
       '@agent-access/client':
-        specifier: file:vendor/agent-access-client-0.2.3.tgz
-        version: file:vendor/agent-access-client-0.2.3.tgz
+        specifier: file:vendor/agent-access-client-0.3.0.tgz
+        version: file:vendor/agent-access-client-0.3.0.tgz
+      '@agent-kit/product':
+        specifier: file:vendor/agent-kit-product-0.1.0.tgz
+        version: file:vendor/agent-kit-product-0.1.0.tgz
       '@hono/node-server':
         specifier: 2.1.13
         version: 2.1.13(hono@5.0.5)
       '@hyperframes/core':
         specifier: 0.10.82
-        version: 0.10.82(@types/node@22.20.8)
+        version: 0.10.82(@types/node@26.6.12)
       '@hyperframes/player':
         specifier: 0.10.82
         version: 0.10.82
       '@hyperframes/producer':
         specifier: 0.10.82
-        version: 0.10.82(@types/node@22.20.8)
+        version: 0.10.82(@types/node@26.6.12)
       '@hyperframes/sdk':
         specifier: 0.10.82
         version: 0.10.82
@@ -42,27 +45,34 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@biomejs/biome':
+        specifier: 2.6.12
+        version: 2.6.12
       '@modelcontextprotocol/client':
         specifier: 2.6.0
         version: 2.6.0
       '@types/node':
-        specifier: 22.20.8
-        version: 22.20.8
+        specifier: 26.6.12
+        version: 26.6.12
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
       playwright:
         specifier: 1.66.1
         version: 1.66.1
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
       typescript:
         specifier: 7.1.2
         version: 7.1.2
 
 packages:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.2.3.tgz':
-    resolution: {integrity: sha512-bXK1iqMDbtQCNovKr6HVo/53lC4AciLyUbKswo+MqPQ5ifF4rgOFeYHsTmtvv+tE6HAkDcPKzxGIejU9cBfMjQ==, tarball: file:vendor/agent-access-client-0.2.3.tgz}
-    version: 0.2.3
+  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz':
+    resolution: {integrity: sha512-6XjXEjbD81FsNDtFKkz92wsDPwJPiGt06gP780Nq04aQSawNTZFv3eDr5hZnCiPa+uXY4W8KxIksemjxP8pmSw==, tarball: file:vendor/agent-access-client-0.3.0.tgz}
+    version: 0.3.0
+
+  '@agent-kit/product@file:vendor/agent-kit-product-0.1.0.tgz':
+    resolution: {integrity: sha512-mnRGNPwuzedii6IGDYcBWswqmis62+ZObtmwU7PXQnNNGnpwhzD+tFruVyLNtGaFGC+9eXjoL8bXnPRKJMEq8A==, tarball: file:vendor/agent-kit-product-0.1.0.tgz}
+    version: 0.1.0
 
   '@babel/helper-string-parser@7.29.20':
     resolution: {integrity: sha512-sPRQqeKNPZPktD7DhGmytVyH0Ay2SSAMww5db18ElaHSYjeQAJU6sDteBQSNRK9lJyOMPReVD5AzsFDAE2vhew==}
@@ -80,6 +90,71 @@ packages:
   '@babel/types@7.29.20':
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
+
+  '@biomejs/biome@2.6.12':
+    resolution: {integrity: sha512-gOBoblH1yDwGDBlg0uk8lc+Gwynfcj38FzUljRRR+6bG8m+ehK+FjRf3NbrcwRR90v3/4lBs09/Whmfzx+viRA==}
+    engines: {node: '>=14.21.3'}
+    hasBin: true
+
+  '@biomejs/cli-android-arm64@2.6.12':
+    resolution: {integrity: sha512-IomsLUHUkuYpYpouD7AYqECfCM46xsyXemo7xjkd5C+zlcSJvjIPPa0wzzGfTfmCBUiC+rKuW9sXYn0Vfk8tpw==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [android]
+
+  '@biomejs/cli-android-x64@2.6.12':
+    resolution: {integrity: sha512-z28SizvS6u+HPCfK/S+3nTGYFyOiGxIopQfJpEJ3aoVqeGNxeFr5pT1lW7BVVMtLNa0z7ksjcee+n75V/rvg+A==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [android]
+
+  '@biomejs/cli-darwin-arm64@2.6.12':
+    resolution: {integrity: sha512-vr6zQkC+ZFPbKWaoO4PKNPy/mW/zRT+OoEj4GiZhWuRQqZKECen+VY9RVeWYl6gTkiuOIQFsrjOA1M9jtimF9A==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@biomejs/cli-darwin-x64@2.6.12':
+    resolution: {integrity: sha512-+BJVm/dCeYKnWnlsnM1NKt1Gaix31R3NN9BP9T9gTIxJe81nLmeqmtRoaD2EVdcUzmf24y5HltNxStKZA+KUGQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@biomejs/cli-linux-arm64-musl@2.6.12':
+    resolution: {integrity: sha512-Bb+f8G090Id/nwU0JZ5wim/B5yvc8WneKrvKuSkHhBjohMhPPLB470HkcZFXMVUHo9+wDafyCwA7JdARsNTkqQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@biomejs/cli-linux-arm64@2.6.12':
+    resolution: {integrity: sha512-svID4XcOK/+/UHp6g0zdxoomMs2lNKFBVq3/92w95FGUV3AWfcA6Oi/Rl8pqT6h0kUPFqlZTtd/oSlyXQIuIBQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@biomejs/cli-linux-x64-musl@2.6.12':
+    resolution: {integrity: sha512-VJfiN8dhl4X3OIqFPEArb4mDpZIkXZIQ87QuldjNgECPm7qJBYTpWxzGKHK+e5dTEYf7VxMgObzASAUZiQK2DA==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [linux]
+
+  '@biomejs/cli-linux-x64@2.6.12':
+    resolution: {integrity: sha512-EcrU1ZkYOeGu6lzA5SGqtb2VwJlU3oYg9s5e5X8stKwcPO6KnOT4pZnMAxq6T9iTUbOgT1v5TG2jLjKkM3dTAg==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [linux]
+
+  '@biomejs/cli-win32-arm64@2.6.12':
+    resolution: {integrity: sha512-1vENcqyuHk6T7BhHofv5WwEjqJe4l2GFYEsSuWdLPqeliWMuS4/DLJ7tE759KlVukKcX9W1+u22Wngfr/7w5lQ==}
+    engines: {node: '>=14.21.3'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@biomejs/cli-win32-x64@2.6.12':
+    resolution: {integrity: sha512-qhKrlRlhBo0gnkcWEgewBMBnq9Czv79vZvywR6PtVPO72KLdLF5pjsL+tOSSxXeCtHCCjObsEg+RLjF3L33sNw==}
+    engines: {node: '>=14.21.3'}
+    cpu: [x64]
+    os: [win32]
 
   '@chenglou/pretext@0.0.5':
     resolution: {integrity: sha512-A8GZN10REdFGsyuiUgLV8jjPDDFMg5GmgxGWV0I3igxBOnzj+jgz2VMmVD7g+SFyoctfeqHFxbNatKSzVRWtRg==}
@@ -474,8 +549,8 @@ packages:
       yauzl:
         optional: true
 
-  '@types/node@22.20.8':
-    resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -718,6 +793,10 @@ packages:
     resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
     engines: {node: '>=18.0.0'}
 
+  fast-check@5.0.1:
+    resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
+    engines: {node: '>=22.12.0'}
+
   fflate@0.8.4:
     resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
@@ -819,11 +898,6 @@ packages:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
 
-  prettier@3.10.3:
-    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
-    engines: {node: '>=14'}
-    hasBin: true
-
   puppeteer-core@25.13.0:
     resolution: {integrity: sha512-cyBS0OEx3e9NS53B5F6+UazXtR7f9Tw0cR1/FbPW59/hV6JPZbkIiMnxK2543IkFp3rsGlLn1iPDLF77TJsJsA==}
     engines: {node: '>=22.12.0'}
@@ -836,6 +910,9 @@ packages:
     resolution: {integrity: sha512-vB4KLXTT5QqlikcOQ/xV0RY18bBVtNyLUTfqJ9mW+penHyoM+5DmANYuDCI4jgBtiL0eD9I5ZFSafW6/a6Trpg==}
     engines: {node: '>=22.12.0'}
     hasBin: true
+
+  pure-rand@8.4.2:
+    resolution: {integrity: sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==}
 
   recast@0.23.21:
     resolution: {integrity: sha512-mFAyJq9vUbSTARLZUvAEf1z3YxlvAwswbmxMx2mPA/MSm4KmpwvwvhsH/NIrZhyOuwD60Lzyw2qh83uCbgTPYw==}
@@ -903,8 +980,8 @@ packages:
   uhyphen@0.2.0:
     resolution: {integrity: sha512-qz3o9CHXmJJPGBdqzab7qAYuW8kQGKNEuoHFYrBwV6hWIMcpAmxDLXojcHfFr9US1Pe6zUswEIJIbLI610fuqA==}
 
-  undici-types@6.21.0:
-    resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+  undici-types@8.9.0:
+    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
   undici@8.13.0:
     resolution: {integrity: sha512-mxbeyRlRhHUTWE1zf/FwDOXTKMhE1vMQRz/o2oOir/5fIWsB79TeZrByMkj019EdDuxPg03jprCjFLxLkmxTCQ==}
@@ -961,7 +1038,9 @@ packages:
 
 snapshots:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.2.3.tgz': {}
+  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz': {}
+
+  '@agent-kit/product@file:vendor/agent-kit-product-0.1.0.tgz': {}
 
   '@babel/helper-string-parser@7.29.20': {}
 
@@ -975,6 +1054,49 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
+
+  '@biomejs/biome@2.6.12':
+    optionalDependencies:
+      '@biomejs/cli-android-arm64': 2.6.12
+      '@biomejs/cli-android-x64': 2.6.12
+      '@biomejs/cli-darwin-arm64': 2.6.12
+      '@biomejs/cli-darwin-x64': 2.6.12
+      '@biomejs/cli-linux-arm64': 2.6.12
+      '@biomejs/cli-linux-arm64-musl': 2.6.12
+      '@biomejs/cli-linux-x64': 2.6.12
+      '@biomejs/cli-linux-x64-musl': 2.6.12
+      '@biomejs/cli-win32-arm64': 2.6.12
+      '@biomejs/cli-win32-x64': 2.6.12
+
+  '@biomejs/cli-android-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-android-x64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-darwin-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-darwin-x64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-arm64-musl@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-x64-musl@2.6.12':
+    optional: true
+
+  '@biomejs/cli-linux-x64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-win32-arm64@2.6.12':
+    optional: true
+
+  '@biomejs/cli-win32-x64@2.6.12':
+    optional: true
 
   '@chenglou/pretext@0.0.5': {}
 
@@ -1069,12 +1191,12 @@ snapshots:
     dependencies:
       hono: 5.0.5
 
-  '@hyperframes/core@0.10.82(@types/node@22.20.8)':
+  '@hyperframes/core@0.10.82(@types/node@26.6.12)':
     dependencies:
       '@chenglou/pretext': 0.0.5
       '@hyperframes/lint': 0.10.82
       '@hyperframes/parsers': 0.10.82
-      '@hyperframes/studio-server': 0.10.82(@types/node@22.20.8)
+      '@hyperframes/studio-server': 0.10.82(@types/node@26.6.12)
       acorn: 8.19.2
       linkedom: 0.18.12
       postcss: 8.5.35
@@ -1088,7 +1210,7 @@ snapshots:
   '@hyperframes/engine@0.10.82':
     dependencies:
       '@hono/node-server': 2.1.13(hono@4.13.28)
-      '@hyperframes/core': 0.10.82(@types/node@22.20.8)
+      '@hyperframes/core': 0.10.82(@types/node@26.6.12)
       '@hyperframes/parsers': 0.10.82
       '@hyperframes/share': 0.10.82
       hono: 4.13.28
@@ -1132,19 +1254,19 @@ snapshots:
 
   '@hyperframes/player@0.10.82':
     dependencies:
-      '@hyperframes/core': 0.10.82(@types/node@22.20.8)
+      '@hyperframes/core': 0.10.82(@types/node@26.6.12)
     transitivePeerDependencies:
       - canvas
 
-  '@hyperframes/producer@0.10.82(@types/node@22.20.8)':
+  '@hyperframes/producer@0.10.82(@types/node@26.6.12)':
     dependencies:
       '@hono/node-server': 2.1.13(hono@4.13.28)
-      '@hyperframes/core': 0.10.82(@types/node@22.20.8)
+      '@hyperframes/core': 0.10.82(@types/node@26.6.12)
       '@hyperframes/engine': 0.10.82
       '@hyperframes/lint': 0.10.82
       '@hyperframes/parsers': 0.10.82
       '@hyperframes/share': 0.10.82
-      '@hyperframes/studio-server': 0.10.82(@types/node@22.20.8)
+      '@hyperframes/studio-server': 0.10.82(@types/node@26.6.12)
       hono: 4.13.28
       linkedom: 0.18.12
       postcss: 8.5.35
@@ -1160,7 +1282,7 @@ snapshots:
 
   '@hyperframes/sdk@0.10.82':
     dependencies:
-      '@hyperframes/core': 0.10.82(@types/node@22.20.8)
+      '@hyperframes/core': 0.10.82(@types/node@26.6.12)
       '@hyperframes/parsers': 0.10.82
       linkedom: 0.18.12
     transitivePeerDependencies:
@@ -1178,9 +1300,9 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@hyperframes/studio-server@0.10.82(@types/node@22.20.8)':
+  '@hyperframes/studio-server@0.10.82(@types/node@26.6.12)':
     dependencies:
-      '@hyperframes/core': 0.10.82(@types/node@22.20.8)
+      '@hyperframes/core': 0.10.82(@types/node@26.6.12)
       '@hyperframes/parsers': 0.10.82
       '@hyperframes/share': 0.10.82
       hono: 4.13.28
@@ -1189,7 +1311,7 @@ snapshots:
       postcss: 8.5.35
       postcss-selector-parser: 7.2.1
     optionalDependencies:
-      sharp: 0.35.6(@types/node@22.20.8)
+      sharp: 0.35.6(@types/node@26.6.12)
     transitivePeerDependencies:
       - '@types/node'
       - canvas
@@ -1336,9 +1458,9 @@ snapshots:
       modern-tar: 0.8.7
       yargs: 18.2.1
 
-  '@types/node@22.20.8':
+  '@types/node@26.6.12':
     dependencies:
-      undici-types: 6.21.0
+      undici-types: 8.9.0
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
@@ -1535,6 +1657,10 @@ snapshots:
     dependencies:
       eventsource-parser: 3.1.2
 
+  fast-check@5.0.1:
+    dependencies:
+      pure-rand: 8.4.2
+
   fflate@0.8.4: {}
 
   get-caller-file@2.0.5: {}
@@ -1612,8 +1738,6 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  prettier@3.10.3: {}
-
   puppeteer-core@25.13.0:
     dependencies:
       '@puppeteer/browsers': 3.2.4
@@ -1656,6 +1780,8 @@ snapshots:
       - utf-8-validate
       - yauzl
 
+  pure-rand@8.4.2: {}
+
   recast@0.23.21:
     dependencies:
       ast-types: 0.16.4
@@ -1667,7 +1793,7 @@ snapshots:
   semver@7.8.6:
     optional: true
 
-  sharp@0.35.6(@types/node@22.20.8):
+  sharp@0.35.6(@types/node@26.6.12):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -1698,7 +1824,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.6
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
     optional: true
 
   shebang-command@2.0.0:
@@ -1760,7 +1886,7 @@ snapshots:
 
   uhyphen@0.2.0: {}
 
-  undici-types@6.21.0: {}
+  undici-types@8.9.0: {}
 
   undici@8.13.0: {}
 

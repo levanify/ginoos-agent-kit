@@ -1,0 +1,156 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/vendor",
+      "!**/*.md",
+      "!**/scripts/standard.mjs",
+      "!**/scripts/bench.mjs",
+      "!**/evals/baselines"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useImportExtensions": {
+          "level": "error",
+          "options": {
+            "forceJsExtensions": false
+          }
+        }
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "useTemplate": "off",
+        "noDescendingSpecificity": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+            }
+          }
+        }
+      },
+      "suspicious": {
+        "noImportCycles": "error",
+        "noExplicitAny": "error"
+      },
+      "a11y": {
+        "useButtonType": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/store.ts", "src/schema.ts", "tests/schema.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/engine.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                },
+                "patterns": [
+                  {
+                    "group": ["./*", "node:*", "@*/**"],
+                    "message": "The rules of a cut stay pure: no files, network, database or other modules. Pass in what they need."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/client.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                },
+                "patterns": [
+                  {
+                    "group": ["./*", "!./engine.ts", "node:*"],
+                    "message": "The client runs in other programs and browsers. It may import only ./engine.ts from here."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/action.ts", "src/actions.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "hono",
+                      "hono/**",
+                      "@hono/**",
+                      "@modelcontextprotocol/**",
+                      "./server.ts",
+                      "./mcp.ts",
+                      "./openapi.ts"
+                    ],
+                    "message": "An action does not know who calls it. src/server.ts, src/mcp.ts and src/openapi.ts are made from the table."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**", "!tests/support.ts"],
+      "plugins": ["./scripts/exact-lists.grit"]
+    }
+  ]
+}

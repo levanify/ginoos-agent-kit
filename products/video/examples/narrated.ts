@@ -1,22 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readPeople } from "@agent-access/client";
-import { createClient } from "../src/client.ts";
-import { createVideo, peopleOf } from "../src/server.ts";
+import { local } from "./local.ts";
 
 const folder = process.argv[2] ?? ".";
-const origin = "http://localhost:4800";
-const people = readPeople({ OWNER_KEY: randomUUID() }, peopleOf(origin));
-const { app, close } = createVideo({ origin, people, database: ":memory:" });
+const { sdk, close } = await local();
 try {
-  const me = await people.identity("me");
-  const { key } = await people.connecting(me!);
-  const sdk = createClient({
-    origin,
-    token: key!,
-    fetch: async (url, init) => app.request(url.toString(), init),
-  });
   const { id, revision } = await sdk.create({ title: "Motion Lab • Pendulum waves" });
   const master = await sdk.upload(id, "master.mp4", "video/mp4", await readFile(join(folder, "master.mp4")));
   const voice = await sdk.upload(

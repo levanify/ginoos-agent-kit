@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: `hidden` wins over the display of any other rule. */
   display: none !important;
 }
 :root {
@@ -14,7 +15,7 @@
   --pink: #fc7e98;
   --mint: #70e3c5;
   font:
-    13px/1.45 Inter,
+    13px / 1.45 Inter,
     system-ui,
     sans-serif;
   color: #eeeef5;
@@ -266,7 +267,7 @@ article .section {
 hyperframes-player {
   width: min(100cqw, 177.77cqh);
   height: auto;
-  aspect-ratio: 16/9;
+  aspect-ratio: 16 / 9;
   border-radius: 3px;
   box-shadow: 0 12px 30px #0005;
 }
@@ -387,7 +388,7 @@ textarea {
   padding: 4px 7px;
 }
 .timeline {
-  grid-column: 1/-1;
+  grid-column: 1 / -1;
 }
 .timeline .section {
   height: 46px;
@@ -443,8 +444,8 @@ textarea {
 #ruler {
   position: relative;
   height: 32px;
-  background: repeating-linear-gradient(to right, #5b5c69 0 1px, transparent 1px 2%) left bottom/100% 6px
-    no-repeat;
+  background:
+    repeating-linear-gradient(to right, #5b5c69 0 1px, transparent 1px 2%) left bottom / 100% 6px no-repeat;
   cursor: crosshair;
 }
 #ruler span {
@@ -649,7 +650,7 @@ dialog::backdrop {
     grid-template-rows: 390px auto 430px;
   }
   article {
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
     grid-row: 1;
   }
   .timeline {

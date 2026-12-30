@@ -1,0 +1,530 @@
+{
+  "tools": {
+    "list_videos": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: lists the work of one organization, and personal work only for its person",
+      "tests/contract.test.ts: Kit can start, find and open a video, and learns that a stale request is not lost access",
+      "tests/store.test.ts: a search does not mind capitals, in any alphabet"
+    ],
+    "create_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again"
+    ],
+    "read_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "open_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "list_media": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "import_media": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/media.test.ts: only real media of the right kind gets in",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "add_voiceover": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "set_subtitles": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT",
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/engine.test.ts: WebVTT may have a header, notes and styles, which are no captions"
+    ],
+    "read_subtitles": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "inspect_media": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/media.test.ts: agents can locate cuts and look at a source before they render",
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/media.test.ts: a time gives the frame that a player shows then, until the last moment"
+    ],
+    "analyze_media": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/media.test.ts: timed speech, caption interchange, conflicts and validation",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "edit_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/engine.test.ts: cuts that are sent twice happen once, and any revision can be restored",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "cut_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/engine.test.ts: each cut operation does what it says, and can be taken back",
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot",
+      "tests/engine.test.ts: a cut says which clips start at another moment of their shot, if somebody can see it",
+      "tests/engine.test.ts: a film of the greatest length can be split anywhere"
+    ],
+    "list_comments": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "comment_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "resolve_comment": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "video_history": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "read_revision": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "restore_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/engine.test.ts: cuts that are sent twice happen once, and any revision can be restored",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "render_video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/media.test.ts: a cut becomes an MP4, and editing it ends the export",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "start_render": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/lease.test.ts: a heartbeat that fails ends nothing but the lease"
+    ],
+    "render_status": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "inspect_frame": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/media.test.ts: a time gives the frame that a player shows then, until the last moment"
+    ]
+  },
+  "endpoints": {
+    "GET /healthz": [
+      "tests/pages.test.ts: the health check and the API description name the version of the package"
+    ],
+    "GET /v1/openapi.json": [
+      "tests/contract.test.ts: HTTP, OpenAPI and MCP offer the same actions with the same scope"
+    ],
+    "GET /static/studio.css": [
+      "tests/pages.test.ts: Studio opens for somebody who is signed in, and sends others to sign in"
+    ],
+    "GET /static/studio/:file": [
+      "tests/http.test.ts: a browser gets every module of Studio, without types and without packages it cannot load"
+    ],
+    "GET /static/:file": [
+      "tests/pages.test.ts: Studio opens for somebody who is signed in, and sends others to sign in"
+    ],
+    "GET /": ["tests/pages.test.ts: Studio opens for somebody who is signed in, and sends others to sign in"],
+    "GET /studio": [
+      "tests/pages.test.ts: Studio opens for somebody who is signed in, and sends others to sign in",
+      "tests/browser/studio.test.ts: plays the example, and takes notes, edits and restores",
+      "tests/browser/studio.test.ts: a half-written note waits at its film",
+      "tests/browser/studio.test.ts: no answer writes over what somebody is typing",
+      "tests/browser/studio.test.ts: a title that was refused stays, and can be saved again or given up",
+      "tests/browser/studio.test.ts: the selection follows its clip when somebody else changes the cut, or goes away",
+      "tests/browser/studio.test.ts: a late answer does not take the page back to another film, or to an older cut"
+    ],
+    "GET /connect": [
+      "tests/access.test.ts: owner login and agent authorization use separate credentials",
+      "tests/browser/studio.test.ts: gives an agent its own token"
+    ],
+    "GET /api/me": ["tests/pages.test.ts: the page knows who is signed in and in which organizations"],
+    "GET /api/videos/:video/sharing": [
+      "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "POST /api/videos/:video/sharing": [
+      "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can",
+      "tests/access.test.ts: human grants project roles, another agent comments, edits and loses access on revocation",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "DELETE /api/videos/:video/sharing": [
+      "tests/pages.test.ts: only the owner sees who else can be let in and changes it, and no agent can",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "GET /api/videos/:video/preview": [
+      "tests/pages.test.ts: the preview is the saved cut with its media, for those who may see it",
+      "tests/http.test.ts: script-like text stays inert in a HyperFrames composition"
+    ],
+    "POST /mcp": [
+      "tests/contract.test.ts: an MCP client finds the tools it may use and shares its work with REST",
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
+    ],
+    "GET /v1/videos": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video/open": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video/media": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/import": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/voiceover": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/subtitles": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video/subtitles": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/inspect": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/analyze": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/edits": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/cuts": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video/comments": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/comments": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/resolve": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video/history": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/revision": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/restore": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/render": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/jobs": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video/status": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/videos/:video/frame": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/videos/:video/exports/:revision": [
+      "tests/pages.test.ts: files go in and come out below",
+      "tests/http.test.ts: a player can ask for a part of a file"
+    ],
+    "POST /v1/videos/:video/media": [
+      "tests/pages.test.ts: files go in and come out below",
+      "tests/store.test.ts: and a stranger does not learn that the project exists"
+    ],
+    "GET /v1/videos/:video/source": ["tests/pages.test.ts: files go in and come out below"],
+    "GET /v1/videos/:video/files/:file": ["tests/pages.test.ts: files go in and come out below"],
+    "GET /api/videos": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/access.test.ts: a film from before somebody joined an organization stays theirs, and only theirs"
+    ],
+    "POST /api/videos": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person",
+      "tests/browser/studio.test.ts: pressing again after a lost answer makes one note, one project and one file"
+    ],
+    "GET /api/videos/:video": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/access.test.ts: a film from before somebody joined an organization stays theirs, and only theirs"
+    ],
+    "GET /api/videos/:video/open": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
+    ],
+    "GET /api/videos/:video/media": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
+    ],
+    "POST /api/videos/:video/import": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/voiceover": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/subtitles": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "GET /api/videos/:video/subtitles": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
+    ],
+    "POST /api/videos/:video/inspect": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/analyze": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/edits": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/cuts": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "GET /api/videos/:video/comments": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
+    ],
+    "POST /api/videos/:video/comments": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person",
+      "tests/browser/studio.test.ts: pressing again after a lost answer makes one note, one project and one file"
+    ],
+    "POST /api/videos/:video/resolve": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "GET /api/videos/:video/history": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
+    ],
+    "POST /api/videos/:video/revision": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/restore": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/render": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "POST /api/videos/:video/jobs": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "GET /api/videos/:video/status": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser"
+    ],
+    "POST /api/videos/:video/frame": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/http.test.ts: a browser writes only from the page itself, and only in an organization of its person"
+    ],
+    "GET /api/videos/:video/exports/:revision": ["tests/pages.test.ts: files go in and come out below"],
+    "POST /api/videos/:video/media": [
+      "tests/pages.test.ts: files go in and come out below",
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/browser/studio.test.ts: pressing again after a lost answer makes one note, one project and one file"
+    ],
+    "GET /api/videos/:video/source": ["tests/pages.test.ts: files go in and come out below"],
+    "GET /api/videos/:video/files/:file": ["tests/pages.test.ts: files go in and come out below"]
+  },
+  "functions": {
+    "@agent-video/sdk createClient": [
+      "tests/client.test.ts: the token goes only to the server that was named, and never along with a redirect"
+    ],
+    "@agent-video/sdk createClient().list": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().create": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().read": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().open": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().edit": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().cut": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().upload": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().media": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().addVoiceover": [
+      "tests/client.test.ts: a program gets what the server has"
+    ],
+    "@agent-video/sdk createClient().setSubtitles": [
+      "tests/client.test.ts: a program gets what the server has"
+    ],
+    "@agent-video/sdk createClient().subtitles": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().inspect": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().analyze": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().comments": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().comment": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().resolve": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().history": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().revision": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().restore": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().render": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().startRender": [
+      "tests/client.test.ts: a program gets what the server has"
+    ],
+    "@agent-video/sdk createClient().status": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().frame": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().download": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().source": ["tests/client.test.ts: a program gets what the server has"],
+    "@agent-video/sdk createClient().importSource": [
+      "tests/client.test.ts: a program gets what the server has"
+    ],
+    "@agent-video/sdk VideoError": [
+      "tests/client.test.ts: a refusal has the status and the reason, whatever the server sends"
+    ],
+    "@agent-video/sdk/server createVideo": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
+      "tests/access.test.ts: read scopes, organization and person boundaries, revocation"
+    ],
+    "@agent-video/sdk/server peopleOf": [
+      "tests/contract.test.ts: an MCP client finds the tools it may use and shares its work with REST",
+      "tests/access.test.ts: owner login and agent authorization use separate credentials"
+    ],
+    "@agent-video/sdk/engine Refusal": [
+      "tests/engine.test.ts: a refusal says what kind it is, and a caller can tell a conflict from a mistake"
+    ],
+    "@agent-video/sdk/engine applyOperations": [
+      "tests/engine.test.ts: each cut operation does what it says, and can be taken back"
+    ],
+    "@agent-video/sdk/engine changed": [
+      "tests/engine.test.ts: a refusal says what kind it is, and a caller can tell a conflict from a mistake"
+    ],
+    "@agent-video/sdk/engine comment": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine cue": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/engine cut": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/engine duration": [
+      "tests/engine.test.ts: each cut operation does what it says, and can be taken back"
+    ],
+    "@agent-video/sdk/engine invalid": [
+      "tests/engine.test.ts: a refusal says what kind it is, and a caller can tell a conflict from a mistake"
+    ],
+    "@agent-video/sdk/engine media": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/engine operation": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine overlay": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine revision": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine savedVersion": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine scene": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/engine soundtrack": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine summary": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine timeline": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine title": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/engine tracks": [
+      "tests/engine.test.ts: tracks that are left out are empty, and at most so many clips fit"
+    ],
+    "@agent-video/sdk/engine validateCut": [
+      "tests/engine.test.ts: a cut can only use media of its project, inside of the file and of the timeline",
+      "tests/engine.test.ts: a cut that is too short for a sound, layer or caption names it"
+    ],
+    "@agent-video/sdk/engine video": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/engine videoId": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine afterCut": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine misplaced": [
+      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot",
+      "tests/engine.test.ts: a cut says which clips start at another moment of their shot, if somebody can see it"
+    ]
+  },
+  "commands": {
+    "pnpm start": [
+      "tests/start.test.ts: the server keeps its projects between runs, and tells Agent Access what agents did before it ends"
+    ],
+    "pnpm demo": [
+      "tests/night/examples.test.ts: the demo writes a film with moving shapes and music, and its project"
+    ]
+  },
+  "panels": {
+    "open_video": [
+      "tests/browser/panel.test.ts: edits, notes and renders, with",
+      "tests/browser/panel.test.ts: splits a shot where the playhead is, and shows what somebody else changed",
+      "tests/browser/panel.test.ts: offers nothing that a viewer may not do",
+      "tests/contract.test.ts: the panel calls exactly the tools that Kit offers to panels",
+      "tests/browser/panel.test.ts: keeps a caption that is typed for a shot, and its shot, while the cut changes",
+      "tests/browser/panel.test.ts: a note is added once, and never takes the next one with it"
+    ]
+  }
+}

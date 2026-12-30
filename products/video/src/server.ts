@@ -1,15 +1,19 @@
-import { AccessError, answerSharing, type People } from "@agent-access/client";
+import { readFileSync } from "node:fs";
+import { AccessError, answerSharing, type People, traceOf } from "@agent-access/client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { readFileSync } from "node:fs";
-import { zipSync } from "fflate";
-import { actions, type Renderer } from "./actions.ts";
-import { Refusal, revision, videoId, invalid, title } from "./engine.ts";
+import type { Action } from "./action.ts";
+import { actions } from "./actions.ts";
+import { page, studioModule } from "./browser.ts";
+import { compose } from "./composition.ts";
+import { invalid, Refusal } from "./engine.ts";
+import { fileRoutes } from "./files.ts";
 import { maxRequestBodySize, mcp, version } from "./mcp.ts";
 import { openApi } from "./openapi.ts";
-import { probe, renderVideo } from "./render.ts";
-import { openStore, type Actor } from "./store.ts";
-import { compose, threeFile, shapeFile, mediaPath, projectFiles } from "./composition.ts";
+import { renderVideo } from "./render.ts";
+import { reporter } from "./report.ts";
+import { type Actor, openStore } from "./store.ts";
+import type { Renderer } from "./worker.ts";
 
 export function peopleOf(address: string) {
   const origin = new URL(address).origin;
@@ -22,28 +26,21 @@ export interface VideoOptions {
   render?: Renderer;
 }
 const denied = () => new Refusal(403, "not_allowed", "This connection cannot perform this action.");
-const local = (name: string) => new URL("../public/" + name, import.meta.url);
-function binary(bytes: Uint8Array, type: string, range?: string) {
-  const headers = new Headers({
-    "Content-Type": type,
-    "Accept-Ranges": "bytes",
-    "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff",
-  });
-  if (!range) return new Response(new Uint8Array(bytes), { headers });
-  const match = /^bytes=(\d+)-(\d*)$/.exec(range);
-  const from = Number(match?.[1]),
-    to = match?.[2] ? Math.min(Number(match[2]), bytes.length - 1) : bytes.length - 1;
-  if (!match || from > to)
-    return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + bytes.length } });
-  headers.set("Content-Range", `bytes ${from}-${to}/${bytes.length}`);
-  return new Response(new Uint8Array(bytes.subarray(from, to + 1)), { headers, status: 206 });
-}
 export function createVideo({ origin: address, database, people, render = renderVideo }: VideoOptions) {
   const { origin } = peopleOf(address);
   const store = openStore(database);
   const available = actions(store, render, origin);
-  const spec = openApi(origin, available);
+  const files = fileRoutes(store);
+  const spec = openApi(origin, available, files);
+  const reported = reporter(people);
+  /** What anybody does with an action, over MCP or HTTP. */
+  const perform = (actor: Actor, action: Action, input: { video?: unknown }) =>
+    reported(actor, action.name, input.video, () => action.run(actor, input));
+  /** The agent that sent this, or the answer that makes it sign in. */
+  async function agentOf(request: Request): Promise<Actor | Response> {
+    const agent = await people.agent(request);
+    return agent instanceof Response ? agent : { ...agent, trace: traceOf(request) };
+  }
   const app = new Hono<{ Variables: { actor: Actor } }>();
   app.onError((e, c) => {
     if (e instanceof Refusal) return c.json({ error: { code: e.refused, message: e.message } }, e.status);
@@ -54,26 +51,27 @@ export function createVideo({ origin: address, database, people, render = render
   });
   app.get("/healthz", (c) => c.json({ ok: true, version }));
   app.get("/v1/openapi.json", (c) => c.json(spec));
-  const files = new Map<string, URL>([
-    ["studio.js", local("studio.js")],
-    ["studio.css", local("studio.css")],
+  const assets = new Map<string, URL>([
     ["share-element.js", new URL(import.meta.resolve("@agent-access/client/share-element"))],
     ["share-words.js", new URL("share-words.js", import.meta.resolve("@agent-access/client/share-element"))],
     ["runtime.js", new URL(import.meta.resolve("@hyperframes/core/runtime"))],
   ]);
+  app.get("/static/studio.css", (c) => c.body(page("studio.css"), 200, { "Content-Type": "text/css" }));
+  app.get("/static/studio/:file", (c) => {
+    const code = studioModule(c.req.param("file"));
+    return code === null ? c.notFound() : c.body(code, 200, { "Content-Type": "text/javascript" });
+  });
   app.get("/static/:file", (c) => {
     const name = c.req.param("file");
     const f =
-      files.get(name) ??
+      assets.get(name) ??
       (/^(?:hyperframes-player|chunk-[A-Z0-9]+|parent-audio-[A-Z0-9]+|hyperframe\.runtime\.iife)\.js$/.test(
         name,
       )
         ? new URL(name, import.meta.resolve("@hyperframes/player"))
         : null);
     if (!f) return c.notFound();
-    return c.body(readFileSync(f, "utf8"), 200, {
-      "Content-Type": name.endsWith(".css") ? "text/css" : "text/javascript",
-    });
+    return c.body(readFileSync(f, "utf8"), 200, { "Content-Type": "text/javascript" });
   });
   app.use("*", async (c, next) => {
     const upload = c.req.method === "POST" && /^\/(?:api|v1)\/videos\/[a-f0-9-]+\/media$/.test(c.req.path);
@@ -91,13 +89,13 @@ export function createVideo({ origin: address, database, people, render = render
     if (response) return response;
     const from = c.req.header("Origin");
     if (from !== undefined && from !== origin) throw denied();
-    await next();
+    return next();
   });
   app.get("/", (c) => c.redirect("/studio"));
   app.get("/studio", async (c) => {
     if (!(await people.who(c.req.raw))) return people.ask(c.req.raw);
     c.header("X-Frame-Options", "SAMEORIGIN");
-    return c.html(readFileSync(local("studio.html"), "utf8"));
+    return c.html(page("studio.html"));
   });
   app.get("/connect", async (c) => {
     const who = await people.who(c.req.raw);
@@ -110,7 +108,7 @@ export function createVideo({ origin: address, database, people, render = render
     if (organization !== null && !identity.organizations.some((o) => o.id === organization)) throw denied();
     if (c.req.method !== "GET" && c.req.header("Origin") !== origin) throw denied();
     c.set("actor", { ...identity, organization, scopes: ["read", "write"] });
-    await next();
+    return next();
   });
   app.get("/api/me", (c) => {
     const a = c.get("actor");
@@ -118,7 +116,7 @@ export function createVideo({ origin: address, database, people, render = render
   });
   app.on(["GET", "POST", "DELETE"], "/api/videos/:video/sharing", async (c) => {
     const a = c.get("actor"),
-      id = c.req.param("video")!,
+      id = c.req.param("video") ?? "",
       v = store.read(a, id);
     const { role, organization } = store.access(a, id);
     if (!organization) throw denied();
@@ -128,28 +126,28 @@ export function createVideo({ origin: address, database, people, render = render
       organization,
       publicly: false,
       roles: role === "owner" ? ["viewer", "commenter", "editor"] : [],
-      list: async () => store.shares(id),
-      put: async (share) => store.share(id, share),
-      remove: async (principal) => store.remove(id, principal),
+      list: async () => store.shares(a, id),
+      put: async (share) => store.share(a, id, share),
+      remove: async (principal) => store.unshare(a, id, principal),
     });
   });
   app.get("/api/videos/:video/preview", async (c) => {
     const a = c.get("actor"),
-      id = c.req.param("video")!,
+      id = c.req.param("video"),
       v = store.read(a, id);
     const html = await compose(v, store.assets(a, id), "/api/videos/" + id + "/files/");
     return c.html(html.replace("</head>", '<script src="/static/runtime.js"></script></head>'));
   });
   app.use("/v1/*", async (c, next) => {
-    const actor = await people.agent(c.req.raw);
+    const actor = await agentOf(c.req.raw);
     if (actor instanceof Response) return actor;
     c.set("actor", actor);
-    await next();
+    return next();
   });
   app.all("/mcp", async (c) => {
-    const actor = await people.agent(c.req.raw);
+    const actor = await agentOf(c.req.raw);
     if (actor instanceof Response) return actor;
-    return mcp(c.req.raw, actor, available);
+    return mcp(c.req.raw, actor.scopes, available, (action, input) => perform(actor, action, input));
   });
   for (const prefix of ["/v1", "/api"]) {
     for (const action of available)
@@ -165,53 +163,18 @@ export function createVideo({ origin: address, database, people, render = render
         }
         if (!input || typeof input !== "object" || Array.isArray(input) || Object.hasOwn(input, "video"))
           invalid("Supply a JSON object with the video ID only in the path.");
-        const { data, image } = await action.run(c.get("actor"), { ...input, ...c.req.param() });
+        const { data, image } = await perform(c.get("actor"), action, { ...input, ...c.req.param() });
         return c.json(image ? { ...data, image } : data);
       });
-    app.post(prefix + "/videos/:video/media", async (c) => {
-      const a = c.get("actor"),
-        id = c.req.param("video")!;
-      if (!a.scopes.includes("write")) throw denied();
-      store.access(a, id, "editor");
-      const name = title.safeParse(c.req.query("name"));
-      if (!name.success) invalid("Supply a file name.");
-      const data = new Uint8Array(await c.req.arrayBuffer());
-      const meta = await probe(data, name.data, c.req.header("Content-Type") ?? "");
-      return c.json(store.add(a, id, meta, data));
-    });
-    app.get(prefix + "/videos/:video/files/:file", (c) => {
-      const a = c.get("actor"),
-        id = c.req.param("video")!,
-        name = c.req.param("file");
-      if (!a.scopes.includes("read")) throw denied();
-      const media = store.assets(a, id);
-      if (name === "shape.js" || name === "three.core.js")
-        return c.body(readFileSync(name === "shape.js" ? shapeFile : threeFile, "utf8"), 200, {
-          "Content-Type": "text/javascript",
+    for (const { method, path, scope, spec, answer } of files)
+      app.on(method, prefix + path, (c) => {
+        const actor = c.get("actor");
+        const video = c.req.param("video") ?? "";
+        return reported(actor, spec.operationId, video, () => {
+          if (!actor.scopes.includes(scope)) throw denied();
+          return answer(actor, video, c);
         });
-      const m = media.find((item) => mediaPath(item) === name);
-      if (!m) return c.notFound();
-      return binary(store.asset(a, id, m.id), m.type, c.req.header("Range"));
-    });
-    app.get(prefix + "/videos/:video/source", async (c) => {
-      const a = c.get("actor"),
-        id = c.req.param("video")!;
-      if (!a.scopes.includes("read")) throw denied();
-      const v = store.read(a, id);
-      const files = await projectFiles(v, store.assets(a, id), (asset) => store.asset(a, id, asset));
-      return c.body(new Uint8Array(zipSync(files, { level: 0 })), 200, {
-        "Content-Type": "application/zip",
-        "Content-Disposition": "attachment; filename=video-r" + v.revision + ".zip",
       });
-    });
-    app.get(prefix + "/videos/:video/exports/:revision", (c) => {
-      const a = c.get("actor");
-      if (!a.scopes.includes("read")) throw denied();
-      const id = videoId.safeParse(c.req.param("video")),
-        rev = revision.safeParse(Number(c.req.param("revision")));
-      if (!id.success || !rev.success) invalid("Invalid ID or revision.");
-      return binary(store.video(a, id.data, rev.data), "video/mp4", c.req.header("Range"));
-    });
   }
   return { app, close: store.close };
 }
