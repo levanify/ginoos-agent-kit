@@ -1,0 +1,355 @@
+import { randomUUID } from 'node:crypto'
+import { renew, unsubscribe } from './notifications.ts'
+import { z } from 'zod'
+import { MailError, type Action, type Draft, type Message, type Detail, type Submission } from './sdk.ts'
+import { Store, publicAccount, missing, conflict, type Local, newAccount, type Grant } from './store.ts'
+import { Authorization, type Config } from './auth.ts'
+import { Gmail } from './gmail.ts'
+import { Graph } from './graph.ts'
+import { demoDraft, demoUpdate } from './demo.ts'
+import { checkFiles } from './content.ts'
+const id = z
+  .string()
+  .min(1)
+  .max(1024)
+  .regex(/^[^\r\n\x00]+$/)
+  .refine((s) => s !== '.' && s !== '..')
+const single = z
+  .string()
+  .max(998)
+  .regex(/^[^\r\n\x00]*$/)
+const email = single.pipe(z.email())
+const file = z.object({
+  name: id,
+  type: single.regex(/^[\w.+-]+\/[\w.+-]+$/),
+  size: z.int().min(0).max(25000000),
+  data: z.string(),
+  remoteId: id.optional(),
+  cid: id.optional(),
+})
+const draft = z.object({
+  draftId: id.optional(),
+  revision: id.optional(),
+  parent: id.optional(),
+  kind: z.enum(['new', 'reply', 'replyAll', 'forward']),
+  from: email,
+  to: z.array(email).max(100),
+  cc: z.array(email).max(100),
+  bcc: z.array(email).max(100),
+  text: z.string().max(1000000),
+  html: z.string().max(2000000).optional(),
+  subject: single,
+  files: z.array(file).max(100),
+})
+const action = z.union([
+  z.object({ type: z.literal('undo'), folder: z.enum(['trash', 'archive']) }),
+  z.object({ type: z.enum(['read', 'star']), value: z.boolean() }),
+  z.object({ type: z.enum(['archive', 'restore', 'trash']) }),
+  z.object({ type: z.literal('move'), id }),
+  z.object({ type: z.literal('tag'), id, value: z.boolean() }),
+])
+export const query = z
+  .object({
+    accountId: id.optional(),
+    folder: z
+      .enum(['all', 'starred', 'inbox', 'drafts', 'sent', 'archive', 'trash', 'junk', 'other'])
+      .optional(),
+    tag: id.optional(),
+    q: single.optional(),
+    from: single.optional(),
+    to: single.optional(),
+    subject: single.optional(),
+    after: z.number().optional(),
+    before: z.number().optional(),
+    unread: z.boolean().optional(),
+    files: z.boolean().optional(),
+    limit: z.int().min(1).max(100).optional(),
+    cursor: z.string().max(20000).optional(),
+  })
+  .strict()
+export class Service {
+  db: Store
+  auth: Authorization
+  locks = new Map<string, Promise<unknown>>()
+  constructor(db: Store, config: Config) {
+    this.db = db
+    this.auth = new Authorization(config)
+  }
+  async serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.locks.get(key) ?? Promise.resolve()
+    const current = prev.catch(() => {}).then(fn)
+    this.locks.set(key, current)
+    try {
+      return await current
+    } finally {
+      if (this.locks.get(key) === current) this.locks.delete(key)
+    }
+  }
+  attach(owner: string, provider: Local['provider'], email: string, grant: Grant, accountId?: string) {
+    const prior = this.db
+      .accounts(owner)
+      .find((a) => a.provider === provider && a.grant?.subject === grant.subject)
+    if (accountId && prior?.id !== accountId)
+      throw new MailError('identity', 'Reconnect the original mailbox.')
+    if (prior) {
+      prior.grant = grant
+      prior.error = undefined
+      prior.email = email
+      this.db.save(prior)
+      return prior
+    }
+    const a = newAccount(owner, provider, email, grant)
+    this.db.insert(a)
+    return a
+  }
+  adapter(a: Local) {
+    return a.provider === 'gmail' ? new Gmail(a, this.db, this.auth) : new Graph(a, this.db, this.auth)
+  }
+  async find(owner: string, term: string, accountId?: string) {
+    const accounts = accountId ? [this.db.account(owner, accountId)] : this.db.accounts(owner)
+    const unavailable: string[] = [],
+      partial: string[] = []
+    const groups = await Promise.all(
+      accounts.map((a) =>
+        this.serial(a.id, async () => {
+          try {
+            const active = this.db.account(owner, a.id)
+            if (a.demo)
+              return this.db.list(active).filter((m) => {
+                const d = this.db.get(active, m.id)
+                return [d.text, m.subject, m.from.email, m.from.name, ...m.to.map((t) => t.email)]
+                  .join(' ')
+                  .toLowerCase()
+                  .includes(term.toLowerCase())
+              })
+            const result = await this.adapter(active).find(term)
+            if (result.partial) partial.push(a.id)
+            for (const m of result.items) this.db.put(active, m)
+            return result.items
+          } catch {
+            unavailable.push(a.id)
+            return []
+          }
+        }),
+      ),
+    )
+    const items = groups.flat().sort((a, b) => b.date - a.date)
+    return { items, total: items.length, unavailable, partial }
+  }
+  async sync(a: Local) {
+    if (a.backoff && a.backoff > Date.now())
+      throw new MailError('throttled', 'Retry after the provider cooldown.', 429)
+    try {
+      a.error = undefined
+      if (!a.demo) {
+        const remote = this.adapter(a)
+        await remote.sync()
+        for (const s of this.db.pending(a).slice(0, 5)) await this.reconcile(a, s)
+        try {
+          await renew(remote)
+          a.pushError = false
+        } catch {
+          a.pushError = true
+        }
+      }
+      if (!a.error) a.synced = Date.now()
+    } catch (e) {
+      a.error = e instanceof MailError ? e.message : 'Provider unavailable. Showing cached mail.'
+      throw e
+    } finally {
+      this.db.save(a)
+    }
+    return publicAccount(a)
+  }
+  async open(a: Local, messageId: string) {
+    const m = a.demo ? this.db.get(a, messageId) : await this.adapter(a).open(messageId)
+    this.db.put(a, m)
+    return m
+  }
+  async checkDraft(a: Local, draftId: string, revision?: string) {
+    const current = a.demo ? this.db.get(a, draftId) : await this.adapter(a).draft(draftId)
+    if (current.draftId !== draftId || current.revision !== revision) throw conflict()
+    return current
+  }
+  async save(a: Local, d: Draft) {
+    if (!a.aliases.includes(d.from))
+      throw new MailError('sender', 'Select a verified sender on this account.')
+    checkFiles(d)
+    if (!d.draftId && d.kind !== 'new' && !d.parent)
+      throw new MailError('parent', 'Select the original message.')
+    const prior = d.draftId ? await this.checkDraft(a, d.draftId, d.revision) : undefined
+    const parent = !prior && d.parent ? await this.open(a, d.parent) : undefined
+    let m: Detail
+    try {
+      m = a.demo ? demoDraft(a, d, parent, prior) : await this.adapter(a).save(d, parent, prior)
+    } catch (e) {
+      if (e instanceof MailError && ['size', 'conflict', 'auth'].includes(e.code)) throw e
+      throw new MailError('draft_unknown', 'Save could not be confirmed. Check Drafts before retrying.', 409)
+    }
+    this.db.transaction(() => {
+      if (prior) this.db.drop(a, prior.id)
+      this.db.put(a, m)
+    })
+    return m
+  }
+  async submit(a: Local, s: Submission) {
+    const db = this.db,
+      existing = db.submission(a, s.id)
+    if (existing) {
+      if (existing.draftId !== s.draftId || existing.revision !== s.revision) throw conflict()
+      return existing
+    }
+    const current = await this.checkDraft(a, s.draftId, s.revision)
+    if (!current.to.length && !current.cc.length && !current.bcc.length)
+      throw new MailError('recipient', 'Add a recipient.')
+    if (!a.aliases.includes(current.from.email)) throw new MailError('sender', 'Unverified sender.')
+    s.at = Date.now()
+    s.subject = current.subject
+    db.reserve(a, s)
+    try {
+      if (a.demo) {
+        const sent = {
+          ...current,
+          id: randomUUID(),
+          draftId: undefined,
+          folder: 'sent' as const,
+          date: Date.now(),
+        }
+        db.transaction(() => {
+          db.drop(a, current.id)
+          db.put(a, sent)
+          s.messageId = sent.id
+          s.state = 'sent'
+          db.record(a, s)
+        })
+      } else {
+        s.messageId = await this.adapter(a).send(s.draftId)
+        s.state = 'submitted'
+        db.drop(a, current.id)
+      }
+    } catch (e) {
+      if (e instanceof MailError && [400, 401, 403, 413, 422, 429].includes(e.status)) s.state = 'rejected'
+    }
+    db.record(a, s)
+    return this.reconcile(a, s)
+  }
+  async reconcile(a: Local, s: Submission) {
+    if (!a.demo && ['checking', 'submitted'].includes(s.state)) {
+      const id = s.messageId ?? (a.provider === 'outlook' ? s.draftId : undefined)
+      if (id)
+        try {
+          const row = await this.adapter(a).metadata(id)
+          if (row.folder === 'sent' || (a.provider === 'gmail' && row.tags.includes('SENT'))) {
+            s.state = 'sent'
+            s.messageId = id
+            this.db.put(a, row)
+            this.db.record(a, s)
+          }
+        } catch {
+          /* Sent may not yet be visible. Never resubmit here. */
+        }
+    }
+    return s
+  }
+  async update(a: Local, m: Message, x: Action) {
+    if (x.type === 'undo') {
+      const latest = a.demo ? m : await this.adapter(a).metadata(m.id)
+      if (latest.folder !== x.folder)
+        throw new MailError('conflict', 'Message moved elsewhere. Undo skipped.', 409)
+      x = { type: 'restore' }
+      m = latest
+    }
+    if (m.folder === 'drafts') throw new MailError('draft', 'Discard the draft from its editor.')
+    if (
+      'id' in x &&
+      !a.collections.some(
+        (c) => c.id === x.id && (x.type === 'move' ? c.kind === 'folder' : c.kind !== 'folder'),
+      )
+    )
+      throw missing()
+    const changed = a.demo ? demoUpdate(this.db.get(a, m.id), x) : await this.adapter(a).update(m, x)
+    if (changed.id !== m.id) this.db.drop(a, m.id)
+    this.db.put(a, changed)
+  }
+  run(owner: string, accountId: string, op: string, input: any) {
+    return this.serial(accountId, async () => {
+      const a = this.db.account(owner, accountId)
+      switch (op) {
+        case 'sync':
+          return this.sync(a)
+        case 'settings':
+          a.name = single.min(1).parse(input.name)
+          a.signature = z.string().max(5000).parse(input.signature)
+          this.db.save(a)
+          return publicAccount(a)
+        case 'disconnect': {
+          if (!a.demo)
+            try {
+              await unsubscribe(this.adapter(a))
+            } catch {
+              /* provider leases expire automatically */
+            }
+          this.db.remove(a)
+          if (a.provider === 'gmail' && a.grant)
+            try {
+              await (this.auth.config.fetch ?? fetch)('https://oauth2.googleapis.com/revoke', {
+                method: 'POST',
+                body: new URLSearchParams({ token: a.grant.refresh }),
+                signal: AbortSignal.timeout(5000),
+              })
+            } catch {}
+          return { ok: true }
+        }
+        case 'open':
+          return this.open(a, id.parse(input.messageId))
+        case 'thread': {
+          const t = id.parse(input.thread)
+          const rows = a.demo
+            ? this.db.list(a).filter((m) => m.thread === t)
+            : await this.adapter(a).thread(t)
+          if (!a.demo) for (const m of rows) this.db.put(a, m)
+          return rows.sort((x, y) => x.date - y.date)
+        }
+        case 'draft':
+          return this.save(a, draft.parse(input))
+        case 'discard': {
+          const m = await this.checkDraft(a, id.parse(input.draftId), id.parse(input.revision))
+          if (!a.demo) await this.adapter(a).discard(input.draftId)
+          this.db.drop(a, m.id)
+          return { ok: true }
+        }
+        case 'send':
+          return this.submit(a, {
+            draftId: id.parse(input.draftId),
+            revision: id.parse(input.revision),
+            id: id.parse(input.key),
+            state: 'checking',
+          })
+        case 'status': {
+          const s = this.db.submission(a, id.parse(input.key))
+          if (!s) throw missing()
+          return this.reconcile(a, s)
+        }
+        case 'update': {
+          const ids = z.array(id).min(1).max(100).parse(input.ids),
+            x = action.parse(input.action),
+            results = []
+          for (const item of new Set(ids)) {
+            try {
+              await this.update(a, this.db.get(a, item), x)
+              results.push({ id: item })
+            } catch (e) {
+              results.push({
+                id: item,
+                error: e instanceof MailError ? e.message : 'Unable to update message.',
+              })
+            }
+          }
+          return results
+        }
+        default:
+          throw missing()
+      }
+    })
+  }
+}

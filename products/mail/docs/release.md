@@ -1,0 +1,44 @@
+# 0.1.0-beta.1 verification
+
+The target is a private beta on one server. Automated tests use synthetic fixtures. They do not contact live mail providers, deliver real messages, validate consent with a tenant administrator or establish service-level guarantees.
+
+## Reproduce
+
+Use Node.js 24.12 or newer. Install dependencies with `npm ci`. Point `CHROMIUM_PATH` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `npx playwright install chromium`.
+
+```sh
+npm run check
+npm audit --omit=dev
+npm run pack:sdk
+```
+
+| Suite | What it exercises |
+| --- | --- |
+| [Core](../tests/core.test.ts) | Encrypted reopen and wrong-key handling, account ownership, cursor isolation, paging, search, bulk partial results, undo conflicts, stale drafts, duplicate sends, rejection of unsafe input, MIME and HTML |
+| [Providers](../tests/providers.test.ts) | Mocked OAuth, state replay, PKCE, refresh tokens, partial consent, Gmail history resets and draft replacement, Graph delta moves and stale revisions, throttling, upload ranges, delayed Sent visibility, notification renewal and search |
+| [HTTP and Chromium](../tests/browser.test.ts) | Private login and callback, SDK over HTTP, browser isolation, desktop reply, mobile forward, keyboard triage, attachment download, autosave, recipient selection and external image blocking |
+
+The Docker image was built as a separate non-root runtime. A client installed from the SDK tarball exercised a synthetic reply through Sent in both demo accounts over HTTP. The package uses browser sessions and contains no mail server or provider secrets.
+
+## Before external use
+
+Use controlled mailboxes and approved test recipients. Perform these checks for personal Gmail, managed Workspace, Outlook.com and Microsoft 365 Exchange Online. Record provider, date, app version and the observed result without recording customer content.
+
+1. Register the web applications as described in [setup](setup.md). Verify partial consent, tenant denial, token renewal and reconnect with the wrong account.
+2. Connect two providers and two mailboxes from the same provider. Confirm account isolation, exact sender identity, pagination and results from each provider's own application.
+3. Save a Unicode draft with an inline image and PDF. Verify it independently in the provider UI. Edit from the provider and check for a conflict before accepting a local overwrite.
+4. Test new mail, reply to an earlier parent, reply all, Bcc-only and forward. Confirm the recipient receives one copy and the expected files. Verify Sent after a delayed response. Compare a transport rejection and a later bounce.
+5. Move messages and change labels in both clients. Test nested folders, lost notifications, an expired history or delta cursor and an offline web client.
+6. Test limits on the intended tenant, including a file above the Graph upload-session threshold. Verify failed uploads cannot silently send an incomplete draft.
+7. Rotate the owner key, remove an Agent Access user, revoke provider access and disconnect. Check outstanding work, encrypted storage, subscriptions and backup deletion procedures.
+8. Complete provider review, permission disclosures, accessibility checks on target devices, load testing and security review before general availability.
+
+## Known limits
+
+- Live verification requires dedicated OAuth registrations, consenting test accounts and permitted recipients. These were unavailable during implementation. The public Gmail verification and any applicable security assessment are outstanding.
+- The inbox is message-based with a conversation reader. Reading leaves read state under explicit user control. The combined account list uses the first connected identity for a brand-new draft until changed. Replies use their receiving mailbox.
+- One sync pass processes a Gmail backfill page or a Graph delta page per tracked folder. Large histories can take time. Local search decrypts and filters cached summaries in process. Body search retrieves up to 35 provider matches per account. Ordering and syntax follow each provider.
+- All outgoing attachments together are capped at 25 MB before encoding. Transport or tenant limits may be lower. Files are buffered in memory. The client supports regular file attachments. Reopen a partially saved provider draft before retrying a failed upload. Embedded Outlook items, protected mail, cloud references and antivirus scanning require separate handling.
+- Draft revision checks reduce conflicting updates. Another client can still modify a draft between the last read and a provider write. A failed multi-step Graph save may leave a partial native draft. Inspect Drafts before saving a copy. There is no durable offline editor.
+- Pending submissions appear in Sent for follow-up. An ambiguous Gmail send without a returned message ID may require manual reconciliation. No automatic resend occurs. Provider acceptance does not guarantee delivery.
+- Single-process locking and in-process notification coalescing suit a small pilot. Polling handles missed notification work. There is no multi-server coordination, public registration, compliance certification or agent send endpoint.

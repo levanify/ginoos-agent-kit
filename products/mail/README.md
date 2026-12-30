@@ -1,30 +1,59 @@
 # Agent Mail SDK
 
-A multi-account email client for people and their agents. Connect Gmail and Outlook, read both inboxes in one place, and pick up a draft in the original mail app.
+A self-hostable email client and TypeScript SDK for Gmail and Outlook. Open a combined inbox, reply from the receiving account and pick up a saved draft in the provider’s own app.
 
-**Status** • Product research and proposed design, December 30, 2026. No runtime, published package or live mailbox integration yet.
+**0.1.0-beta.1** is a private beta. It includes an isolated demo and server-side provider adapters. Automated verification uses generated mail and simulated provider responses. Live OAuth registrations, tenant approval, provider delivery tests and an external security review remain release gates for public use.
 
-## The first milestone
+## Try it locally
 
-Connect a personal Gmail account and a Microsoft 365 account. Open an Outlook conversation from the combined inbox, reply to one specific message, attach a file and save. Check that the draft appears in Outlook. Send once, find the sent copy, then archive the conversation. Repeat with Gmail. In both cases the other account must remain untouched.
+Use Node.js 24.12 or newer and npm.
 
-This exercise tests the expensive mistakes early. Can the client keep the right sender, follow a conversation across folders, preserve a draft edited elsewhere and avoid sending twice after a timeout?
+```sh
+npm ci
+npm run dev
+```
 
-## Research and build plan
+Open [localhost:3000](http://localhost:3000). With no authentication configured, each browser session gets two fictional mailboxes. **Demo sends stay in memory.** A restart clears the demo. To keep real accounts, follow the [private deployment guide](docs/setup.md).
 
-| Document | Use it to decide |
+Try opening the retreat message, choosing Reply, attaching a file and closing the editor. Open Drafts to resume it. Choose Review, inspect the recipients and click Send now. The new copy appears in Sent.
+
+## What works in this release
+
+- Multiple accounts, unified and per-account inboxes, thread and message views, native draft editing, rich text, signatures, To/Cc/Bcc, reply all, forward, file attachments and a final review.
+- Star or flag, read and unread, archive, trash, restore, bulk actions, inbox undo, Gmail labels, Outlook folders and existing categories.
+- Search cached summaries with typed filters or run a bounded body search against providers. Background polling uses Gmail history and Graph per-folder delta. Optional notification hooks wake sync workers.
+- Server-side account checks, encrypted SQLite records, OAuth code flow with PKCE, sanitization and remote image blocking. Duplicate suppression and a separate check for a missing Sent copy.
+- Keyboard navigation with J/K, C to compose, R to reply, A to reply all, F to forward, E to archive, / to search and ? for the command list.
+
+## Develop and verify
+
+```sh
+npm run build
+npx playwright install chromium
+npm run check
+npm run pack:sdk
+```
+
+The tests also use an installed Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. The check runs type checking, the web and SDK build, service and adapter tests, and real browser tests on desktop and phone-sized viewports. The pack command creates a standalone client tarball under `dist/`. See [SDK examples](docs/sdk.md) and [release verification](docs/release.md).
+
+| Code | Responsibility |
 | --- | --- |
-| [Product and capability roadmap](docs/product.md) | Which workflows ship first, what to learn from Superhuman and Notion Mail, and where agents help |
-| [GitHub project review](docs/open-source.md) | What nine open-source projects teach about drafts, sending, offline sync, safety and licensing |
-| [Provider implementation guide](docs/providers.md) | How to map features to Gmail and Microsoft Graph, handle sync and budget API traffic |
-| [SDK and agent design](docs/design.md) | How to structure the API, protect mailbox data, handle uncertain sends and fit Agent Kit |
-| [Delivery and test plan](docs/delivery.md) | What to implement in order and how to prove each step works |
+| [src/sdk.ts](src/sdk.ts) | Public types and same-origin HTTP client |
+| [src/service.ts](src/service.ts) | Account serialization, draft conflicts, submission records and reconciliation |
+| [src/gmail.ts](src/gmail.ts), [src/graph.ts](src/graph.ts) | Provider adapters and incremental change tracking |
+| [src/store.ts](src/store.ts), [src/auth.ts](src/auth.ts) | Storage and mailbox authorization |
+| [src/server.ts](src/server.ts), [src/notifications.ts](src/notifications.ts) | Web service, application sessions and optional hooks |
+| [web](web) | React inbox, reader and composer |
+| [tests](tests) | Browser, SDK, storage and provider scenarios |
 
-## Recommended direction
+## Design research
 
-- Build a responsive web client and a typed SDK on the same service. Start with Gmail and Google Workspace plus Outlook.com and Microsoft 365 Exchange Online. Add other providers behind a capability check.
-- Keep messages and drafts with the provider. The product owns combined views, keyboard navigation, reminders and delayed dispatch. Always show which account will send.
-- Start with **human-controlled sending**. A useful first agent workflow finds relevant mail and proposes a reply for review. Keep agent permissions separate from mailbox OAuth.
-- Begin Google verification planning at project start. Review [Google’s AI Tools Addendum](https://workspace.google.com/terms/ai-tools/) before committing to the Gmail agent integration. It affects access routes and data use.
+These documents describe the broader product plan. The SDK guide and release notes define the shipped surface.
 
-The linked references document provider behavior. Priorities, interfaces, safeguards and performance targets are design recommendations. The plan assumes a server with background workers and a web UI, consistent with the adjacent Agent Kit products. It does not require choosing a deployment vendor.
+- [Product roadmap and comparison with Superhuman and Notion Mail](docs/product.md)
+- [Review of nine GitHub projects](docs/open-source.md)
+- [Provider API and quota guide](docs/providers.md)
+- [Proposed SDK and agent architecture](docs/design.md)
+- [Original delivery backlog and test plan](docs/delivery.md)
+
+Agent Access sign-in is optional. The vendored Apache-2.0 client includes its license. Agent Kit tools, autonomous mail access, snooze, reminders, scheduling and collaboration remain future work.

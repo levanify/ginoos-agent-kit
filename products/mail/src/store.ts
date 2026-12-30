@@ -1,0 +1,216 @@
+import { DatabaseSync } from 'node:sqlite'
+import { randomBytes, createCipheriv, createDecipheriv, randomUUID } from 'node:crypto'
+import {
+  MailError,
+  type Account,
+  type Message,
+  type Query,
+  type Detail,
+  type Submission,
+  type Page,
+} from './sdk.ts'
+export type Grant = { access: string; refresh: string; expires: number; subject: string }
+export type Local = Account & {
+  owner: string
+  grant?: Grant
+  watch?: { id: string; renew: number; secret?: string }
+  checkpoints: Record<string, string>
+  folders: Record<string, string>
+  backoff?: number
+}
+export function publicAccount(a: Local): Account {
+  const { grant, watch, checkpoints, folders, owner, backoff, ...rest } = a
+  return rest
+}
+export const missing = () => new MailError('missing', 'This item is unavailable.', 404)
+export const conflict = () =>
+  new MailError(
+    'conflict',
+    'The draft changed elsewhere. Your edits are still here. Check the provider before saving a copy.',
+    409,
+  )
+export const AUTH = () => new MailError('auth', 'Reconnect this account to continue.', 401)
+export class Store {
+  db: DatabaseSync
+  key: Buffer
+  constructor(path: string, key: Buffer) {
+    if (key.length !== 32) throw new Error('MAIL_KEY must be a base64-encoded 32-byte key.')
+    this.key = key
+    this.db = new DatabaseSync(path)
+    this.db.exec(`
+ PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA busy_timeout=3000;
+ CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,owner TEXT,body TEXT);
+ CREATE TABLE IF NOT EXISTS messages(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,body TEXT,PRIMARY KEY(account,id));
+ CREATE TABLE IF NOT EXISTS submissions(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,draft TEXT,revision TEXT,body TEXT,PRIMARY KEY(account,id),UNIQUE(account,draft,revision));
+ CREATE TABLE IF NOT EXISTS meta(id TEXT PRIMARY KEY,body TEXT);`)
+    const probe = this.db.prepare('SELECT body FROM meta WHERE id=?').get('key')
+    if (probe) this.decode(probe.body)
+    else this.db.prepare('INSERT INTO meta VALUES(?,?)').run('key', this.encode('agent-mail'))
+  }
+  encode(obj: unknown) {
+    const nonce = randomBytes(12)
+    const c = createCipheriv('aes-256-gcm', this.key, nonce)
+    const data = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()])
+    return Buffer.concat([nonce, c.getAuthTag(), data]).toString('base64')
+  }
+  decode<T>(value: unknown): T {
+    const b = Buffer.from(String(value), 'base64')
+    const d = createDecipheriv('aes-256-gcm', this.key, b.subarray(0, 12))
+    d.setAuthTag(b.subarray(12, 28))
+    return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString())
+  }
+  transaction<T>(fn: () => T) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const out = fn()
+      this.db.exec('COMMIT')
+      return out
+    } catch (e) {
+      this.db.exec('ROLLBACK')
+      throw e
+    }
+  }
+  accounts(owner?: string) {
+    return (
+      owner === undefined
+        ? this.db.prepare('SELECT body FROM accounts').all()
+        : this.db.prepare('SELECT body FROM accounts WHERE owner=?').all(owner)
+    ).map((r) => this.decode<Local>(r.body))
+  }
+  account(owner: string, id: string) {
+    const r = this.db.prepare('SELECT body FROM accounts WHERE owner=? AND id=?').get(owner, id)
+    if (!r) throw missing()
+    return this.decode<Local>(r.body)
+  }
+  insert(a: Local) {
+    this.db.prepare('INSERT INTO accounts VALUES(?,?,?)').run(a.id, a.owner, this.encode(a))
+  }
+  save(a: Local) {
+    if (
+      !this.db.prepare('UPDATE accounts SET body=? WHERE id=? AND owner=?').run(this.encode(a), a.id, a.owner)
+        .changes
+    )
+      throw missing()
+  }
+  remove(a: Local) {
+    this.db.prepare('DELETE FROM accounts WHERE id=? AND owner=?').run(a.id, a.owner)
+  }
+  put(a: Local, m: Message | Detail) {
+    if (m.accountId !== a.id) throw missing()
+    const { files, html, text, ...summary } = m as Detail
+    this.db
+      .prepare('INSERT OR REPLACE INTO messages VALUES(?,?,?)')
+      .run(a.id, m.id, this.encode(a.demo ? m : summary))
+  }
+  drop(a: Local, id: string) {
+    this.db.prepare('DELETE FROM messages WHERE account=? AND id=?').run(a.id, id)
+  }
+  get(a: Local, id: string) {
+    const row = this.db.prepare('SELECT body FROM messages WHERE account=? AND id=?').get(a.id, id)
+    if (!row) throw missing()
+    return this.decode<Detail>(row.body)
+  }
+  list(a: Local) {
+    return this.db
+      .prepare('SELECT body FROM messages WHERE account=?')
+      .all(a.id)
+      .map((r) => {
+        const { files, text, html, ...m } = this.decode<Detail>(r.body)
+        return m
+      })
+  }
+  pending(a: Local) {
+    return this.db
+      .prepare('SELECT body FROM submissions WHERE account=? ORDER BY rowid DESC LIMIT 100')
+      .all(a.id)
+      .map((r) => this.decode<Submission>(r.body))
+      .filter((s) => s.state === 'checking' || s.state === 'submitted')
+  }
+  submission(a: Local, id: string) {
+    const r = this.db.prepare('SELECT body FROM submissions WHERE account=? AND id=?').get(a.id, id)
+    return r ? this.decode<Submission>(r.body) : undefined
+  }
+  reserve(a: Local, s: Submission) {
+    if (
+      !this.db
+        .prepare('INSERT OR IGNORE INTO submissions VALUES(?,?,?,?,?)')
+        .run(a.id, s.id, s.draftId, s.revision, this.encode(s)).changes
+    )
+      throw new MailError('duplicate', 'Already submitted. Check Sent before trying again.', 409)
+  }
+  record(a: Local, s: Submission) {
+    this.db.prepare('UPDATE submissions SET body=? WHERE account=? AND id=?').run(this.encode(s), a.id, s.id)
+  }
+  search(owner: string, q: Query): Page {
+    const accounts = q.accountId ? [this.account(owner, q.accountId)] : this.accounts(owner)
+    const contains = (hay: string, needle?: string) =>
+      !needle || hay.toLowerCase().includes(needle.toLowerCase())
+    const rows = accounts
+      .flatMap((a) => this.list(a))
+      .filter((m) => {
+        const sender = [m.from.name, m.from.email].join(' '),
+          to = [...m.to, ...m.cc, ...m.bcc].map((x) => [x.email, x.name].join(' ')).join(' ')
+        return (
+          (!q.folder || q.folder === 'all' || (q.folder === 'starred' ? m.starred : m.folder === q.folder)) &&
+          (!q.tag || m.tags.includes(q.tag)) &&
+          (!q.unread || m.unread) &&
+          (!q.files || m.hasFiles) &&
+          (!q.after || m.date >= q.after) &&
+          (!q.before || m.date < q.before) &&
+          contains(sender, q.from) &&
+          contains(to, q.to) &&
+          contains(m.subject, q.subject) &&
+          contains([sender, to, m.subject, m.preview].join(' '), q.q)
+        )
+      })
+    const order = (m: Message) => [String(m.date).padStart(16, '0'), m.accountId, m.id].join(':')
+    rows.sort((a, b) => (order(a) > order(b) ? -1 : 1))
+    const { cursor, limit = 40, ...params } = q
+    let after = ''
+    if (cursor) {
+      try {
+        const c = this.decode<{ owner: string; params: object; after: string; exp: number }>(cursor)
+        if (c.owner !== owner || JSON.stringify(c.params) !== JSON.stringify(params) || c.exp < Date.now())
+          throw Error()
+        after = c.after
+      } catch {
+        throw new MailError('cursor', 'Search changed or expired. Start again.')
+      }
+    }
+    const available = after ? rows.filter((m) => order(m) < after) : rows,
+      items = available.slice(0, limit)
+    return {
+      items,
+      total: rows.length,
+      next:
+        available.length > limit
+          ? this.encode({ owner, params, after: order(items.at(-1)!), exp: Date.now() + 900000 })
+          : undefined,
+      unavailable: accounts.filter((a) => a.error).map((a) => a.id),
+      partial: accounts.filter((a) => a.partial).map((a) => a.id),
+    }
+  }
+}
+export function newAccount(
+  owner: string,
+  provider: Account['provider'],
+  email: string,
+  grant?: Grant,
+): Local {
+  return {
+    id: randomUUID(),
+    owner,
+    provider,
+    email,
+    name: email,
+    signature: '',
+    demo: !grant,
+    grant,
+    checkpoints: {},
+    folders: {},
+    collections: [],
+    aliases: [email],
+    synced: 0,
+    partial: true,
+  }
+}

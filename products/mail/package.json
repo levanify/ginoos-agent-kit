@@ -1,0 +1,51 @@
+{
+  "name": "agent-mail-sdk",
+  "version": "0.1.0-beta.1",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "build": "node build.mjs && tsc -p tsconfig.sdk.json",
+    "dev": "npm run build && npm start",
+    "start": "node src/main.ts",
+    "test": "node --test tests/*.test.ts",
+    "check": "tsc --noEmit && npm run build && npm test",
+    "format": "prettier --write src web tests *.json build.mjs",
+    "pack:sdk": "npm run build && node pack.mjs",
+    "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/sdk.d.ts",
+      "default": "./dist/sdk.js"
+    }
+  },
+  "dependencies": {
+    "@agent-access/client": "file:vendor/agent-access-client-0.2.0.tgz",
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.6",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.97.0",
+    "mailparser": "^3.15.17",
+    "nodemailer": "^11.4.1",
+    "oauth4webapi": "^3.8.9",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sanitize-html": "^2.19.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/sanitize-html": "^2.16.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "5.9"
+  }
+}
