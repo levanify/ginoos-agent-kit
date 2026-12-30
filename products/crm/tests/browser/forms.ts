@@ -1,7 +1,8 @@
 /** What somebody typed is saved once, as theirs, and never lost. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { local, organizations } from "../crew.ts";
+import type { Page } from "playwright";
+import { first, local, organizations } from "../crew.ts";
 import {
   add,
   comeBack,
@@ -13,62 +14,105 @@ import {
   visit,
 } from "../desk.ts";
 
-test("saving again after the answer was lost saves once, and something else is saved as well", async (t) => {
+/** The server does the next write, and the page never hears of it. */
+const lose = (page: Page) => {
+  let lost = false;
+  return page.route("**/v1/**", async (route) => {
+    if (lost || route.request().method() === "GET") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
+};
+const names = (items: { name: string }[]) => items.map(({ name }) => name);
+
+test("saving again after the answer was lost saves once, also when something was corrected since", async (t) => {
   const browser = await launch(t);
   const { a, api, url } = await local(t);
   const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
-  /** The server does the next write, and the page never hears of it. */
-  const lose = () => {
-    let lost = false;
-    return page.route("**/v1/**", async (route) => {
-      if (lost || route.request().method() === "GET") return route.fallback();
-      lost = true;
-      await route.fetch();
-      await route.abort();
-    });
-  };
   const problem = page.locator("dialog [role=alert]");
-  const names = async () =>
-    (await api.list("interactions")).items.map(({ name }) => name);
+  /** Clicks on save, and the answer is lost. */
+  const loseOne = async (kind: string) => {
+    await lose(page);
+    await page.getByText(`Save ${kind}`, { exact: true }).click();
+    await problem.waitFor();
+  };
 
   await add(page, "interaction");
   await page.getByLabel("Title").fill("Call with Noor");
   await page.getByLabel("Create a follow-up").check();
   await page.getByLabel("Next action").fill("Send terms");
-  await lose();
+  await loseOne("interaction");
+  // What a record cannot change any more is refused, and not left out without a word.
+  await page.getByLabel("Private to me").check();
   await page.getByText("Save interaction").click();
-  await problem.waitFor();
+  await page.getByText("Cannot change private").waitFor();
+  await page.getByLabel("Private to me").uncheck();
+  await page.getByLabel("Next action").fill("Send the terms");
+  await page.getByText("Save interaction").click();
+  await page.getByText("saved already").waitFor();
+  await page.getByLabel("Next action").fill("Send terms");
   await save(page, "interaction");
-  assert.deepEqual(await names(), ["Call with Noor"]);
+  const { items: calls } = await api.list("interactions");
+  assert.deepEqual(
+    calls.map(({ name, version }) => [name, version]),
+    [["Call with Noor", 1]],
+  );
   assert.equal((await api.list("tasks")).total, 1);
 
   // An edit that was saved unnoticed is not a conflict with itself.
   await find(page, "Call with Noor");
   await edit(page);
   await page.getByLabel("Title").fill("Call with Noor Khan");
-  await lose();
-  await page.getByText("Save interaction").click();
-  await problem.waitFor();
+  await loseOne("interaction");
+  await page.getByLabel("Notes").fill("She asked for terms");
   await save(page, "interaction");
   const [call] = (await api.list("interactions")).items;
-  assert.deepEqual([call?.name, call?.version], ["Call with Noor Khan", 2]);
+  assert.deepEqual(
+    [call?.name, call?.notes, call?.version],
+    ["Call with Noor Khan", "She asked for terms", 3],
+  );
 
-  // Other content is another record, and so is the same content in another form.
+  // A typing error that was saved unnoticed is corrected, and the same content in another form is another record.
+  await add(page, "company");
+  await page.getByLabel("Company name").fill("Arcadai");
+  await loseOne("company");
+  await page.getByLabel("Company name").fill("Arcadia");
+  await save(page, "company");
+  assert.deepEqual(names((await api.list("companies")).items), ["Arcadia"]);
+  await add(page, "company");
+  await page.getByLabel("Company name").fill("Arcadia");
+  await save(page, "company");
+  assert.equal((await api.list("companies")).total, 2);
+  assert.deepEqual(errors, []);
+});
+
+test("a slow save closes its own form, and not one that was opened since", async (t) => {
+  const browser = await launch(t);
+  const { a, api, url } = await local(t);
+  const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/v1/companies", async (route) => {
+    await asked;
+    await route.fallback();
+  });
   await add(page, "company");
   await page.getByLabel("Company name").fill("Lumen");
-  await lose();
   await page.getByText("Save company").click();
-  await problem.waitFor();
-  await page.getByLabel("Company name").fill("Arcadia");
-  await save(page, "company");
-  await add(page, "company");
-  await page.getByLabel("Company name").fill("Arcadia");
-  await save(page, "company");
-  const { items } = await api.list("companies");
-  assert.deepEqual(
-    items.map(({ name }) => name),
-    ["Arcadia", "Arcadia", "Lumen"],
-  );
+  await page.getByLabel("Close", { exact: true }).click();
+  await add(page, "interaction");
+  await page.getByLabel("Title").fill("Typed meanwhile");
+  answer();
+  await page.getByRole("status").getByText("Saved").waitFor();
+  assert.equal(await page.getByLabel("Title").inputValue(), "Typed meanwhile");
+  await save(page, "interaction");
+  assert.equal((await api.list("companies")).total, 1);
+  assert.deepEqual(names((await api.list("interactions")).items), [
+    "Typed meanwhile",
+  ]);
   assert.deepEqual(errors, []);
 });
 
@@ -76,9 +120,9 @@ test("a form that somebody fills in stays when their session ends, and is saved 
   const browser = await launch(t);
   const { access, agent, url } = await organizations(t);
   const team = access.organization("Team");
-  const [alex, pat] = [access.person("Alex", team), access.person("Pat", team)];
+  const alex = access.person("Alex", team);
   const { api } = agent(alex, team);
-  await api.create("companies", { name: "Lumen" });
+  const lumen = await api.create("companies", { name: "Lumen" });
   const { page, errors } = await visit(browser, url, alex.cookie);
   const signedIn = ({ cookie }: { cookie: string }) =>
     signIn(page.context(), url, cookie);
@@ -89,13 +133,29 @@ test("a form that somebody fills in stays when their session ends, and is saved 
   await page.locator("article").getByText("Lumen").waitFor();
   await add(page, "interaction");
   await title.fill("Call with Noor");
+  const companies = page.locator("select[name=companyIds]");
+  await companies.selectOption({ label: "Lumen" });
   await page.context().clearCookies();
   await comeBack(page);
   await ended.waitFor();
   assert.equal(await title.inputValue(), "Call with Noor");
   // What others wrote is not left on the screen.
-  assert.equal(await page.locator("article").count(), 0);
-  assert.equal(await page.locator("aside").count(), 0);
+  const nothingRead = async () => {
+    assert.equal(await page.locator("article, aside").count(), 0);
+    assert.doesNotMatch(
+      (await page.locator("body").textContent()) ?? "",
+      /Lumen/,
+    );
+  };
+  await nothingRead();
+  // It does not come back either when the network goes away.
+  await page.route("**/v1/**", (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed");
+  await comeBack(page);
+  await failed;
+  await page.waitForTimeout(200);
+  await nothingRead();
+  await page.unrouteAll();
   // Saving before they signed in keeps it as well.
   await page.getByText("Save interaction").click();
   await comeBack(page);
@@ -118,21 +178,98 @@ test("a form that somebody fills in stays when their session ends, and is saved 
   await save(page, "interaction");
   const { items } = await api.list("interactions");
   assert.deepEqual(
-    items.map(({ name }) => name),
-    ["Call with Noor"],
+    items.map(({ name, companyIds }) => [name, companyIds]),
+    [["Call with Noor", [lumen.id]]],
   );
-
-  // Somebody else who signs in does not get what the first one wrote.
-  await add(page, "interaction");
-  await title.fill("Private thoughts");
-  await signedIn(pat);
-  await comeBack(page);
-  await page.locator("aside").getByText("Pat").waitFor();
-  assert.equal(await page.locator("dialog").count(), 0);
 
   // Without a form there is nothing to keep, and the page leads to the sign-in.
   await page.context().clearCookies();
   await comeBack(page);
   await page.waitForURL(/\/access\/signin/, { waitUntil: "commit" });
+  assert.deepEqual(errors, []);
+});
+
+test("what somebody wrote is saved as theirs, whoever signs in meanwhile", async (t) => {
+  const browser = await launch(t);
+  const { access, agent, url } = await organizations(t);
+  const team = access.organization("Team");
+  const alex = access.person("Alex", team);
+  const others = [
+    access.person("Pat", team),
+    access.person("Robin", access.organization("Rival")),
+  ];
+  const { api } = agent(alex, team);
+  const { page, errors } = await visit(browser, url, alex.cookie);
+  const title = page.getByLabel("Title");
+  await page.locator("aside").getByText("Alex").waitFor();
+  for (const other of others) {
+    await add(page, "interaction");
+    await title.fill("Private thoughts");
+    await page.getByLabel("Private to me").check();
+    // The page does not know yet that somebody else is there.
+    await signIn(page.context(), url, other.cookie);
+    await page.getByText("Save interaction").click();
+    await page.getByText("Sign in as Alex in another tab").waitFor();
+    await comeBack(page);
+    await page.waitForLoadState("networkidle");
+    assert.equal(await title.inputValue(), "Private thoughts");
+    assert.equal(await page.locator("article, aside").count(), 0);
+    await signIn(page.context(), url, alex.cookie);
+    await comeBack(page);
+    await page.locator("aside").waitFor();
+    await save(page, "interaction");
+  }
+  assert.deepEqual(names((await api.list("interactions")).items), [
+    "Private thoughts",
+    "Private thoughts",
+  ]);
+  for (const other of others) {
+    const { organizations: theirs } = await (
+      await fetch(`${url}/v1/me`, { headers: { cookie: other.cookie } })
+    ).json();
+    const { total } = await agent(other, theirs[0].id).api.list("interactions");
+    assert.equal(total, 0);
+  }
+
+  // Whoever is there now starts with their own desk as soon as the form is closed.
+  await add(page, "interaction");
+  await signIn(page.context(), url, first(others).cookie);
+  await comeBack(page);
+  await page.getByText("Your session ended").waitFor();
+  await page.getByLabel("Close", { exact: true }).click();
+  await page.locator("aside").getByText("Pat").waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test("an edit shows only what somebody typed once their session ended", async (t) => {
+  const browser = await launch(t);
+  const { access, agent, url } = await organizations(t);
+  const team = access.organization("Team");
+  const alex = access.person("Alex", team);
+  const { api } = agent(alex, team);
+  const { id } = await api.create("companies", {
+    name: "Lumen",
+    notes: "They want to sell",
+  });
+  const { page, errors } = await visit(browser, url, alex.cookie);
+  await find(page, "Lumen");
+  await edit(page);
+  const [sector, notes] = [page.getByLabel("Sector"), page.getByLabel("Notes")];
+  await sector.fill("Light");
+  await page.context().clearCookies();
+  await comeBack(page);
+  await page.getByText("Your session ended").waitFor();
+  assert.equal(await sector.isVisible(), true);
+  assert.equal(await notes.isVisible(), false);
+  assert.equal(await page.getByLabel("Company name").isVisible(), false);
+  await signIn(page.context(), url, alex.cookie);
+  await comeBack(page);
+  await notes.waitFor();
+  await save(page, "company");
+  const saved = await api.get("companies", id);
+  assert.deepEqual(
+    [saved.name, saved.sector, saved.notes],
+    ["Lumen", "Light", "They want to sell"],
+  );
   assert.deepEqual(errors, []);
 });
