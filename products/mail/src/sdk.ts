@@ -60,6 +60,8 @@ export type Draft = {
   revision?: string | undefined
   kind: 'new' | 'reply' | 'replyAll' | 'forward'
   parent?: string | undefined
+  /** For a new draft in place of one that can no longer be saved. It stays in the same conversation. */
+  copyOf?: { id: string; thread: string; references?: string[] | undefined } | undefined
   from: string
   to: string[]
   cc: string[]

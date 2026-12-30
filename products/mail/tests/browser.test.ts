@@ -237,6 +237,29 @@ test('the reader names an attachment that only Outlook can open, and does not be
     await expect(p.getByRole('dialog')).toHaveCount(0)
   })
 })
+test('a draft is no message to answer or forward, and a copy of one stays in its conversation', async () => {
+  await fixture(1280, async (p) => {
+    const { search, box } = await owner(p)
+    const parent = must((await search({ folder: 'inbox' })).items[0])
+    const draft = await box.drafts.save({ ...input, kind: 'reply', parent: parent.id, subject: 'Answer' })
+    await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
+    await button(p, 'Edit draft').waitFor()
+    for (const key of ['r', 'a', 'f']) await p.keyboard.press(key)
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await button(p, 'Edit draft').click()
+    // Somebody else changes the draft meanwhile.
+    await box.drafts.save({ ...input, draftId: draft.draftId, revision: draft.revision, subject: 'Answer' })
+    await label(p, 'Message body').fill('My copy')
+    p.once('dialog', (d) => d.accept())
+    await button(p, 'Save as copy').click()
+    await p.getByText('Saved in demo', { exact: true }).waitFor()
+    const { items } = await search({ folder: 'drafts', subject: 'Answer' })
+    assert.deepEqual(
+      items.map((m) => m.thread),
+      [parent.thread, parent.thread],
+    )
+  })
+})
 test('the list says how many messages the provider could not give, and the accounts say whose', async () => {
   await fixture(1360, async (p) => {
     await p.route('**/api/overview', async (route) => {

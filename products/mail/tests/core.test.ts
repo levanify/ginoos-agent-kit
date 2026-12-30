@@ -211,3 +211,50 @@ for (const provider of ['gmail', 'outlook'] as const)
     await box.sync()
     assert.deepEqual(db.account(one.id, a.id).aliases, ['new.name@example.com', ...others])
   })
+const reply = { id: 'old', thread: 'T', references: ['<first@example.org>', '<orig@example.org>'] }
+test('Gmail: a copy of a draft stays in its conversation', async () => {
+  for (const copyOf of [reply, { ...reply, references: [] }]) {
+    const { box, calls } = fake('gmail', (_path, init) => {
+      if (init.method === 'POST') return Response.json({ id: 'copy' })
+      const { raw } = JSON.parse(String(must(calls.find((c) => c.path === '/drafts')).init.body)).message
+      return Response.json({ message: { id: 'v', threadId: 'T', labelIds: ['DRAFT'], raw } })
+    })
+    const saved = await box.drafts.save({ ...input, copyOf })
+    const sent = JSON.parse(String(must(calls[0]).init.body)).message
+    // Only a message that answers another one belongs to a conversation.
+    assert.equal(sent.threadId, copyOf.references.length ? 'T' : undefined)
+    assert.deepEqual(saved.references, copyOf.references)
+    assert.match(
+      Buffer.from(sent.raw, 'base64url').toString(),
+      copyOf.references.length ? /^In-Reply-To: <orig@example.org>/m : /^Subject: Lunch/m,
+    )
+  }
+})
+test('Outlook: a copy of a draft answers the last message of its conversation', async () => {
+  const row = (id: string, day: number, more = {}) => ({
+    id,
+    conversationId: 'T',
+    changeKey: 'k',
+    isDraft: false,
+    parentFolderId: 'i',
+    receivedDateTime: '2026-12-0' + day + 'T10:00:00Z',
+    ...more,
+  })
+  const draft = row('old', 9, { isDraft: true })
+  const conversations = {
+    'answers/last': [draft, row('last', 3), row('first', 1)],
+    // The draft may have become this message, when its send was unclear.
+    'answers/first': [row('first', 1), row('old', 9)],
+    '': [draft],
+  }
+  for (const [answers, value] of Object.entries(conversations)) {
+    const { box, calls } = fake('outlook', (path, init) => {
+      if (path.startsWith('/messages?')) return Response.json({ value })
+      if (init.method === 'POST') return Response.json({ id: 'copy' })
+      return Response.json(row('copy', 9, { isDraft: true }))
+    })
+    await box.drafts.save({ ...input, copyOf: reply })
+    const made = calls.filter((c) => c.init.method === 'POST').map((c) => c.path)
+    assert.deepEqual(made, [answers ? '/messages/' + answers.slice(8) + '/createReply' : '/messages'])
+  }
+})
