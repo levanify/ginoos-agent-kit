@@ -1,6 +1,6 @@
 import * as oauth from 'oauth4webapi'
 import { z } from 'zod'
-import { MailError, type Provider } from './sdk.ts'
+import { MailError, type Message, type Provider } from './sdk.ts'
 import { AUTH, type Grant, type Local, type Store } from './store.ts'
 export type Config = {
   origin: string
@@ -175,7 +175,7 @@ function neverConnected(error: unknown) {
   return reasons.length > 0 && reasons.every((reason) => known.safeParse(reason).success)
 }
 /** What Gmail and Graph share: a signed request that stays inside one account of the provider. */
-export class Remote {
+export abstract class Remote {
   a: Local
   db: Store
   auth: Authorization
@@ -188,6 +188,17 @@ export class Remote {
     this.a = a
     this.db = db
     this.auth = auth
+  }
+  /** One message as the provider has it now. */
+  abstract metadata(id: string): Promise<Message>
+  /** Brings one message up to date in the list. */
+  async load(id: string) {
+    try {
+      this.db.put(this.a, await this.metadata(id))
+    } catch (e) {
+      if (!(e instanceof MailError && e.status === 404)) throw e
+      this.db.drop(this.a, id)
+    }
   }
   /** Sends a request and gives the answer in the shape of `schema`. */
   async read<T>(schema: z.ZodType<T>, path: string, call: Call = {}): Promise<T> {

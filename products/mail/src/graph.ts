@@ -72,6 +72,32 @@ const address = (p: z.infer<typeof person>): Address => ({
   name: p?.emailAddress?.name ?? undefined,
 })
 const list = (all: z.infer<typeof people>) => (all ?? []).map(address)
+const personOf = ({ email, name }: Address) => ({ emailAddress: { address: email, name } })
+/** A stored message as Outlook would say it, so that what a change does not name can come from here. */
+const stored = (m: Message): Required<Raw> => ({
+  id: m.id,
+  conversationId: m.thread,
+  receivedDateTime: new Date(m.date).toISOString(),
+  lastModifiedDateTime: new Date(m.date).toISOString(),
+  subject: m.subject,
+  bodyPreview: m.preview,
+  from: personOf(m.from),
+  toRecipients: m.to.map(personOf),
+  ccRecipients: m.cc.map(personOf),
+  bccRecipients: m.bcc.map(personOf),
+  replyTo: m.replyTo.map(personOf),
+  isRead: !m.unread,
+  flag: { flagStatus: m.starred ? 'flagged' : 'notFlagged' },
+  categories: m.tags.filter((t) => t.startsWith('cat:')).map((t) => t.slice(4)),
+  parentFolderId: m.tags.find((t) => !t.startsWith('cat:')),
+  hasAttachments: m.hasFiles,
+  isDraft: !!m.draftId,
+  changeKey: m.revision,
+  internetMessageId: m.internetId,
+})
+/** Outlook names these for every message. A change without one of them names only what changed. */
+const whole = (m: Raw) =>
+  ![m.conversationId, m.receivedDateTime, m.parentFolderId, m.isDraft].includes(undefined)
 const recipients = (values: string[]) => values.map((address) => ({ emailAddress: { address } }))
 export class Graph extends Remote {
   summary(m: Raw): Message {
@@ -345,7 +371,10 @@ export class Graph extends Remote {
           if (db.find(a, row.id)?.tags.includes(folder)) db.drop(a, row.id)
         } else {
           for (const cat of row.categories ?? []) cats.add(cat)
-          db.put(a, this.summary(row))
+          const known = db.find(a, row.id)
+          if (known) db.put(a, this.summary({ ...stored(known), ...row }))
+          else if (whole(row)) db.put(a, this.summary(row))
+          else await this.load(row.id)
         }
       }
       const next = page['@odata.nextLink'] || page['@odata.deltaLink']

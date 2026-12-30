@@ -206,16 +206,7 @@ export class Gmail extends Remote {
     }
     const rows = [...changed]
     for (let i = 0; i < rows.length; i += 4) {
-      const results = await Promise.allSettled(
-        rows.slice(i, i + 4).map(async (id) => {
-          try {
-            db.put(a, await this.metadata(id))
-          } catch (e) {
-            if (e instanceof MailError && e.status === 404) db.drop(a, id)
-            else throw e
-          }
-        }),
-      )
+      const results = await Promise.allSettled(rows.slice(i, i + 4).map((id) => this.load(id)))
       const failed = results.find((r) => r.status === 'rejected')
       if (failed) throw failed.reason
     }
