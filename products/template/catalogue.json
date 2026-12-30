@@ -1,0 +1,137 @@
+{
+  "tools": {
+    "list_notes": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again"
+    ],
+    "create_note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again"
+    ],
+    "read_note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again"
+    ],
+    "view_note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again"
+    ],
+    "edit_note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/actions.test.ts: refuses an old revision, and says that access is not the reason",
+      "tests/store.test.ts: whatever is done in whatever order"
+    ],
+    "add_to_note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/store.test.ts: whatever is done in whatever order"
+    ],
+    "note_history": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again"
+    ],
+    "restore_note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role",
+      "tests/actions.test.ts: is safe to send again",
+      "tests/actions.test.ts: refuses an old revision, and says that access is not the reason",
+      "tests/store.test.ts: whatever is done in whatever order"
+    ]
+  },
+  "endpoints": {
+    "GET /": [
+      "tests/server.test.ts: whoever is not signed in gets no further than signing in",
+      "tests/browser/page.test.ts: a person writes, goes back and finds it again"
+    ],
+    "GET /api/:organization/notes": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "POST /api/:organization/notes": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "GET /api/:organization/notes/:note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "POST /api/:organization/notes/:note/additions": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "POST /api/:organization/notes/:note/edits": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "GET /api/:organization/notes/:note/history": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "POST /api/:organization/notes/:note/restore": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "DELETE /api/:organization/notes/:note/sharing": [
+      "tests/server.test.ts: the owner shares on the page, an agent cannot, and others cannot either"
+    ],
+    "GET /api/:organization/notes/:note/sharing": [
+      "tests/server.test.ts: the owner shares on the page, an agent cannot, and others cannot either"
+    ],
+    "POST /api/:organization/notes/:note/sharing": [
+      "tests/server.test.ts: the owner shares on the page, an agent cannot, and others cannot either"
+    ],
+    "GET /api/:organization/notes/:note/view": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "GET /api/me": ["tests/server.test.ts: a person learns who they are and how to connect an agent"],
+    "GET /healthz": [
+      "tests/server.test.ts: it is healthy only while it can read, and closes after everything was reported"
+    ],
+    "ALL /mcp": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ],
+    "GET /page.js": ["tests/server.test.ts: the page gets its scripts and styles"],
+    "GET /share-element.js": ["tests/server.test.ts: the page gets its scripts and styles"],
+    "GET /share-words.js": ["tests/server.test.ts: the page gets its scripts and styles"],
+    "GET /style.css": ["tests/server.test.ts: the page gets its scripts and styles"],
+    "GET /v1/notes": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/notes": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/notes/:note": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/notes/:note/additions": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/notes/:note/edits": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/notes/:note/history": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "POST /v1/notes/:note/restore": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/notes/:note/view": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent",
+      "tests/actions.test.ts: needs the right scope, organization and role"
+    ],
+    "GET /v1/openapi.json": [
+      "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once for an agent"
+    ]
+  },
+  "panels": {
+    "read_note": ["tests/browser/panel.test.ts: somebody adds and undoes in the panel"]
+  }
+}

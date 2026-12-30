@@ -1,0 +1,34 @@
+{
+  "add_to_note": {
+    "version": 1,
+    "shape": "ce7b7d430bee3185"
+  },
+  "create_note": {
+    "version": 1,
+    "shape": "b9116b150765eb2d"
+  },
+  "edit_note": {
+    "version": 1,
+    "shape": "cae95c51ef0199aa"
+  },
+  "list_notes": {
+    "version": 1,
+    "shape": "7ed1778855240d15"
+  },
+  "note_history": {
+    "version": 1,
+    "shape": "18c5ea8e958e4f2b"
+  },
+  "read_note": {
+    "version": 1,
+    "shape": "1f5fc036fafe1825"
+  },
+  "restore_note": {
+    "version": 1,
+    "shape": "6f9219ac153a236b"
+  },
+  "view_note": {
+    "version": 1,
+    "shape": "50df943789024a84"
+  }
+}
