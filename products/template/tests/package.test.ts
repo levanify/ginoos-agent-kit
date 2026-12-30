@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { type AddressInfo, createServer as createNetServer } from "node:net";
+import { type AddressInfo, connect, createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -60,5 +60,12 @@ test("the package starts alone with an owner key, stops when asked, and keeps wh
   await during(async (cookie) => {
     const { notes: found } = await (await fetch(notes, { headers: { cookie } })).json();
     assert.equal(found.length, 1);
+    // Whoever sends half a request and then nothing must not keep the server from stopping.
+    const half = connect(port, "127.0.0.1").on("error", () => {});
+    t.after(() => half.destroy());
+    await once(half, "connect");
+    half.write("POST /mcp HTTP/1.1\r\nHost: local");
+    // The next answer comes after the server has read that.
+    await fetch(`${origin}/healthz`);
   });
 });

@@ -15,4 +15,9 @@ const server = serve({ fetch: app.fetch, port, hostname: HOST || "127.0.0.1" }, 
   console.log(`${product.title} is at ${project.origin}`),
 );
 // Answers what was asked before, and takes nothing new.
-for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close(() => void close()));
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => {
+    server.close(() => void close());
+    // Who sent half a request, and nothing more, does not hold it up.
+    setTimeout(() => "closeAllConnections" in server && server.closeAllConnections(), 5_000).unref();
+  });
