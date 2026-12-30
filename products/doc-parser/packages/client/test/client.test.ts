@@ -192,3 +192,26 @@ it("knows what it reads by the ending", async () => {
   expect(["a.txt", "b.zip", "c", "pdf"].some((n) => p.reads(n))).toBe(false);
   expect(() => docParser({ url: "localhost:5001" })).toThrow(/no address/);
 });
+
+it("refuses invalid bounds before scheduling", () => {
+  for (const limits of [{ timeoutMs: 0 }, { atOnce: NaN }, { maxWaiting: -1 }, { maxBytes: 0 }])
+    expect(() => docParser({ url: "http://localhost", ...limits })).toThrow(/limit/);
+});
+
+it("limits queued work, counts the wait in the deadline and never submits an oversized file", async () => {
+  const p = await against((path) => (path === submit ? task("pending") : task("started")), {
+    atOnce: 1,
+    maxWaiting: 1,
+    maxBytes: file.length,
+    timeoutMs: 300,
+  });
+  await expect(p.parse("large.pdf", new Uint8Array(file.length + 1))).rejects.toMatchObject({
+    code: "unreadable",
+  });
+  const running = Promise.allSettled([p.parse("1.pdf", file), p.parse("2.pdf", file)]);
+  await expect(p.parse("3.pdf", file)).rejects.toMatchObject({ code: "unavailable" });
+  const result = await running;
+  for (const item of result)
+    expect(item).toMatchObject({ status: "rejected", reason: { code: "unavailable" } });
+  expect(asked.filter((r) => r.path === submit)).toHaveLength(1);
+});
