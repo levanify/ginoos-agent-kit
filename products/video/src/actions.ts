@@ -4,6 +4,7 @@ import { analyze } from "./analysis.ts";
 import {
   applyOperations,
   invalid,
+  misplaced,
   operation,
   revision,
   soundtrack,
@@ -225,14 +226,19 @@ export function actions(store: Store, render: Renderer, origin: string) {
       name: "cut_video",
       path: "/videos/:video/cuts",
       description:
-        "Atomically insert, remove, replace, move or split shots. Zero-based indices refer to the result of each preceding operation. Split at seconds relative to that shot. Audio and captions keep absolute timing.",
+        "Atomically insert, remove, replace, move or split shots. Zero-based indices refer to the result of each preceding operation. Split at seconds relative to that shot. Sounds, layers and captions keep their time. `misplaced` lists those that lie over another shot now: move them with edit_video.",
       scope: "write",
       panel: true,
       destructive: true,
       input: z.strictObject({ ...target, operations: z.array(operation).min(1).max(100) }),
-      run: (actor, { video, revision, operations }) => ({
-        data: store.edit(actor, video, revision, (now) => applyOperations(now, operations)),
-      }),
+      run(actor, { video, revision, operations }) {
+        let left: ReturnType<typeof misplaced> = [];
+        const data = store.edit(actor, video, revision, (now) => {
+          left = misplaced(now, operations);
+          return applyOperations(now, operations);
+        });
+        return { data: left.length ? { ...data, misplaced: left } : data };
+      },
     }),
     action({
       name: "list_comments",

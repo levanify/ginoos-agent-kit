@@ -104,7 +104,13 @@ const examples: Record<ActionName, Example> = {
   cut_video: {
     least: "editor",
     input: ({ video, revision }) => ({ video, revision, operations: [{ op: "move", index: 1, to: 0 }] }),
-    gives: ({ clip }) => ({ revision: 3, scenes: [{ asset: clip }, opening] }),
+    gives: ({ clip }) => ({
+      ...{ revision: 3, scenes: [{ asset: clip }, opening] },
+      misplaced: [
+        { track: "subtitles", index: 0, start: 0.5, seconds: 1, over: [0, 1] },
+        { track: "audio", index: 0, start: 0, seconds: 0.5, over: [0] },
+      ],
+    }),
   },
   list_comments: {
     least: "viewer",

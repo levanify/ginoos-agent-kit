@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
 import {
+  afterCut,
   comment,
   type cut,
   media,
@@ -75,7 +76,7 @@ export function createClient(options: { origin: string; token: string; fetch?: t
       ),
     edit: (id: string, input: Edit & { revision: number }) => json(video, path(id) + "/edits", input),
     cut: (id: string, revision: number, operations: z.input<typeof operation>[]) =>
-      json(video, path(id) + "/cuts", { revision, operations }),
+      json(afterCut, path(id) + "/cuts", { revision, operations }),
     async upload(id: string, name: string, type: z.output<typeof media>["type"], data: Uint8Array) {
       return media.parse(
         await (await request(path(id) + "/media?name=" + encodeURIComponent(name), data, type)).json(),

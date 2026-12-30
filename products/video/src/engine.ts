@@ -133,42 +133,90 @@ export const operation = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("move"), index, to: index }),
   z.strictObject({ op: z.literal("split"), index, at: seconds }),
 ]);
-export function applyOperations(input: Video, operations: z.output<typeof operation>[]) {
-  const scenes = input.scenes.slice();
+type Operation = z.output<typeof operation>;
+type Shot = { scene: Cut["scenes"][number] /** Its place before the operations. */; was: number | null };
+/** Other words or another shape in place of a shot are still that shot. Other footage is another one. */
+const material = (scene: Shot["scene"]) =>
+  "asset" in scene ? scene.asset : "shape" in scene ? "shape" : "text";
+
+function operate(input: Cut, operations: Operation[]): Shot[] {
+  const shots: Shot[] = input.scenes.map((scene, was) => ({ scene, was }));
   for (const op of operations) {
-    if (op.op === "insert" && op.index === scenes.length) {
-      scenes.push(op.scene);
+    if (op.op === "insert" && op.index === shots.length) {
+      shots.push({ scene: op.scene, was: null });
       continue;
     }
-    const old = scenes[op.index];
+    const old = shots[op.index];
     if (!old) invalid("Scene index out of range.");
     switch (op.op) {
       case "replace":
-        scenes[op.index] = op.scene;
+        shots[op.index] = {
+          ...{ scene: op.scene, was: material(op.scene) === material(old.scene) ? old.was : null },
+        };
         break;
       case "insert":
-        scenes.splice(op.index, 0, op.scene);
+        shots.splice(op.index, 0, { scene: op.scene, was: null });
         break;
       case "remove":
-        scenes.splice(op.index, 1);
+        shots.splice(op.index, 1);
         break;
       case "move":
-        if (op.to >= scenes.length) invalid("Destination out of range.");
-        scenes.splice(op.index, 1);
-        scenes.splice(op.to, 0, old);
+        if (op.to >= shots.length) invalid("Destination out of range.");
+        shots.splice(op.index, 1);
+        shots.splice(op.to, 0, old);
         break;
-      case "split":
-        if (old.seconds - op.at < 0.125) invalid("Each piece needs at least 0.125 seconds.");
-        scenes.splice(
-          op.index,
-          1,
-          { ...old, seconds: op.at },
-          { ...old, seconds: old.seconds - op.at, ...("asset" in old ? { trim: old.trim + op.at } : {}) },
-        );
+      case "split": {
+        const { scene, was } = old;
+        const seconds = scene.seconds - op.at;
+        if (seconds < 0.125) invalid("Each piece needs at least 0.125 seconds.");
+        const rest =
+          "asset" in scene ? { ...scene, seconds, trim: scene.trim + op.at } : { ...scene, seconds };
+        shots.splice(op.index, 1, { scene: { ...scene, seconds: op.at }, was }, { scene: rest, was });
         break;
+      }
     }
   }
-  return { ...input, scenes };
+  return shots;
+}
+export const applyOperations = (input: Video, operations: Operation[]): Video => ({
+  ...input,
+  scenes: operate(input, operations).map(({ scene }) => scene),
+});
+
+/** A clip that kept its time while the shots below it changed. `over` are the shots that it lies over now. */
+const misplacedClip = z.object({
+  track: z.enum(["subtitles", "audio", "overlays"]),
+  index,
+  start: time,
+  seconds,
+  over: z.array(index),
+});
+/** What a cut answers. `misplaced` is missing when every clip lies over the shots that it lay over before. */
+export const afterCut = video.extend({ misplaced: z.array(misplacedClip).optional() });
+
+/** The clips that lie over a shot after the operations that they did not lie over before. */
+export function misplaced(input: Cut, operations: Operation[]): z.output<typeof misplacedClip>[] {
+  const below = (shots: Shot[], clip: { start: number; seconds: number }) => {
+    let end = 0;
+    return shots.flatMap(({ scene, was }, index) => {
+      const start = end;
+      end += scene.seconds;
+      const together = Math.min(end, clip.start + clip.seconds) - Math.max(start, clip.start);
+      return together > 0.001 ? [{ index, was }] : [];
+    });
+  };
+  const before = operate(input, []);
+  const after = operate(input, operations);
+  return (["subtitles", "audio", "overlays"] as const).flatMap((track) =>
+    input[track].flatMap((clip, index) => {
+      const known = new Set<number | null>(below(before, clip).map(({ was }) => was));
+      const now = below(after, clip);
+      if (now.every(({ was }) => known.has(was))) return [];
+      return [
+        { track, index, start: clip.start, seconds: clip.seconds, over: now.map((shot) => shot.index) },
+      ];
+    }),
+  );
 }
 export function validateCut(v: Cut, assets: Media[]) {
   const end = duration(v);
@@ -178,10 +226,13 @@ export function validateCut(v: Cut, assets: Media[]) {
     if (cue.start < previous - 1e-6) invalid("Keep subtitle cues in order without overlaps.");
     previous = cue.start + cue.seconds;
   }
-  for (const clip of [...v.audio, ...v.overlays, ...v.subtitles]) {
-    if (clip.start + clip.seconds > end + 1e-6)
-      invalid("A sound, subtitle or overlay ends after the picture.");
-  }
+  const late = (["subtitles", "audio", "overlays"] as const).flatMap((track) =>
+    v[track].flatMap((clip, i) => (clip.start + clip.seconds > end + 1e-6 ? [`${track} ${i}`] : [])),
+  );
+  if (late.length)
+    invalid(
+      `The picture ends at ${end} s, before the end of ${late.join(", ")}. Change them and the scenes in one edit_video.`,
+    );
   for (const clip of [...v.scenes, ...v.audio, ...v.overlays]) {
     if (!("asset" in clip)) continue;
     const source = assets.find((a) => a.id === clip.asset);

@@ -44,7 +44,8 @@
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
       "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT",
-      "tests/store.test.ts: and a stranger does not learn that the project exists"
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/engine.test.ts: WebVTT may have a header, notes and styles, which are no captions"
     ],
     "read_subtitles": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -76,7 +77,8 @@
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
       "tests/engine.test.ts: each cut operation does what it says, and can be taken back",
-      "tests/store.test.ts: and a stranger does not learn that the project exists"
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot"
     ],
     "list_comments": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -124,7 +126,8 @@
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
       "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again",
-      "tests/store.test.ts: and a stranger does not learn that the project exists"
+      "tests/store.test.ts: and a stranger does not learn that the project exists",
+      "tests/lease.test.ts: a heartbeat that fails ends nothing but the lease"
     ],
     "render_status": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -472,11 +475,18 @@
       "tests/engine.test.ts: tracks that are left out are empty, and at most so many clips fit"
     ],
     "@agent-video/sdk/engine validateCut": [
-      "tests/engine.test.ts: a cut can only use media of its project, inside of the file and of the timeline"
+      "tests/engine.test.ts: a cut can only use media of its project, inside of the file and of the timeline",
+      "tests/engine.test.ts: a cut that is too short for a sound, layer or caption names it"
     ],
     "@agent-video/sdk/engine video": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
     "@agent-video/sdk/engine videoId": [
       "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine afterCut": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/engine misplaced": [
+      "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot"
     ]
   },
   "commands": {

@@ -71,6 +71,18 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
     ],
   },
   cut: { takes: [{ title: "A", scenes }], refuses: [{ title: "A" }, { title: "A", scenes, id: ID }] },
+  afterCut: {
+    takes: [
+      { id: ID, revision: 1, updated, title: "A", scenes },
+      ...[{ track: "audio", index: 0, start: 0, seconds: 1, over: [1] }].map((clip) => ({
+        ...{ id: ID, revision: 1, updated, title: "A", scenes, misplaced: [clip] },
+      })),
+    ],
+    refuses: [
+      { id: ID, revision: 1, updated, title: "A", scenes, misplaced: [{ track: "scenes", index: 0 }] },
+      { id: ID, revision: 1, updated, title: "A", scenes: [] },
+    ],
+  },
   video: {
     takes: [{ title: "A", scenes, id: ID, revision: 1, updated }],
     refuses: [{ title: "A", scenes, id: ID, revision: 1, updated: "today" }],
@@ -362,4 +374,52 @@ test("WebVTT may have a header, notes and styles, which are no captions", () => 
     "WEBVTT\n\nNOTES\n\n" + cue,
   ])
     assert.throws(() => parseCaptions(text), { status: 400 }, text);
+});
+
+test("a cut says which sounds, layers and captions now lie over another shot", () => {
+  const shot = (text: string) => ({ text, seconds: 2 });
+  const at = (start: number, seconds = 1) => ({ start, seconds, text: "Words" });
+  const before = engine.video.parse({
+    ...{ id: ID, title: "Test", revision: 1, updated: new Date(0).toISOString() },
+    scenes: [shot("A"), shot("B"), shot("C"), shot("D")],
+    subtitles: [at(0), at(2), at(3.5), at(5)],
+    overlays: [at(4, 2)],
+    audio: [{ asset: ID, start: 0, seconds: 6 }],
+  });
+  const over = (...operations: z.input<typeof engine.operation>[]) =>
+    engine
+      .misplaced(before, z.array(engine.operation).parse(operations))
+      .map(({ track, index, over }) => `${track} ${index} over ${over}`);
+
+  // B goes. What lay over B or C is over C or D now, and the sound reaches D.
+  assert.deepEqual(over({ op: "remove", index: 1 }), [
+    ...["subtitles 1 over 1", "subtitles 2 over 1,2", "subtitles 3 over 2"],
+    ...["audio 0 over 0,1,2", "overlays 0 over 2"],
+  ]);
+  assert.deepEqual(over({ op: "remove", index: 3 }), []);
+  // A new shot after C moves D, over which nothing lay.
+  assert.deepEqual(over({ op: "insert", index: 3, scene: shot("New") }), []);
+  assert.deepEqual(over({ op: "move", index: 2, to: 3 }), [
+    "subtitles 2 over 1,2",
+    "subtitles 3 over 2",
+    "audio 0 over 0,1,2",
+    "overlays 0 over 2",
+  ]);
+  // The picture is the same after a split, and a shot that is changed in place stays that shot.
+  assert.deepEqual(over({ op: "split", index: 1, at: 1 }), []);
+  assert.deepEqual(over({ op: "replace", index: 1, scene: shot("Better words") }), []);
+  assert.deepEqual(over({ op: "replace", index: 1, scene: { asset: ID, seconds: 2 } }), [
+    ...["subtitles 1 over 1", "subtitles 2 over 1,2", "audio 0 over 0,1,2"],
+  ]);
+  assert.deepEqual(over({ op: "move", index: 0, to: 1 }, { op: "move", index: 0, to: 1 }), []);
+});
+
+test("a cut that is too short for a sound, layer or caption names it", () => {
+  const scenes = [{ text: "A", seconds: 2 }];
+  const words = { text: "Words", start: 0, seconds: 1 };
+  const late = { ...words, start: 1.5 };
+  const v = engine.cut.parse({ title: "Test", scenes, subtitles: [words, late], overlays: [late, words] });
+  assert.throws(() => engine.validateCut(v, []), {
+    ...{ status: 400, message: /subtitles 1, overlays 0/ },
+  });
 });
