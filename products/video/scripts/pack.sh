@@ -15,7 +15,8 @@ pnpm pack --config.node-linker=hoisted --pack-destination "$out"
 
 cd "$work/user"
 echo '{ "private": true, "type": "module" }' > package.json
-npm install --prefer-offline --no-audit --no-fund "$out"/agent-video-sdk-*.tgz
+# Scripts of dependencies would fetch a browser. The renderer uses the one of the system.
+npm install --ignore-scripts --prefer-offline --no-audit --no-fund "$out"/agent-video-sdk-*.tgz
 node --eval 'for (const part of ["", "/server", "/engine"]) await import("@agent-video/sdk" + part)' --input-type=module
 export PORT="${PORT:-4811}"
 export ORIGIN="http://localhost:$PORT" OWNER_KEY="$(openssl rand -hex 32)"
