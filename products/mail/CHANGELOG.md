@@ -23,6 +23,7 @@ Changes since 0.1.0-beta.1:
 - A picture of 3 MB or more stays inside an Outlook message. Before, it became an attachment.
 - A file with an unusual type or without a name no longer stops a forward.
 - "Save as copy" keeps an answer in its conversation, and the keys R, A and F do nothing on a draft.
+- Two programs that open a new database at the same moment both start. Before, one could stop with an error.
 - The SDK has three new optional fields: `missing` of an account, `omitted` of an opened message and `copyOf` of a draft.
 - Agent Mail needs Node.js 26 and is licensed under Apache-2.0. The SDK package holds the licence.
 

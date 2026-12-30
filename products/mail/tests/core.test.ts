@@ -1,12 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { fake, input, key, setup, grant, must } from './helpers.ts'
 import { Store, newAccount } from '../src/store.ts'
 import { safe, mime, readMime } from '../src/content.ts'
 import type { Action } from '../src/sdk.ts'
 import { resolve } from 'node:path'
+import { Worker } from 'node:worker_threads'
 test('database reopens, seals sensitive data and fails closed with wrong key', () => {
   const root = mkdtempSync(resolve('.test-db-')),
     path = root + '/test.sqlite'
@@ -292,5 +294,30 @@ test('after a restart a refused draft can be sent again, and one that may have b
     again.close()
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+test('programs that start on a new database at the same moment all open it', async (t) => {
+  const opener = `
+    const { workerData } = require('node:worker_threads')
+    import(workerData.store).then(({ Store }) => {
+      const gate = new Int32Array(workerData.gate)
+      Atomics.add(gate, 0, 1)
+      while (Atomics.load(gate, 0) < workerData.count);
+      new Store(workerData.path, Buffer.alloc(32, 1)).close()
+    })`
+  const count = 4
+  const root = mkdtempSync(resolve('.test-db-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (let round = 0; round < 20; round++) {
+    const workerData = {
+      store: new URL('../src/store.ts', import.meta.url).href,
+      path: `${root}/${round}.sqlite`,
+      gate: new SharedArrayBuffer(4),
+      count,
+    }
+    // A thread that fails rejects here with its error.
+    await Promise.all(
+      Array.from({ length: count }, () => once(new Worker(opener, { eval: true, workerData }), 'exit')),
+    )
   }
 })

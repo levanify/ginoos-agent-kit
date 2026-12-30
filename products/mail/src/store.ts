@@ -68,11 +68,11 @@ export class Store {
  CREATE TABLE IF NOT EXISTS meta(id TEXT PRIMARY KEY,body TEXT);
  CREATE TABLE IF NOT EXISTS sends(draft TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS doubted(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,PRIMARY KEY(account,id));`)
-    const probe = this.db.prepare('SELECT body FROM meta WHERE id=?').get('key')
-    if (probe) this.decode(probe.body)
-    else this.db.prepare('INSERT INTO meta VALUES(?,?)').run('key', this.encode('agent-mail'))
-    // A database from before the table `sends` has these notes only with its accounts.
     this.transaction(() => {
+      const probe = this.db.prepare('SELECT body FROM meta WHERE id=?').get('key')
+      if (probe) this.decode(probe.body)
+      else this.db.prepare('INSERT INTO meta VALUES(?,?)').run('key', this.encode('agent-mail'))
+      // A database from before the table `sends` has these notes only with its accounts.
       for (const a of this.accounts())
         for (const s of this.submissions(a)) if (s.state !== 'rejected') this.hold(a, s.draftId)
     })
