@@ -40,7 +40,7 @@ export function serve(store: Store) {
     }
     try {
       if (path === "/openapi.json") return json(200, spec);
-      if (path === "/health") return json(200, { ok: true, version: "0.1.0" });
+      if (path === "/health") return json(200, { ok: true, version: "0.1.1" });
       if (path === "/mcp" || path.startsWith("/v1/")) {
         if (
           req.headers.origin &&

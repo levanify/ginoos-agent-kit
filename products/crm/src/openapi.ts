@@ -101,7 +101,7 @@ for (const k of kinds) {
 }
 export const spec = {
   openapi: "3.1.0",
-  info: { title: "Agent CRM", version: "0.1.0" },
+  info: { title: "Agent CRM", version: "0.1.1" },
   servers: [{ url: "/v1" }],
   security: [{ member: [] }],
   components: {

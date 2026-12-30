@@ -87,7 +87,7 @@ if (fragment) {
 }
 const api = new CrmClient("", sessionStorage.getItem("crm") ?? "");
 function signOut() {
-  sessionStorage.clear();
+  sessionStorage.removeItem("crm");
   location.reload();
 }
 function Modal({
@@ -245,9 +245,13 @@ function App() {
     setError("");
     try {
       await fn();
-      await reload();
       close();
       say(msg);
+      await reload().catch(() =>
+        setError(
+          "Saved, but the view could not refresh. Reload to see your changes.",
+        ),
+      );
     } catch (e: any) {
       setError(e.message);
       await reload().catch(() => {});
@@ -754,8 +758,8 @@ function App() {
                 <details key={c.version}>
                   <summary>
                     v{c.version} ·{" "}
-                    {w.members.find((m) => m.id === c.actor)?.name} · {c.via} ·{" "}
-                    {new Date(c.at).toLocaleString()}
+                    {w.members.find((m) => m.id === c.actor)?.name ?? c.actor} ·{" "}
+                    {c.via} · {new Date(c.at).toLocaleString()}
                   </summary>
                   <pre>{JSON.stringify(c.record, null, 2)}</pre>
                 </details>
@@ -1073,7 +1077,9 @@ function Editor({
       delete data.restrict;
     }
     if (k === "interactions") {
-      data.occurredAt = new Date(data.occurredAt).toISOString();
+      // Preserve seconds and the original UTC offset on note-only edits.
+      if (r && data.occurredAt === localMinute) delete data.occurredAt;
+      else data.occurredAt = new Date(data.occurredAt).toISOString();
       if (add) {
         data.followUp = {
           name: data.next,
@@ -1089,6 +1095,9 @@ function Editor({
     submit(data);
   }
   const stamp = new Date(r?.occurredAt ?? Date.now());
+  const localMinute = new Date(+stamp - stamp.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
   return (
     <form onSubmit={send}>
       {input(
@@ -1224,15 +1233,7 @@ function Editor({
       {k === "interactions" && (
         <div className="pair">
           {choose("Channel", "channel", channels, v.channel ?? "Meeting", true)}
-          {input(
-            "When",
-            "occurredAt",
-            "datetime-local",
-            true,
-            new Date(+stamp - stamp.getTimezoneOffset() * 60000)
-              .toISOString()
-              .slice(0, 16),
-          )}
+          {input("When", "occurredAt", "datetime-local", true, localMinute)}
         </div>
       )}
       {(k === "tasks" || k === "interactions") && (
@@ -1251,8 +1252,13 @@ function Editor({
             (k === "interactions" || !v.interactionId) &&
             choose("Deals", "dealIds", w.deals, v.dealIds, false, true)}
           {!r &&
-            (k === "interactions" || !v.interactionId) &&
-            check("Private to me", "private")}
+            (k === "tasks" && v.interactionId && v.private ? (
+              <small>
+                This follow-up inherits the private interaction’s visibility.
+              </small>
+            ) : (
+              check("Private to me", "private")
+            ))}
         </>
       )}
       <label>

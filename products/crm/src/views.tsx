@@ -54,7 +54,7 @@ export function Queue({
       {tasks.map((t) => {
         const person = w.people.find((p) => t.personIds?.includes(p.id)),
           company = w.companies.find(
-            (c) => t.companyIds?.includes(c.id) || c.id === person?.companyId,
+            (c) => c.id === (t.companyIds?.[0] ?? person?.companyId),
           );
         const today = day(0, t.timeZone);
         return (

@@ -1,3 +1,12 @@
+# v0.1.1 · Linked follow-up privacy
+
+**Upgrade before using sensitive data.** In v0.1.0, attaching a task to an interaction could replace the task's own privacy and deal restrictions with the interaction's visibility. Existing records keep their stored permissions on upgrade. Review older linked tasks using the [recovery instructions](https://github.com/levanify/agent-crm-sdk/blob/v0.1.1/README.md#upgrading-from-v010).
+
+- Linked tasks keep both the requested and inherited access restrictions across the SDK, API and MCP.
+- A nested follow-up inherits its interaction's audience and links. To request narrower visibility, create a separate task with an interaction ID.
+- The app supports private tasks on shared interactions and preserves precise timestamps when editing notes.
+- CSV imports reject malformed headers. Automated checks cover both MCP transports, version conflicts, privacy recovery and the browser workflow.
+
 # v0.1.0 · First pilot release
 
 - Track people, companies, interactions and follow-ups in a self-hosted workspace.

@@ -157,7 +157,7 @@ const tools = [...definitions].map(([name, t]) => ({
 }));
 export function createMcp(store: Store, token: string) {
   const server = new Server(
-    { name: "agent-crm-sdk", version: "0.1.0" },
+    { name: "agent-crm-sdk", version: "0.1.1" },
     {
       capabilities: { tools: {} },
       instructions:

@@ -40,6 +40,33 @@ try {
   await page.getByText("Save follow-up").click();
   await page.getByText("Saved").waitFor();
   assert.ok(db.run(token, "GET", "/tasks?q=Review+new").total);
+  await page
+    .getByPlaceholder("Search your workspace")
+    .fill("Intro conversation");
+  await page.getByText("Intro conversation").click();
+  await page.getByText("+ Follow-up", { exact: true }).click();
+  await page.getByLabel("Title").fill("Personal notes");
+  await page.getByLabel("Private to me").check();
+  await save("follow-up");
+  const peer = db.add("Pat").token;
+  assert.equal(db.run(token, "GET", "/tasks?q=Personal").total, 1);
+  assert.equal(db.run(peer, "GET", "/tasks?q=Personal").total, 0);
+  const time = "2027-02-05T09:15:42.175+03:00";
+  const item = db.run(token, "POST", "/interactions", {
+    name: "Timed meeting",
+    occurredAt: time,
+    channel: "Meeting",
+  });
+  await page.reload();
+  await page.getByPlaceholder("Search your workspace").fill("Timed meeting");
+  await page.getByText("Timed meeting").click();
+  await page.getByText("Edit", { exact: true }).click();
+  await page.getByLabel("Notes", { exact: true }).fill("New meeting minutes");
+  await save("interaction");
+  assert.equal(
+    db.run(token, "GET", "/interactions/" + item.id).occurredAt,
+    time,
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Navigation", { exact: true }).click();
   await page.getByText("Pipeline", { exact: true }).click();

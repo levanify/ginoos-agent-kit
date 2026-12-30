@@ -174,7 +174,7 @@ for (const mode of ["http", "stdio"])
       mode +
       " client can log, query and edit via a shared database",
     async (t) => {
-      const { a, url, path, api } = await setup(t);
+      const { a, b, url, path, api } = await setup(t);
       const client = new Client({ name: "test", version: "1" });
       const transport =
         mode === "http"
@@ -219,6 +219,13 @@ for (const mode of ["http", "stdio"])
       });
       assert.equal((await api.workspace()).tasks[0].status, "Done");
       assert.equal((await api.history("tasks", i.followUpId))[0].via, "mcp");
+      const privateTask = await call("create_task", {
+        key: "personal",
+        data: { ...meeting.followUp, interactionId: i.id, private: true },
+      });
+      assert.equal(privateTask.private, true);
+      const peer = new CrmClient(url, b.token);
+      await assert.rejects(peer.get("tasks", privateTask.id), { status: 404 });
     },
   );
 test("a past interaction keeps the previous employer and the OpenAPI document covers context", async (t) => {
@@ -254,4 +261,162 @@ test("viewer MCP sessions cannot call edit tools even by name", async (t) => {
     arguments: { key: "no", data: { name: "Denied" } },
   });
   assert.equal(result.isError, true);
+});
+
+test("private tasks on a shared meeting stay private across every read path", async (t) => {
+  const { api, b, url } = await setup(t);
+  const peer = new CrmClient(url, b.token);
+  const shared = await api.create("interactions", {
+    ...meeting,
+    followUp: undefined,
+  });
+  const task = await api.create("tasks", {
+    ...meeting.followUp,
+    interactionId: shared.id,
+    private: true,
+  });
+  assert.equal(task.private, true);
+  assert.equal((await peer.workspace()).tasks.length, 0);
+  assert.deepEqual((await peer.context("interactions", shared.id)).tasks, []);
+  assert.equal((await peer.list("tasks", { related: shared.id })).total, 0);
+  await assert.rejects(peer.history("tasks", task.id), { status: 404 });
+  await assert.rejects(peer.update("tasks", task.id, 1, { status: "Done" }), {
+    status: 404,
+  });
+  await assert.rejects(api.update("tasks", task.id, 1, { private: false }), {
+    status: 400,
+  });
+  await assert.rejects(api.update("tasks", task.id, 1, { ownerId: b.id }), {
+    status: 400,
+  });
+  assert.equal(
+    (await api.update("tasks", task.id, 1, { priority: "High" })).private,
+    true,
+  );
+});
+
+test("a linked task keeps both its requested deal restrictions and the source restrictions", async (t) => {
+  const { api, b, url, viewer } = await setup(t);
+  const company = await api.create("companies", { name: "Lumen" });
+  const template = {
+    pipeline: "Investment" as const,
+    stage: "Sourced",
+    companyId: company.id,
+  };
+  const first = await api.create("deals", {
+    ...template,
+    name: "Round 1",
+    team: [b.id],
+  });
+  const second = await api.create("deals", {
+    ...template,
+    name: "Round 2",
+    team: [viewer.id],
+  });
+  const source = await api.create("interactions", {
+    ...meeting,
+    dealIds: [first.id],
+    followUp: undefined,
+  });
+  const task = await api.create("tasks", {
+    ...meeting.followUp,
+    interactionId: source.id,
+    dealIds: [second.id],
+  });
+  assert.deepEqual(new Set(task.dealIds), new Set([first.id, second.id]));
+  for (const person of [viewer, b]) {
+    const peer = new CrmClient(url, person.token);
+    await assert.rejects(peer.get("tasks", task.id), { status: 404 });
+  }
+  await assert.rejects(
+    api.update("tasks", task.id, 1, { dealIds: [first.id] }),
+    { status: 400 },
+  );
+  assert.deepEqual(
+    (await api.update("tasks", task.id, 1, { status: "Done" })).dealIds,
+    task.dealIds,
+  );
+});
+
+test("conflicting nested visibility fails atomically without a receipt", async (t) => {
+  const { api } = await setup(t);
+  const invalid = {
+    ...meeting,
+    followUp: { ...meeting.followUp, private: true },
+  };
+  await assert.rejects(api.create("interactions", invalid, "atomic"), {
+    status: 400,
+  });
+  const w = await api.workspace();
+  assert.equal(w.interactions.length + w.tasks.length, 0);
+  const fixed = await api.create(
+    "interactions",
+    { ...meeting, private: true },
+    "atomic",
+  );
+  assert.equal((await api.get("tasks", fixed.followUpId!)).private, true);
+});
+
+test("accept only three distinct CSV header cells and validate blank companies", async (t) => {
+  const { api } = await setup(t);
+  await assert.rejects(
+    api.importPeople('"name,email",company\nPat,Acme', true),
+    { status: 400 },
+  );
+  const valid = await api.importPeople(
+    "name,email,company\nPat,pat@example.com,",
+    true,
+  );
+  assert.equal(valid.added, 1);
+  assert.equal((await api.workspace()).companies.length, 0);
+});
+
+test("simultaneous edits leave one committed revision and one conflict", async (t) => {
+  const { api, b, url } = await setup(t);
+  const peer = new CrmClient(url, b.token);
+  const row = await api.create("people", { name: "Noor" });
+  const writes = await Promise.allSettled([
+    api.update("people", row.id, 1, { title: "CEO" }),
+    peer.update("people", row.id, 1, { title: "CFO" }),
+  ]);
+  assert.equal(writes.filter((r) => r.status === "fulfilled").length, 1);
+  const failure = writes.find((r) => r.status === "rejected");
+  assert.equal(failure?.reason.status, 409);
+  assert.equal((await api.history("people", row.id)).length, 2);
+});
+
+test("offline privacy recovery protects history and retires cached write responses", async (t) => {
+  const { restrict, review } = await import("../src/privacy.js");
+  const { api, b, url, store, a } = await setup(t);
+  const peer = new CrmClient(url, b.token);
+  const parent = await api.create("interactions", meeting, "parent");
+  const task = await peer.update(
+    "tasks",
+    parent.followUpId!,
+    1,
+    { name: "Confidential memo", ownerId: b.id },
+    "edit",
+  );
+  assert.equal(review(store.db)[0].id, task.id);
+  assert.throws(() => restrict(store.db, task.id, 1), /Version changed/);
+  assert.equal((await peer.get("tasks", task.id)).name, task.name);
+  restrict(store.db, task.id, 2);
+  assert.equal(review(store.db).length, 0);
+  await assert.rejects(
+    peer.update(
+      "tasks",
+      task.id,
+      1,
+      { name: "Confidential memo", ownerId: b.id },
+      "edit",
+    ),
+    { status: 409 },
+  );
+  await assert.rejects(peer.history("tasks", task.id), { status: 404 });
+  assert.deepEqual((await peer.context("interactions", parent.id)).tasks, []);
+  assert.equal((await api.get("tasks", task.id)).ownerId, a.id);
+  const revisions = await api.history("tasks", task.id);
+  assert.equal(revisions.length, 3);
+  assert.equal(revisions[0].via, "privacy");
+  assert.equal(revisions[0].record.version, 3);
 });

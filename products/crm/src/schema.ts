@@ -128,7 +128,16 @@ export const schemas = {
     channel: z.enum(channels),
     occurredAt: time,
     direction: z.enum(["Inbound", "Outbound", "Internal"]).optional(),
+    // A nested task shares its parent's audience, including the public
+    // followUpId. Use a separate linked task for a narrower audience.
     followUp: task
+      .omit({
+        personIds: true,
+        companyIds: true,
+        dealIds: true,
+        private: true,
+        interactionId: true,
+      })
       .optional()
       .describe("Create together with this interaction. Links are inherited."),
   }),

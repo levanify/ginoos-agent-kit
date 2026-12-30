@@ -1,6 +1,6 @@
 {
   "name": "agent-crm-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "private": true,
   "description": "A self-hosted relationship CRM with a typed client, React components and MCP",
@@ -22,7 +22,8 @@
     "test": "node --test dist/tests/*.test.js",
     "format": "prettier --write src app tests package.json tsconfig.json",
     "test:browser": "node tests/browser.mjs",
-    "backup": "node dist/src/backup.js"
+    "backup": "node dist/src/backup.js",
+    "privacy": "node dist/src/privacy.js"
   },
   "files": [
     "dist/src",

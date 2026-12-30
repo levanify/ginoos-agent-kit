@@ -1,4 +1,4 @@
-# Agent integrations · v0.1.0
+# Agent integrations · v0.1.1
 
 Build and start the service as described in the [README](../README.md). Provision a dedicated member for each agent. Store credentials outside version control. All surfaces use the same access checks, validation, revision history and SQLite transactions.
 
@@ -67,9 +67,15 @@ Use the returned task ID for `TASK_ID`. Collections are `people`, `companies`, `
 
 Errors return a JSON error message. Expect 400 for validation, 401 for invalid credentials, 403 for viewer writes, 404 for inaccessible or missing records and 409 for stale edits or mismatched retries. No delete endpoint is exposed.
 
+## Follow-up visibility
+
+A task created with `interactionId` inherits the source's privacy and linked deals. Additional deal restrictions apply together with the inherited restrictions. Only the creator sees a task marked `private: true` even if the meeting is shared. The owner must be able to access the task.
+
+A nested `followUp` inherits all links and privacy from its parent. Supplying `private`, `interactionId`, `dealIds`, `personIds` or `companyIds` inside the nested task rejects the whole request. To keep a personal follow-up on a shared meeting, create a task separately with `interactionId` and `private: true`.
+
 ## TypeScript
 
-Use the release tarball with `npm install ./agent-crm-sdk-0.1.0.tgz`, or run `npm pack` after building this repository. The package is ESM. Types and runtime schemas are exported.
+Use the release tarball with `npm install ./agent-crm-sdk-0.1.1.tgz`, or run `npm pack` after building this repository. The package is ESM. Types and runtime schemas are exported.
 
 ```ts
 import { CrmClient } from 'agent-crm-sdk'

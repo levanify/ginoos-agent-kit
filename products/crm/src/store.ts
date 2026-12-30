@@ -96,6 +96,8 @@ export class Store {
           .prepare("SELECT digest,result FROM receipts WHERE actor=? AND key=?")
           .get(me.id, key);
         if (old) {
+          if (old.result === null)
+            fail(409, "Receipt withdrawn after a privacy change.");
           if (old.digest !== digest)
             fail(409, "Idempotency key already used for a different request");
           this.db.exec("COMMIT");
@@ -204,10 +206,19 @@ export class Store {
           const source = lookup("interactions", record.interactionId);
           record.personIds ??= source.personIds;
           record.companyIds ??= source.companyIds;
-          record.dealIds = source.dealIds;
-          record.private = source.private;
-          if (source.private && source.createdBy !== me.id)
-            fail(403, "Private source");
+          // A task may be more restrictive than its source. Never discard
+          // the caller's restrictions when inheriting the source's links.
+          // Existing links and privacy are immutable (checked below).
+          if (!previous) {
+            if (source.dealIds) {
+              record.dealIds = [
+                ...new Set([...source.dealIds, ...(record.dealIds ?? [])]),
+              ];
+              if (record.dealIds.length > 100)
+                fail(400, "Too many linked deals");
+            }
+            if (source.private) record.private = true;
+          }
         }
       }
       if (previous) {
@@ -261,8 +272,10 @@ export class Store {
       } catch {
         fail(400, "Malformed CSV");
       }
+      const header = lines.shift();
       if (
-        lines.shift()?.join(",") !== "name,email,company" ||
+        header?.length !== 3 ||
+        header.join(",") !== "name,email,company" ||
         lines.length > 1000
       )
         fail(400, "Expected name,email,company and up to 1000 rows");

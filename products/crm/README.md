@@ -2,9 +2,18 @@
 
 Self-hosted CRM for investment and sales teams. Track people, companies, interactions, deals and follow-ups in the browser, from TypeScript, over HTTP or through MCP.
 
-**v0.1.0 · Pilot release** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
+**v0.1.1 · Pilot release** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
 
 ![Agent CRM daily workspace with sample data](docs/dashboard.png)
+
+## Upgrading from v0.1.0
+
+Earlier API and MCP writes could discard a task's own private flag or deal restrictions when attaching it to a shared interaction. **Upgrading prevents new exposures. Existing records retain their stored permissions.** A shared task may be intentional, so the upgrade does not guess which tasks to change.
+
+1. Stop the server and stdio agents. Back up the database, update to v0.1.1, then run `npm ci && npm run build`. For Compose, stop the service and rebuild the image. Keep the existing volume.
+2. Run `npm run privacy -- review` against the same database. For Compose use `docker compose run --rm crm npm run privacy -- review`. This lists IDs, creators, creation times and versions of all non-private linked tasks. Check with their creators to identify tasks that should be restricted.
+3. For each confirmed task, run `npm run privacy -- restrict TASK_ID VERSION` using the current version in the review. For Compose prefix the command with `docker compose run --rm crm`. This makes the task and its history creator-only, reassigns ownership to the creator, and retires earlier write receipts for that task. There is no in-app undo. The source interaction retains its existing visibility and may still contain the task ID.
+4. Repeat the review and restart the upgraded service and agents. The command cannot recall previous views or exports. Check who had access and protect earlier backups.
 
 ## Try it
 
