@@ -13,7 +13,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm check
@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.5.0'
@@ -37,11 +37,16 @@ jobs:
         run: |
           corepack enable
           while read -r repo revision; do
+            if [ "$repo" = agent-crm-sdk ]; then continue; fi
             git init -q "$repo"
             git -C "$repo" fetch -q --depth 1 "https://github.com/levanify/$repo.git" "$revision"
             git -C "$repo" checkout -q --detach FETCH_HEAD
             if [ "$repo" = agent-office-sdk ]; then
               (cd "$repo" && bun install --frozen-lockfile && bun --bun run --filter @office/app build)
+            elif [ "$repo" = agent-crm-sdk ]; then
+              (cd "$repo" && npm ci && npm run build)
+            elif [ "$repo" = agent-kanban-sdk ]; then
+              (cd "$repo" && pnpm install --frozen-lockfile && pnpm build)
             else
               (cd "$repo" && pnpm install --frozen-lockfile --ignore-scripts)
             fi
@@ -53,3 +58,4 @@ jobs:
           export BUN_BIN="$(command -v bun)"
           pnpm pilot
           pnpm suite
+          pnpm links --public

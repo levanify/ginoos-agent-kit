@@ -242,6 +242,7 @@ try {
       c,
       endpoint: front.resource,
       alice,
+      sites,
       office,
       bobId: await idOf(bob, files),
       org,

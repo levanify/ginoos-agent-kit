@@ -1,7 +1,7 @@
 {
   "name": "@agent-kit/server",
   "private": true,
-  "version": "0.1.0-beta.4",
+  "version": "0.1.0-beta.5",
   "type": "module",
   "engines": {
     "node": ">=22.19"
@@ -15,10 +15,12 @@
     "plugins": "node scripts/plugins.ts",
     "demo": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo",
     "demo:video": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo --video",
-    "suite": "tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/expanded.mjs"
+    "suite": "tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/expanded.mjs",
+    "contract": "node scripts/contract.ts",
+    "links": "tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/links.mjs"
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.2.0.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz",
     "@hono/node-server": "^1.19.5",
     "@modelcontextprotocol/sdk": "1.32.3",
     "eventsource-parser": "3.1.1",

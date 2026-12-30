@@ -1,0 +1,52 @@
+name: Attach gateway and local demo
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+permissions:
+  contents: read
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]'
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: |
+          test "v$(node -p 'require("./package.json").version')" = "$TAG"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm plugins http://127.0.0.1:19674/mcp
+          mkdir files
+          git archive --format=tar.gz --prefix="agent-kit-$TAG/" -o "files/agent-kit-$TAG.tar.gz" HEAD
+          (cd dist && zip -qr "../files/agent-kit-local-demo-$TAG.zip" agent-kit)
+          cd files
+          sha256sum *.tar.gz *.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gateway
+          path: files/
+  attach:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gateway
+      - run: gh release upload "$TAG" *.tar.gz *.zip SHA256SUMS --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

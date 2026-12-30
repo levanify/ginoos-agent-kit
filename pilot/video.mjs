@@ -65,15 +65,16 @@ export async function exerciseVideo({
   const view = await viewer.call("video_open_video", { video });
   assert.equal(view.role, "viewer");
   assert.equal(view.project.title, title);
-  assert.ok(
-    (
-      await viewer.raw("video_edit_video", {
-        video,
-        revision: edited.revision,
-        title: "Forbidden",
-      })
-    ).isError,
+  // Video omits writes from its live catalog for a viewer. No dispatch is permitted.
+  await assert.rejects(
+    viewer.raw("video_edit_video", {
+      video,
+      revision: edited.revision,
+      title: "Forbidden",
+    }),
+    { code: -32602, message: /not shared/ },
   );
+  assert.equal((await first.call("video_read_video", { video })).title, title);
   assert.ok(
     !(await viewer.call("kit_home")).start.some(
       (i) => i.open.tool === "video_create_video",
