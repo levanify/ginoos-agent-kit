@@ -74,13 +74,26 @@ products together, large random runs. To make a job fast, first look at where it
 
 ## What stops an agent that is stuck
 
-An agent that cannot meet a rule could change the rule. So what loosens one is compared with `main`:
+An agent that cannot meet a rule could change the rule. Three things stop that:
 
-- A limit in `maxLines` can only fall. A new file never gets one.
-- `skip` can not grow, and the catalogue can not be switched off.
-- An exception ends within 90 days, and can not be extended.
-- A lint rule has to be an error, also where `overrides` change it. Only tests may use `any`.
-- A test in the catalogue has to exist outside comments, and may not return at once.
+- **The guard.** `.github/workflows/guard.yml` runs `main`'s copy of the standard over the files of a pull request. It never runs
+  code from the pull request. A changed `scripts/standard.mjs` fails, unless it is the one that this repository has now.
+- **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
+  new exceptions. If a rule is wrong, change it here, for every repository.
+- **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard
+  writes an `any`, a lost promise and a wrong type into each part of the code. `lint` and `typecheck` have to name each of them.
+  Run it yourself with `node scripts/standard.mjs --prove`.
 
-`tests/standard.test.ts` tries each way around. One way stays open: a pull request can change `scripts/standard.mjs` or the
-workflow itself. The check called `fleet` compares every repository with this one each night and fails when a copy differs.
+`tests/standard.test.ts` tries each known way around. What stays open: whoever has the rights of an administrator on GitHub can
+switch the protection of `main` off, and a test can still check too little. For the second, break the code on purpose.
+
+## Benchmarks
+
+Tests say whether a product is correct. A benchmark says how well it works for the people who use it, so that an agent can decide
+what to improve. `pnpm bench` runs it, and `scripts/bench.mjs` is the same file in every repository.
+
+- `evals/` has the benchmark. `evals/baselines/` keeps results, with the data's source, version and licence, and no content.
+- The data is public, made by us, or used to compare with other software. All three have the same result format.
+- `pnpm bench --against main` measures both versions on the same computer and says BETTER, WORSE or `no difference shown`.
+- `check` only looks whether the kept results are complete. **A score never fails a change**: agents would tune for the score.
+- `check` and pull requests never call a paid model.
