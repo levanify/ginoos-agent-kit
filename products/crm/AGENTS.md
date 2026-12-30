@@ -56,3 +56,4 @@ rare cases, as `.github/workflows/nightly.yml` does.
 - `scripts/standard.mjs` comes from the agent-kit repository. Do not edit it here.
 - Tests run on the source, and say what a person or an agent can observe. Start with one that fails.
 - Releases are plain numbers. Write what changed for users in `CHANGELOG.md`.
+- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
