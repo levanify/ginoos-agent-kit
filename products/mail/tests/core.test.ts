@@ -25,14 +25,18 @@ test('database reopens, seals sensitive data and fails closed with wrong key', (
     rmSync(root, { recursive: true, force: true })
   }
 })
-test('mail and cursors cannot cross accounts or users', async () => {
+test('mail and cursors cannot cross accounts or users', async (t) => {
   const { a, b, db, one, two, box } = setup()
   await assert.rejects(box.open(must(db.list(b)[0]).id), /unavailable/)
   const q = { limit: 3, folder: 'inbox' as const }
   const first = db.search(one.id, q)
   assert.equal(first.items.length, 3)
-  assert.throws(() => db.search(two.id, { ...q, cursor: first.next }), /expired/)
-  assert.throws(() => db.search(one.id, { ...q, cursor: first.next, q: 'changed' }), /expired/)
+  assert.throws(() => db.search(two.id, { ...q, cursor: first.next }), /search changed/)
+  assert.throws(() => db.search(one.id, { ...q, cursor: first.next, q: 'changed' }), /search changed/)
+  // A list stays open for hours, and the page asks for it again every half minute.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 86400000 })
+  assert.equal(db.search(one.id, { ...q, cursor: first.next }).items.length, 3)
+  t.mock.timers.reset()
   const ids = new Set(first.items.map((m) => m.id))
   let cursor = first.next
   while (cursor) {

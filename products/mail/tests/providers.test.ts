@@ -382,3 +382,19 @@ for (const provider of ['gmail', 'outlook'] as const)
     const partly = provider === 'outlook' ? 'draft_unknown' : 'throttled'
     assert.equal(await saving(() => status(429), good, 'reply'), partly)
   })
+test('Outlook mail that is only a remote picture has no text, and never shows its HTML as text', async () => {
+  const picture =
+    '<html><head><style>p{color:red}</style></head><body><img src="https://t.example/a.png"></body></html>'
+  const bodies: [string, string, RegExp][] = [
+    ['html', picture, /^\s*$/],
+    ['HTML', '<p>Hi &amp; bye</p>', /^Hi & bye\s*$/],
+    ['html', '', /^$/],
+    ['text', 'Is 1 < 2?', /^Is 1 < 2\?$/],
+  ]
+  for (const [contentType, content, text] of bodies) {
+    const { box } = fake('outlook', () => json(graphRow({ isDraft: false, body: { contentType, content } })))
+    const m = await box.open('fixed')
+    assert.match(m.text, text)
+    assert.doesNotMatch(m.html, /picture|style|t\.example/)
+  }
+})

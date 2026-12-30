@@ -202,6 +202,16 @@ test('browser rendering blocks external images, forms, CSS and scripts while dis
     await expect(p.locator('.letter script,.letter form,.letter [style]')).toHaveCount(0)
   })
 })
+test('a message that is only a remote picture says why it looks empty', async () => {
+  await fixture(1280, async (p) => {
+    const { save } = (await owner(p)).box.drafts
+    const html = '<div><img src="https://tracker.example/letter.png"></div>'
+    await save({ ...input, subject: 'Picture', text: '', html })
+    await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
+    await expect(p.locator('.paper')).toContainText('This message has no text')
+    await expect(p.locator('.paper')).not.toContainText('tracker.example')
+  })
+})
 test('nothing is sent before the person reviewed the message, and only what they saw is sent', async () => {
   await fixture(1280, async (p) => {
     const sends: string[] = []
