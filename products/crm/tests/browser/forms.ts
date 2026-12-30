@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright";
+import { CrmClient } from "../../src/client.ts";
 import { first, local, organizations } from "../crew.ts";
 import {
   add,
@@ -14,15 +15,17 @@ import {
   visit,
 } from "../desk.ts";
 
-/** The server does the next write, and the page never hears of it. */
-const lose = (page: Page) => {
+/** Clicks on save, and no answer comes. The server did it, unless the request never `arrives`. */
+const lose = async (page: Page, kind: string, arrives = true) => {
   let lost = false;
-  return page.route("**/v1/**", async (route) => {
+  await page.route("**/v1/**", async (route) => {
     if (lost || route.request().method() === "GET") return route.fallback();
     lost = true;
-    await route.fetch();
+    if (arrives) await route.fetch();
     await route.abort();
   });
+  await page.getByText(`Save ${kind}`, { exact: true }).click();
+  await page.getByRole("alert").waitFor();
 };
 const names = (items: { name: string }[]) => items.map(({ name }) => name);
 
@@ -30,23 +33,15 @@ test("saving again after the answer was lost saves once, also when something was
   const browser = await launch(t);
   const { a, api, url } = await local(t);
   const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
-  const problem = page.locator("dialog [role=alert]");
-  /** Clicks on save, and the answer is lost. */
-  const loseOne = async (kind: string) => {
-    await lose(page);
-    await page.getByText(`Save ${kind}`, { exact: true }).click();
-    await problem.waitFor();
-  };
-
   await add(page, "interaction");
   await page.getByLabel("Title").fill("Call with Noor");
   await page.getByLabel("Create a follow-up").check();
   await page.getByLabel("Next action").fill("Send terms");
-  await loseOne("interaction");
+  await lose(page, "interaction");
   // What a record cannot change any more is refused, and not left out without a word.
   await page.getByLabel("Private to me").check();
   await page.getByText("Save interaction").click();
-  await page.getByText("Cannot change private").waitFor();
+  await page.getByText("saved already, and others can see it").waitFor();
   await page.getByLabel("Private to me").uncheck();
   await page.getByLabel("Next action").fill("Send the terms");
   await page.getByText("Save interaction").click();
@@ -64,7 +59,7 @@ test("saving again after the answer was lost saves once, also when something was
   await find(page, "Call with Noor");
   await edit(page);
   await page.getByLabel("Title").fill("Call with Noor Khan");
-  await loseOne("interaction");
+  await lose(page, "interaction");
   await page.getByLabel("Notes").fill("She asked for terms");
   await save(page, "interaction");
   const [call] = (await api.list("interactions")).items;
@@ -76,7 +71,7 @@ test("saving again after the answer was lost saves once, also when something was
   // A typing error that was saved unnoticed is corrected, and the same content in another form is another record.
   await add(page, "company");
   await page.getByLabel("Company name").fill("Arcadai");
-  await loseOne("company");
+  await lose(page, "company");
   await page.getByLabel("Company name").fill("Arcadia");
   await save(page, "company");
   assert.deepEqual(names((await api.list("companies")).items), ["Arcadia"]);
@@ -84,6 +79,65 @@ test("saving again after the answer was lost saves once, also when something was
   await page.getByLabel("Company name").fill("Arcadia");
   await save(page, "company");
   assert.equal((await api.list("companies")).total, 2);
+  assert.deepEqual(errors, []);
+});
+
+test("what is put back after the answer was lost is put back in the record", async (t) => {
+  const browser = await launch(t);
+  const { a, api, url } = await local(t);
+  const occurredAt = "2026-03-02T01:00:07.000Z";
+  const call = await api.create("interactions", {
+    name: "Call",
+    channel: "Call",
+    occurredAt,
+  });
+  const company = await api.create("companies", { name: "Lumen" });
+  const deal = await api.create("deals", {
+    name: "Renewal",
+    companyId: company.id,
+    pipeline: "Sales",
+    stage: "Discovery",
+  });
+  const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
+
+  await find(page, "Call");
+  await edit(page);
+  const when = page.getByLabel("When");
+  const before = await when.inputValue();
+  await when.fill("2026-05-05T10:00");
+  await lose(page, "interaction");
+  await when.fill(before);
+  await save(page, "interaction");
+  assert.equal((await api.get("interactions", call.id)).occurredAt, occurredAt);
+
+  await find(page, "Renewal");
+  await edit(page);
+  await page.getByLabel("Stage").selectOption("Lost");
+  await page.getByLabel("Reason").fill("The wrong deal");
+  await lose(page, "deal");
+  await page.getByLabel("Stage").selectOption("Discovery");
+  await save(page, "deal");
+  const { stage, reason } = await api.get("deals", deal.id);
+  assert.deepEqual([stage, reason], ["Discovery", ""]);
+  assert.deepEqual(errors, []);
+});
+
+test("what was made private before it reached the server is never seen by others", async (t) => {
+  const browser = await launch(t);
+  const { a, b, api, url } = await local(t);
+  const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
+  await add(page, "interaction");
+  await page.getByLabel("Title").fill("Salaries");
+  await lose(page, "interaction", false);
+  await page.getByLabel("Private to me").check();
+  await save(page, "interaction");
+  const { items } = await api.list("interactions");
+  assert.deepEqual(
+    items.map((item) => [item.name, item.private, item.version]),
+    [["Salaries", true, 1]],
+  );
+  const { total } = await new CrmClient(url, b.token).list("interactions");
+  assert.equal(total, 0);
   assert.deepEqual(errors, []);
 });
 
