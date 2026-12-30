@@ -207,3 +207,65 @@ test("somebody of two organizations switches between them, and is out when they 
   assert.equal(await page.getByText("Lumen").count(), 0);
   assert.deepEqual(errors, []);
 });
+
+test("saving again after the answer was lost saves once, and something else is saved as well", async (t) => {
+  const browser = await chromium.launch(
+    CHROMIUM ? { executablePath: CHROMIUM } : {},
+  );
+  t.after(() => browser.close());
+  const { a, api, url } = await local(t);
+  const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
+  /** The server does the next write, and the page never hears of it. */
+  const lose = () => {
+    let lost = false;
+    return page.route("**/v1/**", async (route) => {
+      if (lost || route.request().method() === "GET") return route.fallback();
+      lost = true;
+      await route.fetch();
+      await route.abort();
+    });
+  };
+  const problem = page.locator("dialog [role=alert]");
+  const names = async () =>
+    (await api.list("interactions")).items.map(({ name }) => name);
+
+  await add(page, "interaction");
+  await page.getByLabel("Title").fill("Call with Noor");
+  await page.getByLabel("Create a follow-up").check();
+  await page.getByLabel("Next action").fill("Send terms");
+  await lose();
+  await page.getByText("Save interaction").click();
+  await problem.waitFor();
+  await save(page, "interaction");
+  assert.deepEqual(await names(), ["Call with Noor"]);
+  assert.equal((await api.list("tasks")).total, 1);
+
+  // An edit that was saved unnoticed is not a conflict with itself.
+  await find(page, "Call with Noor");
+  await edit(page);
+  await page.getByLabel("Title").fill("Call with Noor Khan");
+  await lose();
+  await page.getByText("Save interaction").click();
+  await problem.waitFor();
+  await save(page, "interaction");
+  const [call] = (await api.list("interactions")).items;
+  assert.deepEqual([call?.name, call?.version], ["Call with Noor Khan", 2]);
+
+  // Other content is another record, and so is the same content in another form.
+  await add(page, "company");
+  await page.getByLabel("Company name").fill("Lumen");
+  await lose();
+  await page.getByText("Save company").click();
+  await problem.waitFor();
+  await page.getByLabel("Company name").fill("Arcadia");
+  await save(page, "company");
+  await add(page, "company");
+  await page.getByLabel("Company name").fill("Arcadia");
+  await save(page, "company");
+  const { items } = await api.list("companies");
+  assert.deepEqual(
+    items.map(({ name }) => name),
+    ["Arcadia", "Arcadia", "Lumen"],
+  );
+  assert.deepEqual(errors, []);
+});
