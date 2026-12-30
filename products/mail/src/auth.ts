@@ -200,6 +200,33 @@ export abstract class Remote {
       this.db.drop(this.a, id)
     }
   }
+  /**
+   * Brings these messages up to date, four at a time. One that the provider cannot give is noted, so that
+   * it holds up no other. Four at once are an outage: then the rest waits for the next sync, which begins
+   * with those that were not tried yet.
+   */
+  async take(ids: Iterable<string>) {
+    const missed = new Set(this.a.missed)
+    const fresh = new Set(ids),
+      again = [...missed].filter((id) => fresh.has(id))
+    const rows = [...[...fresh].filter((id) => !missed.has(id)), ...again]
+    for (let i = 0; i < rows.length; i += 4) {
+      const group = rows.slice(i, i + 4)
+      const results = await Promise.allSettled(group.map((id) => this.load(id)))
+      const reasons = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []))
+      const refused = reasons.find((e) => e instanceof MailError && [401, 429].includes(e.status))
+      if (refused) throw refused
+      const known = group.every((id) => missed.has(id))
+      for (const [n, id] of group.entries()) {
+        missed.delete(id)
+        if (results[n]?.status === 'rejected') missed.add(id)
+      }
+      this.a.missed = [...missed]
+      if (reasons.length < 4) continue
+      if (known) return
+      throw reasons[0]
+    }
+  }
   /** Sends a request and gives the answer in the shape of `schema`. */
   async read<T>(schema: z.ZodType<T>, path: string, call: Call = {}): Promise<T> {
     const text = await this.request(path, call)

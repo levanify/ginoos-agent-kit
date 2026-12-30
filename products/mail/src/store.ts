@@ -17,6 +17,8 @@ export type Local = Account & {
   watch?: { id: string; renew: number; secret?: string } | undefined
   checkpoints: Record<string, string>
   folders: Record<string, Folder>
+  /** The messages that the provider could not give, those tried last at the end. */
+  missed?: string[] | undefined
   backoff?: number
 }
 /** What a browser may know of an account. Named one by one, so that a new secret in Local stays here. */
@@ -33,6 +35,7 @@ export function publicAccount(a: Local): Account {
     synced: a.synced,
     error: a.error,
     partial: a.partial,
+    missing: a.missed?.length || undefined,
     pushError: a.pushError,
   } satisfies Record<keyof Account, unknown>
 }

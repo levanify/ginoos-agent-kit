@@ -171,8 +171,9 @@ export class Service {
       a.error = e instanceof MailError ? e.message : 'Provider unavailable. Showing cached mail.'
       throw e
     } finally {
-      const { synced, error, partial, pushError, aliases, collections, folders, checkpoints } = a
-      this.db.change(a, { synced, error, partial, pushError, aliases, collections, folders, checkpoints })
+      const { synced, error, partial, missed, pushError, aliases, collections, folders, checkpoints } = a
+      const seen = { synced, error, partial, missed, pushError }
+      this.db.change(a, { ...seen, aliases, collections, folders, checkpoints })
     }
     return publicAccount(a)
   }

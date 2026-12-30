@@ -366,6 +366,7 @@ export class Graph extends Remote {
         for (const m of db.list(a)) if (m.tags.includes(folder)) db.drop(a, m.id)
         continue
       }
+      const unknown: string[] = []
       for (const row of page.value) {
         if ('@removed' in row) {
           if (db.find(a, row.id)?.tags.includes(folder)) db.drop(a, row.id)
@@ -374,13 +375,15 @@ export class Graph extends Remote {
           const known = db.find(a, row.id)
           if (known) db.put(a, this.summary({ ...stored(known), ...row }))
           else if (whole(row)) db.put(a, this.summary(row))
-          else await this.load(row.id)
+          else unknown.push(row.id)
         }
       }
+      await this.take(unknown)
       const next = page['@odata.nextLink'] || page['@odata.deltaLink']
       if (next) c[folder] = next
       else delete c[folder]
     }
+    await this.take(a.missed ?? [])
     for (const m of db.list(a)) for (const t of m.tags) if (t.startsWith('cat:')) cats.add(t.slice(4))
     for (const name of cats)
       if (!a.collections.some((x) => x.id === 'cat:' + name))

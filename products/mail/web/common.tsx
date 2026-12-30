@@ -3,6 +3,12 @@ import { Cloud, Mail } from 'lucide-react'
 import { createMail, type Address, type FilePart, type Message, type Provider } from '../src/sdk.ts'
 export const mail = createMail()
 /** Message ids are unique only within an account. */
+/** What a person is told about messages that the provider could not give. */
+export const missingText = (count: number) =>
+  (count === 1 ? '1 message is' : count + ' messages are') +
+  ' missing. The provider could not give ' +
+  (count === 1 ? 'it' : 'them') +
+  ' yet.'
 export const key = (m: Message) => m.accountId + ':' + m.id
 export const addresses = (a: Address[]) => a.map((x) => x.email).join(', ')
 export const size = (n: number) =>

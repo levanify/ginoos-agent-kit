@@ -9,7 +9,7 @@ import { appFor } from '../src/server.ts'
 import { Service } from '../src/service.ts'
 import { Store } from '../src/store.ts'
 import { input, origin, key, must } from './helpers.ts'
-import { createMail } from '../src/sdk.ts'
+import { createMail, type Overview } from '../src/sdk.ts'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const label = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 /** The SDK as the page uses it, with the page's own session. */
@@ -210,6 +210,21 @@ test('a message that is only a remote picture says why it looks empty', async ()
     await p.locator('nav button').filter({ hasText: 'Drafts' }).click()
     await expect(p.locator('.paper')).toContainText('This message has no text')
     await expect(p.locator('.paper')).not.toContainText('tracker.example')
+  })
+})
+test('the list says how many messages the provider could not give, and the accounts say whose', async () => {
+  await fixture(1360, async (p) => {
+    await p.route('**/api/overview', async (route) => {
+      const response = await route.fetch(),
+        overview = (await response.json()) as Overview
+      must(overview.accounts[0]).missing = 1
+      await route.fulfill({ response, json: overview })
+    })
+    await p.reload()
+    await button(p, '1 message is missing. The provider could not give it yet.').click()
+    const first = p.locator('.manage details').first()
+    await first.click()
+    await expect(first).toContainText('1 message is missing')
   })
 })
 test('nothing is sent before the person reviewed the message, and only what they saw is sent', async () => {

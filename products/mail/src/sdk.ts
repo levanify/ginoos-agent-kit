@@ -14,6 +14,8 @@ export type Account = {
   synced: number
   error?: string | undefined
   partial?: boolean | undefined
+  /** How many messages the provider could not give. Every sync asks for them again. */
+  missing?: number | undefined
   pushError?: boolean | undefined
 }
 export type FilePart = {

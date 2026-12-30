@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronDown, X } from 'lucide-react'
 import type { Overview, Provider } from '../src/sdk.ts'
-import { Icon, Modal, ProviderIcon, mail } from './common.tsx'
+import { Icon, Modal, ProviderIcon, mail, missingText } from './common.tsx'
 const providerNames = { gmail: 'Gmail', outlook: 'Outlook' }
 export function Accounts({
   info,
@@ -45,6 +45,7 @@ export function Accounts({
             <p>
               {a.error || (a.synced ? 'Last sync ' + new Date(a.synced).toLocaleString() : 'Sync pending')}
             </p>
+            {!!a.missing && <p>{missingText(a.missing)}</p>}
             {a.pushError && <p>Notifications unavailable. Polling for mail.</p>}
             <form
               onSubmit={async (e) => {

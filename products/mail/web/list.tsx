@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Action, Message, Overview, Page, Query } from '../src/sdk.ts'
-import { Icon, addresses, key, stamp } from './common.tsx'
+import { Icon, addresses, key, missingText, stamp } from './common.tsx'
 export function List({
   title,
   info,
@@ -53,7 +53,10 @@ export function List({
   next: () => void
 }) {
   const { accounts } = info,
-    rows = page?.items ?? []
+    rows = page?.items ?? [],
+    missing = accounts
+      .filter((a) => !q.accountId || a.id === q.accountId)
+      .reduce((sum, a) => sum + (a.missing ?? 0), 0)
   return (
     <section className="list">
       <div className="listtitle">
@@ -85,6 +88,11 @@ export function List({
             : remote
               ? 'Limited to 35 matches per account'
               : 'Syncing older messages…'}
+        </button>
+      )}
+      {!!missing && (
+        <button type="button" className="warning" onClick={manage}>
+          {missingText(missing)}
         </button>
       )}
       {!!checked.length && (

@@ -204,12 +204,7 @@ export class Gmail extends Remote {
       for (const row of page.messages) changed.add(row.id)
       next = page.nextPageToken
     }
-    const rows = [...changed]
-    for (let i = 0; i < rows.length; i += 4) {
-      const results = await Promise.allSettled(rows.slice(i, i + 4).map((id) => this.load(id)))
-      const failed = results.find((r) => r.status === 'rejected')
-      if (failed) throw failed.reason
-    }
+    await this.take([...changed, ...(a.missed ?? [])])
     c.history = finalHistory
     if (next) c.page = next
     else c.complete = '1'
