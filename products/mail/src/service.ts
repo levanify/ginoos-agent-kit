@@ -153,6 +153,7 @@ export class Service {
   async sync(a: Local) {
     if (a.backoff && a.backoff > Date.now())
       throw new MailError('throttled', 'Retry after the provider cooldown.', 429)
+    const began = Date.now()
     try {
       a.error = undefined
       if (!a.demo) {
@@ -166,7 +167,8 @@ export class Service {
           a.pushError = true
         }
       }
-      if (!a.error) a.synced = Date.now()
+      // From the start, because the next one is due a minute after this one began, however long it took.
+      a.synced = began
     } catch (e) {
       a.error = e instanceof MailError ? e.message : 'Provider unavailable. Showing cached mail.'
       throw e
