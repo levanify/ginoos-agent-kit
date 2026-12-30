@@ -1,0 +1,49 @@
+{
+  "name": "agent-kanban-sdk",
+  "version": "0.1.0",
+  "description": "Embedded Kanban boards for people and agents with SQLite, HTTP and MCP",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "examples",
+    "vendor/LICENSE-*"
+  ],
+  "bin": {
+    "agent-kanban": "dist/server.js"
+  },
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "start": "node dist/server.js",
+    "dev": "pnpm build && node dist/server.js --demo",
+    "test": "node --test test/*.test.mjs",
+    "check": "pnpm build && tsc -p web && pnpm test",
+    "prepack": "pnpm build",
+    "test:browser": "node test/browser.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "hono": "^5.0.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.96.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "@agent-access/client": "file:vendor/agent-access-client-0.2.2.tgz"
+  }
+}

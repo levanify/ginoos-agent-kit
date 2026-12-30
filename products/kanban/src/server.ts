@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+import { randomBytes } from "node:crypto";
+import { serve } from "@hono/node-server";
+import { readPeople } from "@agent-access/client";
+import { Kanban } from "./index.js";
+import { application } from "./http.js";
+import { seed } from "./demo.js";
+
+const env = { ...process.env };
+const port = Number(env.PORT || 4600);
+const origin = new URL(env.ORIGIN || "http://localhost:" + port).origin;
+const demo = process.argv.includes("--demo");
+if (
+  !env.OWNER_KEY &&
+  !Object.keys(env).some(
+    (k) => k.startsWith("AGENT_ACCESS_") || k.startsWith("HOST_APP_"),
+  )
+) {
+  env.OWNER_KEY = randomBytes(24).toString("base64url");
+  console.log("Temporary owner key:", env.OWNER_KEY);
+}
+const people = readPeople(env, {
+  origin,
+  project: "kanban",
+  resource: origin + "/mcp",
+  scopes: ["read", "write"],
+});
+const db = new Kanban(
+  env.KANBAN_DB || (demo ? "demo.sqlite" : "kanban.sqlite"),
+);
+if (demo && people.kind === "me")
+  seed(
+    db.for({
+      actor: { id: "me", name: "Me" },
+      organization: "home",
+      write: true,
+      admin: true,
+      members: [{ id: "me", name: "Me" }],
+    }),
+  );
+const app = application(db, people, origin);
+serve({ fetch: app.fetch, hostname: env.HOST || "127.0.0.1", port }, () =>
+  console.log("Agent Kanban", origin),
+);
