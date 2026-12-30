@@ -1,6 +1,6 @@
 # What a product tells Kit
 
-Kit knows six products by name and address. Everything else about them, it reads from the products themselves.
+Kit keeps the product names and panel address prefixes in [its catalog](../src/products.ts). Everything else about them, it reads from the products themselves.
 
 ## Why
 

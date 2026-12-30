@@ -149,6 +149,15 @@ try {
     });
     return { app, stop: () => memory.close() };
   });
+  await add("video", 19776, async (origin, people) => {
+    const { createVideo } = await import("../../agent-video-sdk/src/server.ts");
+    const { app, close } = createVideo({
+      people,
+      database: ":memory:",
+      origin,
+    });
+    return { app, stop: close };
+  });
   await listen(
     19770,
     gateway(env, () => {}),
@@ -179,7 +188,7 @@ try {
       const r = await raw(name, args);
       const data = r.content.find((c) => c.type === "text")?.text;
       if (r.isError) throw Error(name + " " + data?.slice(0, 300));
-      if (/^(tables|whiteboard|kit)_/.test(name)) return JSON.parse(data);
+      if (/^(tables|whiteboard|video|kit)_/.test(name)) return JSON.parse(data);
       return data;
     };
     return {
@@ -204,6 +213,8 @@ try {
     "tables_edit_base",
     "whiteboard_edit_board",
     "brain_feed",
+    "video_open_video",
+    "video_cut_video",
     "memory_recall",
   ])
     assert.ok(list.includes(name));
@@ -212,6 +223,15 @@ try {
     !restricted.includes("tables_edit_base") &&
       !restricted.includes("whiteboard_edit_board"),
   );
+  const { exerciseVideo } = await import("./video.mjs");
+  await exerciseVideo({
+    first,
+    second,
+    viewer,
+    colleague,
+    other,
+    excluded: await connect([product.tables.id]),
+  });
   console.log("Full product discovery and read-only controls passed");
   assert.ok(!(await noMemory.tools()).includes("memory_recall"));
   assert.ok(!(await viewer.tools()).includes("brain_feed"));
@@ -456,7 +476,7 @@ try {
     assert.ok(!(await first.raw(open.tool, open.arguments)).isError, title);
   assert.deepEqual(
     home.start.map(({ open }) => open.tool),
-    ["brain_search", "memory_recall"],
+    ["brain_search", "video_create_video", "memory_recall"],
   );
   const [found, ...others] = (
     await first.call("kit_home", { query: "forecast" })

@@ -1,8 +1,8 @@
 # Agent Kit
 
-One MCP address for the work people do with their agents: Office, Sites, Tables, Whiteboard, Brain and Memory.
+One MCP address for the work people do with their agents: Office, Sites, Tables, Whiteboard, Video, Brain and Memory.
 
-Someone connects Claude or Codex to it once. They can then open the same workbook, board or site from either
+Someone connects Claude or Codex to it once. They can then open the same workbook, video, board or site from either
 app, and see what changed. Files, history and permissions stay in each product. Kit stores nothing and does
 not copy conversations.
 
@@ -14,6 +14,7 @@ checked in the desktop apps of Claude, Codex or ChatGPT yet: see the
 
 - [Install it](docs/installation.md) with one product, and add others later.
 - [Try it on your computer](docs/office-pilot.md#try-it-locally) with temporary data.
+- [Open a video timeline](docs/installation.md#video) from `kit_home`, edit in the panel and render in the background.
 
 It needs [Agent Access](https://github.com/levanify/agent-access-sdk), which knows who people are and what they
 allowed.
@@ -21,7 +22,7 @@ allowed.
 ## How it works
 
 ```text
-Claude, Codex ──► Kit ──► Office, Sites, Tables, Whiteboard, Brain, Memory
+Claude, Codex ──► Kit ──► Office, Sites, Tables, Whiteboard, Video, Brain, Memory
                    │                    │
                    └──► Agent Access ◄──┘
 ```
@@ -32,9 +33,9 @@ that pass with Agent Access itself, and then its own permissions. So removing a 
 |                      |                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------- |
 | `src/server.ts`      | The MCP endpoint                                                                    |
-| `src/products.ts`    | The six products, passes and requests                                               |
+| `src/products.ts`    | Product addresses, passes and requests                                               |
 | `src/contract.ts`    | What [products say about themselves](docs/product-contract.md), and the last answer |
-| `src/apps/`          | Panels for Tables, Whiteboard, Brain and Memory. Office and Sites bring their own   |
+| `src/apps/`          | Panels for Tables, Whiteboard, Brain and Memory. Video supplies its own panel.       |
 | `scripts/plugins.ts` | Makes the plugins for Claude and Codex                                              |
 | `pilot/`             | Tests with the real products                                                        |
 
@@ -44,7 +45,8 @@ that pass with Agent Access itself, and then its own permissions. So removing a 
 pnpm install
 pnpm check   # Types, gateway and panels. Needs Chrome.
 pnpm pilot   # Office and Sites. Needs Docker and the other repositories next to this one.
-pnpm suite   # Tables, Whiteboard, Brain and Memory.
+pnpm suite   # Tables, Whiteboard, Video, Brain and Memory.
+pnpm demo:video  # Temporary Kit, Access and Video with the two SDKs installed alongside Kit.
 ```
 
 The [implementation plan](docs/implementation-plan.md) is from before the first version, which is smaller: it has

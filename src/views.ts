@@ -16,7 +16,7 @@ export const homeTool = {
   name: "kit_home",
   title: "Agent Kit",
   description:
-    "Show recent work or find an Office file, site, table base or whiteboard by name. Open the selected item with its product tool.",
+    "Show recent work or find an Office file, site, table base, whiteboard or video by name. Open the selected item with its product tool.",
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
     type: "object" as const,

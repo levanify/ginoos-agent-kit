@@ -46,7 +46,12 @@ const unconfirmed: Result = {
 
 let browser: Browser;
 before(async () => {
-  browser = await chromium.launch({ channel: "chrome", headless: true });
+  browser = await chromium.launch({
+    ...(process.env.CHROMIUM
+      ? { executablePath: process.env.CHROMIUM }
+      : { channel: "chrome" }),
+    headless: true,
+  });
 });
 after(() => browser.close());
 
