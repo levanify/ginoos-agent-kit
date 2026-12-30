@@ -4,7 +4,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -109,6 +109,22 @@ test("the command serves one person with a key, and keeps their work", async (t)
   assert.equal((await read.json()).tasks[0].title, "First");
   assert.equal(await second.stop(), 0);
   assert(existsSync(join(cwd, "work.sqlite")));
+});
+
+test("the command ends although somebody sent only half a request", async (t) => {
+  const running = await start(t, folder(t), { OWNER_KEY });
+  const { hostname, port } = new URL(running.origin);
+  const visitor = connect(Number(port), hostname);
+  t.after(() => visitor.destroy());
+  visitor.on("error", () => {});
+  await once(visitor, "connect");
+  visitor.write("GET /style.css HTTP/1.1\r\n");
+  // The server answers this one, so by now it has read the half request too.
+  await fetch(running.origin);
+  const late = new Promise((resolve) => {
+    setTimeout(resolve, 15_000, "late").unref();
+  });
+  assert.equal(await Promise.race([running.stop(), late]), 0);
 });
 
 test("the command with --demo has a board to look at, also the second time", async (t) => {
