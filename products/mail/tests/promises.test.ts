@@ -140,6 +140,32 @@ test('an expired token is renewed for a read, and never repeats a write', async 
   assert.deepEqual(seen, ['POST /drafts'])
 })
 
+test('a link in an answer never takes the token out of the mailbox of its owner', async () => {
+  const mailbox = {
+    gmail: 'https://gmail.googleapis.com/gmail/v1/users/me/',
+    outlook: 'https://graph.microsoft.com/v1.0/me/',
+  }
+  for (const provider of ['gmail', 'outlook'] as const) {
+    const { api, calls } = fake(provider, () => new Response(''))
+    const { host, pathname } = new URL(mailbox[provider])
+    for (const link of [
+      'https://evil.example' + pathname + 'messages',
+      'https://' + host + '.evil.example' + pathname + 'messages',
+      'https://' + host + '@evil.example' + pathname + 'messages',
+      'https://user:word@' + host + pathname + 'messages',
+      'https://' + host + ':8443' + pathname + 'messages',
+      'https://' + host + pathname + '../other/messages',
+      'https://' + host + pathname + '%2e%2e/other/messages',
+      'https://' + host + '/v1.0/subscriptions/../users/other/messages',
+      '/../other/messages',
+    ])
+      await assert.rejects(api.request(link), /Invalid provider continuation/, link)
+    assert.equal(calls.length, 0)
+    await api.request(mailbox[provider] + 'messages?page=2')
+    assert.equal(calls.length, 1)
+  }
+})
+
 test('a background sync asks first whether the owner of the account still exists', async () => {
   const { mail, people, one, calls } = fake('gmail', () => new Response(null, { status: 500 }))
   const { poll } = backgroundSync(mail, people)
