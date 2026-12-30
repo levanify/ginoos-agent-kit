@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { checkContract } from "@agent-kit/product/check";
 import { REFUSALS } from "../src/errors.ts";
 import { version } from "../src/version.ts";
 import { local, organizations } from "./crew.ts";
@@ -8,20 +9,22 @@ import { local, organizations } from "./crew.ts";
 const read = (path: string) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
-/**
- * Agents call these names with these inputs, and Kit reads the rest. The files are what v0.2.0 answered. Change
- * them only for a change that agents are meant to see.
- */
-test("every tool keeps its name, input and contract, directly and through Kit", async (t) => {
+/** kit-contract.json is what v0.2.0 offered. UPDATE_CONTRACT=1 adds a tool or a new version of one. */
+test("every tool keeps its name, input and contract, through Kit and directly", async (t) => {
   const { access, agent } = await organizations(t);
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
+  const kit = agent(alex, team, { kit: { personal: false } });
+  const { tools } = await kit.rpc("tools/list");
+  const { resources } = await kit.rpc("resources/list");
+  const file = new URL("kit-contract.json", import.meta.url).pathname;
+  checkContract(file, { tools, resources });
+
   const direct = await agent(alex, team).rpc("tools/list");
-  assert.deepEqual(direct.tools, read("contract/tools-direct.json"));
-  const kit = await agent(alex, team, { kit: { personal: false } }).rpc(
-    "tools/list",
+  assert.deepEqual(
+    direct.tools.map(({ _meta, ...tool }) => tool),
+    tools.map(({ _meta, ...tool }) => ({ ...tool, name: `crm_${tool.name}` })),
   );
-  assert.deepEqual(kit.tools, read("contract/tools-kit.json"));
 });
 
 test("refusals keep their codes and statuses", () => {

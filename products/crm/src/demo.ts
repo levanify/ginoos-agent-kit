@@ -1,5 +1,6 @@
 import { Crm } from "./crm.ts";
 import type { Database } from "./database.ts";
+import { localDirectory } from "./directory.ts";
 import { LOCAL } from "./members.ts";
 import { day } from "./schema.ts";
 
@@ -117,13 +118,12 @@ const pursuit = {
 };
 
 /** Fills the demo with fictional work of one member. */
-export function seed(db: Database, member: string) {
-  const crm = new Crm(db, {
-    organization: LOCAL,
-    member,
-    write: true,
-    via: "demo",
-  });
+export async function seed(db: Database, member: string) {
+  const crm = new Crm(
+    db,
+    { organization: LOCAL, member, write: true, via: "demo" },
+    localDirectory,
+  );
   for (const [i, example] of examples.entries()) {
     const [
       name,
@@ -139,14 +139,18 @@ export function seed(db: Database, member: string) {
       due,
     ] = example;
     const domain = `${company.toLowerCase().replaceAll(" ", "")}.example`;
-    const employer = crm.create("companies", { name: company, domain, sector });
-    const person = crm.create("people", {
+    const employer = await crm.create("companies", {
+      name: company,
+      domain,
+      sector,
+    });
+    const person = await crm.create("people", {
       name,
       title,
       email: `${name.toLowerCase().replace(/ .*/, "")}@${domain}`,
       companyId: employer.id,
     });
-    const deal = crm.create("deals", {
+    const deal = await crm.create("deals", {
       name: `${company} ${pursuit[pipeline]}`,
       pipeline,
       companyId: employer.id,
@@ -154,7 +158,7 @@ export function seed(db: Database, member: string) {
       amount: amount * 100,
       roles: [{ personId: person.id, role: title }],
     });
-    crm.create("interactions", {
+    await crm.create("interactions", {
       name: `${channel} with ${name}`,
       notes,
       channel,

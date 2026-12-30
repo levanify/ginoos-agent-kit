@@ -76,12 +76,18 @@ export function application(db: Database, origin: string, people?: People) {
     c.set("entered", entered);
     return next();
   };
-  const crmOf = (c: Context<Env>) => new Crm(db, c.get("entered").session);
+  const crmOf = (c: Context<Env>) => {
+    const { session, directory } = c.get("entered");
+    return new Crm(db, session, directory);
+  };
 
   app.use("/mcp", enter);
   app.post("/mcp", async (c) => {
-    const { session } = c.get("entered");
-    const server = createMcp(() => new Crm(db, session), session.via === "kit");
+    const { session, report } = c.get("entered");
+    const server = createMcp(() => crmOf(c), {
+      kit: session.via === "kit",
+      report,
+    });
     const transport = new WebStandardStreamableHTTPServerTransport({
       enableJsonResponse: true,
     });
@@ -96,16 +102,20 @@ export function application(db: Database, origin: string, people?: People) {
   app.use("/v1/*", enter);
   const key = (c: Context<Env>) => c.req.header("idempotency-key");
   app.get("/v1/me", (c) => c.json(c.get("entered").me));
-  app.get("/v1/workspace", (c) => c.json(crmOf(c).workspace()));
+  app.get("/v1/workspace", async (c) => c.json(await crmOf(c).workspace()));
   app.post("/v1/import", async (c) =>
-    c.json(crmOf(c).importPeople(await body(c), key(c))),
+    c.json(await crmOf(c).importPeople(await body(c), key(c))),
   );
   app.get("/v1/:kind", (c) =>
     c.json(crmOf(c).list(kindOf.parse(c.req.param("kind")), c.req.query())),
   );
   app.post("/v1/:kind", async (c) =>
     c.json(
-      crmOf(c).create(kindOf.parse(c.req.param("kind")), await body(c), key(c)),
+      await crmOf(c).create(
+        kindOf.parse(c.req.param("kind")),
+        await body(c),
+        key(c),
+      ),
     ),
   );
   app.get("/v1/:kind/:id", (c) =>
@@ -114,7 +124,7 @@ export function application(db: Database, origin: string, people?: People) {
   app.patch("/v1/:kind/:id", async (c) => {
     const { kind, id } = c.req.param();
     return c.json(
-      crmOf(c).update(kindOf.parse(kind), id, await body(c), key(c)),
+      await crmOf(c).update(kindOf.parse(kind), id, await body(c), key(c)),
     );
   });
   app.get("/v1/:kind/:id/context", (c) =>

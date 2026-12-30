@@ -2,6 +2,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Crm } from "./crm.ts";
 import { Database, dbPath } from "./database.ts";
+import { localDirectory } from "./directory.ts";
 import { refuse } from "./errors.ts";
 import { LOCAL, Members } from "./members.ts";
 import { createMcp } from "./tools.ts";
@@ -12,7 +13,11 @@ const db = new Database(dbPath());
 function enter() {
   const member = new Members(db.of(LOCAL)).ofToken(process.env.CRM_TOKEN ?? "");
   if (!member) refuse("unauthorized", "A valid CRM token is required");
-  return new Crm(db, { organization: LOCAL, member, write: true, via: "mcp" });
+  return new Crm(
+    db,
+    { organization: LOCAL, member, write: true, via: "mcp" },
+    localDirectory,
+  );
 }
 enter();
 await createMcp(enter).connect(new StdioServerTransport());

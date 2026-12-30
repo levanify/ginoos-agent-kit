@@ -65,7 +65,21 @@ export async function local(t: TestContext) {
 
 const reply = z.object({
   result: z.object({
-    tools: z.array(z.looseObject({ name: z.string() })).default([]),
+    tools: z
+      .array(
+        z.looseObject({
+          name: z.string(),
+          inputSchema: z.looseObject({
+            properties: z.record(z.string(), z.unknown()).optional(),
+          }),
+          annotations: z.object({ readOnlyHint: z.boolean() }),
+          _meta: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .default([]),
+    resources: z
+      .array(z.object({ uri: z.string(), mimeType: z.string() }))
+      .default([]),
     contents: z.array(z.object({ text: z.string() })).default([]),
     content: z.array(z.object({ text: z.string() })).default([]),
     isError: z.boolean().default(false),

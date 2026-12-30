@@ -193,6 +193,7 @@ test("somebody who left the organization is out, and their work stays with its m
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
   const pat = access.person("Pat", team);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const theirs = agent(pat, team);
   const own = await theirs.api.create("companies", { name: "Lumen" });
   const alexes = agent(alex, team);
@@ -203,6 +204,8 @@ test("somebody who left the organization is out, and their work stays with its m
   assert.equal((await browser(pat, team)("/v1/workspace")).status, 403);
   await assert.rejects(theirs.api.workspace(), { code: "unauthorized" });
 
+  // The list of everybody is read again after a minute.
+  t.mock.timers.tick(61_000);
   const { members, companies } = await alexes.api.workspace();
   assert.deepEqual(
     members.find((member) => member.id === patsId.id),
@@ -309,10 +312,9 @@ test("one address serves Kit with plain names and a record view, and everybody e
     value,
     lookup,
   });
-  const view = await kit.rpc("resources/read", {
-    uri: "ui://agent-crm/deal-v1.html",
-  });
-  assert.match(first(view.contents).text, /crm_get/);
+  const { uri } = first((await kit.rpc("resources/list")).resources);
+  const view = await kit.rpc("resources/read", { uri });
+  assert.match(first(view.contents).text, /<title>CRM record</);
 
   const direct = agent(alex, team);
   assert.ok(

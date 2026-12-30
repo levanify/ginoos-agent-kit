@@ -6,7 +6,7 @@ import { CrmClient } from "../src/client.ts";
 import { seed } from "../src/demo.ts";
 import { first, local, organizations } from "./crew.ts";
 
-const { CHROME, SCREENSHOTS } = process.env;
+const { CHROMIUM, SCREENSHOTS } = process.env;
 
 /** Opens a page, and fails the test if a script on it did. */
 async function visit(browser: Browser, url: string, cookie?: string) {
@@ -45,11 +45,11 @@ const edit = (page: Page) => page.getByText("Edit", { exact: true }).click();
 
 test("a local member works with every kind of record", async (t) => {
   const browser = await chromium.launch(
-    CHROME ? { executablePath: CHROME } : {},
+    CHROMIUM ? { executablePath: CHROMIUM } : {},
   );
   t.after(() => browser.close());
   const { db, a, b, api, url } = await local(t);
-  seed(db, a.id);
+  await seed(db, a.id);
   const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
   await page.getByText("My follow-ups").waitFor();
   assert.equal(new URL(page.url()).hash, "");
@@ -158,7 +158,7 @@ test("a local member works with every kind of record", async (t) => {
 
 test("somebody of two organizations switches between them, and is out when they leave", async (t) => {
   const browser = await chromium.launch(
-    CHROME ? { executablePath: CHROME } : {},
+    CHROMIUM ? { executablePath: CHROMIUM } : {},
   );
   t.after(() => browser.close());
   const { access, agent, url } = await organizations(t);

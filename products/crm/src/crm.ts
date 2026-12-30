@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Database, Rows } from "./database.ts";
+import type { Directory } from "./directory.ts";
 import { refuse } from "./errors.ts";
 import { importPeople } from "./import.ts";
 import { Members } from "./members.ts";
@@ -13,8 +14,10 @@ import {
   type Links,
   linksOf,
   type Member,
+  openTasks,
   type Preview,
   type Row,
+  type Settings,
   templates,
   type Workspace,
 } from "./schema.ts";
@@ -29,27 +32,71 @@ const edit = z.strictObject({
   changes: z.record(z.string(), z.unknown()),
 });
 
+interface FollowUps {
+  ownerId?: string | undefined;
+  dueThrough?: string | undefined;
+  personId?: string | undefined;
+}
+/** Every text in it that could be the id of a member, wherever it stands. */
+function idsIn(data: unknown): string[] {
+  const found = new Set<string>();
+  const open = [data];
+  while (open.length) {
+    const value = open.pop();
+    if (typeof value === "string" && value.length === 36) found.add(value);
+    else if (typeof value === "object" && value !== null)
+      for (const each of Object.values(value)) open.push(each);
+  }
+  return [...found];
+}
+
 /** What one member can do in one organization. HTTP, MCP and the demo all go through here. */
 export class Crm {
   readonly #db: Database;
   readonly #rows: Rows;
+  readonly #members: Members;
   readonly #session: Session;
-  constructor(db: Database, session: Session) {
+  readonly #directory: Directory;
+  constructor(db: Database, session: Session, directory: Directory) {
     this.#db = db;
     this.#rows = db.of(session.organization);
+    this.#members = new Members(this.#rows);
     this.#session = session;
+    this.#directory = directory;
   }
 
+  /** Asked in every transaction, so that somebody who was removed a moment ago is out. */
   me(): Member {
-    return this.#who().me;
+    const me = this.#members.get(this.#session.member);
+    if (!me || me.former)
+      refuse(
+        "forbidden",
+        "You are not a member of this organization any more.",
+      );
+    return this.#session.write ? me : { ...me, role: "viewer" };
   }
-  workspace(): Workspace {
-    return this.#read((records, members) => ({
-      me: records.me,
-      members,
+  async settings(): Promise<Settings> {
+    await this.#directory.readAll();
+    return {
+      me: this.me(),
+      members: this.#members.list(),
       pipelines: templates,
-      ...everything(records),
-    }));
+    };
+  }
+  async workspace(): Promise<Workspace> {
+    const settings = await this.settings();
+    return this.#read((records) => ({ ...settings, ...everything(records) }));
+  }
+  /** What a member has to do now, their own when nobody is named. */
+  followUps({ ownerId, dueThrough, personId }: FollowUps): Row<"tasks">[] {
+    return this.#read((records) =>
+      openTasks(records.list("tasks")).filter(
+        (task) =>
+          task.ownerId === (ownerId ?? records.me.id) &&
+          (!dueThrough || task.due <= dueThrough) &&
+          (!personId || task.personIds?.includes(personId)),
+      ),
+    );
   }
   list<K extends Kind>(
     kind: K,
@@ -114,7 +161,11 @@ export class Crm {
     });
   }
 
-  create<K extends Kind>(kind: K, data: unknown, key?: string): Row<K> {
+  create<K extends Kind>(
+    kind: K,
+    data: unknown,
+    key?: string,
+  ): Promise<Row<K>> {
     return this.#write(["POST", `/${kind}`, data], key, (records) =>
       records.save(kind, data),
     );
@@ -125,7 +176,7 @@ export class Crm {
     id: string,
     data: unknown,
     key?: string,
-  ): Row<K> {
+  ): Promise<Row<K>> {
     return this.#write(["PATCH", `/${kind}/${id}`, data], key, (records) => {
       const old = records.get(kind, id);
       const { version, changes } = edit.parse(data);
@@ -145,41 +196,29 @@ export class Crm {
       return records.save(kind, { ...fields, ...changes }, old);
     });
   }
-  importPeople(data: unknown, key?: string): Preview {
+  importPeople(data: unknown, key?: string): Promise<Preview> {
     return this.#write(["POST", "/import", data], key, (records) =>
       importPeople(records, data),
     );
   }
 
-  /** Asked in every transaction, so that somebody who was removed a moment ago is out. */
-  #who(): { me: Member; members: Member[] } {
-    const members = new Members(this.#rows).list();
-    const me = members.find((member) => member.id === this.#session.member);
-    if (!me || me.former)
-      refuse(
-        "forbidden",
-        "You are not a member of this organization any more.",
-      );
-    return {
-      me: this.#session.write ? me : { ...me, role: "viewer" },
-      members,
-    };
+  #records() {
+    return new Records(this.#rows, this.me(), this.#members, this.#session.via);
   }
-  #records(): [Records, Member[]] {
-    const { me, members } = this.#who();
-    return [new Records(this.#rows, me, members, this.#session.via), members];
-  }
-  #read<T>(work: (records: Records, members: Member[]) => T): T {
-    return this.#db.transaction("read", () => work(...this.#records()));
+  #read<T>(work: (records: Records) => T): T {
+    return this.#db.transaction("read", () => work(this.#records()));
   }
   /** The same key with the same request gives the first result and changes nothing. */
-  #write<T>(
+  async #write<T>(
     request: Asked,
     key: string | undefined,
     work: (records: Records) => T,
-  ): T {
+  ): Promise<T> {
+    await this.#directory.check(
+      idsIn(request[2]).filter((id) => id !== this.#session.member),
+    );
     return this.#db.transaction("write", () => {
-      const [records] = this.#records();
+      const records = this.#records();
       const { me } = records;
       if (me.role !== "editor") refuse("forbidden", "Viewer access only");
       if (key) {

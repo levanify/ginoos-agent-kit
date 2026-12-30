@@ -219,11 +219,12 @@ export type Member = {
   /** Set for somebody who left. They own what they owned, and get nothing new. */
   former?: true;
 };
-export type Workspace = { [K in Kind]: Row<K>[] } & {
+export type Settings = {
   me: Member;
   members: Member[];
   pipelines: typeof templates;
 };
+export type Workspace = { [K in Kind]: Row<K>[] } & Settings;
 export type Context<K extends Kind> = {
   record: Row<K>;
   company: Row<"companies"> | null;

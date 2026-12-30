@@ -37,12 +37,25 @@ if (!people && !members.list().length) {
     "editor",
     demo ? undefined : env.CRM_TOKEN,
   );
-  if (demo) seed(db, id);
+  if (demo) await seed(db, id);
   if (demo || !env.CRM_TOKEN)
     link = `${origin}/#token=${encodeURIComponent(token)}`;
 }
 const app = application(db, origin, people);
-serve({ fetch: app.fetch, port, hostname: env.HOST ?? "127.0.0.1" }, () => {
-  console.log(`Agent CRM   ${origin}`);
-  if (link) console.log(`Save this private sign-in link. Shown once.\n${link}`);
-});
+const server = serve(
+  { fetch: app.fetch, port, hostname: env.HOST ?? "127.0.0.1" },
+  () => {
+    console.log(`Agent CRM   ${origin}`);
+    if (link)
+      console.log(`Save this private sign-in link. Shown once.\n${link}`);
+  },
+);
+/** Ends what is running, and tells Agent Access the rest of what agents did. */
+const stop = () =>
+  server.close(async () => {
+    await people?.recorded();
+    db.close();
+    process.exit();
+  });
+process.once("SIGTERM", stop);
+process.once("SIGINT", stop);

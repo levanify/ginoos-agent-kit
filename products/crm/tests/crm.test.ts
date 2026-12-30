@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { CrmClient, day, openTasks } from "../src/client.ts";
 import { Crm } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
+import { localDirectory } from "../src/directory.ts";
 import { LOCAL } from "../src/members.ts";
 import { restrict, review } from "../src/privacy.ts";
 import { first, local as setup } from "./crew.ts";
@@ -40,13 +41,12 @@ test("atomic interaction, retries, stale edits, task history and persistent stat
   );
   assert.equal((await api.history("tasks", first(items).id)).length, 2);
   const copy = new Database(path);
-  const again = new Crm(copy, {
-    organization: LOCAL,
-    member: a.id,
-    write: true,
-    via: "api",
-  });
-  assert.equal(again.workspace().tasks[0]?.status, "Done");
+  const again = new Crm(
+    copy,
+    { organization: LOCAL, member: a.id, write: true, via: "api" },
+    localDirectory,
+  );
+  assert.equal(first(again.list("tasks", {}).items).status, "Done");
   copy.close();
 });
 test("restricted and private activity cannot leak via links, search, direct lookup or history", async (t) => {

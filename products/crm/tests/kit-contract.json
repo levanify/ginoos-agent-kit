@@ -1,0 +1,66 @@
+{
+  "create_company": {
+    "version": 1,
+    "shape": "0a5a4285eb6f8b88"
+  },
+  "create_deal": {
+    "version": 1,
+    "shape": "bbbd0649d60a695d"
+  },
+  "create_person": {
+    "version": 1,
+    "shape": "da781e407f085f83"
+  },
+  "create_task": {
+    "version": 1,
+    "shape": "e78b72de10acd9ae"
+  },
+  "follow_ups": {
+    "version": 1,
+    "shape": "775e85a22285198c"
+  },
+  "get": {
+    "version": 1,
+    "shape": "b2a0280cb2362894"
+  },
+  "get_context": {
+    "version": 1,
+    "shape": "2806a64cb2a0af40"
+  },
+  "history": {
+    "version": 1,
+    "shape": "2806a64cb2a0af40"
+  },
+  "log_interaction": {
+    "version": 1,
+    "shape": "45063b4b55fa52c2"
+  },
+  "search": {
+    "version": 1,
+    "shape": "a0ee5a962ce7a156"
+  },
+  "settings": {
+    "version": 1,
+    "shape": "edd5a02da1698d2c"
+  },
+  "update_company": {
+    "version": 1,
+    "shape": "ad547205a5f81189"
+  },
+  "update_deal": {
+    "version": 1,
+    "shape": "e9040378c6e5d94c"
+  },
+  "update_interaction": {
+    "version": 1,
+    "shape": "cc4cf574426db2b4"
+  },
+  "update_person": {
+    "version": 1,
+    "shape": "2da029f681de306c"
+  },
+  "update_task": {
+    "version": 1,
+    "shape": "751f8572a580a891"
+  }
+}

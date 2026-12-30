@@ -5,12 +5,14 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import type { Done } from "@agent-access/client";
+import type { KitTool } from "@agent-kit/product";
 import { z } from "zod";
 import type { Crm } from "./crm.ts";
 import { refuse } from "./errors.ts";
-import { panel, uri, view } from "./panel.ts";
+import { panel } from "./panel.ts";
 import { problem } from "./problem.ts";
-import { changes, kinds, openTasks, schemas, templates } from "./schema.ts";
+import { changes, kinds, schemas } from "./schema.ts";
 import { version } from "./version.ts";
 
 const id = z.uuid();
@@ -21,18 +23,37 @@ const key = z
   .max(160)
   .describe("Unique intent key. Reuse only for an identical retry.");
 
+const nouns = {
+  companies: "company",
+  people: "person",
+  tasks: "task",
+  deals: "deal",
+  interactions: "interaction",
+} as const;
+type Noun = (typeof nouns)[keyof typeof nouns];
+export type ToolName =
+  | "search"
+  | "get"
+  | "get_context"
+  | "history"
+  | "settings"
+  | "follow_ups"
+  | "log_interaction"
+  | `create_${Exclude<Noun, "interaction">}`
+  | `update_${Noun}`;
+
 interface Tool {
-  name: string;
+  name: ToolName;
   description: string;
   schema: z.ZodObject;
   write: boolean;
-  run: (crm: Crm, input: unknown) => object;
+  run: (crm: Crm, input: unknown) => object | Promise<object>;
 }
 function tool<S extends z.ZodObject>(
-  name: string,
+  name: ToolName,
   description: string,
   schema: S,
-  call: (crm: Crm, input: z.output<S>) => object,
+  call: (crm: Crm, input: z.output<S>) => object | Promise<object>,
   write = false,
 ): Tool {
   return {
@@ -43,13 +64,6 @@ function tool<S extends z.ZodObject>(
     run: (crm, input) => call(crm, schema.parse(input)),
   };
 }
-const nouns = {
-  companies: "company",
-  people: "person",
-  tasks: "task",
-  deals: "deal",
-  interactions: "interaction",
-};
 /** tests/contract.test.ts holds what agents see of each one. */
 const tools: Tool[] = [
   tool(
@@ -87,10 +101,7 @@ const tools: Tool[] = [
     "settings",
     "Get identity, workspace members and valid stages.",
     z.strictObject({}),
-    (crm) => {
-      const { me, members } = crm.workspace();
-      return { me, members, pipelines: templates };
-    },
+    (crm) => crm.settings(),
   ),
   tool(
     "follow_ups",
@@ -100,19 +111,11 @@ const tools: Tool[] = [
       dueThrough: z.iso.date().optional(),
       personId: id.optional(),
     }),
-    (crm, { ownerId, dueThrough, personId }) => {
-      const { me, tasks } = crm.workspace();
-      return openTasks(tasks).filter(
-        (task) =>
-          task.ownerId === (ownerId ?? me.id) &&
-          (!dueThrough || task.due <= dueThrough) &&
-          (!personId || task.personIds?.includes(personId)),
-      );
-    },
+    (crm, input) => crm.followUps(input),
   ),
   ...kinds.flatMap((kind) => [
     tool(
-      `${kind === "interactions" ? "log" : "create"}_${nouns[kind]}`,
+      kind === "interactions" ? "log_interaction" : `create_${nouns[kind]}`,
       `Create a ${nouns[kind]}${
         kind === "interactions"
           ? " with an optional atomic followUp."
@@ -158,8 +161,10 @@ const listed = (tool: Tool, kit: boolean) => ({
       ...(tool.name === "get" ? { reference: ["kind", "id"] } : {}),
       retry: tool.write ? "key" : "read",
       scope: tool.write ? "write" : "read",
-    },
-    ...(kit && tool.name === "get" ? { ui: { resourceUri: uri } } : {}),
+    } satisfies KitTool,
+    ...(kit && tool.name === "get"
+      ? { ui: { resourceUri: panel.resource.uri } }
+      : {}),
   },
 });
 const catalog = {
@@ -167,8 +172,20 @@ const catalog = {
   kit: tools.map((tool) => listed(tool, true)),
 };
 
+/** What the call was about: a record's id, and never what somebody wrote. */
+const itemOf = (value: unknown) => about.safeParse(value).data?.id ?? null;
+const about = z.object({ id });
+
+interface Options {
+  kit?: boolean;
+  /** Hears about every call of a tool, however it ended. */
+  report?: ((done: Done) => void) | undefined;
+}
 /** `enter` gives the CRM of whoever is connected, and throws when they may not come in any more. */
-export function createMcp(enter: () => Crm, kit = false) {
+export function createMcp(
+  enter: () => Crm,
+  { kit = false, report }: Options = {},
+) {
   const shown = kit ? catalog.kit : catalog.direct;
   const server = new Server(
     { name: "agent-crm-sdk", version },
@@ -180,19 +197,12 @@ export function createMcp(enter: () => Crm, kit = false) {
   );
   if (kit) {
     server.setRequestHandler(ListResourcesRequestSchema, () => ({
-      resources: [panel],
+      resources: [panel.resource],
     }));
     server.setRequestHandler(ReadResourceRequestSchema, ({ params }) => {
-      if (params.uri !== uri) refuse("not_found", "Unknown resource");
-      return {
-        contents: [
-          {
-            ...panel,
-            text: view,
-            _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
-          },
-        ],
-      };
+      if (params.uri !== panel.resource.uri)
+        refuse("not_found", "Unknown resource");
+      return { contents: [panel.contents] };
     });
   }
   server.setRequestHandler(ListToolsRequestSchema, () => {
@@ -201,12 +211,19 @@ export function createMcp(enter: () => Crm, kit = false) {
       tools: shown.filter((tool) => writes || tool.annotations.readOnlyHint),
     };
   });
-  server.setRequestHandler(CallToolRequestSchema, ({ params }) => {
+  server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+    const tool = tools[shown.findIndex(({ name }) => name === params.name)];
+    const input = params.arguments ?? {};
+    const started = performance.now();
+    const ended = (outcome: Done["outcome"], item: string | null) => {
+      const ms = performance.now() - started;
+      // A name that no tool has is what somebody wrote.
+      if (tool) report?.({ action: tool.name, outcome, item, ms });
+    };
     try {
-      const tool = tools[shown.findIndex(({ name }) => name === params.name)];
       if (!tool) refuse("not_found", "Unknown tool");
-      const input = params.arguments ?? {};
-      const value = tool.run(enter(), input);
+      const value = await tool.run(enter(), input);
+      ended("ok", itemOf(input) ?? itemOf(value));
       return {
         structuredContent: {
           value,
@@ -217,6 +234,7 @@ export function createMcp(enter: () => Crm, kit = false) {
       };
     } catch (error) {
       const { message, code, status } = problem(error);
+      ended(status >= 500 ? "failed" : "refused", itemOf(input));
       return {
         isError: true,
         content: [

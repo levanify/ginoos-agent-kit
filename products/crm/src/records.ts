@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Rows } from "./database.ts";
 import { refuse } from "./errors.ts";
+import type { Members } from "./members.ts";
 import {
   type Kind,
   type Links,
@@ -44,11 +45,11 @@ type Complete<K extends Kind> = (
 export class Records {
   readonly me: Member;
   readonly #rows: Rows;
-  readonly #members: Member[];
+  readonly #members: Members;
   readonly #via: string;
   readonly #tables: Tables;
 
-  constructor(rows: Rows, me: Member, members: Member[], via: string) {
+  constructor(rows: Rows, me: Member, members: Members, via: string) {
     this.#rows = rows;
     this.me = me;
     this.#members = members;
@@ -240,8 +241,8 @@ export class Records {
     return id;
   }
   #colleague(id: string) {
-    if (!this.#members.some((member) => member.id === id && !member.former))
-      refuse("invalid", "Unknown member");
+    const member = this.#members.get(id);
+    if (!member || member.former) refuse("invalid", "Unknown member");
   }
   #seenBy<T extends Guarded>(record: T, owner: string): T {
     if (!this.#visible(record, owner))

@@ -1,11 +1,29 @@
-import type { AgentIdentity, Identity, People } from "@agent-access/client";
+import {
+  type AgentIdentity,
+  type Done,
+  type Identity,
+  type People,
+  traceOf,
+} from "@agent-access/client";
 import type { Database } from "./database.ts";
-import { CrmError, refuse } from "./errors.ts";
+import {
+  accessDirectories,
+  type Directory,
+  localDirectory,
+  OUTSIDE,
+} from "./directory.ts";
+import { refuse } from "./errors.ts";
 import { LOCAL, Members } from "./members.ts";
 import type { Me } from "./schema.ts";
 import type { Session } from "./session.ts";
 
-export type Entered = { session: Session; me: Me };
+export interface Entered {
+  session: Session;
+  me: Me;
+  directory: Directory;
+  /** Tells Agent Access what an agent did. Not there for a member of a CRM without it. */
+  report?: (done: Done) => void;
+}
 /** Says who sent a request. There is one for a CRM with Agent Access and one for a CRM without. */
 export interface Door {
   /** Answers the pages for signing in, and sends a browser there that has to. Null when it may go on. */
@@ -36,6 +54,7 @@ const unauthorized = (message: string, headers: Headers) => {
  * may write. An agent may do what its scopes say, and only in the organization it was allowed for.
  */
 export function accessDoor(db: Database, people: People, origin: string): Door {
+  const organizationAt = accessDirectories(db, people);
   return {
     async page(request) {
       const handled = await people.handle(request);
@@ -66,19 +85,10 @@ export function accessDoor(db: Database, people: People, origin: string): Door {
         who,
         request.headers.get("x-organization"),
       );
-      const members = new Members(db.of(organization));
-      const { everybody, complete } = await directory(people, organization);
-      db.transaction("write", () =>
-        members.follow(
-          complete ? everybody : [...everybody, who.person],
-          complete,
-        ),
-      );
-      // The directory is newer than what Agent Access said about the person a minute ago, so they may have left.
-      const member = members.ofPerson(who.person.id);
-      if (!member) refuse("forbidden", OUTSIDE);
+      const { directory, memberOf } = organizationAt(organization);
+      const member = await memberOf(who.person.id);
       const agent = agentOf(who);
-      const trace = request.headers.get("x-kit-trace") ?? "";
+      const trace = traceOf(request);
       return {
         session: {
           organization,
@@ -86,7 +96,7 @@ export function accessDoor(db: Database, people: People, origin: string): Door {
           write: !agent || agent.scopes.includes("write"),
           via: !forAgents(request) ? "api" : agent?.kit ? "kit" : "mcp",
           ...(agent && {
-            agent: { id: agent.agent.id, ...(TRACE.test(trace) && { trace }) },
+            agent: { id: agent.agent.id, ...(trace && { trace }) },
           }),
         },
         me: {
@@ -96,12 +106,14 @@ export function accessDoor(db: Database, people: People, origin: string): Door {
             name,
           })),
         },
+        directory,
+        ...(agent && {
+          report: (done: Done) => people.record(agent, { ...done, trace }),
+        }),
       };
     },
   };
 }
-const OUTSIDE = "Choose an organization in Agent Access that you belong to.";
-const TRACE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 function organizationOf(
   who: Identity | AgentIdentity,
@@ -118,21 +130,6 @@ function organizationOf(
   if (agent && (!agent.scopes.includes("read") || agent.kit?.personal))
     refuse("forbidden", "Allow this agent to read CRM in Agent Access.");
   return id;
-}
-
-async function directory(people: People, organization: string) {
-  const everybody: { id: string; name: string }[] = [];
-  for (;;) {
-    const [page] = await people.call("members", {
-      principals: [`organization:${organization}`],
-      offset: everybody.length,
-    });
-    if (!page)
-      throw new CrmError("unavailable", "Agent Access gave no members.");
-    everybody.push(...page.people);
-    if (!page.more || !page.people.length)
-      return { everybody, complete: !page.more };
-  }
 }
 
 /** Without Agent Access: one organization on one computer. Whoever has a member's token is that member. */
@@ -158,6 +155,7 @@ export function localDoor(db: Database): Door {
           organization: LOCAL,
           organizations: [{ id: LOCAL, name: "This computer" }],
         },
+        directory: localDirectory,
       };
     },
   };
