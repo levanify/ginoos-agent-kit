@@ -147,7 +147,9 @@
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/random.test.ts: however requests are repeated and mixed, each key writes once and each version follows the last",
       "tests/organizations.test.ts: a write for one member is refused when another one is signed in",
-      "tests/browser/forms.ts: saving again after the answer was lost saves once, also when something was corrected since"
+      "tests/browser/forms.ts: saving again after the answer was lost saves once, also when something was corrected since",
+      "tests/browser/forms.ts: what is put back after the answer was lost is put back in the record",
+      "tests/browser/forms.ts: what was made private before it reached the server is never seen by others"
     ],
     "GET /v1/:kind/:id": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",

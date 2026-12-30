@@ -68,59 +68,85 @@ type Data = Record<string, unknown>;
 /** The record as it was after a save. */
 type Saved = { id: string; version: number };
 
-/** What sends the data. It is the same request however often it is sent, so the server does it once. */
+/** What sends the data. However often it is sent, the server does it once, because the key stays the same. */
 function request<K extends Kind>(
   kind: K,
   record: Saved | undefined,
   data: Data,
+  key: string,
 ): () => Promise<Saved> {
-  const key = crypto.randomUUID();
   if (!record) {
     const input = creating[kind].parse(data);
     return () => api.create(kind, input, key);
   }
-  if ("followUp" in data || "team" in data)
-    throw Error(
-      "This was saved already. Its follow-up and its team cannot be changed here.",
-    );
   const changes = changing[kind].parse(data);
   return () => api.update(kind, record.id, record.version, changes, key);
 }
-const changed = (before: Data, now: Data): Data =>
-  Object.fromEntries(
-    Object.keys({ ...before, ...now })
-      .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(now[key]))
-      .map((key) => [key, now[key]]),
+
+/** What a record keeps from its creation, as people call it. */
+const FIXED: Record<string, string> = {
+  private: "privacy",
+  team: "team",
+  dealIds: "deals",
+  pipeline: "pipeline",
+  followUp: "follow-up",
+};
+/** What an edit has to change in a record that was saved from `before`. */
+function changed(before: Data, now: Data): Data {
+  const keys = Object.keys({ ...before, ...now }).filter(
+    (key) => JSON.stringify(before[key]) !== JSON.stringify(now[key]),
   );
+  const restricts =
+    (keys.includes("private") && now.private) ||
+    (keys.includes("team") && !before.team);
+  if (restricts)
+    throw Error(
+      "This was saved already, and others can see it. That cannot be changed any more.",
+    );
+  // A field that is gone would be left out of the edit, and its old value would stay.
+  const fixed = keys.find((key) => key in FIXED || now[key] === undefined);
+  if (fixed)
+    throw Error(
+      `This was saved already. Its ${FIXED[fixed] ?? fixed} cannot be changed here.`,
+    );
+  return Object.fromEntries(keys.map((key) => [key, now[key]]));
+}
 
 /**
  * Saves what one form says, each time somebody clicks. Without an answer nobody knows whether it was saved. So
- * the same request is sent again first, and what was typed since is an edit of the record that it gives.
+ * the next request has the same key. The server does it when the first one never came. Otherwise it says that
+ * the key is used, the first one is asked again, and what was typed since is an edit of the record it gives.
  */
 export function saverOfForm() {
   let saved: { record: Saved; data: Data } | undefined;
-  let unanswered: { data: Data; send: () => Promise<Saved> } | undefined;
-  async function ask(asked: NonNullable<typeof unanswered>) {
-    const again = asked === unanswered;
-    unanswered = asked;
-    try {
-      saved = { record: await asked.send(), data: asked.data };
-      unanswered = undefined;
-    } catch (error) {
-      // Who is not let in now does not learn whether it was saved the first time.
-      if (
-        error instanceof CrmError &&
-        error.status < 500 &&
-        !(again && [401, 403].includes(error.status))
-      )
-        unanswered = undefined;
-      throw error;
-    }
-  }
-  return async (kind: Kind, record: Saved | undefined, data: Data) => {
-    if (unanswered) await ask(unanswered);
+  /** The server did one of these at most, because they share the key. Latest first. */
+  let unanswered:
+    | { key: string; sent: { data: Data; send: () => Promise<Saved> }[] }
+    | undefined;
+  return async function save(
+    kind: Kind,
+    record: Saved | undefined,
+    data: Data,
+  ): Promise<void> {
     const rest = saved ? changed(saved.data, data) : data;
-    if (saved && !Object.keys(rest).length) return;
-    await ask({ data, send: request(kind, saved?.record ?? record, rest) });
+    if (saved && !unanswered && !Object.keys(rest).length) return;
+    const key = unanswered?.key ?? crypto.randomUUID();
+    const send = request(kind, saved?.record ?? record, rest, key);
+    const sent = [{ data, send }, ...(unanswered?.sent ?? [])];
+    unanswered = { key, sent };
+    for (const each of sent)
+      try {
+        saved = { record: await each.send(), data: each.data };
+        unanswered = undefined;
+        break;
+      } catch (error) {
+        if (!(error instanceof CrmError)) throw error;
+        if (error.code === "key_reused" && each !== sent.at(-1)) continue;
+        // Who is not let in does not learn whether something was saved before.
+        if (error.status < 500 && ![401, 403].includes(error.status))
+          unanswered = undefined;
+        throw error;
+      }
+    if (saved?.data !== data) await save(kind, record, data);
   };
 }

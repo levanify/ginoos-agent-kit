@@ -39,9 +39,10 @@ export function InteractionForm({
         return {
           channel: text(form, "channel"),
           // An edit of the notes keeps the seconds and the zone that the time came with.
-          ...((!record || occurredAt !== minute) && {
-            occurredAt: new Date(occurredAt).toISOString(),
-          }),
+          occurredAt:
+            record && occurredAt === minute
+              ? record.occurredAt
+              : new Date(occurredAt).toISOString(),
           personIds: form.getAll("personIds"),
           companyIds: form.getAll("companyIds"),
           ...(!record && {

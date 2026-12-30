@@ -44,7 +44,9 @@ export function DealForm({
         currency: text(form, "currency"),
         closeDate: orNull(form, "closeDate"),
         source: text(form, "source"),
-        ...(form.has("reason") && { reason: text(form, "reason") }),
+        reason: form.has("reason")
+          ? text(form, "reason")
+          : (draft.reason ?? ""),
         roles,
         ...(form.has("restrict") && { team: form.getAll("team") }),
         ownerId: text(form, "ownerId"),
