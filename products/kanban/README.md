@@ -37,7 +37,7 @@ Open [localhost:4600](http://localhost:4600) and enter the temporary owner key p
 
 4. Sign in, choose an organization in the sidebar and create a project. Choose **New task**, set the assignee, priority and deadline, then save. Your colleague sees the assignment in **Inbox** and **My tasks**.
 
-Every member of the selected organization can read and edit its projects. Project creators and organization admins manage workflow settings and project archival. The server checks the organization directory before accepting assignments. A former member's existing tasks retain their historical ID until reassigned. The workspace picker returns the first 1,000 people. Use the members tool for paged search. A partial directory must never be taken as proof that a person does not exist.
+Every member of the selected organization can read and edit its projects. Project creators and organization admins manage workflow settings and project archival. The server asks the organization directory about an assignee before accepting an assignment. A former member's existing tasks retain their historical ID until reassigned. The workspace picker returns the first 1,000 people. Use the members tool for paged search. A partial directory must never be taken as proof that a person does not exist.
 
 ## Plan and deliver
 
@@ -66,7 +66,7 @@ pnpm test:browser
 pnpm pack
 ```
 
-The browser test starts an isolated in-memory server with the Agent Access test provider. Set `CHROMIUM` if your executable is outside /usr/bin/chromium. Install the resulting tarball in another Node project with `pnpm add /path/to/agent-kanban-sdk-0.2.0.tgz`. Import `Kanban` from `agent-kanban-sdk`. The package also includes the `agent-kanban` server command.
+The browser tests start isolated in-memory servers with the Agent Access test provider. Set `CHROMIUM` to your browser, or run `pnpm exec playwright install chromium` once. [AGENTS.md](AGENTS.md) says where things go. Install the resulting tarball in another Node project with `pnpm add /path/to/agent-kanban-sdk-0.2.0.tgz`. Import `Kanban` from `agent-kanban-sdk`. The package also includes the `agent-kanban` server command.
 
 [Runnable SDK example](examples/team.mjs) · [API, MCP and storage guide](docs/api.md) · [Research and scope](docs/research.md)
 
