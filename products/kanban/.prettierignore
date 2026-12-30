@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+*.md
+test/released
+scripts/standard.mjs

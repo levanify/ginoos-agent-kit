@@ -1,63 +1,21 @@
 import { readFileSync } from "node:fs";
-import type { People, AgentIdentity, Identity } from "@agent-access/client";
+import type { Connecting, Identity, People } from "@agent-access/client";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { type Kanban, requireThat as check, type Session } from "./index.js";
+import { type Kanban, requireThat as check } from "./index.js";
 import { actions, mcp, problem } from "./tools.js";
+import { visit, visitorFrom } from "./visit.js";
 
-export async function sessionFor(
-  people: People,
-  who: Identity | AgentIdentity,
-  org: string,
-): Promise<Session> {
-  const membership = who.organizations.find((o) => o.id === org);
-  check(
-    membership && who.principals.includes(`organization:${org}`),
-    "Select an organization you belong to",
-    "forbidden",
-  );
-  const agent = "agent" in who ? who : null;
-  check(
-    !agent || (agent.organization === org && agent.scopes.includes("read")),
-    "Agent cannot access this organization",
-    "forbidden",
-  );
-  const members: Session["members"] = [];
-  const seen = new Set<string>();
-  let more = true;
-  for (let offset = 0; more && offset < 100000;) {
-    const [directory] = await people.call("members", {
-      principals: [`organization:${org}`],
-      ...{ offset },
-    });
-    check(
-      directory?.principal === `organization:${org}`,
-      "Directory unavailable",
-      "forbidden",
-    );
-    more = directory.more;
-    const previous = members.length;
-    for (const { id, name } of directory.people) {
-      if (!seen.has(id)) {
-        members.push({ id, name });
-        seen.add(id);
-      }
-    }
-    if (previous === members.length) break;
-    offset += directory.people.length;
-  }
-  const { id, name } = who.person;
-  if (more && !seen.has(id)) members.push({ id, name });
-  return {
-    organization: org,
-    delegated: !!agent?.kit,
-    directoryPartial: more,
-    members,
-    actor: { id, name, ...(agent ? { agent: agent.agent } : {}) },
-    admin: membership.role === "admin",
-    write: !agent || agent.scopes.includes("write"),
-  };
-}
+/** What the page asks for first. */
+export type Me = {
+  organizations: { id: string; name: string }[];
+  connecting: Connecting;
+};
+const me = async (people: People, who: Identity): Promise<Me> => ({
+  organizations: who.organizations.map(({ id, name }) => ({ id, name })),
+  connecting: await people.connecting(who),
+});
+
 export function application(db: Kanban, people: People, origin: string) {
   const app = new Hono();
   app.onError((err) => {
@@ -105,32 +63,26 @@ export function application(db: Kanban, people: People, origin: string) {
       );
     if (req.method !== "POST") return c.text("POST required", 405);
     if (!useAgent && source !== origin) return c.text("Origin required", 403);
-    if (path === "/api/me" && !useAgent) {
-      return c.json({
-        organizations: who.organizations.map(({ id, name }) => ({ id, name })),
-        connecting: await people.connecting(who),
-      });
-    }
+    if (path === "/api/me" && !useAgent) return c.json(await me(people, who));
     const org =
       req.headers.get("x-organization") ??
       ("organization" in who ? who.organization : who.organizations[0]?.id);
     check(typeof org === "string", "An organization is required", "forbidden");
-    const session = await sessionFor(people, who, org);
+    const visitor = visitorFrom(who, org);
     const trace = req.headers.get("x-kit-trace");
     if (
-      session.delegated &&
+      visitor.delegated &&
       trace &&
       /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(trace)
     )
-      session.trace = trace;
-    const methods = actions(db.for(session), session);
-    if (path === "/mcp")
-      return mcp(req, methods, session.write, !!session.delegated);
-    const name = path.slice(5) as keyof typeof methods;
-    if (!path.startsWith("/api/") || !Object.hasOwn(methods, name))
+      visitor.trace = trace;
+    const tools = actions(visit(db, people, visitor));
+    if (path === "/mcp") return mcp(req, tools, visitor);
+    const name = path.slice(5) as keyof typeof tools;
+    if (!path.startsWith("/api/") || !Object.hasOwn(tools, name))
       return c.notFound();
     const body = await req.json().catch(() => null);
-    return Response.json(methods[name].run(body));
+    return Response.json((await tools[name].run(body)).result);
   });
   return app;
 }

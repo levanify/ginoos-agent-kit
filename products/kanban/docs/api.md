@@ -9,6 +9,9 @@ Send JSON via POST to `/api/<name>`. A browser uses a session cookie, the matchi
 | Name | Input | Result |
 | --- | --- | --- |
 | workspace | `{}` | Organization, member IDs and names, actor, write/admin flags, unread count and project summaries |
+| projects | `{ "text":"web" }` or `{}` | Up to 30 active projects by name or key. `next` is the `after` of the following page |
+| members | `{ "text":"ana" }` or `{}` | Up to 100 people by name, with their IDs. `next` is the `after` of the following page. `partial` means that the directory could not be read to its end |
+| task | `{ "project":"WEB","task":"WEB-1" }` | One task with the revision of its project |
 | project | `{ "project":"WEB" }` | Snapshot with revision, tasks including archived items, columns, cycles and views |
 | search | `{ "project":"WEB", "filter":{"priority":"urgent"} }` | Tasks in rank order. Omit project to search all active projects |
 | metrics | Same input as search with a required project | Task, point and flow totals |
@@ -56,6 +59,6 @@ See [the runtime schemas](../src/model.ts) for exact keys and limits. The root e
 
 ## Embedding
 
-The Node SDK trusts the calling process. Construct a fresh session for every request from verified identity and directory data. A session is a snapshot of permissions. Never accept it from a client or reuse one after membership changes. The bundled server handles this for you. See [the runnable example](../examples/team.mjs).
+The Node SDK trusts the calling process. Construct a fresh session for every request from verified identity and directory data. A session is a snapshot of permissions. Never accept it from a client or reuse one after membership changes. The bundled server handles this for you. In a large organization `members` can be short: open a workspace with the actor alone, ask your directory about the actor and the IDs that `workspace.concerns(change)` gives, and commit in a session with those who are still members. See [the runnable example](../examples/team.mjs).
 
 The SDK stores one JSON snapshot per project plus append-only history and a private inbox in SQLite. Keep the database on a local filesystem. Stop the server before copying the database and any WAL files, or take a consistent SQLite backup. The browser polls for changes every 15 seconds while idle. Large boards and high write concurrency need separate benchmarking.

@@ -181,6 +181,34 @@ export function apply(
   return t;
 }
 
+/** Why somebody is told of a change to a task. */
+export type Reason = "comment" | "moved" | "assigned";
+/** Whom a change to a task concerns. `concerned` names all of them before the change is made. */
+export function told(e: Edit, t: Task, previous: string | null | undefined) {
+  const reason: Reason =
+    e.type === "comment" ? "comment" : e.type === "move" ? "moved" : "assigned";
+  const to =
+    reason === "assigned"
+      ? [t.assignee === previous ? null : t.assignee]
+      : [t.assignee, t.reporter];
+  return { reason, to: people(to) };
+}
+/** Everybody whom these edits can assign or tell. */
+export function concerned(p: Project | undefined, edits: Edit[]) {
+  return people(
+    edits.flatMap((e) => {
+      const t = "task" in e && p?.tasks.find(({ id }) => id === e.task);
+      return [
+        ...("fields" in e ? [e.fields.assignee] : []),
+        ...(t ? [t.assignee, t.reporter] : []),
+      ];
+    }),
+  );
+}
+const people = (ids: (string | null | undefined)[]) => [
+  ...new Set(ids.filter((id) => typeof id === "string")),
+];
+
 export function validate(p: Project) {
   for (const c of p.columns) {
     check(

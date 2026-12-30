@@ -1,5 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
-import { apply, emptyProject, validate, select } from "./engine.js";
+import {
+  apply,
+  concerned,
+  emptyProject,
+  type Reason,
+  select,
+  told,
+  validate,
+} from "./engine.js";
 import {
   change,
   key,
@@ -20,7 +28,7 @@ export type Notice = {
   title: string;
   author: Session["actor"];
   at: string;
-  reason: "comment" | "moved" | "assigned";
+  reason: Reason;
 };
 /** Open one store per database. Sessions are constructed by the trusted host, never from request bodies. */
 export class Kanban {
@@ -141,16 +149,12 @@ export class Kanban {
               : null;
           const item = apply(p, action, s, at);
           if (item) {
-            const recipients = new Set<string>();
-            if (item.assignee && item.assignee !== previous)
-              recipients.add(item.assignee);
-            if (action.type === "comment" || action.type === "move") {
-              recipients.add(item.reporter);
-              if (item.assignee) recipients.add(item.assignee);
-            }
-            recipients.delete(s.actor.id);
-            for (const recipient of recipients) {
-              if (s.members.some((m) => m.id === recipient))
+            const { reason, to } = told(action, item, previous);
+            for (const recipient of to) {
+              if (
+                recipient !== s.actor.id &&
+                s.members.some((m) => m.id === recipient)
+              )
                 notify.run(
                   org,
                   recipient,
@@ -159,12 +163,7 @@ export class Kanban {
                     author: s.actor,
                     task: item.id,
                     title: item.title,
-                    reason:
-                      action.type === "comment"
-                        ? "comment"
-                        : action.type === "move"
-                          ? "moved"
-                          : "assigned",
+                    reason,
                   }),
                 );
             }
@@ -200,6 +199,14 @@ export class Kanban {
     return {
       get,
       commit,
+      /**
+       * The IDs of everybody whom a change can assign or notify. A host with a large directory needs
+       * only these people, and the actor, as `members` of the session that commits it.
+       */
+      concerns: (input: Change) => {
+        const { project, edits } = change.parse(input);
+        return concerned(find(project), edits);
+      },
       unread: () =>
         Number(
           db

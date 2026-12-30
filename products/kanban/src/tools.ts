@@ -1,40 +1,85 @@
-import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { z } from "zod";
+import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { z } from "zod";
 import {
   change,
   filters,
+  KanbanError,
   key,
   report,
-  KanbanError,
-  type Workspace,
-  type Session,
+  requireThat as check,
 } from "./index.js";
+import type { Visit, Visitor } from "./visit.js";
 
-export function actions(db: Workspace, s: Session) {
-  function tool<T extends z.ZodObject>(
-    description: string,
-    schema: T,
-    fn: (input: z.output<T>) => unknown,
-  ) {
+/**
+ * What Kit and other clients are told of a tool: docs/product-contract.md in agent-kit. A `write` is
+ * hidden from an agent that may only read, and refused for one that calls it anyway.
+ */
+type Contract =
+  | {
+      scope: "read";
+      retry: "read";
+      /** The inputs that name one thing, which others can then refer to. */
+      reference?: string[];
+      /** Lists recent work. It says which input takes the words to look for. */
+      home?: { search: string };
+    }
+  | {
+      scope: "write";
+      /** `key`: safe to send again with the same requestId. `reconcile`: read the state first. */
+      retry: "key" | "reconcile";
+      /** Inputs that Kit must send, although others may leave them out. */
+      requires?: string[];
+    };
+const read = { scope: "read", retry: "read" } as const;
+/** One piece of work that Kit shows at home. */
+interface Item {
+  id: string;
+  type: string;
+  title: string;
+  open: { tool: string; arguments: Record<string, unknown> };
+}
+
+/** Everything that an agent can do. HTTP and MCP are both made from this list. */
+export function actions(visit: Visit) {
+  const { visitor } = visit;
+  function tool<Input extends z.ZodObject, Result extends object>(given: {
+    description: string;
+    contract: Contract;
+    input: Input;
+    run: (input: z.output<Input>) => Promise<Result>;
+    items?: (result: Result) => Item[];
+    /** Its result can be shown in the project panel. */
+    panel?: true;
+  }) {
     return {
-      description,
-      schema,
-      run: (value: unknown) => fn(schema.parse(value)),
+      ...given,
+      async run(value: unknown) {
+        const input = given.input.parse(value);
+        check(
+          given.contract.scope === "read" || visitor.write,
+          "Read-only session",
+          "forbidden",
+        );
+        const result = await given.run(input);
+        return { result, items: given.items?.(result) };
+      },
     };
   }
   return {
-    projects: tool(
-      "Find active projects by name or key. Open a project with project.",
-      z.strictObject({
+    projects: tool({
+      description:
+        "Find active projects by name or key. Open a project with project.",
+      contract: { ...read, home: { search: "text" } },
+      input: z.strictObject({
         text: z.string().max(200).optional(),
         after: z.int().nonnegative().default(0),
       }),
-      ({ text, after }) => {
+      run: async ({ text, after }) => {
         const needle = text?.toLowerCase() ?? "";
-        const projects = db
+        const projects = (await visit.enter())
           .list()
           .filter(
             (p) =>
@@ -46,86 +91,120 @@ export function actions(db: Workspace, s: Session) {
           ...(projects.length > after + 30 ? { next: after + 30 } : {}),
         };
       },
-    ),
-    task: tool(
-      "Read one task with the current project revision.",
-      z.strictObject({ project: key, task: z.string().min(1).max(160) }),
-      ({ project, task }) => {
-        const snapshot = db.get(project);
+      items: ({ projects }) =>
+        projects.map((p) => ({
+          id: p.key,
+          type: "project",
+          title: p.name,
+          open: { tool: "project", arguments: { project: p.key } },
+        })),
+    }),
+    task: tool({
+      description: "Read one task with the current project revision.",
+      contract: { ...read, reference: ["project", "task"] },
+      input: z.strictObject({
+        project: key,
+        task: z.string().min(1).max(160),
+      }),
+      run: async ({ project, task }) => {
+        const snapshot = (await visit.enter()).get(project);
         const item = snapshot.tasks.find((t) => t.id === task);
-        if (!item) throw new KanbanError("missing", "Task unavailable");
+        check(item, "Task unavailable", "missing");
         return { project, revision: snapshot.revision, task: item };
       },
-    ),
-    workspace: tool(
-      "List projects, organization members and your permissions.",
-      z.strictObject({}),
-      () => ({
-        ...s,
-        members: s.members.slice(0, 1000),
-        directoryPartial: s.directoryPartial || s.members.length > 1000,
-        projects: db.list(),
-        unread: db.unread(),
-      }),
-    ),
-    members: tool(
-      "Find eligible assignees by name. Use the returned member ID.",
-      z.strictObject({
+    }),
+    workspace: tool({
+      description: "List projects, organization members and your permissions.",
+      contract: read,
+      input: z.strictObject({}),
+      run: async () => {
+        const { workspace, members, partial } = await visit.overview();
+        return {
+          ...visitor,
+          members,
+          directoryPartial: partial,
+          projects: workspace.list(),
+          unread: workspace.unread(),
+        };
+      },
+    }),
+    members: tool({
+      description:
+        "Find eligible assignees by name. Use the returned member ID.",
+      contract: read,
+      input: z.strictObject({
         text: z.string().max(160).optional(),
         after: z.int().nonnegative().default(0),
       }),
-      ({ text, after }) => {
-        const matches = s.members.filter((m) =>
-          m.name.toLowerCase().includes(text?.toLowerCase() ?? ""),
-        );
-        return {
-          members: matches.slice(after, after + 100),
-          partial: !!s.directoryPartial,
-          ...(matches.length > after + 100 ? { next: after + 100 } : {}),
-        };
-      },
-    ),
-    inbox: tool(
-      "Latest 100 notifications for the signed-in person. Page backwards using the last ID.",
-      z.strictObject({ before: z.int().positive().optional() }),
-      (q) => db.inbox(q.before),
-    ),
-    markRead: tool(
-      "Mark your notifications read through an inclusive ID.",
-      z.strictObject({ through: z.int().positive() }),
-      (q) => db.markRead(q.through),
-    ),
-    project: tool(
-      "Read a project, ordered tasks, columns, cycles and saved views.",
-      z.strictObject({ project: key }),
-      (q) => db.get(q.project),
-    ),
-    search: tool(
-      "Find matching tasks across active projects or in one project. Filter by assignee ID, priority, overdue or blocked.",
-      z.strictObject({ project: key.optional(), filter: filters.optional() }),
-      (q) => db.search(q.filter, q.project),
-    ),
-    metrics: tool(
-      "Count tasks, estimates, overdue and blocked work and average cycle hours.",
-      z.strictObject({ project: key, filter: filters.optional() }),
-      (q) => report(db.get(q.project), q.filter),
-    ),
-    history: tool(
-      "Read activity in revision order, after an exclusive revision.",
-      z.strictObject({
+      run: ({ text, after }) => visit.find(text ?? "", after, 100),
+    }),
+    inbox: tool({
+      description:
+        "Latest 100 notifications for the signed-in person. Page backwards using the last ID.",
+      contract: read,
+      input: z.strictObject({ before: z.int().positive().optional() }),
+      run: async ({ before }) => (await visit.enter()).inbox(before),
+    }),
+    markRead: tool({
+      description: "Mark your notifications read through an inclusive ID.",
+      contract: { scope: "write", retry: "reconcile" },
+      input: z.strictObject({ through: z.int().positive() }),
+      run: async ({ through }) => (await visit.enter()).markRead(through),
+    }),
+    project: tool({
+      description:
+        "Read a project, ordered tasks, columns, cycles and saved views.",
+      contract: read,
+      input: z.strictObject({ project: key }),
+      run: async ({ project }) => (await visit.enter()).get(project),
+      panel: true,
+    }),
+    search: tool({
+      description:
+        "Find matching tasks across active projects or in one project. Filter by assignee ID, priority, overdue or blocked.",
+      contract: read,
+      input: z.strictObject({
+        project: key.optional(),
+        filter: filters.optional(),
+      }),
+      run: async ({ filter, project }) =>
+        (await visit.enter()).search(filter, project),
+    }),
+    metrics: tool({
+      description:
+        "Count tasks, estimates, overdue and blocked work and average cycle hours.",
+      contract: read,
+      input: z.strictObject({ project: key, filter: filters.optional() }),
+      run: async ({ project, filter }) =>
+        report((await visit.enter()).get(project), filter),
+    }),
+    history: tool({
+      description:
+        "Read activity in revision order, after an exclusive revision.",
+      contract: read,
+      input: z.strictObject({
         project: key,
         after: z.int().optional(),
         limit: z.int().optional(),
       }),
-      (q) => db.history(q.project, q.after, q.limit),
-    ),
-    commit: tool(
-      "Apply ordered edits atomically. Use expectedRevision to guard against stale edits and requestId for retries. Use member IDs for assignee and YYYY-MM-DD for dates. New projects start with backlog, todo, doing, review, done. Omit before to append.",
-      change,
-      db.commit,
-    ),
+      run: async ({ project, after, limit }) =>
+        (await visit.enter()).history(project, after, limit),
+    }),
+    commit: tool({
+      description:
+        "Apply ordered edits atomically. Use expectedRevision to guard against stale edits and requestId for retries. Use member IDs for assignee and YYYY-MM-DD for dates. New projects start with backlog, todo, doing, review, done. Omit before to append.",
+      contract: {
+        scope: "write",
+        retry: "key",
+        requires: ["expectedRevision", "requestId"],
+      },
+      input: change,
+      run: visit.commit,
+    }),
   };
 }
+export type Tools = ReturnType<typeof actions>;
+
 export function problem(err: unknown) {
   if (err instanceof z.ZodError)
     return {
@@ -153,14 +232,17 @@ const uri =
   "ui://agent-kanban/project-" +
   createHash("sha256").update(panel).digest("hex").slice(0, 16) +
   ".html";
+const { version } = z
+  .object({ version: z.string() })
+  .parse(
+    JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ),
+  );
 const mimeType = "text/html;profile=mcp-app";
-export async function mcp(
-  request: Request,
-  tools: ReturnType<typeof actions>,
-  write: boolean,
-  delegated = false,
-) {
-  const server = new McpServer({ name: "agent-kanban", version: "0.2.0" });
+export async function mcp(request: Request, tools: Tools, visitor: Visitor) {
+  const { write, delegated } = visitor;
+  const server = new McpServer({ name: "agent-kanban", version });
   server.registerResource("Kanban project", uri, { mimeType }, async () => ({
     contents: [
       {
@@ -172,77 +254,44 @@ export async function mcp(
     ],
   }));
   for (const [name, tool] of Object.entries(tools)) {
-    const mutates = name === "commit" || name === "markRead";
-    if (mutates && !write) continue;
+    const { description, contract, input, panel, run } = tool;
+    if (contract.scope === "write" && !write) continue;
     server.registerTool(
       name,
       {
-        description: tool.description,
-        inputSchema: tool.schema,
-        annotations: { readOnlyHint: !mutates },
+        description,
+        inputSchema: input,
+        annotations: { readOnlyHint: contract.scope === "read" },
         _meta: {
-          kit: {
-            v: 1,
-            actionVersion: 1,
-            ...(name === "task" ? { reference: ["project", "task"] } : {}),
-            scope: mutates ? "write" : "read",
-            retry: name === "commit" ? "key" : mutates ? "reconcile" : "read",
-            ...(name === "commit"
-              ? { requires: ["expectedRevision", "requestId"] }
-              : {}),
-            ...(name === "projects" ? { home: { search: "text" } } : {}),
-          },
-          ...(name === "project" ? { ui: { resourceUri: uri } } : {}),
+          kit: { v: 1, actionVersion: 1, ...contract },
+          ...(panel ? { ui: { resourceUri: uri } } : {}),
         },
       },
       async (args: unknown) => {
         try {
-          const result = tool.run(args);
-          const projects =
-            name === "projects"
-              ? z
-                  .object({
-                    projects: z.array(z.object({ key, name: z.string() })),
-                  })
-                  .parse(result).projects
-              : undefined;
+          const { result, items } = await run(args);
           return {
             content: [{ type: "text" as const, text: JSON.stringify(result) }],
             structuredContent: Array.isArray(result)
               ? { items: result }
-              : z.record(z.string(), z.unknown()).parse(result),
+              : { ...result },
             _meta: {
               kanban: { write, delegated },
-              kit: {
-                ...(projects
-                  ? {
-                      items: projects.map((p) => ({
-                        id: p.key,
-                        type: "project",
-                        title: p.name,
-                        open: {
-                          tool: "project",
-                          arguments: { project: p.key },
-                        },
-                      })),
-                    }
-                  : {}),
-              },
+              kit: items ? { items } : {},
             },
           };
         } catch (err) {
+          const failure = problem(err);
           return {
             isError: true,
             _meta: {
               kit:
-                problem(err).status === 500
+                failure.status === 500
                   ? { unconfirmed: true }
                   : { refused: "request" },
-              error: { code: problem(err).error },
+              error: { code: failure.error },
             },
-            content: [
-              { type: "text" as const, text: JSON.stringify(problem(err)) },
-            ],
+            content: [{ type: "text" as const, text: JSON.stringify(failure) }],
           };
         }
       },

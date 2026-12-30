@@ -229,3 +229,37 @@ test("optional properties set to undefined preserve defaults and existing values
   assert.deepEqual(task("WEB-4").labels, []);
   assert.equal(task("WEB-4").priority, "none");
 });
+
+test("a request ID belongs to one person or agent", (t) => {
+  const { db, w } = fixture(t);
+  const cmd: Change = {
+    project: "WEB",
+    edits: [create("Same")],
+    requestId: "x",
+  };
+  const agent = { id: "con", name: "Planner" };
+  const revisions = [
+    w,
+    db.for({ ...s, actor: ben }),
+    db.for({ ...s, actor: { ...actor, agent } }),
+    w,
+  ].map((each) => each.commit(cmd).revision);
+  assert.deepEqual(revisions, [2, 3, 4, 2]);
+});
+
+test("the creator and organization admins configure a project", (t) => {
+  const { db, edit, read } = fixture(t);
+  const rename = (name: string): Change => ({
+    project: "WEB",
+    edits: [{ type: "configure", name }],
+  });
+  const other = { ...s, actor: ben };
+  assert.throws(() => db.for(other).commit(rename("No")), {
+    code: "forbidden",
+  });
+  db.for({ ...other, admin: true }).commit(rename("Admin"));
+  assert.equal(read().name, "Admin");
+  edit({ type: "configure", archived: true });
+  assert.throws(() => edit(create("Late")), { code: "conflict" });
+  edit({ type: "configure", archived: false }, create("On time"));
+});

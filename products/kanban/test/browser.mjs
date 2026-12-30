@@ -2,7 +2,7 @@ import { chromium } from "@playwright/test";
 import { serve } from "@hono/node-server";
 import { pretendPeople } from "@agent-access/client/testing";
 import { Kanban } from "../dist/index.js";
-import { application, sessionFor } from "../dist/http.js";
+import { application } from "../dist/http.js";
 import { seed } from "../dist/demo.js";
 import assert from "node:assert/strict";
 const origin = "http://127.0.0.1:14600";
@@ -17,7 +17,13 @@ const ana = people.person("Ana Park", org),
 people.person("Other team", people.organization("Other"));
 const db = new Kanban();
 seed(
-  db.for(await sessionFor(people, await people.identity(ana.id), org)),
+  db.for({
+    organization: org,
+    actor: { id: ana.id, name: "Ana Park" },
+    members: [{ id: ana.id, name: "Ana Park" }],
+    admin: false,
+    write: true,
+  }),
   ana.id,
 );
 const browser = await chromium.launch({
