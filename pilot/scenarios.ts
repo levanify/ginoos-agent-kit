@@ -15,6 +15,7 @@ interface Scenario {
   bobId: string;
   org: string;
   office: string;
+  sites: string;
   enableSites(): Promise<void>;
   setSites(state: "disabled" | "enabled"): void;
   refresh(): Promise<string>;
@@ -51,6 +52,7 @@ export async function exercise({
   bobId,
   org,
   office,
+  sites,
 }: Scenario) {
   const sessions: Client[] = [];
   async function connect(token: string) {
@@ -310,6 +312,29 @@ export async function exercise({
         })
       ).isError,
     );
+    assert.ok((await first.raw("sites_publish_site", publication)).isError);
+    const signIn = await fetch(sites + "/access/signin", {
+      redirect: "manual",
+    });
+    const auth = await alice.send(signIn.headers.get("location")!);
+    const session = await fetch(auth.headers.get("location")!, {
+      redirect: "manual",
+      headers: { cookie: cookie(signIn) },
+    });
+    assert.ok([302, 303].includes(session.status));
+    const review = await fetch(sites + "/sites/" + site.id, {
+      method: "POST",
+      redirect: "manual",
+      headers: { origin: sites, cookie: cookie(session) },
+      body: new URLSearchParams({
+        do: "approve-agent",
+        version: "2",
+        live: "0",
+        address: z.string().parse(draft.url),
+      }),
+    });
+    assert.equal(review.status, 303, "Human review of version 2");
+    assert.match(review.headers.get("location") ?? "", /done=approved/);
     assert.equal(
       (await first.call("sites_publish_site", publication)).version,
       2,
