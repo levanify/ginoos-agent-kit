@@ -3,18 +3,18 @@
  "form": "synthetic",
  "question": "How much must a model read before it does anything?",
  "data": {
-  "source": "evals/tools.ts with tables v0.8.0-23-g0214189-dirty, whiteboard v0.6.0-16-ga5fa52b-dirty, video v0.2.0-41-gcdb46aa, brain v0.4.0-26-g0aa8a81, memory v0.8.0-15-g15d8743, kanban v0.2.0-47-g7f81d49, crm v0.2.0-38-ga236511, sites v0.4.0-32-g2db3a1a",
+  "source": "evals/tools.ts with tables v0.8.0-63-g1247df6, whiteboard v0.6.0-36-g5e387be, video v0.2.0-65-gdb26d78, brain v0.4.0-75-gd09d5b3, memory v0.8.0-50-g8b266e1, kanban v0.2.0-55-gc73a255, crm v0.2.0-54-gf057f96, sites v0.4.0-63-g456d0ef",
   "version": "1",
   "licence": "Apache-2.0"
  },
  "subject": {
   "name": "agent-kit",
-  "version": "0.1.0 (eb16556, with changes)"
+  "version": "0.1.0 (3b80d89, with changes)"
  },
  "run": {
   "command": "pnpm bench",
   "machine": "Apple M4 x10",
-  "at": "2026-12-30T17:43:27.624Z",
+  "at": "2026-12-30T20:01:56.913Z",
   "model": null
  },
  "metrics": {
@@ -23,12 +23,12 @@
  },
  "main": "tokens",
  "cases": [
-  { "id": "all products", "group": "everything", "values": { "tokens": 35818.25, "tools": 111 } },
+  { "id": "all products", "group": "everything", "values": { "tokens": 35843, "tools": 111 } },
   { "id": "all of kit", "group": "whole product", "values": { "tokens": 254.75, "tools": 3 } },
   { "id": "all of tables", "group": "whole product", "values": { "tokens": 6607.25, "tools": 18 } },
   { "id": "all of whiteboard", "group": "whole product", "values": { "tokens": 3560.75, "tools": 16 } },
-  { "id": "all of video", "group": "whole product", "values": { "tokens": 7178.75, "tools": 23 } },
-  { "id": "all of brain", "group": "whole product", "values": { "tokens": 3264.75, "tools": 7 } },
+  { "id": "all of video", "group": "whole product", "values": { "tokens": 7189.25, "tools": 23 } },
+  { "id": "all of brain", "group": "whole product", "values": { "tokens": 3279, "tools": 7 } },
   { "id": "all of memory", "group": "whole product", "values": { "tokens": 623.25, "tools": 3 } },
   { "id": "all of kanban", "group": "whole product", "values": { "tokens": 3683, "tools": 11 } },
   { "id": "all of crm", "group": "whole product", "values": { "tokens": 6806.75, "tools": 16 } },
@@ -82,7 +82,7 @@
   { "id": "video_inspect_media", "group": "one tool of video", "from": "video", "values": { "tokens": 191.25 } },
   { "id": "video_analyze_media", "group": "one tool of video", "from": "video", "values": { "tokens": 282.5 } },
   { "id": "video_edit_video", "group": "one tool of video", "from": "video", "values": { "tokens": 1308 } },
-  { "id": "video_cut_video", "group": "one tool of video", "from": "video", "values": { "tokens": 1393.5 } },
+  { "id": "video_cut_video", "group": "one tool of video", "from": "video", "values": { "tokens": 1404 } },
   { "id": "video_list_comments", "group": "one tool of video", "from": "video", "values": { "tokens": 120.25 } },
   { "id": "video_comment_video", "group": "one tool of video", "from": "video", "values": { "tokens": 179.5 } },
   { "id": "video_resolve_comment", "group": "one tool of video", "from": "video", "values": { "tokens": 182.5 } },
@@ -97,7 +97,7 @@
   { "id": "brain_entities", "group": "one tool of brain", "from": "brain", "values": { "tokens": 222 } },
   { "id": "brain_open", "group": "one tool of brain", "from": "brain", "values": { "tokens": 315 } },
   { "id": "brain_related", "group": "one tool of brain", "from": "brain", "values": { "tokens": 202.75 } },
-  { "id": "brain_feed", "group": "one tool of brain", "from": "brain", "values": { "tokens": 766.75 } },
+  { "id": "brain_feed", "group": "one tool of brain", "from": "brain", "values": { "tokens": 781 } },
   { "id": "brain_feeding_plan", "group": "one tool of brain", "from": "brain", "values": { "tokens": 185.25 } },
   { "id": "brain_correct", "group": "one tool of brain", "from": "brain", "values": { "tokens": 199.25 } },
   { "id": "memory_recall", "group": "one tool of memory", "from": "memory", "values": { "tokens": 225 } },
