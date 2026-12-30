@@ -405,3 +405,17 @@ test("offline privacy recovery protects history and retires cached write respons
   assert.equal(first(revisions).via, "privacy");
   assert.equal(first(revisions).record.version, 3);
 });
+
+test("an import takes quoted cells without the spaces around them, as its preview does", async (t) => {
+  const { api } = await setup(t);
+  const csv =
+    'name,email,company\nPat,pat@example.com," "\nNoor,noor@example.com,Lumen\nIda,ida@example.com,"Lumen "';
+  assert.deepEqual(
+    (await api.importPeople(csv)).rows.map(({ result }) => result),
+    ["New", "New", "New"],
+  );
+  assert.equal((await api.importPeople(csv, true)).added, 3);
+  const { people, companies } = await api.workspace();
+  assert.equal(first(people).companyId, first(companies).id);
+  assert.equal(companies.length, 1);
+});
