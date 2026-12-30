@@ -44,6 +44,22 @@ test("the page learns who somebody is and how to connect an agent", async (t) =>
   assert.equal((await post("/api/me", {}, headers)).status, 404);
 });
 
+test("a page of one person does nothing for another who signed in", async (t) => {
+  const { a, b, post } = setup(t);
+  const page = (cookie: string) => ({ cookie, "x-member": a.id });
+  const send = (path: string, body: object, cookie: string) =>
+    post(path, body, page(cookie));
+  const me = await post("/api/me", {}, { cookie: a.cookie });
+  assert.deepEqual((await me.json()).person, { id: a.id, name: "Anna" });
+  const refused = await send("/api/commit", create(null), b.cookie);
+  assert.equal(refused.status, 401);
+  assert.equal((await send("/api/workspace", {}, b.cookie)).status, 401);
+  const none = await send("/api/project", { project }, a.cookie);
+  assert.equal(none.status, 404, "Nothing was made");
+  const made = await send("/api/commit", create(null), a.cookie);
+  assert.equal(made.status, 200);
+});
+
 test("the page gets the names of the people in a project", async (t) => {
   const { people, org, a, b, c, post, agent } = setup(t);
   const cookie = { cookie: b.cookie };
