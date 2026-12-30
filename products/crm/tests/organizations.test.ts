@@ -354,6 +354,20 @@ test("a page elsewhere cannot write with somebody's session", async (t) => {
   assert.equal((await alex("/v1/companies", data)).status, 200);
 });
 
+test("a write for one member is refused when another one is signed in", async (t) => {
+  const { access, agent, browser } = await organizations(t);
+  const team = access.organization("Team");
+  const [alex, pat] = [access.person("Alex", team), access.person("Pat", team)];
+  const { me } = await agent(alex, team).api.workspace();
+  const write = (who: { cookie: string }) =>
+    browser(who)("/v1/companies", { name: "Lumen" }, { "x-member": me.id });
+  const refused = await write(pat);
+  assert.equal(refused.status, 401);
+  assert.equal((await refused.json()).code, "signed_out");
+  assert.equal((await agent(pat, team).api.list("companies")).total, 0);
+  assert.equal((await write(alex)).status, 200);
+});
+
 test("nothing is shown while Agent Access is away", async (t) => {
   const { access, agent } = await organizations(t);
   const team = access.organization("Team");
