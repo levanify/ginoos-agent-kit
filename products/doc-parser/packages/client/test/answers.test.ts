@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocParserError, type DocParserOptions, docParser, type Parsed } from "../src/index.ts";
+import { zip } from "./documents.ts";
 import { done, fastClock, file, inside, runs, SUBMIT, settled, task } from "./stand-in.ts";
 
 /**
@@ -106,6 +107,13 @@ describe("an answer nobody expects", () => {
     expect(code).toBe("refused");
     expect(asked).toEqual(["submit", "status", "result"]);
     expect(ms).toBeLessThan(1000);
+  });
+
+  it("that is an archive says that the file was one, and does not blame the settings", async () => {
+    // Docling reads each document of an archive, also of one that is named a.docx, and sends an archive back.
+    const headers = { "content-type": "application/zip" };
+    const result = () => new Response(zip({ "a.md": "One", "b.md": "Two" }), { headers });
+    expect((await ending({ result })).code).toBe("unreadable");
   });
 
   it("sends the client nowhere else", async () => {
