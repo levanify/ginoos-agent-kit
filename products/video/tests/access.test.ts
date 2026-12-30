@@ -100,3 +100,33 @@ test("human grants project roles, another agent comments, edits and loses access
   await assert.rejects(codex.source(id), { status: 404 });
   assert.deepEqual(await codex.list(), []);
 });
+
+test("a film from before somebody joined an organization stays theirs, and only theirs", async (t) => {
+  const { app, people, org, alice, client } = setup(t);
+  const cara = people.person("Cara");
+  const browse = async (cookie: string, path: string, body?: object) => {
+    const init = body && { method: "POST", body: JSON.stringify(body) };
+    return app.request("/api/videos" + path, { ...init, headers: { cookie, origin } });
+  };
+  const titles = async (cookie: string) =>
+    (await (await browse(cookie, "")).json()).videos.map(({ title }: { title: string }) => title);
+  const { id } = await (await browse(cara.cookie, "", { title: "Before" })).json();
+  people.join(cara.id, org);
+  await browse(cara.cookie, "", { title: "After" });
+
+  assert.deepEqual(await titles(cara.cookie), ["After", "Before"]);
+  for (const path of ["", "/open", "/preview", "/history"])
+    assert.equal((await browse(cara.cookie, `/${id}${path}`)).status, 200, path);
+  assert.equal((await browse(cara.cookie, `/${id}/edits`, { revision: 1, title: "Mine" })).status, 200);
+
+  assert.deepEqual(await titles(alice.cookie), []);
+  assert.equal((await browse(alice.cookie, "/" + id)).status, 404);
+  const [inStudio, alone] = [org, null].map((organization) =>
+    client(people.allow(cara.id, { organization })),
+  );
+  assert.ok(inStudio && alone);
+  const seen = (await inStudio.list()).map(({ title }) => title);
+  assert.deepEqual(seen, ["After"], "An agent for the organization sees nothing personal");
+  await assert.rejects(inStudio.read(id), { status: 404 });
+  assert.equal((await alone.read(id)).title, "Mine");
+});

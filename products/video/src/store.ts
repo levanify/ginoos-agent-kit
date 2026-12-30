@@ -48,6 +48,8 @@ const rows = {
   job: z.object({ job: z.string(), status: z.enum(["rendering", "ready", "failed"]) }),
   ended: z.object({ project: z.string(), revision: z.number(), trace: z.string().nullable() }),
 };
+/** People reach their own work from everywhere. An agent does only if it was let in without an organization. */
+const reachesOwn = ({ agent, organization }: Actor) => !agent || organization === null;
 const by = (actor: Actor) => actor.person.name + (actor.agent ? " via " + actor.agent.name : "");
 const missing = () => new Refusal(404, "not_found", "Video or asset unavailable.");
 const denied = () => new Refusal(403, "not_allowed", "This action needs a higher project role.");
@@ -66,7 +68,7 @@ export function openStore(path: string) {
     const row = db.prepare("SELECT organization,owner FROM projects WHERE id=?").get(id);
     if (!row) throw missing();
     const { organization, owner } = rows.project.parse(row);
-    const own = actor.organization === null && actor.person.id === owner;
+    const own = reachesOwn(actor) && actor.person.id === owner;
     const role =
       organization === null ? own && "owner" : roleFrom(sharesOf({ id }), actor, { sharePublicly: false });
     if (!role) throw missing();
@@ -186,11 +188,11 @@ export function openStore(path: string) {
       return db
         .prepare(
           `SELECT id,title,revision,updated FROM projects WHERE instr(lower(title),lower(?))>0 AND
-    ((organization IS NULL AND owner=? AND ? IS NULL) OR id IN
+    ((organization IS NULL AND owner=? AND ?) OR id IN
     (SELECT project FROM shares WHERE principal IN (SELECT value FROM json_each(?))))
     ORDER BY updated DESC,rowid DESC LIMIT 30`,
         )
-        .all(search, actor.person.id, actor.organization, JSON.stringify(actor.principals))
+        .all(search, actor.person.id, Number(reachesOwn(actor)), JSON.stringify(actor.principals))
         .map((row) => summary.parse(row));
     },
     create(actor: Actor, input: Cut, key?: string) {

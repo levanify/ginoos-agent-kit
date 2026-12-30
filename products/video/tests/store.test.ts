@@ -97,6 +97,8 @@ test("lists the work of one organization, and personal work only for its person"
   store.create(alone, { ...input, title: "Own" });
   assert.deepEqual(titles(alice), ["Of Studio"]);
   assert.deepEqual(titles(alone), ["Own"]);
+  const { agent: _, ...herself } = alice;
+  assert.deepEqual(titles(herself), ["Own", "Of Studio"], "In the browser there is no agent");
   assert.deepEqual(titles(bob), []);
   assert.deepEqual(titles(actor("Bob", null)), []);
   assert.deepEqual(store.list(alice, "STUDIO").length, 1);
