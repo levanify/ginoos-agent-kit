@@ -1,0 +1,69 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    # The name that branch protection asks for.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - &install
+        run: pnpm install --frozen-lockfile
+      # Exactly what an agent runs before it is done.
+      - run: pnpm check
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      # The runner has Chrome, so nothing is downloaded.
+      - run: CHROMIUM="$(command -v google-chrome)" pnpm test:browser
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - run: docker build --tag server .
+      - name: It starts without rights and with nothing to write to but its data, answers and stops
+        run: |
+          docker run --detach --name server --publish 4700:4700 --read-only --cap-drop ALL \
+            --env ORIGIN=http://localhost:4700 --env OWNER_KEY="$(openssl rand -hex 24)" server
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            http://localhost:4700/healthz || { docker logs server; exit 1; }
+          docker stop --timeout 10 server
+          test "$(docker inspect --format '{{.State.ExitCode}}' server)" = 0
+  # <only-template>
+
+  new:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm test:new
+  # </only-template>

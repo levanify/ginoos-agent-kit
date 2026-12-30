@@ -1,0 +1,20 @@
+# docker compose up, after `cp .env.example .env`. In production, put a proxy that ends TLS in front.
+services:
+  server:
+    build: .
+    init: true
+    ports: ["127.0.0.1:4700:4700"]
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4700
+      DATABASE: /data/notes.sqlite
+    volumes: ["data:/data"]
+    # Longer than it takes to report the last actions while Agent Access is away.
+    stop_grace_period: 30s
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:
