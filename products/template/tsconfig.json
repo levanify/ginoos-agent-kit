@@ -19,5 +19,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src", "public", "tests", "scripts/*.ts"]
+  "include": ["src", "public", "tests", "evals", "scripts/*.ts"]
 }

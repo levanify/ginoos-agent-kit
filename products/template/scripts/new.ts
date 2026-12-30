@@ -42,9 +42,11 @@ function has(path: string, word: string) {
 rmSync("tests/new", { recursive: true });
 rmSync("scripts/new.ts");
 rmSync("tests/released/contract.json");
+rmSync("evals/baselines", { recursive: true });
 writeFileSync("tests/released/steps.json", "[]\n");
 
-const kept = /^(vendor\/|LICENSE$|pnpm-lock\.yaml$|scripts\/standard\.mjs$)/;
+const kept =
+  /^(vendor\/|LICENSE$|pnpm-lock\.yaml$|scripts\/(standard|bench)\.mjs$|\.github\/workflows\/guard\.yml$)/;
 for (const path of run("git", "ls-files").split("\n")) {
   if (!path || kept.test(path) || !existsSync(path)) continue;
   const before = readFileSync(path, "utf8");
@@ -63,4 +65,5 @@ for (const path of run("git", "ls-files").split("\n")) {
 }
 run("pnpm", "fix");
 run("pnpm", "test:update");
+run("pnpm", "bench", "--save");
 console.log(`This is ${title} now. Run \`pnpm check\`, commit, and go on with docs/new-product.md.`);

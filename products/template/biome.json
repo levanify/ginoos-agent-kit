@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/vendor", "!**/*.md", "!**/scripts/standard.mjs", "!**/tests/released"]
+    "includes": [
+      "**",
+      "!**/vendor",
+      "!**/*.md",
+      "!**/scripts/standard.mjs",
+      "!**/scripts/bench.mjs",
+      "!**/evals/baselines",
+      "!**/tests/released"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

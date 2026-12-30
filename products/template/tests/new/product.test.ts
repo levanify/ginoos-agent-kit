@@ -38,7 +38,7 @@ for (const [name, item, ...options] of [
     for (const path of files) {
       if (
         !path ||
-        /^(vendor|LICENSE|pnpm-lock|scripts\/standard)/.test(path) ||
+        /^(vendor|LICENSE|pnpm-lock|scripts\/(standard|bench))/.test(path) ||
         !existsSync(join(folder, path))
       )
         continue;
