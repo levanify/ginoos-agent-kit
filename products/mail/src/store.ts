@@ -200,12 +200,11 @@ export class Store {
     let after = ''
     if (cursor) {
       try {
-        const c = this.decode<{ owner: string; params: object; after: string; exp: number }>(cursor)
-        if (c.owner !== owner || JSON.stringify(c.params) !== JSON.stringify(params) || c.exp < Date.now())
-          throw Error()
+        const c = this.decode<{ owner: string; params: object; after: string }>(cursor)
+        if (c.owner !== owner || JSON.stringify(c.params) !== JSON.stringify(params)) throw Error()
         after = c.after
       } catch {
-        throw new MailError('cursor', 'Search changed or expired. Start again.')
+        throw new MailError('cursor', 'The search changed. Start again.')
       }
     }
     const available = after ? rows.filter((m) => order(m) < after) : rows,
@@ -214,10 +213,7 @@ export class Store {
     return {
       items,
       total: rows.length,
-      next:
-        last && available.length > limit
-          ? this.encode({ owner, params, after: order(last), exp: Date.now() + 900000 })
-          : undefined,
+      next: last && available.length > limit ? this.encode({ owner, params, after: order(last) }) : undefined,
       unavailable: accounts.filter((a) => a.error).map((a) => a.id),
       partial: accounts.filter((a) => a.partial).map((a) => a.id),
     }
