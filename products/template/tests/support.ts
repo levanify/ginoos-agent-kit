@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { type AddressInfo, createServer as createNetServer } from "node:net";
 import { pretendPeople } from "@agent-access/client/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { product, projectAt } from "../src/product.ts";
@@ -9,6 +11,15 @@ export type Ending = { after(work: () => unknown): unknown };
 
 /** More runs of the random tests at night. */
 export const runs = (usual: number) => ({ numRuns: usual * Number(process.env.RUNS || 1) });
+
+/** A port that nobody listens on. */
+export async function freePort() {
+  const probe = createNetServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address() as AddressInfo;
+  probe.close();
+  return port;
+}
 
 /** The value, or a failed test that says what was missing. */
 export function must<T>(value: T, what = "a value"): NonNullable<T> {

@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { type AddressInfo, connect, createServer as createNetServer } from "node:net";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import manifest from "../package.json" with { type: "json" };
 import { product } from "../src/product.ts";
-import { must } from "./support.ts";
+import { freePort, must } from "./support.ts";
 
 test("the package starts alone with an owner key, stops when asked, and keeps what was saved", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "package-"));
@@ -25,10 +25,7 @@ test("the package starts alone with an owner key, stops when asked, and keeps wh
     !("exports" in manifest),
     "Node runs no TypeScript below node_modules. Compile what others import, and import each entry here.",
   );
-  const probe = createNetServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address() as AddressInfo;
-  probe.close();
+  const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const OWNER_KEY = "a long owner key";
   const env = {

@@ -79,6 +79,9 @@ ol {
 li {
   margin: 0.375rem 0;
 }
+pre {
+  font: inherit;
+}
 nav > * {
   margin-bottom: 0.75rem;
 }

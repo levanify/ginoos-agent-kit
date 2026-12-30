@@ -1,10 +1,14 @@
 /** Signing in, pages, and addresses that need no action. */
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer as createHttpServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { product, projectAt } from "../src/product.ts";
 import { createServer } from "../src/server.ts";
-import { setup } from "./support.ts";
+import { actor, freePort, must, setup } from "./support.ts";
 
 test("whoever is not signed in gets no further than signing in", async (t) => {
   const { app, alice } = setup(t);
@@ -113,4 +117,39 @@ test("it is healthy only while it can read, and closes after everything was repo
   resolve();
   await closing;
   assert.equal((await app.request("/healthz")).status, 500);
+});
+
+test("reports that wait are sent before the server ends", async (t) => {
+  const agent = {
+    ...{ ...actor("Alice"), organization: "studio" },
+    organizations: [{ id: "studio", name: "Studio", role: "member", rules: {} }],
+  };
+  const reports: ServerResponse[] = [];
+  const access = createHttpServer((request, response) => {
+    if (request.url === "/v1/agent") response.end(JSON.stringify(agent));
+    else reports.push(response);
+  }).listen(0, "127.0.0.1");
+  t.after(() => access.close());
+  await once(access, "listening");
+  const port = await freePort();
+  const env = {
+    ...{ PATH: process.env.PATH, PORT: `${port}`, DATABASE: ":memory:" },
+    AGENT_ACCESS_URL: `http://127.0.0.1:${(access.address() as AddressInfo).port}`,
+    ...{ AGENT_ACCESS_ID: "notes", AGENT_ACCESS_SECRET: "a long secret" },
+  };
+  const child = spawn(process.execPath, ["src/main.ts"], { env, stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => child.kill("SIGKILL"));
+  await once(child.stdout, "data");
+  const list = () => fetch(`http://127.0.0.1:${port}/v1/notes`, { headers: { authorization: "Bearer key" } });
+  assert.equal((await list()).status, 200);
+  assert.equal((await list()).status, 200);
+  const ended = once(child, "exit");
+  child.kill("SIGTERM");
+  // The second report waits until the first one is taken.
+  for (const count of [1, 2]) {
+    if (reports.length < count) await Promise.race([once(access, "request"), ended]);
+    assert.equal(child.exitCode, null, "It ended before it was done");
+    must(reports[count - 1]).end("{}");
+  }
+  assert.deepEqual(await ended, [0, null]);
 });
