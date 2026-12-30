@@ -1,25 +1,11 @@
 /** Opens a project, saves changes and connects the buttons of studio.html. */
 import type { Video } from "../../src/engine.ts";
 import * as api from "./api.ts";
-import {
-  $,
-  busy,
-  button,
-  dialog,
-  download,
-  enable,
-  input,
-  node,
-  reason,
-  round,
-  run,
-  runNext,
-  say,
-  select,
-} from "./dom.ts";
+import { $, busy, dialog, download, enable, input, reason, round, run, runNext, say, select } from "./dom.ts";
 import { drafts, settle, unsaved } from "./drafts.ts";
 import { drawInspector } from "./inspector.ts";
-import { addOnce, follow, newKey } from "./keep.ts";
+import { addOnce, follow } from "./keep.ts";
+import { mediaBin } from "./media.ts";
 import { isPlaying, preview, seek, step, toggle } from "./player.ts";
 import { drawHistory, drawNotes, refreshNotes } from "./review.ts";
 import {
@@ -27,7 +13,6 @@ import {
   cut,
   duration,
   mayEdit,
-  opened,
   type Selection,
   selected,
   start,
@@ -187,7 +172,7 @@ async function load(id: string, own?: Own) {
   enable("source", true);
   enable("saveSubs", v.subtitles.length > 0);
   mark();
-  renderMedia();
+  drawMedia();
   if (!drafts.clip.has(id)) inspector();
   timeline();
   drawNotes();
@@ -283,6 +268,7 @@ input("title").onkeydown = (event) => {
   if (event.key === "Enter") input("title").blur();
 };
 
+const drawMedia = mediaBin(add);
 /** Adds a clip at the playhead, or a shot at the end. */
 async function add(track: Track, clip: Record<string, string | number> & { seconds: number }) {
   if (!mayEdit() || !canLeave()) return;
@@ -306,60 +292,6 @@ async function add(track: Track, clip: Record<string, string | number> & { secon
   await save({ subtitles }, { next: { track, index } });
   reveal();
 }
-function renderMedia() {
-  $("assets").replaceChildren(
-    ...opened().media.map((m) => {
-      const video = m.type === "video/mp4";
-      const whole = Math.floor(m.duration * 1000) / 1000;
-      const clip = { asset: m.id, seconds: Math.min(10, whole) };
-      const b = button("", () => add(video ? "scenes" : "audio", clip), "asset");
-      const label = node("div", m.name);
-      label.append(node("small", m.duration.toFixed(2) + " s"));
-      b.append(node("i", video ? "▶︎" : "♫"), label, node("span", "＋"));
-      b.disabled = !mayEdit();
-      if (!mayEdit()) return b;
-      const tools = node("div", undefined, "row");
-      if (video) tools.append(button("＋ Layer", () => add("overlays", clip)));
-      if (video && m.hasAudio) tools.append(button("＋ Audio", () => add("audio", clip)));
-      if (m.hasAudio)
-        tools.append(
-          button("＋ Voiceover", () => add("audio", { asset: m.id, kind: "voiceover", seconds: whole })),
-        );
-      const wrap = node("div", undefined, "assetWrap");
-      wrap.append(b, tools);
-      return wrap;
-    }),
-  );
-}
-/** The key of each file, for as long as the page is open. A file that is chosen again is the one from before. */
-const uploads = new Map<string, string>();
-async function upload(files: File[]) {
-  if (!mayEdit()) throw Error("Open an editable project first.");
-  const { id } = cut();
-  for (const file of files) {
-    say("Importing " + file.name + "…");
-    const type = file.name.toLowerCase().endsWith(".wav") ? "audio/wav" : file.type;
-    const what = JSON.stringify([id, file.name, file.size, file.lastModified]);
-    const key = uploads.get(what) ?? newKey();
-    uploads.set(what, key);
-    const added = await api.upload(id, file, type, key);
-    const { media } = opened();
-    if (!media.some((m) => m.id === added.id)) media.push(added);
-    renderMedia();
-  }
-  say("Media imported. Select a file to add it to the timeline.");
-}
-input("upload").onchange = () => {
-  const files = Array.from(input("upload").files ?? []);
-  input("upload").value = "";
-  run(() => upload(files));
-};
-$("drop").ondragover = (event) => event.preventDefault();
-$("drop").ondrop = (event) => {
-  event.preventDefault();
-  const files = Array.from(event.dataTransfer?.files ?? []);
-  run(() => upload(files));
-};
 $("addText").onclick = () =>
   run(() => add("scenes", { text: "New title", seconds: 3, background: "#302659" }));
 $("addShape").onclick = () =>
