@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { Change, Kind, Row, Workspace } from "../src/client.ts";
-import { keysOfForm, store } from "./api.ts";
+import type { Change, Workspace } from "../src/client.ts";
+import { saverOfForm } from "./api.ts";
 import { Detail } from "./detail.tsx";
 import { CompanyForm } from "./forms/company.tsx";
 import { DealForm } from "./forms/deal.tsx";
@@ -92,52 +92,20 @@ function Editor({
   busy: boolean;
   save: (work: () => Promise<unknown>) => void;
 }) {
-  const shared = { w, busy };
-  const [keyOf] = useState(keysOfForm);
-  const submit =
-    <K extends Kind>(kind: K, record?: Row<K>) =>
-    (data: unknown) =>
-      save(() => store(kind, record, data, keyOf(data)));
+  const [store] = useState(saverOfForm);
+  const submit = (data: Record<string, unknown>) =>
+    save(() => store(editing.kind, editing.record, data));
+  const shared = { w, busy, submit };
   switch (editing.kind) {
     case "companies":
-      return (
-        <CompanyForm
-          {...shared}
-          {...editing}
-          submit={submit(editing.kind, editing.record)}
-        />
-      );
+      return <CompanyForm {...shared} {...editing} />;
     case "people":
-      return (
-        <PersonForm
-          {...shared}
-          {...editing}
-          submit={submit(editing.kind, editing.record)}
-        />
-      );
+      return <PersonForm {...shared} {...editing} />;
     case "deals":
-      return (
-        <DealForm
-          {...shared}
-          {...editing}
-          submit={submit(editing.kind, editing.record)}
-        />
-      );
+      return <DealForm {...shared} {...editing} />;
     case "interactions":
-      return (
-        <InteractionForm
-          {...shared}
-          {...editing}
-          submit={submit(editing.kind, editing.record)}
-        />
-      );
+      return <InteractionForm {...shared} {...editing} />;
     case "tasks":
-      return (
-        <TaskForm
-          {...shared}
-          {...editing}
-          submit={submit(editing.kind, editing.record)}
-        />
-      );
+      return <TaskForm {...shared} {...editing} />;
   }
 }
