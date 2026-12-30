@@ -142,7 +142,7 @@ test("a click counts although others changed something else", async (t) => {
   byBen(b, { type: "move", task: other, column: "review" });
   const archive = { name: "Archive", exact: true };
   await page.locator("dialog").getByRole("button", archive).click();
-  await page.getByText(/BETA-2 was changed by somebody else/).waitFor();
+  await page.getByText(/BETA-2 was changed meanwhile/).waitFor();
   assert(!taskOf(b, other).archived);
   await page.locator(`[data-column=review] [data-value="${other}"]`).waitFor();
 });
