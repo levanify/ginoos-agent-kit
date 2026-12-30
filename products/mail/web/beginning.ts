@@ -19,7 +19,10 @@ function recipients(a: Account, m: Detail, all: boolean) {
 export function beginning({ account: a, kind, original: m }: ComposeState) {
   const signature = a.signature ? '\n\n' + a.signature : ''
   if (!m) return { from: a.email, to: [], cc: [], bcc: [], subject: '', files: [], html: '', text: signature }
-  if (m.draftId) return { ...m, from: m.from.email }
+  if (m.draftId) {
+    const sender = m.from.email.toLowerCase()
+    return { ...m, from: a.aliases.find((x) => x.toLowerCase() === sender) ?? a.email }
+  }
   const common = { from: a.email, bcc: [], html: '' }
   if (kind !== 'forward')
     return {

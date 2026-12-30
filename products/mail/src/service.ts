@@ -81,6 +81,9 @@ export const query = z
     cursor: z.string().max(20000).optional(),
   })
   .strict()
+/** Providers give the same address with and without capitals. */
+const same = (one: string, other: string) => one.toLowerCase() === other.toLowerCase()
+const verified = (a: Local, sender: string) => a.aliases.some((x) => same(x, sender))
 export class Service {
   db: Store
   auth: Authorization
@@ -108,7 +111,10 @@ export class Service {
       if (accountId && prior?.id !== accountId)
         throw new MailError('identity', 'Reconnect the original mailbox.')
       if (prior) {
-        this.db.change(prior, { grant, email, error: undefined })
+        const aliases = [email, ...prior.aliases.filter((x) => !same(x, prior.email) && !same(x, email))]
+        // Without `settings` the next sync asks the provider for the senders again.
+        const { settings: _old, ...checkpoints } = prior.checkpoints
+        this.db.change(prior, { grant, email, aliases, checkpoints, error: undefined })
         return prior
       }
       const a = newAccount(owner, provider, email, grant)
@@ -190,8 +196,7 @@ export class Service {
     return current
   }
   async save(a: Local, d: Draft) {
-    if (!a.aliases.includes(d.from))
-      throw new MailError('sender', 'Select a verified sender on this account.')
+    if (!verified(a, d.from)) throw new MailError('sender', 'Select a verified sender on this account.')
     checkFiles(d)
     if (!d.draftId && d.kind !== 'new' && !d.parent)
       throw new MailError('parent', 'Select the original message.')
@@ -222,7 +227,7 @@ export class Service {
     const current = await this.checkDraft(a, s.draftId, s.revision)
     if (!current.to.length && !current.cc.length && !current.bcc.length)
       throw new MailError('recipient', 'Add a recipient.')
-    if (!a.aliases.includes(current.from.email)) throw new MailError('sender', 'Unverified sender.')
+    if (!verified(a, current.from.email)) throw new MailError('sender', 'Unverified sender.')
     s.at = Date.now()
     s.subject = current.subject
     db.reserve(a, s)

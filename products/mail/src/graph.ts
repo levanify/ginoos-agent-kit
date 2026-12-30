@@ -349,6 +349,7 @@ export class Graph extends Remote {
           for (const m of db.list(a)) if (m.tags.includes(id)) db.drop(a, m.id)
         }
       a.folders = lookup
+      a.aliases = [a.email]
       c.settings = String(Date.now())
     }
     const cats = new Set<string>()
