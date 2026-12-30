@@ -76,15 +76,17 @@ products together, large random runs. To make a job fast, first look at where it
 
 An agent that cannot meet a rule could change the rule. Three things stop that:
 
-- **The guard.** `.github/workflows/guard.yml` runs `main`'s copy of the standard over the files of a pull request. It never runs
-  code from the pull request. A changed `scripts/standard.mjs` fails, unless it is the one that this repository has now.
+- **The guard.** `.github/workflows/guard.yml` calls `judge.yml` of this repository at `main`. That takes the standard from `main` of
+  the product and runs it over the files of the pull request. A changed `scripts/standard.mjs` fails, unless it is the one that this
+  repository has now.
 - **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
   new exceptions. If a rule is wrong, change it here, for every repository.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard
   writes an `any`, a lost promise and a wrong type into each part of the code. `lint` and `typecheck` have to name each of them.
   Run it yourself with `node scripts/standard.mjs --prove`.
 
-`tests/standard.test.ts` tries each known way around. What stays open: whoever has the rights of an administrator on GitHub can
+`tests/standard.test.ts` tries each known way around. This is made for an agent that is stuck and
+takes a shortcut, not for somebody who attacks. What stays open: whoever has the rights of an administrator on GitHub can
 switch the protection of `main` off, and a test can still check too little. For the second, break the code on purpose.
 
 ## Benchmarks

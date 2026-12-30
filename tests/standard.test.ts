@@ -4,6 +4,7 @@ import { execFile, execSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -44,7 +45,24 @@ async function judge(change: Change, ...more: string[]) {
       writeFileSync(file, next);
     };
     const remove = (path: string) => rmSync(join(folder, path));
-    change({ edit, remove, settings: (now) => edit("standard.json", () => JSON.stringify(now)) });
+    const link = (to: string, path: string) => symlinkSync(join(folder, to), join(folder, path));
+    /** Every other repository has only a copy of the standard. */
+    const product = () => {
+      remove("standard/standard.mjs");
+      inside(folder)("add -A");
+      inside(folder)(
+        "-c user.name=Test -c user.email=test@example.com commit -qm product --no-gpg-sign",
+      );
+      inside(folder)("update-ref refs/remotes/origin/main HEAD");
+      mkdirSync(join(folder, "standard"), { recursive: true });
+    };
+    change({
+      edit,
+      remove,
+      link,
+      product,
+      settings: (now) => edit("standard.json", () => JSON.stringify(now)),
+    });
     inside(folder)("add -A");
     return await run(process.execPath, [CHECK, folder, ...more]).then(
       () => ({ passed: true, says: "" }),
@@ -57,6 +75,8 @@ async function judge(change: Change, ...more: string[]) {
 type Change = (folder: {
   edit: Edit;
   remove: (path: string) => void;
+  link: (to: string, path: string) => void;
+  product: () => void;
   settings: (now: Settings) => void;
 }) => void;
 type Edit = (path: string, by: (text: string) => string) => void;
@@ -224,6 +244,19 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
         text.replace("  check:\n", "  check:\n    if: github.actor == 'somebody'\n"),
       ),
   ],
+  "a check without the types": [
+    /Add a script `typecheck` and let `check` run it/,
+    ({ edit }) => edit("package.json", (text) => text.replace("pnpm run typecheck && ", "")),
+  ],
+  "one file that the lint leaves out": [
+    /Do not leave out !src\/main\.ts/,
+    ({ edit }) =>
+      edit("biome.json", (text) => text.replace('"!**/dist"', '"!**/dist", "!src/main.ts"')),
+  ],
+  "a link in place of a file": [
+    /not a link to it/,
+    ({ link }) => link("README.md", "docs/readme.md"),
+  ],
   "no guard": [
     /guard\.yml[\s\S]*Copy it unchanged/,
     ({ edit, remove }) => {
@@ -233,9 +266,10 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   ],
   "a standard of its own": [
     /cannot change the rules that judge it/,
-    ({ edit, remove }) => {
-      remove("standard/standard.mjs");
+    ({ edit, product }) => {
+      product();
       edit("scripts/standard.mjs", () => "console.log('All good');\n");
+      edit("standard/standard.mjs", () => "// As if this were agent-kit.\n");
     },
   ],
 };
