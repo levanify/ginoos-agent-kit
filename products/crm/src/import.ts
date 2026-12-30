@@ -31,7 +31,11 @@ export function importPeople(records: Records, data: unknown): Preview {
     records.list("people").map((person) => person.email?.toLowerCase()),
   );
   const companies = records.list("companies");
-  for (const [name = "", email = "", company = ""] of lines) {
+  for (const cells of lines) {
+    // The parser keeps the spaces inside quotes, and the schemas do not.
+    const [name = "", email = "", company = ""] = cells.map((cell) =>
+      cell.trim(),
+    );
     const matches = companies.filter(
       (known) => known.name.toLowerCase() === company.toLowerCase(),
     );
