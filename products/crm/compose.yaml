@@ -1,0 +1,9 @@
+services:
+  crm:
+    build: .
+    ports:
+      - "127.0.0.1:4600:4600"
+    volumes:
+      - crm-data:/crm/data
+volumes:
+  crm-data:

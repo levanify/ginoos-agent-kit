@@ -1,26 +1,69 @@
-# agent-crm-sdk
+# Agent CRM SDK
 
-A proposed self-hosted CRM for investment and sales teams. People and agents should be able to answer three questions from the same records.
+Self-hosted CRM for investment and sales teams. Track people, companies, interactions, deals and follow-ups in the browser, from TypeScript, over HTTP or through MCP.
 
-- Who knows this person, and how?
-- What happened last time, and what did we promise?
-- Who needs to do what next, by when?
+**v0.1.0 · Pilot release** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
 
-**Status** · Product discovery and implementation plan. No runnable SDK yet.
+![Agent CRM daily workspace with sample data](docs/dashboard.png)
 
-[Market research](docs/research.md) · [Implementation plan](docs/plan.md) · [SDK design](docs/sdk.md)
+## Try it
 
-## Product decision
+Use Node.js 24.15+ and npm.
 
-Build one relationship history with configurable pipelines. Start with the work between a meeting and the next interaction. Add investment origination, fundraising and sales as templates with their own fields, stage rules and reports. Keep an individual's identity independent of their employer, and an organization's identity independent of any one transaction.
+```sh
+git clone https://github.com/levanify/agent-crm-sdk.git
+cd agent-crm-sdk
+npm ci
+npm run build
+npm run demo
+```
 
-Deliver a TypeScript SDK, HTTP API, MCP tools, embeddable React views and a small self-hosted app. The same permission checks and change history apply to every interface. These are recommendations based on the other Agent Kit projects.
+Open the private link printed in your terminal. Demo data is fictional and disappears when you stop the process.
 
-## First demo
+1. Search for Noor Khan and select the contact. Choose **+ Log**. Enter the meeting title, notes and related deal.
+2. Select **Create a follow-up**, enter the next action, choose the owner and save. The meeting and task commit together.
+3. Find the task in **Follow-ups**. Open it to see the source, change its due date or snooze it. Check the circle to finish it.
+4. Open **Pipeline** and select Sales, Investment or Fundraising. Open a deal and choose **Edit** to move it. **History** shows who changed what. Use **Reports** to find deals without an open task.
 
-On Monday, Maya from Northbank introduces Noor at Lumen to Alex. Alex promises to send a deck on Thursday. Import the contacts, record the introduction and meeting, and assign Alex the follow-up. On Thursday the agent can show Alex the promise and its source, draft a message and open the right deal. Alex records the send and sets a date to check for a reply.
+## Start a persistent workspace
 
-- **Investment team** · Maya receives sourcing credit. A restricted investment committee note stays out of the shared relationship history. If the team passes, the reason and revisit date survive a new funding round.
-- **Sales team** · Noor is the champion on one opportunity and the budget owner on another. Sending the deck updates the relevant opportunity only. A renewal later gets its own forecast and next step.
+Stop the demo. Run `CRM_NAME="Your name" npm start` or `docker compose up --build`. Open the generated link on the server's first run. Save the token securely. The browser stores it for the tab session and removes the fragment from the address bar. Terminal and Docker logs can contain the initial credential. To avoid printing one, set a strong random `CRM_TOKEN` in the server environment before initializing an empty database. It is ignored on subsequent starts. Use the member CLI for rotation.
 
-The first release succeeds when both teams can complete this workflow manually and through an agent, with no duplicate tasks on retry and no disclosure of restricted work. Automatic inbox capture follows after the manual path is reliable.
+Defaults are http://localhost:4600 and SQLite at `data/crm.sqlite`. Compose uses a named volume. One database represents one workspace. Use separate files and ports for separate workspaces. Options are `CRM_DB`, `HOST`, `PORT` and the first-run settings above. Bind to loopback or place behind a trusted HTTPS proxy that preserves Host. Do not expose plain HTTP or the database directory publicly.
+
+### Members and agents
+
+Run these on the host with the same database. For Compose, prefix npm commands with `docker compose exec crm`.
+
+```sh
+npm run member -- add "Sales assistant" editor
+npm run member -- add "Observer" viewer
+npm run member -- list
+npm run member -- rotate MEMBER_ID
+npm run member -- revoke MEMBER_ID
+```
+
+Give each agent its own token. Editors can change every record visible to them. Viewers can read and export visible records. Members share the directory. A deal without a team is shared. Supply `team: []` to restrict it to its creator or list additional member IDs. Linked interactions and tasks require access to every linked deal. A private note or task is creator-only. Sharing boundaries are fixed on creation to protect previous revisions. Use non-sensitive titles on shared records.
+
+### Import, export and backup
+
+**People → Import CSV** previews up to 1,000 rows with the exact header `name,email,company`. Provide a valid email. The importer skips duplicate emails, invalid rows and ambiguous company matches. It creates missing companies by name. **Reports → Export JSON** downloads the current visible records.
+
+For a full backup, run `npm run backup -- data/snapshot.sqlite` with a new destination. This uses SQLite's online backup and verifies integrity. Protect copies like the live database, including history and token hashes. To test a restore, copy the backup to a new file and run `CRM_DB=data/restored.sqlite PORT=4601 npm start`. Verify records and permissions before switching. Restoring also restores earlier credentials. Revoke or rotate affected tokens.
+
+### Development
+
+```sh
+npm run build
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+The browser test can also use `CHROME=/path/to/chromium`. Run the build after edits. Tests use isolated temporary databases. The React entry point `agent-crm-sdk/react` exports Queue, Timeline, Board and Avatar. See [the reference app](app/main.tsx) for callbacks and [its stylesheet](app/style.css) for presentation.
+
+## Scope
+
+This release targets small trusted pilots. The service reads the workspace into memory per operation. The app refreshes every 20 seconds and on window focus. Follow-ups are in-app, with date-only deadlines. There is no external messaging, background calendar sync, hosted identity provider, automated AI inference, configurable stage builder or hard deletion. Archive people, organizations and deals instead. Audit snapshots persist. Do not use for regulated production data without security, retention and operational review.
+
+[Original SDK proposal](docs/sdk.md) and [implementation plan](docs/plan.md) describe future work as well. The [integration guide](docs/integrations.md) and running server's [OpenAPI document](http://localhost:4600/openapi.json) describe v0.1.

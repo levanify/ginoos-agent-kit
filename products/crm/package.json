@@ -1,0 +1,49 @@
+{
+  "name": "agent-crm-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "A self-hosted relationship CRM with a typed client, React components and MCP",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "exports": {
+    ".": "./dist/src/client.js",
+    "./react": "./dist/src/views.js",
+    "./schema": "./dist/src/schema.js"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "tsc && vite build app --outDir ../dist/web --emptyOutDir",
+    "start": "node dist/src/server.js",
+    "demo": "node dist/src/server.js --demo",
+    "member": "node dist/src/member.js",
+    "mcp": "node dist/src/mcp.js",
+    "test": "node --test dist/tests/*.test.js",
+    "format": "prettier --write src app tests package.json tsconfig.json",
+    "test:browser": "node tests/browser.mjs",
+    "backup": "node dist/src/backup.js"
+  },
+  "files": [
+    "dist/src",
+    "dist/web",
+    "docs"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "csv-parse": "^7.0.3",
+    "lucide-react": "^1.97.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  }
+}
