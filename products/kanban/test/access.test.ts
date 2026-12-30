@@ -114,3 +114,25 @@ test("who is said to be a member, or an agent of it, has to be one", async (t) =
   const elsewhere = { authorization, "x-organization": other };
   assert.equal(await status(elsewhere), 403);
 });
+
+test("an outage of Agent Access is named, and nothing is changed", async (t) => {
+  const { people, a, post, agent } = setup(t);
+  const { call, headers } = agent(["read", "write"]);
+  const cookie = { cookie: a.cookie };
+  assert.equal((await post("/api/commit", create(a.id), cookie)).status, 200);
+  const edits = [{ type: "configure", name: "Changed" }];
+  const says = /^Agent Access cannot be reached, so nothing was changed[.]/;
+  people.away = true;
+  for (const who of [cookie, headers]) {
+    const answer = await post("/api/commit", { project, edits }, who);
+    assert.equal(answer.status, 502);
+    assert.match((await answer.json()).message, says);
+  }
+  const { isError, content, _meta } = await call("commit", { project, edits });
+  assert(isError);
+  assert.match(JSON.parse(content[0].text).message, says);
+  assert.deepEqual(_meta, { kit: {}, error: { code: "upstream" } });
+  people.away = false;
+  const read = await post("/api/project", { project }, cookie);
+  assert.equal((await read.json()).name, "Web");
+});
