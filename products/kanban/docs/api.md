@@ -21,7 +21,7 @@ Send JSON via POST to `/api/<name>`. A browser uses a session cookie, the matchi
 | commit | One project, 1–100 edits, optional expectedRevision and requestId | Revision, timestamp, author and edits with generated task IDs |
 
 ```sh
-curl -sS http://localhost:4600/api/workspace -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}'
+curl -sS http://localhost:4610/api/workspace -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}'
 ```
 
 Resolve the assignee from the returned member list. Replace the ID in this example with a current member.

@@ -4,7 +4,7 @@ import { pretendPeople } from "@agent-access/client/testing";
 import { application } from "../dist/http.js";
 import { Kanban } from "../dist/index.js";
 
-export const origin = "http://localhost:4600";
+export const origin = "http://localhost:4610";
 
 /** The server with two organizations. Anna is in both, Bob in the first and Carla in the second. */
 export function setup(t: TestContext) {

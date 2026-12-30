@@ -3,7 +3,7 @@
 ```sh
 npm install --global pnpm@10.11.1   # with the Node version in .node-version
 pnpm install
-pnpm dev            # http://localhost:4600 with demo data
+pnpm dev            # http://localhost:4610 with demo data
 pnpm check          # the standard, lint, types and tests: run this before you finish. CI runs the same
 pnpm test:browser   # after a change to web/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
 pnpm format         # fixes the format

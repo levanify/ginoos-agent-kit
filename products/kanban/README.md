@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:4600](http://localhost:4600) and enter the temporary owner key printed in your terminal. The demo uses `demo.sqlite`. Single-user mode has one assignee. For an empty workspace run `pnpm build` then `pnpm start`. This uses `kanban.sqlite`. To keep a stable owner login, set a long random `OWNER_KEY` in your environment.
+Open [localhost:4610](http://localhost:4610) and enter the temporary owner key printed in your terminal. The demo uses `demo.sqlite`. Single-user mode has one assignee. For an empty workspace run `pnpm build` then `pnpm start`. This uses `kanban.sqlite`. To keep a stable owner login, set a long random `OWNER_KEY` in your environment.
 
 ## Work with your organization
 
@@ -23,7 +23,7 @@ Open [localhost:4600](http://localhost:4600) and enter the temporary owner key p
 2. In **the Agent Access checkout**, register this product with the address people will visit. Use HTTPS outside local development.
 
    ```sh
-   pnpm agent-access connect --server http://localhost:8788 --name Kanban --handle kanban --url http://localhost:4600 --scopes read,write --out kanban.env
+   pnpm agent-access connect --server http://localhost:8788 --name Kanban --handle kanban --url http://localhost:4610 --scopes read,write --out kanban.env
    ```
 
 3. In **this checkout**, build the app and start it with the generated file. Keep the file outside the repository. Leave OWNER_KEY and HOST_APP settings unset.
@@ -33,7 +33,7 @@ Open [localhost:4600](http://localhost:4600) and enter the temporary owner key p
    node --env-file=../agent-access-sdk/kanban.env dist/server.js
    ```
 
-   The connection uses `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET`. For a reverse proxy set `ORIGIN` to the registered public origin. The server listens on `HOST` (default 127.0.0.1) and `PORT` (default 4600). Set `KANBAN_DB` to choose a persistent file.
+   The connection uses `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET`. For a reverse proxy set `ORIGIN` to the registered public origin. The server listens on `HOST` (default 127.0.0.1) and `PORT` (default 4610). Set `KANBAN_DB` to choose a persistent file.
 
 4. Sign in, choose an organization in the sidebar and create a project. Choose **New task**, set the assignee, priority and deadline, then save. Your colleague sees the assignment in **Inbox** and **My tasks**.
 
@@ -52,7 +52,7 @@ Every member of the selected organization can read and edit its projects. Projec
 Open **Connect agent** for the MCP address and sign-in details. With Agent Access, use the registered resource and authorize the agent for one organization. In single-user mode use the bearer key shown there.
 
 ```sh
-claude mcp add --transport http agent-kanban http://localhost:4600/mcp
+claude mcp add --transport http agent-kanban http://localhost:4610/mcp
 ```
 
 Try asking the agent to find overdue high-priority bugs, list their blockers and propose who should take the next step. A read-only grant allows inspection. A write grant also allows edits on behalf of the person.
@@ -74,7 +74,7 @@ The licence is [Apache-2.0](LICENSE). Third-party notices for bundled code are i
 
 ## In Agent Kit
 
-For managed use, set `KANBAN_MANAGED=1`, `PORT=4610`, `ORIGIN=http://localhost:4610` and a persistent `KANBAN_DB`. Configure the three Agent Access settings for the registered Kanban project. Say who may use it through Kit with `agent-access permit`, as [the installation of Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/installation.md) shows. The names of its tools there begin with its handle, `kanban_`. The managed server refuses to create a temporary owner. The standalone default stays on 4600.
+Connect Kanban to Agent Access as [above](#work-with-your-organization), and set a persistent `KANBAN_DB`. Say who may use it through Kit with `agent-access permit`, as [the installation of Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/installation.md) shows. The names of its tools there begin with its handle, `kanban_`.
 
 Kit lists authorized project summaries through Home. Open a project with `kanban_project`, then use `kanban_commit` with its `expectedRevision` (zero for a new project) and a fresh `requestId`. Reusing the same intent and identical payload under the same actor, agent, organization and project returns the original result. A changed payload conflicts. Read a task with `kanban_task`. The MCP Apps view can move a task and refresh the board. Use the tools when the host cannot display the view.
 

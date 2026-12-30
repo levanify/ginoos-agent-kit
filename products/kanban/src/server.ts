@@ -7,9 +7,10 @@ import { application } from "./http.js";
 import { seed } from "./demo.js";
 
 const env = { ...process.env };
-const port = Number(env.PORT || 4600);
+const port = Number(env.PORT || 4610);
 const origin = new URL(env.ORIGIN || "http://localhost:" + port).origin;
 const demo = process.argv.includes("--demo");
+/** For who wants no server at all rather than one for a single person. */
 if (
   env.KANBAN_MANAGED === "1" &&
   (!env.AGENT_ACCESS_ID ||
