@@ -58,7 +58,9 @@ test('start refuses settings that would be unsafe or half done, and names the se
   const cwd = folder(t)
   await Promise.all(
     refused.map(async ([message, env]) => {
-      const run = promisify(execFile)(process.execPath, [main], { cwd, env: { ...path, PORT: '0', ...env } })
+      // The limit is for a server that starts after all.
+      const options = { cwd, env: { ...path, PORT: '0', ...env }, timeout: 20000 }
+      const run = promisify(execFile)(process.execPath, [main], options)
       await assert.rejects(run, (e: Error & { stderr: string }) => message.test(e.stderr), String(message))
     }),
   )
