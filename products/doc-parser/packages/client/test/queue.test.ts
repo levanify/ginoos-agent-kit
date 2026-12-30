@@ -16,24 +16,25 @@ const oneFile = fc.record({
   leavesAfter: fc.option(fc.integer({ min: 1, max: 1500 })),
 });
 
-it("sends away at once whoever finds the queue full", async () => {
+it("has the limits that the README names, and sends away at once whoever finds the queue full", async () => {
+  let atService = 0;
   const parser = docParser({
     url: "http://service",
-    atOnce: 1,
-    maxWaiting: 1,
-    timeoutMs: 60_000,
-    // Never answers.
-    fetch: inside(() => new Promise(() => {})),
+    fetch: inside(() => {
+      atService++;
+      return new Promise(() => {});
+    }),
   });
-  const others = Promise.allSettled([parser.parse("1.pdf", file), parser.parse("2.pdf", file)]);
+  await expect(parser.parse("a.pdf", new Uint8Array(200 * 2 ** 20 + 1))).rejects.toMatchObject({
+    code: "unreadable",
+  });
   const from = Date.now();
-  const third = await settled(parser.parse("3.pdf", file));
-  expect(third).toMatchObject({ status: "rejected", reason: { code: "unavailable" } });
-  expect(Date.now() - from).toBe(0);
-  expect(await settled(others)).toMatchObject({
-    value: [{ reason: { code: "unavailable" } }, { reason: { code: "unavailable" } }],
-  });
-  expect(Date.now() - from).toBe(60_000);
+  const all = Promise.allSettled(Array.from({ length: 36 }, () => parser.parse("a.pdf", file)));
+  const oneMore = await settled(parser.parse("b.pdf", file));
+  expect(oneMore).toMatchObject({ status: "rejected", reason: { code: "unavailable" } });
+  expect([atService, Date.now() - from]).toEqual([4, 0]);
+  await settled(all);
+  expect(Date.now() - from).toBe(3_600_000);
 });
 
 it("keeps its promises about the queue in every order of coming, finishing and leaving", async () => {

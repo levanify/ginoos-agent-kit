@@ -144,9 +144,14 @@ it.concurrent("knows what it reads by the ending", async () => {
   expect(["a.txt", "b.zip", "c", "pdf"].some((n) => parser.reads(n))).toBe(false);
 });
 
-it.concurrent("refuses invalid bounds before scheduling", () => {
-  for (const limits of [{ timeoutMs: 0 }, { atOnce: NaN }, { maxWaiting: -1 }, { maxBytes: 0 }])
-    expect(() => docParser({ url: "http://localhost", ...limits })).toThrow(/limit/);
+it.concurrent("refuses every limit out of bounds at the start", async () => {
+  const least = { atOnce: 1, maxWaiting: 0, maxBytes: 1, timeoutMs: 1 };
+  expect(() => docParser({ url: "http://localhost", ...least })).not.toThrow();
+  for (const [limit, lowest] of Object.entries(least))
+    for (const wrong of [lowest - 1, Number.NaN, 1.5, Number.POSITIVE_INFINITY])
+      expect(() => docParser({ url: "http://localhost", [limit]: wrong })).toThrow(/limit/);
+  // A longer time than this would be over at once.
+  expect(() => docParser({ url: "http://localhost", timeoutMs: 2 ** 31 })).toThrow(/limit/);
 });
 
 it.concurrent("sends a file as large as allowed, and never a larger one", async () => {
