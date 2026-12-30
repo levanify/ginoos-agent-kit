@@ -86,7 +86,8 @@ export function checkFiles(draft: Draft) {
 export async function mime(d: Draft, parent?: Message, prior?: Detail) {
   const replying = d.kind === 'reply' || d.kind === 'replyAll'
   const target = replying ? parent?.internetId : undefined
-  const references = target ? [...(parent?.references ?? []), target] : prior?.references
+  const kept = (prior ?? d.copyOf)?.references
+  const references = target ? [...(parent?.references ?? []), target] : kept
   const compiled = new MailComposer({
     from: d.from,
     to: d.to,
@@ -95,7 +96,7 @@ export async function mime(d: Draft, parent?: Message, prior?: Detail) {
     subject: d.subject,
     text: d.text,
     html: d.html ? safe(d.html) : undefined,
-    inReplyTo: target ?? prior?.references?.at(-1),
+    inReplyTo: target ?? kept?.at(-1),
     references,
     attachments: d.files.map((f) => ({
       filename: f.name,

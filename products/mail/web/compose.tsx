@@ -82,6 +82,7 @@ export function Compose({
     return {
       kind,
       parent: !editing ? m?.id : undefined,
+      copyOf: editing && !old ? { id: m.id, thread: m.thread, references: m.references } : undefined,
       draftId: old?.draftId,
       revision: old?.revision,
       from,

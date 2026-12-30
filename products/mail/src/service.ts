@@ -28,6 +28,7 @@ const draft = z.object({
   draftId: id.optional(),
   revision: id.optional(),
   parent: id.optional(),
+  copyOf: z.object({ id, thread: id, references: z.array(single).max(1000).optional() }).optional(),
   kind: z.enum(['new', 'reply', 'replyAll', 'forward']),
   from: email,
   to: z.array(email).max(100),

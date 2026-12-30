@@ -225,6 +225,11 @@ export class Graph extends Remote {
         throw new MailError('upload', 'Upload interrupted. Reopen the provider draft before continuing.')
     }
   }
+  /** The message that a copy of a draft answers, because Outlook takes a conversation only from a message. */
+  private async lastOf({ id, thread }: NonNullable<Draft['copyOf']>) {
+    const others = (await this.thread(thread)).filter((m) => !m.draftId && m.id !== id)
+    return others.sort((x, y) => x.date - y.date).at(-1)?.id
+  }
   async save(d: Draft, parent?: Detail, prior?: Detail) {
     let id = d.draftId
     const body = {
@@ -234,16 +239,16 @@ export class Graph extends Remote {
       ccRecipients: recipients(d.cc),
       bccRecipients: recipients(d.bcc),
     }
-    if (!id && parent) {
-      if (d.kind === 'forward' && parent.omitted)
-        throw new MailError(
-          'unsupported',
-          'This message has an attached item or a cloud file. Forward it in Outlook.',
-        )
+    if (!id && d.kind === 'forward' && parent?.omitted)
+      throw new MailError(
+        'unsupported',
+        'This message has an attached item or a cloud file. Forward it in Outlook.',
+      )
+    const from = id ? undefined : (parent?.id ?? (d.copyOf && (await this.lastOf(d.copyOf))))
+    if (from) {
       const op =
-        d.kind === 'replyAll' ? 'createReplyAll' : d.kind === 'reply' ? 'createReply' : 'createForward'
-      id = (await this.read(created, '/messages/' + enc(parent.id) + '/' + op, { method: 'POST', body: {} }))
-        .id
+        d.kind === 'replyAll' ? 'createReplyAll' : d.kind === 'forward' ? 'createForward' : 'createReply'
+      id = (await this.read(created, '/messages/' + enc(from) + '/' + op, { method: 'POST', body: {} })).id
       prior = await this.draft(id)
     }
     if (!id) id = (await this.read(created, '/messages', { method: 'POST', body })).id

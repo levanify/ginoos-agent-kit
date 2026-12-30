@@ -120,7 +120,8 @@ export class Gmail extends Remote {
   }
   async save(d: Draft, parent?: Detail, prior?: Detail) {
     const raw = await mime(d, parent, prior)
-    const threadId = prior?.thread ?? (d.kind.startsWith('reply') ? parent?.thread : undefined)
+    const kept = d.copyOf?.references?.length ? d.copyOf : undefined
+    const threadId = (prior ?? kept ?? (d.kind.startsWith('reply') ? parent : undefined))?.thread
     const saved = await this.read(created, '/drafts' + (d.draftId ? '/' + enc(d.draftId) : ''), {
       method: d.draftId ? 'PUT' : 'POST',
       body: { message: { raw, threadId } },

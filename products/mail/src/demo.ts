@@ -160,7 +160,7 @@ export function demoDraft(a: Local, d: Draft, parent?: Detail, prior?: Detail): 
   return {
     accountId: a.id,
     id,
-    thread: prior?.thread ?? (d.kind.startsWith('reply') ? parent?.thread : undefined) ?? id,
+    thread: (prior ?? d.copyOf ?? (d.kind.startsWith('reply') ? parent : undefined))?.thread ?? id,
     revision: randomUUID(),
     date: Date.now(),
     from: address(d.from),
