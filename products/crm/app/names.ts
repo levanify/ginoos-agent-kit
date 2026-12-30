@@ -73,3 +73,14 @@ export type Draft = {
 export type Editing = {
   [K in Kind]: { kind: K; record?: Row<K>; draft: Draft };
 }[Kind];
+
+const nameless = <T extends { name: string }>(items: T[]): T[] =>
+  items.map((item) => ({ ...item, name: "•••" }));
+/** For a form that stays after the session ended: every choice is still there, and none says who or what it is. */
+export const withoutNames = (w: Workspace): Workspace => ({
+  ...w,
+  companies: nameless(w.companies),
+  people: nameless(w.people),
+  deals: nameless(w.deals),
+  members: nameless(w.members),
+});

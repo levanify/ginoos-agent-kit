@@ -24,6 +24,7 @@ import {
   labels,
   type Page,
   singular,
+  withoutNames,
 } from "./names.ts";
 import { RecordLink } from "./record-link.tsx";
 import { Sidebar } from "./sidebar.tsx";
@@ -39,31 +40,34 @@ const messageOf = (error: unknown) =>
       ? error.message
       : String(error);
 
+/** Whether the session is over, or is somebody else's by now. */
 const hasEnded = (error: unknown) =>
   error instanceof CrmError && error.code === "signed_out";
+const isRefused = (error: unknown) =>
+  error instanceof CrmError && [401, 403].includes(error.status);
 
 /** Loads the workspace, and again when somebody comes back to the page or 20 seconds have passed. */
 export function App() {
   const [loaded, setLoaded] = useState<{ me: Me; workspace: Workspace }>();
   const [failure, setFailure] = useState<unknown>();
+  const [ended, setEnded] = useState(false);
   const lastRequest = useRef(0);
   const reload = useCallback(async () => {
     const serial = ++lastRequest.current;
     try {
       const next = await load();
       if (serial !== lastRequest.current) return;
-      setLoaded(next);
+      const { id } = next.workspace.me;
+      api.member ??= id;
+      const theirs = id === api.member;
+      if (theirs) setLoaded(next);
+      setEnded(!theirs);
       setFailure(undefined);
     } catch (error) {
       if (serial !== lastRequest.current) return;
-      // Whoever may not come in any more must not keep looking at what is on the page. When only the session
-      // ended, the desk hides it and keeps a form that is open.
-      if (
-        error instanceof CrmError &&
-        [401, 403].includes(error.status) &&
-        !hasEnded(error)
-      )
-        setLoaded(undefined);
+      // Whoever may not come in any more must not keep looking at what is on the page. It stays hidden until
+      // the same member is back, also when the network goes away.
+      if (isRefused(error)) setEnded(true);
       setFailure(error);
       throw error;
     }
@@ -82,16 +86,14 @@ export function App() {
     };
   }, [reload]);
   const message = failure ? messageOf(failure) : "";
-  const ended = hasEnded(failure);
   useEffect(() => {
-    if (ended && !loaded) signInAgain();
-  }, [ended, loaded]);
+    if (!loaded && hasEnded(failure)) signInAgain();
+  }, [failure, loaded]);
   if (loaded)
     return (
       <Desk
-        // Somebody else, or another organization, starts with an empty desk.
-        key={`${loaded.me.organization} ${loaded.workspace.me.id}`}
         ended={ended}
+        end={() => setEnded(true)}
         w={loaded.workspace}
         me={loaded.me}
         stale={message}
@@ -103,8 +105,10 @@ export function App() {
   return <Outside asksToken={asksToken} message={message} />;
 }
 
+/** What one member works on. Somebody else gets their own, because the page is opened again for them. */
 function Desk({
   ended,
+  end,
   w,
   me,
   stale,
@@ -112,6 +116,8 @@ function Desk({
 }: {
   /** The session is over. Until they sign in again, only a form that is open stays. */
   ended: boolean;
+  /** A save found that the session is over. */
+  end: () => void;
   w: Workspace;
   me: Me;
   /** Why the page could not be brought up to date. */
@@ -124,9 +130,11 @@ function Desk({
   const [query, search] = useState("");
   const [menu, setMenu] = useState(false);
   const [focus, setFocus] = useState<Focus>();
-  const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState<{
+    at: Focus | undefined;
+    why: string;
+  }>();
   const [notice, say] = useState("");
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -143,7 +151,7 @@ function Desk({
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const filling = importing || focus?.mode === "edit";
+  const filling = focus?.mode === "import" || focus?.mode === "edit";
   useEffect(() => {
     if (ended && !filling) signInAgain();
   }, [ended, filling]);
@@ -153,32 +161,33 @@ function Desk({
     select(tab);
     search("");
     setMenu(false);
-    setError("");
+    setFailed(undefined);
   }
   function show(next: Focus) {
     setFocus(next);
     search("");
-    setError("");
+    setFailed(undefined);
   }
   const open = (item: Item) => show({ mode: "view", item });
   const create = (kind: Kind, draft: Draft = {}) =>
     show({ mode: "edit", editing: { kind, draft } });
   function close() {
     setFocus(undefined);
-    setImporting(false);
-    setError("");
+    // What failed after its form was closed is said when no other form is in the way.
+    setFailed((now) => (now?.at === focus ? undefined : now));
   }
   async function save(work: () => Promise<unknown>, done = "Saved") {
     if (busy) return;
     setBusy(true);
-    setError("");
+    setFailed(undefined);
     try {
       await work();
-      close();
+      // Another dialog may be open by now, and is not the one that was saved.
+      setFocus((now) => (now === focus ? undefined : now));
       say(done);
     } catch (error) {
-      // The reload below finds the same, and says it until they are back.
-      if (!hasEnded(error)) setError(messageOf(error));
+      if (hasEnded(error)) end();
+      else setFailed({ at: focus, why: messageOf(error) });
     } finally {
       setBusy(false);
     }
@@ -188,9 +197,11 @@ function Desk({
   async function audit(item: Item) {
     try {
       const changes = await api.history(item.kind, item.record.id);
-      show({ mode: "history", item, changes });
+      setFocus((now) =>
+        now === focus ? { mode: "history", item, changes } : now,
+      );
     } catch (error) {
-      setError(messageOf(error));
+      setFailed({ at: focus, why: messageOf(error) });
     }
   }
 
@@ -229,7 +240,9 @@ function Desk({
     },
   };
   const said =
-    error || (stale && `This page could not be brought up to date. ${stale}`);
+    failed?.why ||
+    (stale && `This page could not be brought up to date. ${stale}`);
+  const error = failed?.at === focus ? (failed?.why ?? "") : "";
   return (
     <div className="shell">
       {!ended && (
@@ -263,7 +276,7 @@ function Desk({
             }
           />
           <article>
-            {said && !focus && !importing && <p role="alert">{said}</p>}
+            {said && !focus && <p role="alert">{said}</p>}
             {query ? (
               <Found w={w} query={query} open={open} />
             ) : (
@@ -284,7 +297,7 @@ function Desk({
                     <button
                       type="button"
                       className="outline"
-                      onClick={() => setImporting(true)}
+                      onClick={() => show({ mode: "import" })}
                     >
                       <Upload size={16} />
                       Import CSV
@@ -377,27 +390,27 @@ function Desk({
       )}
       {notice && <div role="status">{notice}</div>}
       {focus && (
-        <Modal close={close} ended={ended}>
-          <Dialog
-            w={w}
-            focus={focus}
-            error={error}
-            busy={busy}
-            show={show}
-            save={(work) => void save(work)}
-            audit={(item) => void audit(item)}
-          />
-        </Modal>
-      )}
-      {importing && (
-        <Modal close={close} ended={ended}>
-          <ImportPeople
-            busy={busy}
-            error={error}
-            commit={(csv) =>
-              void save(() => api.importPeople(csv, true), "Import complete")
-            }
-          />
+        <Modal close={close} ended={ended} name={w.me.name}>
+          {focus.mode === "import" ? (
+            <ImportPeople
+              ended={ended}
+              busy={busy}
+              error={error}
+              commit={(csv) =>
+                void save(() => api.importPeople(csv, true), "Import complete")
+              }
+            />
+          ) : (
+            <Dialog
+              w={ended ? withoutNames(w) : w}
+              focus={focus}
+              error={error}
+              busy={busy}
+              show={show}
+              save={(work) => void save(work)}
+              audit={(item) => void audit(item)}
+            />
+          )}
         </Modal>
       )}
     </div>

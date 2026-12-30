@@ -3,10 +3,13 @@ import type { Preview } from "../src/client.ts";
 import { api } from "./api.ts";
 
 export function ImportPeople({
+  ended,
   busy,
   error: refused,
   commit,
 }: {
+  /** The session is over, so what the rows say about CRM is hidden. */
+  ended: boolean;
   busy: boolean;
   /** Why the import itself failed. */
   error: string;
@@ -38,7 +41,7 @@ export function ImportPeople({
         onChange={(event) => void read(event.target.files?.[0])}
       />
       {(error || refused) && <p role="alert">{error || refused}</p>}
-      {preview && (
+      {preview && !ended && (
         <>
           <button
             type="button"

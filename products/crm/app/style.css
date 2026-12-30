@@ -536,6 +536,9 @@ i {
 .card strong {
   color: var(--green);
 }
+[hidden] {
+  display: none !important;
+}
 dialog {
   border: 0;
   border-radius: 18px;

@@ -13,7 +13,8 @@ import { type Editing, type Item, itemsOf, singular } from "./names.ts";
 export type Focus =
   | { mode: "view"; item: Item }
   | { mode: "history"; item: Item; changes: Change[] }
-  | { mode: "edit"; editing: Editing };
+  | { mode: "edit"; editing: Editing }
+  | { mode: "import" };
 
 export function Dialog({
   w,
@@ -25,7 +26,7 @@ export function Dialog({
   audit,
 }: {
   w: Workspace;
-  focus: Focus;
+  focus: Exclude<Focus, { mode: "import" }>;
   error: string;
   busy: boolean;
   show: (focus: Focus) => void;
