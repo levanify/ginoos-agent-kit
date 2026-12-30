@@ -132,3 +132,72 @@ test("MCP and HTTP respect agent scopes and organization, record attribution", a
   const response = await post("/api/project", { project }, read);
   assert.equal((await response.json()).tasks[0].assignee, b.id);
 });
+
+test("delegated MCP publishes scoped actions, rejects blind writes, supports private references and a project panel", async (t) => {
+  const { people, org, a, b, post } = setup(t);
+  const agent = people.agent.bind(people);
+  people.agent = async (req) => {
+    const who = await agent(req);
+    return who instanceof Response ? who : { ...who, kit: { personal: false } };
+  };
+  const headers = {
+    authorization:
+      "Bearer " +
+      people.allow(a.id, {
+        organization: org,
+        scopes: ["read", "write"],
+        name: "Project agent",
+      }),
+    accept: "application/json, text/event-stream",
+  };
+  const rpc = async (method, params = {}) =>
+    (
+      await (
+        await post("/mcp", { jsonrpc: "2.0", id: 1, method, params }, headers)
+      ).json()
+    ).result;
+  const call = (name, args) => rpc("tools/call", { name, arguments: args });
+  const { tools } = await rpc("tools/list");
+  assert(
+    tools.every((t) => t._meta.kit.v === 1 && t._meta.kit.actionVersion === 1),
+  );
+  assert.deepEqual(tools.find((t) => t.name === "commit")._meta.kit.requires, [
+    "expectedRevision",
+    "requestId",
+  ]);
+  const naive = create(b.id);
+  assert((await call("commit", naive)).isError);
+  const cmd = { ...naive, expectedRevision: 0, requestId: "op1" };
+  const id = "kitref.v1." + "a".repeat(50);
+  cmd.edits[1].fields.references = [id];
+  const first = await call("commit", cmd);
+  assert(!first.isError, JSON.stringify(first.content));
+  assert.deepEqual(await call("commit", cmd), first);
+  assert(
+    (await call("commit", { ...cmd, edits: cmd.edits.slice(0, 1) })).isError,
+  );
+  const task = await call("task", { project, task: "WEB-1" });
+  assert.deepEqual(task.structuredContent.task.references, [id]);
+  const list = await call("projects", { text: "web" });
+  assert.equal(list._meta.kit.items[0].id, "WEB");
+  assert(!JSON.stringify(list).includes(id));
+  const { uri } = (await rpc("resources/list")).resources[0];
+  assert.equal(
+    uri,
+    tools.find((t) => t.name === "project")._meta.ui.resourceUri,
+  );
+  assert.match(
+    (await rpc("resources/read", { uri })).contents[0].text,
+    /ui\/initialize/,
+  );
+});
+
+test("member pages beyond one thousand can be assigned", async (t) => {
+  const { people, org, a, post } = setup(t);
+  let last;
+  for (let i = 0; i < 1002; i++) last = people.person("Teammate " + i, org);
+  const response = await post("/api/commit", create(last.id), {
+    cookie: a.cookie,
+  });
+  assert.equal(response.status, 200, await response.text());
+});

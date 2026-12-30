@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kanban project</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 15px/1.5 system-ui;
+    }
+    body {
+      margin: 14px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    h1 {
+      font-size: 20px;
+      flex: 1;
+    }
+    h2 {
+      font-size: 14px;
+      margin: 0 0 12px;
+    }
+    main {
+      display: flex;
+      overflow: auto;
+      gap: 10px;
+    }
+    section {
+      min-width: 172px;
+      flex: 1;
+      padding: 12px;
+      background: color-mix(in srgb, currentColor 5%, transparent);
+      border-radius: 12px;
+    }
+    article {
+      border-radius: 8px;
+      border: 1px solid #87969460;
+      padding: 10px;
+      margin-bottom: 8px;
+      word-break: break-word;
+      background: Canvas;
+    }
+    small {
+      display: block;
+      opacity: 0.7;
+    }
+    button,
+    select {
+      padding: 6px 10px;
+      max-width: 100%;
+      border-radius: 7px;
+      border: 1px solid #87969480;
+      color: inherit;
+      background: Canvas;
+      font: inherit;
+    }
+    select {
+      margin-top: 8px;
+      font-size: 13px;
+    }
+  </style>
+  <header>
+    <h1>Kanban</h1>
+    <button disabled>Refresh</button>
+  </header>
+  <p role="status"></p>
+  <main></main>
+  <script>
+    "use strict";
+    const board = document.querySelector("main"),
+      refresh = document.querySelector("button"),
+      statusLine = document.querySelector("p"),
+      heading = document.querySelector("h1");
+    let state,
+      prefix = "",
+      write = false,
+      active = true,
+      serial = 0,
+      ready = false;
+    const pending = new Map();
+    function post(data) {
+      if (active) parent.postMessage({ jsonrpc: "2.0", ...data }, "*");
+    }
+    function ask(method, params) {
+      return new Promise((resolve, reject) => {
+        const id = ++serial;
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(Error("No reply. Refresh to check the current state."));
+        }, 30000);
+        pending.set(id, (x) => {
+          clearTimeout(timer);
+          if (x.error || x.result?.isError)
+            reject(
+              Error("Access or project changed. Refresh before continuing."),
+            );
+          else resolve(x.result);
+        });
+        post({ method, params, id });
+      });
+    }
+    function element(tag, text) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      return node;
+    }
+    function show(result) {
+      if (!active) return;
+      const project =
+        result.structuredContent ?? JSON.parse(result.content[0].text);
+      state = project;
+      const meta = result._meta?.kanban;
+      write = meta?.write === true;
+      prefix = meta?.delegated ? "kanban_" : "";
+      refresh.disabled = !meta;
+      heading.textContent = project.name;
+      board.replaceChildren();
+      statusLine.textContent =
+        project.key +
+        " · Revision " +
+        project.revision +
+        (write ? "" : " · Read only");
+      for (const column of project.columns) {
+        const group = element("section", "");
+        const items = project.tasks.filter(
+          (t) => !t.archived && t.column === column.id,
+        );
+        group.append(element("h2", column.name + " · " + items.length));
+        for (const task of items) {
+          const card = element("article", "");
+          card.append(
+            element("small", task.id + " · " + task.priority),
+            element("div", task.title),
+          );
+          if (write && !project.archived) {
+            const move = element("select", "");
+            move.setAttribute("aria-label", "Move " + task.id);
+            for (const to of project.columns)
+              move.add(
+                new Option(to.name, to.id, false, to.id === task.column),
+              );
+            move.onchange = () =>
+              update({ type: "move", task: task.id, column: move.value });
+            card.append(move);
+          }
+          group.append(card);
+        }
+        board.append(group);
+      }
+      post({
+        method: "ui/notifications/size-changed",
+        params: { height: document.body.scrollHeight + 30 },
+      });
+    }
+    async function update(edit) {
+      if (!state || board.inert) return;
+      board.inert = true;
+      refresh.disabled = true;
+      const call = (name, args) =>
+        ask("tools/call", { name: prefix + name, arguments: args });
+      try {
+        if (edit)
+          await call("commit", {
+            project: state.key,
+            expectedRevision: state.revision,
+            requestId: crypto.randomUUID(),
+            edits: [edit],
+          });
+        show(await call("project", { project: state.key }));
+      } catch (e) {
+        heading.textContent = "Kanban";
+        board.replaceChildren();
+        statusLine.textContent = e.message;
+        refresh.disabled = false;
+      } finally {
+        board.inert = false;
+      }
+    }
+    refresh.onclick = () => update();
+    window.addEventListener("message", (e) => {
+      const msg = e.data;
+      if (!active || e.source !== parent || msg?.jsonrpc !== "2.0") return;
+      if (pending.has(msg.id) && !msg.method) {
+        pending.get(msg.id)(msg);
+        pending.delete(msg.id);
+        return;
+      }
+      if (msg.method === "ui/resource-teardown") {
+        post({ id: msg.id, result: {} });
+        active = false;
+        state = null;
+        board.replaceChildren();
+        for (const done of pending.values()) done({ error: true });
+        pending.clear();
+      }
+      if (
+        ready &&
+        msg.method === "ui/notifications/tool-result" &&
+        !state &&
+        !msg.params.isError
+      )
+        show(msg.params);
+    });
+    ask("ui/initialize", {
+      appInfo: { name: "Kanban", version: "0.2.0" },
+      protocolVersion: "2026-01-26",
+      appCapabilities: {},
+    })
+      .then(() => {
+        ready = true;
+        post({ method: "ui/notifications/initialized" });
+      })
+      .catch(() => {
+        statusLine.textContent = "Open this project with the project tool.";
+      });
+  </script>
+</html>

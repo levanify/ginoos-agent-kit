@@ -1,6 +1,6 @@
 {
   "name": "agent-kanban-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Embedded Kanban boards for people and agents with SQLite, HTTP and MCP",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -44,6 +44,6 @@
     "lucide": "^1.96.0",
     "prettier": "^3.10.3",
     "typescript": "~5.9.3",
-    "@agent-access/client": "file:vendor/agent-access-client-0.2.2.tgz"
+    "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz"
   }
 }

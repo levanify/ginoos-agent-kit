@@ -37,6 +37,9 @@ export class Kanban {
  id INTEGER PRIMARY KEY, org TEXT NOT NULL, recipient TEXT NOT NULL,
  notice TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0);
  CREATE INDEX IF NOT EXISTS inbox_by_recipient ON inbox(org,recipient,id);
+ CREATE TABLE IF NOT EXISTS outcomes(
+ id INTEGER PRIMARY KEY,org TEXT NOT NULL,actor TEXT NOT NULL,connection TEXT,
+ trace TEXT,operation TEXT NOT NULL,revision INTEGER,at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS history(
  org TEXT NOT NULL,project TEXT NOT NULL, revision INTEGER NOT NULL,
  token TEXT, payload TEXT, event TEXT NOT NULL,
@@ -55,6 +58,19 @@ export class Kanban {
       "Organization membership required",
       "forbidden",
     );
+    function outcome(operation: string, revision?: number) {
+      db.prepare(
+        "INSERT INTO outcomes(org,actor,connection,trace,operation,revision,at) VALUES(?,?,?,?,?,?,?)",
+      ).run(
+        org,
+        s.actor.id,
+        s.actor.agent?.id ?? null,
+        s.trace ?? null,
+        operation,
+        revision ?? null,
+        new Date().toISOString(),
+      );
+    }
     function find(project: string): Project | undefined {
       const row = db
         .prepare("SELECT snapshot FROM projects WHERE org=? AND project=?")
@@ -76,6 +92,11 @@ export class Kanban {
       check(s.write, "Read-only session", "forbidden");
       const cmd = change.parse(input);
       const { project, edits, expectedRevision, requestId } = cmd;
+      if (s.delegated)
+        check(
+          requestId && expectedRevision !== undefined,
+          "A Kit commit needs requestId and expectedRevision",
+        );
       const token = requestId
         ? JSON.stringify([s.actor.id, s.actor.agent?.id, requestId])
         : null;
@@ -169,6 +190,7 @@ export class Kanban {
           token ? JSON.stringify(cmd) : null,
           JSON.stringify(event),
         );
+        outcome("commit", p.revision);
         db.exec("COMMIT");
         return event;
       } catch (error) {
@@ -204,13 +226,20 @@ export class Kanban {
           Number.isSafeInteger(through) && through > 0,
           "Invalid notification ID",
         );
-        return {
-          updated: db
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          const updated = db
             .prepare(
               "UPDATE inbox SET seen=1 WHERE org=? AND recipient=? AND id<=? AND seen=0",
             )
-            .run(org, s.actor.id, through).changes,
-        };
+            .run(org, s.actor.id, through).changes;
+          if (updated) outcome("markRead");
+          db.exec("COMMIT");
+          return { updated };
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
       },
       list: () =>
         projects().map(({ key, name, archived, revision }) => ({
