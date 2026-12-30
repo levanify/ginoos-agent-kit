@@ -1,108 +1,104 @@
 # Install Agent Kit
 
-One Kit URL connects a chat client to the products a person may use. Connect each client once and choose the same organization. The next client can read the saved work and its history. Kit does not copy conversations between clients.
-
 ## Start with one product
 
-1. Start [Agent Access v0.2.2](https://github.com/levanify/agent-access-sdk/releases/tag/v0.2.2) and the product you want. Keep each product's storage and backups. Use the same Access server for all of them.
-2. Register Kit and each product separately in Access. Give each service its own project ID and secret. The [Office setup](office-pilot.md#connect-a-private-deployment) shows the commands. For another product, change the name, URL and project ID.
-3. Set `KIT_POLICY` on **Access** with your actual IDs. The following allows one organization to work in Office. Restart Access after changing the policy.
+1. Start [Agent Access](https://github.com/levanify/agent-access-sdk/blob/main/docs/self-hosting.md) and the product you
+   want. All products use the same Agent Access.
+2. Connect Kit and the product to it. Each gets its own secret, in its own file. Leave out `--url` to be asked.
 
-```json
-{
-  "gateway": "project_kit",
-  "grants": [
-    {
-      "target": "project_office",
-      "principals": ["organization:org_team"],
-      "scopes": ["read", "write"]
-    }
-  ]
-}
-```
+   ```sh
+   agent-access connect kit --url https://kit.example.com --out kit.env
+   agent-access connect tables --url https://tables.example.com --out tables.env
+   ```
 
-4. Copy `.env.example` to a private `kit.env` and set Kit's Access credentials, public HTTPS origin and the exact registered MCP URL for each enabled service. Omit every other product. One Office URL covers spreadsheets, documents and decks.
-5. Run `docker compose up -d --build` for the gateway. The other services run separately. Alternatively, use Node 22.19 or newer and pnpm 10 with `pnpm install --frozen-lockfile` and `node --env-file=kit.env src/main.ts`. Kit listens on loopback port 4600. Proxy HTTPS to that port, preserving the Authorization and WWW-Authenticate headers. Keep downstream MCP endpoints private if Access through Kit should be the only route.
-6. Check `/healthz` and `/.well-known/oauth-protected-resource/mcp`. A request without a token to `/mcp` should receive HTTP 401. Health checks only confirm the gateway is running.
+3. Say who may use the product through Kit, here or on the page **Products** of Agent Access. It works at once.
 
-## Run it
+   ```sh
+   agent-access permit tables --to "Acme" --scopes read,write
+   ```
 
-Kit writes one line of JSON for each tool call, with the product, the tool, how long it took and the outcome:
-`ok`, `refused`, `denied`, or `unconfirmed` when no clear answer came. A line with `look` names a product that
-did not answer within five seconds while Kit made a list. Its tools stay in the chats that had them. The reason
-`no contract` means that the product is too old for this version of Kit: upgrade the product. The lines hold no
-tokens and nothing that people wrote.
+4. Add `KIT_ORIGIN=https://kit.example.com` to `kit.env`. [.env.example](../.env.example) has the optional settings.
+5. Start Kit with `docker compose up -d --build`, or with the Node version in `.node-version`: `pnpm install
+   --frozen-lockfile`, then `node --env-file=kit.env src/main.ts`. It listens on port 4600 of this computer. Put a proxy
+   with HTTPS in front, which passes on the headers `Authorization` and `WWW-Authenticate`.
+6. Check that `/healthz` answers, and that `POST /mcp` without a token gives 401.
 
-When it is told to stop, Kit finishes the calls under way, for up to 55 seconds. Give it that long before you
-kill it. It keeps no data that matters after a restart, so you can run several behind one address. It does not limit how much one person
-asks for: do that in the proxy.
+Keep the MCP addresses of the products private if agents should only come in through Kit.
 
 ## Connect the chat apps
 
-For a remote connector, enter the Kit HTTPS URL ending in `/mcp`. For local Claude or Codex plugin installations run `pnpm plugins https://kit.example.com/mcp` with your own address. The generated marketplace in `dist/agent-kit` contains the URL and a skill. Keep all secrets on the servers.
+Enter `https://kit.example.com/mcp` as a remote connector. For a local plugin of Claude or Codex, run
+`pnpm plugins https://kit.example.com/mcp` and add the marketplace in `dist/agent-kit`. It holds the address and a
+skill, and no secret.
 
-Choose the organization and products at sign-in. By default, a connection keeps a fixed selection. People can explicitly include future work products. They can remove an app under **Your agents** in Access. Reconnect to change a selection.
+At sign-in people choose the organization, and what the app may use. All current and future work products are ticked
+unless they choose single ones. Personal products such as Memory are never part of that, and are ticked one by one.
+Each app has its own connection, which people end under **Your agents**. To change what one may use, connect it again.
 
-Use `kit_home` to find a file or reopen it by ID. A compatible client can show the panel alongside chat, inline or fullscreen. The client controls placement. Clients without panel support can still use the tools. See the [desktop checklist](office-pilot.md#desktop-acceptance-check) before rolling out a particular app version.
+`kit_home` finds work and opens it. An app that can show panels has it beside the chat, and any other can still use the
+tools.
 
 ## Add or withdraw a product
 
-Kit reads from each product which tools to offer: see the [product contract](product-contract.md). Update the
-products before Kit.
+Connect it and permit it as above. Nothing changes in Kit, and nothing restarts. Whoever allowed future products has it
+the next time their app reads the list of tools. To withdraw it:
 
-Add a grant for its Access project and its URL in Kit. Restart both services and refresh tool discovery. Only people with a matching grant and existing product rights can use it. Remove the grant first to revoke access, then remove the URL. Keep databases and identities unchanged so a later reactivation finds the same files.
-
-| Service | Tested release | Kit setting | Open work |
-| --- | --- | --- | --- |
-| Office | [0.1.0-beta.10](https://github.com/levanify/agent-office-sdk/releases/tag/v0.1.0-beta.10) | `OFFICE_MCP` | `office_open` |
-| Sites | [0.3.1](https://github.com/levanify/agent-sites-sdk/releases/tag/v0.3.1) | `SITES_MCP` | `sites_preview_site` |
-| Tables | [0.7.0](https://github.com/levanify/agent-tables-sdk/releases/tag/v0.7.0) | `TABLES_MCP` | `tables_read_base` |
-| Whiteboard | [0.5.1](https://github.com/levanify/agent-whiteboard-sdk/releases/tag/v0.5.1) | `WHITEBOARD_MCP` | `whiteboard_read_board` |
-| Video | [0.1.0 with Kit support](https://github.com/levanify/agent-video-sdk/tree/9a69467c856c4cd51f261be1516a9516ec4f0b05) | `VIDEO_MCP` | `video_open_video` |
-| Brain | [0.3.1](https://github.com/levanify/agent-brain-sdk/releases/tag/v0.3.1) | `BRAIN_MCP` | `brain_search`, `brain_open` |
-| Memory | [0.7.1](https://github.com/levanify/agent-memory-sdk/releases/tag/v0.7.1) | `MEMORY_MCP` | `memory_recall` |
-
-**Memory** requires an ordinary grant and a top-level `"personal": ["project_memory"]` in the same Access policy. Use your actual project ID. Everyone must check it separately. Memory is private to the person in the selected organization. Shared search excludes Memory and Brain content.
-
-**Sites** supports drafts by default. To allow publication, register both Kit and Sites with publish scope, add `publish` to the Sites grant and set `KIT_SITES_PUBLISH=1` on Kit. People then tick publishing themselves when they connect. Supply the approved version together with `expected_draft` and `expected_live` from the reviewed state. Use null for the first live version. Review again on a conflict.
-
-**Harness** is optional. In [Harness v0.2.0](https://github.com/levanify/agent-harness-sdk/releases/tag/v0.2.0), configure the same Access server and set `KIT_MCP` to the exact Kit MCP URL. Connect it under Products. This mode keeps other saved connections inactive. Native clients work independently of Harness.
-
-## Video
-
-### Try the integration locally
-
-Install the locked pnpm dependencies in sibling checkouts of `agent-access-sdk`, `agent-video-sdk` and `agent-kit`. Use Node 24, FFmpeg with FFprobe, Chromium and DejaVu Sans. Set `CHROMIUM` to your Chromium executable if needed. From the Kit checkout run `pnpm demo:video`. It starts a temporary Access server, Video Studio and the gateway on loopback. It needs neither Docker nor the other products.
-
-Connect a local client to `http://127.0.0.1:19674/mcp`. Choose **I run this server**, enter the temporary key from the file identified in the terminal and approve Video. Use the same sign-in at `http://127.0.0.1:19675/studio`. Keep the key private. Use synthetic data only. Stop with Ctrl+C to delete the demo data. Run this demo separately from the Office pilot because they share ports.
-
-### Add Video to an installation
-
-1. [Set up Video](https://github.com/levanify/agent-video-sdk#work-with-other-people) with its own persistent database, HTTPS origin and credentials for the same Access server as Kit. Register `https://video.example.com/mcp` as the resource, replacing the example domain. Use Agent Access mode. A single-owner server cannot accept delegated connections.
-2. Add an entry like this to the existing `grants` array in Access's `KIT_POLICY`. Substitute the registered Video project and intended principal. For read-only review grant just `read`. Project-level permissions still apply.
-
-```json
-{
-  "target": "project_video",
-  "principals": ["organization:org_team"],
-  "scopes": ["read", "write"]
-}
+```sh
+agent-access permit tables --to "Acme" --scopes none
 ```
 
-3. Set `VIDEO_MCP=https://video.example.com/mcp` on Kit. Restart Access and Kit, then refresh tool discovery. Reconnect clients with a fixed product selection to include Video. Omit the setting to leave Video disabled.
-4. In `kit_home` choose **New video** or search by title. Use `video_open_video` to open the timeline. In a second client, use the same organization, find the same project and read its current revision before editing. Share projects with other people through Studio.
-5. Call `video_start_render`, poll `video_render_status` for the same revision and inspect a frame with `video_inspect_frame`. Synchronous rendering may exceed Kit's 50-second call deadline. Follow the returned `studio` link to review or download the MP4. A Kit token is only valid at Kit. Direct Video API downloads need a separate Video token.
+A permit is the most that agents may do. The product still checks what each person may see and change. A product keeps its data when it is withdrawn.
 
-Run `KIT_VIDEO_RENDER=1 pnpm suite` with the full set of sibling repositories to include an actual MP4 render and frame inspection in the multi-product test.
+- **Publishing with Sites** needs the scope `publish` in the permit, and each person has to tick it when they connect.
+- **Memory** is personal: private to one person in one organization, and never part of shared search.
+- **Harness** uses Kit like any other app. Set its `KIT_MCP` to the address of Kit, and connect it once under Products.
+- **Your own product** works like the others: see the [product contract](product-contract.md).
 
-## Check an upgrade
+## Links between products
 
-**From 0.1.0-beta.3:** update every product to the version in the table first, then Kit. Connections stay as they are.
+Set `KIT_REFERENCE_KEYS` to the output of `openssl rand -hex 32`. Then an agent can keep a link to a deal on a task:
+`kit_reference` with `{"tool":"kanban_task","locator":{"project":"WORK","task":"WORK-1"}}` gives an opaque text, and
+`kit_resolve` opens it. The product asks again whether the person may see it. Whoever may not learns nothing, not even
+what it pointed at.
 
-**From 0.1.0-beta.2:** update every product to the version in the table first, then Kit. The new products also work with beta.2, so you can do this one at a time. This version of Kit leaves out a product that is older, and its log says `no contract`. Connections stay as they are.
+To change the key, put the new one first and keep up to three old ones after it, separated by commas. Links that were
+made with a key end when it is removed. Back the keys up apart from the data.
 
-Back up Access before the additive migration. Standalone connections retain their own audiences. Owners of existing standalone installations must register the Kit URL and consent once per app. Review direct access separately. To disable delegation, unset `KIT_POLICY` on Access and restart it.
+## See what agents do
 
-Run `pnpm check` in this repository. The [Office and Sites pilot](office-pilot.md) runs with `pnpm pilot`. For `pnpm suite`, install the sibling checkouts listed in [pilot/revisions.txt](../pilot/revisions.txt) with their locked dependencies. Use Chrome, Docker and Bun 1.5.0. Tests use temporary local data. The workflow in `.github/workflows/check.yml` shows the exact setup.
+The page **Agent actions** of Agent Access shows admins who did what: the person, their app, the product, the action and
+how it ended. It covers all products, also when an agent reaches one without Kit, and keeps 90 days. It never holds
+what somebody wrote. For a personal product it says only that something happened.
 
-The beta uses the Office editor, Sites preview and Video timeline. The other panels focus on cell edits, frame moves and labels, source navigation, and personal memory review. More operations are available through product tools. A conflict can require a person to resolve overlapping changes. Reopen the latest state before retrying and reuse the same change ID for an identical request.
+Kit also writes one line of JSON for each call, for operators. `trace` is the same in Kit, Agent Access and the product.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `ok` | Done |
+| `refused` | The product said no, for example because the revision was old |
+| `denied` | Not allowed, or no such tool |
+| `failed` | It did not work, and nothing was changed |
+| `unconfirmed` | No clear answer to a change. Look at the current state before you try it again |
+
+A line with `look` names a product that did not answer in five seconds while Kit made a list. Its tools stay in the
+chats that had them. The reason `no contract` means that the product is too old for this Kit.
+
+Kit finishes the calls under way when it is told to stop, for up to 55 seconds. It holds nothing that matters after a
+restart, so several can run behind one address. One organization can have 64 calls at the same time, or
+`KIT_MAX_IN_FLIGHT`.
+
+## Upgrade
+
+Back up Agent Access and the products. Upgrade Agent Access first, then the products one at a time, then Kit. Keep the
+keys of `KIT_REFERENCE_KEYS`.
+
+**From before 0.1.0.** Agent Access 0.3 keeps products and permissions itself. Kit and Agent Access do not start while an
+old setting is there, and say which.
+
+1. Note the grants in `KIT_POLICY` of Agent Access. Remove it, and start Agent Access 0.3.
+2. Say what is the gateway and what is personal: `agent-access update "Agent Kit" --kind gateway`, and
+   `agent-access update Memory --kind personal`.
+3. Run `agent-access list`. If a handle is not the one in the names of your tools, set it with `--handle`.
+4. Run `agent-access permit` for each grant.
+5. Remove all `*_MCP`, `KIT_SITES_PUBLISH` and `KIT_TIMELINE_*` from Kit, and start the new one. Connections stay as
+   they are.

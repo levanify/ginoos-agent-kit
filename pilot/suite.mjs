@@ -62,7 +62,7 @@ async function startSuite(port, close) {
   // Only what projects use. Nothing here needs the pages or the operator's API.
   await listen(port + 1, async (request) => {
     const { pathname } = new URL(request.url);
-    if (!/^\/v1\/[a-z-]+$/.test(pathname) || request.method !== "POST")
+    if (!/^\/v1\/(?!operator\/)/.test(pathname) || request.method !== "POST")
       return new Response(null, { status: 404 });
     const body = await request.text();
     return world.fetch(pathname, { method: "POST", headers: request.headers, body });

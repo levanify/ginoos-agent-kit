@@ -12,7 +12,6 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
-import { apps } from "./apps/index.ts";
 import type { Memory } from "./memory.ts";
 import { endpoint, MOST_BYTES, ProductError, rpc, within } from "./rpc.ts";
 import { publicView, withPrefix } from "./tools.ts";
@@ -45,7 +44,6 @@ export function createSession(options: SessionOptions) {
   function open(product: KitProduct, late: AbortSignal) {
     const { handle, scopes } = product;
     const address = { url: endpoint(product.resource), token: product.pass.token, trace };
-    const app = apps[handle];
     const request = <T>(
       method: string,
       params: object,
@@ -97,7 +95,6 @@ export function createSession(options: SessionOptions) {
       contracts: () => allowed(),
       tools: async () => (await allowed(true)).map(({ tool }) => tool),
       async resources(): Promise<Resource[]> {
-        if (app) return [app.resource];
         const resources = await pages(async (params) => {
           const page = await request("resources/list", params, ListResourcesResultSchema);
           return { items: page.resources, next: page.nextCursor };
@@ -109,17 +106,13 @@ export function createSession(options: SessionOptions) {
       },
       /** `asked` is the address through Kit, and `uri` the one in the product. */
       async read(asked: string, uri: string) {
-        if (app) return app.resource.uri === asked ? [app.view] : undefined;
         const { contents } = await request("resources/read", { uri }, ReadResourceResultSchema);
         if (contents.some((content) => content.uri !== uri)) return undefined;
         return contents.map((content) => withPrefix(handle, { ...content, uri: asked }));
       },
       async call(tool: string, args: object): Promise<CallToolResult> {
         const params = { name: tool, arguments: args };
-        const result = await request("tools/call", params, CallToolResultSchema);
-        if (!app) return result;
-        const kit = { ...(result._meta?.kit as object), writable: scopes.includes("write") };
-        return { ...result, _meta: { ...result._meta, kit } };
+        return request("tools/call", params, CallToolResultSchema);
       },
     };
   }

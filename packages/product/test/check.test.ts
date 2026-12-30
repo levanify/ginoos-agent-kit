@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -108,4 +108,21 @@ test("A panel uses the names of where it is shown", () => {
   });
   assert.equal(toolName("load_card", page("boards2_") as never), "boards2_load_card");
   assert.equal(toolName("load_card", page(null) as never), "load_card");
+});
+
+test("A product can take the package anywhere: no dependencies, and none of Node where a browser runs it", () => {
+  const folder = new URL("../", import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL("package.json", folder), "utf8"));
+  assert.equal(manifest.dependencies, undefined);
+  assert.equal(manifest.peerDependencies, undefined);
+  for (const name of readdirSync(new URL("src/", folder))) {
+    const text = readFileSync(new URL(`src/${name}`, folder), "utf8");
+    const foreign = [...text.matchAll(/ from "([^".][^"]*)"/g)].map(([, from = ""]) => from);
+    assert.ok(
+      foreign.every(
+        (from) => name !== "contract.ts" && name !== "panel.ts" && from.startsWith("node:"),
+      ),
+      `${name} imports ${foreign}`,
+    );
+  }
 });

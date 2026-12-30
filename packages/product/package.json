@@ -8,10 +8,14 @@
   "exports": {
     ".": "./src/contract.ts",
     "./check": "./src/check.ts",
-    "./panel": "./src/panel.ts"
+    "./panel": "./src/panel.ts",
+    "./page": "./src/page.ts",
+    "./testing": "./src/testing.ts"
   },
   "files": [
-    "dist"
+    "dist",
+    "assets",
+    "LICENSE"
   ],
   "publishConfig": {
     "exports": {
@@ -26,6 +30,14 @@
       "./panel": {
         "types": "./dist/panel.d.ts",
         "default": "./dist/panel.js"
+      },
+      "./page": {
+        "types": "./dist/page.d.ts",
+        "default": "./dist/page.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
       }
     }
   },

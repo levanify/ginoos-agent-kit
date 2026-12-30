@@ -15,7 +15,7 @@ const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "ut
   .split("\0")
   .filter((path) => path && existsSync(at(path)));
 
-/** @type {{ skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[] }} */
+/** @type {{ catalogue?: string, skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[] }} */
 const settings = existsSync(at("standard.json")) ? JSON.parse(read("standard.json")) : {};
 const problems = [];
 const today = new Date().toISOString().slice(0, 10);
@@ -97,6 +97,20 @@ for (const path of ours.filter((path) => /(^|\/)[^/]*Dockerfile[^/]*$/.test(path
 for (const path of ours.filter((path) => /(^|\/)[^/]*Dockerfile[^/]*$|^\.github\/workflows\//.test(path)))
   if (/\bcorepack\b/.test(read(path))) report("toolchain", path, "Node 26 has no corepack. In a container use `npm install --global` with the `packageManager` of package.json, and in CI pnpm/action-setup.");
 
+// An agent waits for these, so they are short. What takes longer runs at night.
+const MINUTES = 10;
+for (const [path, text] of workflows.filter(([, text]) => /^\s*(- )?["']?pull_request\b/m.test(text) || /^on:.*\bpull_request\b/m.test(text))) {
+  if (!/cancel-in-progress:/.test(text)) report("ci", path, "Add `concurrency` with `cancel-in-progress`, so that a new push ends the older run.");
+  for (const job of (text.split(/^jobs:\s*$/m)[1] ?? "").split(/^(?= {2}[\w-]+:\s*$)/m).filter((part) => /^ {4}runs-on:/m.test(part))) {
+    const minutes = Number(/^ {4}timeout-minutes:\s*(\d+)/m.exec(job)?.[1] ?? 360);
+    if (minutes > MINUTES) report("ci", path, `Give the job \`${job.trim().split(":")[0]}\` \`timeout-minutes: ${MINUTES}\` or less. Split it into jobs that run side by side, or move slow suites to a nightly workflow.`);
+  }
+}
+// `main` is protected by this one name in every repository.
+if (workflows.length && !workflows.some(([, text]) => /^ {2}check:/m.test(text))) report("ci", ".github/workflows", "Call the job that runs the check command `check`. Branch protection asks for that name.");
+for (const path of code)
+  if (/\bprocess\.env\.(CHROME|CHROME_PATH|CHROMIUM_PATH|CHROMIUM_CHANNEL)\b/.test(read(path))) report("browser", path, "Take the browser for tests from CHROMIUM, as every repository does.");
+
 if (!files.some((path) => /^LICEN[CS]E/i.test(path))) report("licence", "LICENSE", "Add the licence that package.json names.");
 
 // 3. The compiler refuses what an agent gets wrong most often.
@@ -118,7 +132,7 @@ for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)
 
 // 4. The linter knows about promises, cycles, `any` and unhandled cases.
 const lint = files.filter((path) => /^(biome\.jsonc?|\.oxlintrc\.json|packages\/checks\/lint\/.*)$/.test(path)).map(read).join("\n");
-if (!lint) report("lint", "biome.json", "Add a linter to `check`. Copy standard/lint.json from agent-kit.");
+if (!lint) report("lint", "biome.json", "Add a linter to `check`. Copy standard/biome.json from agent-kit.");
 else
   for (const [pattern, name] of [[/no-?floating-?promises/i, "floating promises"], [/no-?misused-?promises/i, "misused promises"], [/no-?(import-?cycles?|cycle)/i, "import cycles"], [/no-?explicit-?any/i, "explicit any"]])
     if (!pattern.test(lint)) report("lint", "lint settings", `Turn on the rule against ${name} as an error.`);
@@ -140,6 +154,28 @@ for (const path of code) {
 }
 for (const path of Object.keys(settings.maxLines ?? {})) if (!code.includes(path)) report("size", path, "This file is gone. Remove it from standard.json.");
 if (code.some((path) => !isTest(path)) && !code.some(isTest)) report("tests", "tests", "Add tests of what users can observe.");
+
+// 7. Everything that others can call is listed, with the tests that would fail if it broke.
+const KINDS = ["tools", "endpoints", "functions", "commands", "panels"];
+if (settings.catalogue === undefined || typeof settings.catalogue !== "string") {
+  const catalogue = files.includes("catalogue.json") ? JSON.parse(read("catalogue.json")) : undefined;
+  if (!catalogue) report("catalogue", "catalogue.json", "List every tool, endpoint, function, command and panel that others use, each with its tests. See `The catalogue` in the standard.");
+  else {
+    const texts = new Map();
+    const textOf = (path) => texts.get(path) ?? texts.set(path, files.includes(path) ? read(path) : "").get(path);
+    for (const [kind, entries] of Object.entries(catalogue)) {
+      if (!KINDS.includes(kind)) report("catalogue", kind, `Use ${KINDS.join(", ")}.`);
+      for (const [name, tests] of Object.entries(entries)) {
+        if (!Array.isArray(tests) || !tests.length) report("catalogue", `${kind}: ${name}`, 'Name at least one test: "tests/file.test.ts: its title".');
+        else for (const test of tests) {
+          const [, path, title] = /^([^:]+): (.+)$/.exec(test) ?? [];
+          if (!path || !isTest(path) || !textOf(path).includes(title)) report("catalogue", `${kind}: ${name}`, `There is no test "${test}".`);
+        }
+      }
+    }
+    if (!code.some((path) => isTest(path) && /catalogue\.json/.test(read(path)))) report("catalogue", "tests", "Add a test that compares catalogue.json with what the code really offers.");
+  }
+}
 
 for (const [rule, path, fix] of problems) console.error(`${rule.padEnd(10)} ${path ?? ""}\n           ${fix}`);
 console.error(problems.length ? `\n${problems.length} problems. The standard is explained in agent-kit/docs/repository-standard.md.` : "This repository meets the standard.");

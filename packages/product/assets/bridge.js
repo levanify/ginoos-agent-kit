@@ -88,6 +88,8 @@ let resultIds,
   attempt,
   timer;
 const pending = new Map();
+/** What the names of the tools begin with where this is shown. Without Kit nothing. */
+const prefix = document.querySelector('meta[name="agent-kit-tools"]')?.content ?? "";
 /**
  * What went wrong with a request:
  * `refused`, the product said no and did nothing. `harmless` when that is about the request and not about access.
@@ -145,7 +147,7 @@ function request(method, params) {
   });
 }
 async function send(name, params) {
-  const result = await request("tools/call", { name, arguments: params });
+  const result = await request("tools/call", { name: prefix + name, arguments: params });
   if (!active) throw Error("Panel closed");
   return { result, text: unpack(result) };
 }
@@ -333,7 +335,7 @@ function boot(onOpen, onReload, onEmpty) {
       document.documentElement.style.colorScheme = info.theme;
   }
   request("ui/initialize", {
-    appInfo: { name: "Agent Kit", version: "1" },
+    appInfo: { name: document.title, version: "1" },
     protocolVersion: "2026-01-26",
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   })

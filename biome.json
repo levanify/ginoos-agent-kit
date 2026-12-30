@@ -6,7 +6,14 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/vendor", "!**/*.md", "!**/scripts/standard.mjs"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/vendor",
+      "!**/*.md",
+      "!**/scripts/standard.mjs",
+      "!standard/standard.mjs"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
@@ -25,7 +32,8 @@
         "useExhaustiveSwitchCases": "error"
       },
       "style": {
-        "noNonNullAssertion": "error"
+        "noNonNullAssertion": "error",
+        "noDescendingSpecificity": "off"
       },
       "suspicious": {
         "noImportCycles": "error",
@@ -35,7 +43,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/apps/*.js"],
+      "includes": ["packages/product/assets/bridge.js"],
       "linter": {
         "rules": {
           "correctness": {

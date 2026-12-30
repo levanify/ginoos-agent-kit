@@ -2,6 +2,7 @@
   "name": "@agent-kit/server",
   "private": true,
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -20,7 +21,9 @@
     "standard": "node scripts/standard.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fleet": "node scripts/fleet.mjs",
+    "siblings": "node scripts/siblings.mjs"
   },
   "dependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",

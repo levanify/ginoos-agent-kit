@@ -26,7 +26,7 @@ const workbook = z.object({
   cells: z.array(z.array(z.object({ value: z.unknown() }).nullish())),
 });
 const value = (file: unknown, row: number, col: number) =>
-  workbook.parse(file).cells[row - 1][col - 1]?.value;
+  workbook.parse(file).cells[row - 1]?.[col - 1]?.value;
 const items = z.object({ items: z.array(receipt) });
 const openable = z.object({
   items: z.array(

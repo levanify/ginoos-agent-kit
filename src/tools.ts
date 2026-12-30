@@ -2,7 +2,6 @@
 import { contractOf } from "@agent-kit/product";
 import { PREFIX_META } from "@agent-kit/product/panel";
 import type { ResourceContents, Tool } from "@modelcontextprotocol/sdk/types.js";
-import { apps } from "./apps/index.ts";
 
 /**
  * Panels from before 0.2 call their tools by plain names, and a chat can hold such a panel forever. This
@@ -61,9 +60,8 @@ export function publicTools(product: { handle: string; personal: boolean }, tool
     const contract = contractOf(tool);
     if (!contract) return [];
     const { kit: _, ...meta } = tool._meta ?? {};
-    const app = apps[handle]?.launch.includes(tool.name) ? apps[handle].resource.uri : undefined;
     const own = (meta.ui as { resourceUri?: string } | undefined)?.resourceUri;
-    const view = app ?? (own && viewOf(handle, own));
+    const view = own && viewOf(handle, own);
     const forPanel = { visibility: ["app"] };
     const { inputSchema, description } = tool;
     const { reference, actionVersion, retry, scope } = contract;

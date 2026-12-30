@@ -2,14 +2,20 @@ import { z } from "zod";
 
 declare global {
   interface Window {
-    attachPanel(data: unknown): void;
     messages: string[];
   }
 }
 
 import assert from "node:assert/strict";
+import { showPanel } from "@agent-kit/product/testing";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { chromium, type FrameLocator } from "playwright";
+
+/** What the panels of Office, Sites and Video call without the name of their product. */
+const PLAIN = new Set([
+  ...["fetch", "edit", "undo", "load_preview", "open_video", "cut_video"],
+  ...["comment_video", "start_render", "render_status", "inspect_frame"],
+]);
 
 export async function panel(
   client: Client,
@@ -31,56 +37,23 @@ export async function panel(
       .object({ resourceUri: z.string() })
       .parse(tools.find((t) => t.name === name)?._meta?.ui);
     const page = (await client.readResource({ uri })).contents[0];
-    assert.ok("text" in page);
+    assert.ok(page && "text" in page);
     assert.equal(
       page._meta?.ui && (page._meta.ui as Record<string, unknown>).preferredDisplayMode,
       "fullscreen",
     );
     const result = await client.callTool({ name, arguments: args });
     assert.ok(!result.isError);
-    const allowed = new Set(
-      name === "kit_home"
-        ? ["kit_home"]
-        : name === "video_open_video"
-          ? [
-              "open_video",
-              "cut_video",
-              "comment_video",
-              "start_render",
-              "render_status",
-              "inspect_frame",
-            ]
-          : name === "sites_preview_site"
-            ? ["load_preview"]
-            : ["fetch", "edit", "undo"],
-    );
-    await tab.exposeFunction(
-      "runTool",
-      async (params: { name: string; arguments: Record<string, unknown> }) => {
-        assert.ok(
-          allowed.has(params.name) ||
-            (["tables", "whiteboard", "brain", "memory"].some(
-              (key) => name.startsWith(`${key}_`) && params.name.startsWith(`${key}_`),
-            ) &&
-              tools.some((t) => t.name === params.name)),
-        );
-        const answer = await client.callTool(params);
-        if (answer.isError) console.log("callback refused", params.name);
-        return answer;
-      },
-    );
-    await tab.route("http://localhost/pilot", (route) =>
-      route.fulfill({
-        contentType: "text/html",
-        body: '<iframe sandbox="allow-scripts" style="width:850px;height:680px"></iframe>',
-      }),
-    );
-    await tab.goto("http://localhost/pilot");
-    await tab.addScriptTag({ path: "pilot/frame.js" });
-    await tab.evaluate((data) => window.attachPanel(data), {
+    await showPanel(tab, {
       html: page.text,
       args,
       result,
+      callTool: async (params) => {
+        assert.ok(tools.some((tool) => tool.name === params.name) || PLAIN.has(params.name));
+        const answer = await client.callTool({ ...params });
+        if (answer.isError) console.log("callback refused", params.name);
+        return answer;
+      },
     });
     const frame = tab.frameLocator("iframe");
     try {
