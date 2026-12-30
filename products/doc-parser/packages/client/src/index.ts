@@ -100,6 +100,9 @@ function taskOf(body: string | null): Task | undefined {
 }
 function resultOf(body: string | null): Result | undefined {
   if (body === null) throw new DocParserError("unreadable", "The file holds too much text.");
+  // A file that is an archive of documents, whatever its name says, comes back as an archive of texts.
+  if (body.startsWith("PK\u0003\u0004"))
+    throw new DocParserError("unreadable", "The file is an archive of several documents.");
   const v = fromJson(body);
   if (!isObject(v)) return;
   const status = FINISHED.find((s) => s === v.status);
