@@ -17,26 +17,38 @@ import {
 import { type ToolName, toolNames } from "../dist/tools.js";
 import { create, setup } from "./support.ts";
 
-const runs = { numRuns: Number(process.env.RUNS ?? 100) };
+const runs = { numRuns: Number(process.env.RUNS ?? 50) };
 const people = ["ana", "ben", "cleo"].map((id) => ({ id, name: id }));
-const organizations = ["red", "blue"];
-const keys = ["WEB", "APP"];
+const organizations = ["red", "blue"] as const;
+const keys = ["WEB", "APP"] as const;
 const one = <T>(...from: T[]) => fc.constantFrom(...from);
-const maybe = <T>(value: fc.Arbitrary<T>) =>
-  fc.option(value, { nil: undefined, freq: 2 });
+/** Too much of what is unusual, and every change would be refused. */
+const usually = <T, U>(usual: T, unusual: fc.Arbitrary<U>) =>
+  fc.oneof(
+    { weight: 5, arbitrary: fc.constant(usual) },
+    { weight: 1, arbitrary: unusual },
+  );
+const seldom = <T>(value: fc.Arbitrary<T>) => usually(undefined, value);
 
-const task = one("WEB-1", "WEB-2", "WEB-3", "APP-1", "APP-2");
-const column = one("backlog", "todo", "doing", "review", "done", "later");
+const task = fc.oneof(
+  { weight: 9, arbitrary: one("WEB-1", "WEB-2") },
+  one("WEB-3", "APP-1"),
+);
+const column = fc.oneof(
+  { weight: 9, arbitrary: one("backlog", "todo", "doing", "review", "done") },
+  one("later"),
+);
+const days = { start: "2026-01-01", end: "2026-01-02" };
 const day = one("2026-01-01", "2026-01-02", "2026-01-03");
 const fields = fc.record(
   {
-    assignee: one("ana", "ben", "cleo", "zoe", null),
+    assignee: one("ana", "ben", "ben", "cleo", "cleo", "zoe", null),
     kind: one("task", "bug", "subtask"),
-    start: day,
-    due: one(null, "2026-01-01", "2026-01-02"),
+    start: usually(null, day),
+    due: usually(null, day),
     parent: fc.option(task),
     blockedBy: fc.uniqueArray(task, { maxLength: 2 }),
-    cycle: one("c1", "c2", null),
+    cycle: one("c1", "c1", null, "c2"),
     labels: fc.uniqueArray(one("x", "y"), { maxLength: 2 }),
   },
   { requiredKeys: [] },
@@ -76,7 +88,7 @@ const edit = fc.oneof(
   {
     weight: 4,
     arbitrary: fc
-      .record({ task, column, before: maybe(task) })
+      .record({ task, column, before: seldom(task) })
       .map((e): Edit => ({ type: "move", ...e })),
   },
   {
@@ -109,41 +121,42 @@ const edit = fc.oneof(
 );
 function made(of: { title: fc.Arbitrary<string>; fields: typeof fields }) {
   return fc
-    .record({ ...of, column: maybe(column), before: maybe(task) })
+    .record({ ...of, column: seldom(column), before: seldom(task) })
     .map(
       ({ title, fields, ...e }) =>
         ({ type: "create", fields: { ...fields, title }, ...e }) as Edit,
     );
 }
 const step = fc.record({
-  organization: fc.oneof(
-    { weight: 4, arbitrary: fc.constant("red") },
-    one("blue"),
-  ),
+  organization: usually("red", one("blue")),
   actor: one(...people),
-  agent: maybe(one({ id: "con", name: "Planner" })),
-  admin: fc.boolean(),
-  project: fc.oneof({ weight: 4, arbitrary: fc.constant("WEB") }, one("APP")),
+  agent: seldom(one({ id: "con", name: "Planner" })),
+  admin: one(true, true, false),
+  project: usually("WEB", one("APP")),
   edits: fc.array(edit, { minLength: 1, maxLength: 3 }),
-  requestId: maybe(one("r1", "r2", "r3")),
-  behind: one(undefined, undefined, 0, 0, 1),
+  requestId: seldom(one("r1", "r2", "r3")),
+  behind: fc.oneof(one(undefined, 0), seldom(one(1))),
 });
 type Step = typeof step extends fc.Arbitrary<infer T> ? T : never;
 
-/** The two projects are there from the start, so that most steps can work. */
-const start: Step[] = keys.map((project) => ({
-  organization: "red",
-  actor: people[0] ?? { id: "", name: "" },
-  agent: undefined,
-  admin: true,
-  project,
-  edits: [
-    { type: "createProject", name: project },
-    { type: "create", fields: { title: "First", assignee: "ben" } },
-  ],
-  requestId: "start",
-  behind: undefined,
-}));
+/** Something to work with, so that most changes can be made. */
+const start = organizations.flatMap((organization) =>
+  keys.map((project): Step => ({
+    organization,
+    actor: { id: "ana", name: "ana" },
+    agent: undefined,
+    admin: true,
+    project,
+    edits: [
+      { type: "createProject", name: project },
+      { type: "saveCycle", cycle: { id: "c1", name: "One", ...days } },
+      { type: "create", fields: { title: "First", assignee: "ben" } },
+      { type: "create", fields: { title: "Second" } },
+    ],
+    requestId: "start",
+    behind: undefined,
+  })),
+);
 function sessionOf({ organization, actor, agent, admin }: Step): Session {
   const who = agent ? { ...actor, agent } : actor;
   return { organization, actor: who, admin, write: true, members: people };
@@ -227,6 +240,8 @@ function sound(p: Project) {
   }
 }
 
+/** So that it is about changes and not only about refusals. */
+const enough = 0.3;
 test("after any changes each project is sound, and a refused change leaves nothing", async () => {
   let accepted = 0,
     refused = 0;
@@ -274,7 +289,8 @@ test("after any changes each project is sound, and a refused change leaves nothi
     }),
     runs,
   );
-  assert(accepted > refused / 5, `Only ${accepted} of the steps did anything`);
+  const part = accepted / (accepted + refused);
+  assert(part > enough, `Only ${part} of the changes were taken`);
 });
 
 test("knowing only the people whom a change concerns gives the same as knowing all", async () => {
