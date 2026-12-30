@@ -227,12 +227,25 @@ test('an outage of Gmail ends the sync early, and then everything comes, whateve
     assert.deepEqual(m.list(), [])
     m.db.change(m.account(), { backoff: 0 })
   }
+  // A limit concerns the account, and not the one message that met it.
+  m.broken.clear()
+  await m.box.sync().catch(() => {})
+  m.arrive('late')
+  m.broken.set('late', 429)
+  await assert.rejects(m.box.sync(), { code: 'throttled' })
+  assert.deepEqual(m.account().missed, [])
+  m.db.change(m.account(), { backoff: 0 })
+  m.leave('late')
+  for (const id of news) m.db.drop(m.a, id)
+  m.arrive(...news)
   // More broken messages than one group holds, and next to each other.
   m.broken.clear()
   for (const id of news.slice(0, 10)) m.broken.set(id, 500)
   for (let pass = 0; pass < 4; pass++) await m.box.sync().catch(() => {})
   assert.deepEqual(m.list(), news.slice(10))
   assert.equal(m.account().missed?.length, 10)
+  // Known by now, so they are no sign of an outage.
+  assert.equal((await m.box.sync()).missing, 10)
 })
 
 test('the list stays while Gmail is read again after its history expired, and only what is gone goes', async () => {

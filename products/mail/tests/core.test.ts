@@ -182,7 +182,7 @@ for (const provider of ['gmail', 'outlook'] as const)
       from: { emailAddress: { address: 'New.Name@Example.com' } },
     }
     const recipients = [{ emailAddress: { address: 'person@example.com' } }]
-    const { mail, db, a, one, box } = fake(provider, (path, init) => {
+    const { mail, db, a, one, box, calls } = fake(provider, (path, init) => {
       if (path === '/drafts/send' || path.endsWith('/send')) return Response.json({ id: 'sent' })
       if (path === '/settings/sendAs')
         return Response.json({
@@ -201,11 +201,20 @@ for (const provider of ['gmail', 'outlook'] as const)
     const others = provider === 'gmail' ? ['team@example.com'] : []
     await mail.attach(one.id, provider, 'new.name@example.com', grant)
     assert.deepEqual(db.account(one.id, a.id).aliases, ['new.name@example.com', ...others])
+    // The provider is asked again at once, and not an hour after it was last asked.
+    const before = calls.length
+    await box.sync()
+    assert.ok(calls.slice(before).some((c) => /sendAs|^\/mailFolders\/inbox\?/.test(c.path)))
     const save = (from: string) => box.drafts.save({ ...input, from })
     await assert.rejects(save(input.from), /verified sender/)
     await save('new.name@example.com')
     const saved = await save('New.Name@Example.com')
     assert.equal((await box.send('d', saved.revision, 'k')).state, 'submitted')
+    if (provider === 'gmail') {
+      await mail.attach(one.id, provider, 'team@example.com', grant)
+      assert.deepEqual(db.account(one.id, a.id).aliases, ['team@example.com'])
+      await mail.attach(one.id, provider, 'new.name@example.com', grant)
+    }
     // An account from before this was repaired has the address, and not the sender.
     db.change(db.account(one.id, a.id), { aliases: [input.from], checkpoints: {} })
     await box.sync()
@@ -256,5 +265,32 @@ test('Outlook: a copy of a draft answers the last message of its conversation', 
     await box.drafts.save({ ...input, copyOf: reply })
     const made = calls.filter((c) => c.init.method === 'POST').map((c) => c.path)
     assert.deepEqual(made, [answers ? '/messages/' + answers.slice(8) + '/createReply' : '/messages'])
+  }
+})
+test('after a restart a refused draft can be sent again, and one that may have been sent cannot', () => {
+  const root = mkdtempSync(resolve('.test-db-')),
+    path = root + '/test.sqlite'
+  try {
+    const db = new Store(path, key),
+      a = newAccount('one', 'gmail', input.from, grant),
+      b = newAccount('two', 'gmail', input.from, grant)
+    for (const x of [a, b]) db.insert(x)
+    const send = (draftId: string, id = draftId) => ({
+      id,
+      draftId,
+      revision: 'v',
+      state: 'checking' as const,
+    })
+    for (const id of ['refused', 'unclear']) db.reserve(a, send(id))
+    db.record(a, { ...send('refused'), state: 'rejected' })
+    db.close()
+    const again = new Store(path, key)
+    again.reserve(a, send('refused', 'k'))
+    assert.throws(() => again.reserve(a, send('unclear', 'k2')), { code: 'duplicate' })
+    // Somebody else who has the same mailbox learns nothing of it.
+    again.reserve(b, send('unclear'))
+    again.close()
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })
