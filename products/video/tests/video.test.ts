@@ -212,7 +212,14 @@ test("Kit can discover, start, search and open a video without an MCP session", 
   const { tools } = await rpc("tools/list", {});
   const kit = (name: string) => tools.find((tool: { name: string }) => tool.name === name)._meta.kit;
   assert.deepEqual(kit("list_videos"), { v: 1, panel: false, scope: "read", home: { search: "text" } });
-  assert.deepEqual(kit("create_video"), { v: 1, panel: false, scope: "write", start: "New video" });
+  assert.deepEqual(kit("create_video"), {
+    v: 1,
+    panel: false,
+    scope: "write",
+    actionVersion: 1,
+    retry: "key",
+    start: "New video",
+  });
   assert.deepEqual(
     tools
       .filter(({ name }: { name: string }) => kit(name).panel)
@@ -464,4 +471,41 @@ test("agents can locate cuts and inspect a source without a render", async (t) =
   const other = await sdk.create();
   await assert.rejects(sdk.analyze(other.id, m.id), { status: 400 });
   await assert.rejects(sdk.inspect(other.id, m.id, 0), { status: 400 });
+});
+
+test("scoped intent receipts keep independent comments and a restarted worker fences late results", async (t) => {
+  const { people, key } = setup(t);
+  const actor = await people.agent(new Request(origin + "/mcp", { headers: headers(key) }));
+  if (actor instanceof Response) throw Error("expected an actor");
+  const { openStore } = await import("../src/store.ts");
+  const { cut } = await import("../src/engine.ts");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const directory = mkdtempSync(tmpdir() + "/video-jobs-");
+  const path = directory + "/video.sqlite";
+  let store = openStore(path);
+  t.after(() => {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const input = cut.parse({
+    title: "test",
+    scenes: [{ text: "demo", seconds: 3, background: "#13283b", color: "#ffffff", transition: "cut" }],
+  });
+  const v = store.create(actor, input, "first");
+  assert.equal(store.create(actor, input, "first").id, v.id);
+  assert.throws(() => store.create(actor, { ...input, title: "changed" }, "first"));
+  const comment = store.comment(actor, v.id, 1, 0, "Here", "one");
+  const job = store.begin(actor, v.id, 1, 1);
+  assert.throws(() => store.begin(actor, v.id, 1, 2));
+  store.close();
+  store = openStore(path);
+  assert.equal(store.comment(actor, v.id, 1, 0, "Here", "one").id, comment.id);
+  assert.throws(() => store.comment(actor, v.id, 1, 0, "There", "one"));
+  assert.notEqual(store.comment(actor, v.id, 1, 0, "Here", "two").id, comment.id);
+  assert.equal(store.job(actor, v.id, 1)?.status, "failed");
+  const next = store.begin(actor, v.id, 1);
+  assert.throws(() => store.save(actor, v.id, 1, new Uint8Array([1]), job));
+  store.save(actor, v.id, 1, new Uint8Array([2]), next);
+  assert.equal(store.job(actor, v.id, 1)?.status, "ready");
 });

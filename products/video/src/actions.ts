@@ -29,7 +29,16 @@ export type Action = {
   path: string;
   description: string;
   input: z.ZodObject;
-  kit: { v: 1; scope: "read" | "write"; home?: { search: string }; start?: string; panel?: boolean };
+  kit: {
+    actionVersion?: number;
+    retry?: string;
+    reference?: string[];
+    v: 1;
+    scope: "read" | "write";
+    home?: { search: string };
+    start?: string;
+    panel?: boolean;
+  };
   run: (actor: Actor, input: unknown) => Promise<Result>;
 };
 // Only panel callbacks get unprefixed aliases in Kit's shared tool namespace.
@@ -67,6 +76,7 @@ function action<S extends z.ZodObject>(
     },
   };
 }
+const operationKey = z.string().min(1).max(128).optional();
 const id = { video: videoId },
   target = { ...id, revision };
 const ready = {
@@ -79,19 +89,18 @@ const ready = {
   overlays: tracks.overlays.unwrap().optional(),
 };
 export function actions(store: Store, render: Renderer, origin: string) {
-  let running: { id: string; rev: number } | null = null;
   const link = (video: string, revision: number) => `${origin}/v1/videos/${video}/exports/${revision}`;
   function current(a: Actor, p: { video: string; revision: number }) {
     const v = store.read(a, p.video, "editor");
     if (v.revision !== p.revision) throw changed();
     return v;
   }
-  async function encode(a: Actor, v: Video) {
-    if (running) throw new Refusal(503, "busy", "Another video is rendering. Try again shortly.");
-    running = { id: v.id, rev: v.revision };
+  async function encode(a: Actor, v: Video, job = store.begin(a, v.id, v.revision)) {
+    const heartbeat = setInterval(() => store.renew(job), 15000);
+    heartbeat.unref();
     try {
       const bytes = await render(v, store.assets(a, v.id), (asset) => store.asset(a, v.id, asset));
-      store.save(a, v.id, v.revision, bytes);
+      store.save(a, v.id, v.revision, bytes, job);
       return {
         data: {
           video: v.id,
@@ -101,8 +110,11 @@ export function actions(store: Store, render: Renderer, origin: string) {
           bytes: bytes.length,
         },
       };
+    } catch (error) {
+      store.fail(job);
+      throw error;
     } finally {
-      running = null;
+      clearInterval(heartbeat);
     }
   }
   function source(a: Actor, p: { video: string; asset: string }) {
@@ -110,7 +122,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
     if (!m) invalid("Choose a media file from this project.");
     return m;
   }
-  const failed = new Map<string, number>();
+
   return [
     action(
       "list_videos",
@@ -137,17 +149,32 @@ export function actions(store: Store, render: Renderer, origin: string) {
       "create_video",
       "/videos",
       "Create a private sequence of titles or 3D scenes in seconds. Import media after creating the project.",
-      z.strictObject({ title: title.default("Untitled video"), ...tracks, scenes: tracks.scenes.optional() }),
-      "write",
-      (a, p) => ({
-        data: store.create(a, {
-          ...p,
-          scenes: p.scenes ?? [
-            { text: "Opening scene", transition: "cut", seconds: 3, background: "#13283b", color: "#ffffff" },
-          ],
-        }),
+      z.strictObject({
+        operationKey,
+        title: title.default("Untitled video"),
+        ...tracks,
+        scenes: tracks.scenes.optional(),
       }),
-      { start: "New video" },
+      "write",
+      (a, { operationKey: key, ...p }) => ({
+        data: store.create(
+          a,
+          {
+            ...p,
+            scenes: p.scenes ?? [
+              {
+                text: "Opening scene",
+                transition: "cut",
+                seconds: 3,
+                background: "#13283b",
+                color: "#ffffff",
+              },
+            ],
+          },
+          key,
+        ),
+      }),
+      { start: "New video", actionVersion: 1, retry: "key" },
     ),
     action(
       "read_video",
@@ -308,9 +335,15 @@ export function actions(store: Store, render: Renderer, origin: string) {
       "comment_video",
       "/videos/:video/comments",
       "Pin a review note to a time and revision.",
-      z.strictObject({ ...target, at: z.number().min(0), body: z.string().trim().min(1).max(2000) }),
+      z.strictObject({
+        ...target,
+        at: z.number().min(0),
+        operationKey,
+        body: z.string().trim().min(1).max(2000),
+      }),
       "write",
-      (a, p) => ({ data: store.comment(a, p.video, p.revision, p.at, p.body) }),
+      (a, p) => ({ data: store.comment(a, p.video, p.revision, p.at, p.body, p.operationKey) }),
+      { actionVersion: 1, retry: "key" },
     ),
     action(
       "resolve_comment",
@@ -332,10 +365,20 @@ export function actions(store: Store, render: Renderer, origin: string) {
       "read_revision",
       "/videos/:video/revision",
       "Inspect one saved timeline revision.",
-      z.strictObject(target),
+      z.strictObject({
+        ...id,
+        revision: z.union([
+          revision,
+          z
+            .string()
+            .regex(/^[1-9][0-9]*$/)
+            .transform(Number)
+            .pipe(revision),
+        ]),
+      }),
       "read",
       (a, p) => ({ data: store.past(a, p.video, p.revision) }),
-      {},
+      { actionVersion: 1, reference: ["video", "revision"] },
       "POST",
     ),
     action(
@@ -362,11 +405,11 @@ export function actions(store: Store, render: Renderer, origin: string) {
       "write",
       (a, p) => {
         const v = current(a, p);
-        if (running) throw new Refusal(503, "busy", "Encoder in use. Retry shortly.");
-        failed.delete(p.video);
-        void encode(a, v).catch(() => failed.set(p.video, p.revision));
-        return { data: { status: "rendering", revision: v.revision } };
+        const job = store.begin(a, v.id, v.revision);
+        void encode(a, v, job).catch(() => {});
+        return { data: { status: "rendering", revision: v.revision, job } };
       },
+      { actionVersion: 1, retry: "job" },
     ),
     action(
       "render_status",
@@ -376,16 +419,18 @@ export function actions(store: Store, render: Renderer, origin: string) {
       "read",
       (a, p) => {
         const { revision } = store.read(a, p.video);
-        const rendering = running?.id === p.video && running.rev === revision;
+        const job = store.job(a, p.video, revision);
+        const rendering = job?.status === "rendering";
         const ready = store.rendered(a, p.video);
         return {
           data: {
             revision,
+            job: job?.job ?? null,
             status: rendering
               ? "rendering"
               : ready
                 ? "ready"
-                : failed.get(p.video) === revision
+                : job?.status === "failed"
                   ? "failed"
                   : "unrendered",
             url: ready ? link(p.video, revision) : null,

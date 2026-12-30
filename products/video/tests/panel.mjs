@@ -41,6 +41,8 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.exposeFunction("invoke", (args) => call(args.name, args.arguments));
+  await page.route("https://host.test/", route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+  await page.goto("https://host.test/");
   await page.setContent(
     '<style>body{margin:0;background:#14151b}iframe{width:100%;height:790px;border:0}</style><iframe sandbox="allow-scripts"></iframe>',
   );
