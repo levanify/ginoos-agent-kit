@@ -4,6 +4,7 @@ import { toolName } from "@agent-kit/product/panel";
 import type { z } from "zod";
 import type { ActionName } from "../src/actions.ts";
 import type { comment, Media, operation, Video } from "../src/engine.ts";
+import { addOnce, follow } from "./studio/keep.ts";
 
 type Opened = {
   project: Video;
@@ -22,6 +23,10 @@ type Message = {
   error?: { message: string };
 };
 type Operation = z.input<typeof operation>;
+/** What somebody typed for a shot and did not apply yet. */
+type Draft = { caption?: string; seconds?: string };
+/** Where a shot of the cut that is shown is in the next one, or null if nobody can say. */
+type Place = (shot: number) => number | null;
 /** `index` is added for the selected shot. */
 type Cut = Operation extends infer One ? (One extends Operation ? Omit<One, "index"> : never) : never;
 
@@ -32,12 +37,18 @@ const el = <T extends HTMLElement>(id: string, kind: new () => T) => {
 };
 const $ = (id: string) => el(id, HTMLElement);
 const input = (id: string) => el(id, HTMLInputElement);
+/** Leaves a field alone that has this value, because somebody may be typing in it. */
+const fill = (id: string, value: string) => {
+  if (input(id).value !== value) input(id).value = value;
+};
 const enable = (id: string, enabled: boolean) => $(id).toggleAttribute("disabled", !enabled);
 
 let doc: Opened | null = null;
 let index = 0;
 let time = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** By shot. An answer never writes over them. */
+let drafts = new Map<number, Draft>();
 const opened = () => {
   if (!doc) throw Error("Opening timeline…");
   return doc;
@@ -108,12 +119,17 @@ const begin = (shot: number) =>
   opened()
     .project.scenes.slice(0, shot)
     .reduce((sum, s) => sum + s.seconds, 0);
-const nameOf = (s: Video["scenes"][number]) =>
-  "text" in s ? s.text : "shape" in s ? s.shape : opened().media.find((m) => m.id === s.asset)?.name;
-function select(t: number) {
+/** Moves the playhead, and with it the selected shot. */
+function moveTo(t: number) {
   const { scenes } = opened().project;
   time = Math.max(0, Math.min(t, begin(scenes.length) - 0.001));
   index = scenes.findIndex((_, i) => time < begin(i + 1));
+}
+const nameOf = (s: Video["scenes"][number]) =>
+  "text" in s ? s.text : "shape" in s ? s.shape : opened().media.find((m) => m.id === s.asset)?.name;
+function select(t: number) {
+  moveTo(t);
+  const { scenes } = opened().project;
   const shot = scenes[index];
   if (!shot) return;
   input("bar").value = String(time);
@@ -125,8 +141,9 @@ function select(t: number) {
   $("display").replaceChildren(title);
   $("display").style.background = "background" in shot ? shot.background : "#111";
   $("caption").hidden = !("text" in shot);
-  input("caption").value = "text" in shot ? shot.text : "";
-  input("seconds").value = String(shot.seconds);
+  const draft = drafts.get(index);
+  fill("caption", draft?.caption ?? ("text" in shot ? shot.text : ""));
+  fill("seconds", draft?.seconds ?? String(shot.seconds));
   enable("back", index > 0);
   enable("next", index < scenes.length - 1);
 }
@@ -149,16 +166,46 @@ async function preview() {
   }
   const at = time;
   const frame = (await call("inspect_frame", { revision, at })).content.find((c) => c.type === "image");
-  if (frame && at === time) {
+  if (frame && at === time && opened().project.revision === revision) {
     const image = new Image();
     image.src = "data:image/jpeg;base64," + frame.data;
     $("display").replaceChildren(image);
     say("Rendered frame · " + time.toFixed(2) + " s");
   }
 }
-function show(now: Opened) {
+/**
+ * Takes a newer state of the project. The playhead and what is typed go with their shots. If a typed text would lose
+ * its shot, the cut stays as it is until somebody presses Refresh.
+ */
+function take(now: Opened, { place, isAsked = false }: { place?: Place; isAsked?: boolean } = {}) {
+  const old = doc?.project;
+  if (old?.id !== now.project.id) {
+    doc = now;
+    drafts = new Map();
+    moveTo(0);
+    return;
+  }
+  if (now.project.revision < old.revision) return;
+  const placeOf = place ?? ((shot) => follow(old.scenes, now.project.scenes, shot));
+  const moved = new Map<number, Draft>();
+  for (const [shot, draft] of drafts) {
+    const to = placeOf(shot);
+    if (to !== null) moved.set(to, draft);
+    else if (!isAsked) {
+      doc = { ...now, project: old };
+      return;
+    }
+  }
+  const to = placeOf(index);
+  const offset = time - begin(index);
   doc = now;
-  const { project, comments, role } = now;
+  drafts = moved;
+  const isThere = to === null || (time >= begin(to) && time < begin(to + 1));
+  moveTo(isThere ? time : Math.min(begin(to) + offset, begin(to + 1) - 0.001));
+}
+function show(now: Opened, isAsked = false) {
+  take(now, { isAsked });
+  const { project, comments, role } = opened();
   $("name").textContent = project.title;
   $("rev").textContent = "r" + project.revision;
   input("bar").max = String(begin(project.scenes.length));
@@ -189,16 +236,30 @@ function show(now: Opened) {
   return preview();
 }
 
-const refresh = async () => show(unpack(await call("open_video")));
-const cut = (operation: Cut) =>
+const refresh = async (isAsked = false) => show(unpack(await call("open_video")), isAsked);
+/** Changes the selected shot. `place` says where each shot is after that. */
+const cut = (operation: Cut, place: Place = (shot) => shot) =>
   run(async () => {
-    const { revision } = opened().project;
-    unpack(await call("cut_video", { revision, operations: [{ index, ...operation }] }));
+    const before = opened();
+    const sent = operation.op === "replace" && drafts.get(index);
+    const operations = [{ index, ...operation }];
+    const project: Video = unpack(await call("cut_video", { revision: before.project.revision, operations }));
+    for (const [shot, draft] of drafts) if (draft === sent) drafts.delete(shot);
+    if (opened().project === before.project) take({ ...opened(), project }, { place });
     await refresh();
   });
-$("back").onclick = () => cut({ op: "move", to: index - 1 });
-$("next").onclick = () => cut({ op: "move", to: index + 1 });
-$("split").onclick = () => cut({ op: "split", at: time - begin(index) });
+function move(to: number) {
+  const from = index;
+  cut({ op: "move", to }, (shot) => (shot === from ? to : shot === to ? from : shot));
+}
+$("back").onclick = () => move(index - 1);
+$("next").onclick = () => move(index + 1);
+$("split").onclick = () => {
+  const from = index;
+  cut({ op: "split", at: time - begin(from) }, (shot) => (shot < from ? shot : shot + 1));
+};
+input("caption").oninput = () => drafts.set(index, { ...drafts.get(index), caption: input("caption").value });
+input("seconds").oninput = () => drafts.set(index, { ...drafts.get(index), seconds: input("seconds").value });
 input("bar").oninput = () => select(Number(input("bar").value));
 input("bar").onchange = () => run(preview);
 function apply(event: Event) {
@@ -213,16 +274,19 @@ $("edit").onsubmit = apply;
 function send(event: Event) {
   event.preventDefault();
   run(async () => {
-    const { revision } = opened().project;
+    const { id, revision } = opened().project;
     const body = input("message").value;
-    unpack(await call("comment_video", { operationKey: crypto.randomUUID(), revision, at: time, body }));
-    input("message").value = "";
+    if (!body.trim()) return;
+    await addOnce(JSON.stringify([id, body]), { revision, at: time, body }, async (note) =>
+      unpack(await call("comment_video", note)),
+    );
+    if (input("message").value === body) input("message").value = "";
     await refresh();
   });
 }
 $("post").onclick = send;
 $("comment").onsubmit = send;
-$("refresh").onclick = () => run(refresh);
+$("refresh").onclick = () => run(() => refresh(true));
 $("full").onclick = () => run(() => rpc("ui/open-link", { url: opened().url }));
 $("render").onclick = () =>
   run(async () => {

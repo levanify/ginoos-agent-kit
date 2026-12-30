@@ -7,17 +7,18 @@ export const page = (name: string) => readFileSync(new URL(name, folder), "utf8"
 /** A script of `public` without its types, which is how Node runs the server as well. There is no build. */
 export const script = (name: string) => stripTypeScriptTypes(page(name));
 /**
- * The compact editor in one file, because its sandbox loads nothing else. So the one function that it takes from
- * a package comes along in the place of its import.
+ * The compact editor in one file, because its sandbox loads nothing else. So the modules that it uses come along in
+ * the place of their imports. They may not import others.
  */
 export function panelPage() {
-  const imported = 'import { toolName } from "@agent-kit/product/panel";';
-  const code = script("panel.ts");
-  if (!code.includes(imported)) throw Error("public/panel.ts has to import toolName, and no other code.");
-  const toolName = readFileSync(new URL(import.meta.resolve("@agent-kit/product/panel")), "utf8");
-  return page("panel.html").replace("/* panel.ts */", () =>
-    code.replace(imported, () => toolName.replaceAll(/^export /gm, "")),
-  );
+  const code = script("panel.ts").replaceAll(/^import \{[^}]+\} from "([^"]+)";$/gm, (_, from: string) => {
+    const module = from.startsWith("./")
+      ? script(from.slice(2))
+      : readFileSync(new URL(import.meta.resolve(from)), "utf8");
+    return module.replaceAll(/^export /gm, "");
+  });
+  if (/^import /m.test(code)) throw Error("public/panel.ts and the modules that it uses import too much.");
+  return page("panel.html").replace("/* panel.ts */", () => code);
 }
 /** A module of Studio, or nothing if there is none with this name. */
 export const studioModule = (name: string) =>
