@@ -1,0 +1,50 @@
+{
+  "name": "@agent-video/sdk",
+  "version": "0.1.0",
+  "description": "Collaborative video timelines, review and rendering for agents and people with HyperFrames, MCP and Agent Access.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.11.1",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "exports": {
+    ".": "./src/client.ts",
+    "./server": "./src/server.ts",
+    "./engine": "./src/engine.ts"
+  },
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "check": "pnpm typecheck && pnpm test",
+    "demo": "node examples/demo.ts",
+    "test:browser": "node tests/browser.mjs",
+    "test:panel": "node tests/panel.mjs",
+    "test:codex": "node tests/codex.mjs",
+    "verify": "pnpm check && pnpm build && pnpm test:panel && pnpm test:browser"
+  },
+  "dependencies": {
+    "@agent-access/client": "file:vendor/agent-access-client-0.2.2.tgz",
+    "@hono/node-server": "2.1.13",
+    "@hyperframes/core": "0.10.82",
+    "@hyperframes/player": "0.10.82",
+    "@hyperframes/producer": "0.10.82",
+    "@hyperframes/sdk": "0.10.82",
+    "@modelcontextprotocol/server": "2.6.0",
+    "fflate": "^0.8.4",
+    "hono": "5.0.5",
+    "three": "^0.188.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "22.20.8",
+    "playwright": "1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "7.1.2"
+  }
+}

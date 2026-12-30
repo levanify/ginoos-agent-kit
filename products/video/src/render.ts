@@ -1,0 +1,119 @@
+import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { Refusal, invalid, media, type Media, type Video } from "./engine.ts";
+import { projectFiles } from "./composition.ts";
+const exec = promisify(execFile);
+
+export async function probe(bytes: Uint8Array, name: string, type: string) {
+  const format = ({ "video/mp4": "mov", "audio/mpeg": "mp3", "audio/wav": "wav" } as Record<string, string>)[
+    type
+  ];
+  if (!["mov", "mp3", "wav"].includes(format)) invalid("Choose an MP4, MP3 or WAV file.");
+  const dir = await mkdtemp(join(tmpdir(), "video-import-"));
+  try {
+    const path = join(dir, "input");
+    await writeFile(path, bytes);
+    const { stdout } = await exec(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file",
+        "-f",
+        format,
+        "-show_entries",
+        "stream=codec_name,codec_type,width,height,duration:format=duration",
+        "-of",
+        "json",
+        path,
+      ],
+      { timeout: 10000 },
+    );
+    const info = JSON.parse(stdout);
+    const picture = info.streams.find((s: { codec_type: string }) => s.codec_type === "video");
+    const sound = info.streams.find((s: { codec_type: string }) => s.codec_type === "audio");
+    const duration = Number((format === "mov" ? picture : sound)?.duration ?? info.format.duration);
+    if (!Number.isFinite(duration) || duration < 0.125 || duration > 3600)
+      invalid("Check media duration (0.125 to 3600 seconds).");
+    if (
+      format === "mov"
+        ? picture?.codec_name !== "h264" ||
+          picture.width * picture.height > 3840 * 2160 ||
+          (sound && sound.codec_name !== "aac")
+        : !sound
+    )
+      invalid("Use H.264 MP4 with optional AAC audio up to 4K, MP3 or WAV.");
+    return media.parse({ id: randomUUID(), name, type, duration, hasAudio: !!sound, bytes: bytes.length });
+  } catch (e) {
+    if (e instanceof Refusal) throw e;
+    invalid("Could not read this file. Check its format and FFprobe installation.");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+export async function renderVideo(
+  v: Video,
+  media: Media[] = [],
+  asset: (id: string) => Uint8Array = () => invalid("Missing asset."),
+) {
+  const cwd = await mkdtemp(join(tmpdir(), "agent-video-"));
+  try {
+    const folder = join(cwd, "project"),
+      out = join(cwd, "output.mp4");
+    await mkdir(folder);
+    for (const [file, bytes] of Object.entries(await projectFiles(v, media, asset)))
+      await writeFile(join(folder, file), bytes);
+    if (!process.env.PRODUCER_HEADLESS_SHELL_PATH && existsSync("/usr/bin/chromium"))
+      process.env.PRODUCER_HEADLESS_SHELL_PATH = "/usr/bin/chromium";
+    const { createRenderJob, executeRenderJob } = await import("@hyperframes/producer");
+    const job = createRenderJob({ fps: 24, quality: "standard", format: "mp4", workers: 1 });
+    await executeRenderJob(job, folder, out);
+    if (job.status !== "complete") throw new Error(job.error ?? "Incomplete render");
+    return await readFile(out);
+  } catch (error) {
+    console.error("Video export failed", error);
+    throw new Refusal(503, "render_failed", "Check HyperFrames, Chromium, FFmpeg and server storage.");
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+export async function frame(bytes: Uint8Array, at: number) {
+  const dir = await mkdtemp(join(tmpdir(), "video-frame-"));
+  try {
+    const path = join(dir, "movie.mp4");
+    await writeFile(path, bytes);
+    const { stdout } = await exec(
+      "ffmpeg",
+      [
+        "-loglevel",
+        "error",
+        "-ss",
+        String(at),
+        "-i",
+        path,
+        "-frames:v",
+        "1",
+        "-vf",
+        "scale=768:-2",
+        "-c:v",
+        "mjpeg",
+        "-f",
+        "image2pipe",
+        "-",
+      ],
+      { encoding: "buffer", timeout: 15000 },
+    );
+    if (!stdout.length) invalid("Choose a time inside the rendered movie.");
+    return stdout.toString("base64");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

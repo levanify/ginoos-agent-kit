@@ -1,0 +1,67 @@
+// Optional integration with an adjacent Agent Access checkout, no network or pre-existing identities.
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+import { readPeople } from "@agent-access/client";
+import { createVideo, peopleOf } from "../src/server.ts";
+import { createClient } from "../src/client.ts";
+const temp = await mkdtemp(join(tmpdir(), "video-access-"));
+try {
+  const support = join(temp, "support.mjs");
+  const cwd = resolve(process.env.ACCESS_CHECKOUT || "../agent-access-sdk");
+  execFileSync(
+    "node_modules/.bin/esbuild",
+    [
+      "packages/core/test/support.ts",
+      "--platform=node",
+      "--format=esm",
+      "--bundle",
+      "--outfile=" + support,
+      "--banner:js=import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);",
+    ],
+    { cwd },
+  );
+  const { World, organization, connectAgent } = await import(pathToFileURL(support).href);
+  const world = await World.start();
+  const browser = await world.operator();
+  const org = await organization(browser);
+  const project = await world.project("Video");
+  const { origin } = project;
+  const people = readPeople(
+    {
+      AGENT_ACCESS_URL: world.config.appOrigin,
+      AGENT_ACCESS_ID: project.id,
+      AGENT_ACCESS_SECRET: project.secret,
+    },
+    { ...peopleOf(origin), fetch: (url, init) => world.fetch(url.toString(), init) },
+  );
+  const { app, close } = createVideo({ origin, people, database: ":memory:" });
+  try {
+    const challenge = await app.request(origin + "/mcp", { method: "POST" });
+    assert.equal(challenge.status, 401);
+    assert.match(challenge.headers.get("www-authenticate"), /oauth-protected-resource/);
+    const meta = await app.request(origin + "/.well-known/oauth-protected-resource/mcp");
+    assert.equal((await meta.json()).resource, origin + "/mcp");
+    const connect = async (scopes) => {
+      const { access_token } = await connectAgent(browser, project, org, scopes);
+      return createClient({
+        origin,
+        token: access_token,
+        fetch: (url, init) => app.request(url.toString(), init),
+      });
+    };
+    const editor = await connect(["read", "write"]);
+    const video = await editor.create({ title: "Access OAuth" });
+    const viewer = await connect(["read"]);
+    assert.equal((await viewer.read(video.id)).title, video.title);
+    await assert.rejects(viewer.create(), { status: 403 });
+    console.log("Agent Access identity, OAuth resource discovery, consent and read-only access passed.");
+  } finally {
+    close();
+  }
+} finally {
+  await rm(temp, { recursive: true, force: true });
+}

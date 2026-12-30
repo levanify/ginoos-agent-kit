@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        font: 13px/1.45 system-ui;
+        color: #f4f5fa;
+        background: #14151b;
+        padding: 15px;
+      }
+      header,
+      nav,
+      form,
+      .track {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      b {
+        font-size: 15px;
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        background: #282933;
+        border: 1px solid #41424e;
+        border-radius: 6px;
+        padding: 7px;
+        min-width: 0;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover,
+      button.active {
+        background: #564294;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      #display {
+        margin: 12px 0;
+        background: #08090c;
+        aspect-ratio: 16/9;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-radius: 8px;
+      }
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      strong {
+        font-size: clamp(16px, 5vw, 32px);
+        text-align: center;
+        overflow-wrap: anywhere;
+        max-width: 92%;
+      }
+      small,
+      #status {
+        color: #bcbcca;
+      }
+      .track {
+        gap: 3px;
+        flex-wrap: nowrap;
+        overflow: auto;
+        padding: 8px 0;
+      }
+      .track button {
+        background: #3e3366;
+        max-width: 100%;
+        min-width: 35px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .track button.active {
+        border-color: #cabdff;
+      }
+      #bar {
+        width: 100%;
+        accent-color: #b8a2ff;
+        padding: 0;
+        margin: 0;
+      }
+      #notes {
+        max-height: 124px;
+        overflow: auto;
+      }
+      p {
+        overflow-wrap: anywhere;
+        margin: 8px 0;
+      }
+      form {
+        margin-top: 10px;
+      }
+      input[type="text"] {
+        flex: 1;
+      }
+      #seconds {
+        width: 65px;
+      }
+      #status {
+        min-height: 18px;
+      }
+      #render {
+        background: #c0afff;
+        color: #17151d;
+      }
+      h4 {
+        margin: 14px 0 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b id="name">Agent Video</b><small id="rev"></small><button id="refresh">Refresh</button
+      ><button id="full">Studio</button>
+    </header>
+    <div id="display">Opening timeline…</div>
+    <input type="range" min="0" max="1" step=".01" value="0" id="bar" aria-label="Time" />
+    <div class="track" id="track"></div>
+    <nav>
+      <span id="clock"></span><button id="back">←</button><button id="next">→</button
+      ><button id="split">Split here</button><button id="render">Render</button>
+    </nav>
+    <form id="edit">
+      <input id="caption" aria-label="Title card" type="text" maxlength="80" /><input
+        id="seconds"
+        aria-label="Seconds"
+        type="number"
+        min=".125"
+        max="180"
+        step="any"
+      /><button type="button" id="apply">Apply</button>
+    </form>
+    <p id="status" role="status"></p>
+    <h4>Review</h4>
+    <div id="notes"></div>
+    <form id="comment">
+      <input id="message" type="text" required maxlength="2000" placeholder="Comment at playhead" /><button
+        type="button"
+        id="post"
+      >
+        Post
+      </button>
+    </form>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let seq = 0,
+        doc,
+        v,
+        index = 0,
+        time = 0,
+        timer;
+      const requests = new Map();
+      const post = (msg) => parent.postMessage({ jsonrpc: "2.0", ...msg }, "*");
+      function rpc(method, params) {
+        const id = ++seq;
+        return new Promise((resolve, reject) => {
+          const alarm = setTimeout(() => {
+            requests.delete(id);
+            reject(Error("Host did not respond."));
+          }, 30000);
+          requests.set(id, (m) => {
+            clearTimeout(alarm);
+            m.error ? reject(Error(m.error.message)) : resolve(m.result);
+          });
+          post({ id, method, params });
+        });
+      }
+      const say = (s) => ($("status").textContent = s);
+      const unpack = (r) => {
+        if (r.isError) throw Error(r.content[0].text);
+        return JSON.parse(r.content[0].text);
+      };
+      const call = async (name, args = {}) =>
+        unpack(await rpc("tools/call", { name, arguments: { video: v.id, ...args } }));
+      const run = (fn) =>
+        Promise.resolve()
+          .then(fn)
+          .catch((e) => say(e.message));
+      addEventListener("message", (e) => {
+        if (e.source !== parent || e.data?.jsonrpc !== "2.0") return;
+        const m = e.data;
+        if (m.method === "ui/notifications/tool-result") run(() => show(unpack(m.params)));
+        else if (m.method === "ui/resource-teardown") {
+          clearTimeout(timer);
+          document.body.replaceChildren();
+          post({ id: m.id, result: {} });
+        } else if (requests.has(m.id)) {
+          requests.get(m.id)(m);
+          requests.delete(m.id);
+        }
+      });
+      run(async () => {
+        await rpc("ui/initialize", {
+          appInfo: { name: "Agent Video", version: "0.1.0" },
+          protocolVersion: "2026-01-26",
+          appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+        });
+        post({ method: "ui/notifications/initialized" });
+        new ResizeObserver(() =>
+          post({ method: "ui/notifications/size-changed", params: { height: document.body.offsetHeight } }),
+        ).observe(document.body);
+      });
+      function begin(i) {
+        return v.scenes.slice(0, i).reduce((x, s) => x + s.seconds, 0);
+      }
+      function select(t) {
+        time = Math.max(0, Math.min(t, begin(v.scenes.length) - 0.001));
+        index = v.scenes.findIndex((s, i) => time < begin(i + 1));
+        const s = v.scenes[index],
+          label = s.text || s.shape || doc.media.find((m) => m.id === s.asset)?.name;
+        $("bar").value = time;
+        $("clock").textContent = time.toFixed(2) + " s";
+        Array.from($("track").children).forEach((el, i) => el.classList.toggle("active", i === index));
+        const title = document.createElement("strong");
+        title.textContent = label;
+        $("display").replaceChildren(title);
+        $("display").style.background = s.background || "#111";
+        title.style.color = s.color || "white";
+        $("caption").hidden = !s.text;
+        $("caption").value = s.text || "";
+        $("seconds").value = s.seconds;
+        $("back").disabled = index === 0;
+        $("next").disabled = index === v.scenes.length - 1;
+      }
+      async function preview() {
+        clearTimeout(timer);
+        const state = await call("render_status");
+        if (state.revision !== v.revision) {
+          say("A new edit is available. Refresh to load it.");
+          return;
+        }
+        if (state.status === "rendering") {
+          say("Rendering…");
+          timer = setTimeout(() => run(preview), 2000);
+          return;
+        }
+        if (state.status !== "ready") {
+          say(state.status === "failed" ? "Render failed." : "Timeline preview · Render to inspect frames.");
+          return;
+        }
+        const at = time;
+        const result = await rpc("tools/call", {
+          name: "inspect_frame",
+          arguments: { video: v.id, revision: v.revision, at },
+        });
+        const frame = result.content.find((c) => c.type === "image");
+        if (frame && at === time) {
+          const img = new Image();
+          img.src = "data:image/jpeg;base64," + frame.data;
+          $("display").replaceChildren(img);
+          say("Rendered frame · " + time.toFixed(2) + " s");
+        }
+      }
+      function show(data) {
+        doc = data;
+        v = doc.project;
+        $("name").textContent = v.title;
+        $("rev").textContent = "r" + v.revision;
+        $("bar").max = begin(v.scenes.length);
+        $("track").replaceChildren(
+          ...v.scenes.map((s, i) => {
+            const b = document.createElement("button");
+            b.style.flex = s.seconds;
+            b.textContent = s.text || s.shape || "Video";
+            b.onclick = () => {
+              select(begin(i));
+              run(preview);
+            };
+            return b;
+          }),
+        );
+        $("notes").replaceChildren(
+          ...doc.comments.map((n) => {
+            const p = document.createElement("p");
+            p.textContent = (n.resolved ? "✓ " : "") + n.at + "s · " + n.author + " — " + n.body;
+            return p;
+          }),
+        );
+        const readonly = !["editor", "owner"].includes(doc.role);
+        $("edit").hidden = readonly;
+        $("comment").hidden = doc.role === "viewer";
+        for (const key of ["back", "next", "split", "render"]) $(key).hidden = readonly;
+        select(time);
+        return preview();
+      }
+      const refresh = async () => show(await call("open_video"));
+      const cut = (op) =>
+        run(async () => {
+          await call("cut_video", { revision: v.revision, operations: [{ index, ...op }] });
+          await refresh();
+        });
+      $("back").onclick = () => cut({ op: "move", to: index - 1 });
+      $("next").onclick = () => cut({ op: "move", to: index + 1 });
+      $("split").onclick = () => cut({ op: "split", at: time - begin(index) });
+      $("bar").oninput = (e) => select(+e.target.value);
+      $("bar").onchange = () => run(preview);
+      $("apply").onclick = $("edit").onsubmit = (e) => {
+        e.preventDefault();
+        const scene = { ...v.scenes[index], seconds: +$("seconds").value };
+        if (scene.text) scene.text = $("caption").value;
+        cut({ op: "replace", scene });
+      };
+      $("post").onclick = $("comment").onsubmit = (e) => {
+        e.preventDefault();
+        run(async () => {
+          await call("comment_video", { revision: v.revision, at: time, body: $("message").value });
+          $("message").value = "";
+          await refresh();
+        });
+      };
+      $("refresh").onclick = () => run(refresh);
+      $("full").onclick = () => run(() => rpc("ui/open-link", { url: doc.url }));
+      $("render").onclick = () =>
+        run(async () => {
+          await call("start_render", { revision: v.revision });
+          await preview();
+        });
+    </script>
+  </body>
+</html>
