@@ -3,6 +3,7 @@
   "version": "0.3.0",
   "type": "module",
   "private": true,
+  "license": "Apache-2.0",
   "description": "A self-hosted relationship CRM with a typed client, React components and MCP",
   "packageManager": "pnpm@10.11.1",
   "engines": {
@@ -30,10 +31,12 @@
   "files": [
     "dist/src",
     "dist/web",
-    "docs"
+    "docs",
+    "LICENSE"
   ],
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.2.3.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
+    "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",
     "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "csv-parse": "^7.0.3",
@@ -48,6 +51,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "7.1.2",
