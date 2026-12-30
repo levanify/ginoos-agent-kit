@@ -109,7 +109,7 @@ A nested `followUp` inherits all links and privacy from its parent. Supplying `p
 
 ## TypeScript
 
-Run `pnpm pack` after building this repository and install the tarball. The package is ESM and exports types and schemas. A refusal is thrown as `CrmError` with its `code`.
+Install the `.tgz` of a [release](https://github.com/levanify/agent-crm-sdk/releases), or make one with `pnpm build && npm pack`. The package is ESM and exports types and schemas. A refusal is thrown as `CrmError` with its `code`.
 
 ```ts
 import { CrmClient } from "agent-crm-sdk";

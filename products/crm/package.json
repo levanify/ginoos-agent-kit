@@ -34,6 +34,10 @@
     "docs",
     "LICENSE"
   ],
+  "bundleDependencies": [
+    "@agent-access/client",
+    "@agent-kit/product"
+  ],
   "dependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
     "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",

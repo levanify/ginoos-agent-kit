@@ -9,6 +9,7 @@
 - Fast in large organizations: a request asks Agent Access only about the people it concerns.
 - The record view in Kit works under any name that Kit gives to CRM.
 - An import no longer fails when a quoted cell has spaces around it.
+- The package file of a release can be installed in other projects. That of v0.2.0 could not.
 - The licence is Apache-2.0.
 - The default port is 4620, because Kit uses 4600. The server needs Node 26.
 - Existing databases are upgraded on the first start. Read [Upgrading](README.md#upgrading) before: link people with v0.2 first, and make a backup.
