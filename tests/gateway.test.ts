@@ -300,3 +300,27 @@ test("A work grant cannot open Memory", async () => {
   );
   assert.equal(await session.connect("memory"), undefined);
 });
+
+test("every supported singleton and composite installation has exactly its selected targets", () => {
+  const names = [
+    "crm",
+    "kanban",
+    "office",
+    "sites",
+    "tables",
+    "whiteboard",
+    "video",
+    "brain",
+    "memory",
+  ];
+  for (let mask = 1; mask < 512; mask++) {
+    const expected = names.filter((_, i) => mask & (1 << i));
+    const env = Object.fromEntries(
+      expected.map((name) => [
+        name.toUpperCase() + "_MCP",
+        "https://" + name + ".example.com/mcp",
+      ]),
+    );
+    assert.deepEqual(Array.from(products(env).keys()), expected);
+  }
+});

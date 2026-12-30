@@ -24,6 +24,23 @@ function answer(content, ids, act) {
     .replace(/^<agent-\w+>\n.*\n/, "")
     .replace(/\n?<\/agent-\w+>\s*$/, "");
   const shown = node("pre");
+  if (resultIds !== undefined) {
+    const present = new Set(
+      resultIds.filter((id) => typeof id === "string" && id.length <= 180),
+    );
+    const seen = new Set();
+    const words = text.split(/([a-zA-Z0-9_]+(?:#\d+)?)/g);
+    for (const word of words) {
+      if (!present.has(word)) {
+        shown.append(word);
+        continue;
+      }
+      shown.append(...act(word));
+      seen.add(word);
+    }
+    for (const id of present) if (!seen.has(id)) shown.append(" ", ...act(id));
+    return shown;
+  }
   let from = 0;
   for (const found of text.matchAll(ids)) {
     shown.append(text.slice(from, found.index), ...act(found[0]));
@@ -56,7 +73,8 @@ function say(message, error = false) {
   statusLine.textContent = message;
   statusLine.dataset.alert = error ? "yes" : "no";
 }
-let writable = false,
+let resultIds,
+  writable = false,
   brainId,
   serial = 0,
   active = true,
@@ -86,6 +104,9 @@ const problem = (kind, message, harmless = false) =>
 /** Empties the panel, and hands back text that was not saved: it is the person's own. */
 function clear() {
   const giveBack = unsaved();
+  resultIds = [];
+  brainId = undefined;
+  writable = false;
   blank = true;
   work.replaceChildren();
   emptied?.();
@@ -119,7 +140,10 @@ function request(method, params) {
     const timeout = setTimeout(() => {
       pending.delete(id);
       reject(
-        problem("unconfirmed", "No answer yet. Try again to make sure of it."),
+        problem(
+          "unconfirmed",
+          "No reply yet. Check the latest state before retrying.",
+        ),
       );
     }, 30000);
     pending.set(id, (message) => {
@@ -140,6 +164,19 @@ async function send(name, params) {
 }
 function unpack(result) {
   const { kit, brain } = result._meta ?? {};
+  const data = result.structuredContent;
+  if (data?.contractVersion === 1) {
+    const sources = Array.isArray(data.sources) ? data.sources : [];
+    resultIds = [
+      data.sourceId,
+      ...sources.map((x) => x.sourceId),
+      ...(Array.isArray(data.claims) ? data.claims : []),
+    ]
+      .filter(Boolean)
+      .slice(0, 50);
+  } else if (data?.personal === true)
+    resultIds = Array.isArray(data.ids) ? data.ids.slice(0, 50) : [];
+  else resultIds = undefined;
   if (kit?.writable !== undefined) writable = kit.writable === true;
   if (brain?.id) brainId = brain.id;
   const text = result.content?.find((c) => c.type === "text")?.text || "";
@@ -221,7 +258,8 @@ function watch(read, show) {
   const next = (time) => {
     pause = time;
     clearTimeout(timer);
-    if (active) timer = setTimeout(check, time);
+    if (active)
+      timer = setTimeout(check, time + Math.floor(Math.random() * 300));
   };
   async function check() {
     if (document.hidden || !seen) return;
@@ -294,6 +332,12 @@ function boot(onOpen, onReload, onEmpty) {
     else if (m.method === "ui/resource-teardown") {
       active = false;
       clearTimeout(timer);
+      for (const reject of pending.values()) reject({ error: true });
+      pending.clear();
+      resultIds = [];
+      brainId = undefined;
+      args = {};
+      writable = false;
       work.replaceChildren();
       heading.textContent = "";
       say("");
@@ -305,7 +349,7 @@ function boot(onOpen, onReload, onEmpty) {
       document.documentElement.style.colorScheme = info.theme;
   }
   request("ui/initialize", {
-    appInfo: { name: "Agent Kit", version: "0.1.0-beta.4" },
+    appInfo: { name: "Agent Kit", version: "0.1.0-beta.5" },
     protocolVersion: "2026-01-26",
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   })

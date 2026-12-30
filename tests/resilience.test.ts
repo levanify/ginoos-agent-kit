@@ -32,13 +32,16 @@ async function kit(
       personal: false,
     }),
   connection = () => "con_1",
+  options: NodeJS.ProcessEnv = {},
+  organization = () => "org_1",
 ) {
   const env: NodeJS.ProcessEnv = {
+    ...options,
     AGENT_ACCESS_URL: await listen(t, (req) =>
       new URL(req.url).pathname === "/v1/agent"
         ? Response.json({
             person: { id: "usr_1" },
-            organization: "org_1",
+            organization: organization(),
             agent: { id: connection(), name: "Claude" },
             scopes: ["read", "write"],
           })
@@ -200,9 +203,9 @@ test("Tools stay in the chat while their product does not answer", async (t) => 
   down = true;
   const during = await ask("tools/list");
   assert.deepEqual(names(during), names(before));
-  assert.equal(during.result._meta.partial, false);
-  assert.equal(logs.at(-1)?.event, "look");
-  assert.equal(logs.at(-1)?.reason, "status 502");
+  assert.equal(during.result._meta.partial, true);
+  assert.equal(logs.at(-2)?.event, "look");
+  assert.equal(logs.at(-2)?.reason, "status 502");
   down = false;
   assert.equal((await call("office_open")).result.content[0].text, "shown");
 });
@@ -250,7 +253,7 @@ test("Remembered tools are for one connection, and only while Access and the pro
   connection = "con_1";
   assert.deepEqual(await office(), ["office_open", "office_edit"]);
   scopes = ["read"];
-  assert.deepEqual(await office(), ["office_open"]);
+  assert.deepEqual(await office(), []);
   status = 403;
   assert.deepEqual(await office(), []);
   status = 502;
@@ -395,9 +398,13 @@ test("Operators see failures without anything that people wrote", async (t) => {
   await call("office_Secret plan");
   const [refused, failed] = logs;
   assert.deepEqual(
-    { ...refused, ms: 0 },
+    { ...refused, ms: 0, trace: undefined },
     {
       event: "tool",
+      trace: undefined,
+      organization: "org_1",
+      person: "usr_1",
+      dispatched: true,
       product: "tables",
       tool: "edit_base",
       connection: "con_1",
@@ -581,5 +588,158 @@ test("Video is discovered per connection, including when a viewer opened Home fi
     );
   viewer = true;
   assert.deepEqual((await home()).start, []);
-  assert.equal((await call("video_create_video")).result.isError, true);
+  assert.match(
+    (await call("video_create_video")).error!.message,
+    /Unavailable/,
+  );
+});
+
+test("New discovery withdraws tools and old requirements never authorize calls", async (t) => {
+  let offered = [editBase, listBases],
+    calls = 0;
+  const h = await kit(t, {
+    tables: (r) =>
+      product(offered, () => {
+        calls++;
+        return reply(text("edited"));
+      })(r),
+  });
+  assert.ok(names(await h.ask("tools/list")).includes("tables_edit_base"));
+  offered = [tool("edit_base", { requires: ["revision"] })];
+  assert.equal((await h.call("tables_edit_base")).result.isError, true);
+  offered = [listBases];
+  assert.ok(!names(await h.ask("tools/list")).includes("tables_edit_base"));
+  assert.ok((await h.call("tables_edit_base", { revision: 1 })).error);
+  assert.equal(calls, 0);
+});
+
+test("Discovery follows tool and resource cursors and reports interrupted refresh", async (t) => {
+  let loop = false;
+  const h = await kit(t, {
+    tables,
+    office: async (req) => {
+      const { method, params } = (await req.json()) as {
+        method: string;
+        params: { cursor?: string };
+      };
+      const cursor = !params.cursor || loop ? { nextCursor: "more" } : {};
+      return reply({
+        ...cursor,
+        ...(method === "tools/list"
+          ? { tools: [tool(params.cursor ? "open" : "search")] }
+          : {
+              resources: [
+                {
+                  uri: "ui://office/" + (params.cursor ? "b" : "a"),
+                  name: "view",
+                },
+              ],
+            }),
+      });
+    },
+  });
+  assert.ok(names(await h.ask("tools/list")).includes("office_open"));
+  assert.equal(
+    (await h.ask("resources/list")).result.resources.filter(
+      (x: { name: string }) => x.name === "view",
+    ).length,
+    2,
+  );
+  loop = true;
+  assert.equal((await h.ask("tools/list")).result._meta.partial, true);
+  assert.equal((await h.ask("resources/list")).result._meta.partial, true);
+  assert.ok((await h.call("office_open")).result.isError);
+});
+test("An ambiguous panel callback cannot dispatch by registration order", async (t) => {
+  let count = 0;
+  const service = product([tool("show", { panel: true }, true)], () => {
+    count++;
+    return reply(text("shown"));
+  });
+  const h = await kit(t, { office: service, video: service });
+  const offered = names(await h.ask("tools/list"));
+  assert.ok(offered.includes("office_show") && offered.includes("video_show"));
+  assert.ok(!offered.includes("show"));
+  assert.ok((await h.call("show")).error);
+  assert.equal(count, 0);
+});
+test("Operator can distinguish list, resources, Home, its child read and a named call", async (t) => {
+  const h = await kit(t, { tables });
+  await h.ask("tools/list");
+  await h.ask("resources/list");
+  await h.call("kit_home");
+  await h.call("tables_list_bases");
+  assert.deepEqual(
+    h.logs.map((x) => x.event),
+    ["tools/list", "resources/list", "home/read", "home", "tool"],
+  );
+  assert.equal(h.logs[2]?.trace, h.logs[3]?.trace);
+  assert.equal(new Set(h.logs.map((x) => x.trace)).size, 4);
+});
+
+test("Links convey no authority, recheck live actions and hide restricted results", async (t) => {
+  let grant = true,
+    tenant = "team",
+    calls = 0;
+  const tools = [
+    tool("get", { scope: "read", reference: ["kind", "id"] }, true),
+    tool("save", { reference: ["id"] }),
+  ];
+  const get = product(tools, () => {
+    calls++;
+    return reply(text("Private deal"));
+  });
+  const { call, ask, logs } = await kit(
+    t,
+    { crm: get },
+    () =>
+      grant
+        ? Response.json({
+            scopes: ["read", "write"],
+            token: "pass",
+            personal: false,
+          })
+        : Response.json(
+            { error: { code: "forbidden", message: "no" } },
+            { status: 403 },
+          ),
+    undefined,
+    { KIT_REFERENCE_KEYS: "ab".repeat(32) },
+    () => tenant,
+  );
+  assert(
+    (await ask("tools/list")).result.tools.some(
+      (t: { name: string }) => t.name === "kit_reference",
+    ),
+  );
+  const link = (
+    await call("kit_reference", {
+      tool: "crm_get",
+      locator: { kind: "deals", id: "secret" },
+    })
+  ).result;
+  const { reference } = link.structuredContent;
+  assert.match(reference, /^kitref\.v1\./);
+  assert(!JSON.stringify(link).includes("Private"));
+  const resolve = (id = reference) => call("kit_resolve", { reference: id });
+  assert.equal((await resolve()).result.content[0].text, "Private deal");
+  assert((await resolve(reference + "x")).result.isError);
+  assert(
+    (
+      await call("kit_reference", {
+        tool: "crm_save",
+        locator: { id: "secret" },
+      })
+    ).result.isError,
+  );
+  tenant = "different";
+  assert((await resolve()).result.isError);
+  tenant = "team";
+  grant = false;
+  assert((await resolve()).result.isError);
+  grant = true;
+  tools.shift();
+  assert((await resolve()).result.isError);
+  assert.equal(calls, 2);
+  assert(!JSON.stringify(logs).includes("secret"));
 });
