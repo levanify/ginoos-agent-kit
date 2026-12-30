@@ -5,3 +5,4 @@ vendor/
 pnpm-lock.yaml
 scripts/standard.mjs
 scripts/bench.mjs
+evals/baselines/

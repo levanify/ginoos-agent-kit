@@ -17,7 +17,8 @@
     "lint": "biome lint --error-on-warnings . && prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test --test-timeout=300000 \"tests/*.test.ts\"",
-    "check": "node scripts/standard.mjs && pnpm lint && pnpm typecheck && pnpm test",
+    "bench": "node scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
+    "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
     "pack:sdk": "pnpm build && node pack.mjs"
   },
   "exports": {

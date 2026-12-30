@@ -12,7 +12,8 @@
       "!**/vendor",
       "!**/*.md",
       "!**/scripts/standard.mjs",
-      "!**/scripts/bench.mjs"
+      "!**/scripts/bench.mjs",
+      "!**/evals/baselines"
     ]
   },
   "formatter": {
@@ -216,7 +217,7 @@
       }
     },
     {
-      "includes": ["tests/**"],
+      "includes": ["tests/**", "evals/**"],
       "linter": {
         "rules": {
           "style": {

@@ -43,7 +43,7 @@ test('the catalogue has everything that the package exports, and every function 
 })
 
 test('the catalogue has every command that is not for work on this repository', () => {
-  const ours = ['build', 'check', 'dev', 'format', 'lint', 'test', 'typecheck']
+  const ours = ['bench', 'build', 'check', 'dev', 'format', 'lint', 'test', 'typecheck']
   const commands = Object.keys(read('package.json').scripts).filter((name) => !ours.includes(name))
   assert.deepEqual(listed('commands'), commands.map((name) => 'pnpm ' + name).sort())
 })
