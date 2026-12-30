@@ -5,6 +5,8 @@ pnpm install
 pnpm check          # standard, lint, types and tests: run this before you finish. CI runs the same
 pnpm fix            # formats and sorts imports
 pnpm test:browser   # after a change in public/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
+pnpm try            # your change at work, without secrets: calls, pictures, or a server. scripts/try.ts has examples
+pnpm bench          # does search find the right note? Compares with evals/baselines, and --against main
 pnpm test:update    # records new tools and database steps in tests/released
 pnpm test:kit       # with the real Agent Access and Kit, if agent-access-sdk and agent-kit are next to this folder
 node --test tests/store.test.ts   # one file
@@ -32,6 +34,7 @@ write "note" only for the item, because `pnpm new` renames that word everywhere.
 | The page | `public/page.ts` with `public/index.html` |
 | The panel beside a chat | `public/panel.js` |
 | The name, the title and the port | `src/product.ts` |
+| What is measured, and the kept result | `evals/search.ts`, then `pnpm bench --save` |
 
 ## A new action
 
@@ -58,6 +61,7 @@ write "note" only for the item, because `pnpm new` renames that word everywhere.
 | A released tool keeps its name. If it changes, its `actionVersion` rises | `tests/contract.test.ts` |
 | A released database step never changes | `tests/schema.test.ts` |
 | Everything that others can call is in `catalogue.json` with a test | `tests/contract.test.ts`, `scripts/standard.mjs` |
+| The package starts alone, with nothing that only development needs | `tests/package.test.ts` |
 | No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file | lint, `scripts/standard.mjs` |
 
 These need judgment:
@@ -66,6 +70,10 @@ These need judgment:
 - A refusal says what to do next. Any other error is a bug, and nobody outside sees its text.
 - Name a test in the catalogue only if it fails when the entry breaks. Break it once to find out.
 - A second way to do the same thing gets copied. Change the first one, or delete it.
+- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the
+  check.
+- A benchmark never fails a change. If `pnpm bench` says WORSE, say in the pull request why that is worth it.
+- Look at what you built: call it as each person with `pnpm try`, and take a picture after a change of the page or panel.
 - A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
 - Releases are plain numbers. Raise `version` in `package.json`, merge, and publish a GitHub release `v0.2.0`.
-- `scripts/standard.mjs` comes from the agent-kit repository. Do not edit it here.
+- `scripts/standard.mjs`, `scripts/bench.mjs` and `.github/workflows/guard.yml` are copies from agent-kit. Change them there.

@@ -40,6 +40,7 @@ Write the answers into the first lines of `README.md`, in the words of the peopl
 | What the server tells every model | `instructions` in `src/mcp.ts`, two or three sentences | your judgment |
 | The page | `public/index.html`, `public/page.ts` | `tests/browser/page.test.ts` |
 | The panel | `public/panel.js`: show the item, and offer the one or two changes that people make most | `tests/browser/panel.test.ts` |
+| What makes it good, as a number | `evals/search.ts`: ask one question of your users that code can answer, then `pnpm bench --save` | the weak groups that it names |
 | The proof with Kit | the calls in `pilot/kit.mjs` | `pnpm test:kit` |
 
 Delete what your product does not need, with its tests and its entries in `catalogue.json`. Until the first release you may also
@@ -69,6 +70,7 @@ delete `tests/released/contract.json` and write it again.
 - [ ] `README.md` says what it is for, who uses it, and names every action.
 - [ ] Nothing is left that only made sense for the example, and `git grep -in "to do"` finds nothing.
 - [ ] `pnpm check`, `pnpm test:browser` and `pnpm test:kit` pass.
+- [ ] `pnpm try` has test data like that of your users, and you looked at a picture of the page and the panel.
 - [ ] You broke every action that writes or shares once, and a test named in `catalogue.json` failed.
 - [ ] Two people of one organization and one of another tried it with Agent Access, and one of them lost access while it was open.
 - [ ] `docker compose up` works with an empty volume, and again with the same one.
