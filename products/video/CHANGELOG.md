@@ -21,10 +21,10 @@
 - Fixed: Studio and the compact editor lost typed text when an answer came in: a half-written note, a caption, the
   properties of a clip or a title. It now stays with its film until it is saved.
 - Fixed: Delete in Studio could remove another shot after an agent changed the cut. The selection follows its clip, and
-  if that is gone or changed, nothing is selected.
+  if that is gone or changed, nothing is selected and Studio says so.
 - Fixed: a late answer switched Studio back to the film from before.
 - Fixed: pressing again after a lost answer, or a double click, made two comments, projects or files. Uploads over HTTP
-  take an `operationKey` in the query for this.
+  take an `operationKey` in the query for this. The same words at another moment are another comment.
 - Fixed: `inspect_frame` and `inspect_media` failed in the last moments of a film. They now give the picture that a
   player shows at that time, where they gave the next one before.
 - Fixed: a film of 180 seconds could sometimes not be split.
