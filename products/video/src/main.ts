@@ -15,6 +15,8 @@ const server = serve({ fetch: app.fetch, port, hostname }, () => {
   console.log("Agent Video listening at " + options.origin);
 });
 async function stop() {
+  // The other half of a request may never come, and a container is killed ten seconds after it is asked to end.
+  setTimeout(() => "closeAllConnections" in server && server.closeAllConnections(), 3000).unref();
   await new Promise((resolve) => server.close(resolve));
   close();
   // Agent Access still has to hear what agents did last.

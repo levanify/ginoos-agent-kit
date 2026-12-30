@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -82,7 +82,16 @@ test("the server keeps its projects between runs, and tells Agent Access what ag
   const second = await start(t, settings);
   const kept = await createClient({ origin: second.origin, token: "token" }).read(made.id);
   assert.deepEqual(kept, made);
+  // The rest of this request never comes. A container is killed ten seconds after it is asked to end.
+  const half = connect(Number(new URL(second.origin).port), "127.0.0.1").on("error", () => {});
+  t.after(() => half.destroy());
+  await once(half, "connect");
+  half.write("POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-");
+  // An answer to what came later: the half was read.
+  assert.equal((await fetch(second.origin + "/healthz")).status, 200);
+  const asked = performance.now();
   assert.equal(await second.stop(), 0);
+  assert.ok(performance.now() - asked < 8000);
   assert.equal(heard.length, 2);
 });
 
