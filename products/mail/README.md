@@ -33,7 +33,7 @@ pnpm check
 pnpm pack:sdk
 ```
 
-The tests also use an installed Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. The check runs the repository standard, format, lint, type checking, the web and SDK build, service and adapter tests, and real browser tests on desktop and phone-sized viewports. The pack command creates a standalone client tarball under `dist/`. See [SDK examples](docs/sdk.md) and [release verification](docs/release.md).
+The tests also use an installed Chromium at `/usr/bin/chromium` or `CHROMIUM`. The check runs the repository standard, format, lint, type checking, the web and SDK build, service and adapter tests, and real browser tests on desktop and phone-sized viewports. The pack command creates a standalone client tarball under `dist/`. See [SDK examples](docs/sdk.md) and [release verification](docs/release.md).
 
 Read [AGENTS.md](AGENTS.md) before a change. It says where things go and which check enforces each rule.
 

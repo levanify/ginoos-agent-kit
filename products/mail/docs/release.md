@@ -4,7 +4,7 @@ The target is private use on one server. Automated tests use synthetic fixtures.
 
 ## Reproduce
 
-Use Node.js 26 and `npm install --global pnpm@10.11.1`. Install dependencies with `pnpm install`. Point `CHROMIUM_PATH` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `pnpm exec playwright install chromium`.
+Use Node.js 26 and `npm install --global pnpm@10.11.1`. Install dependencies with `pnpm install`. Point `CHROMIUM` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `pnpm exec playwright install chromium`.
 
 ```sh
 pnpm check

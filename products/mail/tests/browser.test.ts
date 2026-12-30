@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { after } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { chromium, type Page } from 'playwright'
 import { expect } from 'playwright/test'
@@ -23,6 +23,10 @@ async function owner(p: Page) {
   const account = must((await api.overview()).accounts[0])
   return { ...api, account, box: api.account(account.id) }
 }
+const installed = process.env.CHROMIUM ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
+// One browser for the whole file, and before anything else: without one, the file fails here and at once.
+const browser = await chromium.launch({ timeout: 20000, ...(installed && { executablePath: installed }) })
+after(() => browser.close())
 async function fixture(width: number, fn: (page: Page) => Promise<void>) {
   const db = new Store(':memory:', key)
   const app = appFor(new Service(db, { origin, clients: {} }))
@@ -30,12 +34,10 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
   await once(server, 'listening')
   const address = server.address() as { port: number }
   const base = 'http://127.0.0.1:' + address.port
-  const executablePath =
-    process.env.CHROMIUM_PATH ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
-  const browser = await chromium.launch(executablePath ? { executablePath } : {})
+  const context = await browser.newContext({ viewport: { width, height: 860 } })
   try {
     const errors: string[] = [],
-      p = await browser.newPage({ viewport: { width, height: 860 } })
+      p = await context.newPage()
     p.setDefaultTimeout(4500)
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('request', (r) => {
@@ -53,7 +55,7 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
     assert.deepEqual(errors, [])
     assert.equal(await p.evaluate(() => document.body.scrollWidth), width)
   } finally {
-    await browser.close()
+    await context.close()
     server.close()
     db.close()
   }

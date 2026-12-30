@@ -5,7 +5,7 @@ Agent Mail holds people's real mail. A mistake here shows a message to the wrong
 ```sh
 npm install --global pnpm@10.11.1            # Node 26, see .node-version
 pnpm install
-pnpm exec playwright install chromium        # once, or set CHROMIUM_PATH to a Chromium you have
+pnpm exec playwright install chromium        # once, or set CHROMIUM to a Chromium you have
 pnpm dev                                     # http://localhost:3000, sample mail only
 pnpm check                                   # standard, format, lint, types and all tests: run it before you finish
 pnpm format
