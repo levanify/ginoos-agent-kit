@@ -6,7 +6,7 @@ server=$(docker run --detach --publish "127.0.0.1:$port:4800" --env OWNER_KEY="$
 trap 'docker rm --force "$server" >/dev/null' EXIT
 curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors "http://127.0.0.1:$port/healthz" ||
   { docker logs "$server"; exit 1; }
-docker exec "$server" node --input-type=module --eval '
+docker exec "$server" node --eval '
   import { video } from "./src/engine.ts";
   import { renderVideo } from "./src/render.ts";
   const scenes = [{ text: "One", seconds: 0.5 }, { shape: "knot", seconds: 0.5 }];
