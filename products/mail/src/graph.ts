@@ -9,7 +9,7 @@ import {
   type Draft,
   type FilePart,
 } from './sdk.ts'
-import { safe, plain, escapeText } from './content.ts'
+import { safe, plain, escapeText, nameOf, typeOf } from './content.ts'
 import { conflict, type Local } from './store.ts'
 const fields =
   'id,conversationId,receivedDateTime,lastModifiedDateTime,subject,bodyPreview,from,toRecipients,ccRecipients,bccRecipients,replyTo,isRead,flag,categories,parentFolderId,hasAttachments,isDraft,changeKey,internetMessageId'
@@ -142,7 +142,8 @@ export class Graph extends Remote {
     const body = m.body?.content ?? ''
     const isHtml = m.body?.contentType?.toLowerCase() === 'html',
       html = isHtml ? safe(body) : ''
-    const files: FilePart[] = []
+    const files: FilePart[] = [],
+      omitted: string[] = []
     if (m.hasAttachments || /cid:/i.test(html)) {
       for (const f of await this.pages(attachment, path + '/attachments')) {
         if (f['@odata.type'] !== '#microsoft.graph.fileAttachment' || typeof f.contentBytes !== 'string') {
@@ -151,19 +152,21 @@ export class Graph extends Remote {
               'unsupported',
               'This draft has an embedded item or a cloud reference. Edit it in Outlook.',
             )
+          omitted.push(nameOf(f.name))
           continue
         }
         files.push({
           remoteId: f.id,
           data: f.contentBytes,
           size: Buffer.from(f.contentBytes, 'base64').length,
-          name: f.name ?? 'Attachment',
-          type: f.contentType || 'application/octet-stream',
+          name: nameOf(f.name),
+          type: typeOf(f.contentType),
           cid: (f.isInline && f.contentId) || undefined,
         })
       }
     }
-    return { ...this.summary(m), files, html, text: isHtml ? plain(html) : body }
+    const text = isHtml ? plain(html) : body
+    return { ...this.summary(m), files, html, text, omitted: omitted.length ? omitted : undefined }
   }
   async draft(id: string) {
     const m = await this.open(id)
@@ -196,6 +199,8 @@ export class Graph extends Remote {
             name: file.name,
             size: file.size,
             contentType: file.type,
+            isInline: !!file.cid,
+            contentId: file.cid,
           },
         },
       },
@@ -230,6 +235,11 @@ export class Graph extends Remote {
       bccRecipients: recipients(d.bcc),
     }
     if (!id && parent) {
+      if (d.kind === 'forward' && parent.omitted)
+        throw new MailError(
+          'unsupported',
+          'This message has an attached item or a cloud file. Forward it in Outlook.',
+        )
       const op =
         d.kind === 'replyAll' ? 'createReplyAll' : d.kind === 'reply' ? 'createReply' : 'createForward'
       id = (await this.read(created, '/messages/' + enc(parent.id) + '/' + op, { method: 'POST', body: {} }))

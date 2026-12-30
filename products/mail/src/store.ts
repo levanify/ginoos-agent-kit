@@ -41,7 +41,8 @@ export function publicAccount(a: Local): Account {
 }
 /** Without the body and the files. A live account keeps only this. */
 function summary(m: Message | Detail): Message {
-  const { files: _files, html: _html, text: _text, ...rest } = { files: 0, html: 0, text: 0, ...m }
+  const body = { files: 0, html: 0, text: 0, omitted: 0 }
+  const { files: _files, html: _html, text: _text, omitted: _omitted, ...rest } = { ...body, ...m }
   return rest
 }
 export const missing = () => new MailError('missing', 'This item is unavailable.', 404)

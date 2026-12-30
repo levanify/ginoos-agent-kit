@@ -79,7 +79,7 @@ test('a file whose type is no type can be forwarded', async () => {
       '',
       '--b',
       'Content-Type: ' + type,
-      'Content-Disposition: attachment; filename="a"',
+      'Content-Disposition: attachment' + (type && '; filename="a.txt"'),
       'Content-Transfer-Encoding: base64',
       '',
       'aGk=',
@@ -97,7 +97,8 @@ test('a file whose type is no type can be forwarded', async () => {
       return json(path === '/drafts' ? { id: 'd' } : { ...message, message })
     })
     const outlook = fake('outlook', (path) => {
-      if (path.endsWith('/attachments')) return json({ value: [{ ...text, contentType: type }] })
+      if (path.endsWith('/attachments'))
+        return json({ value: [{ ...text, contentType: type, name: type && text.name }] })
       return json({
         id: path.includes('/m') && !path.includes('create') ? 'm' : 'd',
         isDraft: !path.startsWith('/messages/m?'),
@@ -107,6 +108,7 @@ test('a file whose type is no type can be forwarded', async () => {
     })
     for (const { box } of [gmail, outlook]) {
       const { files } = await box.open('m')
+      assert.deepEqual(files[0]?.name, type ? 'a.txt' : 'Attachment')
       assert.deepEqual(
         files.map((f) => f.type),
         [right || 'application/octet-stream'],

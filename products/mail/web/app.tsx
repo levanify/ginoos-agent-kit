@@ -174,7 +174,9 @@ function App() {
   }
   function compose(kind: ComposeState['kind'] = 'new', draft?: Detail) {
     const original = kind === 'new' ? draft : detail
-    if (original) {
+    if (kind === 'forward' && original?.omitted)
+      setProblem('This message has an attachment that cannot be forwarded from here. Forward it in Outlook.')
+    else if (original) {
       if (account && original.accountId === account.id) setComposer({ kind, account, original })
     } else if (kind === 'new') {
       const from = active ?? accounts[0]

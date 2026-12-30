@@ -7,7 +7,7 @@ import { Authorization, type Config } from './auth.ts'
 import { Gmail } from './gmail.ts'
 import { Graph } from './graph.ts'
 import { demoDraft, demoUpdate } from './demo.ts'
-import { checkFiles } from './content.ts'
+import { checkFiles, mediaType } from './content.ts'
 // A line break could add a header or a path segment to a provider request.
 const line = z.string().refine((s) => !['\r', '\n', '\0'].some((c) => s.includes(c)))
 const id = line
@@ -18,7 +18,7 @@ const single = line.max(998)
 const email = single.pipe(z.email())
 const file = z.object({
   name: id,
-  type: single.regex(/^[\w.+-]+\/[\w.+-]+$/),
+  type: single.regex(mediaType),
   size: z.int().min(0).max(25000000),
   data: z.string(),
   remoteId: id.optional(),

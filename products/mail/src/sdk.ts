@@ -48,7 +48,13 @@ export type Message = {
   internetId?: string | undefined
   references?: string[] | undefined
 }
-export type Detail = Message & { text: string; html: string; files: FilePart[] }
+export type Detail = Message & {
+  text: string
+  html: string
+  files: FilePart[]
+  /** The names of attachments that only the mail program of the provider can open, such as an attached mail. */
+  omitted?: string[] | undefined
+}
 export type Draft = {
   draftId?: string | undefined
   revision?: string | undefined

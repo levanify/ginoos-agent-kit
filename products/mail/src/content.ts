@@ -59,6 +59,21 @@ export const plain = (html: string) =>
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&amp;', '&')
+export const mediaType = /^[\w.+-]+\/[\w.+-]+$/
+const words = (named: unknown) => (typeof named === 'string' ? named : '')
+/** A sender may name any type for a file, or none, and a draft accepts only a real one. */
+export function typeOf(named: unknown) {
+  const type = words(named).split(';')[0]?.trim() ?? ''
+  return mediaType.test(type) ? type : 'application/octet-stream'
+}
+/** The same for its name. */
+export function nameOf(named: unknown) {
+  const name = words(named)
+    .replace(/\p{Cc}+/gu, ' ')
+    .trim()
+    .slice(0, 255)
+  return ['', '.', '..'].includes(name) ? 'Attachment' : name
+}
 export function checkFiles(draft: Draft) {
   let size = 0
   for (const f of draft.files) {
@@ -86,7 +101,7 @@ export async function mime(d: Draft, parent?: Message, prior?: Detail) {
       filename: f.name,
       contentType: f.type,
       content: Buffer.from(f.data, 'base64'),
-      cid: f.cid,
+      cid: f.cid || undefined,
     })),
     disableFileAccess: true,
     disableUrlAccess: true,
@@ -110,11 +125,11 @@ export async function readMime(raw: string) {
     text: m.text ?? '',
     html: safe(m.html || ''),
     files: m.attachments.map((f) => ({
-      name: f.filename ?? 'Attachment',
-      type: f.contentType,
+      name: nameOf(f.filename),
+      type: typeOf(f.contentType),
       data: f.content.toString('base64'),
       size: f.content.length,
-      cid: f.cid,
+      cid: f.cid || undefined,
     })),
     internetId: m.messageId,
     references: m.references ? [m.references].flat() : m.inReplyTo ? [m.inReplyTo] : [],

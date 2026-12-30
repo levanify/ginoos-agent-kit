@@ -33,7 +33,7 @@ export function Letter({ m }: { m: Detail }) {
           {m.text}
         </div>
       )}
-      {!!m.files.length && (
+      {!!(m.files.length || m.omitted) && (
         <div className="attachments">
           {m.files.map((f, i) => (
             <button type="button" key={i} onClick={() => download(f)}>
@@ -44,6 +44,12 @@ export function Letter({ m }: { m: Detail }) {
               </span>
               <Download />
             </button>
+          ))}
+          {m.omitted?.map((name, i) => (
+            <span key={i}>
+              {name}
+              <small>Attached. Open this message in Outlook to see it.</small>
+            </span>
           ))}
         </div>
       )}
