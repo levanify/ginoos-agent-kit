@@ -12,5 +12,10 @@ const server = serve({
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
     server.close(() => void kit.recorded().finally(() => process.exit(0)));
+    // Who sent half a request, and nothing more, does not keep the reports from being sent.
+    setTimeout(
+      () => "closeAllConnections" in server && server.closeAllConnections(),
+      50_000,
+    ).unref();
     setTimeout(() => process.exit(1), 55_000).unref();
   });
