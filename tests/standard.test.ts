@@ -27,6 +27,9 @@ const tracked = execSync("git ls-files -z", { encoding: "utf8" }).split("\0").fi
 for (const path of tracked) cpSync(path, join(main, path));
 const git = inside(main);
 git("init -q -b main");
+// Git would tidy up in the background while the folder is copied.
+git("config maintenance.auto false");
+git("config gc.auto 0");
 git("add -A");
 git("-c user.name=Test -c user.email=test@example.com commit -qm before --no-gpg-sign");
 git("update-ref refs/remotes/origin/main HEAD");

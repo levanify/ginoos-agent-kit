@@ -98,7 +98,7 @@ export function references(raw: string | undefined, origin: string) {
     organization: string,
     issue: boolean,
     input: unknown,
-    record: (product: { handle: string; name: string }, tool: string) => void,
+    record: (product: { handle: string; name: string; personal: boolean }, tool: string) => void,
   ): Promise<CallToolResult | undefined> {
     const aad = Buffer.from(JSON.stringify(["kitref.v1", origin, organization]));
     const prior = issue ? undefined : open(encoded.parse(input).reference, aad);

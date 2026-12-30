@@ -126,3 +126,17 @@ test("A product can take the package anywhere: no dependencies, and none of Node
     );
   }
 });
+
+test("A changed definition is noticed, also when it is called `title`", () => {
+  const shape = (type: string) =>
+    inspect({
+      tools: [
+        {
+          ...tool("edit"),
+          inputSchema: { properties: {}, $defs: { title: { type } } },
+        } as ToolLike,
+      ],
+      resources: [],
+    }).edit?.shape;
+  assert.notEqual(shape("string"), shape("number"));
+});

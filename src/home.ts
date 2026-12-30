@@ -78,7 +78,7 @@ export async function recent(session: Session, query: string) {
         open: { ...item.open, tool: `${handle}_${item.open.tool}` },
       }));
     } finally {
-      session.child?.(handle, name, Date.now() - began, ok);
+      session.child?.(service.product, name, Date.now() - began, ok);
     }
   });
   return {

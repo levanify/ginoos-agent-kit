@@ -289,3 +289,52 @@ test("Video is discovered per connection, including when a viewer opened Home fi
   assert.deepEqual((await home()).start, []);
   assert.match((await call("video_create_video")).error?.message ?? "", /Unavailable/);
 });
+
+test("The log does not say who used what is personal", async (t) => {
+  let up = true;
+  const { ask, call, logs } = await kit(
+    t,
+    { diary: (request) => (up ? tables(request) : new Response(null, { status: 500 })), tables },
+    { grant: (handle) => ({ personal: handle === "diary" }) },
+  );
+  await call("diary_list_bases");
+  up = false;
+  await call("diary_list_bases");
+  await ask("tools/list");
+  const about = (handle: string) => logs.filter(({ product }) => product === handle);
+  assert.deepEqual(
+    about("diary").map(({ event, person }) => [event, person]),
+    [
+      ["tool", undefined],
+      ["tool", undefined],
+      ["look", undefined],
+    ],
+  );
+  await call("tables_list_bases");
+  assert.equal(about("tables")[0]?.person, "usr_1");
+});
+
+test("A link to a product that is down has failed, and nobody was refused", async (t) => {
+  let up = true;
+  const { call, logs, reported } = await kit(
+    t,
+    {
+      crm: product([tool("get", { reference: ["id"] }, true)], () =>
+        up ? reply(text("Deal")) : new Response(null, { status: 500 }),
+      ),
+    },
+    { env: { KIT_REFERENCE_KEYS: "ab".repeat(32) } },
+  );
+  const link = await call("kit_reference", { tool: "crm_get", locator: { id: "1" } });
+  up = false;
+  assert.ok((await call("kit_resolve", link.result.structuredContent)).result.isError);
+  assert.ok((await call("kit_resolve", { reference: "made up" })).result.isError);
+  assert.deepEqual(
+    logs.map(({ outcome }) => outcome),
+    ["ok", "failed", "denied"],
+  );
+  assert.deepEqual(
+    (await reported()).map(({ outcome }) => outcome),
+    ["ok", "failed"],
+  );
+});

@@ -23,6 +23,8 @@ export async function listen(t: TestContext, fetch: Handler) {
 interface Grant {
   scopes?: string[];
   personal?: boolean;
+  /** What stands after the address of the product. */
+  suffix?: string;
 }
 interface Options {
   /** What Agent Access permits. Null for nothing, or its own answer when something is wrong with it. */
@@ -60,10 +62,10 @@ export async function kit(
       const given = grant(each);
       if (given instanceof Response) return given;
       if (!given) continue;
-      const { scopes = ["read", "write"], personal = false } = given;
+      const { scopes = ["read", "write"], personal = false, suffix = "" } = given;
       const pass = { token: `kit_${each}`, expiresAt: new Date(Date.now() + 60_000).toISOString() };
       const name = each.slice(0, 1).toUpperCase() + each.slice(1);
-      all.push({ handle: each, name, resource, personal, scopes, pass });
+      all.push({ handle: each, name, resource: resource + suffix, personal, scopes, pass });
     }
     return Response.json(all);
   };
@@ -152,5 +154,9 @@ const work = (opens: string, items: { id: string; at?: string }[]) =>
   });
 export const listBases = tool("list_bases", { home: { search: "text" } }, true);
 export const editBase = tool("edit_base");
-export const tables = product([listBases, editBase], () => work("read_base", [{ id: "b_1" }]));
+export const tables = product([listBases, editBase], async (request) =>
+  ((await request.json()) as { method: string }).method === "resources/list"
+    ? reply({ resources: [] })
+    : work("read_base", [{ id: "b_1" }]),
+);
 export { work };

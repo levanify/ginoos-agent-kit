@@ -47,7 +47,7 @@ export type Log = (entry: {
     | "admission";
   trace?: string;
   organization?: string;
-  person?: string;
+  person?: string | undefined;
   partial?: boolean;
   dispatched?: boolean;
   /** Its handle. */
@@ -74,6 +74,11 @@ const failure = (text: string, unconfirmed: boolean) => ({
   isError: true,
   content: [{ type: "text" as const, text }],
   ...(unconfirmed && { _meta: { kit: { unconfirmed } } }),
+});
+/** Which product an entry is about. Who used what is personal is not for the log. */
+const about = ({ handle, personal }: { handle: string; personal: boolean }) => ({
+  product: handle,
+  ...(personal && { person: undefined }),
 });
 const list = (words: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(words);
 /** Short, because Codex repeats it in the description of every tool. */
@@ -194,7 +199,7 @@ function createServer({ session, who, organization, trace, log, recorder, links 
         };
       });
     const started = Date.now();
-    let product: { handle: string; name: string } | undefined;
+    let product: { handle: string; name: string; personal: boolean } | undefined;
     let tool: string | undefined;
     let sent: { reads: boolean; retry: string } | undefined;
     // A panel looks for news every few seconds. No agent did that.
@@ -204,7 +209,7 @@ function createServer({ session, who, organization, trace, log, recorder, links 
       log({
         event: "tool",
         dispatched: !!sent,
-        ...(product && { product: product.handle }),
+        ...(product && about(product)),
         // A name that no product knows is something that a model wrote.
         ...(tool && { tool }),
         connection,
@@ -217,6 +222,7 @@ function createServer({ session, who, organization, trace, log, recorder, links 
     };
     try {
       if (links && (params.name === "kit_reference" || params.name === "kit_resolve")) {
+        let down = false;
         const result = await links(
           session,
           organization,
@@ -227,8 +233,13 @@ function createServer({ session, who, organization, trace, log, recorder, links 
             tool = name;
             sent = { reads: true, retry: "read" };
           },
-        ).catch(() => undefined);
-        note(result ? "ok" : "denied", params.name);
+        ).catch((error: unknown) => {
+          // Before anything was asked, a wrong input is all that it can be.
+          if (sent || !(error instanceof z.ZodError))
+            down = explain(error).outcome === "unconfirmed";
+          return undefined;
+        });
+        note(result ? "ok" : down ? "failed" : "denied", params.name);
         return result ?? failure("Unavailable or not shared with this connection", false);
       }
       const target = route(params.name);
@@ -395,7 +406,7 @@ export function gateway(
         return new Response(null, { status: 405, headers: { Allow: "POST" } });
       const connection = who.agent.id;
       const audit: Log = (entry) =>
-        report({ ...entry, organization, person: who.person.id, connection });
+        report({ organization, person: who.person.id, connection, ...entry });
       const running = active.get(organization) ?? 0;
       if (running >= limit) {
         audit({ event: "admission", outcome: "refused", reason: "capacity" });
@@ -407,9 +418,16 @@ export function gateway(
           ...{ access, memory, trace, connection: `${organization} ${connection}` },
           token: (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""),
           signal: AbortSignal.any([request.signal, AbortSignal.timeout(26_000)]),
-          failed: (product, error) => audit({ event: "look", product, ...explain(error) }),
+          failed: (product, error) =>
+            audit({ event: "look", ...about(product), ...explain(error) }),
           child: (product, tool, ms, ok) =>
-            audit({ event: "home/read", product, tool, ms, outcome: ok ? "ok" : "failed" }),
+            audit({
+              event: "home/read",
+              ...about(product),
+              tool,
+              ms,
+              outcome: ok ? "ok" : "failed",
+            }),
         });
         return await serve(request, { session, who, organization, trace, log: audit });
       } finally {

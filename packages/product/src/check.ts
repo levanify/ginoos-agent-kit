@@ -21,6 +21,7 @@ export interface Offered {
   personal?: boolean;
 }
 
+const NAMES = ["properties", "$defs", "definitions"];
 /** Descriptions are for reading, and may change at any time. The order of keys says nothing. */
 function structural(value: unknown, isNames = false): unknown {
   if (Array.isArray(value)) return value.map((each) => structural(each));
@@ -29,8 +30,8 @@ function structural(value: unknown, isNames = false): unknown {
     Object.entries(value)
       .filter(([key]) => isNames || !["description", "title", "examples"].includes(key))
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      // A field may well be called `title`.
-      .map(([key, each]) => [key, structural(each, key === "properties" && !isNames)]),
+      // A field or a definition may well be called `title`.
+      .map(([key, each]) => [key, structural(each, NAMES.includes(key) && !isNames)]),
   );
 }
 const shapeOf = (value: unknown) =>

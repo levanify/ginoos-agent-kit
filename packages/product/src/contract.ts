@@ -90,7 +90,11 @@ export function readContract(tool: ToolLike): Contract | { wrong: string } {
       return { wrong: `has a wrong \`${name}\` in \`_meta.kit\`` };
   const { scope, panel, reference, requires, home, start, ...rest } = said as unknown as KitTool;
   const ui = tool._meta?.ui ?? {};
-  if (!isRecord(ui) || (ui.visibility !== undefined && !isTexts(ui.visibility)))
+  if (
+    !isRecord(ui) ||
+    (ui.visibility !== undefined && !isTexts(ui.visibility)) ||
+    (ui.resourceUri !== undefined && !isText(ui.resourceUri))
+  )
     return { wrong: "has a wrong `_meta.ui`" };
   const model = (ui.visibility as string[] | undefined)?.includes("model") ?? true;
   const reads = tool.annotations?.readOnlyHint === true;

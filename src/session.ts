@@ -31,9 +31,9 @@ export interface SessionOptions {
   memory: Memory;
   trace?: string;
   /** A product did not answer while looking around. */
-  failed?: (handle: string, error: unknown) => void;
+  failed?: (product: KitProduct, error: unknown) => void;
   /** Kit itself called a tool, for the home view. */
-  child?: (handle: string, tool: string, ms: number, ok: boolean) => void;
+  child?: (product: KitProduct, tool: string, ms: number, ok: boolean) => void;
 }
 
 export function createSession(options: SessionOptions) {
@@ -43,13 +43,16 @@ export function createSession(options: SessionOptions) {
 
   function open(product: KitProduct, late: AbortSignal) {
     const { handle, scopes } = product;
-    const address = { url: endpoint(product.resource), token: product.pass.token, trace };
-    const request = <T>(
+    const request = async <T>(
       method: string,
       params: object,
       schema: z.ZodType<T>,
       ...limits: AbortSignal[]
-    ) => rpc(address, method, params, schema, AbortSignal.any([signal, late, ...limits]));
+    ) => {
+      // An address that Kit does not take is the trouble of this product alone.
+      const address = { url: endpoint(product.resource), token: product.pass.token, trace };
+      return rpc(address, method, params, schema, AbortSignal.any([signal, late, ...limits]));
+    };
     const may = ({ scope }: Contract) => scopes.includes(scope);
 
     async function learn(mayRemember = false): Promise<Tool[]> {
@@ -74,7 +77,7 @@ export function createSession(options: SessionOptions) {
         refresh.finish();
         if (!last) throw error;
         stale.add(handle);
-        failed(handle, error);
+        failed(product, error);
         return last;
       }
     }
@@ -136,7 +139,7 @@ export function createSession(options: SessionOptions) {
         // A little longer, so that what is remembered can still take the place of a late answer.
         const work = within(LOOK_MS + 1_000, get(open(product, AbortSignal.timeout(LOOK_MS))));
         const items = await work.catch((error: unknown) => {
-          failed(product.handle, error);
+          failed(product, error);
           return null;
         });
         return { handle: product.handle, items };
@@ -154,7 +157,6 @@ export function createSession(options: SessionOptions) {
       items.push(...part.items);
       size += length;
     }
-    if (products.length && absent.length === products.length) throw Error("No products available");
     return { items, absent };
   }
   return { connect, collect, stale, child: options.child };

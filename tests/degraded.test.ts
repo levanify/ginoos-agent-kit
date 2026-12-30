@@ -189,3 +189,53 @@ test("A panel keeps what it shows when Kit restarts while the product is down", 
   assert.equal(result._meta.kit.unconfirmed, true);
   assert.match(result.content[0].text, /did nothing/);
 });
+
+test("A product with an address that Kit does not take is the only one missing", async (t) => {
+  const { ask, call } = await kit(
+    t,
+    { tables, whiteboard: tables },
+    { grant: (handle) => (handle === "whiteboard" ? { suffix: "?team=acme" } : {}) },
+  );
+  const list = await ask("tools/list");
+  assert.ok(names(list).includes("tables_list_bases"));
+  assert.match(
+    list.result.tools[0].description,
+    /Not answering when this list was made: whiteboard/,
+  );
+  assert.equal((await ask("resources/list")).result._meta.partial, true);
+  assert.equal((await call("kit_home")).result.structuredContent.items.length, 1);
+  assert.equal((await call("tables_edit_base")).result.isError, undefined);
+  assert.match((await call("whiteboard_edit_base")).result.content[0].text, /could not reach/);
+});
+
+test("Somebody whose only product is down still gets the home view, which says so", async (t) => {
+  const { ask, call } = await kit(t, { tables: () => new Response(null, { status: 500 }) });
+  assert.deepEqual(names(await ask("tools/list")), ["kit_home"]);
+  assert.equal((await ask("resources/list")).result.resources.length, 1);
+  const { structuredContent } = (await call("kit_home")).result;
+  assert.deepEqual([structuredContent.partial, structuredContent.items], [true, []]);
+});
+
+test("Tools are remembered for everybody who asks while a product is down", async (t) => {
+  let up = true;
+  const { ask } = await kit(t, {
+    tables: async (request) => {
+      if (up) return tables(request);
+      await new Promise((done) => setTimeout(done, 200));
+      return new Response(null, { status: 500 });
+    },
+  });
+  await ask("tools/list");
+  up = false;
+  const first = ask("tools/list");
+  await new Promise((done) => setTimeout(done, 50));
+  for (const list of await Promise.all([first, ask("tools/list")]))
+    assert.ok(names(list).includes("tables_edit_base"));
+});
+
+test("A tool with a wrong panel is left out, and the others of its product stay", async (t) => {
+  const odd = tool("odd", {}, true);
+  odd._meta.ui = { resourceUri: 5 };
+  const { ask } = await kit(t, { tables: product([listBases, odd], stuck) });
+  assert.deepEqual(names(await ask("tools/list")), ["kit_home", "tables_list_bases"]);
+});

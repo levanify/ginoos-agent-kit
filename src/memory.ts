@@ -40,7 +40,7 @@ export function createMemory() {
         },
         fallback(): Tool[] | undefined {
           const entry = lists.get(key);
-          if (!entry || entry.expires <= Date.now() || !isCurrent()) return;
+          if (!entry || entry.expires <= Date.now()) return;
           const saved = JSON.parse(entry.data) as { scope: string; tools: Tool[] };
           return saved.scope === scope ? saved.tools : undefined;
         },
