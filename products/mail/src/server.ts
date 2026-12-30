@@ -11,6 +11,12 @@ import { publicAccount } from './store.ts'
 import { backgroundSync } from './background.ts'
 import { verifyPubSub, graphWake } from './notifications.ts'
 import { seed } from './demo.ts'
+/** What `pnpm build` made for the browser. */
+const page = [
+  { path: '/', file: 'index.html', type: 'text/html' },
+  { path: '/app.css', file: 'app.css', type: 'text/css' },
+  { path: '/app.js', file: 'app.js', type: 'text/javascript' },
+].map((p) => ({ ...p, body: readFileSync(new URL('../dist/' + p.file, import.meta.url), 'utf8') }))
 export function appFor(mail: Service, people?: People) {
   const app = new Hono<{ Variables: { owner: string; browser: string } }>()
   const { db } = mail,
@@ -179,13 +185,7 @@ export function appFor(mail: Service, people?: People) {
   app.post('/api/:id/:op', async (c) =>
     c.json(await mail.run(c.var.owner, c.req.param('id'), c.req.param('op'), await c.req.json())),
   )
-  for (const [path, file, type] of [
-    ['/', 'index.html', 'text/html'],
-    ['/app.css', 'app.css', 'text/css'],
-    ['/app.js', 'app.js', 'text/javascript'],
-  ] as const) {
-    const body = readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8')
+  for (const { path, body, type } of page)
     app.get(path, (c) => c.body(body, 200, { 'Content-Type': type + '; charset=utf-8' }))
-  }
   return app
 }
