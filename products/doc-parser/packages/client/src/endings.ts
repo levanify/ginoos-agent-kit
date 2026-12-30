@@ -1,4 +1,8 @@
-/** What the service reads better than plain code does, and whether the text comes back page by page. */
+/**
+ * What the service reads better than plain code does, and whether the text comes back page by page.
+ * - Not doc, ppt, xls and rtf: Docling needs LibreOffice for them, which its image does not have.
+ * - No pages for slides: Docling 2.159 puts the marks one slide too late, so that text would be on the wrong page.
+ */
 export const ENDINGS = {
   pdf: { pages: true },
   png: { pages: false },
@@ -8,19 +12,15 @@ export const ENDINGS = {
   tiff: { pages: true },
   bmp: { pages: false },
   webp: { pages: false },
-  doc: { pages: false },
   docx: { pages: false },
-  ppt: { pages: true },
-  pptx: { pages: true },
-  xls: { pages: false },
+  pptx: { pages: false },
   xlsx: { pages: false },
   odt: { pages: false },
   ods: { pages: false },
-  odp: { pages: true },
-  rtf: { pages: false },
+  odp: { pages: false },
   epub: { pages: false },
   pages: { pages: false },
-  key: { pages: true },
+  key: { pages: false },
   numbers: { pages: false },
 } as const;
 export type Ending = keyof typeof ENDINGS;
