@@ -74,7 +74,22 @@ test("released migrations never change", () => {
   assert.deepEqual(hashes, [
     "c3a0b43b51d0b28e9b5bc184a4bc1396bceb174f1ef5f4062c86631cfd943b9b",
     "5eb057d61812f204ba077f058e9532fb694e431af1ee973fd2482e9ea054f50e",
+    "54710aa6199d5c45c07caa66b951ec71c1ec9c1ee89f55dc0f588cbb0a1eb205",
   ]);
+});
+
+test("records of one kind are found without reading and sorting all others", (t) => {
+  const { path } = old(t, "v0.2-bound");
+  new Database(path).close();
+  const db = new DatabaseSync(path);
+  const plan = db
+    .prepare(
+      "EXPLAIN QUERY PLAN SELECT id,body FROM records WHERE organization=? AND kind=? ORDER BY rowid DESC",
+    )
+    .all("org_team", "people");
+  db.close();
+  assert.match(String(plan[0]?.detail), /organization=\? AND kind=\?/);
+  assert.equal(plan.length, 1, "It sorts them again.");
 });
 
 test("a database that v0.2 bound becomes its organization's, and its linked people keep their work", async (t) => {

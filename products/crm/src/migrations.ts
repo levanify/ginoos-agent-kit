@@ -70,4 +70,8 @@ DROP TABLE kit_workspace;
 DROP TABLE kit_people;
 DROP TABLE kit_events;
 `,
+  // Every request reads the records kind by kind. Without it, each reads and sorts all of them.
+  `
+CREATE INDEX records_of_kind ON records(organization,kind);
+`,
 ] as const;
