@@ -1,6 +1,6 @@
 {
   "name": "agent-kanban-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "description": "Embedded Kanban boards for people and agents with SQLite, HTTP and MCP",
   "type": "module",
@@ -15,6 +15,7 @@
     }
   },
   "files": [
+    "CHANGELOG.md",
     "dist",
     "docs",
     "examples",
@@ -33,7 +34,7 @@
     "typecheck": "pnpm build && tsc -p web && tsc -p test",
     "test": "pnpm build && node --test test/*.test.ts",
     "test:browser": "pnpm build && node --test test/browser/*.browser.ts",
-    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm standard && pnpm lint && pnpm typecheck && node --test test/*.test.ts",
     "prepack": "pnpm build"
   },
   "dependencies": {
