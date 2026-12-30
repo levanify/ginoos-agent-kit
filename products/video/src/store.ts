@@ -334,18 +334,17 @@ export function openStore(path: string) {
         now,
       );
     },
-    fail({ job, video, revision, actor }: Lease) {
+    fail({ job, video, revision, actor }: Lease, now = Date.now()) {
       transaction(db, () => {
         const { changes } = db
           .prepare("UPDATE jobs SET status='failed',updated=? WHERE job=? AND status='rendering'")
-          .run(Date.now(), job);
+          .run(now, job);
         if (changes) event(video, revision, "render.failed", actor.trace);
       });
     },
     /** Refuses a render whose lease ended, whose cut changed or whose person may no longer edit. */
-    save({ job, video, revision, actor }: Lease, bytes: Uint8Array) {
+    save({ job, video, revision, actor }: Lease, bytes: Uint8Array, now = Date.now()) {
       transaction(db, () => {
-        const now = Date.now();
         const held = db
           .prepare("UPDATE jobs SET status='ready',updated=? WHERE job=? AND status='rendering' AND lease>?")
           .run(now, job, now);
