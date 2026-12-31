@@ -204,12 +204,19 @@ for (const provider of ['gmail', 'outlook'] as const)
   test(
     provider + ' delivers a message at most once, whatever the answer and the next two events',
     async () => {
+      const stories: (() => Promise<unknown>)[] = []
       for (const { state, ...first } of outcomes)
-        for (const one of names) await follow(provider, first, [one], state[provider])
+        for (const one of names) stories.push(() => follow(provider, first, [one], state[provider]))
       // One answer of each kind is enough for the pairs, because the server keeps only the kind.
       for (const { state, ...first } of outcomes.filter((o) => kinds.has(o.answer)))
         for (const one of names)
-          for (const two of names) await follow(provider, first, [one, two], state[provider])
+          for (const two of names) stories.push(() => follow(provider, first, [one, two], state[provider]))
+      // Each story has its own database. A server mostly waits for the disk, so several go on meanwhile.
+      const next = stories.values()
+      const several = Array.from({ length: process.env.TEST_DATABASE_URL ? 8 : 1 }, async () => {
+        for (const story of next) await story()
+      })
+      await Promise.all(several)
     },
   )
 
