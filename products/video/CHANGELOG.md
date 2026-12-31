@@ -11,6 +11,7 @@ nothing to do for an upgrade. A version before this one cannot open a database t
   schemas of a cut. Everything in `@agent-video/sdk` and `@agent-video/sdk/server` keeps its name and gives the same promises.
 - `@agent-video/sdk/engine`: the parts of a cut keep `parse` and `safeParse`, but they are no longer Zod schemas. What does
   not fit is a `Refusal` with the code `invalid`. It was a `ZodError`.
+- An address has to be written as documented: `/%761/videos` was read as `/v1/videos`, and is 404 now.
 - Video itself no longer needs Zod, Hono and the MCP server package.
 
 ## 0.4.0
