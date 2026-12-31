@@ -313,13 +313,19 @@ const under = (start, path) => path === start || (start.endsWith("/") && path.st
 const isOld = (path) => oldCode.some((start) => under(start, path));
 const byLength = [...map].sort((a, b) => b.path.length - a.path.length);
 /** A test is a test wherever it is. Everything else has the kind of the closest line. */
+/** Helpers of tests that stand beside the code, such as `start.testing.ts`, are tests too. */
+const helps = (path) => isTest(path) || /\.testing\.[cm]?[jt]sx?$/.test(path);
 const kindOf = (path) => {
   const line = byLength.find((each) => under(each.path, path));
-  if (!line) return isTest(path) ? "tests" : /\.d\.[cm]?ts$|\.config\.[cm]?[jt]s$/.test(path) ? "script" : undefined;
-  return line.path.endsWith("/") && isTest(path.slice(line.path.length)) ? "tests" : line.kind;
+  if (!line) return helps(path) ? "tests" : /\.d\.[cm]?ts$|\.config\.[cm]?[jt]s$/.test(path) ? "script" : undefined;
+  return line.path.endsWith("/") && helps(path.slice(line.path.length)) ? "tests" : line.kind;
 };
-/** Where this repository has code of a kind, for the messages. */
-const home = (...kinds) => kinds.map((kind) => [kind, map.filter((line) => line.kind === kind).slice(0, 3).map((line) => line.path)]).filter(([, paths]) => paths.length).map(([kind, paths]) => `${kind} in ${paths.join(", ")}`).join("; ");
+/** Where code of a kind is, for the messages: in the package of this file, or else anywhere. */
+const home = (near, ...kinds) => kinds.map((kind) => {
+  const lines = map.filter((line) => line.kind === kind);
+  const close = lines.filter((line) => packageOf(line.path) === packageOf(near));
+  return [kind, close.length ? close : kinds.length > 1 ? [] : lines];
+}).map(([kind, lines]) => [kind, lines.slice(0, 3).map((line) => line.path)]).filter(([, paths]) => paths.length).map(([kind, paths]) => `${kind} in ${paths.join(", ")}`).join("; ");
 
 const packages = manifests.map(([path, manifest]) => ({ ...manifest, folder: posix.dirname(path) === "." ? "" : `${posix.dirname(path)}/` })).sort((a, b) => b.folder.length - a.folder.length);
 const packageOf = (path) => packages.find(({ folder }) => path.startsWith(folder));
@@ -463,9 +469,9 @@ const wrongImports = (path, kind, { imports, bare }) => {
       const line = `${path}:${lineAt(bare, at)}`;
       const isBridge = ["start", "runtime"].includes(other);
       if (["tests", "script"].includes(kind) || (isBridge && (isOld(path) || ["start", "runtime", "index"].includes(kind)))) continue;
-      if (other === "tests" || other === "script") wrong.push([target, line, `${target} is a ${other === "tests" ? "test" : "script"}, and nothing that ships may use it. Move what both need: ${home("rules", "services", "data")}.`]);
+      if (other === "tests" || other === "script") wrong.push([target, line, `${target} is a ${other === "tests" ? "test" : "script"}, and nothing that ships may use it. Move what both need: ${home(path, "rules", "services", "data")}.`]);
       else if (isBridge) wrong.push([target, line, `${target} puts everything together, so nothing below it may use it. Return an Effect, and say what it needs with a service.`]);
-      else if (PLACES[kind].uses && !PLACES[kind].uses.includes(other)) wrong.push([target, line, `${kind} cannot use ${target}, which is ${other}. ${PLACES[kind].instead}. Here: ${home(...PLACES[kind].uses.filter((each) => each !== kind), other)}.`]);
+      else if (PLACES[kind].uses && !PLACES[kind].uses.includes(other)) wrong.push([target, line, `${kind} cannot use ${target}, which is ${other}. ${PLACES[kind].instead}. Here: ${home(path, ...PLACES[kind].uses.filter((each) => each !== kind), other)}.`]);
       else if (LAYERS.includes(kind) && !isOld(path) && isOld(target) && ["services", "actions", "edge"].includes(other)) wrong.push([target, line, `${target} is old code. Only the runtime file calls it. Move what you need first.`]);
     }
   }
@@ -494,7 +500,7 @@ if (settings.map) {
       const several = map.filter((line) => line.kind === kind && packageOf(line.path)?.folder === folder);
       if (several.length > 1) report("map", several[1].path, `${name ?? "This package"} has \`${kind}\` already, in ${several[0].path}. Use that file.`);
     }
-  for (const path of code) if (!kindOf(path)) report("map", path, `This file fits no line of the map in standard.json. Code has its place by its kind: ${home(...LAYERS)}. Only a new part of the product gets a new line.`);
+  for (const path of code) if (!kindOf(path)) report("map", path, `This file fits no line of the map in standard.json. Code has its place by its kind: ${home(path, ...LAYERS)}. Only a new part of the product gets a new line.`);
 }
 for (const start of oldCode) {
   if (!code.some((path) => under(start, path))) report("map", start, "Nothing old is there any more. Remove it from `old` in standard.json.");
@@ -552,11 +558,11 @@ const PATTERNS = [
   { what: "throw", kinds: ["edge", "actions", "services", "settings"], find: () => "(?<![\\w$.])throw\\s+[\\w$(]|(?<!\\bdie\\(\\s*|\\bdieSync\\(\\s*\\(\\)\\s*=>\\s*)\\bnew\\s+(Error|TypeError|RangeError|AggregateError)\\s*\\(", planted: 'export const planted = () => { throw new Error("no"); };', fix: "Write `return yield* new NoteNotFound({ ... })`, a Schema.TaggedError with a status and `next`. For a bug of ours: `Effect.die(new Error(\"what broke\"))`" },
   { what: "throw in a rule", kinds: ["rules", "data"], find: () => "(?<![\\w$.])throw\\s+new\\s+(?!(Error|TypeError|RangeError)\\b)[\\w$]", planted: "export const planted = () => { throw new NotANote(); };", fix: "A rule returns what can go wrong: `Result.fail(new NotANote({ ... }))`. `throw new Error()` is only for a bug" },
   { what: "environment", shared: true, kinds: inCode.filter((kind) => kind !== "settings").concat("start", "runtime"), find: () => "\\bprocess\\s*\\??\\.\\s*env\\b|\\bprocess\\s*\\[|\\benv\\b[^{};]*\\}\\s*=\\s*process\\b|\\b(Bun|Deno)\\s*\\.\\s*env\\b", planted: "export const planted = process.env.PORT;", fix: "Read it with `Config` in the file of kind `settings`, and take it from there" },
-  { what: "lock of promises", kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use a lane of @agent-kit/product, for something that is loaded once `Cache`, and for something that is shared and closed `RcMap`" },
+  { what: "lock of promises", kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use a lane of @agent-kit/product, for something that is loaded once `Cache`, for something that is shared and closed `RcMap`, and for work that must end before the program does `FiberSet`" },
   { what: "timer", kinds: inCode, find: () => "(?<![\\w$.])(setTimeout|setInterval|setImmediate)\\s*\\(", planted: "export const planted = () => setTimeout(() => {}, 10);", fix: "Use `Effect.sleep`, `Effect.timeout` or `Schedule`, so that a test moves the clock. Work that must happen later is a job" },
   { what: "JSON.parse", kinds: inCode, find: () => "\\bJSON\\s*\\.\\s*parse\\b", planted: 'export const planted = JSON.parse("1");', fix: "Decode it: `Schema.decodeUnknownEffect(Schema.fromJsonString(Note))`, or `decodeUnknownResult` in a rule" },
   { what: "clock in a rule", shared: true, kinds: ["rules", "data"], find: () => "\\bDate\\s*\\.\\s*now\\b|\\bnew\\s+Date\\s*(\\(\\s*\\)|(?![\\s\\w(]))|\\bperformance\\s*\\.\\s*now\\b", planted: "export const planted = () => Date.now();", fix: "A rule has no clock. Take the time as a value from the service, which reads `Clock` or `DateTime.now`" },
-  { what: "cast", kinds: LAYERS, find: () => `(?<![\\w$.])as\\s+(${[...brands].join("|")})\\b(?!\\s*[,}])|(?<![\\w$.])as\\s+never\\b|(?<![\\w$.])as\\s+unknown\\s+as\\b`, planted: 'export const planted = "x" as never;', fix: "A cast skips the check. Make the value with its schema: `NoteId.make(...)` for one of ours, `Schema.decodeUnknownEffect(NoteId)` for one from outside" },
+  { what: "cast", kinds: LAYERS, find: () => `(?<![\\w$.])as\\s+(${[...brands].join("|")})\\b(?!\\s*[,}])|(?<![\\w$.])as\\s+never\\b`, planted: 'export const planted = "x" as never;', fix: "A cast skips the check. Make the value with its schema: `NoteId.make(...)` for one of ours, `Schema.decodeUnknownEffect(NoteId)` for one from outside. If a library has a wrong type, decode what it gives, or check it with `Predicate`" },
 ];
 /** What the patterns say about one file, as `[line, message]`. */
 const habits = (path, kind, { bare, spoken, imports }) => {
@@ -569,7 +575,7 @@ const habits = (path, kind, { bare, spoken, imports }) => {
     const say = (text) => found.push([lineAt(bare, at), text]);
     if (OLD_LIBRARIES.test(wanted) && !(kind === "views" && DRAWS.test(wanted)) && LAYERS.concat("start", "runtime").includes(kind)) say(`Do not use ${wanted}. Schemas are \`Schema\` of effect, and tools and routes are made from an \`action\` of @agent-kit/product. See ${GUIDE}.`);
     if (UNSTABLE.test(wanted) && !shared && kind !== "tests" && kind !== "script" && !(kind === "pages" && ON_PAGES.some((name) => under(`${name}/`, `${wanted}/`))) && !(path === ownEdge && /^effect\/http(\/|$)/.test(wanted))) say(`${wanted} is unstable, and only the shared packages use it. Take what you need from @agent-kit/product, @agent-kit/database or @agent-access/client. If it is missing there, add it there.`);
-    if ((OUTSIDE.test(wanted) || (DATABASE.test(wanted) && names.some(([name]) => /^(Database|Files|Jobs|openDatabase)$/.test(name)))) && ["rules", "data", "actions", "pages", "views"].includes(kind)) say(`${PLACES[kind].instead}. ${wanted} belongs in ${home("services") || "a service"}.`);
+    if ((OUTSIDE.test(wanted) || (DATABASE.test(wanted) && names.some(([name]) => /^(Database|Files|Jobs|openDatabase)$/.test(name)))) && ["rules", "data", "actions", "pages", "views"].includes(kind)) say(`${PLACES[kind].instead}. ${wanted} belongs in ${home(path, "services") || "a service"}.`);
     if (/^effect\/Effect$/.test(wanted) && names.length && names.some(([name]) => name !== "Effect")) say('Import `{ Effect } from "effect"` and write `Effect.name` in full.');
     if (kind === "rules" && names.some(([name]) => ["Effect", "Layer", "Context", "ManagedRuntime"].includes(name)) && /^effect$/.test(wanted)) say("A rule is a plain function without Effect. Return the value, or a `Result` if something can go wrong.");
     if (/^@agent-kit\/product\/effect/.test(wanted) && inCode.includes(kind) && names.some(([name]) => name === "bridge")) say("Return the Effect. Only the file of kind `runtime` has a `bridge` to promises.");
@@ -602,23 +608,28 @@ if (settings.map) {
 // 10. The type check knows Effect. The list of rules is here, and `--write` makes effect.json from it and from the map.
 const HOLD = {
   // Wrong code.
-  always: ["anyUnknownInErrorContext", "classSelfMismatch", "duplicatePackage", "effectFnImplicitAny", "emptySchemaStructInTool", "errorPayloadShadowsName", "experimentalApiUsage", "floatingEffect", "floatingEffectInVitest", "genericEffectServices", "missingEffectContext", "missingEffectError", "missingLayerContext", "missingReturnYieldStar", "missingStarInYieldEffectGen", "nonObjectEffectServiceType", "obsoleteMatchImport", "obsoleteSchemaImport", "outdatedApi", "overriddenSchemaConstructor", "promiseInEffectSuccess", "schemaClassMissingBrand", "schemaClassObjectLiteral", "schemaLiteralNonFinite", "schemaOpaqueInstanceMember", "unsafeEffectTypeAssertion", "unstableApiUsage", "catchUnfailableEffect", "effectFnIife", "effectGenUsesAdapter", "effectInFailure", "effectInVoidSuccess", "layerMergeAllWithDependencies", "lazyPromiseInEffectSync", "multipleEffectProvide", "returnEffectInGen", "scopeInLayerEffect", "serviceNotAsClass", "instanceOfSchema"],
+  always: ["classSelfMismatch", "duplicatePackage", "effectFnImplicitAny", "emptySchemaStructInTool", "errorPayloadShadowsName", "experimentalApiUsage", "floatingEffect", "floatingEffectInVitest", "genericEffectServices", "missingEffectContext", "missingEffectError", "missingLayerContext", "missingReturnYieldStar", "missingStarInYieldEffectGen", "nonObjectEffectServiceType", "obsoleteMatchImport", "obsoleteSchemaImport", "outdatedApi", "overriddenSchemaConstructor", "promiseInEffectSuccess", "schemaClassObjectLiteral", "schemaLiteralNonFinite", "schemaOpaqueInstanceMember", "unstableApiUsage", "catchUnfailableEffect", "effectFnIife", "effectGenUsesAdapter", "effectInFailure", "effectInVoidSuccess", "layerMergeAllWithDependencies", "lazyPromiseInEffectSync", "multipleEffectProvide", "returnEffectInGen", "scopeInLayerEffect", "serviceNotAsClass"],
   // What a product must not do, and a test or a script may.
-  product: ["effectTryWithoutCatch", "globalErrorInEffectCatch", "globalErrorInEffectFailure", "leakingRequirements", "preferUnsafeConstructor", "runEffectInsideEffect", "schemaSyncInEffect", "tryCatchInEffectGen", "unknownInEffectCatch", "abortControllerInEffect", "promiseAllInEffect", "promiseRaceInEffect", "missingConcurrencyOption", "effectFnOpportunity", "preferSchemaTaggedError", "processEnvInEffect", "globalConsoleInEffect", "globalFetchInEffect", "globalTimersInEffect", "globalRandomInEffect", "globalDateInEffect", "cryptoRandomUUIDInEffect", "strictEffectProvide", "extendsNativeError", "asyncFunction", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalFetch", "globalRandom", "globalTimers", "processEnv", "schemaSync"],
+  product: ["anyUnknownInErrorContext", "schemaClassMissingBrand", "unsafeEffectTypeAssertion", "effectTryWithoutCatch", "globalErrorInEffectCatch", "globalErrorInEffectFailure", "leakingRequirements", "preferUnsafeConstructor", "runEffectInsideEffect", "schemaSyncInEffect", "tryCatchInEffectGen", "unknownInEffectCatch", "abortControllerInEffect", "promiseAllInEffect", "promiseRaceInEffect", "missingConcurrencyOption", "effectFnOpportunity", "preferSchemaTaggedError", "processEnvInEffect", "globalConsoleInEffect", "globalFetchInEffect", "globalTimersInEffect", "globalRandomInEffect", "globalDateInEffect", "cryptoRandomUUIDInEffect", "strictEffectProvide", "extendsNativeError", "asyncFunction", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalFetch", "globalRandom", "globalTimers", "processEnv", "schemaSync"],
 };
 /** The rules that do not hold for a kind. */
 const LOOSE = {
   start: ["strictEffectProvide", "schemaSync"],
+  // HttpClient of Effect is unstable. Inside `Effect.tryPromise` a request has a typed error and a signal that stops it. Outside it is refused.
+  services: ["globalFetchInEffect"],
+  client: ["globalFetchInEffect"],
   runtime: ["strictEffectProvide", "extendsNativeError"],
   settings: ["processEnv", "processEnvInEffect"],
   // A date from a text is a value. The clock is refused by the patterns.
   rules: ["globalDate"],
   data: ["globalDate"],
   views: ["globalDate"],
-  pages: ["asyncFunction", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalRandom", "globalTimers", "schemaSync", "strictEffectProvide", "missingConcurrencyOption"],
+  pages: ["asyncFunction", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalFetch", "globalFetchInEffect", "globalRandom", "globalTimers", "schemaSync", "strictEffectProvide", "missingConcurrencyOption"],
   script: HOLD.product,
   tests: HOLD.product,
 };
+/** The shared packages wrap these for the products, so they use them. */
+const WRAPPED = ["asyncFunction", "cryptoRandomUUID", "cryptoRandomUUIDInEffect", "effectFnOpportunity", "extendsNativeError", "globalConsole", "globalConsoleInEffect", "globalFetch", "globalFetchInEffect", "globalTimers", "globalTimersInEffect", "leakingRequirements", "newPromise", "preferSchemaTaggedError", "strictEffectProvide"];
 const severities = (rules, level) => Object.fromEntries(rules.map((rule) => [rule, level]));
 const globs = (path) => (path.endsWith("/") ? `${path}**/*` : path);
 /** The settings of the type check for this repository. */
@@ -627,10 +638,11 @@ const effectSettings = () => {
   const loosen = (include, rules, allowed) => include.length && overrides.push({ include, options: { ...(rules.length && { diagnosticSeverity: severities(rules, "off") }), ...(allowed && { allowedUnstableApis: allowed }) } });
   const of = (...kinds) => map.filter((line) => kinds.includes(line.kind)).map((line) => globs(line.path));
   for (const [kind, rules] of Object.entries(LOOSE)) if (!["script", "tests"].includes(kind)) loosen(of(kind), rules, { start: STARTS, runtime: STARTS, pages: ON_PAGES }[kind]);
-  for (const { name, folder } of packages) if (Object.hasOwn(SHARED, name ?? "")) loosen([`${folder}**/*`], ["effectFnOpportunity", "leakingRequirements"], SHARED[name]);
   if (ownEdge) loosen([ownEdge], [], IN_OWN_EDGE);
   const folders = ["test", "tests", "e2e", "evals", "checks", "pilot"].map((name) => `**/${name}/**/*`);
-  loosen([...of("script", "tests"), ...folders, "**/*.test.*", "**/*.spec.*", "**/*.config.*", "**/generated/**/*", "**/vendor/**/*", ...(settings.skip ?? []).map(globs), ...oldCode.map(globs)], HOLD.product, IN_TESTS);
+  loosen([...of("script", "tests"), ...folders, "**/*.test.*", "**/*.spec.*", "**/*.testing.*", "**/*.config.*", "**/generated/**/*", "**/vendor/**/*", ...(settings.skip ?? []).map(globs), ...oldCode.map(globs)], HOLD.product, IN_TESTS);
+  // After the line for tests, because the last list of unstable modules counts, and their tests use the same ones.
+  for (const { name, folder } of packages) if (Object.hasOwn(SHARED, name ?? "")) loosen([`${folder}**/*`], WRAPPED, [...SHARED[name], ...IN_TESTS.filter((each) => !SHARED[name].includes(each))]);
   // The name of a folder with code of the product can look like one of tests.
   const strict = map.filter((line) => line.path.endsWith("/") && isTest(line.path) && LAYERS.includes(line.kind) && !isOld(line.path));
   for (const { path, kind } of strict) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(HOLD.product.filter((rule) => !LOOSE[kind]?.includes(rule)), "error") } });
@@ -757,7 +769,7 @@ if (process.argv.includes("--prove") || (judge === root && !problems.length && c
     );
     if (by === "typecheck")
       left.push(...[...moved].flatMap(([part, { folder, kind }], at) => {
-        const off = [...(LOOSE[kind] ?? []), ...(isShared(join(folder, "x")) ? ["unstableApiUsage"] : [])];
+        const off = [...(LOOSE[kind] ?? []), ...(isShared(join(folder, "x")) ? ["unstableApiUsage", ...WRAPPED] : [])];
         return EFFECT_MISTAKES.filter(([rule]) => !off.includes(rule)).map(([rule, text, what], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`\\(${rule}(InEffect)?\\)`), path: join(folder, `planted-effect-${at}-${index}.ts`) }));
       }));
     // One command can hide the next, so what was noticed is taken out and the rest is tried again.

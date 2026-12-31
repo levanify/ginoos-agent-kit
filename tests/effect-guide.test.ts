@@ -16,6 +16,26 @@ test("the type check sees a mistake in an example", async () => {
   product.edit("src/notes.ts", (text) => text.replace("yield* db.run(", "db.run("));
   assert.match((await product.typecheck()).join("\n"), /notes\.ts.*floatingEffect/);
 });
+test("a service may send a request inside an Effect, and nowhere else", async () => {
+  await using product = await smallProduct();
+  const asks = "export const x = (url: string) => fetch(url);\n";
+  product.edit("src/settings.ts", (text) => text + asks);
+  product.edit("public/state.ts", (text) => text + asks);
+  product.edit(
+    "src/notes.ts",
+    (text) =>
+      `${text}export const x = (url: string) => Effect.tryPromise({ try: (signal) => fetch(url, { signal }), catch: () => new NoteNotFound({ message: "It is gone.", next: "Look again." }) });\n${asks.replace("const x", "const y")}`,
+  );
+  const found = await product.typecheck();
+  assert.ok(
+    found.every((line) => line.includes("global `fetch`")),
+    found.join("\n"),
+  );
+  assert.deepEqual(found.map((line) => line.split("(")[0]).sort(), [
+    "src/notes.ts",
+    "src/settings.ts",
+  ]);
+});
 test("the guide fits in one read", () => {
   assert.ok(readFileSync("docs/effect.md", "utf8").trimEnd().split("\n").length <= 200);
 });

@@ -31,8 +31,52 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | Lint errors for floating and misused promises, import cycles and `any` | They compile and fail later |
 | A reason behind every silenced rule, and no skipped test | Silence hides the next mistake |
 | At most 500 lines in a file. A longer one may only shrink | An agent reads all of it |
+| With Effect: a map of the folders, and imports only between kinds that may use each other | A new file has one right place, and the logic cannot leak into the edge or a page |
+| With Effect: one exact version, `effect-tsgo` as the type check, and `effect.json` as its settings | The compiler sees an effect that never runs and an error that nobody handles |
+| With Effect: no pattern that hides an error or goes around a service, see [Effect in Agent Kit](effect.md) | They compile, and fail later |
 
 `standard.json` holds what a repository cannot meet yet: `maxLines` for long files, and `exceptions` with a rule, a reason and an `until` date. The check fails when an exception ends.
+
+A repository without Effect needs no map, and the rules for Effect do not look at it.
+
+## The folder map
+
+`map` in `standard.json` gives each folder or file with code a kind and one sentence. The longest path counts, and a folder ends with `/`.
+
+```json
+{
+  "map": [
+    { "path": "src/notes.ts", "kind": "services", "holds": "reading and changing notes" },
+    { "path": "src/rules/", "kind": "rules", "holds": "how a note changes" }
+  ]
+}
+```
+
+| Kind | What it is | May import |
+| --- | --- | --- |
+| `data` | Schemas, IDs and errors | data |
+| `rules` | Plain functions, without Effect, clock or files | rules, data |
+| `settings` | The one file of a package that reads settings | settings, data |
+| `services` | Product logic, transactions, other systems | services, rules, data, settings |
+| `actions` | What people and agents can do | actions, services, rules, data |
+| `edge` | MCP, HTTP and commands | edge, actions, data, settings, views, client |
+| `client` | What other programs call | client, rules, data |
+| `pages`, `views` | Code in a browser, and pages that the server draws | their own kind, rules, data. Pages also use the client |
+| `runtime` | The one file of a package between promises and Effect | everything |
+| `start` | A file that starts a program | everything |
+| `index` | A file with only export lines. An import through it counts for the file behind it | what it shows |
+| `script`, `tests` | Tools and tests. Files in `tests/`, `*.test.ts` and `*.testing.ts` need no line | everything, and nothing that ships imports them |
+
+- `node scripts/standard.mjs --write` writes the map into `AGENTS.md` and makes `effect.json` from it. The check fails when they differ.
+- A file that fits no line is refused. Put it where its kind already is. Only a new part of the product gets a new line.
+- `wrongImports` lists imports that are wrong today, as `"src/a.ts -> src/b.ts"`.
+- `places` names a checker of the repository itself, if it is stricter and `check` runs it. Agent Office has one.
+- `ownEdge` names the one edge file with `effect/http`, for a repository that may not use `@agent-kit/product`.
+
+**Moved for good.** `old` lists folders and files that have not moved to Effect. The rules about Effect do not hold there, those about
+imports do. New code does not call old services. Once `main` has a map, it stays. `old` and `wrongImports` only get shorter, and a line
+cannot change to a kind with fewer rules. When `old` is empty, zod, hono and the
+MCP library have to be gone from the dependencies. Only `views` may keep hono, to draw pages.
 
 ## The catalogue
 
@@ -84,9 +128,10 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
   new exceptions. If a rule is wrong, change it here, for every repository.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard
   writes an `any`, a lost promise and a wrong type into each part of the code. `lint` and `typecheck` have to name each of them.
+  With Effect it adds one mistake of each kind, such as an effect that never runs, in every part that has moved.
   Run it yourself with `node scripts/standard.mjs --prove`.
 
-`tests/standard.test.ts` tries each known way around. This is made for an agent that is stuck and
+`tests/standard.test.ts` and `tests/effect-standard.test.ts` try each known way around. This is made for an agent that is stuck and
 takes a shortcut, not for somebody who attacks. What stays open: whoever has the rights of an administrator on GitHub can
 switch the protection of `main` off, and a test can still check too little. For the second, break the code on purpose.
 

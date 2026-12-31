@@ -92,6 +92,7 @@ export class Notes extends Context.Service<
 - **Errors.** Handle one by its name: `Effect.catchTag("NoteNotFound", ...)`. Never all at once: a new error would disappear too. A bug of
   ours is `Effect.die(new Error("what broke"))`. It is logged, and nobody outside sees it.
 - **Libraries with promises.** `Effect.tryPromise({ try: (signal) => ..., catch: (cause) => new Unavailable({ ... }) })`. Hand on the `signal`.
+  Requests to other systems are the same, with `fetch(url, { signal })` inside `try`. Outside of an Effect `fetch` is refused.
 - **Something that must be closed.** `Effect.acquireRelease` in the layer. Shared and costly: `RcMap`, with all that decides about rights in the key.
 - **One at a time for one item.** `lock` of a transaction across servers, `makeLanes()` of the product package inside one process.
 - **A change that may be sent twice.** `once` of the database package, with the `changeId` of the caller.

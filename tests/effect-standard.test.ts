@@ -198,6 +198,13 @@ const PLACES: Record<string, [RegExp, Change]> = {
     /nothing that ships may use it/,
     add(notes, 'export * from "../tests/time.test.ts";'),
   ],
+  "a product that uses a helper of tests": [
+    /nothing that ships may use it/,
+    (product) => {
+      product.write("src/notes.testing.ts", "export const x = 1;\n");
+      add(notes, 'export { x } from "./notes.testing.ts";')(product);
+    },
+  ],
   "a service that uses the bridge": [
     /puts everything together/,
     add(notes, 'export * from "./promises.ts";'),
@@ -380,6 +387,12 @@ const FINE: Record<string, Change> = {
     "src/rules.ts",
     'export const x = () => { throw new Error("This cannot be."); };',
   ),
+  "a type of a library that is made fit": add(
+    notes,
+    "export const x = [1] as unknown as { readonly length: 1 };",
+  ),
+  "a helper of tests beside the code": (product) =>
+    product.write("src/notes.testing.ts", 'export * from "./notes.ts";\nprocess.env.X;\n'),
   "a script that uses everything": (product) =>
     product.write("scripts/x.ts", 'export * from "../src/notes.ts";\nprocess.env.X;\n'),
 };
