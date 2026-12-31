@@ -9,6 +9,9 @@ const db = await openDatabase({ url, name: "kanban", migrations: MIGRATIONS, poo
 await db.transaction(async (sql) => { … }, { lock: `board:${id}` });
 ```
 
+A stand-in of your own for `Database`, `Sql` or `Transaction`, as in a test, needs the method `query` since 0.2.0. It gives
+`{ rows, count }` of one statement.
+
 | `url` | What happens |
 | --- | --- |
 | `postgres://…` | That server. Each product has a database of its own, and all organisations share it |
