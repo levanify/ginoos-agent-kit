@@ -1,5 +1,18 @@
 # Changes
 
+## Unreleased
+
+Video is built with Effect now. Tools, addresses, inputs, answers, pages and what is stored are the same, and there is
+nothing to do for an upgrade. A version before this one cannot open a database that this one has used, so copy it first.
+
+- A render that the service was making when it was cut off has failed within about a minute of the next start. It took up
+  to five minutes. A stop ends a render at once, as before.
+- For programs with Effect: `@agent-video/sdk/effect` has the client as a service, with each failure in its type, and the
+  schemas of a cut. Everything in `@agent-video/sdk` and `@agent-video/sdk/server` keeps its name and gives the same promises.
+- `@agent-video/sdk/engine`: the parts of a cut keep `parse` and `safeParse`, but they are no longer Zod schemas. What does
+  not fit is a `Refusal` with the code `invalid`. It was a `ZodError`.
+- Video itself no longer needs Zod, Hono and the MCP server package.
+
 ## 0.4.0
 
 - Video keeps its data in Postgres: inside the service, as before without anything to set up, or on a server with
