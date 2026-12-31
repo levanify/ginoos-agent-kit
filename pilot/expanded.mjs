@@ -9,17 +9,21 @@ import { withSuite } from "./suite.mjs";
 await withSuite(19770, async (suite) => {
   const { world, owner, bob, org, person, products, add, connect, actions } = suite;
   const elsewhere = await organization(owner, "Elsewhere");
-  for (const name of ["tables", "whiteboard"]) {
-    await add(name, async ({ origin, people }) => {
-      const mod = await import(`../../agent-${name}-sdk/packages/server/src/index.ts`);
-      const { app, close } = (mod.createTables ?? mod.createWhiteboard)({
-        people,
-        database: ":memory:",
-        origin,
-      });
-      return { app, stop: close };
-    });
-  }
+  await add("tables", async ({ origin, people }) => {
+    const { createTables, openStore } = await import(
+      "../../agent-tables-sdk/packages/server/src/index.ts"
+    );
+    const database = await openStore({ url: "memory:" });
+    const { app, close } = createTables({ people, database, origin });
+    return { app, stop: close };
+  });
+  await add("whiteboard", async ({ origin, people }) => {
+    const { createWhiteboard } = await import(
+      "../../agent-whiteboard-sdk/packages/server/src/index.ts"
+    );
+    const { app, close } = await createWhiteboard({ people, database: "memory:", origin });
+    return { app, stop: close };
+  });
   await add("brain", async ({ origin, people }) => {
     const { openDb } = await import("../../agent-brain-sdk/src/core/db.ts");
     const { createBrain } = await import("../../agent-brain-sdk/src/core/access.ts");
@@ -53,11 +57,7 @@ await withSuite(19770, async (suite) => {
   });
   await add("video", async ({ origin, people }) => {
     const { createVideo } = await import("../../agent-video-sdk/src/server.ts");
-    const { app, close } = createVideo({
-      people,
-      database: ":memory:",
-      origin,
-    });
+    const { app, close } = await createVideo({ people, database: "memory:", origin });
     return { app, stop: close };
   });
   const personal = ["*", products.memory.id];
