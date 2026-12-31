@@ -12,7 +12,7 @@ import {
   read,
   small,
 } from "./controls.ts";
-import { modal, open } from "./dialog.ts";
+import { modal, open, shut } from "./dialog.ts";
 import { valuesOf } from "./drafts.ts";
 import { $, type Html, html, show } from "./html.ts";
 import { draw } from "./icons.ts";
@@ -490,7 +490,7 @@ export function filterForm(p: Project) {
         ...(data.has("overdue") && { overdue: true }),
         ...(data.has("blocked") && { blocked: true }),
       };
-      modal.close();
+      shut();
       dispatch({ type: "filter", filter: next });
     },
   });

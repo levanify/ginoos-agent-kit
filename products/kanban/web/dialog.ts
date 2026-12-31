@@ -9,17 +9,24 @@ export const modal = $<HTMLDialogElement>("dialog");
 const toast = $("#toast");
 let timer = 0;
 
-modal.onclose = () => {
-  // Another one can be open by now.
-  if (modal.open) return;
+/** Once for each dialog: at once if the page closed it, or with the event if somebody pressed Escape. */
+function closed() {
+  const { id } = modal.dataset;
+  if (modal.open || !id) return;
+  delete modal.dataset.id;
   document.body.append(toast);
-  const id = Number(modal.dataset.id);
   modal.replaceChildren();
-  dispatch({ type: "closed", id });
-};
+  dispatch({ type: "closed", id: Number(id) });
+}
+modal.onclose = closed;
+/** Closes whatever is open. */
+export function shut() {
+  modal.close();
+  closed();
+}
 /** Closes this dialog, and no other that was opened meanwhile. */
 export function close(id: number) {
-  if (modal.open && modal.dataset.id === String(id)) modal.close();
+  if (modal.dataset.id === String(id)) shut();
 }
 
 export function say(content: Html, forever = false) {

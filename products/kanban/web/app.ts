@@ -3,7 +3,7 @@ import type { Project } from "../src/model.js";
 import type { Action } from "./actions.ts";
 import { whoAmI } from "./api.ts";
 import { btn, taskButton } from "./controls.ts";
-import { close, modal, open } from "./dialog.ts";
+import { close, open, shut } from "./dialog.ts";
 import {
   click,
   colForm,
@@ -36,7 +36,7 @@ const showBoard = () => document.body.classList.remove("show");
 /** What works without a project. The value is that of the button that was clicked. */
 const anywhere = {
   menu: () => document.body.classList.toggle("show"),
-  close: () => modal.close(),
+  close: shut,
   refresh: () => dispatch({ type: "load" }),
   agents() {
     const { address, key, page } = now().me.connecting;
@@ -52,7 +52,7 @@ const anywhere = {
   },
   new: projectForm,
   project(key: string) {
-    modal.close();
+    shut();
     showBoard();
     dispatch({ type: "project", key });
   },
