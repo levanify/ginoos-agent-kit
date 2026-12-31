@@ -1,0 +1,192 @@
+# Effect in Agent Kit
+
+Every product is written with `effect` 4.2.3. This page has only our choices, each with its smallest example. For the rest read
+`node_modules/effect/AGENTS.md` and look in `node_modules/effect/src`. Do not write Effect from memory: many names changed in version 4.
+The examples are one small product, and `tests/effect-guide.test.ts` compiles and checks it. A whole one is `agent-kit-new-template`.
+
+## Where code goes
+
+`map` in `standard.json` gives each folder a kind, and `AGENTS.md` shows it. Look there first. What each kind may import is in
+[the standard](repository-standard.md#the-folder-map). In short: edge → actions → services → rules → data. Only `start` puts it together.
+
+## Data and errors (`data`)
+
+IDs are branded, so an ID of one thing cannot be used for another. Data from outside is decoded once, at the edge. Inside, trust the type.
+An error that the caller can act on is a `refusal`: a status, a code for programs, and `next`, which says what to do.
+
+```ts
+// src/note.ts
+import { refusal } from "@agent-kit/product/effect";
+import { Schema } from "effect";
+
+export const NoteId = Schema.String.pipe(Schema.brand("NoteId"));
+export type NoteId = typeof NoteId.Type;
+export const Note = Schema.Struct({ id: NoteId, text: Schema.String });
+export type Note = typeof Note.Type;
+
+export class NoteNotFound extends refusal<NoteNotFound>()("NoteNotFound", { status: 404, code: "not_found" }) {}
+export class NoteTooLong extends refusal<NoteTooLong>()("NoteTooLong", { status: 400, code: "too_long" }) {}
+```
+
+## Calculations (`rules`)
+
+Plain functions without Effect. What can go wrong is a `Result`. The time and random values come in as arguments.
+
+```ts
+// src/rules.ts
+import { Result } from "effect";
+import { type Note, NoteTooLong } from "./note.ts";
+
+export const append = (note: Note, line: string): Result.Result<Note, NoteTooLong> => {
+  const text = `${note.text}\n${line}`;
+  return text.length > 10_000
+    ? Result.fail(new NoteTooLong({ message: "The note would be too long.", next: "Start another note." }))
+    : Result.succeed({ ...note, text });
+};
+```
+
+## Product logic (`services`)
+
+One service for one subject, with its layer in the same file. Methods are `Effect.fn("Notes.append")`, so a trace shows them.
+Take other services when the layer is built, and not in the type of each method.
+
+```ts
+// src/notes.ts
+import { Database, type DatabaseError } from "@agent-kit/database/effect";
+import { Context, Effect, Layer } from "effect";
+import { Note, type NoteId, NoteNotFound, type NoteTooLong } from "./note.ts";
+import { append } from "./rules.ts";
+
+export class Notes extends Context.Service<
+  Notes,
+  {
+    readonly read: (id: NoteId) => Effect.Effect<Note, NoteNotFound | DatabaseError>;
+    readonly append: (id: NoteId, line: string) => Effect.Effect<Note, NoteNotFound | NoteTooLong | DatabaseError>;
+  }
+>()("notes/Notes") {
+  static readonly layer = Layer.effect(
+    Notes,
+    Effect.gen(function* () {
+      const db = yield* Database;
+      const read = Effect.fn("Notes.read")(function* (id: NoteId) {
+        const note = yield* db.rows(Note).one("SELECT id, text FROM notes WHERE id = $1", [id]);
+        if (note) return note;
+        return yield* new NoteNotFound({ message: "There is no such note.", next: "Call list_notes." });
+      });
+      return Notes.of({
+        read,
+        append: Effect.fn("Notes.append")(function* (id, line) {
+          const change = Effect.gen(function* () {
+            const next = yield* Effect.fromResult(append(yield* read(id), line));
+            yield* db.run("UPDATE notes SET text = $2 WHERE id = $1", [id, next.text]);
+            return next;
+          });
+          return yield* db.transaction(change, { lock: `note:${id}` });
+        }),
+      });
+    }),
+  );
+}
+```
+
+- **Errors.** Handle one by its name: `Effect.catchTag("NoteNotFound", ...)`. Never all at once: a new error would disappear too. A bug of
+  ours is `Effect.die(new Error("what broke"))`. It is logged, and nobody outside sees it.
+- **Libraries with promises.** `Effect.tryPromise({ try: (signal) => ..., catch: (cause) => new Unavailable({ ... }) })`. Hand on the `signal`.
+- **Something that must be closed.** `Effect.acquireRelease` in the layer. Shared and costly: `RcMap`, with all that decides about rights in the key.
+- **One at a time for one item.** `lock` of a transaction across servers, `makeLanes()` of the product package inside one process.
+- **A change that may be sent twice.** `once` of the database package, with the `changeId` of the caller.
+- **Slow work that must survive a restart.** `Jobs.offer` in the same transaction as the change. A handler may run twice.
+  Sending mail and turns of an agent are never jobs.
+- **Many at once.** Always say how many: `Effect.forEach(ids, read, { concurrency: 4 })`.
+
+## What people and agents can do (`actions`)
+
+One definition. The MCP tool, the HTTP route and OpenAPI are made from it. `errors` lists the refusals of the product. Those of the
+database need no mention. A new ID is `yield* newId` of the product package, and a test replaces it with `Ids`.
+
+```ts
+// src/actions.ts
+import { action } from "@agent-kit/product/effect";
+import { Effect, Schema } from "effect";
+import { Note, NoteId, NoteNotFound, NoteTooLong } from "./note.ts";
+import { Notes } from "./notes.ts";
+
+export const appendToNote = action({
+  name: "append_to_note",
+  description: "Adds a line at the end of a note.",
+  scope: "write",
+  path: "/notes/:note/lines",
+  input: { note: NoteId, line: Schema.String },
+  answer: Note,
+  errors: [NoteNotFound, NoteTooLong],
+  run: ({ note, line }) => Effect.flatMap(Notes, (notes) => notes.append(note, line)),
+});
+```
+
+## Settings, start and promises (`settings`, `start`, `runtime`)
+
+All settings are in one file. Secrets are `Config.Redacted`. The start file builds the layers once and runs the program.
+
+```ts
+// src/settings.ts
+import { settings } from "@agent-kit/product/effect";
+import { Config } from "effect";
+
+export const readSettings = settings({
+  port: Config.Port("PORT").pipe(Config.withDefault(4700)),
+  ownerKey: Config.option(Config.Redacted("OWNER_KEY")),
+});
+```
+
+A package that others import keeps its functions with promises. They are in the one file of kind `runtime`, which also has the public
+class of errors if that extends `Error`. Old code that has not moved calls new code only through this file.
+
+```ts
+// src/promises.ts
+import { Database } from "@agent-kit/database/effect";
+import { bridge } from "@agent-kit/product/effect";
+import { Effect, Layer } from "effect";
+import type { Note, NoteId } from "./note.ts";
+import { Notes } from "./notes.ts";
+
+export const openNotes = (url: string) => {
+  const database = Database.layer({ name: "notes", url, migrations: [] });
+  const { run, close } = bridge(Notes.layer.pipe(Layer.provide(database)));
+  const read = (id: NoteId): Promise<Note> => run(Effect.flatMap(Notes, (notes) => notes.read(id)));
+  return { read, close };
+};
+```
+
+## Pages (`pages`)
+
+One model, messages that say what happened, and one pure `update`. It returns side effects as data, so a test sees them without a browser.
+The change ID comes in with the message, and `update` stops the second click.
+
+```ts
+// public/state.ts
+export type Model = { readonly text: string; readonly saving: boolean };
+export type Message = { readonly is: "save"; readonly changeId: string } | { readonly is: "saved"; readonly text: string };
+export type Command = { readonly do: "save"; readonly text: string; readonly changeId: string };
+
+export const update = (model: Model, message: Message): readonly [Model, readonly Command[]] => {
+  if (message.is === "saved") return [{ text: message.text, saving: false }, []];
+  if (model.saving) return [model, []];
+  return [{ ...model, saving: true }, [{ do: "save", text: model.text, changeId: message.changeId }]];
+};
+```
+
+## Tests
+
+Give a service the layers that the test needs. Move time with `TestClock` and never wait. `testLayer` of the database package makes a fresh database.
+
+```ts
+// tests/time.test.ts
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
+
+export const fiveMinutesInNoTime = Effect.gen(function* () {
+  const waiting = yield* Effect.forkChild(Effect.sleep("5 minutes"));
+  yield* TestClock.adjust("5 minutes");
+  return yield* Fiber.join(waiting);
+}).pipe(Effect.provide(TestClock.layer()));
+```
