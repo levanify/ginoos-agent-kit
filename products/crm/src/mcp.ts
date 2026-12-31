@@ -1,29 +1,19 @@
 /** MCP over stdio, for one member of a CRM that runs without Agent Access. */
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { callerOf } from "./actions.ts";
-import { Crm } from "./crm.ts";
-import { Database } from "./database.ts";
-import { localDirectory } from "./directory.ts";
-import { refuse } from "./errors.ts";
-import { LOCAL, Members } from "./members.ts";
-import { createMcp } from "./tools.ts";
+import { runProduct, serveStdio } from "@agent-kit/product/effect/node";
+import { Context, Effect, Layer, Redacted } from "effect";
+import { alone, databaseHere } from "./live.ts";
+import { throughToken } from "./people.ts";
+import { Caller } from "./session.ts";
+import { readToken } from "./settings.ts";
+import { direct } from "./tools.ts";
 
 process.umask(0o077);
-const db = await Database.fromSettings();
-// The client went away, and all that it asked for is done.
-process.once("beforeExit", () => db.close());
-/** Asked for every request, because the token can be revoked while this runs. */
-async function enter() {
-  const token = process.env.CRM_TOKEN ?? "";
-  const member = await db
-    .of(LOCAL)
-    .read((rows) => new Members(rows).ofToken(token));
-  if (!member) refuse("unauthorized", "A valid CRM token is required");
-  return new Crm(
-    db,
-    { organization: LOCAL, member, write: true, via: "mcp" },
-    localDirectory,
-  );
-}
-await enter();
-await createMcp(callerOf(enter)).connect(new StdioServerTransport());
+const start = Effect.gen(function* () {
+  const { token } = yield* readToken();
+  const enter = throughToken(token ?? Redacted.make(""));
+  // A wrong token ends it now, and not at the first question.
+  yield* Context.get((yield* enter).services, Caller).session;
+  yield* serveStdio(direct, { by: enter });
+});
+const services = alone.pipe(Layer.provide(databaseHere()));
+runProduct(start, services, { ends: true });

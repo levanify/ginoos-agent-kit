@@ -1,4 +1,5 @@
-import { type Row, type Workspace, day, openTasks, closed } from "./schema.ts";
+import { closed, type Row, type Workspace } from "./model.ts";
+import { day, openTasks } from "./today.ts";
 import {
   Mail,
   Phone,
