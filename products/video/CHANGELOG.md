@@ -7,6 +7,7 @@
 - A database of an earlier version moves by itself on the first start, and the old SQLite file stays as it was. Copy it
   first. For a server, also set `SQLITE_FILE` to that file. An older version cannot read what the new one writes.
 - `DATABASE` can still name the old file, or now a folder. A new installation uses the folder `data/video`.
+- One process at a time can use the built-in database. A second one is refused. Use a server for more.
 - Media and films can be kept in a bucket such as Cloudflare R2, with `S3_BUCKET` and the settings that belong to it.
 - Without a bucket, a film can have at most 200 MB. A larger one from before is left behind when the database moves, and
   can be rendered again. The service needs more memory than before for large files: see `docs/api.md`.

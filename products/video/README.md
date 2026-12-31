@@ -30,7 +30,7 @@ Video keeps its data in Postgres. Without settings, Postgres runs inside the ser
 | `SQLITE_FILE` | Fills a new, empty database on a server from the SQLite file of an earlier version |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Keeps media and films in a bucket that speaks S3, such as Cloudflare R2. Without these they are in the database |
 
-**From 0.3.0 or before:** stop the service, copy `data/video.sqlite`, and start the new version. It moves the data once into `data/video.sqlite.postgres` and leaves the old file as it was. For a server, set `DATABASE_URL` and `SQLITE_FILE` for the first start. If you set `DATABASE` to the old file, point it to the folder that ends in `.postgres` before you delete the file.
+**From 0.3.0 or before:** stop the service, copy `data/video.sqlite`, and start the new version. It moves the data once into `data/video.sqlite.postgres` and leaves the old file as it was. For a server, set `DATABASE_URL` and `SQLITE_FILE` for the first start. You can delete the old file later, and `DATABASE` can go on naming it.
 
 Large files need memory. [API and operations](docs/api.md#files-and-memory) says how much.
 
