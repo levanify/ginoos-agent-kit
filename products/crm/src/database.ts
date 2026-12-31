@@ -72,8 +72,8 @@ export class Database {
   static async fromSettings({ create = true } = {}) {
     const { DATABASE_URL, DATABASE_POOL, SQLITE_FILE } = process.env;
     if (!DATABASE_URL) {
-      const path = folder();
-      if (!create && !existsSync(path))
+      const path = process.env.CRM_DB || (exists(OLD) ? OLD : "data/crm");
+      if (!create && !exists(path))
         throw Error(`There is no database at ${path}`);
       return Database.open(path);
     }
@@ -110,16 +110,8 @@ export class Database {
   }
 }
 
-/** The file of versions before v0.4. */
+/** Where versions before v0.4 had their data. */
 const OLD = "data/crm.sqlite";
-/**
- * Where the built-in database is. `CRM_DB` can still name the file of an earlier version. Its data moves into a folder
- * beside it, which is also found when somebody has removed the file since.
- */
-function folder() {
-  const moved = (path: string) => `${path}.postgres`;
-  const path =
-    process.env.CRM_DB ||
-    ([OLD, moved(OLD)].some(existsSync) ? OLD : "data/crm");
-  return !existsSync(path) && existsSync(moved(path)) ? moved(path) : path;
-}
+/** Whether something is there, or the data of an old file that moved and may be gone since. */
+const exists = (path: string) =>
+  existsSync(path) || existsSync(`${path}.postgres`);

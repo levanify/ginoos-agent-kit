@@ -10,9 +10,9 @@ pnpm build && pnpm test:browser     # run it after a change of the page. CHROMIU
 pnpm build && pnpm demo             # http://localhost:4620 with sample data
 ```
 
-`node --test tests/organizations.test.ts` runs one file, and needs no build. With `TEST_DATABASE_URL=postgres://...` each test
-gets a new database on that server, and without it one in memory. CI does both. `FC_RUNS=3000 node --test tests/random.test.ts` looks for
-rare cases, as `.github/workflows/nightly.yml` does.
+`node --test tests/organizations.test.ts` runs one file, and needs no build. Each test gets a new database: one in
+memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI does both.
+`FC_RUNS=3000 node --test tests/random.test.ts` looks for rare cases, as `.github/workflows/nightly.yml` does.
 
 ## Where things go
 

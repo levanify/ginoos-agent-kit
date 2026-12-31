@@ -9,8 +9,6 @@ import { LOCAL, Members } from "./members.ts";
 import { createMcp } from "./tools.ts";
 
 process.umask(0o077);
-// Only messages of MCP may go to the standard output.
-console.log = console.error;
 const db = await Database.fromSettings();
 // The client went away, and all that it asked for is done.
 process.once("beforeExit", () => db.close());
