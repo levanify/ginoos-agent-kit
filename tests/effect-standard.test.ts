@@ -79,6 +79,13 @@ const HABITS: Record<string, [RegExp, Change]> = {
     /This hides every error/,
     add(notes, `${work}export const x = Effect.ignore(work);`),
   ],
+  "an error that is ignored beside something that is logged": [
+    /This hides every error/,
+    add(
+      notes,
+      `${work}export const x = [Effect.ignore(Effect.asVoid(work)), Effect.ignore(work, { log: true })];`,
+    ),
+  ],
   "a throw in a service": [
     /Schema\.TaggedError/,
     add(notes, 'export const x = () => { throw new Error("no"); };'),
@@ -112,7 +119,7 @@ const HABITS: Record<string, [RegExp, Change]> = {
     add(notes, "export const x = Effect.promise(() => Promise.resolve(1));"),
   ],
   "a Map of promises": [
-    /use a lane of @agent-kit\/product/,
+    /use the `lock` of a transaction or `makeLanes`/,
     add(notes, "export const x = new Map<string, Promise<void>>();"),
   ],
   "a timer of its own": [
@@ -171,6 +178,13 @@ const PLACES: Record<string, [RegExp, Change]> = {
   "a page that uses a service": [
     /pages cannot use src\/notes\.ts/,
     add("public/state.ts", 'export const x = () => import("../src/notes.ts");'),
+  ],
+  "a page that runs a service in a worker": [
+    /pages cannot use src\/notes\.ts/,
+    add(
+      "public/state.ts",
+      'export const x = () => new Worker(new URL("../src/notes.ts", import.meta.url));',
+    ),
   ],
   "a page that gets a service through the package": [
     /pages cannot use src\/notes\.ts/,
@@ -371,6 +385,10 @@ const FINE: Record<string, Change> = {
     notes,
     `${work}export const x = work.pipe(Effect.ignore({ log: true }));`,
   ),
+  "the same around a call with calls inside": add(
+    notes,
+    "export const x = (db: { run: (of: string) => typeof Effect.void }) => Effect.addFinalizer(() => Effect.ignore(db.run(String(1)), { log: true }));",
+  ),
   "an error handled by name": add(
     notes,
     'export const x = Effect.catchTag("NoteNotFound", () => Effect.void);',
@@ -391,6 +409,13 @@ const FINE: Record<string, Change> = {
     notes,
     "export const x = [1] as unknown as { readonly length: 1 };",
   ),
+  "an edge that reads a file of the page": (product) => {
+    product.write(
+      "src/http.ts",
+      'export const x = new URL("../public/state.ts", import.meta.url);\n',
+    );
+    line(product, { path: "src/http.ts", kind: "edge", holds: "answers over HTTP" });
+  },
   "a helper of tests beside the code": (product) =>
     product.write("src/notes.testing.ts", 'export * from "./notes.ts";\nprocess.env.X;\n'),
   "a script that uses everything": (product) =>
@@ -411,12 +436,12 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     });
   for (const [name, change] of Object.entries(FINE))
     test(`accepts ${name}`, async () => {
-      const { passed, says } = await judged(change);
+      const { passed, says } = await judged(change, "--write");
       assert.ok(passed, says);
     });
   test("allows the one edge file that a repository without the product package names", async () => {
     const { says } = await judged(alone, "--write");
-    assert.doesNotMatch(says, /src\/http\.ts/);
+    assert.doesNotMatch(says, /^\w+\s+src\/http\.ts/m);
   });
   test("plants a mistake for each rule, and sees code that the type check leaves out", async () => {
     const { says } = await judged(
@@ -426,6 +451,14 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     );
     assert.match(says, /proof\s+src\n\s+`pnpm run typecheck` does not notice an Effect that never/);
     assert.match(says, /does not notice a timer here/);
+  });
+  test("says when a check cannot run at all, and does not blame the code", async () => {
+    const { says } = await judged(
+      ({ remove }) => remove("node_modules/.bin/effect-tsgo"),
+      "--prove",
+    );
+    assert.match(says, /`pnpm run typecheck` ends before it looks at the code: .*effect-tsgo/);
+    assert.doesNotMatch(says, /does not notice/);
   });
   test("writes the table and the settings of the type check from the map", async () => {
     await using product = copyOf(main);

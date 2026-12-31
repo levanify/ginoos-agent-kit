@@ -1,6 +1,7 @@
 /** The product in docs/effect.md as a repository of its own: the smallest one that meets the standard. */
 import { execFile, execFileSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -157,7 +158,18 @@ export async function smallProduct() {
     mkdirSync(dirname(join(folder, "node_modules", path)), { recursive: true });
     symlinkSync(to, join(folder, "node_modules", path));
   };
-  for (const name of [".bin", "effect", "@effect", "@types", "@biomejs", "typescript"])
+  // The start scripts of a package manager hold paths that are only right in their own folder.
+  for (const [name, file] of [
+    ["biome", "@biomejs/biome/bin/biome"],
+    ["effect-tsgo", "@effect/tsgo/dist/effect-tsgo.cjs"],
+  ] as const) {
+    write(
+      `node_modules/.bin/${name}`,
+      `#!/bin/sh\nexec node "${join(here, "node_modules", file)}" "$@"\n`,
+    );
+    chmodSync(join(folder, "node_modules/.bin", name), 0o755);
+  }
+  for (const name of ["effect", "@effect", "@types", "@biomejs", "typescript"])
     link(join(here, "node_modules", name), name);
   for (const name of ["product", "database"])
     link(join(process.env.EFFECT_PACKAGES ?? join(here, "packages"), name), `@agent-kit/${name}`);
