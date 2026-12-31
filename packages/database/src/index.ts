@@ -6,6 +6,7 @@ export {
   type Row,
   roleStep,
   type Sql,
+  type Transaction,
   type TransactionOptions,
   type Value,
 } from "./database.ts";

@@ -14,6 +14,11 @@ export interface Sql {
   run(text: string, values?: readonly Value[]): Promise<number>;
 }
 
+export interface Transaction extends Sql {
+  /** One more lock, like the option `lock`. Take several in the same order everywhere, or two wait for each other. */
+  lock(name: string): Promise<void>;
+}
+
 /** Work as a role that the rules on rows hold for, with what those rules look at. */
 export interface As {
   role: string;
@@ -29,7 +34,7 @@ export interface TransactionOptions {
 }
 export interface Database extends Sql {
   /** All of it happens or nothing. Only use the `sql` it is given: anything else waits for another connection. */
-  transaction<T>(work: (sql: Sql) => Promise<T>, options?: TransactionOptions): Promise<T>;
+  transaction<T>(work: (sql: Transaction) => Promise<T>, options?: TransactionOptions): Promise<T>;
   /** A copy of a built-in database, to keep or to start another one from. */
   copy(): Promise<Blob>;
   close(): Promise<void>;
@@ -54,7 +59,7 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
   const { url, sqlite } = options;
   if (/^postgres(ql)?:\/\//.test(url))
     return open(server(url, options.pool ?? 5), options, sqlite?.file);
-  if (url === "memory:") return inMemory(options);
+  if (url === "memory:" || url === ":memory:") return inMemory(options);
   if (!(await isSqlite(url))) return open(await builtIn(url, options.start), options);
   if (!sqlite) throw new Error(`${url} is a SQLite file, and ${options.name} cannot take it over.`);
   const folder = `${url}.postgres`;
@@ -111,17 +116,20 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
       const state = { over: false };
       try {
         return await driver.transaction(async (connection) => {
-          await connection.script(
-            "SET LOCAL statement_timeout = '30s'; SET LOCAL lock_timeout = '20s'",
-          );
-          if (lock !== undefined)
-            await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [lock]);
-          if (as) {
-            for (const [name, value] of Object.entries(as.settings))
-              await connection.query("SELECT set_config($1, $2, true)", [name, value]);
-            await connection.script(`SET LOCAL ROLE ${roleName(as.role)}`);
-          }
-          return inside.run(state, () => work(sqlOver(connection)));
+          const lockOn = async (name: string) => {
+            await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [name]);
+          };
+          const settings = Object.entries({
+            statement_timeout: "30s",
+            lock_timeout: "20s",
+            ...as?.settings,
+            ...(as && { role: roleName(as.role) }),
+          });
+          // In one statement, because each one is a trip to the server.
+          const each = settings.map((_, i) => `set_config($${2 * i + 1}, $${2 * i + 2}, true)`);
+          await connection.query(`SELECT ${each.join(", ")}`, settings.flat());
+          if (lock !== undefined) await lockOn(lock);
+          return inside.run(state, () => work({ ...sqlOver(connection), lock: lockOn }));
         });
       } finally {
         state.over = true;
@@ -191,15 +199,29 @@ const roleName = (role: string) => {
   return role;
 };
 
-/** The start of a migration that makes rules on rows: a role that they hold for, which nobody signs in as. */
+/**
+ * The start of a migration that makes rules on rows: a role that they hold for, which nobody signs in as. Roles belong
+ * to the whole server, so all databases of one product there need the same login.
+ */
 export const roleStep = (role: string) => `
 DO $$ BEGIN
-  CREATE ROLE ${roleName(role)} NOLOGIN;
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $$ BEGIN
-  IF NOT pg_has_role(current_user, '${role}', 'SET') THEN
-    EXECUTE format('GRANT ${role} TO %I', current_user);
-  END IF;
+  -- Other databases may make the same role right now. Then this waits for them, fails, and finds it there.
+  FOR attempt IN 1..20 LOOP
+    BEGIN
+      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${roleName(role)}') THEN
+        CREATE ROLE ${role} NOLOGIN;
+      END IF;
+      IF NOT pg_has_role(current_user, '${role}', 'SET') THEN
+        EXECUTE format('GRANT ${role} TO %I', current_user);
+      END IF;
+      RETURN;
+    EXCEPTION
+      WHEN duplicate_object OR unique_violation OR internal_error THEN PERFORM pg_sleep(0.05);
+      WHEN insufficient_privilege THEN
+        RAISE EXCEPTION 'This login may not make or use the role ${role}. It needs CREATEROLE, and all databases of one product on a server need the same login.';
+    END;
+  END LOOP;
+  RAISE EXCEPTION 'The role ${role} could not be made.';
 END $$;
 GRANT USAGE ON SCHEMA public TO ${role};
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${role};

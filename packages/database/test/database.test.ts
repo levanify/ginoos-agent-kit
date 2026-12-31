@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -146,4 +147,50 @@ test("A copy starts another database", async (t) => {
   });
   t.after(() => other.close());
   assert.deepEqual(await other.all("SELECT title FROM cards"), [{ title: "kept" }]);
+});
+
+test("Databases that make the same role at the same moment all start", async (t) => {
+  const role = `race_${crypto.randomUUID().slice(0, 8)}`;
+  const places = await Promise.all(Array.from({ length: 8 }, () => testDatabase()));
+  t.after(async () => {
+    for (const { remove } of places) await remove();
+  });
+  const migrations = [`${CARDS}; ${roleStep(role)}`];
+  const opened = await Promise.allSettled(
+    places.map(({ url }) => openDatabase({ url, name: "boards", migrations })),
+  );
+  const failed = opened.flatMap((each) =>
+    each.status === "rejected" ? [String(each.reason)] : [],
+  );
+  for (const each of opened)
+    if (each.status === "fulfilled") {
+      const as = { role, settings: {} };
+      await each.value.transaction((sql) => sql.all("SELECT * FROM cards"), { as });
+      await each.value.close();
+    }
+  assert.deepEqual(failed, []);
+});
+
+test("The name that SQLite has for a database in memory makes no folder", async () => {
+  const db = await openDatabase({ url: ":memory:", name: "boards", migrations: [CARDS] });
+  await db.close();
+  assert.equal(existsSync(":memory:"), false);
+});
+
+test("A transaction can take a second lock later", async (t) => {
+  const db = await (await empty(t))();
+  const order: string[] = [];
+  const work = (name: string) =>
+    db.transaction(
+      async (sql) => {
+        await sql.lock("inbox");
+        order.push(name);
+        await sql.all("SELECT pg_sleep(0.05)");
+        order.push(name);
+      },
+      { lock: name },
+    );
+  await Promise.all([work("a"), work("b")]);
+  assert.equal(order[0], order[1]);
+  assert.equal(order[2], order[3]);
 });

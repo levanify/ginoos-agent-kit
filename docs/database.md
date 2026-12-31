@@ -13,7 +13,7 @@ await db.transaction(async (sql) => { … }, { lock: `board:${id}` });
 | --- | --- |
 | `postgres://…` | That server. Each product has a database of its own, and all organisations share it |
 | a folder | The built-in one. One process at a time |
-| `memory:` | The built-in one, gone when the process ends. For tests |
+| `memory:`, or `:memory:` as in SQLite | The built-in one, gone when the process ends. For tests |
 | the SQLite file of an earlier version | Its data moves once into `<file>.postgres`, and that is used from then on. The file stays as it was |
 
 ## Settings that every product has
@@ -35,10 +35,12 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
   column is removed one release after the last use of it.
 - **What is written because of what was read needs a `lock`.** SQLite did one thing at a time. With Postgres another
   request can come between a read and a write. Name the lock after the smallest thing that must not change.
+  `sql.lock` takes one more, later in the transaction. Take several in the same order everywhere.
 - **Inside a transaction only use the `sql` it gives.** The database refuses anything else there. Do not wait for a
   model, a person or another server in a transaction either: it holds one of few connections.
 - **Rules on rows** are the second lock on what an organisation may see. `roleStep` makes the role they hold for, and
-  `transaction(…, { as })` works as that role.
+  `transaction(…, { as })` works as that role. Roles belong to the whole server, so all databases of one product on it
+  need the same login.
 - **Say the order.** Postgres gives rows without `ORDER BY` in any order. For the order of letters that SQLite had,
   write `COLLATE "C"`.
 - **Numbers** of type `bigint` and `numeric` come back as JavaScript numbers, which are exact up to 2^53.
