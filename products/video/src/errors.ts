@@ -1,6 +1,6 @@
 /** Why Video says no. The codes are released: programs look at them, so keep them. */
 import { Invalid, refusal } from "@agent-kit/product/effect";
-import { Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 
 export { Invalid, NotAllowed, NotFound } from "@agent-kit/product/effect";
 
@@ -8,9 +8,20 @@ export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged
   ...{ status: 409, code: "changed_since" },
 }) {}
 export class EncoderBusy extends refusal<EncoderBusy>()("EncoderBusy", { status: 503, code: "busy" }) {}
-export class RenderFailed extends refusal<RenderFailed>()("RenderFailed", {
-  ...{ status: 503, code: "render_failed" },
-}) {}
+const usual = { status: 503, code: "render_failed" };
+/** The renderer of a program, or a media file, can have a reason with another status and code. */
+export class RenderFailed extends Schema.TaggedError<RenderFailed, { readonly brand: unique symbol }>()(
+  "RenderFailed",
+  {
+    status: Schema.Finite.pipe(Schema.withConstructorDefault(Effect.succeed(usual.status))),
+    code: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(usual.code))),
+    message: Schema.String,
+  },
+) {
+  static readonly tag = "RenderFailed";
+  static readonly status = usual.status;
+  static readonly code = usual.code;
+}
 export class AnalysisFailed extends refusal<AnalysisFailed>()("AnalysisFailed", {
   ...{ status: 503, code: "analysis_failed" },
 }) {}

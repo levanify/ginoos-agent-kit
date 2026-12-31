@@ -7,7 +7,7 @@ import {
   job,
   type StorageUnavailable,
 } from "@agent-kit/database/effect";
-import { newId } from "@agent-kit/product/effect";
+import { newId, type Refusal, sayRefusal } from "@agent-kit/product/effect";
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect";
 import { Reach, reachOf } from "./actor.ts";
 import { revision, videoId } from "./cut.ts";
@@ -32,11 +32,13 @@ export const renderId = ({ video, revision }: Pick<Task, "video" | "revision">) 
 
 const Status = Schema.Literals(["rendering", "ready", "failed"]);
 const Last = Schema.Struct({ job: Schema.String, status: Status });
+/** What whoever waits for the film hears, perhaps from another server. */
+const Problem = Schema.Struct({ status: Schema.Finite, code: Schema.String, message: Schema.String });
 export const Outcome = Schema.Struct({
   status: Status,
   bytes: Schema.NullOr(Schema.Number),
   /** Null for a mistake of ours, which is in the log. */
-  problem: Schema.NullOr(Schema.String),
+  problem: Schema.NullOr(Schema.fromJsonString(Problem)),
 });
 type Stale = Refused | RevisionChanged;
 
@@ -52,10 +54,9 @@ export class Renders extends Context.Service<
       task: Task,
       bytes: Uint8Array,
     ) => Effect.Effect<void, Stale | RenderFailed | StorageUnavailable>;
-    readonly fail: (task: Pick<Task, "job">, problem: string | null) => Effect.Effect<void, DatabaseError>;
+    /** Without a reason, it was a mistake of ours. */
+    readonly fail: (task: Pick<Task, "job">, why: Refusal | null) => Effect.Effect<void, DatabaseError>;
     readonly outcome: (task: Task) => Effect.Effect<typeof Outcome.Type, Refused>;
-    /** Fails as `finish` would. */
-    readonly check: (task: Task) => Effect.Effect<void, Stale>;
     readonly last: (
       who: Reach,
       id: string,
@@ -157,7 +158,10 @@ export class Renders extends Context.Service<
             { lock: `video:${video}` },
           );
         }),
-        fail: ({ job }, problem) => end("render.failed", "job=$3", job, problem),
+        fail: ({ job }, why) => {
+          const problem = why && { status: why.status, code: why.code, message: sayRefusal(why) };
+          return end("render.failed", "job=$3", job, problem && JSON.stringify(problem));
+        },
         outcome: Effect.fn("Renders.outcome")(function* ({ job }) {
           yield* expire;
           const row = yield* db
@@ -165,7 +169,6 @@ export class Renders extends Context.Service<
             .one("SELECT status,bytes,problem FROM jobs WHERE job=$1", [job]);
           return row ?? (yield* missing());
         }),
-        check: current,
         last: Effect.fn("Renders.last")(function* (who, id, revision) {
           yield* projects.open(who, id);
           yield* expire;

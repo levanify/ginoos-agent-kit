@@ -14,6 +14,7 @@ import { bridge, reading } from "@agent-kit/product/effect";
 import { Clock, Effect, Layer, Result, Schema } from "effect";
 import type { ActorShape } from "../src/actor.ts";
 import { type Cut, cut, type Media, type Video } from "../src/cut.ts";
+import { RenderFailed } from "../src/errors.ts";
 import type { Share } from "../src/projects.ts";
 import { Renders, type Task } from "../src/renders.ts";
 import { MIGRATIONS } from "../src/schema.ts";
@@ -80,7 +81,8 @@ function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
       renders(now, (r) => r.begin(who, id, revision)),
     save: (task: Task, bytes: Uint8Array, now?: number) => renders(now, (r) => r.finish(task, bytes)),
     keep: (task: Task, now?: number) => renders(now, (r) => r.keep(task)),
-    fail: (task: Task, now?: number) => renders(now, (r) => r.fail(task, "It failed")),
+    fail: (task: Task, now?: number) =>
+      renders(now, (r) => r.fail(task, new RenderFailed({ message: "It failed" }))),
     job: (who: Who, id: string, revision: number, now?: number) =>
       renders(now, (r) => r.last(who, id, revision)),
     rendered: (who: Who, id: string, revision: number) =>

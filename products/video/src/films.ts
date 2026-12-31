@@ -19,11 +19,9 @@ const finished = Effect.fnUntraced(function* (task: Task) {
     const { status, bytes, problem } = yield* renders.outcome(task);
     if (status === "ready") return bytes ?? 0;
     if (status === "failed") {
-      // The cut or the access of the person can have changed meanwhile, and that is the better answer.
-      yield* renders.check(task);
       if (problem === null)
         return yield* Effect.die(new Error("The render broke off. The log has the reason"));
-      return yield* new RenderFailed({ message: problem });
+      return yield* new RenderFailed(problem);
     }
     yield* Effect.sleep(wait);
     wait = Math.min(500, wait * 1.5);
