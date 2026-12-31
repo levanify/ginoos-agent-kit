@@ -53,3 +53,18 @@ Only on explicit user submission, persist a fresh intent ID and pass it to `box.
 | `account(id).disconnect()` | Disconnect, cancel notification leases where possible and delete local account state. |
 
 Use `createMail({baseUrl, fetch})` for tests or an authenticated server-side transport. The base URL excludes the trailing slash and the API prefix. The default transport sends same-origin cookies. This release provides no agent bearer-token API. Failed HTTP requests raise `MailError` with a code, status and safe message. Network failures may also throw transport errors.
+
+## With Effect
+
+`agent-mail-sdk/effect` has the same calls for programs that use Effect 4, which has to be installed there. Each call is an effect. It fails with `MailRefused`, which has the code, the status and the safe message, or with `MailUnreachable` when there was no answer of Agent Mail. After that, what was asked may have happened. Nothing is repeated by itself. After a send without an answer, ask for `status` with the same key.
+
+```ts
+import { Effect } from 'effect'
+import { createMail } from 'agent-mail-sdk/effect'
+
+const mail = createMail()
+const unread = mail.search({ folder: 'inbox', unread: true }).pipe(
+  Effect.map(page => page.total),
+  Effect.catchTag('MailRefused', e => Effect.succeed(e.status === 401 ? 0 : -1))
+)
+```

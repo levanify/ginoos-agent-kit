@@ -73,7 +73,7 @@
     {
       "path": "src/store.ts",
       "kind": "services",
-      "holds": "the database, with the claim on a mailbox and the stored syncs"
+      "holds": "the database, with the claim on a mailbox"
     },
     {
       "path": "src/outside.ts",

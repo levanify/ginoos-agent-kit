@@ -37,7 +37,13 @@ test('the catalogue has everything that the package exports, and every function 
     ...functions(mail).filter((name) => name !== 'account'),
     ...functions(mail.account('a')).map((name) => 'account.' + name),
   ]
-  assert.deepEqual(listed('functions'), names.map((name) => 'agent-mail-sdk ' + name).sort())
+  // Both clients are made from the same calls, so those are listed once.
+  const forEffect = Object.keys(await import(new URL('../dist/client.js', import.meta.url).href))
+  const all = [
+    ...names.map((name) => 'agent-mail-sdk ' + name),
+    ...forEffect.map((name) => 'agent-mail-sdk/effect ' + name),
+  ]
+  assert.deepEqual(listed('functions'), all.sort())
 })
 
 test('the catalogue has every command that is not for work on this repository', () => {

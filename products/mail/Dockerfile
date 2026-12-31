@@ -5,7 +5,7 @@ COPY vendor ./vendor
 RUN --mount=type=secret,id=ca if [ -r /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm install --global "$(node -p 'require("./package.json").packageManager')" && pnpm install --frozen-lockfile
 COPY src ./src
 COPY web ./web
-COPY tsconfig*.json build.mjs ./
+COPY tsconfig*.json effect.json build.mjs ./
 RUN pnpm build && CI=true pnpm prune --prod
 
 FROM node:26-bookworm-slim

@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+Agent Mail is written with Effect now. For you nothing changes: the same addresses, answers, page and stored data.
+
+- New: `agent-mail-sdk/effect` has the SDK for programs that use Effect 4. Each call is an effect that fails with `MailRefused` or `MailUnreachable`. `agent-mail-sdk` stays as it is and needs no package.
+
 ## 0.2.0
 
 Agent Mail now keeps its data in Postgres. Usually you have nothing to do.
