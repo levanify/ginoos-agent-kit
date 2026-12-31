@@ -4,6 +4,7 @@
 - When the server is told to stop, a write that is running is saved, answered and reported to Agent Access first.
 - An import shows and saves the file that was chosen last, also when an earlier and larger one is read later.
 - **The log no longer holds what an unexpected error says, because that can be what people wrote.** It holds the kind of error and its place in the code.
+- Commands say what is wrong in one line, without the place in the code. Their words and exit codes are the same.
 - Wrong settings are named in one sentence. `CRM_ORIGIN`, `CRM_NAME` or `CRM_TOKEN` without a value count as not set.
 - A group of more than 100 MCP messages in one request is refused.
 - The page loads 210 kB instead of 107 kB, compressed.

@@ -4,4 +4,5 @@
 !src/
 !app/
 !tsconfig*.json
+!effect.json
 !vendor/
