@@ -7,6 +7,7 @@ import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import {
   Cause,
   Deferred,
+  Duration,
   Effect,
   Exit,
   type Layer,
@@ -23,9 +24,9 @@ import { answerLine } from "./mcp.ts";
 import type { Entered, Product } from "./product.ts";
 
 /** Hosts kill a program ten seconds after they asked it to stop. */
-const LONGEST_STOP = 8_000;
+const LONGEST_STOP = Duration.seconds(8);
 /** What was asked before gets this long, and the rest is for reports and the database. */
-const LAST_ANSWERS = 5_000;
+const LAST_ANSWERS = Duration.seconds(5);
 
 export interface Listening {
   readonly port: number;
@@ -34,14 +35,19 @@ export interface Listening {
 /** Listens until the scope closes. Then it answers what was asked before, and takes nothing new. */
 export const serve = <R>(
   app: App<R>,
-  options: { readonly port: number; readonly host?: string },
+  options: {
+    readonly port: number;
+    readonly host?: string;
+    /** How long it answers what was asked before it stops. Less than `longestStop` of `runProduct`. Five seconds. */
+    readonly lastAnswers?: Duration.Input;
+  },
 ): Effect.Effect<Listening, ServeError, R | Scope.Scope> =>
   Effect.gen(function* () {
-    const { port, host = "127.0.0.1" } = options;
+    const { port, host = "127.0.0.1", lastAnswers = LAST_ANSWERS } = options;
     const http = createServer();
     const server = yield* NodeHttpServer.make(() => http, {
       ...{ port, host },
-      gracefulShutdownTimeout: LAST_ANSWERS,
+      gracefulShutdownTimeout: lastAnswers,
     });
     const handle = handlerOf(app);
     yield* server.serve(
@@ -56,10 +62,11 @@ export const serve = <R>(
     yield* Effect.addFinalizer(() =>
       Effect.gen(function* () {
         yield* Deferred.succeed(stopping, undefined);
+        const longest = Duration.toMillis(lastAnswers);
         // A connection that had its last answer would stay open for more.
         const idle = setInterval(() => http.closeIdleConnections(), 50).unref();
         // Who sent half a request, and nothing more, does not hold it up.
-        const all = setTimeout(() => http.closeAllConnections(), LAST_ANSWERS).unref();
+        const all = setTimeout(() => http.closeAllConnections(), longest).unref();
         http.once("close", () => {
           clearInterval(idle);
           clearTimeout(all);
@@ -129,19 +136,23 @@ const why = (cause: Cause.Cause<unknown>) => {
 };
 /**
  * The whole program. `main` starts it, such as with `serve`, and may end by itself with `ends`. When the host asks it to
- * stop, it closes `main` first and then the layer, in eight seconds at most.
+ * stop, it closes `main` first and then the layer. What takes longer than `longestStop`, which is eight seconds, is cut
+ * off, and the program ends with 1.
  */
 export function runProduct<R, E, E2>(
   main: Effect.Effect<unknown, E, R | Scope.Scope>,
   layer: Layer.Layer<R, E2>,
-  { ends = false }: { readonly ends?: boolean } = {},
+  {
+    ends = false,
+    longestStop = LONGEST_STOP,
+  }: { readonly ends?: boolean; readonly longestStop?: Duration.Input } = {},
 ): void {
   const stopping = Deferred.makeUnsafe<void>();
   const last = () => {
     setTimeout(() => {
       console.error("It took too long to stop. What was still running is lost.");
       process.exit(1);
-    }, LONGEST_STOP).unref();
+    }, Duration.toMillis(longestStop)).unref();
   };
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, last);
   const program = Effect.scoped(ends ? main : Effect.andThen(main, Effect.never)).pipe(

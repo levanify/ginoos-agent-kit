@@ -234,11 +234,12 @@ function askOf(
   url: URL,
   params: Readonly<Record<string, string>>,
   peer: string | undefined,
-  { notJson }: Refusals,
+  { notJson, tooLarge }: Refusals,
+  isOver: () => boolean = () => false,
 ): Ask {
   // Who asked went away, or sent half of it. There is nobody to tell.
   const read = <A>(work: () => Promise<A>) =>
-    Effect.tryPromise({ try: work, catch: () => notJson });
+    Effect.tryPromise({ try: work, catch: () => (isOver() ? tooLarge : notJson) });
   const text = read(() => request.text());
   return {
     ...{ request, url, params, peer, text },
@@ -263,33 +264,34 @@ function askOf(
   };
 }
 
-/** Reads what does not say how long it is, up to the limit. Of the rest the header is enough: servers hold it to that. */
-const bounded = Effect.fnUntraced(function* (
-  request: Request,
-  most: number,
-  tooLarge: Refusal,
-): Effect.fn.Return<Request, Refusal> {
-  if (request.body === null || most === Number.POSITIVE_INFINITY) return request;
-  const length = request.headers.get("content-length");
-  if (length !== null) return Number(length) > most ? yield* Effect.fail(tooLarge) : request;
-  const reader = request.body.getReader();
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = yield* Effect.promise(() =>
-      reader.read().catch(() => ({ done: true, value: undefined })),
-    );
-    if (done || value === undefined) break;
-    size += value.byteLength;
-    if (size > most) {
-      yield* Effect.promise(() => reader.cancel().catch(() => undefined));
-      return yield* Effect.fail(tooLarge);
-    }
-    parts.push(value as Uint8Array<ArrayBuffer>);
+/**
+ * Holds a body to its limit. One that says how long it is, is refused at once: servers hold it to that. The rest is
+ * counted while somebody reads it, so nobody who may not come in makes the server keep it.
+ */
+function bounded(given: Request, most: number) {
+  let isTooLarge = false;
+  const isOver = () => isTooLarge;
+  if (given.body === null || most === Number.POSITIVE_INFINITY) return { request: given, isOver };
+  const length = given.headers.get("content-length");
+  if (length !== null) {
+    isTooLarge = Number(length) > most;
+    return { request: given, isOver };
   }
-  const { method, headers, signal } = request;
-  return new Request(request.url, { method, headers, signal, body: new Blob(parts) });
-});
+  let size = 0;
+  const counted = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(part, out) {
+      size += part.byteLength;
+      if (size <= most) return out.enqueue(part);
+      isTooLarge = true;
+      out.error(new Error("The body is too large."));
+    },
+  });
+  const { method, headers, signal } = given;
+  const body = given.body.pipeThrough(counted);
+  // Fetch wants to hear that a stream is sent while the answer is not here yet.
+  const init = { ...{ method, headers, signal, body }, duplex: "half" };
+  return { request: new Request(given.url, init), isOver };
+}
 
 const withHeaders = (response: Response, headers: Readonly<Record<string, string>>): Response => {
   const missing = Object.entries(headers).filter(([name]) => !response.headers.has(name));
@@ -321,8 +323,9 @@ export function handlerOf<R>(
     const work = Effect.gen(function* () {
       if (!free) {
         const most = found?.route.options.maxBytes ?? maxBytes;
-        const request = yield* bounded(given, most, refusals.tooLarge);
-        ask = askOf(request, url, found?.params ?? {}, peer, refusals);
+        const { request, isOver } = bounded(given, most);
+        if (isOver()) return yield* Effect.fail(refusals.tooLarge);
+        ask = askOf(request, url, found?.params ?? {}, peer, refusals, isOver);
         const done = before && (yield* before(ask));
         if (done) return done;
       }

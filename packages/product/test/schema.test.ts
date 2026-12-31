@@ -41,6 +41,14 @@ const pairs: Record<string, readonly [S.Codec<unknown, unknown>, z.ZodType]> = {
     S.String.check(S.isPattern(id, { message: "Name it well" })),
     z.string().regex(id, "Name it well"),
   ],
+  beginning: [
+    S.String.check(f.startsWith("/_sites/(a)")).annotate({ description: "x" }),
+    z.string().startsWith("/_sites/(a)").describe("x"),
+  ],
+  "beginning and length": [
+    S.String.check(f.startsWith("/"), S.isMaxCodePoints(3)),
+    z.string().startsWith("/").max(3),
+  ],
   email: [f.email, z.email()],
   url: [f.urlOf(/^https?$/).check(S.isMaxCodePoints(30)), z.url({ protocol: /^https?$/ }).max(30)],
   https: [f.urlOf(/^https$/), z.url({ protocol: /^https$/ })],

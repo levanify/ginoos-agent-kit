@@ -333,6 +333,76 @@ test("a program says what is wrong with its settings, or answers until it is sto
   assert.equal(await (await fetch(String(line).trim())).text(), "yes");
   right.kill("SIGTERM");
   assert.deepEqual(await once(right, "exit"), [0, null]);
+  const slow = start({ PORT: "0", SLOW: "1" });
+  await once(slow.stdout, "data");
+  slow.kill("SIGTERM");
+  assert.deepEqual(await once(slow, "exit"), [1, null]);
+});
+
+test("a body without a length is read only for who may come in, and only up to the limit", async () => {
+  let sent = 0;
+  const post = (headers: Record<string, string>) => {
+    sent = 0;
+    const body = new ReadableStream({
+      pull(out) {
+        sent += 1;
+        if (sent > 100) return out.close();
+        out.enqueue(new Uint8Array(100));
+      },
+    });
+    return ask("/mcp", { method: "POST", headers, body, duplex: "half" } as RequestInit);
+  };
+  const accept = "application/json, text/event-stream";
+  const json = { "content-type": "application/json", accept };
+  assert.equal((await post(json)).status, 401);
+  assert.ok(sent < 5, `${sent} parts were taken from nobody`);
+  assert.equal((await post({ ...json, authorization: "Bearer write" })).status, 413);
+  assert.ok(sent < 20, `${sent} parts were taken`);
+});
+
+test("a batch has a limit, a method can say how long its answer is kept, and a list can be refused", async () => {
+  const more = product({
+    ...{ name: "more", version: "1", actions: notes.actions },
+    methods: {
+      "more/kept": () => Effect.succeed({ ttlMs: 5 }),
+      "more/usual": () => Effect.succeed({}),
+    },
+    offers: () => Effect.fail(new NotAllowed({ message: "Access could not be asked." })),
+  });
+  const entered = await Effect.runPromise(by(new Request("http://x", { headers: signedIn })));
+  const door = { by: () => Effect.succeed(entered) };
+  const its = await Effect.runPromiseWith(context)(
+    webHandler(httpApp({ routes: [mcpRoute(more, door)] })),
+  );
+  const headers = { ...signedIn, accept: "application/json, text/event-stream" };
+  const post = async (body: unknown, extra: object = {}) => {
+    const init = { method: "POST", headers: { ...headers, ...extra }, body: JSON.stringify(body) };
+    const answer = await its(new Request("http://x/mcp", init));
+    return { status: answer.status, body: await answer.json() };
+  };
+  const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+  assert.equal((await post(Array(100).fill(ping))).body.length, 100);
+  assert.deepEqual(await post(Array(101).fill(ping)), {
+    status: 400,
+    body: {
+      ...{ jsonrpc: "2.0", id: null },
+      error: { code: -32600, message: "Invalid Request: Batch must not exceed 100 messages" },
+    },
+  });
+  const newest = async (method: string) => {
+    const version = "2026-07-28";
+    const _meta = {
+      "io.modelcontextprotocol/protocolVersion": version,
+      "io.modelcontextprotocol/clientCapabilities": {},
+    };
+    const extra = { "mcp-protocol-version": version, "mcp-method": method };
+    const { body } = await post({ jsonrpc: "2.0", id: 1, method, params: { _meta } }, extra);
+    return [body.result.ttlMs, body.result.cacheScope];
+  };
+  assert.deepEqual(await newest("more/kept"), [5, "private"]);
+  assert.deepEqual(await newest("more/usual"), [0, "private"]);
+  const { body } = await post({ ...ping, method: "tools/list" });
+  assert.equal(body.error.message, "Access could not be asked.");
 });
 
 test("the cases of a contract fail for an answer that is not as described", async () => {

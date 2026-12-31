@@ -102,7 +102,7 @@ const offeredTo = <R, S>({
   entered: { scopes },
 }: Pick<Asked<R, S>, "product" | "entered">) =>
   Effect.filter(product.tools, ({ action }) =>
-    told<boolean, R>(product.offers?.(action, scopes) ?? scopes.includes(action.scope)),
+    told<boolean, R, Refusal>(product.offers?.(action, scopes) ?? scopes.includes(action.scope)),
   );
 
 /** What a method answers. Lists of a server do not change while it runs, and belong to who asked. */
@@ -122,7 +122,7 @@ const answerTo = Effect.fnUntraced(function* <R, S>(
   };
   const kept = isNewest ? { ttlMs: 0, cacheScope: "private" } : {};
   const own = product.methods?.[method];
-  if (own) return { ...(yield* own(params)) };
+  if (own) return { ...kept, ...(yield* own(params)) };
   switch (method) {
     case "initialize": {
       if (isNewest) break;
@@ -346,12 +346,18 @@ function unknownVersion(version: string | null): Response | undefined {
   const message = `Bad Request: Unsupported protocol version: ${version} ${supported}`;
   return transport(400, TRANSPORT, message);
 }
+const LONGEST_BATCH = 100;
 /** Clients of 2025-03-26 and before may send several messages at once. */
 const answerBatch = Effect.fnUntraced(function* <R, S>(
   asked: Asked<R, S>,
   batch: readonly unknown[],
   version: string | null,
 ): Effect.fn.Return<Response, never, Exclude<R, S>> {
+  if (batch.length > LONGEST_BATCH)
+    return transport(
+      ...([400, INVALID_REQUEST] as const),
+      `Invalid Request: Batch must not exceed ${LONGEST_BATCH} messages`,
+    );
   const messages = batch.map(messageOf);
   if (!batch.length) return transport(400, INVALID_REQUEST, "Bad Request: empty JSON-RPC batch");
   if (messages.includes("wrong"))
