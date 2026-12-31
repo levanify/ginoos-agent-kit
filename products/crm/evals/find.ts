@@ -150,7 +150,7 @@ const server = spawn(process.execPath, ["dist/src/server.js"], {
     PATH: process.env.PATH,
     PORT: `${port}`,
     CRM_TOKEN: token,
-    CRM_DB: join(folder, "crm.sqlite"),
+    CRM_DB: join(folder, "crm"),
   },
   stdio: ["ignore", "pipe", "inherit"],
 });
