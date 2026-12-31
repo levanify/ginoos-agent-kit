@@ -65,10 +65,27 @@ The example continues the five-second sequence above. Keep all cues inside that 
 
 ## Deployment boundary
 
-- Node 26 is required. Set `HOST`, `PORT`, `ORIGIN` and `DATABASE` as needed. Defaults are loopback, 4800, `http://localhost:4800` and `data/video.sqlite`. Terminate TLS at a reverse proxy and preserve authorization, authentication challenge and origin headers. Files, versions, discussions, permissions and the latest render live in one SQLite database with WAL. Use a SQLite online backup or stop the service before copying the database. Protect backups like source footage.
-- Run one process per database. The worker accepts one active render and refuses another with 503. A restart interrupts that render, and its job ends as failed at most five minutes later. A completed render only attaches to the revision it started from. Long-running work needs the asynchronous endpoint. Configure timeout, disk and CPU quotas in the host environment.
+- Node 26 is required. Set `HOST`, `PORT` and `ORIGIN` as needed. Defaults are loopback, 4800 and `http://localhost:4800`. Terminate TLS at a reverse proxy and preserve authorization, authentication challenge and origin headers. Versions, discussions, permissions, files and the latest render live in Postgres. The [README](../README.md#where-the-data-is) has the settings.
+- The login for a server has to own its database. It needs no other rights. Limits on time are set in each transaction, so a pooler such as PgBouncer works in transaction mode.
+- Back up a server with `pg_dump`, and a bucket with the tools of its provider. For the built-in database stop the service and copy its folder. Protect backups like source footage.
+- One film is rendered at a time in the whole database, however many copies of the service and organizations share it. Another render gets 503. A stop interrupts the render, and its job ends as failed at most five minutes later. A completed render only attaches to the revision it started from. Long-running work needs the asynchronous endpoint. Configure timeout, disk and CPU quotas in the host environment.
 - The browser checks for saved revisions every three seconds and preserves unapplied inspector changes. Collaboration is optimistic and revision-based. The current release has no live cursors or simultaneous merging of individual fields.
 - Maximum project length is 180 seconds, with 48 shots, 32 overlays, 150 subtitle cues and 12 audio clips. Individual clips require at least 0.125 seconds. Uploads are limited to 32 MiB per file and 256 MiB per project. Input files can run up to one hour. Standard REST JSON requests are limited to 64 KiB. MCP and the inline import endpoint allow 6 MiB requests for up to 4 MiB of base64-encoded source media before encoding. The recent project list shows up to 30 matches. The discussion and history lists show the latest 200 notes and 100 revisions.
 - The renderer generates controlled HTML from validated fields. It accepts no arbitrary agent scripts or remote source URLs. Keep native decoders and Chromium updated. For a public service accepting untrusted uploads, isolate rendering and media probing in restricted workers, set tenant quotas, add rate limiting and monitor file growth. This release is intended for a trusted team.
-- `vendor` holds the client of [Agent Access 0.3.0](https://github.com/levanify/agent-access-sdk/tree/v0.3.0/packages/client) and the [product contract of Agent Kit 0.1.0](https://github.com/levanify/agent-kit/tree/v0.1.0/packages/product). Refresh an archive and the lockfile together.
-- A new version upgrades the database when it starts, in steps that either finish or change nothing. An older version refuses a database that a newer one has upgraded, so copy the database before an upgrade.
+- `vendor` holds the client of [Agent Access 0.3.0](https://github.com/levanify/agent-access-sdk/tree/v0.3.0/packages/client), the [database package of Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/database.md) and the [product contract of Agent Kit 0.1.0](https://github.com/levanify/agent-kit/tree/v0.1.0/packages/product). Refresh an archive and the lockfile together.
+- A new version upgrades the database when it starts, in steps that either finish or change nothing. Servers that start together wait for the first one. An older version refuses a database that a newer one has upgraded, so make a backup before an upgrade.
+
+## Files and memory
+
+An upload has at most 32 MiB, and a project at most 256 MiB of media. A film has at most 200 MB, unless files are in a bucket. A render that makes a larger one fails, and the log of the service says why.
+
+A file is whole in the memory of the service while it is saved or read. This also holds for each request of a player for a part of a film. A render, and the source ZIP, hold all media that the cut uses. The most memory the service used for one file, without the renderer:
+
+| File | Built-in database: save | read | Server: save | read |
+| --- | --- | --- | --- | --- |
+| Nothing yet | 1 GB on the first start | 0.4 GB | 0.1 GB | 0.1 GB |
+| 32 MiB | 1.1 GB | 0.9 GB | 0.2 GB | 0.4 GB |
+| 128 MiB | 2.5 to 4 GB | 1.9 GB | 0.4 GB | 1.1 GB |
+| 199 MiB | 2.5 to 4 GB | 3.4 GB | 0.5 GB | 1.4 GB |
+
+The built-in database does not give memory back until the service stops. For long films or many people use a server with a bucket. With a bucket, a film and its media are never in the database, and what an edit leaves behind there goes away after a day.

@@ -7,6 +7,7 @@ pnpm fix           # formats and sorts imports
 pnpm test:browser  # Studio and the panel in Chromium: run it after a change in public/, composition.ts or stack.ts
 pnpm test:night    # many more random cases, and the films of the examples: after a change of leases or cuts
 node --test tests/store.test.ts   # one file
+TEST_DATABASE_URL=postgres://… pnpm test   # the same tests on a server: run it after a change in the store
 ```
 
 You need Node 26, FFmpeg and Chromium. On a Mac, set `CHROMIUM` to Chrome and `PRODUCER_HEADLESS_SHELL_PATH` to a
@@ -21,7 +22,8 @@ Studio, and agents use the same actions over MCP and HTTP. New products are copi
 | --- | --- |
 | Something an agent or a person can do | `src/actions.ts`. HTTP, OpenAPI and MCP are made from that table |
 | What is saved, and who may do it | `src/store.ts` |
-| A table or an index | a new step at the end of `src/schema.ts` |
+| A table or an index | a new step at the end of `MIGRATIONS` in `src/schema.ts` |
+| How a SQLite file of 0.3.0 and before is taken over | `src/sqlite.ts`. Nothing new goes in there |
 | What a cut can hold, and its rules | `src/engine.ts` |
 | How a cut looks and sounds | `src/composition.ts`. Preview and export both use it |
 | Where labels and captions stand | `src/stack.ts`, one rule for all of them |
@@ -61,7 +63,9 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 | A cut operation can be taken back, and a restored revision is the same as before | `tests/engine.test.ts`, with random cuts |
 | The panel calls tools with `toolName`, so it works under any name of the product | `tests/browser/panel.test.ts` |
 | Every store method names an `Actor` (a person, their organization and maybe an agent) and the least role. A stranger learns nothing, not even that a project exists | `tests/store.test.ts`, which the compiler keeps complete |
-| Only the store and the schema touch SQLite | lint |
+| Only the store and the schema touch the database | lint |
+| What is written because of what was read stays right when many ask at once: `changes` holds a lock on the project, and unique constraints do the rest | `tests/together.test.ts`, on a server |
+| Another organization sees and changes nothing, at any address and with any tool | `tests/actions.test.ts`, which fails for a new address until it is tried |
 | A released schema step never changes. Databases in use have run it | `tests/schema.test.ts` |
 | A write that is sent twice happens once | `tests/actions.test.ts` |
 | `engine.ts` is pure, `client.ts` imports only the engine, and actions do not know who calls them | lint |
@@ -76,9 +80,12 @@ What no check can see:
 - Take the time from a parameter with a default, as `begin` does, if a test has to move it.
 - `fc.assert` of fast-check returns a promise. Await it, or the test passes whatever happens. Lint finds it.
 - Name the columns in an `INSERT`. Without them the next `ADD COLUMN` breaks it.
+- The database answers later. Read the cut before its media: media is only added, so the list has all that the cut uses.
+- Do not render, upload or wait for anybody in a transaction. `files.upload` comes before it, and `save` in it.
+- Without `ORDER BY`, Postgres gives rows in any order. `number` is the order in which rows were made.
 - Never change `tests/fixtures/before-steps.sql`. It is a database that 0.2.0 made.
 - A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
   the check.
-- Releases are plain numbers such as `0.3.0`: in `package.json`, `src/mcp.ts` and `CHANGELOG.md`, which says what changed
+- Releases are plain numbers such as `0.4.0`: in `package.json`, `src/mcp.ts` and `CHANGELOG.md`, which says what changed
   for users.
