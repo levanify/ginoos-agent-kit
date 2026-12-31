@@ -9,15 +9,36 @@ service. It has no server, no sign-in and no MCP tools of its own.
 
 ## Where things go
 
+<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+
+| Path | Kind | Holds |
+| --- | --- | --- |
+| `packages/client/src/index.ts` | runtime | What products call with promises. It only translates. |
+| `packages/client/src/effect.ts` | index | What products on Effect import. |
+| `packages/client/src/service.ts` | services | The parser as a service, with its queue and its deadline. |
+| `packages/client/src/requests.ts` | services | Requests to Docling, with retries and pauses. |
+| `packages/client/src/answers.ts` | rules | What an answer or a status of Docling means. |
+| `packages/client/src/settings.ts` | rules | The options of a product, their defaults and limits. |
+| `packages/client/src/endings.ts` | rules | Which files are worth sending, and which have pages. |
+| `packages/client/src/failures.ts` | data | The kinds of failure, with their status and advice. |
+| `packages/client/test/` | tests | Tests of the client, and the stand-in for the service. |
+| `scripts/` | script | The shared standard and the benchmark runner. |
+
+| Kind | What it is | May import |
+| --- | --- | --- |
+| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
+| index | what a package shows to others: only export lines | what it shows |
+| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| rules | product logic and calculations, as plain functions | rules, data |
+| data | schemas, IDs and errors | data |
+| tests | tests, and what only they use | everything |
+| script | tools for the people and agents who work here | everything |
+
+<!-- /map -->
+
 | What you change | Where |
 | --- | --- |
-| What products on Effect call, the queue and the deadline | `packages/client/src/service.ts`, exported by `effect.ts` |
-| The same as promises. It only translates | `packages/client/src/index.ts` |
-| Requests, retries and pauses | `packages/client/src/requests.ts` |
-| What an answer or a status means | `packages/client/src/answers.ts`, plain functions |
-| Options and their limits | `packages/client/src/settings.ts` |
-| The kinds of failure, their status and advice | `packages/client/src/failures.ts` |
-| Which files are worth sending, and which have pages | `packages/client/src/endings.ts`, and an example in `live.test.ts` |
+| Which files are worth sending, and which have pages | `endings.ts`, and an example in `live.test.ts` |
 | Limits, versions and networks of the service | `compose.yaml` and `deploy/kubernetes/`, always both |
 | A test of what a product gets | `packages/client/test/client.test.ts`, over HTTP with `stand-in.ts` |
 | A test of the words, requests and pauses | `words.test.ts` |

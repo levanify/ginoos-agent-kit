@@ -134,7 +134,8 @@ const answerOf = (request: (signal: AbortSignal) => Promise<Response>) =>
       reader
         ? Effect.tryPromise({ try: () => reader.cancel(), catch: noAnswer }).pipe(
             Effect.timeout("1 second"),
-            Effect.ignore,
+            // The answer is here already, or nobody waits for it any more.
+            Effect.catchTag(["NoAnswer", "TimeoutError"], () => Effect.void),
           )
         : Effect.void,
     { interruptible: true },

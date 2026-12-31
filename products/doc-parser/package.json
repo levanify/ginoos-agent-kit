@@ -10,7 +10,7 @@
   "scripts": {
     "standard": "node scripts/standard.mjs",
     "build": "pnpm -r run build",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",

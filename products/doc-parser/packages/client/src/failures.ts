@@ -1,3 +1,4 @@
+/** An edge of the shared product package can answer with the three kinds as they are: they have what a refusal has. */
 import { Effect, Schema } from "effect";
 
 /** What to do next, in words that a person or an agent can follow. The same for every failure of a kind. */
@@ -15,7 +16,10 @@ export class FileUnreadable extends Schema.TaggedError<
     next: next("Keep the file and note why. The same file fails again."),
   },
   { httpApiStatus: 422 },
-) {}
+) {
+  readonly status = 422;
+  readonly code = "unreadable";
+}
 
 /** The service is to blame. */
 export class ParserUnavailable extends Schema.TaggedError<
@@ -29,7 +33,10 @@ export class ParserUnavailable extends Schema.TaggedError<
     cause: Schema.optionalKey(Schema.Defect()),
   },
   { httpApiStatus: 503 },
-) {}
+) {
+  readonly status = 503;
+  readonly code = "unavailable";
+}
 
 /** The key, the address or the limits are wrong. */
 export class ParserRefused extends Schema.TaggedError<
@@ -42,7 +49,10 @@ export class ParserRefused extends Schema.TaggedError<
     next: next("Keep the file. A person has to fix the address, the key or the limits."),
   },
   { httpApiStatus: 500 },
-) {}
+) {
+  readonly status = 500;
+  readonly code = "refused";
+}
 
 export type DocParserFailure = FileUnreadable | ParserUnavailable | ParserRefused;
 

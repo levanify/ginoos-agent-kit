@@ -48,6 +48,8 @@ describe("a failure has a kind of its own, a status, and says what to do next", 
       expect(failure).toBeInstanceOf(FileUnreadable);
       expect(failure).toMatchObject({
         _tag: "FileUnreadable",
+        status: 422,
+        code: "unreadable",
         message: "The file is too large.",
         next: "Keep the file and note why. The same file fails again.",
       });
@@ -59,6 +61,7 @@ describe("a failure has a kind of its own, a status, and says what to do next", 
       const settings: DocParserSettings = { url: "http://host", key: Redacted.make("se\ncret") };
       const failure = yield* DocParser.make(settings).pipe(Effect.flip);
       expect(failure).toBeInstanceOf(ParserRefused);
+      expect(failure).toMatchObject({ status: 500, code: "refused" });
       expect(failure.next).toContain("A person has to fix");
       expect(JSON.stringify([failure, settings])).not.toContain("cret");
     }),
@@ -72,6 +75,7 @@ describe("a failure has a kind of its own, a status, and says what to do next", 
       yield* TestClock.adjust("1 minute");
       const failure = yield* Fiber.join(reading);
       expect(failure).toBeInstanceOf(ParserUnavailable);
+      expect(failure).toMatchObject({ status: 503, code: "unavailable" });
       expect(failure.message).toContain("did not finish in time: it said 503: busy");
     }).pipe(Effect.provide(using(() => new Response("busy", { status: 503 })))),
   );

@@ -27,7 +27,7 @@ export interface DocParser {
  * - `unavailable`: the service is to blame. Keep the file and try later.
  * - `refused`: the key or the settings are wrong. Someone has to change them.
  */
-export type DocParserErrorCode = "unreadable" | "unavailable" | "refused";
+export type DocParserErrorCode = DocParserFailure["code"];
 
 export class DocParserError extends Error {
   override name = "DocParserError";
@@ -38,15 +38,9 @@ export class DocParserError extends Error {
   }
 }
 
-const CODES = {
-  FileUnreadable: "unreadable",
-  ParserUnavailable: "unavailable",
-  ParserRefused: "refused",
-} as const satisfies Record<DocParserFailure["_tag"], DocParserErrorCode>;
-
 const errorOf = (failure: DocParserFailure) =>
   new DocParserError(
-    CODES[failure._tag],
+    failure.code,
     failure.message,
     "cause" in failure ? { cause: failure.cause } : undefined,
   );
