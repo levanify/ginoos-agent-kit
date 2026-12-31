@@ -13,7 +13,7 @@
     "test": "node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
     "bench": "PRODUCTS=\"${PRODUCTS:-$PWD/..}\" node scripts/bench.mjs tsx evals/tools.ts",
     "check": "pnpm run standard && node scripts/bench.mjs --check && pnpm run lint && pnpm run typecheck && pnpm run test",
-    "pilot": "tsc -p pilot/tsconfig.json && tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/run.ts",
+    "pilot": "effect-tsgo tsc -p pilot/tsconfig.json && tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/run.ts",
     "plugins": "node scripts/plugins.ts",
     "demo": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo",
     "demo:video": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo --video",
@@ -22,7 +22,7 @@
     "standard": "node scripts/standard.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "fleet": "node scripts/fleet.mjs",
     "siblings": "node scripts/siblings.mjs"
   },
@@ -36,7 +36,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
     "@types/node": "^26.6.12",
+    "effect": "4.2.3",
     "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "7.1.2"
