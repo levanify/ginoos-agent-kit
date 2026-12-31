@@ -2,14 +2,14 @@
 import type { People as PeopleOfPromises } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
 import type { Bucket } from "@agent-kit/database/effect";
-import { bridge, webHandler } from "@agent-kit/product/effect";
-import { Effect, Layer, Result } from "effect";
+import { bridge, Stopping, webHandler } from "@agent-kit/product/effect";
+import { Deferred, Effect, Layer, Result } from "effect";
 import { projectOf } from "./address.ts";
 import { videoApp } from "./app.ts";
 import type * as cuts from "./cut.ts";
 import { RenderFailed } from "./errors.ts";
 import { type Asset, Renderer } from "./film.ts";
-import { live } from "./live.ts";
+import { live, ownRenderer } from "./live.ts";
 import { using } from "./programs.ts";
 import { type Media, plain, Refusal, refusalOf, type Video } from "./promises.ts";
 
@@ -58,15 +58,32 @@ const rendererOf = (render: Render) =>
     }),
   );
 
+/** Without this, a caller who waits for a film would hold up `close`, and the film would be lost all the same. */
+const untilClosed = Layer.effect(
+  Renderer,
+  Effect.map(Renderer, ({ render }) =>
+    Renderer.of({
+      render: (...input) => {
+        const closed = Effect.andThen(
+          Effect.flatMap(Stopping, Deferred.await),
+          new RenderFailed({ message: "Video was closed before the film was done. Start it again." }),
+        );
+        return Effect.raceFirst(render(...input), closed);
+      },
+    }),
+  ),
+);
+
 /** Give `app.fetch` the requests, and call `close` at the end. A film that is being made then has failed. */
 export function createVideo({ origin: address, people, render, ...options }: VideoOptions) {
   const opened = Effect.gen(function* () {
     const { origin, scopes } = projectOf(address);
     const definition = videoApp(origin);
     const { run, close } = bridge(
-      live({ origin, ...options }, render && rendererOf(render)).pipe(
-        Layer.provideMerge(layerFrom(people, scopes)),
-      ),
+      live(
+        { origin, ...options },
+        Layer.provide(untilClosed, render ? rendererOf(render) : ownRenderer),
+      ).pipe(Layer.provideMerge(layerFrom(people, scopes))),
     );
     const answer = yield* Effect.promise(() => run(webHandler(definition)));
     const fetch = (request: Request): Promise<Response> => answer(request);

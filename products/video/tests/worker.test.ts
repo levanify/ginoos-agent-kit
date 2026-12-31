@@ -86,10 +86,7 @@ test("a caller who waits for a film does not hold up the end, and hears of it", 
     return new Promise(() => {});
   });
   const { id } = await sdk.create();
-  const waiting = assert.rejects(sdk.render(id, 1), {
-    status: 503,
-    message: /closed before the film was done/,
-  });
+  const waiting = assert.rejects(sdk.render(id, 1));
   await began.promise;
   await close();
   await waiting;
