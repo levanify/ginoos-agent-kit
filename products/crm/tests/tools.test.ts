@@ -6,9 +6,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { type TestContext, test } from "node:test";
 import type { Done } from "@agent-access/client";
-import { Members } from "../src/members.ts";
 import type { ToolName } from "../src/actions.ts";
-import { first, organizations } from "./crew.ts";
+import { first, membersOf, organizations } from "./crew.ts";
 
 /** Records of Alex, at version 1. The deal is only for Alex. */
 type Prepared = Record<
@@ -202,18 +201,20 @@ async function prepare(t: TestContext) {
     ...{ me: me.id, company, person, deal: shared, secret, meeting, task },
   };
   /** Everything that is stored for the team. */
-  const rows = db.of(team);
-  const everything = () => [
-    rows.all(
-      "SELECT * FROM records WHERE organization=:organization ORDER BY id",
-    ),
-    rows.all(
-      "SELECT * FROM history WHERE organization=:organization ORDER BY id,version",
-    ),
-    rows.all(
-      "SELECT * FROM receipts WHERE organization=:organization ORDER BY key",
-    ),
-  ];
+  const everything = () =>
+    db
+      .of(team)
+      .read(async (rows) => [
+        await rows.all(
+          "SELECT * FROM records WHERE organization=$1 ORDER BY id",
+        ),
+        await rows.all(
+          "SELECT * FROM history WHERE organization=$1 ORDER BY id,version",
+        ),
+        await rows.all(
+          "SELECT * FROM receipts WHERE organization=$1 ORDER BY key",
+        ),
+      ]);
   const http = async (
     [method, path, body]: [string, string, object?],
     headers: Record<string, string> = {},
@@ -275,9 +276,11 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
     const world = await prepare(t);
     const { access, agent, prepared, alex, pat, team, everything } = world;
     const given = input(prepared);
-    const before = everything();
+    const before = await everything();
     const reader = agent(alex, team, { scopes: ["read"] });
-    new Members(world.db.of(team)).setRole(world.patsId, "viewer");
+    await membersOf(world.db, team, (members) =>
+      members.setRole(world.patsId, "viewer"),
+    );
     const viewer = agent(pat, team);
     for (const only of [reader, viewer]) {
       const code = codeOf(await only.call(`crm_${name}`, given));
@@ -299,7 +302,7 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
     for (const id of Object.values(prepared)) assert.ok(!answer.includes(id));
     if (/"(id|companyId|personIds|interactionId)"/.test(JSON.stringify(given)))
       assert.equal(codeOf(elsewhere), "not_found");
-    assert.deepEqual(everything(), before);
+    assert.deepEqual(await everything(), before);
 
     access.disallow(reader.token);
     assert.equal((await reader.send("tools/list")).status, 401);
@@ -308,27 +311,27 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
   test(`${name}: changes nothing when it is sent again`, async (t) => {
     const { direct, prepared, everything } = await prepare(t);
     const given = input(prepared);
-    const before = everything();
+    const before = await everything();
     const answer = await direct.call(`crm_${name}`, given);
-    const once = everything();
+    const once = await everything();
     assert.equal(
       JSON.stringify(before) === JSON.stringify(once),
       !writes(name),
     );
     assert.equal(first(once).length - first(before).length, adds);
     assert.deepEqual(await direct.call(`crm_${name}`, given), answer);
-    assert.deepEqual(everything(), once);
+    assert.deepEqual(await everything(), once);
   });
 
   test(`${name}: refuses what it does not know`, async (t) => {
     const { direct, prepared, everything } = await prepare(t);
-    const before = everything();
+    const before = await everything();
     const reply = await direct.call(`crm_${name}`, {
       ...input(prepared),
       surprise: true,
     });
     assert.equal(codeOf(reply), "invalid");
-    assert.deepEqual(everything(), before);
+    assert.deepEqual(await everything(), before);
   });
 
   test(`${name}: tells Agent Access that it was used, and nothing that somebody wrote`, async (t) => {
@@ -360,12 +363,12 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
       const { agent, pat, team, prepared, direct, everything } = world;
       const theirs = hidden(prepared);
       const never = hidden({ ...prepared, secret: randomUUID() });
-      const before = everything();
+      const before = await everything();
       const pats = agent(pat, team);
       const refused = await pats.call(`crm_${name}`, theirs);
       assert.equal(codeOf(refused), "not_found");
       assert.deepEqual(await pats.call(`crm_${name}`, never), refused);
-      assert.deepEqual(everything(), before);
+      assert.deepEqual(await everything(), before);
       assert.equal((await direct.call(`crm_${name}`, theirs)).isError, false);
     });
 
@@ -374,7 +377,7 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
       const { direct, prepared, everything } = await prepare(t);
       const given = input(prepared);
       await direct.call(`crm_${name}`, given);
-      const once = everything();
+      const once = await everything();
       const field = name.startsWith("update_") ? "changes" : "data";
       const other = {
         ...given,
@@ -384,7 +387,7 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
         codeOf(await direct.call(`crm_${name}`, other)),
         "key_reused",
       );
-      assert.deepEqual(everything(), once);
+      assert.deepEqual(await everything(), once);
     });
 
   if (name.startsWith("update_"))
@@ -392,10 +395,10 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
       const { direct, prepared, everything } = await prepare(t);
       const given = input(prepared);
       await direct.call(`crm_${name}`, given);
-      const once = everything();
+      const once = await everything();
       const late = { ...given, key: "late" };
       assert.equal(codeOf(await direct.call(`crm_${name}`, late)), "stale");
-      assert.deepEqual(everything(), once);
+      assert.deepEqual(await everything(), once);
     });
 }
 

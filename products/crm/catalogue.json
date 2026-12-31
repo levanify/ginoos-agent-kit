@@ -67,7 +67,7 @@
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/tools.test.ts: changes nothing when it is sent again",
       "tests/tools.test.ts: refuses a key that was used for something else",
-      "tests/crm.test.ts: atomic interaction, retries, stale edits, task history and persistent state"
+      "tests/crm.test.ts: atomic interaction, retries, stale edits and task history"
     ],
     "update_company": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
@@ -341,12 +341,12 @@
       "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
     ],
     "pnpm mcp": [
-      "tests/crm.test.ts: client can log, query and edit via a shared database",
+      "tests/crm.test.ts: client can log, query and edit",
       "tests/server.test.ts: MCP over stdio needs the token of a member",
       "tests/migrations.test.ts: a write waits for another process that is writing"
     ],
     "pnpm backup": [
-      "tests/commands.test.ts: a backup is made while CRM is used, holds everything, and overwrites nothing"
+      "tests/commands.test.ts: a backup of the built-in database holds everything, starts a new one, and overwrites nothing"
     ],
     "pnpm privacy review": [
       "tests/commands.test.ts: old linked tasks are found and restricted on the server"

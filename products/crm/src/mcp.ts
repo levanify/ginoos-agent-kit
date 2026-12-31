@@ -2,17 +2,22 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { callerOf } from "./actions.ts";
 import { Crm } from "./crm.ts";
-import { Database, dbPath } from "./database.ts";
+import { Database } from "./database.ts";
 import { localDirectory } from "./directory.ts";
 import { refuse } from "./errors.ts";
 import { LOCAL, Members } from "./members.ts";
 import { createMcp } from "./tools.ts";
 
 process.umask(0o077);
-const db = new Database(dbPath());
+// Only messages of MCP may go to the standard output.
+console.log = console.error;
+const db = await Database.fromSettings();
 /** Asked for every request, because the token can be revoked while this runs. */
-function enter() {
-  const member = new Members(db.of(LOCAL)).ofToken(process.env.CRM_TOKEN ?? "");
+async function enter() {
+  const token = process.env.CRM_TOKEN ?? "";
+  const member = await db
+    .of(LOCAL)
+    .read((rows) => new Members(rows).ofToken(token));
   if (!member) refuse("unauthorized", "A valid CRM token is required");
   return new Crm(
     db,
@@ -20,5 +25,5 @@ function enter() {
     localDirectory,
   );
 }
-enter();
+await enter();
 await createMcp(callerOf(enter)).connect(new StdioServerTransport());

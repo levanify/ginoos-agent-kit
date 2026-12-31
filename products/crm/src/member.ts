@@ -1,6 +1,5 @@
-import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { Database, dbPath } from "./database.ts";
+import { Database } from "./database.ts";
 import { LOCAL, Members } from "./members.ts";
 
 const usage = `Expected one of
@@ -19,18 +18,29 @@ const {
   allowPositionals: true,
   options: { organization: { type: "string" } },
 });
-// A misspelled path must not make a new database, except for the first member of all.
-if (command !== "add" && !existsSync(dbPath()))
-  throw Error(`There is no database at ${dbPath()}`);
-const db = new Database(dbPath());
-const members = new Members(db.of(organization));
 const local = organization === LOCAL;
-if (command === "list") console.table(members.list());
-else if (command === "role" && subject && role) members.setRole(subject, role);
-else if (command === "add" && subject && local)
-  console.log(members.add(subject, role));
-else if (command === "rotate" && subject && local)
-  console.log(members.rotate(subject));
-else if (command === "revoke" && subject && local) members.revoke(subject);
-else throw Error(usage);
-db.close();
+/** What to do, chosen before the database opens. It gives what there is to show. */
+function choose(): (members: Members) => Promise<unknown> {
+  if (command === "list") return (members) => members.list();
+  if (command === "role" && subject && role)
+    return (members) => members.setRole(subject, role);
+  if (command === "add" && subject && local)
+    return (members) => members.add(subject, role);
+  if (command === "rotate" && subject && local)
+    return (members) => members.rotate(subject);
+  if (command === "revoke" && subject && local)
+    return (members) => members.revoke(subject);
+  throw Error(usage);
+}
+const work = choose();
+// Only the first member of all may make a new database.
+const db = await Database.fromSettings({ create: command === "add" });
+try {
+  const result = await db
+    .of(organization)
+    .write((rows) => work(new Members(rows)));
+  if (command === "list") console.table(result);
+  else if (result !== undefined) console.log(result);
+} finally {
+  await db.close();
+}

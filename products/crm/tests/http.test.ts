@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Filter, kinds } from "../src/client.ts";
-import { Database } from "../src/database.ts";
 import { application } from "../src/http.ts";
 import { version } from "../src/version.ts";
 import { local } from "./crew.ts";
@@ -35,7 +34,7 @@ test("a list is narrowed by each filter, and says how many there are", async (t)
 });
 
 test("the document describes every route of the API and no other", async (t) => {
-  const { url, a } = await local(t);
+  const { db, url, a } = await local(t);
   const spec = await (await fetch(`${url}/openapi.json`)).json();
   assert.equal(spec.info.version, version);
   const described = Object.entries<object>(spec.paths).flatMap(
@@ -44,7 +43,7 @@ test("the document describes every route of the API and no other", async (t) => 
         (method) => `${method.toUpperCase()} /v1${path}`,
       ),
   );
-  const { routes } = application(new Database(":memory:"), url);
+  const { routes } = application(db, url);
   const offered = routes
     .filter(
       ({ method, path }) =>
@@ -93,4 +92,20 @@ test("an answer is never kept, and a page elsewhere cannot show or read it", asy
   assert.equal(headers.get("cache-control"), "no-store");
   assert.equal(headers.get("x-content-type-options"), "nosniff");
   assert.equal(headers.get("access-control-allow-origin"), null);
+});
+
+test("the character 0, which Postgres refuses in a text, breaks nothing", async (t) => {
+  const { api, url, a } = await local(t);
+  // As long as an id, which is looked up among the members.
+  const notes = `\0${"x".repeat(35)}`;
+  const { id } = await api.create("people", { name: "Noor \0 Khan", notes });
+  const { name, notes: kept } = await api.get("people", id);
+  assert.deepEqual([name, kept], ["Noor \0 Khan", notes]);
+  assert.equal((await api.history("people", id)).length, 1);
+  for (const path of ["people/%00", "people/%00/history", "people?q=%00"]) {
+    const { status } = await fetch(`${url}/v1/${path}`, {
+      headers: { authorization: `Bearer ${a.token}` },
+    });
+    assert.equal(status, path.includes("?") ? 200 : 404, path);
+  }
 });

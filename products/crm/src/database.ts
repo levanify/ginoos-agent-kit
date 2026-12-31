@@ -1,92 +1,125 @@
-import { closeSync, mkdirSync, openSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync } from "node:fs";
 import {
-  backup,
-  DatabaseSync,
-  type SQLInputValue,
-  type SQLOutputValue,
-} from "node:sqlite";
-import { MIGRATIONS } from "./migrations.ts";
+  type Database as Postgres,
+  openDatabase,
+  type Sql,
+  type Value,
+} from "@agent-kit/database";
+import { z } from "zod";
+import { MIGRATIONS, ORGANIZATION, ROLE } from "./migrations.ts";
+import { SQLITE } from "./sqlite.ts";
 
-export const dbPath = () => process.env.CRM_DB ?? "data/crm.sqlite";
+/**
+ * SQL that names the organization it is about, which is always `$1`. The compiler refuses a statement that does
+ * not. One that names it and still asks for others finds nothing, because of the rules in src/migrations.ts.
+ */
+type Scoped = `${string}organization${string}$1${string}`;
 
-/** SQL that names the organization it is about. The compiler refuses a statement that does not. */
-type Scoped = `${string}:organization${string}`;
-type Values = Record<string, SQLInputValue>;
-type Found = Record<string, SQLOutputValue>;
-
-/** The rows of one organization. There is no other way to read or change what is stored. */
+/** The rows of one organization. The values that are given stand in the text from `$2` on. */
 export interface Rows {
-  all(sql: Scoped, values?: Values): Found[];
-  get(sql: Scoped, values?: Values): Found | undefined;
+  all<T extends object>(sql: Scoped, values?: readonly Value[]): Promise<T[]>;
+  get<T extends object>(
+    sql: Scoped,
+    values?: readonly Value[],
+  ): Promise<T | undefined>;
   /** Gives how many rows changed. */
-  run(sql: Scoped, values?: Values): number;
+  run(sql: Scoped, values?: readonly Value[]): Promise<number>;
+}
+/** There is no other way to read or change what is stored. */
+export interface Organization {
+  /**
+   * Waits for nobody, and cannot write. Another request can write between two statements here, and the second one
+   * then sees it.
+   */
+  read<T>(work: (rows: Rows) => Promise<T>): Promise<T>;
+  /** All of it or nothing, one after the other in each organization. So what it read stays true until it ends. */
+  write<T>(work: (rows: Rows) => Promise<T>): Promise<T>;
 }
 
+const rowsOf = (sql: Sql, organization: string): Rows => ({
+  all: (text, values = []) => sql.all(text, [organization, ...values]),
+  get: (text, values = []) => sql.one(text, [organization, ...values]),
+  run: (text, values = []) => sql.run(text, [organization, ...values]),
+});
+
+interface Options {
+  /** Most connections to a server. */
+  pool?: number | undefined;
+  /** Fills a new database on a server from the SQLite file of an earlier version. */
+  file?: string | undefined;
+  /** Starts from a copy that `copy` made. */
+  start?: Blob | undefined;
+}
 export class Database {
-  #db: DatabaseSync;
-  /** Creates the file if there is none, and brings an older one up to date. */
-  constructor(path: string) {
-    if (path !== ":memory:")
-      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    this.#db = new DatabaseSync(path);
-    try {
-      this.#db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;");
-      this.transaction("write", () => this.#migrate());
-    } catch (error) {
-      this.close();
-      throw error;
-    }
+  readonly #db: Postgres;
+  private constructor(db: Postgres) {
+    this.#db = db;
   }
-  #migrate() {
-    const version = Number(
-      this.#db.prepare("PRAGMA user_version").get()?.user_version,
+  /** `url` is a server, a folder, `memory:` or the SQLite file of an earlier version. */
+  static async open(url: string, { pool, file, start }: Options = {}) {
+    return new Database(
+      await openDatabase({
+        url,
+        name: "crm",
+        migrations: MIGRATIONS,
+        pool,
+        start,
+        sqlite: { ...SQLITE, file },
+      }),
     );
-    if (version > MIGRATIONS.length)
-      throw Error("A newer version of CRM made this database. Update CRM.");
-    for (const step of MIGRATIONS.slice(version)) this.#db.exec(step);
-    this.#db.exec(`PRAGMA user_version=${MIGRATIONS.length}`);
   }
-  of(organization: string): Rows {
-    const values = (given?: Values) => ({ ...given, organization });
+  /** The database that the settings name. A misspelled path makes no new one if `create` is false. */
+  static async fromSettings({ create = true } = {}) {
+    const { DATABASE_URL, DATABASE_POOL, SQLITE_FILE } = process.env;
+    if (!DATABASE_URL) {
+      const path = folder();
+      if (!create && !existsSync(path))
+        throw Error(`There is no database at ${path}`);
+      return Database.open(path);
+    }
+    return Database.open(DATABASE_URL, {
+      pool: DATABASE_POOL
+        ? z.coerce.number().int().positive().parse(DATABASE_POOL)
+        : undefined,
+      file: SQLITE_FILE || undefined,
+    });
+  }
+  of(organization: string): Organization {
+    const as = (settings: Record<string, string> = {}) => ({
+      role: ROLE,
+      settings: { [ORGANIZATION]: organization, ...settings },
+    });
     return {
-      all: (sql, given) => this.#db.prepare(sql).all(values(given)),
-      get: (sql, given) => this.#db.prepare(sql).get(values(given)),
-      run: (sql, given) =>
-        Number(this.#db.prepare(sql).run(values(given)).changes),
+      read: (work) =>
+        this.#db.transaction((sql) => work(rowsOf(sql, organization)), {
+          as: as({ transaction_read_only: "on" }),
+        }),
+      write: (work) =>
+        this.#db.transaction((sql) => work(rowsOf(sql, organization)), {
+          lock: `organization:${organization}`,
+          as: as(),
+        }),
     };
   }
-  /** All of it or nothing. A write waits until no other process writes. */
-  transaction<T>(kind: "read" | "write", work: () => T): T {
-    this.#db.exec(kind === "write" ? "BEGIN IMMEDIATE" : "BEGIN");
-    try {
-      const result = work();
-      this.#db.exec("COMMIT");
-      return result;
-    } catch (error) {
-      if (this.#db.isTransaction) this.#db.exec("ROLLBACK");
-      throw error;
-    }
+  /** A copy of everything, only of a database that is not on a server. */
+  copy() {
+    return this.#db.copy();
   }
   close() {
-    this.#db.close();
+    return this.#db.close();
   }
 }
 
-/** Copies a database that may be in use to a new file, as it is and without a migration. */
-export async function snapshot(path: string, target: string) {
-  const db = new DatabaseSync(path, { readOnly: true });
-  try {
-    closeSync(openSync(target, "wx", 0o600));
-    await backup(db, target);
-  } finally {
-    db.close();
-  }
-  const copy = new DatabaseSync(target, { readOnly: true });
-  try {
-    if (copy.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok")
-      throw Error("Backup failed integrity check");
-  } finally {
-    copy.close();
-  }
+/** The file of versions before v0.4. */
+const OLD = "data/crm.sqlite";
+/**
+ * Where the built-in database is. `CRM_DB` can still name the file of an earlier version. Its data moves into a folder
+ * beside it, which is also found when somebody has removed the file since.
+ */
+function folder() {
+  const moved = (path: string) => `${path}.postgres`;
+  const path =
+    process.env.CRM_DB ||
+    ([OLD, moved(OLD)].some(existsSync) ? OLD : "data/crm");
+  return !existsSync(path) && existsSync(moved(path)) ? moved(path) : path;
 }

@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { CrmClient, day, openTasks } from "../src/client.ts";
 import { Crm } from "../src/crm.ts";
-import { Database } from "../src/database.ts";
 import { localDirectory } from "../src/directory.ts";
 import { LOCAL } from "../src/members.ts";
 import { restrict, review } from "../src/privacy.ts";
-import { first, local as setup } from "./crew.ts";
+import { first, local as setup, membersOf, place, serve } from "./crew.ts";
 
 const meeting = {
   name: "Meet Noor",
@@ -17,8 +17,8 @@ const meeting = {
   channel: "Meeting" as const,
   followUp: { name: "Send deck", due: "2026-05-03" },
 };
-test("atomic interaction, retries, stale edits, task history and persistent state", async (t) => {
-  const { api, path, a } = await setup(t);
+test("atomic interaction, retries, stale edits, and task history", async (t) => {
+  const { api, db, a } = await setup(t);
   const p = await api.create("people", { name: "Noor" });
   const data = { ...meeting, personIds: [p.id] };
   const [logged, second] = await Promise.all([
@@ -40,14 +40,12 @@ test("atomic interaction, retries, stale edits, task history and persistent stat
     { status: 409 },
   );
   assert.equal((await api.history("tasks", first(items).id)).length, 2);
-  const copy = new Database(path);
   const again = new Crm(
-    copy,
+    db,
     { organization: LOCAL, member: a.id, write: true, via: "api" },
     localDirectory,
   );
-  assert.equal(first(again.list("tasks", {}).items).status, "Done");
-  copy.close();
+  assert.equal(first((await again.list("tasks", {})).items).status, "Done");
 });
 test("restricted and private activity cannot leak via links, search, direct lookup or history", async (t) => {
   const { api, b, url } = await setup(t);
@@ -90,14 +88,14 @@ test("restricted and private activity cannot leak via links, search, direct look
   assert.equal((await api.workspace()).interactions.length, 2);
 });
 test("HTTP authentication, revocation and read-only grants", async (t) => {
-  const { url, members, viewer, a } = await setup(t);
+  const { db, url, viewer, a } = await setup(t);
   assert.equal((await fetch(`${url}/v1/workspace`)).status, 401);
   const read = new CrmClient(url, viewer.token);
   await read.workspace();
   await assert.rejects(read.create("people", { name: "Noor" }), {
     status: 403,
   });
-  members.revoke(a.id);
+  await membersOf(db, LOCAL, (members) => members.revoke(a.id));
   await assert.rejects(new CrmClient(url, a.token).workspace(), {
     status: 401,
   });
@@ -154,25 +152,20 @@ test("calendar dates and snoozes preserve original deadlines", async (t) => {
   );
 });
 for (const mode of ["http", "stdio"])
-  test(
-    "real MCP " +
-      mode +
-      " client can log, query and edit via a shared database",
-    async (t) => {
-      const { a, b, url, path, api } = await setup(t);
-      const client = new Client({ name: "test", version: "1" });
-      const transport =
-        mode === "http"
-          ? new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
-              requestInit: { headers: { Authorization: `Bearer ${a.token}` } },
-            })
-          : new StdioClientTransport({
-              command: process.execPath,
-              args: ["src/mcp.ts"],
-              env: { CRM_DB: path, CRM_TOKEN: a.token },
-            });
+  test(`real MCP ${mode} client can log, query and edit`, async (t) => {
+    const at = await place(t);
+    const [a, b] = await at.use((db) =>
+      membersOf(
+        db,
+        LOCAL,
+        async (members) =>
+          [await members.add("Alex"), await members.add("Pat")] as const,
+      ),
+    );
+    const client = new Client({ name: "test", version: "1" });
+    /** Works with the tools, and gives the ids of the interaction and of a private task. */
+    const work = async (transport: Transport) => {
       await client.connect(transport);
-      t.after(() => client.close());
       const call = async (name: string, args: Record<string, unknown>) => {
         const r = await client.callTool({
           name: `crm_${name}`,
@@ -202,17 +195,47 @@ for (const mode of ["http", "stdio"])
         version: 1,
         changes: { status: "Done" },
       });
-      assert.equal(first((await api.workspace()).tasks).status, "Done");
-      assert.equal(first(await api.history("tasks", i.followUpId)).via, "mcp");
-      const privateTask = await call("create_task", {
+      const personal = await call("create_task", {
         key: "personal",
         data: { ...meeting.followUp, interactionId: i.id, private: true },
       });
-      assert.equal(privateTask.private, true);
+      assert.equal(personal.private, true);
+      return { followUpId: i.followUpId, personal: personal.id };
+    };
+    /** What others see of it afterwards, over HTTP. */
+    const check = async (
+      url: string,
+      { followUpId, personal }: Awaited<ReturnType<typeof work>>,
+    ) => {
+      const api = new CrmClient(url, a.token);
+      assert.equal((await api.get("tasks", followUpId)).status, "Done");
+      assert.equal(first(await api.history("tasks", followUpId)).via, "mcp");
       const peer = new CrmClient(url, b.token);
-      await assert.rejects(peer.get("tasks", privateTask.id), { status: 404 });
-    },
-  );
+      await assert.rejects(peer.get("tasks", personal), { status: 404 });
+    };
+    if (mode === "http")
+      return at.use(async (db) => {
+        const url = await serve(t, db);
+        const headers = { Authorization: `Bearer ${a.token}` };
+        const done = await work(
+          new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+            requestInit: { headers },
+          }),
+        );
+        await client.close();
+        await check(url, done);
+      });
+    // Its own process, which has a folder to itself while it runs.
+    const done = await work(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: ["src/mcp.ts"],
+        env: { ...at.env, CRM_TOKEN: a.token },
+      }),
+    );
+    await client.close();
+    await at.use(async (db) => check(await serve(t, db), done));
+  });
 test("a past interaction keeps the previous employer and the OpenAPI document covers context", async (t) => {
   const { api, url } = await setup(t);
   const old = await api.create("companies", { name: "Old firm" });
@@ -382,11 +405,13 @@ test("offline privacy recovery protects history and retires cached write respons
     { name: "Confidential memo", ownerId: b.id },
     "edit",
   );
-  assert.equal(review(rows)[0]?.id, task.id);
-  assert.throws(() => restrict(rows, task.id, 1), /Version changed/);
+  assert.equal((await rows.read(review))[0]?.id, task.id);
+  const makePrivate = (version: number) =>
+    rows.write((rows) => restrict(rows, task.id, version));
+  await assert.rejects(makePrivate(1), /Version changed/);
   assert.equal((await peer.get("tasks", task.id)).name, task.name);
-  restrict(rows, task.id, 2);
-  assert.equal(review(rows).length, 0);
+  await makePrivate(2);
+  assert.equal((await rows.read(review)).length, 0);
   await assert.rejects(
     peer.update(
       "tasks",
@@ -421,7 +446,7 @@ test("an import takes quoted cells without the spaces around them, as its previe
 });
 
 test("a deal keeps its currency, and has only members in its team", async (t) => {
-  const { api, a, b, members } = await setup(t);
+  const { api, a, b, db } = await setup(t);
   const { id: companyId } = await api.create("companies", { name: "Lumen" });
   const deal = {
     ...{ name: "Renewal", companyId, amount: 100 },
@@ -436,7 +461,7 @@ test("a deal keeps its currency, and has only members in its team", async (t) =>
   const shared = await api.create("deals", { ...deal, team: [b.id] });
   assert.deepEqual(shared.team, [b.id]);
   const before = (await api.list("deals")).total;
-  members.revoke(b.id);
+  await membersOf(db, LOCAL, (members) => members.revoke(b.id));
   for (const id of [crypto.randomUUID(), b.id])
     await assert.rejects(api.create("deals", { ...deal, team: [a.id, id] }), {
       code: "invalid",

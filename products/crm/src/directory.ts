@@ -43,7 +43,25 @@ export function accessDirectories(db: Database, people: People) {
   }
 
   return (organization: string) => {
-    const members = new Members(db.of(organization));
+    const rows = db.of(organization);
+
+    /**
+     * Stores what Agent Access said about these people, or about everybody. Almost always it is known already, and
+     * then no request waits for others that write.
+     */
+    async function store(present: Map<string, Person>, about?: string[]) {
+      const known = await rows.read((rows) => new Members(rows).names(about));
+      const arrived = [...present.values()].filter(
+        ({ id, name }) => known.get(id) !== name,
+      );
+      const left = [...known.keys()].filter((id) => !present.has(id));
+      if (!arrived.length && !left.length) return;
+      await rows.write(async (rows) => {
+        const members = new Members(rows);
+        await members.arrived(arrived);
+        await members.left(left);
+      });
+    }
 
     async function follow(persons: string[]) {
       const present = new Map<string, Person>();
@@ -55,8 +73,7 @@ export function accessDirectories(db: Database, people: People) {
         for (const person of answers.flatMap((answer) => answer.people))
           present.set(person.id, person);
       }
-      members.arrived([...present.values()]);
-      members.left(persons.filter((id) => !present.has(id)));
+      await store(present, persons);
     }
 
     async function followAll() {
@@ -67,19 +84,17 @@ export function accessDirectories(db: Database, people: People) {
         for (const person of page?.people ?? []) present.set(person.id, person);
         const complete = !page?.more;
         if (!complete && present.size > before) continue;
-        db.transaction("write", () => {
-          members.arrived([...present.values()]);
-          // Somebody who is missing from a part of the list may well be there.
-          if (complete)
-            members.left(members.persons().filter((id) => !present.has(id)));
-        });
-        return;
+        // Somebody who is missing from a part of the list may well be there.
+        return store(present, complete ? undefined : [...present.keys()]);
       }
     }
 
     const directory: Directory = {
       async check(ids) {
-        const persons = members.persons(ids);
+        if (!ids.length) return;
+        const persons = await rows.read((rows) =>
+          new Members(rows).persons(ids),
+        );
         if (persons.length) await follow(persons);
       },
       async readAll() {
@@ -101,7 +116,10 @@ export function accessDirectories(db: Database, people: People) {
        */
       async memberOf(person: string): Promise<string> {
         await follow([person]);
-        return members.ofPerson(person) ?? refuse("forbidden", OUTSIDE);
+        const id = await rows.read((rows) =>
+          new Members(rows).ofPerson(person),
+        );
+        return id ?? refuse("forbidden", OUTSIDE);
       },
     };
   };

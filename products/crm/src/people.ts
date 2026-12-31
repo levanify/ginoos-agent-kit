@@ -133,11 +133,14 @@ function organizationOf(
 
 /** Without Agent Access: one organization on one computer. Whoever has a member's token is that member. */
 export function localDoor(db: Database): Door {
-  const members = new Members(db.of(LOCAL));
+  const rows = db.of(LOCAL);
   return {
     page: async () => null,
     async enter(request) {
-      const member = members.ofToken(bearer(request) ?? "");
+      const token = bearer(request) ?? "";
+      const member = await rows.read((rows) =>
+        new Members(rows).ofToken(token),
+      );
       if (!member)
         return unauthorized(
           "A valid CRM token is required",

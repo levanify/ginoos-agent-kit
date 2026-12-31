@@ -92,9 +92,12 @@ export function application(db: Database, origin: string, people?: People) {
   });
 
   app.use("/v1/*", enter);
-  app.use("/v1/*", (c, next) => {
+  app.use("/v1/*", async (c, next) => {
     const asked = c.req.header("x-member");
-    if (asked !== undefined && asked !== c.get("entered").caller.member().id)
+    if (
+      asked !== undefined &&
+      asked !== (await c.get("entered").caller.member()).id
+    )
       refuse(
         "signed_out",
         "Somebody else is signed in now, and nothing was saved. Sign in again.",

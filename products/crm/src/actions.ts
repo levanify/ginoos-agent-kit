@@ -41,7 +41,7 @@ export interface Ended {
 }
 /** Whoever sent a request. There is no other way from a request to the CRM, so every use has a name. */
 export interface Caller {
-  member(): Member;
+  member(): Promise<Member>;
   /** `input` is what was asked for. Everything that can be refused belongs into `work`. */
   act<T>(
     action: Action,
@@ -55,17 +55,17 @@ const itemOf = (value: unknown) => about.safeParse(value).data?.id ?? null;
 
 /** `enter` throws when they may not come in any more. `report` hears of each call once, however it ended. */
 export function callerOf(
-  enter: () => Crm,
+  enter: () => Crm | Promise<Crm>,
   report?: (ended: Ended) => void,
 ): Caller {
   return {
-    member: () => enter().me(),
+    member: async () => (await enter()).me(),
     async act(action, input, work) {
       const started = performance.now();
       const ended = (outcome: Ended["outcome"], item: string | null) =>
         report?.({ action, outcome, item, ms: performance.now() - started });
       try {
-        const value = await work(enter());
+        const value = await work(await enter());
         ended("ok", itemOf(input) ?? itemOf(value));
         return value;
       } catch (error) {
