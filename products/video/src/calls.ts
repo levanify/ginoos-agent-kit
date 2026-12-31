@@ -17,21 +17,33 @@ import {
 } from "./cut.ts";
 
 /** The server said no. `status` is that of HTTP. */
-export class VideoRefused extends Schema.TaggedError<VideoRefused>()("VideoRefused", {
-  status: Schema.Number,
-  message: Schema.String,
-}) {}
+export class VideoRefused extends Schema.TaggedError<VideoRefused, { readonly brand: unique symbol }>()(
+  "VideoRefused",
+  {
+    status: Schema.Number,
+    message: Schema.String,
+  },
+) {}
 /** There was no answer, or none of Video. It is not known whether a change was saved. */
-export class VideoUnreachable extends Schema.TaggedError<VideoUnreachable>()("VideoUnreachable", {
+export class VideoUnreachable extends Schema.TaggedError<
+  VideoUnreachable,
+  { readonly brand: unique symbol }
+>()("VideoUnreachable", {
   cause: Schema.Defect(),
 }) {}
 /** This is no ID of a project, or no revision. Nothing was sent. */
-export class WrongAddress extends Schema.TaggedError<WrongAddress>()("WrongAddress", {
-  message: Schema.String,
-}) {}
-export class WrongArchive extends Schema.TaggedError<WrongArchive>()("WrongArchive", {
-  message: Schema.String,
-}) {}
+export class WrongAddress extends Schema.TaggedError<WrongAddress, { readonly brand: unique symbol }>()(
+  "WrongAddress",
+  {
+    message: Schema.String,
+  },
+) {}
+export class WrongArchive extends Schema.TaggedError<WrongArchive, { readonly brand: unique symbol }>()(
+  "WrongArchive",
+  {
+    message: Schema.String,
+  },
+) {}
 export type VideoFailure = VideoRefused | VideoUnreachable | WrongAddress;
 
 export type Edit = Partial<typeof cut.Encoded>;

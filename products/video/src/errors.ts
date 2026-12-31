@@ -24,7 +24,10 @@ export const changed = () =>
 /** The answer of a rule that something in the request cannot be. */
 export const invalid = (message: string) => Result.fail(new Invalid({ message }));
 /** FFmpeg, Chromium or the disk. Whoever called it says what that means for the caller. */
-export class ToolFailed extends Schema.TaggedError<ToolFailed>()("ToolFailed", {
-  tool: Schema.String,
-  cause: Schema.Defect(),
-}) {}
+export class ToolFailed extends Schema.TaggedError<ToolFailed, { readonly brand: unique symbol }>()(
+  "ToolFailed",
+  {
+    tool: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {}

@@ -20,11 +20,11 @@ async function tell(message: Message) {
   for (const command of commands) await perform(command);
 }
 function reason(error: unknown) {
-  if (!(error instanceof api.RequestError) || error.status !== 401)
-    return error instanceof Error ? error.message : String(error);
+  const text = error instanceof Error ? error.message : String(error);
+  if (api.statusOf(error) !== 401) return text;
   if (isUnsaved(model)) return "Sign in again in another tab. What you typed is still here.";
   location.reload();
-  return error.message;
+  return text;
 }
 /** Does what a click asks for, and says when it is over or why it is not done. */
 async function attempt(message: Message) {
@@ -248,8 +248,7 @@ async function look() {
   try {
     await tell({ is: "tick" });
   } catch (error) {
-    const status = error instanceof api.RequestError ? error.status : undefined;
-    await tell({ is: "checked", video, problem: { text: reason(error), status } });
+    await tell({ is: "checked", video, problem: { text: reason(error), status: api.statusOf(error) } });
   }
 }
 setInterval(() => void look(), 3000);

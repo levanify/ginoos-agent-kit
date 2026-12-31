@@ -18,17 +18,22 @@ export type Asset<E> = (id: string) => Effect.Effect<Uint8Array, E>;
 
 export const compose = Effect.fn("compose")(function* (v: Video, media: readonly Media[], base = "") {
   const { html, timing } = pageOf(v, media, base);
-  return yield* using("HyperFrames", async () => {
-    const composition = await openComposition(html);
-    try {
-      composition.batch(() => {
-        for (const [i, t] of timing.entries()) composition.setTiming("hf-clip-" + i, t);
-      });
-      return composition.serialize();
-    } finally {
-      composition.dispose();
-    }
-  });
+  const opened = Effect.acquireRelease(
+    using("HyperFrames", () => openComposition(html)),
+    (composition) => Effect.sync(() => composition.dispose()),
+  );
+  const written = Effect.flatMap(opened, (composition) =>
+    Effect.try({
+      try: () => {
+        composition.batch(() => {
+          for (const [i, t] of timing.entries()) composition.setTiming("hf-clip-" + i, t);
+        });
+        return composition.serialize();
+      },
+      catch: (cause) => new ToolFailed({ tool: "HyperFrames", cause }),
+    }),
+  );
+  return yield* Effect.scoped(written);
 });
 
 /** Everything that the film needs, by name. */

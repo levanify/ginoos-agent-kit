@@ -41,12 +41,13 @@ const rendererOf = (render: Render) =>
     Renderer.of({
       render: <E>(video: Video, media: readonly Media[], asset: Asset<E>) =>
         Effect.gen(function* () {
+          const run = Effect.runPromiseWith(yield* Effect.context<never>());
           // Of a media file that could not be read, the first reason goes on as it is.
           const reasons: E[] = [];
           const noted = (id: string) =>
             Effect.tapError(asset(id), (reason) => Effect.sync(() => void reasons.push(reason)));
           return yield* using("render", (signal) =>
-            render(video, media, (id) => Effect.runPromise(noted(id), { signal }), signal),
+            render(video, media, (id) => run(noted(id), { signal }), signal),
           ).pipe(
             Effect.catchTag("ToolFailed", ({ cause }): Effect.Effect<never, E | RenderFailed> => {
               const [reason] = reasons;
@@ -60,25 +61,28 @@ const rendererOf = (render: Render) =>
   );
 
 /** Give `app.fetch` the requests, and call `close` at the end. A film that is being made then has failed. */
-export async function createVideo({ origin: address, people, render, ...options }: VideoOptions) {
-  const { origin, scopes } = projectOf(address);
-  const definition = videoApp(origin);
-  const { run, close } = bridge(
-    live({ origin, ...options }, render && rendererOf(render)).pipe(
-      Layer.provideMerge(layerFrom(people, scopes)),
-    ),
-  );
-  const answer = await run(webHandler(definition));
-  const fetch = (request: Request): Promise<Response> => answer(request);
-  return {
-    app: {
-      fetch,
-      /** The same for a path and what `fetch` takes. */
-      request: (path: string, init?: RequestInit) => fetch(new Request(new URL(path, origin), init)),
-      routes: [...(definition.open ?? []), ...definition.routes].flatMap(({ methods, path }) =>
-        methods.map((method) => ({ method, path })),
+export function createVideo({ origin: address, people, render, ...options }: VideoOptions) {
+  const opened = Effect.gen(function* () {
+    const { origin, scopes } = projectOf(address);
+    const definition = videoApp(origin);
+    const { run, close } = bridge(
+      live({ origin, ...options }, render && rendererOf(render)).pipe(
+        Layer.provideMerge(layerFrom(people, scopes)),
       ),
-    },
-    close,
-  };
+    );
+    const answer = yield* Effect.promise(() => run(webHandler(definition)));
+    const fetch = (request: Request): Promise<Response> => answer(request);
+    return {
+      app: {
+        fetch,
+        /** The same for a path and what `fetch` takes. */
+        request: (path: string, init?: RequestInit) => fetch(new Request(new URL(path, origin), init)),
+        routes: [...(definition.open ?? []), ...definition.routes].flatMap(({ methods, path }) =>
+          methods.map((method) => ({ method, path })),
+        ),
+      },
+      close,
+    };
+  });
+  return Effect.runPromise(opened);
 }

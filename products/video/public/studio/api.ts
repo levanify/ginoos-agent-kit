@@ -10,13 +10,10 @@ type Answers = {
   "/subtitles": { text: string };
 };
 
-export class RequestError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+const refused = (status: number, message: string) => Object.assign(new Error(message), { status });
+/** The status of a refusal, or undefined if there was no answer. */
+export const statusOf = (error: unknown) =>
+  error instanceof Error && "status" in error && typeof error.status === "number" ? error.status : undefined;
 async function answer(url: string, body?: object, headers: Record<string, string> = {}) {
   const file = body instanceof File;
   const response = await fetch("/api" + url, {
@@ -24,9 +21,9 @@ async function answer(url: string, body?: object, headers: Record<string, string
     headers: { ...(body && { "Content-Type": file ? body.type : "application/json" }), ...headers },
     body: file ? body : body ? JSON.stringify(body) : null,
   });
-  if (response.status === 401) throw new RequestError(401, "Sign in again.");
+  if (response.status === 401) throw refused(401, "Sign in again.");
   const data = await response.json();
-  if (!response.ok) throw new RequestError(response.status, data.error?.message || "Request failed");
+  if (!response.ok) throw refused(response.status, data.error?.message || "Request failed");
   return data;
 }
 export const me = (): Promise<Me> => answer("/me");

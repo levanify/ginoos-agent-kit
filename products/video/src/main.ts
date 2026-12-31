@@ -1,7 +1,7 @@
 /** `pnpm start`: Video with settings from the environment, until it is asked to stop. */
 import { layer as peopleLayer } from "@agent-access/client/effect";
 import { runProduct, serve } from "@agent-kit/product/effect/node";
-import { Effect, Layer } from "effect";
+import { Console, Effect, Layer } from "effect";
 import { videoApp } from "./app.ts";
 import { live, projectOf } from "./live.ts";
 import { readSettings } from "./settings.ts";
@@ -16,6 +16,6 @@ const main = Effect.gen(function* () {
   yield* serve(videoApp(origin), { port, host, lastAnswers: "3 seconds" }).pipe(
     Effect.provideContext(services),
   );
-  yield* Effect.sync(() => console.log(`Agent Video listening at ${origin}`));
+  yield* Console.log(`Agent Video listening at ${origin}`);
 });
 runProduct(main, Layer.empty);
