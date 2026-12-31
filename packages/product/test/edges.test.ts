@@ -176,6 +176,16 @@ test("HTTP: headers, files, limits, methods and who is not signed in", async () 
   assert.equal(await (await ask("/files/a/b")).text(), "a/b");
   assert.equal((await ask("/nothing")).status, 404);
   assert.equal((await ask("/v1/notes/")).status, 404);
+  for (const path of [
+    "/Healthz",
+    "/V1/notes/n_1",
+    "/healthz/",
+    "//healthz",
+    "/healthz;a=1",
+    "/%68ealthz",
+  ])
+    assert.equal((await ask(path)).status, 404, path);
+  assert.equal(await (await ask("/files/A%20b%2Fc/%C3%B6")).text(), "A b/c/ö");
   const long = "x".repeat(1_001);
   assert.equal((await ask("/echo", { method: "POST", body: long })).status, 413);
   const stream = new Blob([long]).stream();

@@ -201,7 +201,8 @@ export const httpApp = <
 
 type Found<R> = { readonly route: Route<R>; readonly params: Record<string, string> };
 function finder<R>(routes: readonly Route<R>[]) {
-  const ways = FindMyWay.make<Route<R>>({ ignoreTrailingSlash: false, maxParamLength: 4_096 });
+  // A path is only itself. Another spelling that also got here would pass a check that looks at the path.
+  const ways = FindMyWay.make<Route<R>>({ ...FindMyWay.strictConfig, maxParamLength: 4_096 });
   for (const each of routes) ways.on(each.methods, each.path, each);
   return (method: string, url: URL): Found<R> | undefined => {
     const found = ways.find(method === "HEAD" ? "GET" : method, url.pathname);

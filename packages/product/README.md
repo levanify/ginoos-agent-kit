@@ -205,4 +205,5 @@ anything (`UPDATE_CONTRACT=1`), and keep `checkContract` as it is. Same shape: n
   2024-10-07 to 2025-11-25 and 2026-07-28, HTTP and standard input. It is tried with `@modelcontextprotocol/client` 2.6.0 and `sdk` 1.32.3. It answers
   in JSON, never as an event stream; clients must accept both.
 - **No WebSocket.** Only Office has them, on Bun: keep `Bun.serve` there, and give it `webHandler(app)` for the rest.
+- A path is only itself: `/Healthz`, `/healthz/` and `/healthz;x` are other paths. Parameters arrive decoded.
 - `404` for an unknown path is the text `404 Not Found`; `missing` in `httpApp` changes it.
