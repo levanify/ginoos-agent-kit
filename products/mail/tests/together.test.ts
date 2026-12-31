@@ -72,6 +72,24 @@ test('requests of one sync whose token ends in the middle share one renewal', as
   assert.equal((await m.db.list(m.a)).length, 4)
 })
 
+test('requests that need a new token at the same moment share a renewal that fails too', async () => {
+  let asked = 0
+  const m = await fake('gmail', async (path) => {
+    if (path !== '/token') return absent()
+    asked++
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    return new Response(null, { status: 503 })
+  })
+  await m.db.change(m.a, { grant: { ...grant, expires: 0 } })
+  const a = await m.db.account(m.who, m.a.id)
+  const tokens = () => Promise.allSettled(times(4, () => m.mail.auth.token(a)))
+  assert.deepEqual(new Set((await tokens()).map((r) => r.status)), new Set(['rejected']))
+  assert.equal(asked, 1)
+  // It is not kept: the next one asks again.
+  await tokens()
+  assert.equal(asked, 2)
+})
+
 test('a renewal that ends after the mailbox was connected again keeps the newer access', async () => {
   const m = await strict(0)
   const newer = { ...grant, access: 'newer', refresh: 'newer-refresh' }

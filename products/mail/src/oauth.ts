@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto'
 import { Clock, Context, Effect, Layer, RcMap, Redacted, Schema, Semaphore } from 'effect'
 import * as oauth from 'oauth4webapi'
 import type { Who } from './accounts.ts'
-import { accessEnded, notSetUp, signInFailed } from './failures.ts'
+import { accessEnded, notSetUp, type RemoteFailure, signInFailed } from './failures.ts'
 import type { AccountId } from './inputs.ts'
 import { numeric, Outside, parsed } from './outside.ts'
 import { Setup } from './setup.ts'
-import { Store } from './store.ts'
+import { type DatabaseError, Store } from './store.ts'
 import type { Grant, Local } from './stored.ts'
 import type { Provider } from './types.ts'
 
@@ -58,12 +58,17 @@ type Begin = {
   readonly accountId?: AccountId | undefined
 }
 
+type Renewal = { readonly lane: Semaphore.Semaphore; failed?: RemoteFailure | DatabaseError }
+
 export class Authorization extends Context.Service<Authorization>()('agent-mail/Authorization', {
   make: Effect.gen(function* () {
     const store = yield* Store,
       outside = yield* Outside,
       setup = yield* Setup
-    const lanes = yield* RcMap.make({ lookup: (_: AccountId) => Semaphore.make(1) })
+    /** Whoever needs new access for an account now. It is forgotten when nobody does. */
+    const lanes = yield* RcMap.make({
+      lookup: (_: AccountId) => Effect.map(Semaphore.make(1), (lane): Renewal => ({ lane })),
+    })
 
     /** The address at the provider where the person says yes. */
     const begin = Effect.fn('Authorization.begin')(function* ({ owner }: Pick<Who, 'owner'>, asked: Begin) {
@@ -167,16 +172,19 @@ export class Authorization extends Context.Service<Authorization>()('agent-mail/
     }, Effect.uninterruptible)
     /**
      * A provider may end the access when the same refresh token comes twice, so requests that need a new token at the
-     * same moment share one renewal. Other servers cannot ask meanwhile, because they have not claimed the account.
+     * same moment share one renewal, also one that fails. Other servers cannot ask meanwhile, because they have not
+     * claimed the account.
      */
     const token = Effect.fn('Authorization.token')(function* (a: Local) {
       const old = Effect.map(Clock.currentTimeMillis, (now) => !a.grant || a.grant.expires < now + 60000)
       if (yield* old) {
-        const lane = yield* RcMap.get(lanes, a.id)
-        yield* lane.withPermit(
+        const shared = yield* RcMap.get(lanes, a.id)
+        yield* shared.lane.withPermit(
           Effect.gen(function* () {
             if (!a.grant) return yield* accessEnded()
-            if (yield* old) yield* renew(a, a.grant)
+            if (!(yield* old)) return
+            if (shared.failed) return yield* Effect.fail(shared.failed)
+            yield* Effect.tapError(renew(a, a.grant), (error) => Effect.sync(() => (shared.failed = error)))
           }),
         )
       }
