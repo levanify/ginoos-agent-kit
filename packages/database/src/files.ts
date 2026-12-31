@@ -121,6 +121,23 @@ export function openFiles(db: Database, bucket?: Bucket): Files {
 }
 
 export type Method = "PUT" | "GET" | "DELETE";
+/** Asks once. The caller says what happens when the storage is busy. */
+export function asker({ url, ...keys }: Bucket) {
+  const client = new AwsClient({ ...keys, service: "s3" });
+  return async (method: Method, object: string, signal: AbortSignal, bytes?: Uint8Array) => {
+    const body = bytes && { body: bytes as Uint8Array<ArrayBuffer> };
+    const response = await fetch(await client.sign(`${url}/${object}`, { method, ...body }), {
+      signal,
+    });
+    const answer = new Uint8Array(await response.arrayBuffer());
+    const isDone = response.ok || (method === "DELETE" && response.status === 404);
+    const code = new TextDecoder().decode(answer).match(/<Code>(\w+)<\/Code>/)?.[1] ?? "";
+    return { isDone, status: response.status, said: `${response.status} ${code}`.trim(), answer };
+  };
+}
+/** What a storage says when it is busy or broken. Anything else that is wrong will stay wrong. */
+export const mayPass = (status: number) => status === 429 || status >= 500;
+
 function sender({ url, ...keys }: Bucket) {
   // It signs, and tries 429 and 5xx again after a pause.
   const client = new AwsClient({ ...keys, service: "s3", retries: 4 });

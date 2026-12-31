@@ -5,7 +5,7 @@
 import { Context, Effect, Fiber, type Scope } from "effect";
 import { SqlClient, type SqlConnection, type SqlError, Statement } from "effect/sql";
 import { type As, type Handle, settingsOf } from "../database.ts";
-import type { Answer, Connection, Open, Value } from "../driver.ts";
+import { type Answer, afterAMinute, type Connection, type Open, type Value } from "../driver.ts";
 import { type Operation, sqlErrorOf } from "./errors.ts";
 
 export type Isolation = "read committed" | "repeatable read" | "serializable";
@@ -22,29 +22,25 @@ export const Joining = Context.Reference<Connection | undefined>("@agent-kit/dat
   defaultValue: () => undefined,
 });
 
-/** Longer than anything may take, so it only ends code that waits for itself. */
-const LONGEST_WAIT = 60_000;
 const BUSY = "The database was busy for a minute. Code in a transaction may be waiting for itself.";
 
 /** What a driver promises, as an Effect. If it is interrupted, nobody waits for the answer any more. */
 const asked = <A>(ask: () => Promise<A>, operation: Operation, text?: string) =>
   Effect.callback<A, SqlError.SqlError>((resume) => {
-    const late = setTimeout(
-      () => resume(Effect.fail(sqlErrorOf(new Error(BUSY), operation, text))),
-      LONGEST_WAIT,
+    const stop = afterAMinute(() =>
+      resume(Effect.fail(sqlErrorOf(new Error(BUSY), operation, text))),
     );
-    late.unref();
     ask().then(
       (answer) => {
-        clearTimeout(late);
+        stop();
         resume(Effect.succeed(answer));
       },
       (error: unknown) => {
-        clearTimeout(late);
+        stop();
         resume(Effect.fail(sqlErrorOf(error, operation, text)));
       },
     );
-    return Effect.sync(() => clearTimeout(late));
+    return Effect.sync(stop);
   });
 
 /** How a transaction ends. */
@@ -87,17 +83,20 @@ const begun = (handle: Handle): Effect.Effect<Lease, SqlError.SqlError, Scope.Sc
     let open: Open | undefined;
     // Before it begins, because it can be interrupted while it waits for a connection and get one after all.
     yield* Effect.addFinalizer(() =>
-      Effect.promise(async () => {
+      Effect.suspend(() => {
         isOver = true;
-        await open?.rollback();
+        const mine = open;
+        return mine ? Effect.promise(() => mine.rollback()) : Effect.void;
       }),
     );
-    const mine = yield* asked(async () => {
-      const mine = await handle.driver.begin();
-      if (isOver) await mine.rollback();
-      open = mine;
-      return mine;
-    }, "inside");
+    const mine = yield* asked(
+      () =>
+        handle.driver.begin().then((mine) => {
+          open = mine;
+          return isOver ? mine.rollback().then(() => mine) : mine;
+        }),
+      "inside",
+    );
     return new Lease(mine, {
       commit: asked(() => mine.commit(), "commit", "COMMIT"),
       rollback: Effect.promise(() => mine.rollback()),

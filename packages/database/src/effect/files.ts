@@ -1,11 +1,12 @@
 /** Large files of a product: in its database, or in storage that speaks S3. The steps and tables are those of `openFiles`. */
 import { randomUUID } from "node:crypto";
-import { AwsClient } from "aws4fetch";
 import { Context, Effect, Layer, Schedule, Schema } from "effect";
 import {
+  asker,
   type Bucket,
   type Method,
   MOST_IN_DATABASE,
+  mayPass,
   NO_BUCKET,
   SQL,
   TOO_LARGE,
@@ -84,7 +85,10 @@ export class Files extends Context.Service<Files, FilesService>()("@agent-kit/da
         // A part of a transaction that is open, or one of its own: the two statements belong together.
         const forget = (statements: string[], key: string) =>
           db.transaction(
-            Effect.forEach(statements, (each) => db.run(each, [key]), { discard: true }),
+            Effect.forEach(statements, (each) => db.run(each, [key]), {
+              discard: true,
+              concurrency: 1,
+            }),
           );
         return Files.of({
           upload: Effect.fn("Files.upload")(function* (bytes) {
@@ -128,23 +132,13 @@ export class Files extends Context.Service<Files, FilesService>()("@agent-kit/da
     );
 }
 
-/** What a storage says when it is busy or broken. Anything else that is wrong will stay wrong. */
-const mayPass = (status: number) => status === 429 || status >= 500;
 const again = Schedule.exponential("100 millis").pipe(Schedule.jittered);
 
-function sender({ url, ...keys }: Bucket) {
-  const client = new AwsClient({ ...keys, service: "s3" });
+function sender(bucket: Bucket) {
+  const ask = asker(bucket);
   return (method: Method, object: string, bytes?: Uint8Array) =>
     Effect.tryPromise({
-      try: async (signal) => {
-        const request = await client.sign(`${url}/${object}`, {
-          method,
-          ...(bytes && { body: bytes as Uint8Array<ArrayBuffer> }),
-        });
-        const response = await fetch(request, { signal });
-        const body = new Uint8Array(await response.arrayBuffer());
-        return { status: response.status, isOk: response.ok, body };
-      },
+      try: (signal) => ask(method, object, signal, bytes),
       catch: (error) =>
         new StorageUnavailable({ method, reason: error instanceof Error ? error.name : "unknown" }),
     }).pipe(
@@ -152,13 +146,11 @@ function sender({ url, ...keys }: Bucket) {
         duration: "60 seconds",
         orElse: () => Effect.fail(new StorageUnavailable({ method, reason: "timeout" })),
       }),
-      Effect.flatMap(({ status, isOk, body }) => {
-        if (isOk || (method === "DELETE" && status === 404)) return Effect.succeed(body);
-        const code = new TextDecoder().decode(body).match(/<Code>(\w+)<\/Code>/)?.[1] ?? "";
-        const reason = `${status} ${code}`.trim();
+      Effect.flatMap(({ isDone, status, said, answer }) => {
+        if (isDone) return Effect.succeed(answer);
         return mayPass(status)
-          ? Effect.fail(new StorageUnavailable({ method, reason }))
-          : Effect.die(new Error(`The storage for files answered ${method} with ${reason}`));
+          ? Effect.fail(new StorageUnavailable({ method, reason: said }))
+          : Effect.die(new Error(`The storage for files answered ${method} with ${said}`));
       }),
       Effect.retry({ schedule: again, times: 4 }),
       Effect.withSpan("Files.send", { attributes: { method } }),

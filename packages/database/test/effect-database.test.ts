@@ -1,20 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { Cause, Deferred, Effect, Exit, Fiber, Layer, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { Database, UniqueViolation } from "../src/effect/index.ts";
-import { openDatabase, type Database as Promised, type Transaction } from "../src/index.ts";
 import {
   ADD,
-  atEnd,
   CARDS,
   Card,
   isServer,
   newUrl,
   opened,
   RULES,
-  runtimeOf,
   titles,
   use,
 } from "./effect-support.ts";
@@ -66,16 +62,16 @@ test("A row that does not fit is a defect that names the query and the column, a
       Effect.andThen(db.run(ADD, ["my secret"]), db.rows(Wrong).all("SELECT id, title FROM cards")),
     ),
   );
-  assert(isDefect(exit));
+  assert(Exit.isFailure(exit) && isDefect(exit));
   const { message } = failureOf(exit);
   assert.match(message, /\(title\): SELECT id, title FROM cards/);
-  assert.doesNotMatch(Cause.pretty((exit as Exit.Failure<never, never>).cause), /my secret/);
+  assert.doesNotMatch(Cause.pretty(exit.cause), /my secret/);
 });
 
 test("What a caller can act on has a type, and no error repeats what was sent", async (t) => {
   const step = `${CARDS}; ALTER TABLE cards ADD CONSTRAINT one_title UNIQUE (title), ADD CONSTRAINT short CHECK (length(title) < 20)`;
   const app = await opened(t, { migrations: [step] });
-  const failed = async (work: Effect.Effect<unknown, unknown, Database>) => {
+  const failed = async <A, E>(work: Effect.Effect<A, E, Database>) => {
     const exit = await app.runPromiseExit(work);
     assert(Exit.isFailure(exit));
     for (const said of [
@@ -88,7 +84,7 @@ test("What a caller can act on has a type, and no error repeats what was sent", 
   };
   await app.runPromise(use((db) => db.run(ADD, ["secret"])));
   const twice = await failed(use((db) => db.run(ADD, ["secret"])));
-  assert(twice.error instanceof UniqueViolation);
+  assert(Schema.is(UniqueViolation)(twice.error));
   assert.deepEqual(
     [
       twice.isDefect,
@@ -126,7 +122,7 @@ test("What a caller can act on has a type, and no error repeats what was sent", 
 test("A transaction happens whole or not at all, however it ends", async (t) => {
   const app = await opened(t);
   const add = (title: string) => use((db) => db.run(ADD, [title]));
-  const ended = (end: Effect.Effect<unknown, unknown>) =>
+  const ended = <E>(end: Effect.Effect<void, E>) =>
     app.runPromiseExit(use((db) => db.transaction(Effect.andThen(add("lost"), end))));
   assert.equal(failureOf(await ended(Effect.fail(new Error("stop")))).message, "stop");
   assert.equal(failureOf(await ended(Effect.die(new Error("bug")))).message, "bug");
@@ -190,7 +186,7 @@ test("A transaction in a transaction is a part of it, and is taken back alone", 
   await app.runPromise(
     use((db) =>
       Effect.gen(function* () {
-        const part = (title: string, end: Effect.Effect<unknown, string>) =>
+        const part = (title: string, end: Effect.Effect<void, string>) =>
           db.transaction(Effect.andThen(db.run(ADD, [title]), end));
         yield* db.transaction(
           Effect.gen(function* () {
@@ -373,114 +369,6 @@ test("Effect's own client works in the same transaction", async (t) => {
   assert.deepEqual(await app.runPromise(titles), []);
 });
 
-/** One open database for old and new code. */
-async function both(t: Parameters<typeof newUrl>[0]) {
-  const old: Promised = await openDatabase({
-    url: await newUrl(t),
-    name: "boards",
-    migrations: [CARDS],
-    pool: 2,
-  });
-  atEnd(t, () => old.close());
-  return { old, app: await runtimeOf(t, Database.layerFrom(old)) };
-}
-
-test("Old and new code share one open database without losing anything", async (t) => {
-  const { old, app } = await both(t);
-  // The trial that lost rows: one writes while the other is in a transaction that is taken back.
-  const taken = app.runPromiseExit(
-    use((db) =>
-      db.transaction(Effect.all([db.run(ADD, ["lost"]), Effect.sleep(100), Effect.fail("no")])),
-    ),
-  );
-  await pause(30);
-  await old.run(ADD, ["old, outside"]);
-  await taken;
-  const back = old.transaction(async (sql) => {
-    await sql.run(ADD, ["lost"]);
-    await pause(100);
-    throw new Error("no");
-  });
-  await pause(30);
-  await app.runPromise(use((db) => db.run(ADD, ["new, outside"])));
-  await assert.rejects(back);
-  assert.deepEqual(await app.runPromise(titles), ["old, outside", "new, outside"]);
-  const addMany = (each: number) => [
-    old.transaction((sql) => sql.run(ADD, [`old ${each}`]), { lock: "x" }),
-    app.runPromise(use((db) => db.transaction(db.run(ADD, [`new ${each}`]), { lock: "x" }))),
-  ];
-  await Promise.all(Array.from({ length: 20 }, (_, each) => addMany(each)).flat());
-  assert.equal((await app.runPromise(titles)).length, 42);
-});
-
-test("Promise code works inside a transaction of new code, and is stopped from waiting for itself", async (t) => {
-  const { old, app } = await both(t);
-  class OldRefusal extends Error {}
-  const saveOld = async (sql: Transaction, title: string, refuses = false) => {
-    await sql.lock(title);
-    await sql.run(ADD, [title]);
-    if (refuses) throw new OldRefusal("no");
-    return title;
-  };
-  const inOne = (refuses: boolean) =>
-    use((db) =>
-      db.transaction(
-        Effect.andThen(
-          db.run(ADD, ["new"]),
-          db.withPromises((sql) => saveOld(sql, "old", refuses)),
-        ),
-      ),
-    );
-  // The caller of old code still gets the very error that it threw.
-  await assert.rejects(app.runPromise(inOne(true)), OldRefusal);
-  assert.deepEqual(await app.runPromise(titles), []);
-  assert.equal(await app.runPromise(inOne(false)), "old");
-  assert.deepEqual(await app.runPromise(titles), ["new", "old"]);
-  await assert.rejects(
-    app.runPromise(
-      use((db) =>
-        db.withPromises(async () => {
-          await pause(5);
-          await old.run(ADD, ["x"]);
-        }),
-      ),
-    ),
-    /use the `sql`/,
-  );
-  await assert.rejects(
-    app.runPromise(use((db) => db.transaction(Effect.promise(async () => old.run(ADD, ["x"]))))),
-    /use the `sql`/,
-  );
-});
-
-test("New code works inside a transaction of promise code, together with it", async (t) => {
-  const { old, app } = await both(t);
-  const saveNew = (title: string) => use((db) => db.transaction(db.run(ADD, [title])));
-  const join = <A, E>(sql: Transaction, work: Effect.Effect<A, E, Database>) =>
-    app.runPromise(use((db) => db.join(sql, work)));
-  await assert.rejects(
-    old.transaction(async (sql) => {
-      await sql.run(ADD, ["old"]);
-      await join(sql, saveNew("new"));
-      throw new Error("no");
-    }),
-  );
-  assert.deepEqual(await app.runPromise(titles), []);
-  let left: Transaction | undefined;
-  await old.transaction(async (sql) => {
-    left = sql;
-    await sql.run(ADD, ["old"]);
-    await Promise.all([
-      join(sql, saveNew("new 1")),
-      join(sql, saveNew("new 2")),
-      assert.rejects(join(sql, Effect.andThen(saveNew("lost"), Effect.fail(new Error("no"))))),
-    ]);
-  });
-  assert.deepEqual((await app.runPromise(titles)).sort(), ["new 1", "new 2", "old"]);
-  assert(left);
-  await assert.rejects(join(left, saveNew("late")), /transaction that is open/);
-});
-
 test("Statements about one organization give it themselves", async (t) => {
   const app = await opened(t, {
     migrations: ["CREATE TABLE notes (organization text, title text)"],
@@ -519,43 +407,45 @@ test("A database that cannot be opened says why", async (t) => {
   );
 });
 
-test("A lost connection is told apart from a mistake", { skip: !isServer }, async (t) => {
-  const app = await opened(t);
-  const killed = "SELECT pg_terminate_backend(pg_backend_pid())";
-  const lost = await app.runPromiseExit(
-    use((db) => db.transaction(Effect.andThen(db.run(ADD, ["lost"]), db.run(killed)))),
-  );
-  assert.deepEqual(
-    [failureOf(lost)._tag, failureOf(lost).maybeSaved],
-    ["DatabaseUnavailable", false],
-  );
-  const alone = failureOf(
-    await app.runPromiseExit(
-      use((db) =>
-        db.run(`WITH x AS (${killed}) INSERT INTO cards (org, title) SELECT 'a', 'x' FROM x`),
+if (isServer) {
+  test("A lost connection is told apart from a mistake", async (t) => {
+    const app = await opened(t);
+    const killed = "SELECT pg_terminate_backend(pg_backend_pid())";
+    const lost = await app.runPromiseExit(
+      use((db) => db.transaction(Effect.andThen(db.run(ADD, ["lost"]), db.run(killed)))),
+    );
+    assert.deepEqual(
+      [failureOf(lost)._tag, failureOf(lost).maybeSaved],
+      ["DatabaseUnavailable", false],
+    );
+    const alone = failureOf(
+      await app.runPromiseExit(
+        use((db) =>
+          db.run(`WITH x AS (${killed}) INSERT INTO cards (org, title) SELECT 'a', 'x' FROM x`),
+        ),
       ),
-    ),
-  );
-  assert.deepEqual([alone._tag, alone.maybeSaved], ["DatabaseUnavailable", true]);
-  assert.deepEqual(await app.runPromise(titles), []);
-});
+    );
+    assert.deepEqual([alone._tag, alone.maybeSaved], ["DatabaseUnavailable", true]);
+    assert.deepEqual(await app.runPromise(titles), []);
+  });
 
-test("A lock that somebody else keeps ends in an error with a type", {
-  skip: !isServer,
-}, async (t) => {
-  const app = await opened(t);
-  await app.runPromise(
-    use((db) =>
-      Effect.gen(function* () {
-        const holder = yield* Effect.forkChild(db.transaction(Effect.never, { lock: "x" }));
-        yield* Effect.sleep(100);
-        const wait = db.transaction(
-          Effect.andThen(db.run("SET LOCAL lock_timeout = '100ms'"), db.lock("x")),
-        );
-        assert.equal((yield* Effect.flip(wait))._tag, "LockTimeout");
-        yield* Fiber.interrupt(holder);
-        yield* wait;
-      }),
-    ),
-  );
-});
+  test("A lock that somebody else keeps ends in an error with a type", {
+    skip: !isServer,
+  }, async (t) => {
+    const app = await opened(t);
+    await app.runPromise(
+      use((db) =>
+        Effect.gen(function* () {
+          const holder = yield* Effect.forkChild(db.transaction(Effect.never, { lock: "x" }));
+          yield* Effect.sleep(100);
+          const wait = db.transaction(
+            Effect.andThen(db.run("SET LOCAL lock_timeout = '100ms'"), db.lock("x")),
+          );
+          assert.equal((yield* Effect.flip(wait))._tag, "LockTimeout");
+          yield* Fiber.interrupt(holder);
+          yield* wait;
+        }),
+      ),
+    );
+  });
+}

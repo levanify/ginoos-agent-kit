@@ -40,7 +40,7 @@ test("The same ID with other content is refused for programs, and a new change f
   const app = await opened(t, { migrations: [CARDS, ONCE_STEP] });
   await app.runPromise(send("1", "one"));
   const refused = await app.runPromise(Effect.flip(send("1", "other")));
-  assert(refused instanceof ChangeIdReused);
+  assert(Schema.is(ChangeIdReused)(refused));
   assert.deepEqual([refused.status, refused.code], [409, "change_id_reused"]);
   assert.deepEqual(await app.runPromise(titles), ["one"]);
   for (const title of ["undo", "undo", "again", "again", "undo"])
@@ -73,11 +73,15 @@ test("The order of the fields in a request does not matter", () => {
 });
 
 /** What CRM has stored until now: a table of its own, its own digest, and receipts that were withdrawn. */
-class Withdrawn extends Schema.TaggedError<Withdrawn>()("Withdrawn", {}) {}
+class Withdrawn extends Schema.TaggedError<Withdrawn, { readonly brand: unique symbol }>()(
+  "Withdrawn",
+  {},
+) {}
+type Made = { id: string };
 const crmReceipts = (
   org: string,
   actor: string,
-): Receipts<unknown, Withdrawn | DatabaseError, Database> => ({
+): Receipts<Made, Withdrawn | DatabaseError, Database> => ({
   find: (key) =>
     Effect.gen(function* () {
       const db = yield* Database;
@@ -87,7 +91,7 @@ const crmReceipts = (
       );
       if (!row) return undefined;
       if (row.result === null) return yield* new Withdrawn();
-      return { print: row.digest, answer: JSON.parse(row.result) as unknown };
+      return { print: row.digest, answer: JSON.parse(row.result) as Made };
     }),
   keep: (key, { print, answer }) =>
     use((db) =>
@@ -114,7 +118,7 @@ test("A product goes on with the receipts that it has stored before", async (t) 
   const sent = (id: string, print = digest(request)) =>
     once(
       { id, print, reused: "refuse", receipts: crmReceipts("o", "me"), lock: "organization:o" },
-      Effect.succeed({ id: "second" } as unknown),
+      Effect.succeed({ id: "second" }),
     );
   assert.deepEqual(await app.runPromise(sent("old")), { id: "first" });
   assert.equal((await app.runPromise(Effect.flip(sent("old", "other"))))._tag, "ChangeIdReused");

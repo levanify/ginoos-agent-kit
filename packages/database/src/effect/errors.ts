@@ -147,14 +147,12 @@ interface Raw {
   column?: unknown;
 }
 /** An error of Postgres without the values that it repeats. */
-export class Failure extends Error {
+export class Failure {
   readonly code: string;
   readonly constraint: string;
   readonly table: string;
   readonly maybeSaved: boolean;
-  constructor(code: string, message: string, raw: Raw, maybeSaved: boolean) {
-    super(message);
-    this.name = "PostgresError";
+  constructor(code: string, raw: Raw, maybeSaved: boolean) {
     this.code = code;
     this.constraint = word(raw.constraint) || word(raw.column) || "unknown";
     this.table = word(raw.table) || "unknown";
@@ -201,7 +199,7 @@ export function sqlErrorOf(thrown: unknown, operation: Operation, text = ""): Sq
   const message = `${said}${code && ` [${code}]`}${text && ` in: ${short(text)}`}`;
   const maybeSaved =
     operation === "commit" || (operation === "statement" && !/^\s*select\b/i.test(text));
-  const cause = new Failure(code, message, raw, maybeSaved && !NOT_SENT.test(code || words));
+  const cause = new Failure(code, raw, maybeSaved && !NOT_SENT.test(code || words));
   const about = { cause, message, operation };
   const reason = () => {
     if (isLost) return new SqlError.ConnectionError(about);
@@ -233,7 +231,7 @@ const kindOf = (code: string) =>
 export function errorOf({ reason }: SqlError.SqlError): DatabaseError | QueryFailed {
   const { cause } = reason;
   const { code, constraint, table, maybeSaved } =
-    cause instanceof Failure ? cause : new Failure("", "", {}, false);
+    cause instanceof Failure ? cause : new Failure("", {}, false);
   switch (reason._tag) {
     case "ConnectionError":
       return new DatabaseUnavailable({ maybeSaved, reason: code || "lost" });

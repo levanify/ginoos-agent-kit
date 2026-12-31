@@ -1,7 +1,7 @@
 /** A server of a product that somebody kills, see effect-crash.test.ts. It says on its output what it has done. */
 import { Effect, Layer, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
-import { Database, JOBS_STEP, Jobs, job } from "../src/effect/index.ts";
+import { Database, type DatabaseError, JOBS_STEP, Jobs, job } from "../src/effect/index.ts";
 import { ADD, CARDS } from "./effect-support.ts";
 
 export const STEPS = [CARDS, JOBS_STEP];
@@ -14,19 +14,19 @@ const say = (what: string) =>
   );
 const work: Record<
   string,
-  Effect.Effect<unknown, unknown, Database | SqlClient.SqlClient | Jobs>
+  Effect.Effect<unknown, DatabaseError, Database | SqlClient.SqlClient | Jobs>
 > = {
   /** Stops in the middle of a transaction. */
   half: Effect.gen(function* () {
     const db = yield* Database;
     const jobs = yield* Jobs;
     yield* db.run(ADD, ["kept"]);
-    yield* db.transaction(
+    return yield* db.transaction(
       Effect.gen(function* () {
         yield* db.run(ADD, ["lost"]);
         yield* jobs.offer(render, "lost", { id: "lost" });
         yield* say("inside");
-        yield* Effect.never;
+        return yield* Effect.never;
       }),
     );
   }),
@@ -60,7 +60,7 @@ const work: Record<
           return yield* Effect.never;
         }),
       );
-    yield* Layer.launch(Layer.merge(never(render), never(onlyOnce)));
+    return yield* Layer.launch(Layer.merge(never(render), never(onlyOnce)));
   }).pipe(Effect.provide(Jobs.layer())),
 };
 

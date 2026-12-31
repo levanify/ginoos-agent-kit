@@ -180,3 +180,29 @@ test("Several workers share the jobs, each job goes to one, and a slow one has a
   await run(jobs((all) => all.offer(slow, cut, { id: "s" })));
   await until(async () => (await run(jobs((all) => all.state(slow, "s")))) === "dead");
 });
+
+test("A handler that cannot be stopped does not hold up the end of the process", async (t) => {
+  const url = await newUrl(t);
+  const scope = Effect.runSync(Scope.make());
+  let isRunning = false;
+  const stubborn = Jobs.worker(render, () =>
+    Effect.andThen(
+      Effect.sync(() => {
+        isRunning = true;
+      }),
+      Effect.uninterruptible(Effect.sleep("20 seconds")),
+    ),
+  );
+  const all = stubborn.pipe(
+    Layer.provideMerge(Jobs.layer()),
+    Layer.provideMerge(Database.layer({ url, name: "video", migrations: [JOBS_STEP] })),
+  );
+  const context = await Effect.runPromise(Layer.buildWithScope(all, scope));
+  await Effect.runPromise(
+    jobs((each) => each.offer(render, cut, { id: "v:1" })).pipe(Effect.provideContext(context)),
+  );
+  await until(() => isRunning);
+  const before = performance.now();
+  await Effect.runPromise(Scope.close(scope, Exit.void));
+  assert(performance.now() - before < 8000);
+});

@@ -16,7 +16,7 @@ import { Beginning, clientOf, connectionOf, type Isolation, isOpen, Joining } fr
 import {
   type DatabaseError,
   DatabaseNotOpened,
-  DatabaseUnavailable,
+  type DatabaseUnavailable,
   errorOf,
   QueryFailed,
   short,
@@ -101,7 +101,7 @@ const typed = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, Failures
   Effect.catch(work, (error): Effect.Effect<never, Failures<E>> => {
     if (!SqlError.isSqlError(error)) return Effect.fail(error as Exclude<E, SqlError.SqlError>);
     const ours = errorOf(error);
-    return ours instanceof QueryFailed ? Effect.die(ours) : Effect.fail(ours);
+    return ours._tag === "QueryFailed" ? Effect.die(ours) : Effect.fail(ours);
   });
 
 const decoder = <S extends Schema.ConstraintDecoder<unknown>>(schema: S) => {
@@ -146,7 +146,7 @@ const statementsOf = (
     return {
       all: (text, values = []) =>
         Effect.flatMap(ask(text, values), ({ rows }) =>
-          Effect.forEach(rows, (row) => read(row, text)),
+          Effect.forEach(rows, (row) => read(row, text), { concurrency: 1 }),
         ),
       one: (text, values = []) =>
         Effect.flatMap(ask(text, values), ({ rows: [row] }) =>
@@ -221,16 +221,13 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
         const connection = connectionOf(client, yield* Effect.context<never>());
         if (!connection) return yield* Effect.die(new Error("There is no transaction."));
         const { as } = yield* Rights;
-        return yield* Effect.tryPromise({
-          try: () => handle.lend(connection, as, work),
-          catch: (error) => error,
-        });
-      }).pipe(
-        Effect.catch((error) => {
-          const known = errorOf(sqlErrorOf(error, "inside"));
-          return known instanceof QueryFailed ? Effect.die(error) : Effect.fail(known);
-        }),
-      ),
+        const [end] = yield* Effect.promise(() =>
+          Promise.allSettled([handle.lend(connection, as, work)]),
+        );
+        if (end.status === "fulfilled") return end.value;
+        const known = errorOf(sqlErrorOf(end.reason, "inside"));
+        return yield* known._tag === "QueryFailed" ? Effect.die(end.reason) : Effect.fail(known);
+      }),
       options,
     );
 
@@ -275,7 +272,7 @@ const open = ({ url, ...options }: Options) =>
         openDatabase({ ...options, url: Redacted.isRedacted(url) ? Redacted.value(url) : url }),
       catch: (error) => {
         const known = errorOf(sqlErrorOf(error, "open"));
-        if (known instanceof DatabaseUnavailable) return known;
+        if (known._tag === "DatabaseUnavailable") return known;
         // Without a code, it is a sentence of ours that says what to do.
         const isOurs = error instanceof Error && !("code" in error);
         return new DatabaseNotOpened({ message: isOurs ? error.message : known.message });

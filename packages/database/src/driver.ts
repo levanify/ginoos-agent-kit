@@ -50,6 +50,12 @@ const allowed = (value: Value): Value =>
       : value;
 
 const LONGEST_ROLLBACK = 3000;
+/** Longer than anything may take, so it only ends code that waits for itself. Gives what stops the clock. */
+export function afterAMinute(then: () => void): () => void {
+  const late = setTimeout(then, 60_000);
+  late.unref();
+  return () => clearTimeout(late);
+}
 export const GIVEN_UP =
   "Nothing was saved. A statement in this transaction failed before, and Postgres then takes back all of it.";
 

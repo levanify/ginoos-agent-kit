@@ -137,6 +137,8 @@ class TryFailed extends Schema.TaggedError<TryFailed, { readonly brand: unique s
   "TryFailed",
   { message: Schema.String },
 ) {}
+const isTryFailed = Schema.is(TryFailed);
+const isQueryFailed = Schema.is(QueryFailed);
 /** Names and places only. The words of an error can hold what somebody wrote. */
 const whyOf = (cause: Cause.Cause<unknown>): string =>
   cause.reasons
@@ -149,7 +151,7 @@ const whyOf = (cause: Cause.Cause<unknown>): string =>
           ? error.name
           : typeof error;
       // Ours never hold values.
-      const said = error instanceof QueryFailed ? `: ${error.message}` : "";
+      const said = isQueryFailed(error) ? `: ${error.message}` : "";
       const places = error instanceof Error ? (error.stack ?? "").split("\n") : [];
       return [`${name}${said}`, ...places.filter((line) => /^\s+at /.test(line)).slice(0, 5)].join(
         "\n",
@@ -175,7 +177,7 @@ const ofDatabase = (error: PersistedQueue.PersistedQueueError | Schema.SchemaErr
       : error;
   if (!SqlError.isSqlError(under)) return Effect.die(under);
   const known = errorOf(under);
-  return known instanceof QueryFailed ? Effect.die(known) : Effect.fail(known);
+  return known._tag === "QueryFailed" ? Effect.die(known) : Effect.fail(known);
 };
 const queueOf = <Payload>({ name, payload, tries, wait }: Job<Payload>) =>
   PersistedQueue.make({
@@ -335,6 +337,7 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
         const all = yield* Effect.forEach(
           [teller, ...Array.from({ length: atOnce }, () => worker)],
           (each) => Effect.forkDetach(each),
+          { concurrency: 1 },
         );
         yield* Effect.addFinalizer(() =>
           Fiber.interruptAll(all).pipe(
@@ -351,4 +354,3 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
       }),
     );
 }
-const isTryFailed = (error: unknown) => error instanceof TryFailed;
