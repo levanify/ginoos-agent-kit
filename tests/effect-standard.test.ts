@@ -468,8 +468,9 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     assert.match(says, /does not notice a timer here/);
   });
   test("says when a check cannot run at all, and does not blame the code", async () => {
+    const broken = '#!/bin/sh\necho "Error: Cannot find module effect-tsgo"\nexit 1\n';
     const { says } = await judged(
-      ({ remove }) => remove("node_modules/.bin/effect-tsgo"),
+      ({ write }) => write("node_modules/.bin/effect-tsgo", broken),
       "--prove",
     );
     assert.match(says, /`pnpm run typecheck` ends before it looks at the code: .*effect-tsgo/);
