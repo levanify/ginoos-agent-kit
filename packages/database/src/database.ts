@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import {
-  after,
   BUSY,
   type BuiltInOptions,
   builtIn,
@@ -16,6 +15,7 @@ import {
   type Value,
 } from "./driver.ts";
 import { isSqlite, moveFrom, type SqliteSource } from "./sqlite.ts";
+import { after } from "./waiting.ts";
 
 export type { Extensions, Row, Value };
 
@@ -69,6 +69,12 @@ export interface DatabaseOptions {
   /** Most connections to a server at once. */
   pool?: number | undefined;
   /**
+   * Milliseconds that one waits for a connection while all of them are in use. Ten seconds if not given, and
+   * `Infinity` is as long as it takes. A server that does not answer fails after ten seconds in any case. The built-in
+   * database has one connection and no such limit.
+   */
+  patience?: number | undefined;
+  /**
    * Milliseconds that one statement may take, also in a migration. A minute if not given. In a transaction,
    * `statement_timeout` is 30 seconds, and the settings of `as` can change that.
    */
@@ -92,7 +98,11 @@ export interface DatabaseOptions {
 export async function openDatabase(options: DatabaseOptions): Promise<Database> {
   const { url, sqlite } = options;
   if (/^postgres(ql)?:\/\//.test(url))
-    return open(server(url, options.pool ?? 5, options.longest), options, sqlite?.file);
+    return open(
+      server(url, options.pool ?? 5, options.longest, options.patience),
+      options,
+      sqlite?.file,
+    );
   if (url === "memory:" || url === ":memory:") return inMemory(options);
   const folder = `${url}.postgres`;
   const { start, ...how } = options;
@@ -149,9 +159,12 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
       };
       const turns = new Turns();
       const query: Connection["query"] = async (text, values) => {
-        for (let wait = turns.wait(0); wait; wait = turns.wait(0))
+        let given = values;
+        for (let wait = turns.wait(0); wait; wait = turns.wait(0)) {
+          given = given && [...given];
           await inTime(wait, driver.longest);
-        return mine.query(text, values);
+        }
+        return mine.query(text, given);
       };
       const sql: Transaction = { ...sqlOver({ query }), lock: (name) => lockOn({ query }, name) };
       lent.set(sql, { connection: mine, as, turns, later });
@@ -179,8 +192,8 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
     transaction: async (work, { lock, as } = {}) => {
       guard();
       const later: Later = [];
+      const [text, values] = settingsOf(as);
       const result = await driver.transaction(async (connection) => {
-        const [text, values] = settingsOf(as);
         await connection.query(text, values);
         if (lock !== undefined) await lockOn(connection, lock);
         return handle.lend(connection, as, work, { later });

@@ -2,6 +2,7 @@
 import { PGlite, type Transaction } from "@electric-sql/pglite";
 import pg from "pg";
 import { hold } from "./hold.ts";
+import { LONGEST_CLOCK, Places, type Wait } from "./waiting.ts";
 
 export type Value =
   string | number | bigint | boolean | null | Date | Uint8Array | string[] | number[];
@@ -32,7 +33,8 @@ export interface Answer {
   count: number;
 }
 export interface Connection {
-  query(text: string, values?: readonly Value[]): Promise<Answer>;
+  /** `wait` is for a connection that has to be found first. In a transaction there is one. */
+  query(text: string, values?: readonly Value[], wait?: Wait): Promise<Answer>;
   /** Several statements at once, without values. */
   script(text: string): Promise<void>;
 }
@@ -46,7 +48,7 @@ export interface Open extends Connection {
 export interface Driver extends Connection {
   /** Milliseconds that one statement may take. */
   readonly longest: number;
-  begin(): Promise<Open>;
+  begin(wait?: Wait): Promise<Open>;
   transaction<T>(work: (connection: Connection) => Promise<T>): Promise<T>;
   /** A copy of all files of the built-in database. */
   copy(): Promise<Blob>;
@@ -72,14 +74,6 @@ const allowed = (value: Value): Value => {
 
 const LONGEST_ROLLBACK = 3000;
 const A_MINUTE = 60_000;
-/** A clock that is set to more than this rings at once. */
-const LONGEST_CLOCK = 2 ** 31 - 1;
-/** Gives what stops the clock. */
-export function after(milliseconds: number, then: () => void): () => void {
-  const late = setTimeout(then, milliseconds);
-  late.unref();
-  return () => clearTimeout(late);
-}
 export const BUSY =
   "The database was busy for too long. Code in a transaction may be waiting for itself.";
 /** What the built-in database says by itself. On a server the connection belongs to somebody else by then. */
@@ -106,44 +100,94 @@ export class Turns {
 export const GIVEN_UP =
   "Nothing was saved. A statement in this transaction failed before, and Postgres then takes back all of it.";
 
-export function server(url: string, max: number, limit = A_MINUTE): Driver {
+/** The words of `pg`. */
+const CLOSED = "Cannot use a pool after calling end on the pool";
+/** Milliseconds that `pg` waits for a server that does not answer. */
+const LONGEST_CONNECT = 10_000;
+
+/** `patience` is how long somebody waits for a connection while all of them are in use. */
+export function server(
+  url: string,
+  max: number,
+  limit = A_MINUTE,
+  patience = LONGEST_CONNECT,
+): Driver {
   const longest = Math.min(limit, LONGEST_CLOCK);
   // Limits on time are set inside each transaction. As settings of a connection, a pooler such as PgBouncer refuses them.
   const pool = new pg.Pool({
     connectionString: url,
     max,
     types,
-    connectionTimeoutMillis: 10_000,
+    connectionTimeoutMillis: LONGEST_CONNECT,
     query_timeout: longest,
   });
   // A connection that drops while idle is replaced on the next query. Unhandled, its error would end the process.
   pool.on("error", (error) => console.error(`Postgres connection lost: ${error.message}`));
   // One that drops while busy fails its query, and that is where it is dealt with.
   pool.on("connect", (client) => client.on("error", () => {}));
-  const over = (client: pg.Pool | pg.PoolClient): Connection => ({
-    async query(text, values) {
-      const { rows, rowCount } = await client.query<Row>(text, values?.map(allowed));
-      return { rows, count: rowCount ?? 0 };
+  const places = new Places(pool.options.max, patience);
+  let isClosed = false;
+  let inUse = 0;
+  /** `release` once. With an error, the connection is thrown away. */
+  const connect = async (wait?: Wait) => {
+    if (isClosed) throw new Error(CLOSED);
+    await places.take(wait);
+    const client = await pool.connect().catch((error: unknown) => {
+      // With no other connection that works, all who wait would only find out the same, one after the other.
+      if (inUse === 0 && pool.idleCount === 0) places.refuse(error);
+      places.give();
+      throw error;
+    });
+    inUse++;
+    const release = (broken?: Error) => {
+      inUse--;
+      client.release(broken);
+      places.give();
+    };
+    if (wait?.signal?.aborted) {
+      release();
+      throw wait.signal.reason;
+    }
+    return { client, release };
+  };
+  const over = (
+    use: <A>(ask: (client: pg.PoolClient) => Promise<A>, wait?: Wait) => Promise<A>,
+  ): Connection => ({
+    query(text, values, wait) {
+      // Now and not in its turn: the caller may change the list as soon as this returns.
+      const given = values?.map(allowed);
+      return use(async (client) => {
+        const { rows, rowCount } = await client.query<Row>(text, given);
+        return { rows, count: rowCount ?? 0 };
+      }, wait);
     },
-    async script(text) {
-      await client.query(text);
-    },
+    script: (text) =>
+      use(async (client) => {
+        await client.query(text);
+      }),
   });
-  const begin = async (): Promise<Open> => {
-    const client = await pool.connect();
-    const { query, script } = over(client);
+  const begin = async (wait?: Wait): Promise<Open> => {
+    const { client, release: letGo } = await connect(wait);
     let last: Promise<unknown> = Promise.resolve();
-    /** One statement after the other. `pg` itself will no longer keep a line for them. */
+    let running = 0;
+    /**
+     * One statement after the other. `pg` itself will no longer keep a line for them. The first one is sent at once, so
+     * that its caller may change the bytes in it right after the call.
+     */
     const inLine = <A>(ask: () => Promise<A>): Promise<A> => {
-      const answer = last.then(ask, ask);
-      last = answer;
+      const answer = running === 0 ? ask() : last.then(ask);
+      const done = () => {
+        running--;
+      };
+      running++;
+      last = answer.then(done, done);
       return answer;
     };
     let isOpen = true;
     // From the moment that it begins to end: what comes later would run after the ROLLBACK, for itself.
     let isOver = false;
     const release = (broken?: Error) => {
-      if (isOpen) client.release(broken);
+      if (isOpen) letGo(broken);
       isOpen = false;
     };
     const rollback = async () => {
@@ -166,9 +210,7 @@ export function server(url: string, max: number, limit = A_MINUTE): Driver {
       throw error;
     }
     return {
-      query: (text, values) =>
-        isOver ? Promise.reject(closed()) : inLine(() => query(text, values)),
-      script: (text) => (isOver ? Promise.reject(closed()) : inLine(() => script(text))),
+      ...over((ask) => (isOver ? Promise.reject(closed()) : inLine(() => ask(client)))),
       rollback,
       async commit() {
         if (isOver) return;
@@ -186,7 +228,15 @@ export function server(url: string, max: number, limit = A_MINUTE): Driver {
     };
   };
   return {
-    ...over(pool),
+    ...over(async (ask, wait) => {
+      const { client, release } = await connect(wait);
+      const answer = await ask(client).catch((error: Error) => {
+        release(error);
+        throw error;
+      });
+      release();
+      return answer;
+    }),
     longest,
     begin,
     async transaction(work) {
@@ -202,9 +252,19 @@ export function server(url: string, max: number, limit = A_MINUTE): Driver {
       return result;
     },
     copy: () => Promise.reject(new Error("Use pg_dump to copy a database that is on a server.")),
-    close: () => pool.end(),
+    close() {
+      isClosed = true;
+      places.refuse(new Error(CLOSED));
+      return pool.end();
+    },
   };
 }
+
+/**
+ * Opening files that nobody closed, such as those of a copy, starts a clock for lines about its progress. PGlite never
+ * stops that clock, so a program that does not close its database would never end by itself.
+ */
+const NO_PROGRESS = ["-c", "log_startup_progress_interval=0"];
 
 export interface BuiltInOptions {
   start?: Blob | undefined;
@@ -223,6 +283,7 @@ export async function builtIn(
     ...(folder !== undefined && { dataDir: folder }),
     ...(start && { loadDataDir: start }),
     ...(extensions && { extensions }),
+    startParams: [...PGlite.defaultStartParams, ...NO_PROGRESS],
     parsers: {
       [INT8]: Number,
       [NUMERIC]: Number,

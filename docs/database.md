@@ -99,6 +99,11 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
 - **One statement may take a minute**, also in a migration, and 30 seconds in a transaction. `longest` changes the first
   (milliseconds, with Effect a duration such as `"10 minutes"`), and `statement_timeout` in the settings of `as` the
   second.
+- **With all connections in use, a request waits ten seconds** and then ends with `DatabaseUnavailable` (503), before
+  anything was sent. `patience` changes that (milliseconds, with Effect a duration): `"Infinity"` waits as long as it
+  takes, for a product whose large work holds all of them. Whoever is interrupted waits no longer. This is only about
+  connections that are in use: a server that does not answer fails after ten seconds in any case. Before you choose
+  `"Infinity"`, look that nothing in a transaction waits for work outside of it, because then both would wait for ever.
 - **Numbers** of type `bigint` and `numeric` come back as JavaScript numbers, which are exact up to 2^53.
 - **Large files** go through `openFiles`: `upload` before the transaction, `save` in it. Without a bucket a file can have
   at most 200 MB. Call `sweep` now and then.
