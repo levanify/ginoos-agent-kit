@@ -132,6 +132,8 @@ export const app = httpApp({
   the call then fails.
 - `panel` can be a page of your own: `{ resource, contents }`. It is listed for those who find a tool that opens it.
 - `openApiRoute(notes, { path, title, version, server, operation?, document? })`; `describe(notes, …)` gives the document itself.
+- `refused: {}` in `openApiRoute` says in the document what a refusal looks like, with the codes of each action. `also: ["signed_out"]` adds those that come
+  before an action, `body: (codes) => schema` is for a product with its own `refusals.json`. Left out, the document is as before. New products say it.
 - An `Ask` has `request url params query header() cookie() peer`, and the effects `text json bytes form`. `params["*"]` is the rest of a path.
 - `cookie(name, value, options)` is safe by default. `streamed(stream, init)` answers with bytes. `events(stream, { beat: "20 seconds" })` answers with
   server-sent events; they stop when who listens leaves or the server stops.
