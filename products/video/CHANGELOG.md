@@ -2,8 +2,24 @@
 
 ## Unreleased
 
-Video is built with Effect now. Tools, addresses, inputs, answers, pages and what is stored are the same, and there is
-nothing to do for an upgrade. A version before this one cannot open a database that this one has used, so copy it first.
+Video is built with Effect now. Tools, addresses, inputs, answers, pages and what is stored are the same.
+
+To upgrade, copy the database first. If several servers share it, stop every one of 0.4.0 before the new version starts.
+One that goes on beside it cannot start again later. And if the new one breaks off in the middle of a render, nobody can
+render on 0.4.0 for up to five minutes.
+
+Version 0.4.0 refuses to start with a database that this version has used, and changes nothing in it. Either go back to
+the copy, or keep the work: on a Postgres server, stop all servers of Video, make another copy, and run
+
+```sql
+BEGIN;
+DROP TABLE agent_jobs;
+ALTER TABLE jobs DROP COLUMN bytes, DROP COLUMN problem;
+DELETE FROM schema_version WHERE version > 2;
+COMMIT;
+```
+
+Then 0.4.0 starts, with all projects and films.
 
 - A render that the service was making when it was cut off has failed within about a minute of the next start. It took up
   to five minutes. A stop ends a render at once, as before.
