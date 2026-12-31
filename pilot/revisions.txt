@@ -4,7 +4,7 @@ agent-crm-sdk 21c4ae127a84f6dda3e451f164d72475256a1f0f
 agent-harness-sdk 7ca4f612dcd840411de0a90459cfb1215524977e
 agent-kanban-sdk f1bf50af4c67fe57bc98eb657e60221de296146f
 agent-memory-sdk ae67b0bf7cf1242a63162ddd18b0727d9a36103b
-agent-office-sdk 0927045b08386f0c467674e36e485910be8bb968
+agent-office-sdk ba59c463a999985031976edbc4196ebf2fd454c8
 agent-sites-sdk 6ad8554f57ef58f2b84ff195a9c7ce66547eab18
 agent-tables-sdk 44cae74c8a5a11ecbbe395011f797a1d3bc47610
 agent-video-sdk 6c7625739336919ef5ee1d624dc8ed40b6014a41
