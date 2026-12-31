@@ -3,7 +3,7 @@
 Kanban is built with Effect now. The tools, the addresses, the board and the database are the same, and there is nothing to do for an upgrade. To go back, start v0.4.0 with the same database.
 
 - SDK: `agent-kanban-sdk/effect` is new, for programs with Effect. Everything in `agent-kanban-sdk` keeps its name and gives the same promises.
-- SDK: `change`, `edit`, `filters`, `id` and `key` have `parse` and `safeParse`, but they are no longer Zod schemas. What does not fit gives a `KanbanError` with the code `invalid`, as every other refusal. It was a `ZodError`.
+- SDK: `change`, `edit`, `filters`, `id` and `key` are no longer Zod schemas. They are objects with only `parse` and `safeParse`, so `extend`, `optional` and `z.infer` do not work with them. What does not fit gives a `KanbanError` with the code `invalid`, as every other refusal. It was a `ZodError`.
 - SDK: Zod, Hono and the MCP SDK are no longer installed with this package.
 - HTTP: a request that is too large is answered in JSON, as every other refusal. The status is still 413.
 - MCP: arguments that are no object are refused by the tool, with a text that an agent can read. They were a protocol error. A resource without a name, and a body that is no message, have the code that the protocol gives for it.
