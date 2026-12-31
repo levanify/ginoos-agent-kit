@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { operation } from '../src/service.ts'
+import { operation } from './promised.ts'
 import { createMail } from '../src/sdk.ts'
 import { fake } from './helpers.ts'
 
@@ -16,13 +16,11 @@ test('the catalogue has every endpoint', async () => {
     google: { topic: 't', subscription: 's', serviceAccount: 'a' },
     microsoft: true,
   })
-  const routes = app.routes
-    .filter((r) => r.method !== 'ALL')
-    .flatMap(({ method, path }) =>
-      path.endsWith('/:op')
-        ? operation.options.map((op) => method + ' ' + path.replace(':op', op))
-        : [method + ' ' + path],
-    )
+  const routes = app.routes.flatMap(({ method, path }) =>
+    path.endsWith('/:op')
+      ? operation.options.map((op) => method + ' ' + path.replace(':op', op))
+      : [method + ' ' + path],
+  )
   assert.deepEqual(listed('endpoints'), routes.sort())
 })
 

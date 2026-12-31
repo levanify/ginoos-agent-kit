@@ -3,10 +3,9 @@ import { strict as assert } from 'node:assert'
 import { chromium, type Page } from 'playwright'
 import { expect } from 'playwright/test'
 import { existsSync } from 'node:fs'
-import { serve } from '@hono/node-server'
-import { once } from 'node:events'
-import { appFor } from '../src/server.ts'
-import { Service } from '../src/service.ts'
+import { Effect, Exit, Scope } from 'effect'
+import { listen } from '../src/http.ts'
+import { appFor, Service } from './promised.ts'
 import { client, input, origin, must, setup, store } from './helpers.ts'
 import { createMail, type Overview } from '../src/sdk.ts'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -29,10 +28,11 @@ after(() => browser.close())
 async function fixture(width: number, fn: (page: Page) => Promise<void>) {
   const db = await store()
   const app = await appFor(new Service(db, { origin, clients: {} }))
-  const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' })
-  await once(server, 'listening')
-  const address = server.address() as { port: number }
-  const base = 'http://127.0.0.1:' + address.port
+  const server = Scope.makeUnsafe()
+  const port = await Effect.runPromise(
+    Scope.provide(listen({ port: 0, host: '127.0.0.1' }, app.answer), server),
+  )
+  const base = 'http://127.0.0.1:' + port
   const context = await browser.newContext({ viewport: { width, height: 860 } })
   try {
     const errors: string[] = [],
@@ -55,7 +55,7 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
     assert.equal(await p.evaluate(() => document.body.scrollWidth), width)
   } finally {
     await context.close()
-    server.close()
+    await Effect.runPromise(Scope.close(server, Exit.void))
   }
 }
 test('desktop reply, attachments, autosave, reopen, review, send and search Sent', async () => {

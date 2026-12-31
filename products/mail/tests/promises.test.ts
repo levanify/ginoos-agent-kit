@@ -2,14 +2,14 @@
 // every kind of failure, so that a new one is covered too.
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { backgroundSync } from '../src/background.ts'
+import { backgroundSync } from './promised.ts'
 import { safe } from '../src/content.ts'
 import type { Detail, Message, Overview, Submission } from '../src/sdk.ts'
-import { operation, Service } from '../src/service.ts'
-import { Store } from '../src/store.ts'
+import { operation, Service } from './promised.ts'
+import { Store } from './promised.ts'
 import { client, fake, grant, input, inputs, key, must, origin, post, setup, person } from './helpers.ts'
 
 test('nothing answers without a signed-in person, and an outage of Agent Access lets nobody in', async () => {
@@ -29,14 +29,27 @@ test('nothing answers without a signed-in person, and an outage of Agent Access 
   assert.equal(await status('search', { cookie: one.cookie }), 200)
 })
 
+test('nothing takes the parts of Effect that talk to models', () => {
+  const files = ['src', 'web', 'evals', 'scripts'].flatMap((folder) =>
+    readdirSync(folder, { recursive: true }).map((name) => join(folder, String(name))),
+  )
+  const code = files.filter((name) => /\.(ts|tsx|mjs)$/.test(name) && name !== 'scripts/standard.mjs')
+  assert.ok(code.length > 30)
+  const talks = /['"](effect\/ai|@effect\/ai|effect\/unstable\/ai)[/'"-]/
+  assert.deepEqual(
+    code.filter((name) => talks.test(readFileSync(name, 'utf8'))),
+    [],
+    "Mail has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md.",
+  )
+})
 test('there is no MCP address, and no package for MCP or for models', async () => {
   const { app, one } = await setup()
   assert.equal((await app.request(origin + '/mcp', post({}, { cookie: one.cookie }))).status, 404)
   const packages = readFileSync('pnpm-lock.yaml', 'utf8').matchAll(/^ {2}'?(@?[^@'\s]+)@[^\s]+:/gm)
   const names = [...new Set([...packages].map((m) => must(m[1])))]
-  assert.ok(names.includes('hono'))
+  assert.ok(names.includes('effect'))
   const forbidden =
-    /mcp|modelcontextprotocol|^@agent-kit\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|langchain/
+    /mcp|modelcontextprotocol|^@agent-kit\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/
   assert.deepEqual(
     names.filter((name) => forbidden.test(name)),
     // It stores what Mail keeps, and has nothing for MCP or models.
@@ -182,7 +195,7 @@ test('every poll looks for mail, however long the sync before it took', async (t
     if (path === '/labels') syncs++
     return Response.json({ historyId: '1' })
   })
-  const { poll } = backgroundSync(mail, people)
+  const { poll } = await backgroundSync(mail, people)
   const began = Date.now()
   for (let minute = 0; minute < 5; minute++) {
     t.mock.timers.setTime(began + minute * 60000)
@@ -194,7 +207,7 @@ test('every poll looks for mail, however long the sync before it took', async (t
 
 test('a background sync asks first whether the owner of the account still exists', async () => {
   const { mail, people, one, calls } = await fake('gmail', () => new Response(null, { status: 500 }))
-  const { poll } = backgroundSync(mail, people)
+  const { poll } = await backgroundSync(mail, people)
   people.away = true
   await poll()
   assert.equal(calls.length, 0)
@@ -310,7 +323,7 @@ test('reconnecting a mailbox keeps its new access while a sync with the old one 
   setTimeout(release, 50)
   assert.match(must((await callback).headers.get('location')), /connected=1/)
   await running
-  await Promise.allSettled(mail.locks.values())
+  await mail.idle()
   assert.equal((await db.account(who, a.id)).grant?.refresh, 'new-refresh')
   assert.equal((await db.accounts(who)).length, 1)
 })

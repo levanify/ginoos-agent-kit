@@ -1,12 +1,16 @@
 import { after, afterEach } from 'node:test'
-import type { Hono } from 'hono'
 import { testDatabase } from '@agent-kit/database/testing'
-import { pretendPeople } from '@agent-access/client/testing'
-import { newAccount, Store, type Local, type Who } from '../src/store.ts'
-import type { Config } from '../src/auth.ts'
-import { Service, type operation } from '../src/service.ts'
-import { appFor } from '../src/server.ts'
-import { seed } from '../src/demo.ts'
+import { pretendPeople } from '@agent-access/client/effect/testing'
+import {
+  appFor,
+  type Config,
+  type Local,
+  newAccount,
+  type operation,
+  Service,
+  Store,
+  type Who,
+} from './promised.ts'
 import { createMail, type Draft, type Provider } from '../src/sdk.ts'
 export const key = Buffer.alloc(32, 45)
 export const origin = 'http://localhost:3000'
@@ -90,7 +94,7 @@ export const inputs = (id: string, revision: string, thread: string) =>
     status: { key: 'k' },
     update: { ids: [id], action: { type: 'trash' } },
   }) satisfies Record<(typeof operation.options)[number], unknown>
-type App = Pick<Hono, 'request'>
+type App = { request: (url: string, init?: RequestInit) => Promise<Response> }
 /** The SDK as somebody's browser uses it: over HTTP, keeping the cookies that the server sets. */
 export function browserOf(app: App, cookie = '') {
   return createMail({
@@ -113,8 +117,8 @@ export async function setup(clients: Config['clients'] = {}) {
     who = person(one.id, home)
   const db = await store(),
     mail = new Service(db, { origin, clients })
-  await db.transaction((sql) => seed(db, one.id, sql, home))
-  await db.transaction((sql) => seed(db, two.id, sql, away))
+  await db.seed(one.id, home)
+  await db.seed(two.id, away)
   const app = await appFor(mail, people),
     sdk = browserOf(app, one.cookie)
   const accounts = await db.accounts(who),

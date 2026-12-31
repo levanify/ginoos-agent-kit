@@ -15,6 +15,63 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The tests use a da
 
 ## Where things go
 
+<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+
+| Path | Kind | Holds |
+| --- | --- | --- |
+| `src/types.ts` | data | what Agent Mail takes and gives, as published types |
+| `src/calls.ts` | rules | the addresses of the server, once for both SDKs |
+| `src/sdk.ts` | runtime | the published SDK with promises |
+| `src/client.ts` | client | the published SDK for Effect |
+| `src/failures.ts` | data | what can go wrong, with every sentence that people read |
+| `src/inputs.ts` | data | what the server takes from others, and the IDs |
+| `src/stored.ts` | data | the shapes that are sealed and stored |
+| `src/accounts.ts` | rules | what is true of an account |
+| `src/search.ts` | rules | which messages a search finds, and in which order |
+| `src/content.ts` | rules | what a mail may contain, with the cleaning of HTML |
+| `src/facts.ts` | data | what the settings say of this server |
+| `src/settings.ts` | settings | everything that is read from the environment |
+| `src/setup.ts` | services | those facts, for whoever works with them |
+| `src/seal.ts` | services | the encryption of what is stored |
+| `src/store.ts` | services | the database, with the claim on a mailbox and the stored syncs |
+| `src/outside.ts` | services | every request that leaves the server |
+| `src/oauth.ts` | services | how people let Agent Mail in, and the renewal of access |
+| `src/remote.ts` | services | the signed requests that Gmail and Graph share |
+| `src/gmail.ts` | services | Gmail behind the interface of a mailbox |
+| `src/graph.ts` | services | Outlook behind the interface of a mailbox |
+| `src/mime.ts` | services | a mail as the text that travels |
+| `src/notifications.ts` | services | how the providers say that there is new mail |
+| `src/demo.ts` | services | sample mail for a look around |
+| `src/mailbox.ts` | services | what can be done with a mailbox, one at a time |
+| `src/background.ts` | services | the syncs that no request asked for |
+| `src/actions.ts` | actions | what the page, the SDK and the providers can ask for |
+| `src/server.ts` | edge | the routes, cookies and answers of the web |
+| `src/http.ts` | edge | the server of Node, and nothing else |
+| `src/layers.ts` | start | what the parts of the server are made of |
+| `src/main.ts` | start | the program that people run |
+| `web/` | pages | the page and its state |
+| `build.mjs` | script | makes the page and the SDK |
+| `pack.mjs` | script | makes the package of the SDK |
+| `scripts/` | script | checks and measurements |
+| `evals/` | script | runs that measure, apart from the tests |
+| `lint/` | script | rules for the linter |
+
+| Kind | What it is | May import |
+| --- | --- | --- |
+| data | schemas, IDs and errors | data |
+| rules | product logic and calculations, as plain functions | rules, data |
+| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
+| client | what other programs import to call the product | client, rules, data |
+| settings | what the program is told from outside, read once with Config | settings, data |
+| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| start | starts the program and puts all services together | everything |
+| pages | what runs in a browser | pages, client, rules, data |
+| script | tools for the people and agents who work here | everything |
+
+<!-- /map -->
+
 | To change | Start in |
 | --- | --- |
 | Something a person can do with an account | `operation` and its input in `src/service.ts`, a method in `src/sdk.ts`, a row in `docs/sdk.md`. The compiler then asks for an example in `tests/operations.test.ts`, the requests in `tests/requests.test.ts` and an input in `tests/helpers.ts` |

@@ -2,9 +2,9 @@
 // with these requests, and a wrong one would answer just as politely.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mime } from '../src/content.ts'
+import { mime } from './promised.ts'
 import type { Action, Collection, Folder, Provider } from '../src/sdk.ts'
-import { operation } from '../src/service.ts'
+import { operation } from './promised.ts'
 import { fake, grant, input, inputs, origin, post } from './helpers.ts'
 
 type Asked = Record<Provider, string[]>

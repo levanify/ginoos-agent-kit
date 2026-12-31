@@ -262,7 +262,11 @@ test('the list stays while Gmail is read again after its history expired, and on
       do {
         await m.box.sync()
         passes++
-        for (const id of m.mails) assert.ok((await m.list()).includes(id), id + ' is away in pass ' + passes)
+        for (const id of m.mails)
+          assert.ok(
+            (await m.list()).some((found) => found === id),
+            id + ' is away in pass ' + passes,
+          )
       } while ((await m.account()).partial)
       return passes
     }

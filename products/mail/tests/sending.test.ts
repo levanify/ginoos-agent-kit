@@ -3,11 +3,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fc from 'fast-check'
-import { mime } from '../src/content.ts'
-import { MailError, type Provider, type Submission } from '../src/sdk.ts'
-import { Service } from '../src/service.ts'
-import { appFor } from '../src/server.ts'
-import { browserOf, fake, grant, input, runs, finished } from './helpers.ts'
+import { mime } from './promised.ts'
+import type { Provider, Submission } from '../src/sdk.ts'
+import { Service } from './promised.ts'
+import { appFor } from './promised.ts'
+import { browserOf, fake, grant, input, must, runs, finished } from './helpers.ts'
 
 type State = Submission['state']
 /** How the provider takes the first request to send. `draft` tells if the draft can still be seen afterwards. */
@@ -248,15 +248,17 @@ for (const provider of ['gmail', 'outlook'] as const) {
   )
   test(provider + ': a send that cannot get a token never reached the provider', async () => {
     const m = await mailbox(provider, accepted)
-    const { token } = m.mail.auth
+    const { fetch } = m.mail.auth.config
     let asked = 0
-    // The first token is for the look at the draft. The next one is for the request to send.
-    m.mail.auth.token = async (...args) => {
-      if (++asked > 1) throw new MailError('provider', 'Authorization service temporarily unavailable.', 503)
-      return token.apply(m.mail.auth, args)
+    // Each token lasts for one request. The first is for the look at the draft, the next for the request to send.
+    const short = { access_token: 'mock-short', token_type: 'Bearer', expires_in: 1 }
+    m.mail.auth.config.fetch = async (url, init) => {
+      if (!String(url).endsWith('/token')) return must(fetch)(url, init)
+      return ++asked > 1 ? new Response(null, { status: 503 }) : Response.json(short)
     }
+    await m.db.change(m.a, { grant: { ...grant, expires: 0 } })
     assert.equal((await m.box.send('d', 'v1', 'first')).state, 'rejected')
-    m.mail.auth.token = token
+    asked = -9
     assert.notEqual((await m.box.send('d', 'v1', 'second')).state, 'rejected')
     assert.deepEqual([m.seen.requests, m.seen.deliveries], [1, 1])
   })

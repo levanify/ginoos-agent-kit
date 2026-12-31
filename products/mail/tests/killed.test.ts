@@ -9,7 +9,7 @@ import { createServer, type Server } from 'node:http'
 import { createServer as listener, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { mime } from '../src/content.ts'
+import { mime } from './promised.ts'
 import { createMail, MailError, type Provider, type Submission } from '../src/sdk.ts'
 import { input, key, must, unclaimed } from './helpers.ts'
 

@@ -3,7 +3,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fc from 'fast-check'
-import { escapeText, mime, plain, readMime, safe } from '../src/content.ts'
+import { escapeText, plain, safe } from '../src/content.ts'
+import { mime, readMime } from './promised.ts'
 import type { Message } from '../src/sdk.ts'
 import { fake, input, must, runs, setup, finished } from './helpers.ts'
 

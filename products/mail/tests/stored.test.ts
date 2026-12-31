@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createDecipheriv } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Detail, Submission } from '../src/sdk.ts'
-import { newAccount, type Store } from '../src/store.ts'
+import { newAccount, type Store } from './promised.ts'
 import { grant, input, key, must, person, store } from './helpers.ts'
 
 type Row = Record<string, string | number | null>
@@ -138,6 +138,13 @@ test('rows of the version before are read, and written again so that it could re
   assert.equal(await db.finish('unknown'), undefined)
 })
 
+/** The order of the fields means nothing. */
+const ordered = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(ordered)
+  if (typeof value !== 'object' || !value) return value
+  const fields = Object.entries(value).map(([name, inner]) => [name, ordered(inner)] as const)
+  return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)))
+}
 test('what is stored today has the same shape as before', async () => {
   const db = await store(false)
   await fill(db)
@@ -147,7 +154,7 @@ test('what is stored today has the same shape as before', async () => {
     for (const { id, body, account } of rows)
       if (body && account === undefined && id) ids.set(id, 'account ' + opened(body).provider)
     const named = JSON.stringify(plain(rows), (_, value) => ids.get(value) ?? value)
-    return (JSON.parse(named) as Row[]).map((row) => JSON.stringify(row)).sort()
+    return (JSON.parse(named) as Row[]).map((row) => JSON.stringify(ordered(row))).sort()
   }
   for (const table of tables.filter((name) => name !== 'sends')) {
     assert.deepEqual(steady(await all(db, table)), steady(must(kept.rows[table])), table)
