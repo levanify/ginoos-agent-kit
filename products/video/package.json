@@ -59,15 +59,17 @@
     "demo": "node examples/demo.ts"
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
-    "@agent-kit/database": "file:vendor/agent-kit-database-0.1.0.tgz",
-    "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.5.0.tgz",
+    "@agent-kit/database": "file:vendor/agent-kit-database-0.2.0.tgz",
+    "@agent-kit/product": "file:vendor/agent-kit-product-0.2.0.tgz",
+    "@effect/platform-node": "4.2.3",
     "@hono/node-server": "2.1.13",
     "@hyperframes/core": "0.10.82",
     "@hyperframes/player": "0.10.82",
     "@hyperframes/producer": "0.10.82",
     "@hyperframes/sdk": "0.10.82",
     "@modelcontextprotocol/server": "2.6.0",
+    "effect": "4.2.3",
     "fflate": "^0.8.4",
     "hono": "5.0.5",
     "three": "^0.188.0",
@@ -75,6 +77,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "26.6.12",
     "fast-check": "^5.0.1",
