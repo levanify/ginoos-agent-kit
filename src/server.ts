@@ -81,15 +81,15 @@ export function appOf({ origin, limit }: Pick<Settings, "origin" | "limit">) {
       note: (entry: Entry) =>
         report({ organization, person: who.person.id, connection: who.agent.id, ...entry }),
     };
-    const running = active.get(organization) ?? 0;
-    if (running >= limit) {
+    if ((active.get(organization) ?? 0) >= limit) {
       yield* visit.note({ event: "admission", outcome: "refused", reason: "capacity" });
       return empty(429, { "retry-after": "2" });
     }
-    active.set(organization, running + 1);
     const entered = { scopes, services: Context.make(Visit, visit) };
-    return yield* answerMcp({ product: kit, entered, trace }, request, text).pipe(
-      Effect.ensuring(Effect.sync(() => leave(organization))),
+    return yield* Effect.acquireUseRelease(
+      Effect.sync(() => active.set(organization, (active.get(organization) ?? 0) + 1)),
+      () => answerMcp({ product: kit, entered, trace }, request, text),
+      () => Effect.sync(() => leave(organization)),
     );
   });
 
@@ -136,7 +136,8 @@ export function appOf({ origin, limit }: Pick<Settings, "origin" | "limit">) {
           return (yield* (yield* People).handle(request)) ?? empty(405);
         }),
       ),
-      route(ANY, MCP, mcp, { maxBytes: MOST_BYTES }),
+      // Whoever leaves waits for nothing any more, so the products are let go too.
+      route(ANY, MCP, (ask) => Effect.interruptible(mcp(ask)), { maxBytes: MOST_BYTES }),
     ],
     missing: () => respond(empty(404)),
   });

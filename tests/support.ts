@@ -101,7 +101,7 @@ export async function kit(
     KIT_ORIGIN: origin,
   };
   const logs: Called[] = [];
-  const { fetch: handle, recorded } = gateway(env, (entry) => logs.push(entry));
+  const { fetch: handle, recorded } = gateway(env, (entry) => logs.push({ ...entry }));
   /** A request as it is, with the headers of an agent unless it brings others. */
   const raw = (path: string, init: RequestInit = {}) =>
     handle(

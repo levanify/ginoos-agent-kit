@@ -8,7 +8,7 @@ import type { Session } from "./session.ts";
 import { about } from "./tools.ts";
 
 const fieldsOf = (value: unknown) => (Predicate.isObject(value) ? value : {});
-export function panel(content: Contents): Contents {
+export function panel<C extends Contents>(content: C) {
   const meta = content._meta;
   return {
     ...content,
@@ -30,13 +30,11 @@ export const home = {
   name: "Agent Kit",
   mimeType: "text/html;profile=mcp-app",
 };
-export const homeView = {
+export const homeView = panel({
   ...home,
-  ...panel({
-    ...{ uri: home.uri, mimeType: home.mimeType, text: html },
-    _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
-  }),
-};
+  text: html,
+  _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
+});
 export const homeTool: Tool = {
   name: "kit_home",
   title: "Agent Kit",

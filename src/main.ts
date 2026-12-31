@@ -1,3 +1,4 @@
+/** The program. Someone who stops it lets every call end first: a write cut off leaves its author unsure. */
 import { runProduct, serve } from "@agent-kit/product/effect/node";
 import { Effect, Layer } from "effect";
 import { live, standardOutput } from "./live.ts";
@@ -8,7 +9,10 @@ const start = Effect.gen(function* () {
   const settings = yield* readSettings();
   const { port, host } = settings;
   const services = Layer.merge(live(settings), standardOutput);
-  const answers = Effect.andThen(serve(appOf(settings), { port, host }), Effect.never);
+  const answers = Effect.andThen(
+    serve(appOf(settings), { port, host, lastAnswers: "30 seconds" }),
+    Effect.never,
+  );
   return yield* Effect.provide(answers, services);
 });
-runProduct(start, Layer.empty);
+runProduct(start, Layer.empty, { longestStop: "55 seconds" });

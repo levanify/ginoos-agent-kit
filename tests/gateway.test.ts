@@ -107,10 +107,9 @@ test("Panel preferences keep the product's sandbox and private metadata", () => 
   const csp = { connectDomains: [], resourceDomains: [] };
   const view = panel({ uri: "ui://x", text: "hello", _meta: { private: true, ui: { csp } } });
   assert.equal(view.text, "hello");
-  const meta = view._meta as { private?: boolean; ui: { csp?: object } };
+  const meta: { private?: unknown } = view._meta;
   assert.equal(meta.private, true);
-  assert.equal(meta.ui.csp, csp);
-  assert.equal(view._meta.ui.preferredDisplayMode, "fullscreen");
+  assert.deepEqual(view._meta.ui, { csp, preferredDisplayMode: "fullscreen" });
 });
 
 test("Products get only the pass that is made for them, and a failed one leaves the others", async (t) => {

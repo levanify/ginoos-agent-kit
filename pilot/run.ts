@@ -19,7 +19,7 @@ import {
   World,
 } from "../../agent-access-sdk/packages/core/test/support.ts";
 import { createOutbound } from "../../agent-access-sdk/targets/node/src/outbound.ts";
-import { gateway } from "../src/server.ts";
+import { gateway } from "../tests/gateway.ts";
 import { authorize } from "./authorize.ts";
 import { exercise } from "./scenarios.ts";
 
