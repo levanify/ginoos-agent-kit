@@ -42,6 +42,103 @@
     "@agent-kit/database roleStep": [
       "packages/database/test/database.test.ts: With rules on rows, a query that forgets the organisation finds only its own"
     ],
+    "@agent-kit/database/effect ChangeIdReused": [
+      "packages/database/test/effect-once.test.ts: The same ID with other content is refused for programs, and a new change for agents"
+    ],
+    "@agent-kit/database/effect ConstraintViolation": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
+    ],
+    "@agent-kit/database/effect Database": [
+      "packages/database/test/effect-database.test.ts: A transaction happens whole or not at all, however it ends",
+      "packages/database/test/effect-database.test.ts: A transaction in a transaction is a part of it, and is taken back alone",
+      "packages/database/test/effect-database.test.ts: What depends on what was read stays right when many ask at once",
+      "packages/database/test/effect-bridge.test.ts: Old and new code share one open database without losing anything",
+      "packages/database/test/effect-crash.test.ts: Killed again and again on ${place}, all that was confirmed is there, and no half"
+    ],
+    "@agent-kit/database/effect DatabaseErrors": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
+    ],
+    "@agent-kit/database/effect DatabaseNotOpened": [
+      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why"
+    ],
+    "@agent-kit/database/effect DatabaseUnavailable": [
+      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why",
+      "packages/database/test/effect-database.test.ts: How long a statement may take is a choice, and then nobody knows whether it was saved",
+      "packages/database/test/effect-database.test.ts: A lost connection is told apart from a mistake"
+    ],
+    "@agent-kit/database/effect FILES_STEP": [
+      "packages/database/test/effect-files.test.ts: What nothing refers to for a day is removed from the bucket"
+    ],
+    "@agent-kit/database/effect FileTooLarge": [
+      "packages/database/test/effect-files.test.ts: Without a bucket, a file that is too large is refused with what to do"
+    ],
+    "@agent-kit/database/effect Files": [
+      "packages/database/test/effect-files.test.ts: Files in ${place} change together with the transaction, and old code reads them",
+      "packages/database/test/effect-files.test.ts: Storage that is busy is asked again, and one that stays so ends in an error with a type"
+    ],
+    "@agent-kit/database/effect JOBS_STEP": [
+      "packages/database/test/effect-jobs.test.ts: A job is stored with the change or not at all, and an ID counts once"
+    ],
+    "@agent-kit/database/effect Jobs": [
+      "packages/database/test/effect-jobs.test.ts: A job is stored with the change or not at all, and an ID counts once",
+      "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it",
+      "packages/database/test/effect-jobs.test.ts: Several workers share the jobs, each job goes to one, and a slow one has a limit",
+      "packages/database/test/effect-jobs.test.ts: A handler that cannot be stopped does not hold up the end of the process",
+      "packages/database/test/effect-crash.test.ts: Killed in the middle of a job on ${place}, the job runs again, or is dead if that was its last try"
+    ],
+    "@agent-kit/database/effect LockTimeout": [
+      "packages/database/test/effect-database.test.ts: A lock that somebody else keeps ends in an error with a type"
+    ],
+    "@agent-kit/database/effect ONCE_STEP": [
+      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer"
+    ],
+    "@agent-kit/database/effect QueryFailed": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
+    ],
+    "@agent-kit/database/effect SerializationFailure": [
+      "packages/database/test/effect-database.test.ts: What depends on what was read stays right when many ask at once"
+    ],
+    "@agent-kit/database/effect StorageUnavailable": [
+      "packages/database/test/effect-files.test.ts: Storage that is busy is asked again, and one that stays so ends in an error with a type"
+    ],
+    "@agent-kit/database/effect UniqueViolation": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
+    ],
+    "@agent-kit/database/effect bucketSettings": [
+      "packages/database/test/effect-files.test.ts: The settings of a product, and those that are empty or half there"
+    ],
+    "@agent-kit/database/effect databaseSettings": [
+      "packages/database/test/effect-files.test.ts: The settings of a product, and those that are empty or half there"
+    ],
+    "@agent-kit/database/effect forgetReceipts": [
+      "packages/database/test/effect-once.test.ts: A change that failed left no receipt, and one without an ID just happens"
+    ],
+    "@agent-kit/database/effect isSqlite": [
+      "packages/database/test/sqlite.test.ts: Only a SQLite file is taken for one"
+    ],
+    "@agent-kit/database/effect job": [
+      "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it"
+    ],
+    "@agent-kit/database/effect once": [
+      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer",
+      "packages/database/test/effect-once.test.ts: The same ID with other content is refused for programs, and a new change for agents",
+      "packages/database/test/effect-once.test.ts: A product goes on with the receipts that it has stored before"
+    ],
+    "@agent-kit/database/effect printOf": [
+      "packages/database/test/effect-once.test.ts: The order of the fields in a request does not matter"
+    ],
+    "@agent-kit/database/effect receiptsIn": [
+      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer"
+    ],
+    "@agent-kit/database/effect roleStep": [
+      "packages/database/test/effect-database.test.ts: Rules on rows hold inside, and a part cannot have other rights"
+    ],
+    "@agent-kit/database/effect/testing testLayer": [
+      "packages/database/test/effect-database.test.ts: Each test layer is a new database"
+    ],
+    "@agent-kit/database/effect/testing testUrl": [
+      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why"
+    ],
     "@agent-kit/database/testing testDatabase": [
       "packages/database/test/database.test.ts: Both kinds of Postgres give the same values"
     ],
@@ -386,6 +483,36 @@
     "@agent-kit/product/effect/testing listTools": [
       "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
     ],
+    "@agent-kit/product/html/jsx-dev-runtime Fragment": [
+      "packages/product/test/html.tsx: tags without one around them are drawn one after the other"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime jsx": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime jsxDEV": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime jsxs": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime raw": [
+      "packages/product/test/html.tsx: nothing that comes as data can pass for markup"
+    ],
+    "@agent-kit/product/html/jsx-runtime Fragment": [
+      "packages/product/test/html.tsx: tags without one around them are drawn one after the other"
+    ],
+    "@agent-kit/product/html/jsx-runtime jsx": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-runtime jsxDEV": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-runtime jsxs": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-runtime raw": [
+      "packages/product/test/html.tsx: nothing that comes as data can pass for markup"
+    ],
     "@agent-kit/product/page panelPage": [
       "packages/product/test/panel.test.ts: shows and saves, with the names that tools have where it is",
       "packages/product/test/panel.test.ts: empties itself when access is gone, and hands back what was typed"
@@ -398,103 +525,6 @@
     ],
     "@agent-kit/product/testing showPanel": [
       "packages/product/test/panel.test.ts: sends a change whose answer was lost as the same change again"
-    ],
-    "@agent-kit/database/effect Database": [
-      "packages/database/test/effect-database.test.ts: A transaction happens whole or not at all, however it ends",
-      "packages/database/test/effect-database.test.ts: A transaction in a transaction is a part of it, and is taken back alone",
-      "packages/database/test/effect-database.test.ts: What depends on what was read stays right when many ask at once",
-      "packages/database/test/effect-bridge.test.ts: Old and new code share one open database without losing anything",
-      "packages/database/test/effect-crash.test.ts: Killed again and again on ${place}, all that was confirmed is there, and no half"
-    ],
-    "@agent-kit/database/effect DatabaseErrors": [
-      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
-    ],
-    "@agent-kit/database/effect UniqueViolation": [
-      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
-    ],
-    "@agent-kit/database/effect ConstraintViolation": [
-      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
-    ],
-    "@agent-kit/database/effect QueryFailed": [
-      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
-    ],
-    "@agent-kit/database/effect DatabaseUnavailable": [
-      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why",
-      "packages/database/test/effect-database.test.ts: How long a statement may take is a choice, and then nobody knows whether it was saved",
-      "packages/database/test/effect-database.test.ts: A lost connection is told apart from a mistake"
-    ],
-    "@agent-kit/database/effect DatabaseNotOpened": [
-      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why"
-    ],
-    "@agent-kit/database/effect LockTimeout": [
-      "packages/database/test/effect-database.test.ts: A lock that somebody else keeps ends in an error with a type"
-    ],
-    "@agent-kit/database/effect SerializationFailure": [
-      "packages/database/test/effect-database.test.ts: What depends on what was read stays right when many ask at once"
-    ],
-    "@agent-kit/database/effect roleStep": [
-      "packages/database/test/effect-database.test.ts: Rules on rows hold inside, and a part cannot have other rights"
-    ],
-    "@agent-kit/database/effect isSqlite": [
-      "packages/database/test/sqlite.test.ts: Only a SQLite file is taken for one"
-    ],
-    "@agent-kit/database/effect FILES_STEP": [
-      "packages/database/test/effect-files.test.ts: What nothing refers to for a day is removed from the bucket"
-    ],
-    "@agent-kit/database/effect Files": [
-      "packages/database/test/effect-files.test.ts: Files in ${place} change together with the transaction, and old code reads them",
-      "packages/database/test/effect-files.test.ts: Storage that is busy is asked again, and one that stays so ends in an error with a type"
-    ],
-    "@agent-kit/database/effect FileTooLarge": [
-      "packages/database/test/effect-files.test.ts: Without a bucket, a file that is too large is refused with what to do"
-    ],
-    "@agent-kit/database/effect StorageUnavailable": [
-      "packages/database/test/effect-files.test.ts: Storage that is busy is asked again, and one that stays so ends in an error with a type"
-    ],
-    "@agent-kit/database/effect Jobs": [
-      "packages/database/test/effect-jobs.test.ts: A job is stored with the change or not at all, and an ID counts once",
-      "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it",
-      "packages/database/test/effect-jobs.test.ts: Several workers share the jobs, each job goes to one, and a slow one has a limit",
-      "packages/database/test/effect-jobs.test.ts: A handler that cannot be stopped does not hold up the end of the process",
-      "packages/database/test/effect-crash.test.ts: Killed in the middle of a job on ${place}, the job runs again, or is dead if that was its last try"
-    ],
-    "@agent-kit/database/effect JOBS_STEP": [
-      "packages/database/test/effect-jobs.test.ts: A job is stored with the change or not at all, and an ID counts once"
-    ],
-    "@agent-kit/database/effect job": [
-      "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it"
-    ],
-    "@agent-kit/database/effect ChangeIdReused": [
-      "packages/database/test/effect-once.test.ts: The same ID with other content is refused for programs, and a new change for agents"
-    ],
-    "@agent-kit/database/effect ONCE_STEP": [
-      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer"
-    ],
-    "@agent-kit/database/effect once": [
-      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer",
-      "packages/database/test/effect-once.test.ts: The same ID with other content is refused for programs, and a new change for agents",
-      "packages/database/test/effect-once.test.ts: A product goes on with the receipts that it has stored before"
-    ],
-    "@agent-kit/database/effect receiptsIn": [
-      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer"
-    ],
-    "@agent-kit/database/effect printOf": [
-      "packages/database/test/effect-once.test.ts: The order of the fields in a request does not matter"
-    ],
-    "@agent-kit/database/effect forgetReceipts": [
-      "packages/database/test/effect-once.test.ts: A change that failed left no receipt, and one without an ID just happens"
-    ],
-    "@agent-kit/database/effect bucketSettings": [
-      "packages/database/test/effect-files.test.ts: The settings of a product, and those that are empty or half there"
-    ],
-    "@agent-kit/database/effect databaseSettings": [
-      "packages/database/test/effect-files.test.ts: The settings of a product, and those that are empty or half there"
-    ],
-    "@agent-kit/database/effect/testing testLayer": [
-      "packages/database/test/effect-database.test.ts: Each test layer is a new database"
-    ],
-    "@agent-kit/database/effect/testing testUrl": [
-      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why"
     ]
   },
   "commands": {
