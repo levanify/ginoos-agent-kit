@@ -12,6 +12,8 @@ process.umask(0o077);
 // Only messages of MCP may go to the standard output.
 console.log = console.error;
 const db = await Database.fromSettings();
+// The client went away, and all that it asked for is done.
+process.once("beforeExit", () => db.close());
 /** Asked for every request, because the token can be revoked while this runs. */
 async function enter() {
   const token = process.env.CRM_TOKEN ?? "";

@@ -170,3 +170,25 @@ test("a list that ends early makes nobody a former member", async (t) => {
     [undefined, undefined, undefined, undefined],
   );
 });
+
+test("somebody who joins while the list of everybody is read stays a member", async (t) => {
+  const { id, api, access, agent } = await team(t, 3);
+  await api.workspace();
+  t.mock.timers.tick(61_000);
+  const { call } = access;
+  let robin: ReturnType<typeof agent> | undefined;
+  // The answer is from the moment before Robin came, and arrives after their first request.
+  access.call = (async (operation: "members", input: { principals: [] }) => {
+    const answers = await call(operation, input);
+    if (JSON.stringify(input).includes("organization:") && !robin) {
+      robin = agent(access.person("Robin", id), id);
+      await robin.api.me();
+    }
+    return answers;
+  }) as typeof call;
+  const { members } = await api.workspace();
+  assert.deepEqual(members.map(({ name, former }) => [name, former]).at(-1), [
+    "Robin",
+    undefined,
+  ]);
+});

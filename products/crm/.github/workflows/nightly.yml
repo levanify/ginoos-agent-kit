@@ -39,5 +39,15 @@ jobs:
           docker run --detach --name crm --publish 4620:4620 agent-crm
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
             http://localhost:4620/health || { docker logs crm; exit 1; }
-          docker restart crm
-          docker exec crm node dist/src/member.js list | grep "Alex Morgan"
+          docker stop crm
+          docker run --rm --volumes-from crm agent-crm node dist/src/member.js list | grep "Alex Morgan"
+      - name: It does the same with a Postgres server
+        run: |
+          docker network create net
+          docker run --detach --name db --network net --env POSTGRES_PASSWORD=test postgres:18
+          until docker exec db pg_isready --host 127.0.0.1 --username postgres; do sleep 1; done
+          docker run --detach --name shared --network net --publish 4621:4620 \
+            --env DATABASE_URL=postgres://postgres:test@db/postgres agent-crm
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            http://localhost:4621/health || { docker logs shared; exit 1; }
+          docker exec shared node dist/src/member.js list | grep "Alex Morgan"

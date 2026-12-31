@@ -45,16 +45,18 @@ export function accessDirectories(db: Database, people: People) {
   return (organization: string) => {
     const rows = db.of(organization);
 
-    /**
-     * Stores what Agent Access said about these people, or about everybody. Almost always it is known already, and
-     * then no request waits for others that write.
-     */
-    async function store(present: Map<string, Person>, about?: string[]) {
-      const known = await rows.read((rows) => new Members(rows).names(about));
+    const names = (persons?: string[]) =>
+      rows.read((rows) => new Members(rows).names(persons));
+
+    /** Stores what changed. Almost always nothing did, and then no request waits for others that write. */
+    async function store(
+      known: Map<string, string>,
+      present: Map<string, Person>,
+      left: string[],
+    ) {
       const arrived = [...present.values()].filter(
         ({ id, name }) => known.get(id) !== name,
       );
-      const left = [...known.keys()].filter((id) => !present.has(id));
       if (!arrived.length && !left.length) return;
       await rows.write(async (rows) => {
         const members = new Members(rows);
@@ -73,10 +75,14 @@ export function accessDirectories(db: Database, people: People) {
         for (const person of answers.flatMap((answer) => answer.people))
           present.set(person.id, person);
       }
-      await store(present, persons);
+      const known = await names(persons);
+      const left = [...known.keys()].filter((id) => !present.has(id));
+      await store(known, present, left);
     }
 
     async function followAll() {
+      // Before the question, so that nobody who comes while it is answered seems to have left.
+      const known = await names();
       const present = new Map<string, Person>();
       for (;;) {
         const before = present.size;
@@ -85,7 +91,10 @@ export function accessDirectories(db: Database, people: People) {
         const complete = !page?.more;
         if (!complete && present.size > before) continue;
         // Somebody who is missing from a part of the list may well be there.
-        return store(present, complete ? undefined : [...present.keys()]);
+        const left = complete
+          ? [...known.keys()].filter((id) => !present.has(id))
+          : [];
+        return store(known, present, left);
       }
     }
 
