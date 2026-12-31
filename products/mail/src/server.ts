@@ -19,7 +19,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status })
 const redirect = (Location: string) => new Response(null, { status: 302, headers: { Location } })
 const nothingHere = () =>
   new Response('404 Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=UTF-8' } })
-/** What went wrong, as somebody may know it. The rest is only in our logs, without the texts of a mail. */
+/** What went wrong, as somebody may know it. Of anything else they hear only that it failed. */
 const explained = <E, R>(answer: Effect.Effect<Response, E, R>): Effect.Effect<Response, never, R> =>
   Effect.matchCauseEffect(answer, {
     onSuccess: Effect.succeed,

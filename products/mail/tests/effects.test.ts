@@ -79,7 +79,7 @@ test('a browser that leaves in the middle of a send changes nothing about it', a
   assert.equal(seen.sends, 1)
 })
 
-test('a body that is too large is refused over HTTP, with its length and without', async () => {
+test('a body that is too large is refused over HTTP, with its length and without, and answers say theirs', async () => {
   const { app, a, one } = await setup()
   const server = await listening(app.answer)
   const large = new Uint8Array(39000001)
@@ -91,6 +91,9 @@ test('a body that is too large is refused over HTTP, with its length and without
     assert.equal(res.status, 413)
     assert.deepEqual(await res.json(), { code: 'size', message: 'Message is too large.' })
   }
+  const page = await fetch(server.url, { headers: { cookie: one.cookie } })
+  const { byteLength } = await page.arrayBuffer()
+  assert.equal(page.headers.get('content-length'), String(byteLength), 'An answer says how long it is.')
   await server.close()
 })
 

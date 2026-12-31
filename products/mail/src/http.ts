@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'
 import { NodeHttpServer } from '@effect/platform-node'
 import { Effect, Fiber, FiberSet } from 'effect'
-import { HttpServerRequest, HttpServerResponse } from 'effect/http'
+import { HttpBody, HttpServerRequest, HttpServerResponse } from 'effect/http'
 
 type Place = { readonly port: number; readonly host: string }
 /**
@@ -21,7 +21,14 @@ export const listen = Effect.fn('Http.listen')(function* <E, R>(
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.toWeb(yield* HttpServerRequest.HttpServerRequest)
       const running = yield* FiberSet.run(work, answer(request))
-      return HttpServerResponse.fromWeb(yield* Fiber.join(running))
+      const said = yield* Fiber.join(running)
+      const { status, headers } = said
+      if (!said.body) return HttpServerResponse.fromWeb(said)
+      // Every answer is ready as a whole, so it says how long it is.
+      const body = new Uint8Array(yield* Effect.promise(() => said.arrayBuffer()))
+      const whole = HttpServerResponse.fromWeb(new Response(null, { status, headers }))
+      const contentType = headers.get('content-type') ?? undefined
+      return HttpServerResponse.setBody(whole, HttpBody.uint8Array(body, contentType))
     }),
   )
   const address = http.address()
