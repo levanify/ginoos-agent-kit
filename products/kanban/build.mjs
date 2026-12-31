@@ -10,16 +10,24 @@ await build({
 });
 for (const file of ["index.html", "style.css", "panel.html"])
   await copyFile("web/" + file, "dist/web/" + file);
-// @agent-access/client is not published, so the files that run its code have it inside.
+// @agent-access/client and @agent-kit/database are not published, so the files that run their code have it inside.
 await build({
-  entryPoints: ["src/server.ts", "src/http.ts"],
+  entryPoints: [
+    "src/server.ts",
+    "src/http.ts",
+    "src/index.ts",
+    "src/schema.ts",
+  ],
   bundle: true,
   format: "esm",
   platform: "node",
   external: [
     "./demo.js",
+    "./engine.js",
     "./http.js",
     "./index.js",
+    "./model.js",
+    "./schema.js",
     "./tools.js",
     "./visit.js",
     ...Object.keys(dependencies),

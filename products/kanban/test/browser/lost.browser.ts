@@ -8,8 +8,8 @@ import { chrome } from "./chrome.ts";
 const project = "BETA";
 const COMMIT = "**/api/commit";
 type Board = Awaited<ReturnType<typeof board>>;
-const taskOf = ({ w }: Board, id: string) => {
-  const found = w.get(project).tasks.find((t) => t.id === id);
+const taskOf = async ({ w }: Board, id: string) => {
+  const found = (await w.get(project)).tasks.find((t) => t.id === id);
   assert(found);
   return found;
 };
@@ -60,7 +60,10 @@ test("a late answer leaves the form alone that was opened meanwhile", async (t) 
   };
   const isThere = async (text: string) => {
     await page.getByRole("heading", { name: "BETA-2" }).waitFor();
-    assert.equal(await field("Title").inputValue(), taskOf(b, "BETA-2").title);
+    assert.equal(
+      await field("Title").inputValue(),
+      (await taskOf(b, "BETA-2")).title,
+    );
     assert.equal(await input("description").inputValue(), text);
   };
   // It is saved.
@@ -71,7 +74,7 @@ test("a late answer leaves the form alone that was opened meanwhile", async (t) 
   await button("Close").click();
   // Somebody else changed the same.
   go = await saveAndGoOn("Mine", "Second");
-  b.forBen.commit({
+  await b.forBen.commit({
     project,
     edits: [{ type: "update", task: "BETA-1", fields: { title: "Bens" } }],
   });
@@ -80,8 +83,8 @@ test("a late answer leaves the form alone that was opened meanwhile", async (t) 
   await isThere("Second");
   await button("Save changes").click();
   await isSaved(page);
-  assert.equal(taskOf(b, "BETA-1").title, "Bens");
-  assert.equal(taskOf(b, "BETA-2").description, "Second");
+  assert.equal((await taskOf(b, "BETA-1")).title, "Bens");
+  assert.equal((await taskOf(b, "BETA-2")).description, "Second");
   // A list that comes late does not take the place of a form.
   go = await hold(page, "**/api/search");
   await button("My tasks").click();
@@ -97,11 +100,11 @@ test("what is saved again after a lost answer is done once", async (t) => {
   const b = await board(t, await chrome(t));
   const page = await b.as(b.ana);
   const { button, field } = on(page);
-  const before = b.w.get(project).tasks.length;
+  const before = (await b.w.get(project)).tasks.length;
   /** Ben works on the same project before she tries again. */
   const again = async (name: string) => {
     await toast(page, /No answer/);
-    b.forBen.commit({
+    await b.forBen.commit({
       project,
       edits: [{ type: "comment", task: "BETA-3", body: "Meanwhile" }],
     });
@@ -116,7 +119,7 @@ test("what is saved again after a lost answer is done once", async (t) => {
     await lose(page, isDone);
     await button("Create task").click();
     await again("Create task");
-    const made = b.w.search({ text: title }, project);
+    const made = await b.w.search({ text: title }, project);
     assert.deepEqual(
       made.map(({ comments }) => comments.map(({ body }) => body)),
       [["First"]],
@@ -127,11 +130,11 @@ test("what is saved again after a lost answer is done once", async (t) => {
     await lose(page, isDone);
     await button("Save changes").click();
     await again("Save changes");
-    assert.equal(taskOf(b, "BETA-1").title, title);
+    assert.equal((await taskOf(b, "BETA-1")).title, title);
   }
-  assert.equal(b.w.get(project).tasks.length, before + 2);
+  assert.equal((await b.w.get(project)).tasks.length, before + 2);
   assert.deepEqual(
-    taskOf(b, "BETA-1").comments.map(({ body }) => body),
+    (await taskOf(b, "BETA-1")).comments.map(({ body }) => body),
     ["Answer lost", "Question lost"],
   );
   await button("New project").click();
@@ -148,7 +151,7 @@ test("a form stays when the session ends, for the person who opened it", async (
   const b = await board(t, await chrome(t));
   const page = await b.as(b.ana);
   const { button, field } = on(page);
-  const before = b.w.get(project);
+  const before = await b.w.get(project);
   const signIn = async ({ cookie }: { cookie: string }) => {
     const [name = "", value = ""] = cookie.split("=");
     await page.context().addCookies([{ name, value, url: b.origin }]);
@@ -158,7 +161,7 @@ test("a form stays when the session ends, for the person who opened it", async (
     await toast(page, text);
     assert.equal(await field("Title").inputValue(), "An hour of work");
     assert.equal(await page.locator("#root > *").count(), 0, "It is hidden");
-    assert.deepEqual(b.w.get(project), before);
+    assert.deepEqual(await b.w.get(project), before);
   };
   await button("New task").click();
   await field("Title").fill("An hour of work");
@@ -177,8 +180,8 @@ test("a form stays when the session ends, for the person who opened it", async (
   await signIn(b.ana);
   await create();
   await page.locator(".card").filter({ hasText: "An hour of work" }).waitFor();
-  assert.equal(b.w.search({ text: "An hour of work" }).length, 1);
-  assert.equal(b.w.get(project).tasks.at(-1)?.reporter, b.ana.id);
+  assert.equal((await b.w.search({ text: "An hour of work" })).length, 1);
+  assert.equal((await b.w.get(project)).tasks.at(-1)?.reporter, b.ana.id);
   // Without a form there is nothing to keep.
   await page.context().clearCookies();
   await button("Refresh").click();

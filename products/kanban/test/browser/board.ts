@@ -6,7 +6,7 @@ import type { Browser, Page } from "@playwright/test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { seed } from "../../dist/demo.js";
 import { application } from "../../dist/http.js";
-import { Kanban } from "../../dist/index.js";
+import { openKanban } from "../support.ts";
 import { newPage } from "./chrome.ts";
 
 /** The demo board on a free port, with Ana and Ben. */
@@ -31,18 +31,15 @@ export async function board(t: TestContext, browser: Browser) {
     ben = people.person("Ben Lee", org);
   const other = people.organization("Other");
   people.person("Other team", other);
-  const db = new Kanban();
+  const db = await openKanban(t);
   const actor = { id: ana.id, name: "Ana Park" };
   const members = [actor, { id: ben.id, name: "Ben Lee" }];
   const session = { organization: org, members, admin: false, write: true };
   const w = db.for({ ...session, actor });
   const forBen = db.for({ ...session, actor: { id: ben.id, name: "Ben Lee" } });
-  seed(w, ana.id);
+  await seed(w, ana.id);
   answer = application(db, people, origin).fetch;
-  t.after(() => {
-    server.close();
-    db.close();
-  });
+  t.after(() => server.close());
   async function as(
     person: { cookie: string },
     prepare = async (_page: Page) => {},

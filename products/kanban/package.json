@@ -1,8 +1,8 @@
 {
   "name": "agent-kanban-sdk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "Apache-2.0",
-  "description": "Embedded Kanban boards for people and agents with SQLite, HTTP and MCP",
+  "description": "Embedded Kanban boards for people and agents with Postgres, HTTP and MCP",
   "type": "module",
   "packageManager": "pnpm@10.11.1",
   "engines": {
@@ -40,13 +40,16 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "hono": "^5.0.6",
+    "pg": "8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
+    "@agent-kit/database": "file:vendor/agent-kit-database-0.1.0.tgz",
     "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.66.1",

@@ -11,7 +11,7 @@ async function panel(
   t: TestContext,
   { prefix = "", scopes = ["read", "write"] as Scope[] } = {},
 ) {
-  const w = setup(t);
+  const w = await setup(t);
   const writer = w.agent(["read", "write"], { delegated: !!prefix });
   const { rpc, call } = w.agent(scopes, { delegated: !!prefix });
   const commit = async (expectedRevision: number, ...edits: object[]) => {

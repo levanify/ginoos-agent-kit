@@ -5,7 +5,7 @@ import { create, project, setup } from "./support.ts";
 const commit = "/api/commit";
 
 test("only current members get in, and only current members are assigned", async (t) => {
-  const { people, org, a, b, c, post } = setup(t);
+  const { people, org, a, b, c, post } = await setup(t);
   const status = async (...request: Parameters<typeof post>) =>
     (await post(...request)).status;
   assert.equal(await status(commit, create(b.id)), 401);
@@ -38,7 +38,7 @@ test("only current members get in, and only current members are assigned", async
 });
 
 test("agents keep to their scopes and organization, and changes carry their name", async (t) => {
-  const { other, b, post, agent } = setup(t);
+  const { other, b, post, agent } = await setup(t);
   const read = agent(["read"]),
     write = agent(["read", "write"]);
   const elsewhere = { ...read.headers, "x-organization": other };
@@ -55,7 +55,7 @@ test("agents keep to their scopes and organization, and changes carry their name
 });
 
 test("Kit gets contracts, private references and a panel, and cannot write blindly", async (t) => {
-  const { b, agent } = setup(t);
+  const { b, agent } = await setup(t);
   const { rpc, call } = agent(["read", "write"], { delegated: true });
   const { tools } = await rpc("tools/list");
   const naive = create(b.id);
@@ -85,7 +85,7 @@ test("Kit gets contracts, private references and a panel, and cannot write blind
 });
 
 test("somebody beyond the first thousand can be assigned", async (t) => {
-  const { people, org, a, post } = setup(t);
+  const { people, org, a, post } = await setup(t);
   for (let i = 0; i < 1001; i++) people.person("Teammate " + i, org);
   const last = people.person("Zoe", org);
   const response = await post(commit, create(last.id), { cookie: a.cookie });
@@ -93,7 +93,7 @@ test("somebody beyond the first thousand can be assigned", async (t) => {
 });
 
 test("who is said to be a member, or an agent of it, has to be one", async (t) => {
-  const { people, org, other, a, post } = setup(t);
+  const { people, org, other, a, post } = await setup(t);
   const anna = await people.identity(a.id);
   assert(anna);
   const status = async (headers = {}) =>
@@ -116,7 +116,7 @@ test("who is said to be a member, or an agent of it, has to be one", async (t) =
 });
 
 test("an outage of Agent Access is named, and nothing is changed", async (t) => {
-  const { people, a, post, agent } = setup(t);
+  const { people, a, post, agent } = await setup(t);
   const { call, headers } = agent(["read", "write"]);
   const cookie = { cookie: a.cookie };
   assert.equal((await post("/api/commit", create(a.id), cookie)).status, 200);

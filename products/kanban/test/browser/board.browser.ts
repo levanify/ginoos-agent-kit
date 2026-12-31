@@ -24,7 +24,7 @@ test("a task is made, moved, filtered and seen by its assignee", async (t) => {
     .filter({ hasText: "First issue" })
     .click();
   await page.getByText("From browser").waitFor();
-  const [task] = w.search({ text: "First issue" });
+  const [task] = await w.search({ text: "First issue" });
   assert.deepEqual(
     [task?.column, task?.assignee, task?.priority, task?.due, task?.checklist],
     [
@@ -64,7 +64,7 @@ test("a project is made on a phone", async (t) => {
 test("text of people is never markup", async (t) => {
   const { ana, as, w } = await board(t, await chrome(t));
   const text = `<img src="x" alt='y'> & more`;
-  w.commit({
+  await w.commit({
     project: "BETA",
     edits: [
       { type: "configure", name: text },
@@ -92,11 +92,11 @@ test("the page follows what others do, but not while somebody types", async (t) 
       project: "BETA",
       edits: [{ type: "update", task: "BETA-1", fields: { title } }],
     });
-  title("By somebody else");
+  await title("By somebody else");
   await page.clock.runFor(16000);
   await page.getByText("By somebody else").waitFor();
   await page.locator('[data-value="BETA-1"]').click();
-  title("Once more");
+  await title("Once more");
   await page.clock.runFor(16000);
   const typed = await on(page).field("Title").inputValue();
   assert.equal(typed, "By somebody else");

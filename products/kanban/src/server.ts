@@ -35,11 +35,15 @@ const people = readPeople(env, {
   resource: origin + "/mcp",
   scopes: ["read", "write"],
 });
-const db = new Kanban(
-  env.KANBAN_DB || (demo ? "demo.sqlite" : "kanban.sqlite"),
+const pool = Number(env.DATABASE_POOL || 5);
+if (!Number.isInteger(pool) || pool < 1)
+  throw Error("DATABASE_POOL is a number of connections, such as 5");
+const db = await Kanban.open(
+  env.DATABASE_URL || env.KANBAN_DB || (demo ? "demo.sqlite" : "kanban.sqlite"),
+  { pool, sqliteFile: env.SQLITE_FILE || undefined },
 );
 if (demo && people.kind === "me")
-  seed(
+  await seed(
     db.for({
       actor: { id: "me", name: "Me" },
       organization: "home",
@@ -64,7 +68,7 @@ async function stop() {
     await people.recorded();
   } finally {
     if ("closeAllConnections" in server) server.closeAllConnections();
-    db.close();
+    await db.close();
   }
 }
 process.once("SIGINT", () => void stop());

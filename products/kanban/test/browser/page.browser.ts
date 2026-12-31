@@ -10,7 +10,7 @@ import { chrome } from "./chrome.ts";
 type Board = Awaited<ReturnType<typeof board>>;
 const project = "BETA";
 /** Before Ana opens the page. */
-type Before = (b: Board) => unknown;
+type Before = (b: Board) => Promise<unknown>;
 type Try = (page: Page, b: Board) => Promise<void>;
 const edit =
   (...edits: Edit[]): Before =>
@@ -24,8 +24,8 @@ const inDialog = (page: Page, name: string) =>
 const saved = (page: Page) => dialog(page).waitFor({ state: "detached" });
 const open = (page: Page, task: string) =>
   page.locator(`.card[data-value="${task}"]`).click();
-const taskOf = ({ w }: Board, id: string) => {
-  const task = w.get(project).tasks.find((t) => t.id === id);
+const taskOf = async ({ w }: Board, id: string) => {
+  const task = (await w.get(project)).tasks.find((t) => t.id === id);
   assert(task);
   return task;
 };
@@ -63,7 +63,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await field("Labels (comma separated)").fill("One, Two");
       await inDialog(page, "Create task").click();
       await saved(page);
-      const { title, column, labels, created } = taskOf(b, "BETA-13");
+      const { title, column, labels, created } = await taskOf(b, "BETA-13");
       assert.deepEqual(
         [title, column, labels],
         ["Thirteenth", "doing", ["One", "Two"]],
@@ -77,7 +77,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await inDialog(page, "New column").click();
       await inDialog(page, "Save changes").click();
       await saved(page);
-      const { columns } = w.get(project);
+      const { columns } = await w.get(project);
       assert.equal(columns.length, 6);
       assert.equal(columns.at(-1)?.name, "New column");
       await page.locator(".lane").nth(4).waitFor();
@@ -104,9 +104,9 @@ const buttons: Record<Action, [Try, Before?]> = {
       await saved(page);
       await page.locator('#content [data-value="BETA-2"]').waitFor();
     },
-    (b) => {
-      edit({ type: "archive", task: "BETA-2", archived: true })(b);
-      b.w.commit({
+    async (b) => {
+      await edit({ type: "archive", task: "BETA-2", archived: true })(b);
+      await b.w.commit({
         project: "OLD",
         edits: [
           { type: "createProject", name: "Old project" },
@@ -121,7 +121,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await on(page).field("Title").fill("Not saved");
       await inDialog(page, "Close").click();
       await saved(page);
-      assert.notEqual(taskOf(b, "BETA-1").title, "Not saved");
+      assert.notEqual((await taskOf(b, "BETA-1")).title, "Not saved");
     },
   ],
   cycle: [
@@ -138,7 +138,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await field("Name").fill("Before");
       await inDialog(page, "Save changes").click();
       await saved(page);
-      const { cycles } = w.get(project);
+      const { cycles } = await w.get(project);
       assert.deepEqual(
         cycles.map(({ name }) => name),
         ["Before", "Next"],
@@ -160,7 +160,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await button("Filter").click();
       assert.equal(await input("kind").inputValue(), "bug");
       assert(await field("Blocked").isChecked());
-      assert.equal(taskOf(b, "BETA-3").assignee, null);
+      assert.equal((await taskOf(b, "BETA-3")).assignee, null);
     },
     edit(
       {
@@ -176,7 +176,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await on(page).button("Project settings").click();
       await inDialog(page, "Archive").click();
       await heading(page, "Product launch · Archived");
-      assert(w.get(project).archived);
+      assert((await w.get(project)).archived);
     },
   ],
   hideTask: [
@@ -184,7 +184,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await open(page, "BETA-1");
       await inDialog(page, "Archive").click();
       await page.getByText("10 on board").waitFor();
-      assert(taskOf(b, "BETA-1").archived);
+      assert((await taskOf(b, "BETA-1")).archived);
     },
   ],
   inbox: [
@@ -198,9 +198,9 @@ const buttons: Record<Action, [Try, Before?]> = {
       assert.equal(await on(page).field("Comment").inputValue(), "");
       assert.equal(await dialog(page).locator("article").count(), 101);
     },
-    ({ forBen }) => {
+    async ({ forBen }) => {
       for (const count of [100, 1])
-        forBen.commit({
+        await forBen.commit({
           project,
           edits: Array.from({ length: count }, () => ({
             type: "comment",
@@ -228,7 +228,7 @@ const buttons: Record<Action, [Try, Before?]> = {
   mine: [
     async (page, { w, ana }) => {
       await on(page).button("My tasks").click();
-      const mine = w.search({ assignee: ana.id, closed: false });
+      const mine = await w.search({ assignee: ana.id, closed: false });
       await heading(page, "My open tasks");
       const shown = await dialog(page).locator(".card strong").allInnerTexts();
       assert(mine.length > 1);
@@ -247,7 +247,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await input("description").fill("Why");
       await inDialog(page, "Create project").click();
       await heading(page, "Second");
-      assert.equal(w.get("SECOND").description, "Why");
+      assert.equal((await w.get("SECOND")).description, "Why");
     },
   ],
   project: [
@@ -265,7 +265,7 @@ const buttons: Record<Action, [Try, Before?]> = {
   ],
   refresh: [
     async (page, b) => {
-      edit({ type: "archive", task: "BETA-1", archived: true })(b);
+      await edit({ type: "archive", task: "BETA-1", archived: true })(b);
       await page.getByText("11 on board").waitFor();
       await on(page).button("Refresh").click();
       await page.getByText("10 on board").waitFor();
@@ -274,26 +274,26 @@ const buttons: Record<Action, [Try, Before?]> = {
   remove: [
     async (page, b) => {
       await open(page, "BETA-1");
-      const [, ...others] = taskOf(b, "BETA-1").checklist;
+      const [, ...others] = (await taskOf(b, "BETA-1")).checklist;
       await inDialog(page, "Remove").first().click();
       await inDialog(page, "Save changes").click();
       await saved(page);
-      assert.deepEqual(taskOf(b, "BETA-1").checklist, others);
+      assert.deepEqual((await taskOf(b, "BETA-1")).checklist, others);
       await on(page).button("Project settings").click();
       await inDialog(page, "Remove column").last().click();
       await inDialog(page, "Save changes").click();
       await saved(page);
-      assert.equal(b.w.get(project).columns.length, 5);
+      assert.equal((await b.w.get(project)).columns.length, 5);
     },
-    (b) => {
-      const { columns } = b.w.get(project);
+    async (b) => {
+      const { columns } = await b.w.get(project);
       const empty = {
         id: "x",
         name: "Empty",
         stage: "todo" as const,
         limit: null,
       };
-      edit({ type: "configure", columns: [...columns, empty] })(b);
+      await edit({ type: "configure", columns: [...columns, empty] })(b);
     },
   ],
   reset: [
@@ -311,11 +311,11 @@ const buttons: Record<Action, [Try, Before?]> = {
       await inDialog(page, "Product launch").click();
       await on(page).button("Restore project").click();
       await heading(page, "Product launch");
-      assert(!w.get(project).archived);
+      assert(!(await w.get(project)).archived);
     },
-    (b) => {
-      edit({ type: "configure", archived: true })(b);
-      b.w.commit({
+    async (b) => {
+      await edit({ type: "configure", archived: true })(b);
+      await b.w.commit({
         project: "SHOP",
         edits: [
           { type: "createProject", name: "Shop" },
@@ -332,7 +332,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await field("View name").fill("Invites");
       await inDialog(page, "Save changes").click();
       await button("Invites").waitFor();
-      assert.deepEqual(w.get(project).views, [
+      assert.deepEqual((await w.get(project)).views, [
         { name: "Invites", filter: { text: "invite" } },
       ]);
     },
@@ -342,7 +342,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await on(page).button("Inbox · 1").click();
       await inDialog(page, "Mark all read").click();
       await on(page).button("Inbox").first().waitFor();
-      assert.equal(w.unread(), 0);
+      assert.equal(await w.unread(), 0);
     },
     ({ forBen }) =>
       forBen.commit({
@@ -362,7 +362,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await inDialog(page, "Save changes").click();
       await heading(page, "Launch");
       await page.getByText("Work limit reached").waitFor();
-      const { name, description, columns } = w.get(project);
+      const { name, description, columns } = await w.get(project);
       assert.deepEqual([name, description], ["Launch", "Soon"]);
       assert.equal(columns[1]?.name, "Next up");
       assert.equal(columns[3]?.stage, "todo");
@@ -378,14 +378,14 @@ const buttons: Record<Action, [Try, Before?]> = {
       await dialog(page).getByLabel("Completed").check();
       await inDialog(page, "Save changes").click();
       await saved(page);
-      assert.deepEqual(taskOf(b, "BETA-2").checklist, [
+      assert.deepEqual((await taskOf(b, "BETA-2")).checklist, [
         { title: "Ask Ben", done: true },
       ]);
     },
   ],
   tab: [
     async (page, { w }) => {
-      const p = w.get(project);
+      const p = await w.get(project);
       const tab = (name: string) =>
         page.locator("nav").getByRole("button", { name }).click();
       const shown = () => page.locator("#content strong").allInnerTexts();
@@ -422,7 +422,7 @@ const buttons: Record<Action, [Try, Before?]> = {
     async (page, b) => {
       await open(page, "BETA-1");
       const { field, input } = on(page);
-      const { title, due, checklist } = taskOf(b, "BETA-1");
+      const { title, due, checklist } = await taskOf(b, "BETA-1");
       assert.equal(await field("Title").inputValue(), title);
       assert.equal(await field("Deadline").inputValue(), due);
       await field("Estimate (points)").fill("2.5");
@@ -436,7 +436,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await input("column").selectOption("review");
       await inDialog(page, "Save changes").click();
       await saved(page);
-      const now = taskOf(b, "BETA-1");
+      const now = await taskOf(b, "BETA-1");
       assert.deepEqual(
         [now.estimate, now.parent, now.blockedBy, now.links, now.column],
         [
@@ -455,12 +455,12 @@ const buttons: Record<Action, [Try, Before?]> = {
   ],
   up: [
     async (page, { w }) => {
-      const before = w.get(project).columns.map(({ id }) => id);
+      const before = (await w.get(project)).columns.map(({ id }) => id);
       await on(page).button("Project settings").click();
       await inDialog(page, "Move left").nth(3).click();
       await inDialog(page, "Save changes").click();
       await saved(page);
-      const after = w.get(project).columns.map(({ id }) => id);
+      const after = (await w.get(project)).columns.map(({ id }) => id);
       const [a, b, c, d, e] = before;
       assert.deepEqual(after, [a, b, d, c, e]);
     },

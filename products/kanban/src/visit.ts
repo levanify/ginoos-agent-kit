@@ -9,13 +9,14 @@ import type {
 import {
   type Change,
   type Kanban,
+  KanbanError,
   requireThat as check,
   type Session,
 } from "./index.js";
 
 type Member = Session["members"][number];
 /** Who asks, and what they may do. Who else is in the organization is asked for when it is needed. */
-type Visitor = Omit<Session, "members" | "directoryPartial">;
+type Visitor = Omit<Session, "members" | "asked" | "directoryPartial">;
 
 function visitorFrom(
   who: Identity | AgentIdentity,
@@ -70,7 +71,8 @@ export function visit(
   const member = (id: string): Principal => `member:${organization}:${id}`;
   // One text that is not an ID makes Agent Access refuse the whole question. A host app has wider IDs.
   const isId = people.kind === "access" ? /^\w+$/ : /^[\w.@|-]+$/;
-  const open = (members: Member[]) => db.for({ ...visitor, members });
+  const open = (members: Member[], asked?: string[]) =>
+    db.for({ ...visitor, members, ...(asked && { asked }) });
 
   async function ask(principals: Principal[], offset = 0) {
     const answers = await people.call("members", {
@@ -118,7 +120,7 @@ export function visit(
     enter,
     /** Those who have or reported a task of a project, and are members now. */
     async involved(project: string) {
-      const { tasks } = (await enter()).get(project);
+      const { tasks } = await (await enter()).get(project);
       const ids = tasks.flatMap(({ assignee, reporter }) =>
         assignee ? [assignee, reporter] : [reporter],
       );
@@ -128,15 +130,24 @@ export function visit(
       const draft = open([actor]);
       const asked = new Set<string>();
       const members: Member[] = [];
-      // A task can get another assignee while we ask, so look again before the change is made.
-      for (;;) {
-        const ids = [actor.id, ...draft.concerns(change)].filter(
-          (id) => !asked.has(id),
-        );
-        if (!ids.length) return open(members).commit(change);
+      async function askMore() {
+        const concerned = new Set([
+          actor.id,
+          ...(await draft.concerns(change)),
+        ]);
+        const ids = [...concerned].filter((id) => !asked.has(id));
         for (const id of ids) asked.add(id);
-        members.push(...(await current([...new Set(ids)])));
+        members.push(...(await current(ids)));
+        return ids.length > 0;
       }
+      await askMore();
+      for (;;)
+        try {
+          return await open(members, [...asked]).commit(change);
+        } catch (error) {
+          // A task can get another assignee while we ask. Then the change was refused, and we ask about them too.
+          if (!(error instanceof KanbanError && (await askMore()))) throw error;
+        }
     },
     /** With the first people of the directory. */
     async overview() {

@@ -46,6 +46,14 @@ export function application(db: Kanban, people: People, origin: string) {
       return c.text("Invalid origin", 403);
     return next();
   });
+  /** For what watches the server. */
+  app.get("/healthz", async (c) => {
+    const ok = await db.ping().then(
+      () => true,
+      () => false,
+    );
+    return c.json({ ok }, ok ? 200 : 503);
+  });
   app.get("/favicon.ico", (c) => c.body(null, 204));
   app.use(async (c, next) => (await people.handle(c.req.raw)) ?? next());
   app.get("/app.js", () => file("app.js", "text/javascript"));

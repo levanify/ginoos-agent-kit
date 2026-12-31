@@ -3,7 +3,7 @@ import { Kanban, report } from "agent-kanban-sdk";
 // In an embedded application your trusted host supplies this session.
 const ana = { id: "a", name: "Ana" };
 const ben = { id: "b", name: "Ben" };
-const db = new Kanban();
+const db = await Kanban.open();
 const session = {
   organization: "studio",
   actor: ana,
@@ -12,7 +12,7 @@ const session = {
   admin: false,
 };
 const team = db.for(session);
-const created = team.commit({
+const created = await team.commit({
   project: "WEB",
   requestId: "initial-plan",
   expectedRevision: 0,
@@ -35,9 +35,9 @@ const created = team.commit({
 });
 
 const teammate = db.for({ ...session, actor: ben });
-const [notice] = teammate.inbox();
+const [notice] = await teammate.inbox();
 if (!notice) throw Error("Ben was not told");
-teammate.commit({
+await teammate.commit({
   project: "WEB",
   expectedRevision: created.revision,
   edits: [
@@ -45,5 +45,6 @@ teammate.commit({
     { type: "comment", task: notice.task, body: "Reproduced on Safari." },
   ],
 });
-console.log(team.search({ assignee: ben.id }), report(team.get("WEB")));
-db.close();
+console.log(await team.search({ assignee: ben.id }));
+console.log(report(await team.get("WEB")));
+await db.close();

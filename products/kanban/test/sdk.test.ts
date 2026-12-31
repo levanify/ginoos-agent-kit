@@ -14,13 +14,13 @@ import {
   report,
   requireThat,
 } from "../dist/index.js";
+import { openKanban } from "./support.ts";
 
 const ana = { id: "a", name: "Ana" },
   ben = { id: "b", name: "Ben" };
 const project = "WEB";
-function open(t: TestContext) {
-  const db = new Kanban();
-  t.after(() => db.close());
+async function open(t: TestContext) {
+  const db = await openKanban(t);
   const session = {
     organization: "red",
     members: [ana, ben],
@@ -28,7 +28,7 @@ function open(t: TestContext) {
     write: true,
   };
   const w = db.for({ ...session, actor: ana });
-  w.commit({ project, edits: [{ type: "createProject", name: "Web" }] });
+  await w.commit({ project, edits: [{ type: "createProject", name: "Web" }] });
   return {
     db,
     w,
@@ -49,9 +49,9 @@ test("a refusal has a code and a message", () => {
   }
 });
 
-test("a new project starts with the default columns", (t) => {
-  const { w, edit } = open(t);
-  assert.deepEqual(w.get(project).columns, defaults);
+test("a new project starts with the default columns", async (t) => {
+  const { w, edit } = await open(t);
+  assert.deepEqual((await w.get(project)).columns, defaults);
   assert.deepEqual(
     defaults.map(({ id, stage }) => [id, stage]),
     [
@@ -63,7 +63,7 @@ test("a new project starts with the default columns", (t) => {
     ],
   );
   // Those of one project are its own.
-  edit({
+  await edit({
     type: "configure",
     columns: defaults.map((c) => ({ ...c, name: "x" })),
   });
@@ -138,21 +138,21 @@ test("the schemas take what the guide shows and nothing else", () => {
   );
 });
 
-test("a report counts what the filter selects", (t) => {
-  const { w, edit } = open(t);
+test("a report counts what the filter selects", async (t) => {
+  const { w, edit } = await open(t);
   const task = (title: string, column: string, fields = {}): Edit => ({
     type: "create",
     column,
     fields: { title, ...fields },
   });
-  edit(
+  await edit(
     task("One", "done", { estimate: 3, labels: ["x"] }),
     task("Two", "todo", { estimate: 2, due: "2020-01-01", labels: ["x"] }),
     task("Three", "doing", { blockedBy: ["WEB-2"] }),
     task("Four", "backlog", { estimate: 9 }),
     { type: "archive", task: "WEB-4", archived: true },
   );
-  const { columns, ...all } = report(w.get(project));
+  const { columns, ...all } = report(await w.get(project));
   assert.deepEqual(all, {
     total: 3,
     done: 1,
@@ -167,12 +167,12 @@ test("a report counts what the filter selects", (t) => {
     columns.map(({ count }) => count),
     [0, 1, 1, 0, 1],
   );
-  const some = report(w.get(project), { label: "x", overdue: false });
+  const some = report(await w.get(project), { label: "x", overdue: false });
   assert.deepEqual([some.total, some.points, some.overdue], [1, 3, 0]);
-  const free = report(w.get(project), { blocked: false });
+  const free = report(await w.get(project), { blocked: false });
   assert.deepEqual([free.total, free.blocked], [2, 0]);
 
-  const p = w.get(project);
+  const p = await w.get(project);
   const hour = 3_600_000;
   for (const [i, t] of p.tasks.entries()) {
     t.started = new Date(0).toISOString();
@@ -181,37 +181,41 @@ test("a report counts what the filter selects", (t) => {
   assert.equal(report(p).averageCycleHours, 1.5);
 });
 
-test("notices are read up to a number and history in parts", (t) => {
-  const { w, ben, edit } = open(t);
-  edit({ type: "create", fields: { title: "One", assignee: "b" } });
+test("notices are read up to a number and history in parts", async (t) => {
+  const { w, ben, edit } = await open(t);
+  await edit({ type: "create", fields: { title: "One", assignee: "b" } });
   for (let i = 0; i < 101; i++)
-    edit({ type: "comment", task: "WEB-1", body: "Look" });
-  const first = ben.inbox();
+    await edit({ type: "comment", task: "WEB-1", body: "Look" });
+  const first = await ben.inbox();
   assert.equal(first.length, 100);
   const last = first.at(-1)?.id ?? 0;
-  const second = ben.inbox(last);
+  const second = await ben.inbox(last);
   assert.deepEqual(
     second.map(({ reason }) => reason),
     ["comment", "assigned"],
   );
-  assert.deepEqual(ben.markRead(last), { updated: 3 });
-  assert.equal(ben.unread(), 99);
-  assert(ben.inbox(last).every(({ seen }) => seen));
+  assert.deepEqual(await ben.markRead(last), { updated: 3 });
+  assert.equal(await ben.unread(), 99);
+  assert((await ben.inbox(last)).every(({ seen }) => seen));
+  for (const wrong of [1.5, Number.NaN])
+    await assert.rejects(() => ben.inbox(wrong), { code: "invalid" });
   for (const wrong of [0, -1, 1.5, Number.NaN])
-    assert.throws(() => ben.markRead(wrong), { code: "invalid" });
+    await assert.rejects(() => ben.markRead(wrong), { code: "invalid" });
 
-  const revisions = (...range: number[]) =>
-    w.history(project, ...range).map(({ revision }) => revision);
-  assert.equal(revisions().length, 100);
-  assert.deepEqual(revisions(100), [101, 102, 103]);
-  assert.deepEqual(revisions(1, 2), [2, 3]);
+  const revisions = async (...range: number[]) =>
+    (await w.history(project, ...range)).map(({ revision }) => revision);
+  assert.equal((await revisions()).length, 100);
+  assert.deepEqual(await revisions(100), [101, 102, 103]);
+  assert.deepEqual(await revisions(1, 2), [2, 3]);
   for (const wrong of [[-1], [0, 0], [0, 201], [0.5]])
-    assert.throws(() => w.history(project, ...wrong), { code: "invalid" });
-  assert.throws(() => w.history("NONE"), { code: "missing" });
+    await assert.rejects(() => w.history(project, ...wrong), {
+      code: "invalid",
+    });
+  await assert.rejects(() => w.history("NONE"), { code: "missing" });
 });
 
-test("a closed database is not used again", () => {
-  const db = new Kanban();
+test("a closed database is not used again", async () => {
+  const db = await Kanban.open();
   const w = db.for({
     organization: "red",
     actor: ana,
@@ -219,6 +223,8 @@ test("a closed database is not used again", () => {
     admin: false,
     write: true,
   });
-  db.close();
-  assert.throws(() => w.list(), /not open/);
+  await db.ping();
+  await db.close();
+  await assert.rejects(() => w.list(), /closed/);
+  await assert.rejects(() => db.ping(), /closed/);
 });

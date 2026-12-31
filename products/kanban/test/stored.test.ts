@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { roleStep } from "@agent-kit/database";
+import { testDatabase } from "@agent-kit/database/testing";
 import { type Change, Kanban, type Session } from "../dist/index.js";
+import { MIGRATIONS, ROLE } from "../dist/schema.js";
 
 const released = new URL("released/", import.meta.url);
 const ana = { id: "a", name: "Ana" },
@@ -17,21 +21,34 @@ const session: Session = {
   write: true,
 };
 
-/**
- * Each file is a database as a release left it. `CREATE TABLE IF NOT EXISTS` does nothing to a table
- * that is there, so a new column needs a step of its own. Add a file with each release that changes
- * what is stored, and never edit one.
- */
-for (const file of readdirSync(released).filter((x) => x.endsWith(".sql")))
-  test(`a database of ${file.replace(".sql", "")} keeps working`, (t) => {
+const versions = readdirSync(released)
+  .filter((x) => x.endsWith(".sql"))
+  .map((file) => [
+    file.replace(".sql", ""),
+    readFileSync(new URL(file, released), "utf8"),
+  ]);
+/** Each file is a SQLite database as a release left it, and moves to Postgres. Never edit one. */
+for (const [version, content] of [
+  ...versions,
+  ["0.1.0, which had no outcomes,", versions[0]?.[1] + "DROP TABLE outcomes;"],
+])
+  test(`a database of ${version} keeps working`, async (t) => {
     const folder = mkdtempSync(join(tmpdir(), "kanban-"));
     const path = join(folder, "old.sqlite");
     const old = new DatabaseSync(path);
-    old.exec(readFileSync(new URL(file, released), "utf8"));
+    old.exec(content ?? "");
     old.close();
-    const db = new Kanban(path);
-    t.after(() => {
-      db.close();
+    const { url, remove } = await testDatabase();
+    const open = () =>
+      url === "memory:"
+        ? Kanban.open(path)
+        : Kanban.open(url, { sqliteFile: path });
+    // It moves once. The second time there is nothing to move.
+    await (await open()).close();
+    const db = await open();
+    t.after(async () => {
+      await db.close();
+      await remove();
       rmSync(folder, { recursive: true });
     });
     const w = db.for(session);
@@ -62,17 +79,21 @@ for (const file of readdirSync(released).filter((x) => x.endsWith(".sql")))
         },
       ],
     };
-    assert.equal(w.commit(first).revision, 1, "The retry is not a new change");
-    assert.equal(w.get("WEB").revision, 2);
-    const [task] = w.search(w.get("WEB").views[0]?.filter);
+    assert.equal(
+      (await w.commit(first)).revision,
+      1,
+      "The retry is not a new change",
+    );
+    assert.equal((await w.get("WEB")).revision, 2);
+    const [task] = await w.search((await w.get("WEB")).views[0]?.filter);
     assert.equal(task?.title, "Old");
     assert.equal(task.comments[0]?.author.agent?.name, "Planner");
     assert.deepEqual(
-      w.inbox().map((notice) => notice.reason),
+      (await w.inbox()).map((notice) => notice.reason),
       ["moved", "comment"],
     );
-    assert.equal(w.markRead(3).updated, 2);
-    w.commit({
+    assert.equal((await w.markRead(3)).updated, 2);
+    await w.commit({
       project: "WEB",
       expectedRevision: 2,
       edits: [
@@ -81,8 +102,19 @@ for (const file of readdirSync(released).filter((x) => x.endsWith(".sql")))
       ],
     });
     assert.deepEqual(
-      w.history("WEB").map((event) => event.revision),
+      (await w.history("WEB")).map((event) => event.revision),
       [1, 2, 3],
     );
-    assert.equal(db.for({ ...session, actor: ben }).unread(), 2);
+    assert.equal(await db.for({ ...session, actor: ben }).unread(), 2);
   });
+
+test("the first step of the database is as it was released", () => {
+  const [first = ""] = MIGRATIONS;
+  assert.equal(
+    createHash("sha256")
+      .update(first.replace(roleStep(ROLE), ""))
+      .digest("hex"),
+    "93729512321951a0d12ce07ea499a52bb03e4b54b65eeb563176064cf825f965",
+    "Add a step at the end instead",
+  );
+});

@@ -1,4 +1,9 @@
-import { DatabaseSync } from "node:sqlite";
+import {
+  type Database,
+  openDatabase,
+  type Sql,
+  type Transaction,
+} from "@agent-kit/database";
 import {
   apply,
   concerned,
@@ -18,6 +23,7 @@ import {
   type Event,
   type Filter,
 } from "./model.js";
+import { MIGRATIONS, OLD, ROLE } from "./schema.js";
 export * from "./model.js";
 export { select, report } from "./engine.js";
 
@@ -30,32 +36,40 @@ export type Notice = {
   at: string;
   reason: Reason;
 };
-/** Open one store per database. Sessions are constructed by the trusted host, never from request bodies. */
+/** Only for boards on a server. */
+export type OpenOptions = {
+  /** Most connections to a server at once. 5 if left out. */
+  pool?: number | undefined;
+  /** Fills a new, empty database on a server from the SQLite file of a version before 0.4.0. */
+  sqliteFile?: string | undefined;
+};
+/** Sessions are constructed by the trusted host, never from request bodies. */
 export class Kanban {
-  #db: DatabaseSync;
-  constructor(path = ":memory:") {
-    this.#db = new DatabaseSync(path);
-    this.#db.exec(`
- PRAGMA busy_timeout=5000;
- PRAGMA journal_mode=WAL;
- CREATE TABLE IF NOT EXISTS projects (
- org TEXT NOT NULL, project TEXT NOT NULL, snapshot TEXT NOT NULL,
- PRIMARY KEY(org, project));
- CREATE TABLE IF NOT EXISTS inbox(
- id INTEGER PRIMARY KEY, org TEXT NOT NULL, recipient TEXT NOT NULL,
- notice TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0);
- CREATE INDEX IF NOT EXISTS inbox_by_recipient ON inbox(org,recipient,id);
- CREATE TABLE IF NOT EXISTS outcomes(
- id INTEGER PRIMARY KEY,org TEXT NOT NULL,actor TEXT NOT NULL,connection TEXT,
- trace TEXT,operation TEXT NOT NULL,revision INTEGER,at TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS history(
- org TEXT NOT NULL,project TEXT NOT NULL, revision INTEGER NOT NULL,
- token TEXT, payload TEXT, event TEXT NOT NULL,
- PRIMARY KEY(org,project,revision),UNIQUE(org,project,token));
- `);
+  #db: Database;
+  private constructor(db: Database) {
+    this.#db = db;
+  }
+  /**
+   * `postgres://...`, a folder, or `memory:`, which is gone when the process ends. The SQLite file of a version
+   * before 0.4.0 moves by itself. Open a folder once: a second process needs a server.
+   */
+  static async open(url = "memory:", options: OpenOptions = {}) {
+    return new Kanban(
+      await openDatabase({
+        url,
+        name: "kanban",
+        migrations: MIGRATIONS,
+        pool: options.pool,
+        sqlite: { ...OLD, file: options.sqliteFile },
+      }),
+    );
   }
   close() {
-    this.#db.close();
+    return this.#db.close();
+  }
+  /** Fails when the database does not answer. */
+  async ping() {
+    await this.#db.one("SELECT 1");
   }
   for(session: Session) {
     const s = structuredClone(session),
@@ -66,37 +80,51 @@ export class Kanban {
       "Organization membership required",
       "forbidden",
     );
-    function outcome(operation: string, revision?: number) {
-      db.prepare(
-        "INSERT INTO outcomes(org,actor,connection,trace,operation,revision,at) VALUES(?,?,?,?,?,?,?)",
-      ).run(
-        org,
-        s.actor.id,
-        s.actor.agent?.id ?? null,
-        s.trace ?? null,
-        operation,
-        revision ?? null,
-        new Date().toISOString(),
+    /** The only way to the database: as the role that sees the rows of this organization and no others. */
+    const own = <T>(work: (sql: Transaction) => Promise<T>, lock?: string) =>
+      db.transaction(work, {
+        as: { role: ROLE, settings: { "app.org": org } },
+        ...(lock && { lock }),
+      });
+    const inboxLock = JSON.stringify(["inbox", org]);
+    const outcome = (sql: Sql, operation: string, revision?: number) =>
+      sql.run(
+        "INSERT INTO outcomes(org,actor,connection,trace,operation,revision,at) VALUES($1,$2,$3,$4,$5,$6,$7)",
+        [
+          org,
+          s.actor.id,
+          s.actor.agent?.id ?? null,
+          s.trace ?? null,
+          operation,
+          revision ?? null,
+          new Date().toISOString(),
+        ],
       );
+    async function find(
+      sql: Sql,
+      project: string,
+    ): Promise<Project | undefined> {
+      const row = await sql.one<{ snapshot: string }>(
+        "SELECT snapshot FROM projects WHERE org=$1 AND project=$2",
+        [org, key.parse(project)],
+      );
+      return row && JSON.parse(row.snapshot);
     }
-    function find(project: string): Project | undefined {
-      const row = db
-        .prepare("SELECT snapshot FROM projects WHERE org=? AND project=?")
-        .get(org, key.parse(project));
-      return row && JSON.parse(String(row.snapshot));
-    }
-    function get(project: string) {
-      const p = find(project);
+    async function get(project: string) {
+      const p = await own((sql) => find(sql, project));
       check(p, "Unknown project", "missing");
       return p;
     }
-    function projects(): Project[] {
-      return db
-        .prepare("SELECT snapshot FROM projects WHERE org=? ORDER BY project")
-        .all(org)
-        .map((row) => JSON.parse(String(row.snapshot)));
+    async function projects(): Promise<Project[]> {
+      const rows = await own((sql) =>
+        sql.all<{ snapshot: string }>(
+          "SELECT snapshot FROM projects WHERE org=$1 ORDER BY project",
+          [org],
+        ),
+      );
+      return rows.map((row) => JSON.parse(row.snapshot));
     }
-    function commit(input: Change): Event {
+    async function commit(input: Change): Promise<Event> {
       check(s.write, "Read-only session", "forbidden");
       const cmd = change.parse(input);
       const { project, edits, expectedRevision, requestId } = cmd;
@@ -108,161 +136,178 @@ export class Kanban {
       const token = requestId
         ? JSON.stringify([s.actor.id, s.actor.agent?.id, requestId])
         : null;
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        if (token) {
-          const prior = db
-            .prepare(
-              "SELECT payload,event FROM history WHERE org=? AND project=? AND token=?",
-            )
-            .get(org, project, token);
+      return own(
+        async (sql) => {
+          const prior =
+            token &&
+            (await sql.one<{ payload: string; event: string }>(
+              "SELECT payload,event FROM history WHERE org=$1 AND project=$2 AND token=$3",
+              [org, project, token],
+            ));
           if (prior) {
             check(
               prior.payload === JSON.stringify(cmd),
               "Request ID already used with different edits",
               "conflict",
             );
-            db.exec("COMMIT");
-            return JSON.parse(String(prior.event));
+            return JSON.parse(prior.event);
           }
-        }
-        const current = find(project);
-        check(
-          current || edits[0]?.type === "createProject",
-          "Unknown project",
-          "missing",
-        );
-        const p = current ?? emptyProject(project, s.actor.id);
-        check(
-          expectedRevision === undefined || expectedRevision === p.revision,
-          edits[0]?.type === "createProject"
-            ? "Project key already in use"
-            : "Project changed. Reload before retrying.",
-          "conflict",
-        );
-        const at = new Date().toISOString();
-        const notify = db.prepare(
-          "INSERT INTO inbox(org,recipient,notice) VALUES(?,?,?)",
-        );
-        const changes = edits.map((action) => {
-          const previous =
-            "task" in action
-              ? p.tasks.find((t) => t.id === action.task)?.assignee
-              : null;
-          const item = apply(p, action, s, at);
-          if (item) {
-            const { reason, to } = told(action, item, previous);
-            for (const recipient of to) {
-              if (
-                recipient !== s.actor.id &&
-                s.members.some((m) => m.id === recipient)
-              )
-                notify.run(
-                  org,
-                  recipient,
-                  JSON.stringify({
-                    at,
-                    author: s.actor,
-                    task: item.id,
-                    title: item.title,
-                    reason,
-                  }),
-                );
+          const current = await find(sql, project);
+          check(
+            current || edits[0]?.type === "createProject",
+            "Unknown project",
+            "missing",
+          );
+          check(
+            expectedRevision === undefined ||
+              expectedRevision === (current?.revision ?? 0),
+            edits[0]?.type === "createProject"
+              ? "Project key already in use"
+              : "Project changed. Reload before retrying.",
+            "conflict",
+          );
+          const { asked } = s;
+          check(
+            !asked ||
+              concerned(current, edits).every((id) => asked.includes(id)),
+            "This concerns somebody else since you asked. Ask the directory again.",
+            "conflict",
+          );
+          const p = current ?? emptyProject(project, s.actor.id);
+          const at = new Date().toISOString();
+          const notices: { to: string; notice: string }[] = [];
+          const changes = edits.map((action) => {
+            const previous =
+              "task" in action
+                ? p.tasks.find((t) => t.id === action.task)?.assignee
+                : null;
+            const item = apply(p, action, s, at);
+            if (item) {
+              const { reason, to } = told(action, item, previous);
+              const notice = JSON.stringify({
+                at,
+                author: s.actor,
+                task: item.id,
+                title: item.title,
+                reason,
+              });
+              for (const recipient of to)
+                if (
+                  recipient !== s.actor.id &&
+                  s.members.some((m) => m.id === recipient)
+                )
+                  notices.push({ to: recipient, notice });
             }
+            return item ? { action, task: item.id } : { action };
+          });
+          validate(p);
+          const event = {
+            revision: ++p.revision,
+            author: s.actor,
+            at,
+            edits: changes,
+          };
+          await sql.run(
+            "INSERT INTO projects(org,project,snapshot) VALUES($1,$2,$3) ON CONFLICT(org,project) DO UPDATE SET snapshot=excluded.snapshot",
+            [org, project, JSON.stringify(p)],
+          );
+          await sql.run(
+            "INSERT INTO history(org,project,revision,token,payload,event) VALUES($1,$2,$3,$4,$5,$6)",
+            [
+              org,
+              project,
+              p.revision,
+              token,
+              token ? JSON.stringify(cmd) : null,
+              JSON.stringify(event),
+            ],
+          );
+          await outcome(sql, "commit", p.revision);
+          if (notices.length) {
+            // Held to the end, so that a notice never appears below a number that its reader has already seen.
+            await sql.lock(inboxLock);
+            await sql.run(
+              "INSERT INTO inbox(org,recipient,notice) SELECT $1,recipient,notice FROM unnest($2::text[],$3::text[]) WITH ORDINALITY AS n(recipient,notice,place) ORDER BY place",
+              [
+                org,
+                notices.map(({ to }) => to),
+                notices.map(({ notice }) => notice),
+              ],
+            );
           }
-          return item ? { action, task: item.id } : { action };
-        });
-        validate(p);
-        const event = {
-          revision: ++p.revision,
-          author: s.actor,
-          at,
-          edits: changes,
-        };
-        db.prepare(
-          "INSERT INTO projects VALUES(?,?,?) ON CONFLICT(org,project) DO UPDATE SET snapshot=excluded.snapshot",
-        ).run(org, project, JSON.stringify(p));
-        db.prepare("INSERT INTO history VALUES(?,?,?,?,?,?)").run(
-          org,
-          project,
-          p.revision,
-          token,
-          token ? JSON.stringify(cmd) : null,
-          JSON.stringify(event),
-        );
-        outcome("commit", p.revision);
-        db.exec("COMMIT");
-        return event;
-      } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-      }
+          return event;
+        },
+        JSON.stringify(["project", org, project]),
+      );
     }
     return {
       get,
       commit,
       /**
        * The IDs of everybody whom a change can assign or notify. A host with a large directory needs
-       * only these people, and the actor, as `members` of the session that commits it.
+       * only these people, and the actor, as `members` of the session that commits it, and names in
+       * `asked` for whom it looked.
        */
-      concerns: (input: Change) => {
+      concerns: async (input: Change) => {
         const { project, edits } = change.parse(input);
-        return concerned(find(project), edits);
+        return concerned(await own((sql) => find(sql, project)), edits);
       },
-      unread: () =>
-        Number(
-          db
-            .prepare(
-              "SELECT COUNT(*) AS n FROM inbox WHERE org=? AND recipient=? AND seen=0",
-            )
-            .get(org, s.actor.id)?.n,
-        ),
-      inbox: (before = Number.MAX_SAFE_INTEGER): Notice[] =>
-        db
-          .prepare(
-            "SELECT id,notice,seen FROM inbox WHERE org=? AND recipient=? AND id<? ORDER BY id DESC LIMIT 100",
-          )
-          .all(org, s.actor.id, before)
-          .map((r) => ({
-            ...JSON.parse(String(r.notice)),
-            id: Number(r.id),
-            seen: !!r.seen,
-          })),
-      markRead: (through: number) => {
+      unread: async () => {
+        const row = await own((sql) =>
+          sql.one<{ n: number }>(
+            "SELECT count(*) AS n FROM inbox WHERE org=$1 AND recipient=$2 AND NOT seen",
+            [org, s.actor.id],
+          ),
+        );
+        return row?.n ?? 0;
+      },
+      inbox: async (before = Number.MAX_SAFE_INTEGER): Promise<Notice[]> => {
+        check(Number.isSafeInteger(before), "Invalid notification ID");
+        const rows = await own((sql) =>
+          sql.all<{ id: number; notice: string; seen: boolean }>(
+            "SELECT id,notice,seen FROM inbox WHERE org=$1 AND recipient=$2 AND id<$3 ORDER BY id DESC LIMIT 100",
+            [org, s.actor.id, before],
+          ),
+        );
+        return rows.map(({ id, notice, seen }) => ({
+          ...JSON.parse(notice),
+          id,
+          seen,
+        }));
+      },
+      markRead: async (through: number) => {
         check(s.write, "Read-only session", "forbidden");
         check(
           Number.isSafeInteger(through) && through > 0,
           "Invalid notification ID",
         );
-        db.exec("BEGIN IMMEDIATE");
-        try {
-          const updated = db
-            .prepare(
-              "UPDATE inbox SET seen=1 WHERE org=? AND recipient=? AND id<=? AND seen=0",
-            )
-            .run(org, s.actor.id, through).changes;
-          if (updated) outcome("markRead");
-          db.exec("COMMIT");
+        return own(async (sql) => {
+          const updated = await sql.run(
+            "UPDATE inbox SET seen=true WHERE org=$1 AND recipient=$2 AND id<=$3 AND NOT seen",
+            [org, s.actor.id, through],
+          );
+          if (updated) await outcome(sql, "markRead");
           return { updated };
-        } catch (error) {
-          db.exec("ROLLBACK");
-          throw error;
-        }
+        }, inboxLock);
       },
-      list: () =>
-        projects().map(({ key, name, archived, revision }) => ({
+      list: async () =>
+        (await projects()).map(({ key, name, archived, revision }) => ({
           key,
           name,
           archived,
           revision,
         })),
-      search: (filter: Filter = {}, project?: string) =>
+      search: async (filter: Filter = {}, project?: string) =>
         (project
-          ? [get(project)]
-          : projects().filter((p) => !p.archived)
+          ? [await get(project)]
+          : (await projects()).filter((p) => !p.archived)
         ).flatMap((p) => select(p, filter)),
-      history: (project: string, after = 0, limit = 100): Event[] => {
-        get(project);
+      history: async (
+        project: string,
+        after = 0,
+        limit = 100,
+      ): Promise<Event[]> => {
+        await get(project);
         check(
           Number.isSafeInteger(after) &&
             after >= 0 &&
@@ -271,12 +316,13 @@ export class Kanban {
             limit <= 200,
           "Invalid history range",
         );
-        return db
-          .prepare(
-            "SELECT event FROM history WHERE org=? AND project=? AND revision>? ORDER BY revision LIMIT ?",
-          )
-          .all(org, project, after, limit)
-          .map((r) => JSON.parse(String(r.event)));
+        const rows = await own((sql) =>
+          sql.all<{ event: string }>(
+            "SELECT event FROM history WHERE org=$1 AND project=$2 AND revision>$3 ORDER BY revision LIMIT $4",
+            [org, project, after, limit],
+          ),
+        );
+        return rows.map((row) => JSON.parse(row.event));
       },
     };
   }

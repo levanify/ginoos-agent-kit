@@ -20,7 +20,7 @@ const task = "WEB-1";
 
 /** Bob made a project with a task for Anna and another one, and commented on the first. The agents are Anna's. */
 async function prepare(t: TestContext) {
-  const w = setup(t);
+  const w = await setup(t);
   const { edits } = create(w.a.id);
   const comment = { type: "comment", task, body: "Look" };
   const second = { type: "create", fields: { title: "Second" } };
@@ -239,6 +239,35 @@ test("every tool is refused to whoever may not use it, and nothing changes", asy
       assert.equal(!!result.isError, writes.includes(name));
       assert.deepEqual(await p.stored(), before);
     });
+});
+
+test("no tool or address shows or changes what another organization has", async (t) => {
+  const p = await prepare(t);
+  const before = await p.stored();
+  // Anna is in both, and Carla only in the other one.
+  const others = [p.a, p.c].map(({ cookie }) => ({
+    cookie,
+    "x-organization": p.other,
+  }));
+  for (const who of others)
+    for (const [name, { input }] of [
+      ...each,
+      ["people", { input: { project } }] as const,
+    ]) {
+      const response = await p.post("/api/" + name, input, who);
+      const said = await response.text();
+      assert.doesNotMatch(said, /Web|First|Second|Bob|WEB-1"/, name);
+      if ("project" in input) assert.equal(response.status, 404, name);
+    }
+  assert.deepEqual(await p.stored(), before);
+  // A project of their own with the same key is another project.
+  const own = { type: "createProject", name: "Ours" };
+  const [anna = {}, carla = {}] = others;
+  const made = await p.post("/api/commit", { project, edits: [own] }, anna);
+  assert.equal(made.status, 200);
+  const read = await p.post("/api/project", { project }, carla);
+  assert.equal((await read.json()).name, "Ours");
+  assert.deepEqual(await p.stored(), before);
 });
 
 test("every tool can be sent twice, and a write is done once", async (t) => {

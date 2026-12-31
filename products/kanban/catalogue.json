@@ -7,7 +7,8 @@
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: long lists come in parts"
+      "test/tools.test.ts: long lists come in parts",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "task": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -15,7 +16,8 @@
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "workspace": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -25,7 +27,8 @@
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/directory.test.ts: everybody in a large organization can be found by name",
       "test/tools.test.ts: every tool says in its contract what it does",
-      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one"
+      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "members": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -35,7 +38,8 @@
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/directory.test.ts: everybody in a large organization can be found by name",
       "test/directory.test.ts: a directory that ignores the offset gives a partial answer",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "inbox": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -44,7 +48,8 @@
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/directory.test.ts: people are told of their tasks unless they left",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "markRead": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -52,7 +57,8 @@
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "project": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -61,7 +67,8 @@
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/tools.test.ts: every tool says in its contract what it does",
-      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one"
+      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "search": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -70,7 +77,8 @@
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: a search lists tasks without what can be long, and task has the rest"
+      "test/tools.test.ts: a search lists tasks without what can be long, and task has the rest",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "metrics": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -78,7 +86,8 @@
       "test/tools.test.ts: every tool can be sent twice, and a write is done once",
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "history": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -87,7 +96,8 @@
       "test/tools.test.ts: every tool refuses what it does not take, and says so",
       "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
       "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: long lists come in parts"
+      "test/tools.test.ts: long lists come in parts",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ],
     "commit": [
       "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
@@ -98,10 +108,15 @@
       "test/access.test.ts: Kit gets contracts, private references and a panel, and cannot write blindly",
       "test/directory.test.ts: the largest change asks about everybody in it in two questions",
       "test/properties.test.ts: nothing that somebody sends makes a tool fail",
-      "test/tools.test.ts: every tool says in its contract what it does"
+      "test/tools.test.ts: every tool says in its contract what it does",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has",
+      "test/together.test.ts: whoever gets a task while somebody comments on it hears of the comment"
     ]
   },
   "endpoints": {
+    "GET /healthz": [
+      "test/http.test.ts: whoever watches the server learns whether the database answers"
+    ],
     "GET /favicon.ico": [
       "test/http.test.ts: everybody gets the files of the page, and only who is signed in the page"
     ],
@@ -180,13 +195,15 @@
       "test/http.test.ts: a page of one person does nothing for another who signed in"
     ],
     "POST /api/people": [
-      "test/http.test.ts: the page gets the names of the people in a project"
+      "test/http.test.ts: the page gets the names of the people in a project",
+      "test/tools.test.ts: no tool or address shows or changes what another organization has"
     ]
   },
   "functions": {
     "Kanban": [
-      "test/core.test.ts: durable concurrent sessions, stale writes and retry tokens",
-      "test/stored.test.ts: keeps working"
+      "test/core.test.ts: durable sessions, stale writes and retry tokens",
+      "test/stored.test.ts: keeps working",
+      "test/rows.test.ts: everything that a workspace does is under these rules"
     ],
     "KanbanError": ["test/sdk.test.ts: a refusal has a code and a message"],
     "requireThat": ["test/sdk.test.ts: a refusal has a code and a message"],
@@ -216,6 +233,11 @@
       "test/sdk.test.ts: a report counts what the filter selects",
       "test/core.test.ts: rank, WIP, archive, restore and rollback"
     ],
+    "Kanban.open": [
+      "test/core.test.ts: durable sessions, stale writes and retry tokens",
+      "test/stored.test.ts: keeps working"
+    ],
+    "Kanban.ping": ["test/sdk.test.ts: a closed database is not used again"],
     "Kanban.close": ["test/sdk.test.ts: a closed database is not used again"],
     "Kanban.for": [
       "test/core.test.ts: org isolation, assignment and access control",
@@ -228,8 +250,13 @@
       "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
       "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
       "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/core.test.ts: durable concurrent sessions, stale writes and retry tokens",
-      "test/core.test.ts: a request ID belongs to one person or agent"
+      "test/core.test.ts: durable sessions, stale writes and retry tokens",
+      "test/core.test.ts: a request ID belongs to one person or agent",
+      "test/together.test.ts: changes to one project at once are all kept, one after the other",
+      "test/together.test.ts: a request that is sent many times at once is done once",
+      "test/together.test.ts: of many who create one project or change one revision, one can",
+      "test/together.test.ts: a work limit holds when many take the last place",
+      "test/together.test.ts: a change for people whom nobody asked about is refused"
     ],
     "workspace.concerns": [
       "test/properties.test.ts: knowing only the people whom a change concerns gives the same as knowing all"
@@ -242,7 +269,9 @@
     ],
     "workspace.markRead": [
       "test/core.test.ts: inbox is private, transactional, paginated and scoped by organization",
-      "test/sdk.test.ts: notices are read up to a number and history in parts"
+      "test/sdk.test.ts: notices are read up to a number and history in parts",
+      "test/together.test.ts: nobody marks a notice read that they could not see yet",
+      "test/together.test.ts: notices that are marked read twice at once are counted once"
     ],
     "workspace.list": [
       "test/core.test.ts: org isolation, assignment and access control"
@@ -359,7 +388,8 @@
     "agent-kanban": [
       "test/command.test.ts: the command serves one person with a key, and keeps their work",
       "test/command.test.ts: the command does not start open when it should be managed",
-      "test/command.test.ts: the command tells Agent Access what agents did before it ends"
+      "test/command.test.ts: the command tells Agent Access what agents did before it ends",
+      "test/command.test.ts: the command says which setting it cannot use"
     ],
     "agent-kanban --demo": [
       "test/command.test.ts: the command with --demo has a board to look at, also the second time"

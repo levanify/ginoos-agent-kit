@@ -141,6 +141,11 @@ export type Session = {
   admin: boolean;
   write: boolean;
   members: { id: string; name: string }[];
+  /**
+   * For a host that looks up only some people: the IDs that it looked for, members or not. A change that by now
+   * concerns somebody else is then refused with `conflict`, so that nobody is left out.
+   */
+  asked?: string[];
 };
 export interface Task extends z.infer<typeof fields> {
   id: string;
