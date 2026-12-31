@@ -21,7 +21,8 @@ import {
 import type { ServeError } from "effect/http/HttpServerError";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { type App, handlerOf, type Route, route, Stopping } from "./http.ts";
+import { Invalid } from "./errors.ts";
+import { type App, handlerOf, type Route, route, Stopping, turnAway } from "./http.ts";
 import { withLength } from "./length.ts";
 import { Logs, withoutWords } from "./logs.ts";
 import { answerLine } from "./mcp.ts";
@@ -40,6 +41,20 @@ const answers = Effect.map(Answering, (now) => {
   now.is = true;
 });
 
+/** A web `Request` cannot have these: they are for proxies, and `TRACE` repeats what a browser keeps secret. */
+const wrongMethodOf = <R>({ open = [], routes }: App<R>) => {
+  const offered = new Set([...open, ...routes].flatMap(({ methods }) => methods));
+  return {
+    ...{ _tag: "WrongMethod", status: 405, code: "wrong_method" },
+    ...{ message: "This method is not offered here.", headers: { allow: [...offered].join(", ") } },
+  };
+};
+const WRONG_ADDRESS = new Invalid({ message: "This is not an address of this server." });
+/** With a slash or an `@` in it, the name of the host would change the path that a route sees. */
+const HOST = /^(\[[\da-f:.]+\]|[\w.-]+)(:\d*)?$/i;
+const hasAddress = ({ originalUrl, headers }: HttpServerRequest.HttpServerRequest) =>
+  /^(\/|https?:\/\/)/i.test(originalUrl) && HOST.test(headers.host ?? "localhost");
+
 export interface Listening {
   readonly port: number;
   readonly host: string;
@@ -56,7 +71,16 @@ export const serve = <R>(
 ): Effect.Effect<Listening, ServeError, R | Scope.Scope> =>
   Effect.gen(function* () {
     const { port, host = "127.0.0.1", lastAnswers = LAST_ANSWERS } = options;
-    const http = createServer();
+    // Nobody here speaks anything else, so a wish for it is an ordinary request.
+    const http = createServer({ shouldUpgradeCallback: () => false });
+    const wrongMethod = wrongMethodOf(app);
+    http.on("connect", (_, socket) => {
+      // Node leaves the connection to us. It has to go, or the server would wait for it when it stops.
+      const { allow } = wrongMethod.headers;
+      const lines = ["HTTP/1.1 405 Method Not Allowed", `allow: ${allow}`, "connection: close"];
+      socket.on("error", () => socket.destroy()).resume();
+      socket.end(`${lines.join("\r\n")}\r\n\r\n`, () => socket.destroy());
+    });
     const server = yield* NodeHttpServer.make(() => http, {
       ...{ port, host },
       gracefulShutdownTimeout: lastAnswers,
@@ -65,9 +89,13 @@ export const serve = <R>(
     yield* server.serve(
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const web = yield* HttpServerRequest.toWeb(request);
+        // It is made only of what was sent, so whatever fails in it is no mistake of ours.
+        const web = yield* Effect.exit(HttpServerRequest.toWeb(request));
         const peer = Option.getOrUndefined(request.remoteAddress);
-        const answer = yield* handle(web, peer);
+        let answer: Response;
+        if (/^(CONNECT|TRACE|TRACK)$/.test(request.method)) answer = turnAway(app, wrongMethod);
+        else if (Exit.isFailure(web) || !hasAddress(request)) answer = turnAway(app, WRONG_ADDRESS);
+        else answer = yield* handle(web.value, peer);
         return HttpServerResponse.fromWeb(yield* Effect.promise(() => withLength(answer)));
       }),
     );
