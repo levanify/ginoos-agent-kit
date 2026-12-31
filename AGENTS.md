@@ -39,6 +39,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/product/src/effect/settings.ts` | settings | reads settings and names all that are wrong |
 | `packages/product/src/effect/length.ts` | edge | how long an answer is, where that is known without waiting |
 | `packages/product/src/effect/lanes.ts` | services | one change at a time for one item |
+| `packages/product/src/effect/underway.ts` | edge | what is at work, for an end that waits for it |
 | `packages/product/src/effect/logs.ts` | actions | what the log says of a mistake of ours, without the words of a person |
 | `packages/product/src/effect/action.ts` | actions | what an action is |
 | `packages/product/src/effect/product.ts` | actions | a product, and the one place where every call of an action passes |
