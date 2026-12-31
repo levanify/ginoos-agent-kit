@@ -164,10 +164,13 @@ code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, 
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
 
 `serve` refuses what cannot be a web `Request`, before a route or a hook sees it: `CONNECT` and `TRACE` with 405, and a path or a `Host` that is no
-address with 400, in the form of `refusals`. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as an ordinary request.
+address with 400, in the form of `refusals`. An address with `\`, `#`, `/./` or `/../` is none either: a proxy in front would see another path. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as an ordinary request.
 
 Give the services to `runProduct`, or say `Effect.provide(Effect.scoped(main), services)`. `Effect.provide(main, services)` around `serve` closes the
 database while the server still answers its last calls. Services that need the settings: `Layer.unwrap(Effect.map(readSettings(), (settings) => …))`.
+
+When a body breaks off, the error of Effect holds the whole address, in `request.url` and in `stack`. If an address of yours has a secret in it, such as an
+invitation or a webhook, do not log that error yourself.
 
 **The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without

@@ -58,8 +58,12 @@ const wrongMethodOf = <R>({ open = [], routes }: App<R>) => {
 const WRONG_ADDRESS = new Invalid({ message: "This is not an address of this server." });
 /** With a slash or an `@` in it, the name of the host would change the path that a route sees. */
 const HOST = /^(\[[\da-f:.]+\]|[\w.-]+)(:\d*)?$/i;
+/** A URL works these out, so a route would see another path than a proxy that lets in by paths. Browsers never send them. */
+const TURNS = /^[^?]*([\\#]|\/(\.|%2e){1,2}([/?]|$))/i;
 const hasAddress = ({ originalUrl, headers }: HttpServerRequest.HttpServerRequest) =>
-  /^(\/|https?:\/\/)/i.test(originalUrl) && HOST.test(headers.host ?? "localhost");
+  /^(\/|https?:\/\/)/i.test(originalUrl) &&
+  !TURNS.test(originalUrl) &&
+  HOST.test(headers.host ?? "localhost");
 
 export interface Listening {
   readonly port: number;
