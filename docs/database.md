@@ -16,6 +16,58 @@ await db.transaction(async (sql) => { … }, { lock: `board:${id}` });
 | `memory:`, or `:memory:` as in SQLite | The built-in one, gone when the process ends. For tests |
 | the SQLite file of an earlier version | Its data moves once into `<file>.postgres`, and that is used from then on. The file stays as it was, and may be removed later |
 
+## With Effect
+
+`@agent-kit/database/effect` offers the same database to code that is written with [Effect](https://effect.website). It
+needs `effect` 4.2.3, exactly. `@agent-kit/database/effect/testing` has a layer with a fresh database for each test.
+
+```ts
+const DatabaseLive = Database.layer({ url, name: "kanban", migrations: MIGRATIONS, pool, sqlite: OLD });
+const move = Effect.fn("Cards.move")(
+  function* (id: CardId, to: Column) {
+    const card = yield* cards.one("SELECT … WHERE id = $1", [id]); // const cards = db.rows(CardRow)
+    …
+  },
+  (work, id) => db.transaction(work, { lock: `card:${id}` }),
+);
+```
+
+| | |
+| --- | --- |
+| `Database` | `all`, `one`, `run`, `query`, `rows(schema)`, `transaction`, `lock`, `afterCommit`, `copy` |
+| `Database.about(organization)` | Statements that must name `organization` and `$1` |
+| `once` | A change that may be sent twice, with the table of `ONCE_STEP` or one of the product |
+| `Jobs` | Slow work that survives a restart. Needs `JOBS_STEP` |
+| `Files` | Large files. Needs `FILES_STEP` |
+| `databaseSettings`, `bucketSettings` | The settings below |
+
+- **A transaction inside a transaction joins it** as a savepoint. The connection belongs to the fiber, so an inner one
+  cannot wait for the outer one, which is why the other entry refuses it. If the inner part fails and its error is
+  caught, only that part is taken back. Nothing is saved before the outermost one is. An inner one cannot ask for other
+  rights (`as`) or another `isolation`.
+- **A statement beside an inner part waits for that part**, or it would be taken back with it. A part that itself waits
+  for such a statement ends with `DatabaseUnavailable`.
+- **A lock does not go with `repeatable read`**, because what is read after it would be older than the lock.
+- **After a statement failed, Postgres refuses the rest of the transaction.** To go on after a `UniqueViolation`, put
+  that statement in a `transaction` of its own.
+- **Errors** that a caller can act on have a type: `DatabaseUnavailable`, `UniqueViolation`, `ConstraintViolation`,
+  `LockTimeout` and `SerializationFailure`. Everything else is a defect. None repeats a value that somebody sent.
+  `DatabaseUnavailable` with `maybeSaved` means that nobody knows: only repeat such a change through `once`.
+- **An interruption takes a transaction back.** One statement by itself may still happen.
+- **A handler of a job may run twice**, also at the same moment and also with `tries: 1`. Look first whether the work is
+  done, and give the ID of the job to other systems as their idempotency key. Mail and turns of agents are never jobs.
+  A worker that dies loses its job after half a minute, and that uses up a try. A stop gives the job back and does not.
+- **A dead job** is in the log, in `jobs.dead()`, and `onDead` can note it in the product. `jobs.revive` starts it again.
+- **The payload of a job stays for 30 days** after it is done, so put only IDs into it, and use `jobs.forget` when
+  what it was about is erased.
+
+Old and new code can share one open database: `Database.layerFrom(db)` makes the services from `openDatabase`, and
+`db.promises` is the way back. `db.withPromises` runs old code in a transaction of new code, `db.join` new code in one of
+old code. Never open one folder twice.
+
+A product that opened PGlite itself until now gives its `extensions`, its own table of steps (`versions`) and its own
+lock of the folder (`hold`), so that its older versions still understand the database. Both entries take these.
+
 ## Settings that every product has
 
 | Setting | |
@@ -36,13 +88,17 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
 - **What is written because of what was read needs a `lock`.** SQLite did one thing at a time. With Postgres another
   request can come between a read and a write. Name the lock after the smallest thing that must not change.
   `sql.lock` takes one more, later in the transaction. Take several in the same order everywhere.
-- **Inside a transaction only use the `sql` it gives.** The database refuses anything else there. Do not wait for a
-  model, a person or another server in a transaction either: it holds one of few connections.
+- **Inside a transaction only use the `sql` it gives**, and not after its end. The database refuses anything else. With
+  Effect there is no `sql`: every statement inside belongs to it. Do not wait for a model, a person or another server in
+  a transaction either: it holds one of few connections.
 - **Rules on rows** are the second lock on what an organisation may see. `roleStep` makes the role they hold for, and
   `transaction(…, { as })` works as that role. Roles belong to the whole server, so all databases of one product on it
   need the same login.
 - **Say the order.** Postgres gives rows without `ORDER BY` in any order. For the order of letters that SQLite had,
   write `COLLATE "C"`.
+- **One statement may take a minute**, also in a migration, and 30 seconds in a transaction. `longest` changes the first
+  (milliseconds, with Effect a duration such as `"10 minutes"`), and `statement_timeout` in the settings of `as` the
+  second.
 - **Numbers** of type `bigint` and `numeric` come back as JavaScript numbers, which are exact up to 2^53.
 - **Large files** go through `openFiles`: `upload` before the transaction, `save` in it. Without a bucket a file can have
   at most 200 MB. Call `sweep` now and then.
