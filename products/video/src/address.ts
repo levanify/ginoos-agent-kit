@@ -11,5 +11,6 @@ export class Address extends Context.Service<Address, { readonly origin: string 
 /** What Agent Access has to know about Video at this address. */
 export const projectOf = (address: string) => {
   const origin = new URL(address).origin;
-  return { project: "video", origin, resource: `${origin}/mcp`, scopes: ["read", "write"] } as const;
+  const resource: string = `${origin}/mcp`;
+  return { project: "video", origin, resource, scopes: ["read", "write"] } as const;
 };
