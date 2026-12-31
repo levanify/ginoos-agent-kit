@@ -56,11 +56,11 @@ test("tags without one around them are drawn one after the other", () => {
       <>
         <i>{HOSTILE}</i>
         <b />
+        {0}
       </>,
     ),
-    `<i>${SAFE}</i><b></b>`,
+    `<i>${SAFE}</i><b></b>0`,
   );
-  assert.equal(String(<>{0}</>), "0");
 });
 
 test("a name cannot bring another attribute or tag with it", () => {
