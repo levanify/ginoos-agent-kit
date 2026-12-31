@@ -5,7 +5,6 @@ import {
   actionRoutes,
   answerMcp,
   httpApp,
-  type Route,
   route,
   traceOf,
   within,
@@ -32,6 +31,9 @@ const V1 = "/v1";
 const web = new URL(
   import.meta.url.endsWith(".ts") ? "../dist/web/" : "../web/",
   import.meta.url,
+);
+const nowhere = Effect.suspend(() =>
+  Effect.fail(new NotFound({ message: "Not found" })),
 );
 /** A file of the page. One that is missing is a mistake of ours: `pnpm build` makes them all. */
 const pageFile = (name: string) =>
@@ -68,10 +70,6 @@ const page = [
     }),
   ),
 ];
-const nowhere = Effect.suspend(() =>
-  Effect.fail(new NotFound({ message: "Not found" })),
-);
-
 const enter = Effect.fnUntraced(function* ({ request }: Ask) {
   return yield* (yield* Door).enter(request);
 });
@@ -195,4 +193,3 @@ export const appAt = (origin: string) =>
     maxBytes: 1_500_000,
     refusals: api.refusals,
   });
-export type { Route };
