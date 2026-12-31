@@ -261,7 +261,7 @@ test("each cut operation does what it says, and can be taken back", async () => 
       if (op === "insert" || op === "replace") assert.deepEqual(after[index], operation.scene);
       if (op === "move") assert.deepEqual(after[operation.to], before.scenes[index]);
       if (op === "move" || op === "split") {
-        const length = (scenes: typeof after) => engine.duration({ ...before, scenes });
+        const length = (scenes: typeof before.scenes) => engine.duration({ ...before, scenes });
         assert.equal(length(after), length(before.scenes));
       }
       if (op === "split") {

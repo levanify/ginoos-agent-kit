@@ -11,10 +11,6 @@ import { Encoder } from "./worker.ts";
 export interface LiveOptions extends StoreOptions {
   readonly origin: string;
 }
-export const projectOf = (address: string) => {
-  const origin = new URL(address).origin;
-  return { project: "video", origin, resource: `${origin}/mcp`, scopes: ["read", "write"] } as const;
-};
 
 /** What an upload that nobody saved, or an edit, left behind in a bucket. */
 const Sweeper = Layer.effectDiscard(

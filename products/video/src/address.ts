@@ -7,3 +7,9 @@ export class Address extends Context.Service<Address, { readonly origin: string 
   static readonly studio = ({ origin }: { readonly origin: string }, video: string) =>
     `${origin}/studio#${video}`;
 }
+
+/** What Agent Access has to know about Video at this address. */
+export const projectOf = (address: string) => {
+  const origin = new URL(address).origin;
+  return { project: "video", origin, resource: `${origin}/mcp`, scopes: ["read", "write"] } as const;
+};

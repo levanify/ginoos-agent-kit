@@ -2,8 +2,9 @@
 import { layer as peopleLayer } from "@agent-access/client/effect";
 import { runProduct, serve } from "@agent-kit/product/effect/node";
 import { Console, Effect, Layer } from "effect";
+import { projectOf } from "./address.ts";
 import { videoApp } from "./app.ts";
-import { live, projectOf } from "./live.ts";
+import { live } from "./live.ts";
 import { readSettings } from "./settings.ts";
 
 const main = Effect.gen(function* () {

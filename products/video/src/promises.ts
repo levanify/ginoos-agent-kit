@@ -8,10 +8,29 @@ import {
   type VideoFailure,
   type WrongArchive,
 } from "./calls.ts";
-import type { Cut, Media, Misplaced, Operation, Video } from "./cut.ts";
+import type * as cuts from "./cut.ts";
 import * as parts from "./cut.ts";
 import { changed as revisionChanged } from "./errors.ts";
 import { cutUp, fits } from "./timeline.ts";
+
+/** A value as programs get it: theirs, so that they may change it. */
+export type Plain<T> = T extends Uint8Array
+  ? T
+  : T extends readonly (infer Each)[]
+    ? Plain<Each>[]
+    : T extends object
+      ? { -readonly [Name in keyof T]: Plain<T[Name]> }
+      : T;
+export type Cut = Plain<cuts.Cut>;
+export type Media = Plain<cuts.Media>;
+export type Scene = Plain<cuts.Scene>;
+export type Video = Plain<cuts.Video>;
+type Misplaced = Plain<cuts.Misplaced>;
+/** Only the type changes. Give it what nobody else holds. */
+export function plain<T>(value: T): Plain<T>;
+export function plain(value: unknown) {
+  return value;
+}
 
 export class Refusal extends Error {
   readonly refused: string;
@@ -41,11 +60,11 @@ export interface Checker<T> {
   parse(value: unknown): T;
   safeParse(value: unknown): { success: true; data: T } | { success: false; error: Refusal };
 }
-function checker<T>(schema: Schema.Codec<T, unknown>): Checker<T> {
+function checker<T>(schema: Schema.Codec<T, unknown>): Checker<Plain<T>> {
   const read = Schema.decodeUnknownResult(schema, reading);
-  const safeParse: Checker<T>["safeParse"] = (value) =>
+  const safeParse: Checker<Plain<T>>["safeParse"] = (value) =>
     Result.match(read(value), {
-      onSuccess: (data) => ({ success: true, data }),
+      onSuccess: (data) => ({ success: true, data: plain(data) }),
       onFailure: (error) => ({
         ...{ success: false, error: new Refusal(400, "invalid", problemText(explain(error))) },
       }),
@@ -80,12 +99,13 @@ export const savedVersion = checker(parts.savedVersion);
 export const operation = checker(parts.operation);
 export const afterCut = checker(parts.afterCut);
 
-export const validateCut = (cut: Cut, assets: readonly Media[]): void => resultOf(fits(cut, assets));
-export const applyOperations = (input: Video, operations: readonly Operation[]): Video =>
-  resultOf(cutUp(input, operations)).cut;
+export const validateCut = (cut: cuts.Cut, assets: readonly cuts.Media[]): void =>
+  resultOf(fits(cut, assets));
+export const applyOperations = (input: cuts.Video, operations: readonly cuts.Operation[]): Video =>
+  plain(resultOf(cutUp(input, operations)).cut);
 /** The clips that the operations left out of place. */
-export const misplaced = (input: Cut, operations: readonly Operation[]): Misplaced[] =>
-  resultOf(cutUp(input, operations)).misplaced;
+export const misplaced = (input: cuts.Cut, operations: readonly cuts.Operation[]): Misplaced[] =>
+  plain(resultOf(cutUp(input, operations)).misplaced);
 
 export class VideoError extends Error {
   readonly status: number;
@@ -108,7 +128,7 @@ const errorOf = (failure: VideoFailure | WrongArchive): unknown => {
 
 type Client = ReturnType<typeof makeVideoClient>;
 type Promised<Method> = Method extends (...input: infer Input) => Effect.Effect<infer A, infer _>
-  ? (...input: Input) => Promise<A>
+  ? (...input: Input) => Promise<Plain<A>>
   : never;
 /** Video for another program, over HTTP. The token goes only to this origin. */
 export function createClient(options: Omit<ClientOptions, "token"> & { readonly token: string }) {
@@ -117,16 +137,16 @@ export function createClient(options: Omit<ClientOptions, "token"> & { readonly 
     <Input extends unknown[], A>(
       method: (...input: Input) => Effect.Effect<A, VideoFailure | WrongArchive>,
     ) =>
-    (...input: Input): Promise<A> =>
-      Effect.runPromise(method(...input)).catch((failure: VideoFailure | WrongArchive) =>
-        Promise.reject(errorOf(failure)),
+    (...input: Input): Promise<Plain<A>> =>
+      Effect.runPromise(Effect.map(method(...input), (answer) => plain(answer))).catch(
+        (failure: VideoFailure | WrongArchive) => Promise.reject(errorOf(failure)),
       );
   /** An ID that is none is a mistake of the program, and it hears so before anything is awaited. */
   const about = <Input extends unknown[], A>(
     method: (id: string, ...input: Input) => Effect.Effect<A, VideoFailure>,
   ) => {
     const ask = promise(method);
-    return (id: string, ...input: Input): Promise<A> => {
+    return (id: string, ...input: Input): Promise<Plain<A>> => {
       if (!isVideoId(id)) throw new Error("This is not the ID of a video.");
       return ask(id, ...input);
     };

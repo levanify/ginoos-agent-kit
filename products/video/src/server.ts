@@ -1,25 +1,33 @@
 /** `@agent-video/sdk/server`: Video for a program that brings its own people and calls it with requests. */
 import type { People as PeopleOfPromises } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
-import type { Bucket } from "@agent-kit/database/effect";
 import { bridge, webHandler } from "@agent-kit/product/effect";
 import { Effect, Layer } from "effect";
+import { projectOf } from "./address.ts";
 import { videoApp } from "./app.ts";
-import type { Media, Video } from "./cut.ts";
+import type * as cuts from "./cut.ts";
 import { RenderFailed } from "./errors.ts";
 import { type Asset, Renderer } from "./film.ts";
-import { live, projectOf } from "./live.ts";
+import { live } from "./live.ts";
 import { using } from "./programs.ts";
-import { Refusal } from "./promises.ts";
+import { type Media, plain, Refusal, type Video } from "./promises.ts";
 
 export const peopleOf = projectOf;
 /** Makes the MP4 of a cut. `asset` gives the bytes of its media, and `signal` says that nobody wants the film any more. */
 export type Render = (
   video: Video,
-  media: readonly Media[],
+  media: Media[],
   asset: (id: string) => Promise<Uint8Array>,
   signal: AbortSignal,
 ) => Promise<Uint8Array>;
+/** An S3 bucket such as Cloudflare R2. Written out here, because the types of the database need those of PGlite. */
+export interface Bucket {
+  /** With the bucket: `https://<account>.r2.cloudflarestorage.com/<bucket>`. */
+  url: string;
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+}
 export interface VideoOptions {
   origin: string;
   people: PeopleOfPromises;
@@ -39,7 +47,7 @@ const rendererOf = (render: Render) =>
   Layer.succeed(
     Renderer,
     Renderer.of({
-      render: <E>(video: Video, media: readonly Media[], asset: Asset<E>) =>
+      render: <E>(video: cuts.Video, media: readonly cuts.Media[], asset: Asset<E>) =>
         Effect.gen(function* () {
           const run = Effect.runPromiseWith(yield* Effect.context<never>());
           // Of a media file that could not be read, the first reason goes on as it is.
@@ -47,7 +55,7 @@ const rendererOf = (render: Render) =>
           const noted = (id: string) =>
             Effect.tapError(asset(id), (reason) => Effect.sync(() => void reasons.push(reason)));
           return yield* using("render", (signal) =>
-            render(video, media, (id) => run(noted(id), { signal }), signal),
+            render(plain(video), plain(media), (id) => run(noted(id), { signal }), signal),
           ).pipe(
             Effect.catchTag("ToolFailed", ({ cause }): Effect.Effect<never, E | RenderFailed> => {
               const [reason] = reasons;
@@ -76,7 +84,8 @@ export function createVideo({ origin: address, people, render, ...options }: Vid
       app: {
         fetch,
         /** The same for a path and what `fetch` takes. */
-        request: (path: string, init?: RequestInit) => fetch(new Request(new URL(path, origin), init)),
+        request: (path: string | URL | Request, init?: RequestInit) =>
+          fetch(new Request(path instanceof Request ? path : new URL(path, origin), init)),
         routes: [...(definition.open ?? []), ...definition.routes].flatMap(({ methods, path }) =>
           methods.map((method) => ({ method, path })),
         ),
