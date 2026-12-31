@@ -9,7 +9,7 @@ const update = (assignee: string) =>
 const comment = edits({ type: "comment", task: "WEB-1", body: "Look" });
 
 test("listing tools asks nobody, and an edit asks once about the people in it", async (t) => {
-  const { people, org, a, b, agent, asked } = setup(t);
+  const { people, org, a, b, agent, asked } = await setup(t);
   for (let i = 0; i < 2500; i++) people.person("Teammate " + i, org);
   const { rpc, call } = agent(["read", "write"]);
   await rpc("tools/list");
@@ -32,7 +32,7 @@ test("listing tools asks nobody, and an edit asks once about the people in it", 
 });
 
 test("the largest change asks about everybody in it in two questions", async (t) => {
-  const { people, org, a, post, asked } = setup(t);
+  const { people, org, a, post, asked } = await setup(t);
   const team = Array.from({ length: 200 }, (_, i) =>
     people.person("Teammate " + i, org),
   );
@@ -59,7 +59,7 @@ test("the largest change asks about everybody in it in two questions", async (t)
 });
 
 test("who left is refused at once, even while their identity is remembered", async (t) => {
-  const { people, org, b, post } = setup(t);
+  const { people, org, b, post } = await setup(t);
   const remembered = await people.identity(b.id);
   people.who = async () => remembered;
   const workspace = () => post("/api/workspace");
@@ -78,7 +78,7 @@ test("who left is refused at once, even while their identity is remembered", asy
 });
 
 test("people are told of their tasks unless they left", async (t) => {
-  const { people, org, a, b, post } = setup(t);
+  const { people, org, a, b, post } = await setup(t);
   const c = people.person("Cleo", org);
   const send = async (cookie: string, body: object) =>
     assert.equal((await post(commit, body, { cookie })).status, 200);
@@ -98,7 +98,7 @@ test("people are told of their tasks unless they left", async (t) => {
 });
 
 test("a task that gets another assignee during the question still tells them", async (t) => {
-  const { people, org, a, b, post } = setup(t);
+  const { people, org, a, b, post } = await setup(t);
   const c = people.person("Cleo", org);
   const as = ({ cookie }: { cookie: string }) => ({ cookie });
   await post(commit, create(b.id), as(a));
@@ -118,7 +118,7 @@ test("a task that gets another assignee during the question still tells them", a
 });
 
 test("a name in place of an ID is refused with what to do", async (t) => {
-  const { a, post } = setup(t);
+  const { a, post } = await setup(t);
   await post(commit, create(null), { cookie: a.cookie });
   for (const assignee of ["Ben Lee", "ben@example.com", "x:y", "Zoë"]) {
     const response = await post(commit, update(assignee), { cookie: a.cookie });
@@ -128,7 +128,7 @@ test("a name in place of an ID is refused with what to do", async (t) => {
 });
 
 test("everybody in a large organization can be found by name", async (t) => {
-  const { people, org, agent, asked } = setup(t);
+  const { people, org, agent, asked } = await setup(t);
   for (let i = 0; i < 2500; i++)
     people.person("Teammate " + String(i).padStart(4, "0"), org);
   const { call } = agent(["read"]);
@@ -152,7 +152,7 @@ test("everybody in a large organization can be found by name", async (t) => {
 });
 
 test("a directory that ignores the offset gives a partial answer", async (t) => {
-  const { people, org, a, post } = setup(t);
+  const { people, org, a, post } = await setup(t);
   for (let i = 0; i < 1500; i++) people.person("Teammate " + i, org);
   const call = people.call;
   people.call = ((operation: "members", input: { principals: [] }) =>

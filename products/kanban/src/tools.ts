@@ -80,13 +80,11 @@ export const tools = {
     }),
     run: async (visit, { text, after }) => {
       const needle = text?.toLowerCase() ?? "";
-      const projects = (await visit.enter())
-        .list()
-        .filter(
-          (p) =>
-            !p.archived &&
-            (p.key + " " + p.name).toLowerCase().includes(needle),
-        );
+      const all = await (await visit.enter()).list();
+      const projects = all.filter(
+        (p) =>
+          !p.archived && (p.key + " " + p.name).toLowerCase().includes(needle),
+      );
       return {
         projects: projects.slice(after, after + 30),
         ...(projects.length > after + 30 ? { next: after + 30 } : {}),
@@ -108,7 +106,7 @@ export const tools = {
       task: z.string().min(1).max(160),
     }),
     run: async (visit, { project, task }) => {
-      const snapshot = (await visit.enter()).get(project);
+      const snapshot = await (await visit.enter()).get(project);
       const item = snapshot.tasks.find((t) => t.id === task);
       check(item, "Task unavailable", "missing");
       return { project, revision: snapshot.revision, task: item };
@@ -124,8 +122,8 @@ export const tools = {
         ...visit.visitor,
         members,
         directoryPartial: partial,
-        projects: workspace.list(),
-        unread: workspace.unread(),
+        projects: await workspace.list(),
+        unread: await workspace.unread(),
       };
     },
   }),
@@ -168,7 +166,7 @@ export const tools = {
       filter: filters.optional(),
     }),
     run: async (visit, { filter, project }) =>
-      (await visit.enter()).search(filter, project).map(listed),
+      (await (await visit.enter()).search(filter, project)).map(listed),
   }),
   metrics: tool({
     description:
@@ -176,7 +174,7 @@ export const tools = {
     contract: read,
     input: z.strictObject({ project: key, filter: filters.optional() }),
     run: async (visit, { project, filter }) =>
-      report((await visit.enter()).get(project), filter),
+      report(await (await visit.enter()).get(project), filter),
   }),
   history: tool({
     description:

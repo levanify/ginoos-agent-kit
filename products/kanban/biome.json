@@ -39,7 +39,9 @@
           "level": "error",
           "options": {
             "paths": {
-              "node:sqlite": "Only src/index.ts reads and writes the database. Add a method to its workspace."
+              "@agent-kit/database": "Only src/index.ts reads and writes the database. Add a method to its workspace.",
+              "node:sqlite": "The data is in Postgres. Old files are read by @agent-kit/database.",
+              "pg": "Use @agent-kit/database, in src/index.ts."
             }
           }
         }
@@ -52,7 +54,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/index.ts", "test/**"],
+      "includes": ["src/index.ts", "src/schema.ts", "test/**"],
       "linter": {
         "rules": {
           "style": {

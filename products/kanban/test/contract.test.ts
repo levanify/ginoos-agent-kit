@@ -12,14 +12,14 @@ const text = (path: string) => readFileSync(file(path), "utf8");
  * meant, raise its `actionVersion` and run `UPDATE_CONTRACT=1 pnpm test`.
  */
 test("the tools that are released keep working in Agent Kit", async (t) => {
-  const { rpc } = setup(t).agent(["read", "write"]);
+  const { rpc } = (await setup(t)).agent(["read", "write"]);
   const { tools } = await rpc("tools/list");
   const { resources } = await rpc("resources/list");
   checkContract("test/released/contract.json", { tools, resources });
 });
 
 test("the guide has every tool and the server has the version of the package", async (t) => {
-  const { rpc } = setup(t).agent(["read", "write"]);
+  const { rpc } = (await setup(t)).agent(["read", "write"]);
   const guide = text("docs/api.md");
   for (const { name } of (await rpc("tools/list")).tools)
     assert(guide.includes(`| ${name} |`), `Add ${name} to docs/api.md`);
@@ -32,7 +32,7 @@ test("the guide has every tool and the server has the version of the package", a
 });
 
 test("an agent that may only read cannot write in any way", async (t) => {
-  const { post, agent } = setup(t);
+  const { post, agent } = await setup(t);
   const { rpc, call, headers } = agent(["read"]);
   const writes = (await agent(["read", "write"]).rpc("tools/list")).tools
     .filter((tool: { annotations: { readOnlyHint: boolean } }) => {

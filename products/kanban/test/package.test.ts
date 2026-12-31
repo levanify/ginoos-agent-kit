@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
 
-/** `@agent-access/client` is not published: build.mjs puts what runs into server.js and http.js. */
+/** `@agent-access/client` and `@agent-kit/database` are not published: build.mjs puts what runs of them into dist/. */
 test("the package runs with only its dependencies", () => {
   const { dependencies } = JSON.parse(
     readFileSync(new URL("package.json", root), "utf8"),
@@ -29,6 +29,15 @@ test("the package runs with only its dependencies", () => {
       );
     }
   }
+  // What the bundled code needs, in the version that it was tested with.
+  const inside = JSON.parse(
+    readFileSync(
+      new URL("node_modules/@agent-kit/database/package.json", root),
+      "utf8",
+    ),
+  ).dependencies;
+  for (const name of ["pg", "@electric-sql/pglite"])
+    assert.equal(dependencies[name], inside[name], name);
 });
 
 test("the example of the README runs", () => {

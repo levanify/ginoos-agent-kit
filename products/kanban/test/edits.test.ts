@@ -8,12 +8,13 @@ import {
   type Author,
   type Edit,
   type Filter,
-  Kanban,
+  type Kanban,
   type Project,
   type Session,
   select,
   type Task,
 } from "../dist/index.js";
+import { openKanban } from "./support.ts";
 
 type Kind = Edit["type"];
 const [ana, ben, cleo] = ["ana", "ben", "cleo"].map((id) => ({
@@ -31,10 +32,13 @@ const session = (actor: Author, more: Partial<Session> = {}): Session => ({
 const project = "WEB";
 
 /** Ana made it. WEB-1 is Ben's and blocks WEB-2, WEB-3 is late and WEB-4 is in the archive. */
-function prepare(t: TestContext) {
-  const db = new Kanban();
-  t.after(() => db.close());
-  db.for(session(ana)).commit({
+async function prepare(t: TestContext) {
+  const db = await openKanban(t);
+  await fill(db);
+  return db;
+}
+const fill = (db: Kanban, organization = "red") =>
+  db.for(session(ana, { organization })).commit({
     project,
     edits: [
       { type: "createProject", name: "Website" },
@@ -77,8 +81,6 @@ function prepare(t: TestContext) {
       },
     ],
   });
-  return db;
-}
 const taskOf = (p: Project, id: string) => {
   const task = p.tasks.find((each) => each.id === id);
   assert(task);
@@ -239,21 +241,22 @@ const timeless = (p: Project): unknown =>
     ),
   );
 const people = [ana, ben, cleo];
-const inboxes = (db: Kanban) =>
-  people.map((who) => db.for(session(who)).inbox());
+const inboxes = (db: Kanban, organization = "red") =>
+  Promise.all(
+    people.map((who) => db.for(session(who, { organization })).inbox()),
+  );
 
 test("every kind of edit changes what it says and tells whom it concerns", async (t) => {
   for (const [kind, { edit, changes, tells, onlyNew }] of Object.entries(edits))
-    await t.test(kind, (t) => {
-      const db = onlyNew ? new Kanban() : prepare(t);
-      if (onlyNew) t.after(() => db.close());
+    await t.test(kind, async (t) => {
+      const db = await (onlyNew ? openKanban : prepare)(t);
       const w = db.for(session(cleo));
-      const told = inboxes(db).map((list) => list.length);
-      const before = onlyNew ? null : w.get(project);
+      const told = (await inboxes(db)).map((list) => list.length);
+      const before = onlyNew ? null : await w.get(project);
       // Configuring is for whoever made it. Everything else here is done by Cleo.
       const by = edits[kind as Kind].owner ? db.for(session(ana)) : w;
-      const event = by.commit({ project, edits: [edit] });
-      const after = w.get(project);
+      const event = await by.commit({ project, edits: [edit] });
+      const after = await w.get(project);
       if (before)
         assert.deepEqual(
           timeless(after),
@@ -265,8 +268,8 @@ test("every kind of edit changes what it says and tells whom it concerns", async
           ["Website", "Ours", "cleo", []],
         );
       assert.equal(event.revision, after.revision);
-      assert.deepEqual(w.history(project).at(-1), event);
-      const heard = inboxes(db).flatMap((list, i) =>
+      assert.deepEqual((await w.history(project)).at(-1), event);
+      const heard = (await inboxes(db)).flatMap((list, i) =>
         list.length > (told[i] ?? 0) ? [people[i]?.id] : [],
       );
       assert.deepEqual(heard.sort(), [...tells].sort());
@@ -275,53 +278,61 @@ test("every kind of edit changes what it says and tells whom it concerns", async
 
 test("every kind of edit is for members who may write, and settings for the owner and admins", async (t) => {
   for (const [kind, { edit, owner, onlyNew }] of Object.entries(edits))
-    await t.test(kind, (t) => {
+    await t.test(kind, async (t) => {
+      const db = await openKanban(t);
       for (const actor of people)
         for (const admin of [true, false])
           for (const write of [true, false])
             for (const inside of [true, false]) {
-              const db = onlyNew ? new Kanban() : prepare(t);
-              if (onlyNew) t.after(() => db.close());
+              const who = JSON.stringify({ actor, admin, write, inside });
+              const organization = who;
+              if (!onlyNew) await fill(db, organization);
               const members = inside ? people : [];
-              const attempt = () =>
+              const attempt = async () =>
                 db
-                  .for(session(actor, { admin, write, members }))
+                  .for(session(actor, { admin, write, members, organization }))
                   .commit({ project, edits: [edit] });
               const allowed =
                 inside && write && (!owner || admin || actor === ana);
-              const who = JSON.stringify({ actor, admin, write, inside });
-              const all = () => {
-                const w = db.for(session(ana));
-                return [w.list(), w.search(), inboxes(db)];
+              const all = async () => {
+                const w = db.for(session(ana, { organization }));
+                return [
+                  await w.list(),
+                  await w.search(),
+                  await inboxes(db, organization),
+                ];
               };
-              const before = all();
-              if (allowed) assert.doesNotThrow(attempt, who);
+              const before = await all();
+              if (allowed) await assert.doesNotReject(attempt, who);
               else {
-                assert.throws(attempt, { code: "forbidden" }, who);
-                assert.deepEqual(all(), before, who);
+                await assert.rejects(attempt, { code: "forbidden" }, who);
+                assert.deepEqual(await all(), before, who);
               }
             }
     });
 });
 
-test("what is archived takes no edits until it is restored", (t) => {
-  const db = prepare(t);
+test("what is archived takes no edits until it is restored", async (t) => {
+  const db = await prepare(t);
   const w = db.for(session(ana));
   const attempt = (edit: Edit) => () => w.commit({ project, edits: [edit] });
   for (const { edit } of Object.values(edits))
     if ("task" in edit && edit.type !== "archive")
-      assert.throws(attempt({ ...edit, task: "WEB-4" }), { code: "conflict" });
-  attempt({ type: "configure", archived: true })();
+      await assert.rejects(attempt({ ...edit, task: "WEB-4" }), {
+        code: "conflict",
+      });
+  await attempt({ type: "configure", archived: true })();
   for (const { edit, owner } of Object.values(edits))
-    if (!owner) assert.throws(attempt(edit), { code: "conflict" }, edit.type);
-  assert.deepEqual(w.search(), [], "Nor is it found without its key");
-  attempt({ type: "configure", archived: false })();
-  attempt({ type: "archive", task: "WEB-4", archived: false })();
-  attempt({ type: "comment", task: "WEB-4", body: "Back" })();
+    if (!owner)
+      await assert.rejects(attempt(edit), { code: "conflict" }, edit.type);
+  assert.deepEqual(await w.search(), [], "Nor is it found without its key");
+  await attempt({ type: "configure", archived: false })();
+  await attempt({ type: "archive", task: "WEB-4", archived: false })();
+  await attempt({ type: "comment", task: "WEB-4", body: "Back" })();
 });
 
-test("every edit of what is not there is refused", (t) => {
-  const w = prepare(t).for(session(ana));
+test("every edit of what is not there is refused", async (t) => {
+  const w = (await prepare(t)).for(session(ana));
   const wrong: [Edit, string][] = [
     [{ type: "comment", task: "WEB-9", body: "x" }, "missing"],
     [{ type: "update", task: "WEB-9", fields: {} }, "missing"],
@@ -366,23 +377,26 @@ test("every edit of what is not there is refused", (t) => {
     ],
     [{ type: "createProject", name: "Again" }, "conflict"],
   ];
-  const before = w.get(project);
+  const before = await w.get(project);
   for (const [edit, code] of wrong)
-    assert.throws(
+    await assert.rejects(
       () => w.commit({ project, edits: [edit] }),
       { code },
       JSON.stringify(edit),
     );
-  assert.deepEqual(w.get(project), before);
+  assert.deepEqual(await w.get(project), before);
   // The page expects revision 0 of a new project.
   const again = { type: "createProject", name: "Again" } as const;
-  assert.throws(
+  await assert.rejects(
     () => w.commit({ project, expectedRevision: 0, edits: [again] }),
     { code: "conflict", message: "Project key already in use" },
   );
-  assert.throws(() => w.commit({ project: "NEW", edits: [edits.move.edit] }), {
-    code: "missing",
-  });
+  await assert.rejects(
+    () => w.commit({ project: "NEW", edits: [edits.move.edit] }),
+    {
+      code: "missing",
+    },
+  );
 });
 
 /** For each filter a value and the tasks that it finds. WEB-4 is only found in the archive. */
@@ -430,14 +444,15 @@ const filters: Record<keyof Filter, [Filter, string[]][]> = {
     [{ closed: false }, ["WEB-1", "WEB-2", "WEB-3"]],
   ],
 };
-test("every filter finds what it names, alone and with others", (t) => {
-  const w = prepare(t).for(session(ben));
-  const all = w.get(project).tasks.map(({ id }) => id);
-  const found = (filter: Filter) => w.search(filter, project).map((x) => x.id);
+test("every filter finds what it names, alone and with others", async (t) => {
+  const w = (await prepare(t)).for(session(ben));
+  const all = (await w.get(project)).tasks.map(({ id }) => id);
+  const found = async (filter: Filter) =>
+    (await w.search(filter, project)).map((x) => x.id);
   const rows = Object.values(filters).flat();
   for (const [filter, expected] of rows)
     assert.deepEqual(
-      found(filter),
+      await found(filter),
       all.filter((id) => expected.includes(id)),
       JSON.stringify(filter),
     );
@@ -447,21 +462,21 @@ test("every filter finds what it names, alone and with others", (t) => {
     for (const [other, second] of active)
       if (Object.keys(one)[0] !== Object.keys(other)[0])
         assert.deepEqual(
-          found({ ...one, ...other }),
+          await found({ ...one, ...other }),
           all.filter((id) => first.includes(id) && second.includes(id)),
           JSON.stringify({ ...one, ...other }),
         );
 });
-test("what is done or canceled is closed, blocks nothing and is not late", (t) => {
-  const w = prepare(t).for(session(ana));
-  const { columns } = w.get(project);
+test("what is done or canceled is closed, blocks nothing and is not late", async (t) => {
+  const w = (await prepare(t)).for(session(ana));
+  const { columns } = await w.get(project);
   const canceled = {
     id: "no",
     name: "No",
     stage: "canceled" as const,
     limit: null,
   };
-  w.commit({
+  await w.commit({
     project,
     edits: [
       { type: "configure", columns: [...columns, canceled] },
@@ -469,13 +484,14 @@ test("what is done or canceled is closed, blocks nothing and is not late", (t) =
       { type: "move", task: "WEB-3", column: "no" },
     ],
   });
-  const found = (filter: Filter) => w.search(filter).map(({ id }) => id);
-  assert.deepEqual(found({ closed: true }), ["WEB-5", "WEB-1", "WEB-3"]);
-  assert.deepEqual(found({ blocked: true }), []);
-  assert.deepEqual(found({ overdue: true }), []);
+  const found = async (filter: Filter) =>
+    (await w.search(filter)).map(({ id }) => id);
+  assert.deepEqual(await found({ closed: true }), ["WEB-5", "WEB-1", "WEB-3"]);
+  assert.deepEqual(await found({ blocked: true }), []);
+  assert.deepEqual(await found({ overdue: true }), []);
 });
-test("a task is late from the day after its deadline", (t) => {
-  const p = prepare(t).for(session(ana)).get(project);
+test("a task is late from the day after its deadline", async (t) => {
+  const p = await (await prepare(t)).for(session(ana)).get(project);
   const late = (today: string) =>
     select(p, { overdue: true }, today).map(({ id }) => id);
   assert.deepEqual(late("2020-01-01"), []);

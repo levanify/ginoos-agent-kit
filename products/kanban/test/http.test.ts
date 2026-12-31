@@ -4,7 +4,7 @@ import { toolNames } from "../dist/tools.js";
 import { create, origin, project, setup } from "./support.ts";
 
 test("everybody gets the files of the page, and only who is signed in the page", async (t) => {
-  const { app, a } = setup(t);
+  const { app, a } = await setup(t);
   const get = (path: string, headers = {}) =>
     app.request(origin + path, { headers });
   for (const [path, type] of [
@@ -28,7 +28,7 @@ test("everybody gets the files of the page, and only who is signed in the page",
 });
 
 test("the page learns who somebody is and how to connect an agent", async (t) => {
-  const { org, other, a, c, post, agent } = setup(t);
+  const { org, other, a, c, post, agent } = await setup(t);
   const me = async (cookie: string) =>
     (await post("/api/me", {}, { cookie })).json();
   const { organizations, connecting } = await me(a.cookie);
@@ -45,7 +45,7 @@ test("the page learns who somebody is and how to connect an agent", async (t) =>
 });
 
 test("a page of one person does nothing for another who signed in", async (t) => {
-  const { a, b, post } = setup(t);
+  const { a, b, post } = await setup(t);
   const page = (cookie: string) => ({ cookie, "x-member": a.id });
   const send = (path: string, body: object, cookie: string) =>
     post(path, body, page(cookie));
@@ -61,7 +61,7 @@ test("a page of one person does nothing for another who signed in", async (t) =>
 });
 
 test("the page gets the names of the people in a project", async (t) => {
-  const { people, org, a, b, c, post, agent } = setup(t);
+  const { people, org, a, b, c, post, agent } = await setup(t);
   const cookie = { cookie: b.cookie };
   const left = people.person("Lea", org);
   await post("/api/commit", create(a.id), cookie);
@@ -85,7 +85,7 @@ test("the page gets the names of the people in a project", async (t) => {
 });
 
 test("each address takes only what it is for", async (t) => {
-  const { app, a, other, post, agent } = setup(t);
+  const { app, a, other, post, agent } = await setup(t);
   const { headers } = agent(["read"]);
   const cookie = { cookie: a.cookie };
   const get = async (path: string, headers: Record<string, string>) =>
@@ -111,4 +111,18 @@ test("each address takes only what it is for", async (t) => {
   const elsewhere = { ...cookie, "x-organization": other };
   const none = await post("/api/projects", {}, elsewhere);
   assert.deepEqual((await none.json()).projects, []);
+});
+
+test("whoever watches the server learns whether the database answers", async (t) => {
+  const { app, db } = await setup(t);
+  const health = () => app.request(origin + "/healthz");
+  const well = await health();
+  assert.equal(well.status, 200);
+  assert.deepEqual(await well.json(), { ok: true });
+  db.ping = async () => {
+    throw Error("Away");
+  };
+  const ill = await health();
+  assert.equal(ill.status, 503);
+  assert.deepEqual(await ill.json(), { ok: false });
 });

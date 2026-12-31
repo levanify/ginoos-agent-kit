@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { testDatabase } from "@agent-kit/database/testing";
 import { create, project } from "./support.ts";
 
 const command = fileURLToPath(new URL("../dist/server.js", import.meta.url));
@@ -86,13 +87,21 @@ async function signIn({ origin }: Running, key: string) {
 
 test("the command serves one person with a key, and keeps their work", async (t) => {
   const cwd = folder(t);
-  const settings = { OWNER_KEY, KANBAN_DB: "work.sqlite" };
+  const { url, remove } = await testDatabase();
+  t.after(remove);
+  const place: Settings =
+    url === "memory:"
+      ? { KANBAN_DB: "work" }
+      : { DATABASE_URL: url, DATABASE_POOL: "2" };
+  const settings = { OWNER_KEY, ...place };
   const first = await start(t, cwd, settings);
   const ask = await fetch(first.origin, { redirect: "manual" });
   assert.equal(ask.status, 303);
   assert.match(ask.headers.get("location") ?? "", /^\/access\/signin/);
   assert.deepEqual(await signIn(first, "another-long-key"), { cookie: "" });
   const cookie = await signIn(first, OWNER_KEY);
+  const health = await fetch(first.origin + "/healthz");
+  assert.equal(health.status, 200);
   const page = await fetch(first.origin, { headers: cookie });
   assert.match(await page.text(), /<title>/);
   const me = await (await first.post("/api/me", {}, cookie)).json();
@@ -108,7 +117,7 @@ test("the command serves one person with a key, and keeps their work", async (t)
   const read = await second.post("/api/project", { project }, agent);
   assert.equal((await read.json()).tasks[0].title, "First");
   assert.equal(await second.stop(), 0);
-  assert(existsSync(join(cwd, "work.sqlite")));
+  assert.equal(existsSync(join(cwd, "work")), url === "memory:");
 });
 
 test("the command ends although somebody sent only half a request", async (t) => {
@@ -141,6 +150,13 @@ test("the command with --demo has a board to look at, also the second time", asy
     assert.equal(await demo.stop(), 0);
   }
   assert(existsSync(join(cwd, "demo.sqlite")));
+});
+
+test("the command says which setting it cannot use", async (t) => {
+  const settings = { OWNER_KEY, DATABASE_POOL: "many" };
+  const { ended, said } = await start(t, folder(t), settings);
+  assert.notEqual((await ended)[0], 0);
+  assert.match(said(), /DATABASE_POOL is a number/);
 });
 
 test("the command does not start open when it should be managed", async (t) => {

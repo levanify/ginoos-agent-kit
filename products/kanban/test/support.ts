@@ -1,13 +1,25 @@
 import type { TestContext } from "node:test";
 import type { Api, Scope } from "@agent-access/client";
 import { pretendPeople } from "@agent-access/client/testing";
+import { testDatabase } from "@agent-kit/database/testing";
 import { application } from "../dist/http.js";
 import { Kanban } from "../dist/index.js";
 
 export const origin = "http://localhost:4610";
 
+/** An empty one, in memory or on the server in TEST_DATABASE_URL. */
+export async function openKanban(t: TestContext) {
+  const { url, remove } = await testDatabase();
+  const db = await Kanban.open(url);
+  t.after(async () => {
+    await db.close();
+    await remove();
+  });
+  return db;
+}
+
 /** The server with two organizations. Anna is in both, Bob in the first and Carla in the second. */
-export function setup(t: TestContext) {
+export async function setup(t: TestContext) {
   const people = pretendPeople({
     origin,
     resource: origin + "/mcp",
@@ -30,8 +42,7 @@ export function setup(t: TestContext) {
     asked.push(input);
     return call(operation, input);
   }) as typeof people.call;
-  const db = new Kanban();
-  t.after(() => db.close());
+  const db = await openKanban(t);
   const app = application(db, people, origin);
   const post = async (
     path: string,
@@ -80,7 +91,7 @@ export function setup(t: TestContext) {
         rpc("tools/call", { name, arguments: args }),
     };
   }
-  return { app, people, org, other, a, b, c, post, agent, asked };
+  return { app, db, people, org, other, a, b, c, post, agent, asked };
 }
 export const project = "WEB";
 /** A new project with one task. */

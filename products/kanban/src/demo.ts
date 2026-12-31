@@ -1,6 +1,6 @@
 import type { Workspace, Task, Edit } from "./index.js";
-export function seed(db: Workspace, person = "me") {
-  if (db.list().length) return;
+export async function seed(db: Workspace, person = "me") {
+  if ((await db.list()).length) return;
   const date = (offset: number) =>
     new Date(Date.now() + 86400000 * offset).toISOString().slice(0, 10);
   const edits: Edit[] = [
@@ -91,5 +91,5 @@ export function seed(db: Workspace, person = "me") {
     task: "BETA-4",
     body: "Check the free trial flow on mobile before review.",
   });
-  db.commit({ project: "BETA", edits });
+  await db.commit({ project: "BETA", edits });
 }

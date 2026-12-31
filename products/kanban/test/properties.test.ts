@@ -9,13 +9,13 @@ import {
   type Change,
   type Column,
   type Edit,
-  Kanban,
+  type Kanban,
   KanbanError,
   type Project,
   type Session,
 } from "../dist/index.js";
 import { type ToolName, toolNames } from "../dist/tools.js";
-import { create, setup } from "./support.ts";
+import { create, openKanban, setup } from "./support.ts";
 
 const runs = { numRuns: Number(process.env.RUNS ?? 50) };
 const people = ["ana", "ben", "cleo"].map((id) => ({ id, name: id }));
@@ -157,13 +157,22 @@ const start = organizations.flatMap((organization) =>
     behind: undefined,
   })),
 );
+/** Every story has organizations of its own, so that all of them can share one database. */
+let story = 0;
+const nameOf = (organization: string) => `${organization}-${story}`;
 function sessionOf({ organization, actor, agent, admin }: Step): Session {
-  const who = agent ? { ...actor, agent } : actor;
-  return { organization, actor: who, admin, write: true, members: people };
+  return {
+    organization: nameOf(organization),
+    actor: agent ? { ...actor, agent } : actor,
+    admin,
+    write: true,
+    members: people,
+  };
 }
-function changeOf(db: Kanban, step: Step): Change {
+type Everything = Awaited<ReturnType<typeof everything>>;
+function changeOf(all: Everything, step: Step): Change {
   const { project, edits, requestId, behind, organization } = step;
-  const known = everything(db)[organization]?.projects ?? [];
+  const known = all[organization]?.projects ?? [];
   const revision = known.find((p) => p.key === project)?.revision ?? 0;
   return {
     project,
@@ -174,20 +183,22 @@ function changeOf(db: Kanban, step: Step): Change {
     }),
   };
 }
-/** All that is stored, as people can read it. */
-function everything(db: Kanban) {
-  const read = (organization: string) => {
+/** All that is stored of this story, as people can read it. */
+async function everything(db: Kanban) {
+  const read = async (name: string) => {
+    const organization = nameOf(name);
     const base = { organization, admin: false, write: true, members: people };
     const [w, ...others] = people.map((actor) => db.for({ ...base, actor }));
     assert(w);
-    const projects = w.list().map(({ key }) => w.get(key));
+    const keys = (await w.list()).map(({ key }) => key);
     return {
-      projects,
-      history: projects.map(({ key }) => w.history(key, 0, 200)),
-      inboxes: [w, ...others].map((each) => each.inbox()),
+      projects: await Promise.all(keys.map((key) => w.get(key))),
+      history: await Promise.all(keys.map((key) => w.history(key, 0, 200))),
+      inboxes: await Promise.all([w, ...others].map((each) => each.inbox())),
     };
   };
-  return Object.fromEntries(organizations.map((org) => [org, read(org)]));
+  const all = organizations.map(async (org) => [org, await read(org)] as const);
+  return Object.fromEntries(await Promise.all(all));
 }
 const timeless = (value: unknown): unknown =>
   JSON.parse(
@@ -199,9 +210,9 @@ const timeless = (value: unknown): unknown =>
     ),
   );
 /** Undefined when it was refused. Anything but a refusal is a bug. */
-function attempt(db: Kanban, session: Session, change: Change) {
+async function attempt(db: Kanban, session: Session, change: Change) {
   try {
-    return db.for(session).commit(change);
+    return await db.for(session).commit(change);
   } catch (error) {
     assert(
       error instanceof KanbanError || (error as Error).name === "ZodError",
@@ -240,125 +251,136 @@ function sound(p: Project) {
   }
 }
 
+const stories = (check: (steps: Step[]) => Promise<void>) =>
+  fc.assert(
+    fc.asyncProperty(
+      fc.array(step, { minLength: 5, maxLength: 25 }),
+      (steps) => {
+        story++;
+        return check([...start, ...steps]);
+      },
+    ),
+    runs,
+  );
+
+/** Every story reads all that is stored after every change. On a busy computer that is slow. */
+const slow = { timeout: Number(process.env.RUNS ?? 50) * 6000 };
 /** So that it is about changes and not only about refusals. */
 const enough = 0.3;
-test("after any changes each project is sound, and a refused change leaves nothing", async () => {
-  let accepted = 0,
-    refused = 0;
-  await fc.assert(
-    fc.property(fc.array(step, { minLength: 5, maxLength: 25 }), (steps) => {
-      const db = new Kanban();
-      try {
-        for (const each of [...start, ...steps]) {
-          const change = changeOf(db, each);
-          const { organization } = each;
-          const before = everything(db);
-          const event = attempt(db, sessionOf(each), change);
-          const after = everything(db);
-          if (event) accepted++;
-          else refused++;
-          const other = organizations.find((org) => org !== organization) ?? "";
-          assert.deepEqual(after[other], before[other], "Others see nothing");
-          const revisions = (all: typeof after) =>
-            all[organization]?.projects.find((p) => p.key === each.project)
-              ?.revision ?? 0;
-          if (!event || event.revision <= revisions(before))
-            assert.deepEqual(after, before);
-          else assert.equal(revisions(after), revisions(before) + 1);
-          for (const { projects, history, inboxes } of Object.values(after)) {
-            projects.forEach(sound);
-            assert.deepEqual(
-              history.map((events) => events.map(({ revision }) => revision)),
-              projects.map((p) =>
-                Array.from({ length: p.revision }, (_, i) => i + 1),
-              ),
-            );
-            for (const [i, notices] of inboxes.entries())
-              assert(notices.every((n) => n.author.id !== people[i]?.id));
-          }
-          // Sent again with its ID, it is the same change and not another.
-          if (event && change.requestId) {
-            const again = attempt(db, sessionOf(each), change);
-            assert.equal(JSON.stringify(again), JSON.stringify(event));
-            assert.deepEqual(everything(db), after);
-          }
-        }
-      } finally {
-        db.close();
-      }
-    }),
-    runs,
-  );
-  const part = accepted / (accepted + refused);
-  assert(part > enough, `Only ${part} of the changes were taken`);
-});
-
-test("knowing only the people whom a change concerns gives the same as knowing all", async () => {
-  await fc.assert(
-    fc.property(fc.array(step, { minLength: 5, maxLength: 25 }), (steps) => {
-      const all = new Kanban(),
-        few = new Kanban();
-      try {
-        for (const each of [...start, ...steps]) {
-          const change = changeOf(all, each);
-          const session = sessionOf(each);
-          const concerned = few.for(session).concerns(change);
-          const members = people.filter(
-            ({ id }) => id === each.actor.id || concerned.includes(id),
-          );
-          const first = attempt(all, session, change);
-          const second = attempt(few, { ...session, members }, change);
-          assert.deepEqual(timeless(second ?? null), timeless(first ?? null));
+test(
+  "after any changes each project is sound, and a refused change leaves nothing",
+  slow,
+  async (t) => {
+    const db = await openKanban(t);
+    let accepted = 0,
+      refused = 0;
+    await stories(async (steps) => {
+      let before = await everything(db);
+      for (const each of steps) {
+        const change = changeOf(before, each);
+        const { organization } = each;
+        const event = await attempt(db, sessionOf(each), change);
+        const after = await everything(db);
+        if (event) accepted++;
+        else refused++;
+        const other = organizations.find((org) => org !== organization) ?? "";
+        assert.deepEqual(after[other], before[other], "Others see nothing");
+        const revisions = (all: Everything) =>
+          all[organization]?.projects.find((p) => p.key === each.project)
+            ?.revision ?? 0;
+        if (!event || event.revision <= revisions(before))
+          assert.deepEqual(after, before);
+        else assert.equal(revisions(after), revisions(before) + 1);
+        for (const { projects, history, inboxes } of Object.values(after)) {
+          projects.forEach(sound);
           assert.deepEqual(
-            timeless(everything(few)),
-            timeless(everything(all)),
+            history.map((events) => events.map(({ revision }) => revision)),
+            projects.map((p) =>
+              Array.from({ length: p.revision }, (_, i) => i + 1),
+            ),
           );
+          for (const [i, notices] of inboxes.entries())
+            assert(notices.every((n) => n.author.id !== people[i]?.id));
         }
-      } finally {
-        all.close();
-        few.close();
+        // Sent again with its ID, it is the same change and not another.
+        if (event && change.requestId) {
+          const again = await attempt(db, sessionOf(each), change);
+          assert.equal(JSON.stringify(again), JSON.stringify(event));
+          assert.deepEqual(await everything(db), after);
+        }
+        before = after;
       }
-    }),
-    runs,
-  );
-});
+    });
+    const part = accepted / (accepted + refused);
+    assert(part > enough, `Only ${part} of the changes were taken`);
+  },
+);
 
-test("the history of a project makes the same project again", async () => {
-  await fc.assert(
-    fc.property(fc.array(step, { minLength: 5, maxLength: 25 }), (steps) => {
-      const db = new Kanban(),
-        again = new Kanban();
-      try {
-        for (const each of [...start, ...steps])
-          attempt(db, sessionOf(each), changeOf(db, each));
-        for (const [organization, { projects, history }] of Object.entries(
-          everything(db),
-        ))
-          for (const [i, { key }] of projects.entries())
-            for (const { author, edits } of history[i] ?? [])
-              again
-                .for({
-                  organization,
-                  actor: author,
-                  members: people,
-                  admin: true,
-                  write: true,
-                })
-                .commit({ project: key, edits: edits.map((e) => e.action) });
-        const kept = (all: Kanban) =>
-          Object.values(everything(all)).map(({ projects }) => projects);
-        assert.deepEqual(timeless(kept(again)), timeless(kept(db)));
-      } finally {
-        db.close();
-        again.close();
+test(
+  "knowing only the people whom a change concerns gives the same as knowing all",
+  slow,
+  async (t) => {
+    const [all, few] = [await openKanban(t), await openKanban(t)];
+    await stories(async (steps) => {
+      let now = await everything(all);
+      for (const each of steps) {
+        const change = changeOf(now, each);
+        const session = sessionOf(each);
+        const asked = await few.for(session).concerns(change);
+        const members = people.filter(
+          ({ id }) => id === each.actor.id || asked.includes(id),
+        );
+        const first = await attempt(all, session, change);
+        const second = await attempt(
+          few,
+          { ...session, members, asked },
+          change,
+        );
+        assert.deepEqual(timeless(second ?? null), timeless(first ?? null));
+        now = await everything(all);
+        assert.deepEqual(timeless(await everything(few)), timeless(now));
       }
-    }),
-    runs,
-  );
-});
+    });
+  },
+);
+
+test(
+  "the history of a project makes the same project again",
+  slow,
+  async (t) => {
+    const [db, again] = [await openKanban(t), await openKanban(t)];
+    await stories(async (steps) => {
+      for (const each of steps)
+        await attempt(
+          db,
+          sessionOf(each),
+          changeOf(await everything(db), each),
+        );
+      const done = await everything(db);
+      for (const [organization, { projects, history }] of Object.entries(done))
+        for (const [i, { key }] of projects.entries())
+          for (const { author, edits } of history[i] ?? [])
+            await again
+              .for({
+                organization: nameOf(organization),
+                actor: author,
+                members: people,
+                admin: true,
+                write: true,
+              })
+              .commit({ project: key, edits: edits.map((e) => e.action) });
+      const kept = (all: Everything) =>
+        Object.values(all).map(({ projects }) => projects);
+      assert.deepEqual(
+        timeless(kept(await everything(again))),
+        timeless(kept(done)),
+      );
+    });
+  },
+);
 
 test("nothing that somebody sends makes a tool fail", async (t) => {
-  const { a, post } = setup(t);
+  const { a, post } = await setup(t);
   const headers = { cookie: a.cookie };
   await post("/api/commit", create(a.id), headers);
   const value = fc.oneof(
