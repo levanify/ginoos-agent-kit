@@ -219,6 +219,10 @@ const PLACES: Record<string, [RegExp, Change]> = {
       add(notes, 'export { x } from "./notes.testing.ts";')(product);
     },
   ],
+  "a page that uses the bridge of the server": [
+    /src\/promises\.ts puts everything together/,
+    add("public/state.ts", 'export type { openNotes } from "../src/promises.ts";'),
+  ],
   "a service that uses the bridge": [
     /puts everything together/,
     add(notes, 'export * from "./promises.ts";'),
@@ -409,6 +413,17 @@ const FINE: Record<string, Change> = {
     notes,
     "export const x = [1] as unknown as { readonly length: 1 };",
   ),
+  "a type that the bridge hands on from a data file": (product) => {
+    add("src/promises.ts", 'export type * from "./note.ts";')(product);
+    add("public/state.ts", 'export type { Note } from "../src/promises.ts";')(product);
+    add("src/rules.ts", 'export type { NoteId } from "./promises.ts";')(product);
+  },
+  "a page that calls a client with promises": (product) => {
+    product.write("src/client.ts", "export const asked = 1;\n");
+    product.write("src/promises.ts", 'export { asked } from "./client.ts";\nexport const x = 1;\n');
+    line(product, { path: "src/client.ts", kind: "client", holds: "calls the server" });
+    add("public/state.ts", 'export { x } from "../src/promises.ts";')(product);
+  },
   "an edge that reads a file of the page": (product) => {
     product.write(
       "src/http.ts",

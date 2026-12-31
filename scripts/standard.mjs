@@ -445,9 +445,16 @@ const partsOf = (path) => {
   }
   return parsed.get(path);
 };
-/** Where a name comes from that a file of kind `index` hands on. Without a name: all that it hands on. */
+/** Where a name comes from that a file of kind `index` or `runtime` hands on. Without a name: all that it hands on. */
 const behind = (path, name, seen = new Set()) => {
-  if (kindOf(path) !== "index") return [path];
+  const kind = kindOf(path);
+  if (kind === "runtime" && name) {
+    const from = handedOn(path, name, seen);
+    return from.length ? from : [path];
+  }
+  return kind === "index" ? handedOn(path, name, seen) : [path];
+};
+const handedOn = (path, name, seen) => {
   if (seen.has(`${path} ${name}`)) return [];
   seen.add(`${path} ${name}`);
   const { imports } = partsOf(path);
@@ -458,6 +465,11 @@ const behind = (path, name, seen = new Set()) => {
   const found = stars.flatMap((one) => next(one, name));
   return name ? found.filter((to) => new RegExp(String.raw`\bexport\b[^;=(]*?(?<![\w$])${RegExp.escape(name)}(?![\w$])`).test(partsOf(to).bare)) : found;
 };
+/** A page is a program of its own, so it may call the functions with promises, if they need nothing that a browser does not have. */
+const isForPages = (path) => kindOf(path) === "runtime" && partsOf(path).imports.every(({ wanted }) => {
+  const to = resolved(path, wanted);
+  return to ? behind(to).every((each) => each === path || PLACES.pages.uses.includes(kindOf(each))) : !OUTSIDE.test(wanted);
+});
 /** Every import of a file that its kind does not allow. */
 const wrongImports = (path, kind, { imports, bare }) => {
   const wrong = [];
@@ -469,6 +481,7 @@ const wrongImports = (path, kind, { imports, bare }) => {
       if (!other || target === path) continue;
       const line = `${path}:${lineAt(bare, at)}`;
       const isBridge = ["start", "runtime"].includes(other);
+      if (kind === "pages" && isForPages(target)) continue;
       if (["tests", "script"].includes(kind) || (isBridge && (isOld(path) || ["start", "runtime", "index"].includes(kind)))) continue;
       if (other === "tests" || other === "script") wrong.push([target, line, `${target} is a ${other === "tests" ? "test" : "script"}, and nothing that ships may use it. Move what both need: ${home(path, "rules", "services", "data")}.`]);
       else if (isBridge) wrong.push([target, line, `${target} puts everything together, so nothing below it may use it. Return an Effect, and say what it needs with a service.`]);
