@@ -6,7 +6,7 @@ import { z } from "zod";
 import * as engine from "../src/engine.ts";
 import { openStore } from "../src/store.ts";
 import { parseCaptions, serializeCaptions } from "../src/subtitles.ts";
-import { actor, has, must, NIGHT } from "./support.ts";
+import { actor, atEnd, database, has, must, NIGHT } from "./support.ts";
 
 const many = { numRuns: NIGHT ? 20_000 : 500 };
 const ID = "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f";
@@ -299,40 +299,45 @@ test("operations sent together do the same as one after another, or nothing at a
   );
 });
 
-test("cuts that are sent twice happen once, and any revision can be restored", async () => {
-  const store = openStore(":memory:");
+test("cuts that are sent twice happen once, and any revision can be restored", async (t) => {
+  const store = await openStore({ database: await database(t) });
+  atEnd(t, () => store.close());
   const alice = actor("Alice");
   await fc.assert(
-    fc.property(
+    fc.asyncProperty(
       video,
       fc.array(fc.array(change, { minLength: 1, maxLength: 3 }), { maxLength: 6 }),
-      (v, cuts) => {
-        const { id } = store.create(alice, engine.cut.parse({ title: "Shared", scenes }));
-        store.add(alice, id, { ...clip, id: crypto.randomUUID() }, Uint8Array.of(1));
-        const media = must(store.assets(alice, id)[0]).id;
+      async (v, cuts) => {
+        const { id } = await store.create(alice, engine.cut.parse({ title: "Shared", scenes }));
+        await store.add(alice, id, { ...clip, id: crypto.randomUUID() }, Uint8Array.of(1));
+        const media = must((await store.assets(alice, id))[0]).id;
         const own = <T extends object>(shot: T) => ("asset" in shot ? { ...shot, asset: media } : shot);
-        const revisions = [store.read(alice, id)];
-        const save = (change: Parameters<typeof store.edit>[3]) => {
+        const revisions = [await store.read(alice, id)];
+        const save = async (change: Parameters<typeof store.edit>[3]) => {
           const { revision } = must(revisions.at(-1));
           try {
-            revisions.push(store.edit(alice, id, revision, change));
+            revisions.push(await store.edit(alice, id, revision, change));
           } catch (error) {
             assert.ok(error instanceof engine.Refusal && error.status === 400, String(error));
-            assert.deepEqual(store.read(alice, id), revisions.at(-1), "A refused cut changed something");
+            assert.deepEqual(
+              await store.read(alice, id),
+              revisions.at(-1),
+              "A refused cut changed something",
+            );
             return;
           }
-          assert.throws(() => store.edit(alice, id, revision, change), { status: 409 }, "Sent again");
-          assert.deepEqual(store.read(alice, id), revisions.at(-1));
+          await assert.rejects(store.edit(alice, id, revision, change), { status: 409 }, "Sent again");
+          assert.deepEqual(await store.read(alice, id), revisions.at(-1));
         };
-        save((now) => ({ ...now, scenes: v.scenes.map(own) }));
+        await save((now) => ({ ...now, scenes: v.scenes.map(own) }));
         for (const operations of cuts)
-          save((now) => {
+          await save((now) => {
             const next = engine.applyOperations(now, operations);
             return { ...next, scenes: next.scenes.map(own) };
           });
         for (const old of revisions.slice()) {
-          assert.deepEqual(store.past(alice, id, old.revision), old, "History changed");
-          save(() => store.past(alice, id, old.revision));
+          assert.deepEqual(await store.past(alice, id, old.revision), old, "History changed");
+          await save((_now, before) => before(old.revision));
           const { id: _, revision, updated, ...content } = must(revisions.at(-1));
           const { id: __, revision: ___, updated: ____, ...was } = old;
           assert.deepEqual(content, was, `Restored ${old.revision} as ${revision} at ${updated}`);
@@ -341,7 +346,6 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
     ),
     { numRuns: NIGHT ? 2000 : 60 },
   );
-  store.close();
 });
 
 test("captions keep their words and times through SRT and WebVTT", async () => {

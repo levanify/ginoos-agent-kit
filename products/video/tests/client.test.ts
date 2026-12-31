@@ -15,7 +15,7 @@ const scenes = [
 const srt = "1\n00:00:00,500 --> 00:00:01,500\nHello\n";
 const film = blackThenWhite();
 const sound = tone(1);
-type World = ReturnType<typeof setup> & { id: string };
+type World = Awaited<ReturnType<typeof setup>> & { id: string };
 type Client = ReturnType<typeof createClient>;
 
 /** `id` is a project at revision 1 with two shots and nothing else. */
@@ -171,13 +171,13 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
 
 for (const [name, use] of Object.entries(methods))
   test(`${name}: a program gets what the server has`, async (t) => {
-    const world = setup(t, { render: async () => film });
+    const world = await setup(t, { render: async () => film });
     const { id } = await world.sdk.create({ title: "Prepared", scenes });
     await use({ ...world, id });
   });
 
 test("a refusal has the status and the reason, whatever the server sends", async (t) => {
-  const { sdk } = setup(t);
+  const { sdk } = await setup(t);
   const { id } = await sdk.create();
   await assert.rejects(sdk.edit(id, { revision: 9, title: "Old" }), (error) => {
     assert.ok(error instanceof VideoError);

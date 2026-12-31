@@ -7,14 +7,14 @@ import manifest from "../package.json" with { type: "json" };
 import { bearer, blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
 
 test("the health check and the API description name the version of the package", async (t) => {
-  const { app } = setup(t);
+  const { app } = await setup(t);
   assert.deepEqual(await (await app.request("/healthz")).json(), { ok: true, version: manifest.version });
   const { info } = await (await app.request("/v1/openapi.json")).json();
   assert.equal(info.version, manifest.version);
 });
 
 test("Studio opens for somebody who is signed in, and sends others to sign in", async (t) => {
-  const { app, alice } = setup(t);
+  const { app, alice } = await setup(t);
   const start = await app.request("/");
   assert.deepEqual([start.status, start.headers.get("location")], [302, "/studio"]);
 
@@ -43,7 +43,7 @@ test("Studio opens for somebody who is signed in, and sends others to sign in", 
 });
 
 test("the page knows who is signed in and in which organizations", async (t) => {
-  const { app, bob, org } = setup(t);
+  const { app, bob, org } = await setup(t);
   assert.equal((await app.request("/api/me")).status, 401);
   const me = await (await app.request("/api/me", { headers: { cookie: bob.cookie } })).json();
   has(me, {
@@ -54,7 +54,7 @@ test("the page knows who is signed in and in which organizations", async (t) => 
 });
 
 test("only the owner sees who else can be let in and changes it, and no agent can", async (t) => {
-  const { app, alice, bob, org, key, sdk, share } = setup(t);
+  const { app, alice, bob, org, key, sdk, share } = await setup(t);
   const { id } = await sdk.create();
   const path = `/api/videos/${id}/sharing`;
   const sharing = z.object({ roles: z.array(z.string()), shares: z.array(z.object({ role: z.string() })) });
@@ -88,7 +88,7 @@ test("only the owner sees who else can be let in and changes it, and no agent ca
 });
 
 test("the preview is the saved cut with its media, for those who may see it", async (t) => {
-  const { app, alice, bob, sdk } = setup(t);
+  const { app, alice, bob, sdk } = await setup(t);
   const { id } = await sdk.create();
   const { id: asset } = await sdk.upload(id, "a.wav", "audio/wav", tone(1));
   await sdk.edit(id, { revision: 1, title: "New", audio: [{ asset, start: 0.5, seconds: 1 }] });
@@ -103,7 +103,7 @@ test("the preview is the saved cut with its media, for those who may see it", as
 for (const prefix of ["/v1", "/api"])
   test(`files go in and come out below ${prefix}, for those whose role allows it`, async (t) => {
     const film = blackThenWhite();
-    const { app, alice, bob, org, people, sdk, share } = setup(t, { render: async () => film });
+    const { app, alice, bob, org, people, sdk, share } = await setup(t, { render: async () => film });
     const { id } = await sdk.create({ title: "Prepared", scenes: [{ text: "One", seconds: 3 }] });
     await sdk.render(id, 1);
     const sound = tone(1);

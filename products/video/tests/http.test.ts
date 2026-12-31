@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { bearer, origin, setup } from "./support.ts";
 
 test("malformed requests, other origins and input limits", async (t) => {
-  const { app, key, sdk } = setup(t);
+  const { app, key, sdk } = await setup(t);
   const post = (body: string, from = origin) =>
     app.request("/v1/videos", { method: "POST", headers: { ...bearer(key), origin: from }, body });
   for (const invalid of [
@@ -25,7 +25,7 @@ test("malformed requests, other origins and input limits", async (t) => {
 });
 
 test("a browser writes only from the page itself, and only in an organization of its person", async (t) => {
-  const { app, alice, bob, org, other } = setup(t);
+  const { app, alice, bob, org, other } = await setup(t);
   const create = (headers: Record<string, string>) =>
     app.request("/api/videos", { method: "POST", headers, body: "{}" });
   assert.equal((await create({ origin })).status, 401);
@@ -36,7 +36,7 @@ test("a browser writes only from the page itself, and only in an organization of
 });
 
 test("script-like text stays inert in a HyperFrames composition", async (t) => {
-  const { app, alice, sdk } = setup(t);
+  const { app, alice, sdk } = await setup(t);
   const text = "</span><script>alert(1)</script>";
   const { id } = await sdk.create({
     scenes: [{ text, seconds: 3 }],
@@ -50,7 +50,7 @@ test("script-like text stays inert in a HyperFrames composition", async (t) => {
 
 test("a player can ask for a part of a file", async (t) => {
   const bytes = Uint8Array.from({ length: 10 }, (_, i) => i);
-  const { app, sdk, key } = setup(t, { render: async () => bytes });
+  const { app, sdk, key } = await setup(t, { render: async () => bytes });
   const { id } = await sdk.create();
   await sdk.render(id, 1);
   const get = (range: string) =>
@@ -72,7 +72,7 @@ test("a player can ask for a part of a file", async (t) => {
 });
 
 test("a browser gets every module of Studio, without types and without packages it cannot load", async (t) => {
-  const { app } = setup(t);
+  const { app } = await setup(t);
   const page = "/static/studio/main.ts";
   const seen = new Set([page]);
   for (const path of seen) {

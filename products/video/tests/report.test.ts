@@ -5,7 +5,7 @@ import { Refusal } from "../src/engine.ts";
 import { bearer, has, origin, setup, tone } from "./support.ts";
 
 test("every way that a call can end is reported once, over MCP and HTTP", async (t) => {
-  const { people, key, read, call, send, sdk, bob, org, share } = setup(t, {
+  const { people, key, read, call, send, sdk, bob, org, share } = await setup(t, {
     render: async () => {
       throw new Refusal(503, "render_failed", "No space left");
     },
@@ -50,7 +50,7 @@ test("every way that a call can end is reported once, over MCP and HTTP", async 
 });
 
 test("a report has the ID of the project and the trace of Kit, and never what somebody wrote", async (t) => {
-  const { app, people, key, org, alice, sdk } = setup(t);
+  const { app, people, key, org, alice, sdk } = await setup(t);
   const { id } = await sdk.create({ title: "Secret plan" });
   await sdk.comment(id, 1, 0, "Secret note");
   await sdk.list("Secret");
@@ -81,7 +81,7 @@ test("a report has the ID of the project and the trace of Kit, and never what so
 });
 
 test("files that an agent sends and takes are reported, and what a person does is not", async (t) => {
-  const { app, alice, people, key, sdk, send } = setup(t, { render: async () => Uint8Array.of(1) });
+  const { app, alice, people, key, sdk, send } = await setup(t, { render: async () => Uint8Array.of(1) });
   const { id } = await sdk.create();
   await sdk.render(id, 1);
   const { length } = people.actions;

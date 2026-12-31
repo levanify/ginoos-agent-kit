@@ -12,7 +12,7 @@ async function panel(
   t: TestContext,
   { canWrite = true, handle = "", answer = async (_tool: string) => true } = {},
 ) {
-  const world = setup(t, { render: async () => blackThenWhite() });
+  const world = await setup(t, { render: async () => blackThenWhite() });
   const { key, read, sdk, call } = world;
   const token = canWrite ? key : read;
   const { id } = await sdk.create({

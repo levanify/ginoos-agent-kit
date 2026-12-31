@@ -56,11 +56,11 @@ export function fileRoutes(store: Store): FileRoute[] {
         parameters: [parameter("video", text), parameter("revision", { type: "integer" })],
         responses: { 200: { description: "Private MP4", content: { "video/mp4": {} } } },
       },
-      answer(actor, video, c) {
+      async answer(actor, video, c) {
         const id = videoId.safeParse(video);
         const at = revision.safeParse(Number(c.req.param("revision")));
         if (!id.success || !at.success) invalid("Invalid ID or revision.");
-        return binary(store.video(actor, id.data, at.data), "video/mp4", c.req.header("Range"));
+        return binary(await store.video(actor, id.data, at.data), "video/mp4", c.req.header("Range"));
       },
     },
     {
@@ -78,14 +78,14 @@ export function fileRoutes(store: Store): FileRoute[] {
         responses: { 200: { description: "Imported media metadata and asset ID" } },
       },
       async answer(actor, video, c) {
-        store.access(actor, video, "editor"); // Before the work of reading the file.
+        await store.access(actor, video, "editor"); // Before the work of reading the file.
         const name = title.safeParse(c.req.query("name"));
         if (!name.success) invalid("Supply a file name.");
         const key = operationKey.safeParse(c.req.query("operationKey"));
         if (!key.success) invalid("Use an operationKey of 1 to 128 characters.");
         const bytes = new Uint8Array(await c.req.arrayBuffer());
         const media = await probe(bytes, name.data, c.req.header("Content-Type") ?? "");
-        return c.json(store.add(actor, video, media, bytes, key.data));
+        return c.json(await store.add(actor, video, media, bytes, key.data));
       },
     },
     {
@@ -98,8 +98,8 @@ export function fileRoutes(store: Store): FileRoute[] {
         responses: { 200: { description: "HyperFrames project", content: { "application/zip": {} } } },
       },
       async answer(actor, video, c) {
-        const cut = store.read(actor, video);
-        const files = await projectFiles(cut, store.assets(actor, video), (id) =>
+        const cut = await store.read(actor, video);
+        const files = await projectFiles(cut, await store.assets(actor, video), (id) =>
           store.asset(actor, video, id),
         );
         return c.body(new Uint8Array(zipSync(files, { level: 0 })), 200, {
@@ -117,8 +117,8 @@ export function fileRoutes(store: Store): FileRoute[] {
         parameters: [video, parameter("file", text)],
         responses: { 200: { description: "Source media" }, 206: { description: "Byte range" } },
       },
-      answer(actor, video, c) {
-        const media = store.assets(actor, video);
+      async answer(actor, video, c) {
+        const media = await store.assets(actor, video);
         const name = c.req.param("file");
         if (name === "shape.js" || name === "three.core.js")
           return c.body(readFileSync(name === "shape.js" ? shapeFile : threeFile, "utf8"), 200, {
@@ -126,7 +126,7 @@ export function fileRoutes(store: Store): FileRoute[] {
           });
         const m = media.find((item) => mediaPath(item) === name);
         if (!m) return c.notFound();
-        return binary(store.asset(actor, video, m.id), m.type, c.req.header("Range"));
+        return binary(await store.asset(actor, video, m.id), m.type, c.req.header("Range"));
       },
     },
   ];

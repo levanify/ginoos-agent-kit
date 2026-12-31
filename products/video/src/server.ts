@@ -12,23 +12,31 @@ import { maxRequestBodySize, mcp, version } from "./mcp.ts";
 import { openApi } from "./openapi.ts";
 import { renderVideo } from "./render.ts";
 import { reporter } from "./report.ts";
-import { type Actor, openStore } from "./store.ts";
+import { type Actor, openStore, type StoreOptions } from "./store.ts";
 import type { Renderer } from "./worker.ts";
 
 export function peopleOf(address: string) {
   const origin = new URL(address).origin;
   return { project: "video", origin, resource: origin + "/mcp", scopes: ["read", "write"] } as const;
 }
-export interface VideoOptions {
+export interface VideoOptions extends StoreOptions {
   origin: string;
-  database: string;
   people: People;
   render?: Renderer;
 }
 const denied = () => new Refusal(403, "not_allowed", "This connection cannot perform this action.");
-export function createVideo({ origin: address, database, people, render = renderVideo }: VideoOptions) {
+export async function createVideo({
+  origin: address,
+  people,
+  render = renderVideo,
+  ...options
+}: VideoOptions) {
   const { origin } = peopleOf(address);
-  const store = openStore(database);
+  const store = await openStore(options);
+  // What an upload that nobody saved, or an edit, left behind in a bucket.
+  const sweep = () => store.sweep().catch((error) => console.error("Old files stay for now", error));
+  const sweeping = setInterval(() => void sweep(), 60 * 60_000);
+  sweeping.unref();
   const available = actions(store, render, origin);
   const files = fileRoutes(store);
   const spec = openApi(origin, available, files);
@@ -117,8 +125,8 @@ export function createVideo({ origin: address, database, people, render = render
   app.on(["GET", "POST", "DELETE"], "/api/videos/:video/sharing", async (c) => {
     const a = c.get("actor"),
       id = c.req.param("video") ?? "",
-      v = store.read(a, id);
-    const { role, organization } = store.access(a, id);
+      v = await store.read(a, id);
+    const { role, organization } = await store.access(a, id);
     if (!organization) throw denied();
     return answerSharing(people, c.req.raw, a, {
       name: v.title,
@@ -126,16 +134,16 @@ export function createVideo({ origin: address, database, people, render = render
       organization,
       publicly: false,
       roles: role === "owner" ? ["viewer", "commenter", "editor"] : [],
-      list: async () => store.shares(a, id),
-      put: async (share) => store.share(a, id, share),
-      remove: async (principal) => store.unshare(a, id, principal),
+      list: () => store.shares(a, id),
+      put: (share) => store.share(a, id, share),
+      remove: (principal) => store.unshare(a, id, principal),
     });
   });
   app.get("/api/videos/:video/preview", async (c) => {
     const a = c.get("actor"),
       id = c.req.param("video"),
-      v = store.read(a, id);
-    const html = await compose(v, store.assets(a, id), "/api/videos/" + id + "/files/");
+      v = await store.read(a, id);
+    const html = await compose(v, await store.assets(a, id), "/api/videos/" + id + "/files/");
     return c.html(html.replace("</head>", '<script src="/static/runtime.js"></script></head>'));
   });
   app.use("/v1/*", async (c, next) => {
@@ -176,5 +184,9 @@ export function createVideo({ origin: address, database, people, render = render
         });
       });
   }
-  return { app, close: store.close };
+  async function close() {
+    clearInterval(sweeping);
+    await store.close();
+  }
+  return { app, close };
 }

@@ -7,7 +7,7 @@ import { createVideo, peopleOf } from "../src/server.ts";
 export async function local() {
   const origin = "http://localhost:4800";
   const people = readPeople({ OWNER_KEY: randomUUID() }, peopleOf(origin));
-  const { app, close } = createVideo({ origin, people, database: ":memory:" });
+  const { app, close } = await createVideo({ origin, people, database: "memory:" });
   const me = await people.identity("me");
   const token = me && (await people.connecting(me)).key;
   if (!token) throw Error("The owner has no agent token.");

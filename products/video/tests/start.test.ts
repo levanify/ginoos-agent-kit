@@ -2,14 +2,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { createClient } from "../src/client.ts";
-import { actor, folder, has } from "./support.ts";
+import { actor, atEnd, database, folder, has } from "./support.ts";
 
 const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 
@@ -24,17 +25,23 @@ async function freePort() {
 }
 
 /** Runs the command until `stop`, which asks it to end as a container does and gives its exit code. */
-async function start(t: TestContext, settings: Record<string, string>) {
+async function start(t: TestContext, settings: Record<string, string>, cwd = folder(t)) {
   const port = await freePort();
   const origin = "http://127.0.0.1:" + port;
   const { PATH = "" } = process.env;
   const child = spawn(process.execPath, [main], {
     env: { PATH, PORT: String(port), ORIGIN: origin, ...settings },
-    stdio: ["ignore", "pipe", "inherit"],
+    ...{ cwd, stdio: ["ignore", "pipe", "inherit"] },
   });
-  t.after(() => child.kill("SIGKILL"));
-  const [said] = await Promise.race([once(child.stdout, "data"), once(child, "exit")]);
-  assert.match(String(said), /listening/);
+  atEnd(t, () => child.kill("SIGKILL"));
+  let said = "";
+  child.stdout.on("data", (text) => {
+    said += text;
+  });
+  while (!said.includes("listening")) {
+    const [ended] = await Promise.race([once(child.stdout, "data"), once(child, "exit")]);
+    assert.ok(ended !== null && typeof ended !== "number", "It ended: " + said);
+  }
   const stop = async () => {
     const ended = once(child, "exit");
     child.kill("SIGTERM");
@@ -60,23 +67,32 @@ async function agentAccess(t: TestContext) {
     },
   });
   await once(server, "listening");
-  t.after(() => server.close());
+  atEnd(t, () => server.close());
   const address = server.address();
   if (!address || typeof address === "string") throw Error("No port");
-  return { heard, url: "http://127.0.0.1:" + address.port };
+  const access = {
+    AGENT_ACCESS_URL: "http://127.0.0.1:" + address.port,
+    ...{ AGENT_ACCESS_ID: "video", AGENT_ACCESS_SECRET: "secret" },
+  };
+  return { heard, access };
+}
+
+/** The settings for a new database: this folder, or one on the server in TEST_DATABASE_URL. */
+async function place(t: TestContext, path: string): Promise<Record<string, string>> {
+  const url = await database(t);
+  return url === "memory:" ? { DATABASE: path } : { DATABASE_URL: url, DATABASE_POOL: "2" };
 }
 
 test("the server keeps its projects between runs, and tells Agent Access what agents did before it ends", async (t) => {
-  const { heard, url } = await agentAccess(t);
+  const { heard, access } = await agentAccess(t);
   const settings = {
-    ...{ AGENT_ACCESS_URL: url, AGENT_ACCESS_ID: "video", AGENT_ACCESS_SECRET: "secret" },
-    DATABASE: join(folder(t), "new", "video.sqlite"),
+    ...access,
+    ...(await place(t, join(folder(t), "new", "video"))),
   };
   const first = await start(t, settings);
   assert.equal((await fetch(first.origin + "/healthz")).status, 200);
   const made = await createClient({ origin: first.origin, token: "token" }).create({ title: "Kept" });
   assert.equal(await first.stop(), 0);
-  assert.ok(existsSync(settings.DATABASE));
   has(heard, [{ action: "create_video", outcome: "ok", item: made.id }]);
 
   const second = await start(t, settings);
@@ -95,12 +111,33 @@ test("the server keeps its projects between runs, and tells Agent Access what ag
   assert.equal(heard.length, 2);
 });
 
+test("a new version takes over what an earlier one left in its usual place", async (t) => {
+  const { access } = await agentAccess(t);
+  const cwd = folder(t);
+  mkdirSync(join(cwd, "data"));
+  const file = join(cwd, "data", "video.sqlite");
+  const old = new DatabaseSync(file);
+  old.exec(readFileSync(new URL("fixtures/before-steps.sql", import.meta.url), "utf8"));
+  old.exec("UPDATE shares SET principal='member:studio:alice' WHERE role='owner'");
+  old.close();
+  const { DATABASE_URL } = await place(t, "");
+  const settings = { ...access, ...(DATABASE_URL && { DATABASE_URL, SQLITE_FILE: file }) };
+  for (const isFirst of [true, false]) {
+    const { origin, stop } = await start(t, settings, cwd);
+    const sdk = createClient({ origin, token: "token" });
+    has(await sdk.list(), [{ title: "Before steps" }]);
+    assert.equal(await stop(), 0);
+    // Once it is moved, the built-in database needs the old file no more.
+    if (isFirst && !DATABASE_URL) rmSync(file);
+  }
+});
+
 test("the server does not start without a way to know who somebody is", async (t) => {
   const child = spawn(process.execPath, [main], {
     env: {
       PATH: process.env.PATH,
       PORT: String(await freePort()),
-      DATABASE: join(folder(t), "video.sqlite"),
+      DATABASE: "memory:",
     },
     stdio: "ignore",
   });

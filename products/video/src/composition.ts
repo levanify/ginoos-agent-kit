@@ -97,7 +97,7 @@ export async function compose(input: Video, media: Media[], base = "") {
     comp.dispose();
   }
 }
-export async function projectFiles(v: Video, media: Media[], asset: (id: string) => Uint8Array) {
+export async function projectFiles(v: Video, media: Media[], asset: (id: string) => Promise<Uint8Array>) {
   const files: Record<string, Uint8Array> = {
     "index.html": strToU8(await compose(v, media)),
     "timeline.json": strToU8(JSON.stringify(v, null, 2)),
@@ -106,7 +106,7 @@ export async function projectFiles(v: Video, media: Media[], asset: (id: string)
   for (const clip of [...v.scenes, ...v.audio, ...v.overlays])
     if ("asset" in clip) {
       const file = mediaPath(sourceOf(media, clip.asset));
-      files[file] ??= asset(clip.asset);
+      files[file] ??= await asset(clip.asset);
     }
   if (v.scenes.some((s) => "shape" in s)) {
     files["three.core.js"] = readFileSync(threeFile);

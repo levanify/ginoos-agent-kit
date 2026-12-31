@@ -46,7 +46,8 @@
           "level": "error",
           "options": {
             "paths": {
-              "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+              "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
+              "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
             }
           }
         }
@@ -62,7 +63,15 @@
   },
   "overrides": [
     {
-      "includes": ["src/store.ts", "src/schema.ts", "tests/schema.test.ts"],
+      "includes": [
+        "src/store.ts",
+        "src/schema.ts",
+        "src/sqlite.ts",
+        "src/main.ts",
+        "tests/schema.test.ts",
+        "tests/start.test.ts",
+        "tests/support.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -80,7 +89,8 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                  "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
+                  "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
                 },
                 "patterns": [
                   {
@@ -103,7 +113,8 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                  "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
+                  "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
                 },
                 "patterns": [
                   {
@@ -126,7 +137,8 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "node:sqlite": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                  "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
+                  "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
                 },
                 "patterns": [
                   {

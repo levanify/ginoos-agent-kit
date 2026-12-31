@@ -1,15 +1,14 @@
 /** Real files through FFmpeg, Chromium and HyperFrames. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
 import { test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { createClient } from "../src/client.ts";
 import { createVideo } from "../src/server.ts";
-import { blackThenWhite, ffmpeg, folder, must, options, origin, setup, tone } from "./support.ts";
+import { atEnd, blackThenWhite, ffmpeg, lasting, must, options, origin, setup, tone } from "./support.ts";
 
 test("a cut becomes an MP4, and editing it ends the export", async (t) => {
-  const { sdk } = setup(t);
+  const { sdk } = await setup(t);
   const v = await sdk.create({
     title: "Summer",
     scenes: [
@@ -38,7 +37,7 @@ test("a cut becomes an MP4, and editing it ends the export", async (t) => {
 test("editing while encoding discards the stale render and releases the encoder", async (t) => {
   const started = Promise.withResolvers<void>();
   const output = Promise.withResolvers<Uint8Array>();
-  const { sdk } = setup(t, {
+  const { sdk } = await setup(t, {
     render: async () => {
       started.resolve();
       return output.promise;
@@ -57,7 +56,7 @@ test("editing while encoding discards the stale render and releases the encoder"
 
 test("a render that fails in the background shows as failed and can be tried again", async (t) => {
   let fail = true;
-  const { sdk } = setup(t, {
+  const { sdk } = await setup(t, {
     render: async () => {
       if (fail) throw Error("No space left");
       return Uint8Array.of(1);
@@ -80,13 +79,13 @@ test("a render that fails in the background shows as failed and can be tried aga
 });
 
 test("another agent resumes the project, history, notes and media after a restart", async (t) => {
-  const database = join(folder(t), "project.sqlite");
+  const database = await lasting(t);
   const people = pretendPeople(options);
   const org = people.organization("Design");
   const alice = people.person("Alice", org);
   const start = () => createVideo({ origin, people, database });
-  let server = start();
-  t.after(() => server.close());
+  let server = await start();
+  atEnd(t, () => server.close());
   const connect = (name: string) =>
     createClient({
       origin,
@@ -99,8 +98,8 @@ test("another agent resumes the project, history, notes and media after a restar
   const music = await first.upload(v.id, "cue.mp3", "audio/mpeg", cue);
   await first.edit(v.id, { revision: 1, audio: [{ asset: music.id, start: 0, seconds: 0.75 }] });
   await first.comment(v.id, 2, 0.25, "Check the cue.");
-  server.close();
-  server = start();
+  await server.close();
+  server = await start();
   const next = connect("Codex");
   const { media, comments, project } = await next.open(v.id);
   assert.equal(media[0]?.id, music.id);
@@ -113,7 +112,7 @@ test("another agent resumes the project, history, notes and media after a restar
 });
 
 test("timed speech, caption interchange, conflicts and validation", async (t) => {
-  const { sdk } = setup(t);
+  const { sdk } = await setup(t);
   const { id } = await sdk.create({});
   const silence = "volume=enable='between(t,1,2)':volume=0";
   const spoken = ffmpeg("sine=frequency=660:duration=3", "-af", silence, "-f", "wav");
@@ -162,7 +161,7 @@ test("timed speech, caption interchange, conflicts and validation", async (t) =>
 });
 
 test("agents can locate cuts and look at a source before they render", async (t) => {
-  const { sdk } = setup(t);
+  const { sdk } = await setup(t);
   const { id } = await sdk.create();
   const { id: clip } = await sdk.upload(id, "two.mp4", "video/mp4", blackThenWhite());
   const { sceneChanges } = await sdk.analyze(id, clip);
@@ -181,7 +180,7 @@ test("agents can locate cuts and look at a source before they render", async (t)
 
 test("a time gives the frame that a player shows then, until the last moment", async (t) => {
   for (const film of [blackThenWhite(), blackThenWhite(2)]) {
-    const { sdk } = setup(t, { render: async () => film });
+    const { sdk } = await setup(t, { render: async () => film });
     const { id } = await sdk.create({ scenes: [{ text: "Two seconds", seconds: 2 }] });
     await sdk.render(id, 1);
     const { id: asset } = await sdk.upload(id, "two.mp4", "video/mp4", film);
@@ -203,7 +202,7 @@ test("a time gives the frame that a player shows then, until the last moment", a
 });
 
 test("only real media of the right kind gets in", async (t) => {
-  const { sdk } = setup(t);
+  const { sdk } = await setup(t);
   const { id } = await sdk.create();
   const wav = tone(1);
   await assert.rejects(sdk.upload(id, "a.wav", "audio/wav", Uint8Array.of(1, 2, 3)), { status: 400 });

@@ -36,5 +36,5 @@ try {
   await writeFile(join(folder, "finished.srt"), (await sdk.subtitles(id)).text);
   await writeFile(join(folder, "finished.zip"), await sdk.source(id));
 } finally {
-  close();
+  await close();
 }
