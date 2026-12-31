@@ -29,36 +29,34 @@ test("closing the database waits for every change that began, and takes no new o
   assert.deepEqual(sorted(items), NAMES);
 });
 
-test("closing the database waits for every request that began", async (t) => {
-  const { use } = await place(t);
-  const origin = "http://crm.example";
-  const token = await use(async (db) => {
-    const add = await membersOf(db, LOCAL, (members) => members.add("Alex"));
-    const { fetch } = application(db, origin);
-    const headers = {
-      Authorization: `Bearer ${add.token}`,
-      "Content-Type": "application/json",
-    };
-    const ask = (path: string, init?: RequestInit) =>
-      fetch(new Request(`${origin}${path}`, { ...init, headers }));
-    // From here on the handler is there, so a request begins when it is sent.
-    assert.equal((await ask("/v1/me")).status, 200);
-    const saves = NAMES.map((name) =>
-      ask("/v1/companies", { method: "POST", body: JSON.stringify({ name }) }),
-    );
-    await db.close();
-    const statuses = (await Promise.all(saves)).map(({ status }) => status);
-    assert.deepEqual(statuses, [200, 200, 200]);
-    return add.token;
+for (const isFirst of [true, false])
+  test(`closing the database waits for ${isFirst ? "the first requests of all" : "every request that began"}`, async (t) => {
+    const { use } = await place(t);
+    const origin = "http://crm.example";
+    const headers = { "Content-Type": "application/json", Authorization: "" };
+    await use(async (db) => {
+      const { token } = await membersOf(db, LOCAL, (all) => all.add("Alex"));
+      headers.Authorization = `Bearer ${token}`;
+      const { fetch } = application(db, origin);
+      const ask = (path: string, init?: RequestInit) =>
+        fetch(new Request(`${origin}/v1/${path}`, { ...init, headers }));
+      if (!isFirst) assert.equal((await ask("me")).status, 200);
+      const save = (name: string) =>
+        ask("companies", { method: "POST", body: JSON.stringify({ name }) });
+      // All in one moment: nothing waits between the requests and the end.
+      const saves = NAMES.map(save);
+      const closed = db.close();
+      const statuses = (await Promise.all(saves)).map(({ status }) => status);
+      assert.deepEqual(statuses, [200, 200, 200]);
+      await closed;
+    });
+    await use(async (db) => {
+      const { fetch } = application(db, origin);
+      const asked = new Request(`${origin}/v1/companies`, { headers });
+      const { items } = await (await fetch(asked)).json();
+      assert.deepEqual(sorted(items), NAMES);
+    });
   });
-  const names = await use(async (db) => {
-    const { fetch } = application(db, origin);
-    const headers = { Authorization: `Bearer ${token}` };
-    const asked = new Request(`${origin}/v1/companies`, { headers });
-    return sorted((await (await fetch(asked)).json()).items);
-  });
-  assert.deepEqual(names, NAMES);
-});
 
 test("a program that never closes its database ends when its work is done", async (t) => {
   const { env, folder } = await place(t);
