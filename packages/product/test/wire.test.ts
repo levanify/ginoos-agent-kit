@@ -45,6 +45,18 @@ const asked: Record<number, string[][]> = {
     ].map((name) => [get, `Host: ${name}`]),
     // The route would see /b/a, and not what a proxy saw.
     ...["x/b/", "x\\b\\", "x?b", "x#b"].map((name) => [get, `Host: ${name}`]),
+    // Nor what the address would become.
+    ...[
+      "/b\\a",
+      "/a#b",
+      "/x/../a",
+      "/./a",
+      "/%2E%2e/a",
+      "/a/.",
+      "/a/..",
+      "/x/.%2e/a?b",
+      "http://x/b/../a",
+    ].map((path) => [`GET ${path} HTTP/1.1`, host]),
     [get, "Host: a b", ...upgrade],
     ...["X-A: a\x01b", "X-A: a\x00b", "X-A: a\x7fb", "X-A: a\rb", "X A: a", ": a"].map((line) => [
       ...[get, host, line],
@@ -53,6 +65,8 @@ const asked: Record<number, string[][]> = {
   ],
   404: [
     ["GET //other/a HTTP/1.1", host],
+    ["GET /a/... HTTP/1.1", host],
+    ["GET /.a HTTP/1.1", host],
     ["GET /%zz HTTP/1.1", host],
   ],
   405: [
