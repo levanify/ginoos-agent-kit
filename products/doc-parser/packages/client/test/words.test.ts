@@ -286,6 +286,76 @@ it("asks with the key, follows nobody, and names the task as one part of the add
   ]);
 });
 
+describe("what a product hands in", () => {
+  /** The languages of each file that is sent, a busy service in between. */
+  function listening() {
+    const sent: unknown[] = [];
+    const busy = [false, false, true, false];
+    const send = inside(
+      service({
+        submit: (_, { body }) => {
+          sent.push(body instanceof FormData ? body.getAll("ocr_lang") : body);
+          return busy[sent.length - 1] ? says(503, "") : Response.json(task("pending").body);
+        },
+      }),
+    );
+    return { sent, fetch: send };
+  }
+
+  it("has the languages of the moment when a file is sent", async () => {
+    const { sent, fetch } = listening();
+    const languages = ["en"];
+    const options: DocParserOptions = { url: "http://service", languages, fetch };
+    const parser = docParser(options);
+    await parser.parse("a.pdf", file);
+    languages.push("fr");
+    await parser.parse("a.pdf", file);
+    options.languages = ["de"];
+    const third = parser.parse("a.pdf", file);
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    options.languages = undefined;
+    await third;
+    expect(sent).toEqual([["en"], ["en", "fr"], ["de"], []]);
+  });
+
+  it("can be an object of a class that finds its values when they are asked for", async () => {
+    const { sent, fetch } = listening();
+    let language = "en";
+    class Settings implements DocParserOptions {
+      get url() {
+        return "http://service";
+      }
+      get languages() {
+        return [language];
+      }
+      get maxBytes() {
+        return file.length;
+      }
+      get fetch() {
+        return fetch;
+      }
+    }
+    const parser = docParser(new Settings());
+    await parser.parse("a.pdf", file);
+    language = "de";
+    await parser.parse("a.pdf", file);
+    expect(sent).toEqual([["en"], ["de"]]);
+    await expect(parser.parse("a.pdf", new Uint8Array(100))).rejects.toMatchObject({
+      code: "unreadable",
+    });
+  });
+
+  it("is otherwise read once, at the start", async () => {
+    const { sent, fetch } = listening();
+    const options: DocParserOptions = { url: "http://service", fetch };
+    const parser = docParser(options);
+    Object.assign(options, { url: "http://other", key: "k", maxBytes: 1, timeoutMs: 1 });
+    options.fetch = () => Promise.reject(new Error("another one"));
+    expect((await parser.parse("a.pdf", file)).text).toBe("Read");
+    expect(sent).toEqual([[]]);
+  });
+});
+
 describe("the pauses", () => {
   beforeEach(fastClock);
   afterEach(() => {

@@ -10,7 +10,7 @@ import { Cause, Effect, Exit, Option, Redacted, Result } from "effect";
 import type { Parsed } from "./answers.ts";
 import type { DocParserFailure } from "./failures.ts";
 import { DocParser as Service } from "./service.ts";
-import type { DocParserOptions } from "./settings.ts";
+import type { DocParserOptions, DocParserSettings } from "./settings.ts";
 
 export type { DocParserOptions, Parsed };
 
@@ -46,10 +46,21 @@ const errorOf = (failure: DocParserFailure) =>
   );
 
 export function docParser(options: DocParserOptions): DocParser {
-  const { key, ...others } = options;
-  const made = Effect.runSync(
-    Effect.result(Service.make({ ...others, key: key ? Redacted.make(key) : undefined })),
-  );
+  // One by one, because a copy of the object would lose what a class finds with a getter.
+  const { url, key, atOnce, maxWaiting, maxBytes, timeoutMs, fetch } = options;
+  const settings: DocParserSettings = {
+    url,
+    atOnce,
+    maxWaiting,
+    maxBytes,
+    timeoutMs,
+    fetch,
+    key: key ? Redacted.make(key) : undefined,
+    get languages() {
+      return options.languages;
+    },
+  };
+  const made = Effect.runSync(Effect.result(Service.make(settings)));
   if (Result.isFailure(made)) throw errorOf(made.failure);
   const parser = made.success;
   return {
