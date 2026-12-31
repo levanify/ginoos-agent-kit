@@ -27,6 +27,39 @@ test("everybody gets the files of the page, and only who is signed in the page",
   assert.match(rules, /default-src 'self'.*frame-ancestors 'none'/);
 });
 
+test("another spelling of an address leads nowhere", async (t) => {
+  const { app, a, agent } = await setup(t);
+  const { headers } = agent(["read", "write"]);
+  const list = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
+  for (const [good, body, others] of [
+    ["/mcp", list, ["/MCP", "//mcp", "/%6dcp", "/mcp/", "/x/../MCP"]],
+    [
+      "/api/commit",
+      create(null),
+      ["/API/commit", "/api/COMMIT", "/api//commit", "/%61pi/commit"],
+    ],
+  ] as const)
+    for (const who of [{ cookie: a.cookie, origin }, headers]) {
+      const send = async (path: string) => {
+        const response = await app.request(origin + path, {
+          method: "POST",
+          headers: {
+            ...who,
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+          },
+          body: JSON.stringify(body),
+        });
+        return response.status;
+      };
+      for (const path of others)
+        assert([401, 403, 404].includes(await send(path)), path);
+      // The real address is found, but with a cookie nobody comes in where the agents do.
+      const isShut = [401, 404].includes(await send(good));
+      assert.equal(isShut, good === "/mcp" && who !== headers, good);
+    }
+});
+
 test("the page learns who somebody is and how to connect an agent", async (t) => {
   const { org, other, a, c, post, agent } = await setup(t);
   const me = async (cookie: string) =>
