@@ -33,7 +33,7 @@ test("the package starts alone with an owner key, stops when asked, and keeps wh
     OWNER_KEY,
     ORIGIN: origin,
     PORT: `${port}`,
-    DATABASE: join(folder, "new/db"),
+    DATABASE_URL: join(folder, "new/db"),
   };
   async function during(work: (cookie: string) => Promise<void>) {
     const child = spawn(process.execPath, ["src/main.ts"], {

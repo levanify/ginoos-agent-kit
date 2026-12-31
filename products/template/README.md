@@ -27,8 +27,9 @@ cp .env.example .env    # set OWNER_KEY to a long random text
 pnpm dev                # http://localhost:4700
 ```
 
-Or in a container: `docker compose up`. Everything is in one SQLite file, at `DATABASE`. To back it up while it is in use:
-`sqlite3 data/notes.sqlite ".backup copy.sqlite"`.
+Or in a container: `docker compose up`. Everything is in the folder `data/notes`, in a small Postgres that runs inside the server.
+Only one server can use a folder. For more than one, or for backups while it runs, set `DATABASE_URL` to a Postgres server. To
+back up the folder, stop the server and copy it.
 
 ## With other people, and in Agent Kit
 

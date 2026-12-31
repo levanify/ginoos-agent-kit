@@ -1,8 +1,17 @@
-import type { Connecting, Identity } from "@agent-access/client";
-import type { Content, Note, Summary, Version } from "../src/model.ts";
-
-type Me = Pick<Identity, "organizations"> & { connecting: Connecting };
-type View = Note & { history: Version[]; writable: boolean };
+/** Draws the state, tells it what happened, and does what it asks for. The decisions are in `state.ts`. */
+import type { Note } from "../src/model.ts";
+import {
+  empty,
+  isNewer,
+  type Me,
+  type Message,
+  type Model,
+  type Problem,
+  shown,
+  update,
+  type View,
+  type Wanted,
+} from "./state.ts";
 
 function element<Kind extends HTMLElement>(id: string, kind: new () => Kind): Kind {
   const found = document.getElementById(id);
@@ -22,14 +31,14 @@ const older = element("older", HTMLButtonElement);
 const organizations = element("organization", HTMLSelectElement);
 
 const address = new URLSearchParams(location.search);
-let organization = address.get("organization") ?? "";
-let open: View | undefined;
-/** What was clicked last. Until its answer is there, `open` is still the one before. */
-let chosen: string | undefined;
-/** What was typed and is not saved, for each note, and the revision that it was typed into. */
-const drafts = new Map<string, Content & { revision: number }>();
-/** Where the part of the list begins that is shown. */
-let after = "";
+let model = empty(address.get("organization") ?? "");
+function tell(message: Message) {
+  const before = model;
+  const [next, allWanted] = update(model, message);
+  model = next;
+  draw(model, before);
+  for (const wanted of allWanted) void perform(wanted);
+}
 
 async function call<Answer>(path: string, input?: object): Promise<Answer> {
   const response = await fetch(`/api/${path}`, {
@@ -40,27 +49,50 @@ async function call<Answer>(path: string, input?: object): Promise<Answer> {
   if (!response.ok) throw Error(answer.error.message, { cause: answer.error.code });
   return answer;
 }
-const within = (path: string) => `${encodeURIComponent(organization)}/${path}`;
+const within = (path: string) => `${encodeURIComponent(model.organization)}/${path}`;
+const problemOf = (error: unknown): Problem =>
+  error instanceof Error ? { message: error.message, code: error.cause } : { message: String(error) };
 
-/** Does what somebody asked for, and says so if it did not work. What they typed stays. */
-async function run(work: () => Promise<void>) {
-  status.textContent = "";
+async function perform(wanted: Wanted) {
   try {
-    await work();
+    await done(wanted);
   } catch (error) {
-    status.textContent = error instanceof Error ? error.message : String(error);
-    if (error instanceof Error && error.cause === "signed_out") {
-      const link = Object.assign(document.createElement("a"), { href: "/", target: "_blank" });
-      link.textContent = "Sign in in another tab";
-      status.replaceChildren("Your session ended. What you typed is still here. ", link);
-    }
+    tell({ is: "failed", wanted, problem: problemOf(error) });
   }
 }
-function button(text: string, work: () => Promise<void>) {
+async function done(wanted: Wanted) {
+  switch (wanted.do) {
+    case "list": {
+      const { text, after } = wanted;
+      const found = await call<Model["found"]>(within(`notes?${new URLSearchParams({ text, after })}`));
+      return tell({ is: "listed", wanted, found });
+    }
+    case "view": {
+      const view = await call<View>(within(`notes/${wanted.id}/view`));
+      return tell({ is: "viewed", view, isNew: wanted.isNew ?? false });
+    }
+    case "create": {
+      const { id } = await call<Note>(within("notes"), { changeId: wanted.changeId });
+      return tell({ is: "created", id });
+    }
+    case "write": {
+      const { id, what, input } = wanted;
+      return tell({ is: "written", wanted, saved: await call<Note>(within(`notes/${id}/${what}`), input) });
+    }
+    case "address": {
+      const { organization } = model;
+      return history.replaceState(null, "", `?${new URLSearchParams({ organization, note: wanted.id })}`);
+    }
+    case "select title":
+      return title.select();
+  }
+}
+
+function button(text: string, message: () => Message) {
   const made = document.createElement("button");
   made.type = "button";
   made.textContent = text;
-  made.addEventListener("click", () => void run(work));
+  made.addEventListener("click", () => tell(message()));
   return made;
 }
 function item(...parts: (Node | string)[]) {
@@ -69,79 +101,52 @@ function item(...parts: (Node | string)[]) {
   return made;
 }
 
-async function list() {
-  const query = () => String(new URLSearchParams({ text: search.value, after }));
-  const asked = query();
-  const { notes, next } = await call<{ notes: Summary[]; next: string | null }>(within(`notes?${asked}`));
-  if (asked !== query()) return;
+function draw(now: Model, before: Model) {
+  if (now.status !== before.status) drawStatus(now.status);
+  if (now.me && now.me !== before.me) drawMe(now.me, now.organization);
+  if (now.found !== before.found || now.drafts.size !== before.drafts.size || now.open !== before.open)
+    drawList(now);
+  if (now.open && now.open !== before.open) drawOpen(now.open, now.organization);
+  save.disabled = now.saving;
+  newer.hidden = !isNewer(now);
+  // Setting a field moves the cursor, also to the text that it has.
+  const { title: name = "", body: text = "" } = shown(now) ?? {};
+  if (title.value !== name) title.value = name;
+  if (body.value !== text) body.value = text;
+}
+function drawStatus(now: Model["status"]) {
+  status.textContent = typeof now === "string" ? now : now.message;
+  if (typeof now === "string" || now.code !== "signed_out") return;
+  const link = Object.assign(document.createElement("a"), { href: "/", target: "_blank" });
+  link.textContent = "Sign in in another tab";
+  status.replaceChildren("Your session ended. What you typed is still here. ", link);
+}
+function drawList({ found: { notes, next }, after, drafts, open }: Model) {
   newest.hidden = !after;
   older.hidden = next === null;
-  older.value = next ?? "";
   const items = notes.map(({ id, title }) => {
-    const choose = button(drafts.has(id) ? `${title} · not saved` : title, () => show(id));
+    const choose = button(drafts.has(id) ? `${title} · not saved` : title, () => ({ is: "chosen", id }));
     choose.setAttribute("aria-current", String(id === open?.id));
     return item(choose);
   });
   element("notes", HTMLUListElement).replaceChildren(...items);
 }
-async function show(id: string) {
-  chosen = id;
-  let now: View;
-  try {
-    now = await call<View>(within(`notes/${id}/view`));
-  } catch (error) {
-    if (chosen === id) chosen = open?.id;
-    throw error;
-  }
-  if (chosen !== id) return;
-  open = now;
-  const draft = drafts.get(id);
-  newer.hidden = !draft || draft.revision === now.revision;
+function drawOpen({ id, writable, revision: latest, history, ...now }: View, organization: string) {
   newer.querySelector("pre")?.replaceChildren(`${now.title}\n\n${now.body}`);
-  history.replaceState(null, "", `?${new URLSearchParams({ organization, note: id })}`);
-  title.value = (draft ?? now).title;
-  body.value = (draft ?? now).body;
-  title.readOnly = body.readOnly = !now.writable;
-  save.hidden = !now.writable;
-  share.setAttribute("src", `/api/${within(`notes/${id}/sharing`)}`);
-  const versions = now.history.map(({ revision, author, updated }) => {
+  title.readOnly = body.readOnly = !writable;
+  save.hidden = !writable;
+  const sharing = `/api/${encodeURIComponent(organization)}/notes/${id}/sharing`;
+  if (share.getAttribute("src") !== sharing) share.setAttribute("src", sharing);
+  const versions = history.map(({ revision, author, updated }) => {
     const text = `${revision} · ${author} · ${new Date(updated).toLocaleString()} `;
-    const isOld = now.writable && revision < now.revision;
-    const restore = button("Restore", () => write("restore", { from: revision }));
+    const isOld = writable && revision < latest;
+    const restore = button("Restore", () => ({ is: "restore", from: revision }));
     return item(text, ...(isOld ? [restore] : []));
   });
   element("history", HTMLOListElement).replaceChildren(...versions);
   editor.hidden = false;
-  await list();
 }
-async function write(what: "edits" | "restore", input: object) {
-  if (!open) return;
-  const { id, revision } = open;
-  const sent = drafts.get(id);
-  try {
-    const saved = await call<Note>(within(`notes/${id}/${what}`), { revision, ...input });
-    const draft = drafts.get(id);
-    if (what === "edits" && draft === sent) drafts.delete(id);
-    else if (what === "edits" && draft) draft.revision = saved.revision;
-  } catch (error) {
-    if (chosen === id && error instanceof Error && error.cause === "changed_since") await show(id);
-    throw error;
-  }
-  await (chosen === id ? show(id) : list());
-  status.textContent = "Saved";
-}
-/** Until it worked, trying again is the same change. */
-let changeId = crypto.randomUUID();
-async function create() {
-  const { id } = await call<Note>(within("notes"), { changeId });
-  changeId = crypto.randomUUID();
-  await show(id);
-  title.select();
-}
-
-async function start() {
-  const { connecting, ...me } = await call<Me>("me");
-  organization ||= me.organizations[0]?.id ?? "";
+function drawMe({ connecting, ...me }: Me, organization: string) {
   organizations.append(
     ...me.organizations.map(({ id, name }) => new Option(name, id, false, id === organization)),
   );
@@ -153,40 +158,29 @@ async function start() {
   const agents = element("agents", HTMLAnchorElement);
   agents.hidden = connecting.page === null;
   agents.href = connecting.page ?? "";
-  const id = address.get("note");
-  await (id ? show(id) : list());
 }
+
 organizations.addEventListener("change", () => {
   location.search = String(new URLSearchParams({ organization: organizations.value }));
 });
-element("new", HTMLButtonElement).addEventListener("click", () => void run(create));
+element("new", HTMLButtonElement).addEventListener("click", () =>
+  tell({ is: "create", changeId: crypto.randomUUID() }),
+);
 for (const field of [title, body])
-  field.addEventListener("input", () => {
-    if (!open) return;
-    const { revision } = drafts.get(open.id) ?? open;
-    drafts.set(open.id, { title: title.value, body: body.value, revision });
-  });
-editor.addEventListener("submit", async (event) => {
+  field.addEventListener("input", () => tell({ is: "typed", title: title.value, body: body.value }));
+editor.addEventListener("submit", (event) => {
   event.preventDefault();
-  save.disabled = true;
-  await run(() => write("edits", { title: title.value, body: body.value }));
-  save.disabled = false;
+  tell({ is: "save" });
 });
-element("discard", HTMLButtonElement).addEventListener("click", () => {
-  if (!open) return;
-  const { id } = open;
-  drafts.delete(id);
-  void run(() => show(id));
-});
-/** Lists from there on. */
-function listFrom(start: string) {
-  after = start;
-  void run(list);
-}
-search.addEventListener("input", () => listFrom(""));
-newest.addEventListener("click", () => listFrom(""));
-older.addEventListener("click", () => listFrom(older.value));
+element("discard", HTMLButtonElement).addEventListener("click", () => tell({ is: "discarded" }));
+search.addEventListener("input", () => tell({ is: "searched", text: search.value }));
+newest.addEventListener("click", () => tell({ is: "moved", after: "" }));
+older.addEventListener("click", () => tell({ is: "moved", after: model.found.next ?? "" }));
 addEventListener("beforeunload", (event) => {
-  if (drafts.size) event.preventDefault();
+  if (model.drafts.size) event.preventDefault();
 });
-void run(start);
+try {
+  tell({ is: "started", me: await call<Me>("me"), id: address.get("note") });
+} catch (error) {
+  drawStatus(problemOf(error));
+}

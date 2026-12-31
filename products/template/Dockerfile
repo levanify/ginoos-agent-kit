@@ -11,7 +11,7 @@ WORKDIR /app
 COPY --from=build /app ./
 # Only this folder is written to. The rest can be read-only.
 RUN mkdir /data && chown node:node /data
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=4700 DATABASE=/data/notes.sqlite
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=4700 DATABASE_URL=/data/notes
 USER node
 EXPOSE 4700
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --start-interval=1s \

@@ -24,21 +24,24 @@ Write the answers into the first lines of `README.md`, in the words of the peopl
 4. **Which actions?** At most about ten for a start, named verb and item, by what somebody wants: `send_invoice`, and not
    `update_status`. A model reads all of them each time. Decide which one opens the panel.
 5. **Who may do what?** The least role for each: viewer, commenter, editor or owner. What only a person may do, such as
-   sharing or paying, gets no action. It is an address below `/api` in `src/server.ts`.
+   sharing or paying, gets no action. It goes into `src/sharing.ts` or a file like it, with an address below `/api` in `src/server.ts`.
 6. **What if the answer gets lost?** An edit names a revision. Something that adds takes a `changeId`. Work that takes longer than
-   20 seconds becomes a job: one action starts it, another looks it up, and `retry` says `"job"`.
+   20 seconds becomes a job (`Jobs` of `@agent-kit/database/effect`): one action starts it, another looks it up, and `retry` says
+   `"job"`.
 
 ## 2. Write it, in this order
 
 | Step | Where | What tells you that it is right |
 | --- | --- | --- |
-| The content and its limits | `src/model.ts` | types |
+| The content, its limits, and how it is refused | `src/model.ts` | types |
+| What can be calculated without asking anybody | `src/rules.ts` | types, and the tests that use it |
 | The tables | The first step in `src/schema.ts`. Until the first release you may change it: empty the list in `tests/released/steps.json` and run `pnpm test:update` | `tests/schema.test.ts` |
 | Reading and saving | `src/store.ts` | the compiler asks for a role in `tests/store.test.ts` |
+| Who may do what, and one change at a time | `reads` and `changes` in `src/store.ts` | `tests/store.test.ts` |
 | Undo and history | the random test in `tests/store.test.ts`: change its steps to yours, before you write the actions | it finds the order that loses something |
 | The actions | `src/actions.ts`, as `A new action` in `AGENTS.md` says | the compiler asks for an example in `tests/actions.test.ts` |
 | What the server tells every model | `instructions` in `src/mcp.ts`, two or three sentences | your judgment |
-| The page | `public/index.html`, `public/page.ts` | `tests/browser/page.test.ts` |
+| The page | what happens next in `public/state.ts`, then `public/index.html` and `public/page.ts` | `tests/state.test.ts`, `tests/browser/page.test.ts` |
 | The panel | `public/panel.js`: show the item, and offer the one or two changes that people make most | `tests/browser/panel.test.ts` |
 | What makes it good, as a number | `evals/search.ts`: ask one question of your users that code can answer, then `pnpm bench --save` | the weak groups that it names |
 | The proof with Kit | the calls in `pilot/kit.mjs` | `pnpm test:kit` |
