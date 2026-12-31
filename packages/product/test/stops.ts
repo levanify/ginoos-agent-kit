@@ -1,11 +1,10 @@
 /** Whole programs with work under way, for the tests that stop them. */
-import { Console, Context, Deferred, Effect, Layer, Schema } from "effect";
+import { Console, Context, Effect, Layer, Schema } from "effect";
 import { action, bridge, httpApp, product, route } from "../src/effect/index.ts";
 import { runProduct, serve, serveStdio } from "../src/effect/node.ts";
 
 const kinds = {
   server() {
-    const both = Deferred.makeUnsafe<void>();
     let here = 0;
     const arrives = Effect.sync(() => {
       here += 1;
@@ -16,7 +15,7 @@ const kinds = {
         route("POST", "/write", () =>
           Effect.as(Effect.andThen(arrives, Effect.sleep("300 millis")), new Response("saved")),
         ),
-        route("POST", "/far", () => Effect.andThen(arrives, Deferred.await(both) as never)),
+        route("POST", "/far", () => Effect.andThen(arrives, Effect.never)),
       ],
     });
     const main = Effect.flatMap(serve(app, { port: 0, lastAnswers: "800 millis" }), ({ port }) =>
@@ -46,7 +45,7 @@ const kinds = {
   bridge() {
     const { run, close } = bridge(Layer.empty, { longestClose: "100 millis" });
     run(Effect.sleep("60 seconds")).catch(() => {});
-    close();
+    void close();
   },
 };
 kinds[process.argv[2] as keyof typeof kinds]();

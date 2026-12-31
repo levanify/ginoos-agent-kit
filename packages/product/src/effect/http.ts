@@ -367,7 +367,7 @@ const CLOSED = {
 export const webHandler = <R>(
   app: App<R>,
 ): Effect.Effect<(request: Request, peer?: string) => Promise<Response>, never, R> =>
-  Effect.map(Effect.all([Effect.context<R>(), Underway]), ([context, atWork]) => {
+  Effect.map(Effect.zip(Effect.context<R>(), Underway), ([context, atWork]) => {
     const handle = handlerOf(app);
     const run = Effect.runPromiseWith(context);
     if (!atWork) return (request, peer) => run(handle(request, peer));
