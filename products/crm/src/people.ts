@@ -1,165 +1,224 @@
+/** Who sent a request: with Agent Access, and in a CRM of one computer that runs without it. */
 import {
   type AgentIdentity,
   type Identity,
-  type People,
+  People,
   traceOf,
-} from "@agent-access/client";
-import type { Database } from "./database.ts";
-import { type Caller, callerOf } from "./actions.ts";
+} from "@agent-access/client/effect";
+import { type Done, Respond } from "@agent-kit/product/effect";
+import { Context, Effect, Layer, Redacted, Result } from "effect";
 import { Crm } from "./crm.ts";
-import { accessDirectories, localDirectory, OUTSIDE } from "./directory.ts";
-import { refuse } from "./errors.ts";
-import { LOCAL, Members } from "./members.ts";
-import type { Me } from "./schema.ts";
-import type { Session } from "./session.ts";
+import { away, Directory, OUTSIDE } from "./directory.ts";
+import { Forbidden, SignedOut, Unauthorized } from "./errors.ts";
+import { membersIn } from "./members.ts";
+import {
+  Caller,
+  Door,
+  LOCAL,
+  OrganizationId,
+  type Session,
+  type Shut,
+} from "./session.ts";
+import { Stored } from "./stored.ts";
 
-export interface Entered {
-  me: Me;
-  /** Whether Agent Kit asks for them. */
-  kit: boolean;
-  caller: Caller;
-}
-/** Says who sent a request. There is one for a CRM with Agent Access and one for a CRM without. */
-export interface Door {
-  /** Answers the pages for signing in, and sends a browser there that has to. Null when it may go on. */
-  page(request: Request): Promise<Response | null>;
-  /** The member who asks, or the answer that tells an agent how to sign in. */
-  enter(request: Request): Promise<Entered | Response>;
-}
 const bearer = (request: Request) =>
   /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
 const agentOf = (who: Identity | AgentIdentity): AgentIdentity | null =>
   "agent" in who ? who : null;
 const forAgents = (request: Request) =>
   new URL(request.url).pathname === "/mcp";
-const unauthorized = (message: string, headers: Headers) => {
+/** `headers` tell an agent how to sign in. */
+const unauthorized = (message: string, given: HeadersInit) => {
+  const headers = new Headers(given);
   headers.delete("content-length");
   headers.set("content-type", "application/json");
-  return new Response(
-    JSON.stringify({ error: message, code: "unauthorized" }),
-    {
-      status: 401,
-      headers,
-    },
-  );
+  return new Respond({
+    response: new Response(
+      JSON.stringify({ error: message, code: "unauthorized" }),
+      { status: 401, headers },
+    ),
+  });
 };
+const calling = (crm: Crm["Service"], session: Effect.Effect<Session, Shut>) =>
+  Effect.map(
+    // A list of tools asks for each of them whether the member may write.
+    Effect.cached(Effect.flatMap(session, crm.memberOf)),
+    (member) => Context.make(Caller, { session, member }),
+  );
 
-/**
- * With Agent Access: everybody in an organization is a member of its CRM from their first request. A person
- * may write. An agent may do what its scopes say, and only in the organization it was allowed for.
- */
-export function accessDoor(db: Database, people: People, origin: string): Door {
-  const organizationAt = accessDirectories(db, people);
-  return {
-    async page(request) {
-      const handled = await people.handle(request);
-      if (handled) return handled;
-      if (new URL(request.url).pathname !== "/") return null;
-      return (await people.who(request)) ? null : people.ask(request);
-    },
-    async enter(request) {
-      const asAgent =
-        forAgents(request) || request.headers.has("authorization");
-      const who = asAgent
-        ? await people.agent(request)
-        : await people.who(request);
-      if (who instanceof Response)
-        return unauthorized(
-          "Connect this agent again in Agent Access.",
-          new Headers(who.headers),
-        );
-      if (!who) refuse("signed_out", "Sign in again.");
-      if (
-        !asAgent &&
-        request.method !== "GET" &&
-        request.headers.get("origin") !== origin
-      )
-        refuse("forbidden", "Cross-origin request refused");
-
-      const organization = organizationOf(
-        who,
-        request.headers.get("x-organization"),
-      );
-      const { directory, memberOf } = organizationAt(organization);
-      const member = await memberOf(who.person.id);
-      const agent = agentOf(who);
-      const trace = traceOf(request);
-      const via = !forAgents(request) ? "api" : agent?.kit ? "kit" : "mcp";
-      const session: Session = {
-        organization,
-        member,
-        write: !agent || agent.scopes.includes("write"),
-        via,
-        ...(agent && {
-          agent: { id: agent.agent.id, ...(trace && { trace }) },
-        }),
-      };
-      return {
-        me: {
-          organization,
-          organizations: who.organizations.map(({ id, name }) => ({
-            id,
-            name,
-          })),
-        },
-        kit: via === "kit",
-        caller: callerOf(
-          () => new Crm(db, session, directory),
-          agent
-            ? (ended) => people.record(agent, { ...ended, trace })
-            : undefined,
-        ),
-      };
-    },
-  };
-}
-
+/** The organization in which they work with this request. */
 function organizationOf(
   who: Identity | AgentIdentity,
   asked: string | null,
-): string {
+): Result.Result<OrganizationId, Forbidden> {
   const agent = agentOf(who);
   const id = asked ?? (agent ? agent.organization : who.organizations[0]?.id);
   const belongs =
     who.organizations.some((organization) => organization.id === id) &&
     who.principals.includes(`organization:${id}`);
   if (!id || !belongs || (agent && agent.organization !== id))
-    refuse("forbidden", OUTSIDE);
+    return Result.fail(new Forbidden({ message: OUTSIDE }));
   // A pass for somebody's personal products does not open what belongs to their organization.
   if (agent && (!agent.scopes.includes("read") || agent.kit?.personal))
-    refuse("forbidden", "Allow this agent to read CRM in Agent Access.");
-  return id;
+    return Result.fail(
+      new Forbidden({
+        message: "Allow this agent to read CRM in Agent Access.",
+      }),
+    );
+  return Result.succeed(OrganizationId.make(id));
 }
 
+/**
+ * With Agent Access: everybody in an organization is a member of its CRM from their first request. A person
+ * may write. An agent may do what its scopes say, and only in the organization it was allowed for.
+ */
+export const accessDoor = (origin: string) =>
+  Layer.effect(
+    Door,
+    Effect.gen(function* () {
+      const people = yield* People;
+      const directory = yield* Directory;
+      const crm = yield* Crm;
+      const absent = {
+        AccessRefused: () => Effect.fail(away()),
+        AccessUnreachable: () => Effect.fail(away()),
+      };
+      const personOf = (request: Request) =>
+        Effect.catchTags(people.who(request), absent);
+      const agentIn = (request: Request) =>
+        Effect.catchTags(people.agent(request), {
+          ...absent,
+          Respond: ({ response }) =>
+            Effect.fail(
+              unauthorized(
+                "Connect this agent again in Agent Access.",
+                response.headers,
+              ),
+            ),
+        });
+      return Door.of({
+        page: Effect.fn("Door.page")(function* (request) {
+          const handled = yield* people.handle(request);
+          if (handled) return handled;
+          if (new URL(request.url).pathname !== "/") return null;
+          return (yield* personOf(request)) ? null : people.ask(request);
+        }),
+        enter: Effect.fn("Door.enter")(function* (request) {
+          const isAgent =
+            forAgents(request) || request.headers.has("authorization");
+          const who = isAgent
+            ? yield* agentIn(request)
+            : yield* personOf(request);
+          if (!who) return yield* new SignedOut({ message: "Sign in again." });
+          if (
+            !isAgent &&
+            request.method !== "GET" &&
+            request.headers.get("origin") !== origin
+          )
+            return yield* new Forbidden({
+              message: "Cross-origin request refused",
+            });
+
+          const organization = yield* Effect.fromResult(
+            organizationOf(who, request.headers.get("x-organization")),
+          );
+          const member = yield* directory.memberOf(organization, who.person.id);
+          const agent = agentOf(who);
+          const trace = traceOf(request);
+          const via = !forAgents(request) ? "api" : agent?.kit ? "kit" : "mcp";
+          const session: Session = {
+            organization,
+            member,
+            write: !agent || agent.scopes.includes("write"),
+            via,
+            ...(agent && {
+              agent: { id: agent.agent.id, ...(trace && { trace }) },
+            }),
+          };
+          return {
+            me: {
+              organization,
+              organizations: who.organizations.map(({ id, name }) => ({
+                id,
+                name,
+              })),
+            },
+            kit: via === "kit",
+            scopes: agent ? agent.scopes : people.scopes,
+            services: yield* calling(crm, Effect.succeed(session)),
+            ...(agent && {
+              record: ({ item, ...done }: Done) =>
+                people.record(agent, { ...done, item: item ?? null, trace }),
+            }),
+          };
+        }),
+      });
+    }),
+  );
+
+const EVERYTHING = ["read", "write"];
+/** The member whose token this is. */
+const byToken = Effect.fn("Door.byToken")(function* (
+  stored: Stored["Service"],
+  token: Redacted.Redacted,
+) {
+  const member = yield* stored
+    .of(LOCAL)
+    .read((rows) => membersIn(rows).ofToken(token));
+  return (
+    member ??
+    (yield* new Unauthorized({ message: "A valid CRM token is required" }))
+  );
+});
 /** Without Agent Access: one organization on one computer. Whoever has a member's token is that member. */
-export function localDoor(db: Database): Door {
-  const rows = db.of(LOCAL);
-  return {
-    page: async () => null,
-    async enter(request) {
-      const token = bearer(request) ?? "";
-      const member = await rows.read((rows) =>
-        new Members(rows).ofToken(token),
-      );
-      if (!member)
-        return unauthorized(
-          "A valid CRM token is required",
-          new Headers({ "www-authenticate": "Bearer" }),
+export const localDoor = Layer.effect(
+  Door,
+  Effect.gen(function* () {
+    const stored = yield* Stored;
+    const crm = yield* Crm;
+    return Door.of({
+      page: () => Effect.succeed(null),
+      enter: Effect.fn("Door.enter")(function* (request) {
+        const token = Redacted.make(bearer(request) ?? "");
+        const member = yield* Effect.catchTag(
+          byToken(stored, token),
+          "Unauthorized",
+          ({ message }) =>
+            Effect.fail(
+              unauthorized(message, { "www-authenticate": "Bearer" }),
+            ),
         );
-      const session: Session = {
-        organization: LOCAL,
-        member,
-        write: true,
-        via: forAgents(request) ? "mcp" : "api",
-      };
-      return {
-        me: {
+        const session: Session = {
           organization: LOCAL,
-          organizations: [{ id: LOCAL, name: "This computer" }],
-        },
-        kit: false,
-        caller: callerOf(() => new Crm(db, session, localDirectory)),
-      };
-    },
-  };
-}
+          member,
+          write: true,
+          via: forAgents(request) ? "mcp" : "api",
+        };
+        return {
+          me: {
+            organization: LOCAL,
+            organizations: [{ id: LOCAL, name: "This computer" }],
+          },
+          kit: false,
+          scopes: EVERYTHING,
+          services: yield* calling(crm, Effect.succeed(session)),
+        };
+      }),
+    });
+  }),
+);
+/**
+ * An agent on the same computer, which has the token of a member. The token is looked up for every request,
+ * because it can be revoked while the connection lasts.
+ */
+export const throughToken = Effect.fn("Door.throughToken")(function* (
+  token: Redacted.Redacted,
+) {
+  const stored = yield* Stored;
+  const crm = yield* Crm;
+  const session = Effect.map(byToken(stored, token), (member): Session => ({
+    ...{ organization: LOCAL, member },
+    ...{ write: true, via: "mcp" },
+  }));
+  return { scopes: EVERYTHING, services: yield* calling(crm, session) };
+});

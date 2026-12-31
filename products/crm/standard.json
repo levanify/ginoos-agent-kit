@@ -1,0 +1,234 @@
+{
+  "map": [
+    {
+      "path": "src/model.ts",
+      "kind": "data",
+      "holds": "Records of every kind: what creates one, what edits one, and what a list can be narrowed by."
+    },
+    {
+      "path": "src/answers.ts",
+      "kind": "data",
+      "holds": "What CRM gives back, for those who read it again."
+    },
+    {
+      "path": "src/codes.ts",
+      "kind": "data",
+      "holds": "The codes of refusals, with their status."
+    },
+    {
+      "path": "src/errors.ts",
+      "kind": "data",
+      "holds": "Each refusal as an error."
+    },
+    {
+      "path": "src/reading.ts",
+      "kind": "data",
+      "holds": "Reads input with a schema, and says what is wrong with it."
+    },
+    {
+      "path": "src/session.ts",
+      "kind": "data",
+      "holds": "Who asks, in which organization, and through what."
+    },
+    {
+      "path": "src/migrations.ts",
+      "kind": "data",
+      "holds": "The steps of the database. Released ones never change."
+    },
+    {
+      "path": "src/sqlite.ts",
+      "kind": "data",
+      "holds": "How the file of an earlier version is taken over."
+    },
+    {
+      "path": "src/version.ts",
+      "kind": "data",
+      "holds": "The version of the package."
+    },
+    {
+      "path": "src/rights.ts",
+      "kind": "rules",
+      "holds": "Who sees a record, and who may make it private."
+    },
+    {
+      "path": "src/records.ts",
+      "kind": "rules",
+      "holds": "The records that one member sees, and what a save does to them."
+    },
+    {
+      "path": "src/rules.ts",
+      "kind": "rules",
+      "holds": "Links between records, days in a time zone, and which follow-ups are open."
+    },
+    {
+      "path": "src/import.ts",
+      "kind": "rules",
+      "holds": "Reads a CSV of people, and finds those that are new."
+    },
+    {
+      "path": "src/search.ts",
+      "kind": "rules",
+      "holds": "Finds a name as people type it."
+    },
+    {
+      "path": "src/settings.ts",
+      "kind": "settings",
+      "holds": "Everything that the programs are told from outside."
+    },
+    {
+      "path": "src/stored.ts",
+      "kind": "services",
+      "holds": "The only way to the rows of an organization."
+    },
+    {
+      "path": "src/members.ts",
+      "kind": "services",
+      "holds": "Who is or was in an organization, and their tokens."
+    },
+    {
+      "path": "src/directory.ts",
+      "kind": "services",
+      "holds": "Brings the members up to date with Agent Access."
+    },
+    {
+      "path": "src/people.ts",
+      "kind": "services",
+      "holds": "Who sent a request."
+    },
+    {
+      "path": "src/crm.ts",
+      "kind": "services",
+      "holds": "What a member can do, with keys for retries and the history."
+    },
+    {
+      "path": "src/restriction.ts",
+      "kind": "services",
+      "holds": "Takes back what was shown to too many people."
+    },
+    {
+      "path": "src/demo.ts",
+      "kind": "services",
+      "holds": "Fictional work for the demo."
+    },
+    {
+      "path": "src/actions.ts",
+      "kind": "actions",
+      "holds": "Everything that agents, programs and the page can do, once."
+    },
+    {
+      "path": "src/tools.ts",
+      "kind": "edge",
+      "holds": "The actions as tools, for agents directly and through Agent Kit."
+    },
+    {
+      "path": "src/openapi.ts",
+      "kind": "edge",
+      "holds": "The actions as a document of the HTTP API."
+    },
+    {
+      "path": "src/web.ts",
+      "kind": "edge",
+      "holds": "Every address of the server."
+    },
+    {
+      "path": "src/panel.ts",
+      "kind": "views",
+      "holds": "The record view that Agent Kit opens."
+    },
+    {
+      "path": "src/calls.ts",
+      "kind": "client",
+      "holds": "Calls a CRM over HTTP, with Effect."
+    },
+    {
+      "path": "src/today.ts",
+      "kind": "client",
+      "holds": "Days and open follow-ups by the clock of whoever asks."
+    },
+    {
+      "path": "src/promises.ts",
+      "kind": "runtime",
+      "holds": "The client and the checks of input for others, with promises."
+    },
+    {
+      "path": "src/client.ts",
+      "kind": "index",
+      "holds": "What the package exports."
+    },
+    {
+      "path": "src/effect.ts",
+      "kind": "index",
+      "holds": "What the package exports as ./effect, for programs on Effect."
+    },
+    {
+      "path": "src/schema.ts",
+      "kind": "index",
+      "holds": "What the package exports as ./schema."
+    },
+    {
+      "path": "src/views.tsx",
+      "kind": "pages",
+      "holds": "Parts of pages that other apps use too, exported as ./react."
+    },
+    {
+      "path": "src/live.ts",
+      "kind": "start",
+      "holds": "Puts the services together. Every program takes them from here."
+    },
+    {
+      "path": "src/server.ts",
+      "kind": "start",
+      "holds": "Starts the server."
+    },
+    {
+      "path": "src/mcp.ts",
+      "kind": "start",
+      "holds": "Starts MCP over stdio."
+    },
+    {
+      "path": "src/member.ts",
+      "kind": "start",
+      "holds": "The command for members."
+    },
+    {
+      "path": "src/backup.ts",
+      "kind": "start",
+      "holds": "The command that copies the database."
+    },
+    {
+      "path": "src/privacy.ts",
+      "kind": "start",
+      "holds": "The command that finds and restricts linked tasks."
+    },
+    {
+      "path": "src/database.ts",
+      "kind": "start",
+      "holds": "An open database for programs with promises."
+    },
+    {
+      "path": "src/http.ts",
+      "kind": "start",
+      "holds": "The server as a function, for programs with promises."
+    },
+    {
+      "path": "app/",
+      "kind": "pages",
+      "holds": "The page: one model in state.ts, and the parts that draw it."
+    },
+    {
+      "path": "tests/",
+      "kind": "tests",
+      "holds": "Tests, with every answer word for word in answers.test.ts and answers-mcp.test.ts."
+    },
+    {
+      "path": "evals/",
+      "kind": "script",
+      "holds": "The benchmark of search."
+    },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "The shared standard and the benchmark runner."
+    }
+  ]
+}

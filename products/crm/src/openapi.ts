@@ -1,16 +1,17 @@
-import { z } from "zod";
-import { REFUSALS } from "./errors.ts";
-import { changes, kinds, schemas } from "./schema.ts";
+/** OpenAPI for programs, made from the routes of src/actions.ts. */
+import { inputJsonSchema } from "@agent-kit/product/effect/schema";
+import { bodyOf } from "./actions.ts";
+import { REFUSALS } from "./codes.ts";
+import { kinds } from "./model.ts";
+import { api } from "./tools.ts";
 import { version } from "./version.ts";
 
-const parameters = [
-  {
-    in: "path",
-    name: "id",
-    required: true,
-    schema: { type: "string", format: "uuid" },
-  },
-];
+const id = {
+  in: "path",
+  name: "id",
+  required: true,
+  schema: { type: "string", format: "uuid" },
+};
 const key = {
   in: "header",
   name: "Idempotency-Key",
@@ -23,6 +24,15 @@ const member = {
     "The id of the member who writes. Refused as signed_out when somebody else is signed in by then.",
   schema: { type: "string", format: "uuid" },
 };
+const filters = [
+  ...["q", "related", "limit", "offset", "ownerId", "status", "dueThrough"],
+].map((name) => ({
+  name,
+  in: "query",
+  schema: {
+    type: ["limit", "offset"].includes(name) ? "integer" : "string",
+  },
+}));
 const refusal = (description: string) => ({
   description,
   content: {
@@ -37,86 +47,56 @@ const responses = {
   "404": refusal("Unavailable record"),
   "409": refusal("Stale version or idempotency conflict"),
 };
-function operation(summary: string, schema?: z.ZodType, withId = false) {
+/** What a route takes and gives, in the form that programs have read since the first version. */
+function operation(name: string, path: string, summary: string) {
+  const body = bodyOf(name);
   return {
     summary,
     parameters: [
-      ...(withId ? parameters : []),
-      ...(schema ? [key, member] : []),
+      ...(path.includes("/:id") ? [id] : []),
+      ...(name === "search" ? filters : []),
+      ...(body ? [key, member] : []),
     ],
     responses,
-    ...(schema
-      ? {
-          requestBody: {
-            required: true,
-            content: {
-              "application/json": {
-                schema: z.toJSONSchema(schema, {
-                  io: "input",
-                  target: "draft-2020-12",
-                }),
-              },
+    ...(body && {
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $schema: "https://json-schema.org/draft/2020-12/schema",
+              ...inputJsonSchema(body),
             },
           },
-        }
-      : {}),
+        },
+      },
+    }),
   };
 }
-const paths: Record<string, unknown> = {
+
+const paths: Record<string, Record<string, ReturnType<typeof operation>>> = {
+  // Who asks is no action: nobody has to hear that a page looked.
   "/me": {
-    get: operation("Your organization, and those you can switch to"),
-  },
-  "/workspace": {
-    get: operation("All visible records, identity, stages and members"),
-  },
-  "/import": {
-    post: operation(
-      "Preview or import people from CSV",
-      z.strictObject({ csv: z.string(), commit: z.boolean() }),
+    get: operation(
+      "me",
+      "/me",
+      "Your organization, and those you can switch to",
     ),
   },
 };
-for (const k of kinds) {
-  paths[`/${k}`] = {
-    get: {
-      ...operation(`List ${k}`),
-      parameters: [
-        "q",
-        "related",
-        "limit",
-        "offset",
-        "ownerId",
-        "status",
-        "dueThrough",
-      ].map((name) => ({
-        name,
-        in: "query",
-        schema: {
-          type: ["limit", "offset"].includes(name) ? "integer" : "string",
-        },
-      })),
-    },
-    post: operation(`Create in ${k}`, schemas[k]),
-  };
-  paths[`/${k}/{id}`] = {
-    get: operation("Current record", undefined, true),
-    patch: operation(
-      "Apply versioned changes",
-      z.strictObject({ version: z.int().positive(), changes: changes[k] }),
-      true,
-    ),
-  };
-  paths[`/${k}/{id}/context`] = {
-    get: operation(
-      "Linked pursuits, open tasks and ten recent interactions",
-      undefined,
-      true,
-    ),
-  };
-  paths[`/${k}/{id}/history`] = {
-    get: operation("Earlier revisions, latest first", undefined, true),
-  };
+for (const { name, path = "", method, description } of api.actions) {
+  // A route that takes every kind of record is a path for each of them.
+  const all = path.startsWith("/:kind") ? kinds : [""];
+  for (const kind of all) {
+    const address = path.replace(":kind", kind).replace(":id", "{id}");
+    const summary = name === "search" ? `${description} ${kind}` : description;
+    paths[address] = {
+      ...paths[address],
+      [method.toLowerCase()]: operation(name, path, summary),
+    };
+  }
 }
+
 export const spec = {
   openapi: "3.1.0",
   info: { title: "Agent CRM", version },

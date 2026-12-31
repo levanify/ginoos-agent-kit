@@ -38,9 +38,14 @@
           "level": "error",
           "options": {
             "paths": {
-              "@agent-kit/database": "Only src/database.ts opens the database. Ask for the rows of one organization with `db.of(organization)`.",
+              "@agent-kit/database/effect": {
+                "importNames": ["Database"],
+                "message": "Only src/stored.ts reads and writes the database. Ask it for the rows of one organization with `stored.of(organization)`."
+              },
+              "@agent-kit/database": "This is the entry with promises. Use src/stored.ts.",
               "node:sqlite": "Data is in Postgres. Only the file of an earlier version is SQLite, and src/sqlite.ts says how it is taken over.",
-              "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
+              "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give.",
+              "@agent-access/client/effect": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
             }
           }
         }
@@ -53,13 +58,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "src/people.ts",
-        "src/directory.ts",
-        "src/http.ts",
-        "src/server.ts",
-        "src/problem.ts"
-      ],
+      "includes": ["src/people.ts", "src/directory.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -67,7 +66,11 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@agent-kit/database": "Only src/database.ts opens the database. Ask for the rows of one organization with `db.of(organization)`.",
+                  "@agent-kit/database/effect": {
+                    "importNames": ["Database"],
+                    "message": "Only src/stored.ts reads and writes the database. Ask it for the rows of one organization with `stored.of(organization)`."
+                  },
+                  "@agent-kit/database": "This is the entry with promises. Use src/stored.ts.",
                   "node:sqlite": "Data is in Postgres. Only the file of an earlier version is SQLite, and src/sqlite.ts says how it is taken over."
                 }
               }
@@ -77,7 +80,13 @@
       }
     },
     {
-      "includes": ["src/database.ts", "src/migrations.ts", "src/sqlite.ts"],
+      "includes": [
+        "src/stored.ts",
+        "src/backup.ts",
+        "src/database.ts",
+        "src/migrations.ts",
+        "src/sqlite.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -86,7 +95,8 @@
               "options": {
                 "paths": {
                   "node:sqlite": "Data is in Postgres. Only the file of an earlier version is SQLite, and src/sqlite.ts says how it is taken over.",
-                  "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
+                  "@agent-access/client": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give.",
+                  "@agent-access/client/effect": "Only src/people.ts and src/directory.ts ask Agent Access about people. Work with the Session and the Directory they give."
                 }
               }
             }
@@ -95,23 +105,16 @@
       }
     },
     {
-      "includes": ["app/**"],
+      "includes": ["src/live.ts", "src/http.ts"],
       "linter": {
         "rules": {
           "style": {
             "noRestrictedImports": {
               "level": "error",
               "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "**/src/*",
-                      "!**/src/client.ts",
-                      "!**/src/views.tsx"
-                    ],
-                    "message": "The page is a client like any other. Import src/client.ts or src/views.tsx, and ask the server for the rest."
-                  }
-                ]
+                "paths": {
+                  "node:sqlite": "Data is in Postgres. Only the file of an earlier version is SQLite, and src/sqlite.ts says how it is taken over."
+                }
               }
             }
           }

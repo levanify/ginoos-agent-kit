@@ -1,117 +1,31 @@
-import { existsSync } from "node:fs";
-import {
-  type Database as Postgres,
-  openDatabase,
-  type Sql,
-  type Value,
-} from "@agent-kit/database";
-import { z } from "zod";
-import { MIGRATIONS, ORGANIZATION, ROLE } from "./migrations.ts";
-import { SQLITE } from "./sqlite.ts";
+/** An open database for programs with promises, such as the pilot of Agent Kit. src/http.ts serves it. */
+import type { Database as Open } from "@agent-kit/database/effect";
+import { type Effect, Layer, ManagedRuntime } from "effect";
+import { databaseAt, type Place } from "./live.ts";
+import { Stored } from "./stored.ts";
 
-/**
- * SQL that names the organization it is about, which is always `$1`. The compiler refuses a statement that does
- * not. One that names it and still asks for others finds nothing, because of the rules in src/migrations.ts.
- */
-type Scoped = `${string}organization${string}$1${string}`;
+const layerOf = (place: Place) =>
+  Stored.layer.pipe(Layer.provideMerge(databaseAt(place)));
+type Holds = Stored | Open;
 
-/** The rows of one organization. The values that are given stand in the text from `$2` on. */
-export interface Rows {
-  all<T extends object>(sql: Scoped, values?: readonly Value[]): Promise<T[]>;
-  get<T extends object>(
-    sql: Scoped,
-    values?: readonly Value[],
-  ): Promise<T | undefined>;
-  /** Gives how many rows changed. */
-  run(sql: Scoped, values?: readonly Value[]): Promise<number>;
-}
-/** There is no other way to read or change what is stored. */
-export interface Organization {
-  /**
-   * Waits for nobody, and cannot write. Another request can write between two statements here, and the second one
-   * then sees it.
-   */
-  read<T>(work: (rows: Rows) => Promise<T>): Promise<T>;
-  /** All of it or nothing, one after the other in each organization. So what it read stays true until it ends. */
-  write<T>(work: (rows: Rows) => Promise<T>): Promise<T>;
-}
-
-const rowsOf = (sql: Sql, organization: string): Rows => ({
-  all: (text, values = []) => sql.all(text, [organization, ...values]),
-  get: (text, values = []) => sql.one(text, [organization, ...values]),
-  run: (text, values = []) => sql.run(text, [organization, ...values]),
-});
-
-interface Options {
-  /** Most connections to a server. */
-  pool?: number | undefined;
-  /** Fills a new database on a server from the SQLite file of an earlier version. */
-  file?: string | undefined;
-  /** Starts from a copy that `copy` made. */
-  start?: Blob | undefined;
-}
 export class Database {
-  readonly #db: Postgres;
-  private constructor(db: Postgres) {
-    this.#db = db;
+  readonly #runtime;
+  private constructor(place: Place) {
+    this.#runtime = ManagedRuntime.make(layerOf(place));
   }
   /** `url` is a server, a folder, `memory:` or the SQLite file of an earlier version. */
-  static async open(url: string, { pool, file, start }: Options = {}) {
-    return new Database(
-      await openDatabase({
-        url,
-        name: "crm",
-        migrations: MIGRATIONS,
-        pool,
-        start,
-        sqlite: { ...SQLITE, file },
-      }),
-    );
+  static open(
+    url: string,
+    options: Omit<Place, "url"> = {},
+  ): Promise<Database> {
+    const database = new Database({ ...options, url });
+    return database.#runtime.context().then(() => database);
   }
-  /** The database that the settings name. A misspelled path makes no new one if `create` is false. */
-  static async fromSettings({ create = true } = {}) {
-    const { DATABASE_URL, DATABASE_POOL, SQLITE_FILE } = process.env;
-    if (!DATABASE_URL) {
-      const path = process.env.CRM_DB || (exists(OLD) ? OLD : "data/crm");
-      if (!create && !exists(path))
-        throw Error(`There is no database at ${path}`);
-      return Database.open(path);
-    }
-    return Database.open(DATABASE_URL, {
-      pool: DATABASE_POOL
-        ? z.coerce.number().int().positive().parse(DATABASE_POOL)
-        : undefined,
-      file: SQLITE_FILE || undefined,
-    });
+  /** What works with this database. */
+  run<A, E>(work: Effect.Effect<A, E, Holds>): Promise<A> {
+    return this.#runtime.runPromise(work);
   }
-  of(organization: string): Organization {
-    const as = (settings: Record<string, string> = {}) => ({
-      role: ROLE,
-      settings: { [ORGANIZATION]: organization, ...settings },
-    });
-    return {
-      read: (work) =>
-        this.#db.transaction((sql) => work(rowsOf(sql, organization)), {
-          as: as({ transaction_read_only: "on" }),
-        }),
-      write: (work) =>
-        this.#db.transaction((sql) => work(rowsOf(sql, organization)), {
-          lock: `organization:${organization}`,
-          as: as(),
-        }),
-    };
-  }
-  /** A copy of everything, only of a database that is not on a server. */
-  copy() {
-    return this.#db.copy();
-  }
-  close() {
-    return this.#db.close();
+  close(): Promise<void> {
+    return this.#runtime.dispose();
   }
 }
-
-/** Where versions before v0.4 had their data. */
-const OLD = "data/crm.sqlite";
-/** Whether something is there, or the data of an old file that moved and may be gone since. */
-const exists = (path: string) =>
-  existsSync(path) || existsSync(`${path}.postgres`);

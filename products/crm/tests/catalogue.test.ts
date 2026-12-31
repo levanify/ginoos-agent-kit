@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as client from "../src/client.ts";
 import { application } from "../src/http.ts";
+import { kinds } from "../src/model.ts";
+import * as effect from "../src/effect.ts";
 import * as schema from "../src/schema.ts";
 import { database, organizations } from "./crew.ts";
 import { run } from "./shell.ts";
@@ -35,10 +37,17 @@ test("the catalogue has every tool and panel", async (t) => {
 test("the catalogue has every endpoint", async (t) => {
   const { routes } = application(await database(t), "http://localhost");
   const offered = routes
-    // Those with a star stand in front of others, or refuse what is not there.
-    .filter(({ method, path }) => method !== "ALL" && !path.endsWith("*"))
-    .map(({ method, path }) => `${method} ${path}`);
-  same("endpoints", offered);
+    // MCP is a POST. Every other method only hears that.
+    .filter(({ method, path }) => path !== "/mcp" || method === "POST")
+    .map(({ method, path }) => `${method} ${path}`)
+    // Each kind of record has its own route to write it.
+    .map((route) =>
+      kinds.reduce(
+        (all, kind) => all.replace(`/v1/${kind}`, "/v1/:kind"),
+        route,
+      ),
+    );
+  same("endpoints", [...new Set(offered)]);
 });
 
 test("the catalogue has everything that the package exports", () => {
@@ -47,6 +56,7 @@ test("the catalogue has everything that the package exports", () => {
   );
   const modules: Record<string, string[]> = {
     ".": Object.keys(client),
+    "./effect": Object.keys(effect),
     "./schema": Object.keys(schema),
     "./react": [...views].map(([, name = ""]) => name),
   };

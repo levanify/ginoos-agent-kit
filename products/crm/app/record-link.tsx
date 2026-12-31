@@ -1,21 +1,18 @@
 import { ArrowUpRight } from "lucide-react";
-import type { Workspace } from "../src/client.ts";
+import type { Workspace } from "../src/model.ts";
 import { Avatar } from "../src/views.tsx";
 import type { Draft, Item } from "./names.ts";
+import { tell } from "./store.ts";
 
-export function RecordLink({
-  w,
-  item,
-  open,
-}: {
-  w: Workspace;
-  item: Item;
-  open: (item: Item) => void;
-}) {
+export function RecordLink({ w, item }: { w: Workspace; item: Item }) {
   const { name } = item.record;
   const r: Draft = item.record;
   return (
-    <button type="button" className="item" onClick={() => open(item)}>
+    <button
+      type="button"
+      className="item"
+      onClick={() => tell({ is: "open", item })}
+    >
       <Avatar name={name} />
       <span className="fill">
         <b>{name}</b>

@@ -13,13 +13,11 @@ export function CompanyForm({
   record,
   draft,
   busy,
-  submit,
 }: FormProps<"companies">) {
   return (
     <Form
       kind="companies"
       busy={busy}
-      submit={submit}
       read={(form) => ({
         domain: text(form, "domain"),
         sector: text(form, "sector"),

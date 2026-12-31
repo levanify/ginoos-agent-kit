@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { channels, day } from "../../src/client.ts";
+import { channels } from "../../src/model.ts";
+import { day } from "../../src/today.ts";
+import { tell } from "../store.ts";
 import {
   About,
   Check,
@@ -22,10 +24,9 @@ export function InteractionForm({
   w,
   record,
   draft,
+  choices: { followsUp },
   busy,
-  submit,
 }: FormProps<"interactions">) {
-  const [followsUp, setFollowsUp] = useState(false);
   const [minute] = useState(() =>
     localMinute(record ? new Date(record.occurredAt) : new Date()),
   );
@@ -33,7 +34,6 @@ export function InteractionForm({
     <Form
       kind="interactions"
       busy={busy}
-      submit={submit}
       read={(form) => {
         const occurredAt = text(form, "occurredAt");
         return {
@@ -87,7 +87,12 @@ export function InteractionForm({
           <input
             type="checkbox"
             checked={followsUp}
-            onChange={(event) => setFollowsUp(event.target.checked)}
+            onChange={(event) =>
+              tell({
+                is: "change form",
+                choices: { followsUp: event.target.checked },
+              })
+            }
           />
           Create a follow-up
         </label>

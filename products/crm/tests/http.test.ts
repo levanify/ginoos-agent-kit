@@ -1,5 +1,6 @@
 /** What HTTP adds to the tools: lists that can be narrowed, imports, the OpenAPI document and who asks. */
 import assert from "node:assert/strict";
+import { get } from "node:http";
 import { test } from "node:test";
 import { type Filter, kinds } from "../src/client.ts";
 import { application } from "../src/http.ts";
@@ -45,10 +46,7 @@ test("the document describes every route of the API and no other", async (t) => 
   );
   const { routes } = application(db, url);
   const offered = routes
-    .filter(
-      ({ method, path }) =>
-        path.startsWith("/v1/") && !path.endsWith("*") && method !== "ALL",
-    )
+    .filter(({ path }) => path.startsWith("/v1/") && !path.endsWith("*"))
     .flatMap(({ method, path }) =>
       (path.includes(":kind") ? kinds : [""]).map(
         (kind) =>
@@ -108,4 +106,53 @@ test("the character 0, which Postgres refuses in a text, breaks nothing", async 
     });
     assert.equal(status, path.includes("?") ? 200 : 404, path);
   }
+});
+
+test("another spelling of a path is never a way around who asks", async (t) => {
+  const { url, a } = await local(t);
+  const { hostname, port } = new URL(url);
+  /** As it is written here. `fetch` would tidy it first. */
+  const status = (path: string, token?: string) =>
+    new Promise<number | undefined>((resolve, reject) => {
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      get({ hostname, port, path, headers }, (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      }).on("error", reject);
+    });
+  assert.equal(await status("/v1/companies"), 401);
+  assert.equal(await status("/v1/companies", a.token), 200);
+  for (const path of [
+    ...["/V1/companies", "/v1//companies", "//v1/companies", "/v1/companies/"],
+    ...["/%76%31/companies", "/v1;x/companies", "/health/../v1/companies"],
+    ...["/v1/%63ompanies", "/v1/workspace/", "/v1/Workspace", "/MCP"],
+    ...["/assets/../v1/companies", "/assets/%2e%2e/v1/companies"],
+  ])
+    assert.ok([400, 401, 404].includes((await status(path)) ?? 0), path);
+});
+
+test("a body that is too large is called that, also when nobody said how long it is", async (t) => {
+  const { url, a, viewer } = await local(t);
+  const send = async (path: string, token: string, size: number) => {
+    const text = JSON.stringify({ name: "Lumen" }).padEnd(size);
+    const init = {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      // A stream has no length to tell.
+      body: new Blob([text]).stream(),
+      duplex: "half",
+    };
+    const response = await fetch(`${url}${path}`, init);
+    return [response.status, await response.json()];
+  };
+  const tooLarge = [413, { error: "Request too large", code: "too_large" }];
+  for (const { token } of [a, viewer])
+    for (const path of ["/v1/companies", "/v1/import", "/mcp"])
+      assert.deepEqual(await send(path, token, 1_500_001), tooLarge, path);
+  const [status] = await send("/v1/companies", a.token, 1_500_000);
+  assert.equal(status, 200);
 });

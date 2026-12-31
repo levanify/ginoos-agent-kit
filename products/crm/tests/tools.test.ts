@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { type TestContext, test } from "node:test";
 import type { Done } from "@agent-access/client";
 import type { ToolName } from "../src/actions.ts";
-import { first, membersOf, organizations } from "./crew.ts";
+import { first, membersOf, organizations, rowsOf } from "./crew.ts";
 
 /** Records of Alex, at version 1. The deal is only for Alex. */
 type Prepared = Record<
@@ -202,19 +202,15 @@ async function prepare(t: TestContext) {
   };
   /** Everything that is stored for the team. */
   const everything = () =>
-    db
-      .of(team)
-      .read(async (rows) => [
-        await rows.all(
-          "SELECT * FROM records WHERE organization=$1 ORDER BY id",
-        ),
-        await rows.all(
-          "SELECT * FROM history WHERE organization=$1 ORDER BY id,version",
-        ),
-        await rows.all(
-          "SELECT * FROM receipts WHERE organization=$1 ORDER BY key",
-        ),
-      ]);
+    rowsOf(db, team).read(async (rows) => [
+      await rows.all("SELECT * FROM records WHERE organization=$1 ORDER BY id"),
+      await rows.all(
+        "SELECT * FROM history WHERE organization=$1 ORDER BY id,version",
+      ),
+      await rows.all(
+        "SELECT * FROM receipts WHERE organization=$1 ORDER BY key",
+      ),
+    ]);
   const http = async (
     [method, path, body]: [string, string, object?],
     headers: Record<string, string> = {},

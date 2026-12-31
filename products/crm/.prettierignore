@@ -4,3 +4,4 @@ scripts/standard.mjs
 vendor
 scripts/bench.mjs
 evals/baselines
+tests/answers

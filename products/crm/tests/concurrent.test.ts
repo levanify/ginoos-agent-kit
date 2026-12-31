@@ -5,11 +5,8 @@ import { type TestContext, test } from "node:test";
 import { setTimeout as after } from "node:timers/promises";
 import { pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
-import { Crm } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
-import { accessDirectories, localDirectory } from "../src/directory.ts";
-import { CrmError } from "../src/errors.ts";
-import { membersOf } from "./crew.ts";
+import { codeOf, crmOf, directoryOf, membersOf, rowsOf } from "./crew.ts";
 
 /** Two servers with one database. The built-in one has only one server, which is then both of them. */
 async function servers(t: TestContext) {
@@ -32,12 +29,7 @@ async function colleagues(t: TestContext) {
     (await members.add("Alex")).id,
     (await members.add("Pat")).id,
   ]);
-  const crm = (db: Database, member = "") =>
-    new Crm(
-      db,
-      { organization, member, write: true, via: "api" },
-      localDirectory,
-    );
+  const crm = (db: Database, member = "") => crmOf(db, organization, member);
   return { alex: crm(one, alex), again: crm(two, alex), pat: crm(two, pat) };
 }
 /** Does it `times` times at once, in turn as each of them, and gives every answer or the code of its refusal. */
@@ -53,8 +45,7 @@ const atOnce = <A, T>(
       try {
         return await work(one, n);
       } catch (error) {
-        if (error instanceof CrmError) return error.code;
-        throw error;
+        return codeOf(error);
       }
     }),
   );
@@ -113,12 +104,12 @@ test("somebody whose first requests come at once is one member", async (t) => {
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
   for (let n = 0; n < 20; n++) access.person(`Person ${n}`, team);
-  const directories = [one, two].map((db) =>
-    accessDirectories(db, access)(team),
+  const directories = await Promise.all(
+    [one, two].map((db) => directoryOf(db, access, team)),
   );
   // Some of them read the list of everybody as well.
   const ids = await atOnce(12, directories, async (at, n) => {
-    if (n % 3 === 0) await at.directory.readAll();
+    if (n % 3 === 0) await at.readAll();
     return at.memberOf(alex.id);
   });
   assert.equal(new Set(ids).size, 1);
@@ -149,11 +140,9 @@ test("a write waits for another one of its organization, and for nobody else", a
     if (shared) {
       await add(two, elsewhere, "Elsewhere");
       // A read is not kept waiting, and sees nothing that is not complete.
-      const list = await two
-        .of(here)
-        .read((rows) =>
-          rows.all("SELECT name FROM members WHERE organization=$1"),
-        );
+      const list = await rowsOf(two, here).read((rows) =>
+        rows.all("SELECT name FROM members WHERE organization=$1"),
+      );
       assert.deepEqual(list, []);
     }
     await after(100);
@@ -173,11 +162,9 @@ test("a write waits for another one of its organization, and for nobody else", a
 test("what only reads cannot write", async (t) => {
   const { one } = await servers(t);
   await assert.rejects(
-    one
-      .of("org")
-      .read((rows) =>
-        rows.run("UPDATE members SET name='x' WHERE organization=$1"),
-      ),
+    rowsOf(one, "org").read((rows) =>
+      rows.run("UPDATE members SET name='x' WHERE organization=$1"),
+    ),
     /read-only transaction/,
   );
 });

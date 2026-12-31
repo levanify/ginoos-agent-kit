@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CrmClient } from "../src/client.ts";
-import { first, membersOf, organizations } from "./crew.ts";
+import { first, membersOf, organizations, rowsOf } from "./crew.ts";
 
 const deal = {
   name: "Series A",
@@ -282,11 +282,9 @@ test("a repeated key gives the first receipt and writes once, through every conn
   });
   assert.equal((await direct.api.workspace()).companies.length, 1);
   // One write leaves one event, with the agent and the trace of the gateway.
-  const events = await db
-    .of(team)
-    .read((rows) =>
-      rows.all("SELECT action,trace FROM events WHERE organization=$1"),
-    );
+  const events = await rowsOf(db, team).read((rows) =>
+    rows.all("SELECT action,trace FROM events WHERE organization=$1"),
+  );
   assert.deepEqual(events, [{ action: "POST companies", trace }]);
   const history = await direct.api.history(
     "companies",
@@ -382,7 +380,7 @@ test("a query that names no organization neither compiles nor runs", async (t) =
   const { db } = await organizations(t);
   await assert.rejects(
     // @ts-expect-error -- it would read the records of every organization.
-    db.of("org_team").read((rows) => rows.all("SELECT * FROM records")),
+    rowsOf(db, "org_team").read((rows) => rows.all("SELECT * FROM records")),
     /bind message|parameters/,
   );
 });
@@ -401,7 +399,7 @@ test("a query that asks for the rows of others finds and changes none, in any ta
       "key",
     );
   // Every table that a query can reach, so a new one without a rule fails here.
-  const tables = await db.of(team).read((rows) =>
+  const tables = await rowsOf(db, team).read((rows) =>
     rows.all<{ name: string }>(
       `SELECT table_name AS name FROM information_schema.tables
        WHERE table_schema='public' AND 'organization'<>$1 ORDER BY name`,
@@ -412,7 +410,7 @@ test("a query that asks for the rows of others finds and changes none, in any ta
     ["events", "history", "members", "receipts", "records"],
   );
   const count = (organization: string, table: string) =>
-    db.of(organization).read(async (rows) => {
+    rowsOf(db, organization).read(async (rows) => {
       const found = await rows.get<{ n: number }>(
         `SELECT count(*) AS n FROM ${table} WHERE organization=$1`,
       );
@@ -420,7 +418,7 @@ test("a query that asks for the rows of others finds and changes none, in any ta
     });
   for (const { name } of tables) {
     assert.equal(await count(rival, name), 1, name);
-    await db.of(team).write(async (rows) => {
+    await rowsOf(db, team).write(async (rows) => {
       const others = `${name} WHERE organization<>$1` as const;
       assert.deepEqual(await rows.all(`SELECT * FROM ${others}`), [], name);
       assert.equal(await rows.run(`DELETE FROM ${others}`), 0, name);
@@ -431,13 +429,11 @@ test("a query that asks for the rows of others finds and changes none, in any ta
     });
     // Nor can one give a row to others.
     await assert.rejects(
-      db
-        .of(team)
-        .write((rows) =>
-          rows.run(`UPDATE ${name} SET organization=$2 WHERE organization=$1`, [
-            rival,
-          ]),
-        ),
+      rowsOf(db, team).write((rows) =>
+        rows.run(`UPDATE ${name} SET organization=$2 WHERE organization=$1`, [
+          rival,
+        ]),
+      ),
       /row-level security/,
       name,
     );

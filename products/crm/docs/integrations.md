@@ -109,7 +109,7 @@ A nested `followUp` inherits all links and privacy from its parent. Supplying `p
 
 ## TypeScript
 
-Install the `.tgz` of a [release](https://github.com/levanify/agent-crm-sdk/releases), or make one with `pnpm build && npm pack`. The package is ESM and exports types and schemas. A refusal is thrown as `CrmError` with its `code`.
+Install the `.tgz` of a [release](https://github.com/levanify/agent-crm-sdk/releases), or make one with `pnpm build && npm pack`. The package is ESM and exports types and schemas. A refusal is thrown as `CrmError` with its `code`. It works with Effect inside, so install `effect` 4.2.3 beside it if your program uses Effect itself.
 
 ```ts
 import { CrmClient } from "agent-crm-sdk";
@@ -143,4 +143,4 @@ await crm.update(
 console.log(await crm.context("people", person.id));
 ```
 
-Amounts are integer minor units, e.g. 12500 for USD 125.00. Negative outcomes require a reason. Pipeline, deal access list, privacy, linked deal IDs and a task's source interaction are fixed. When no company links are supplied, logging an interaction snapshots the participants' current company IDs. Supply historical companies for backfilled meetings. See [schemas](../src/schema.ts) for the full set of fields.
+Amounts are integer minor units, e.g. 12500 for USD 125.00. Negative outcomes require a reason. Pipeline, deal access list, privacy, linked deal IDs and a task's source interaction are fixed. When no company links are supplied, logging an interaction snapshots the participants' current company IDs. Supply historical companies for backfilled meetings. See [the model](../src/model.ts) for the full set of fields.

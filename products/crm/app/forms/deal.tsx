@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
-import { useState } from "react";
-import { lost, type Pipeline, type Workspace } from "../../src/client.ts";
+import { lost, type Pipeline, type Workspace } from "../../src/model.ts";
 import {
   Check,
   Choose,
@@ -13,29 +12,28 @@ import {
   Owner,
   text,
 } from "./fields.tsx";
+import type { Choices, Role } from "../model.ts";
+import { tell } from "../store.ts";
 
 const pipelines = [
   "Sales",
   "Investment",
   "Fundraising",
 ] as const satisfies Pipeline[];
-type Role = { personId: string; role: string };
+const change = (choices: Partial<Choices>) =>
+  tell({ is: "change form", choices });
 
 export function DealForm({
   w,
   record,
   draft,
+  choices: { pipeline, stage, roles },
   busy,
-  submit,
 }: FormProps<"deals">) {
-  const [pipeline, setPipeline] = useState<Pipeline>(draft.pipeline ?? "Sales");
-  const [stage, setStage] = useState(draft.stage ?? w.pipelines[pipeline][0]);
-  const [roles, setRoles] = useState<Role[]>(draft.roles ?? []);
   return (
     <Form
       kind="deals"
       busy={busy}
-      submit={submit}
       read={(form) => ({
         companyId: text(form, "companyId"),
         pipeline,
@@ -72,8 +70,7 @@ export function DealForm({
                 (each) => each === event.target.value,
               );
               if (!chosen) return;
-              setPipeline(chosen);
-              setStage(w.pipelines[chosen][0]);
+              change({ pipeline: chosen, stage: w.pipelines[chosen][0] });
             }}
           >
             {pipelines.map((each) => (
@@ -85,7 +82,7 @@ export function DealForm({
           Stage
           <select
             value={stage}
-            onChange={(event) => setStage(event.target.value)}
+            onChange={(event) => change({ stage: event.target.value })}
           >
             {w.pipelines[pipeline].map((each) => (
               <option key={each}>{each}</option>
@@ -119,7 +116,7 @@ export function DealForm({
       {stage && lost.includes(stage) && (
         <Input label="Reason" name="reason" value={draft.reason} required />
       )}
-      <Stakeholders w={w} roles={roles} change={setRoles} />
+      <Stakeholders w={w} roles={roles} />
       {!record && (
         <>
           <Check label="Restrict to me and selected members" name="restrict" />
@@ -139,17 +136,13 @@ export function DealForm({
   );
 }
 
-function Stakeholders({
-  w,
-  roles,
-  change,
-}: {
-  w: Workspace;
-  roles: Role[];
-  change: (roles: Role[]) => void;
-}) {
+function Stakeholders({ w, roles }: { w: Workspace; roles: readonly Role[] }) {
   const set = (index: number, part: Partial<Role>) =>
-    change(roles.map((role, i) => (i === index ? { ...role, ...part } : role)));
+    change({
+      roles: roles.map((role, i) =>
+        i === index ? { ...role, ...part } : role,
+      ),
+    });
   return (
     <>
       {roles.map((role, index) => (
@@ -181,7 +174,9 @@ function Stakeholders({
           <button
             type="button"
             aria-label="Remove role"
-            onClick={() => change(roles.filter((_, i) => i !== index))}
+            onClick={() =>
+              change({ roles: roles.filter((_, i) => i !== index) })
+            }
           >
             <X size={16} />
           </button>
@@ -190,7 +185,9 @@ function Stakeholders({
       <button
         type="button"
         className="outline"
-        onClick={() => change([...roles, { personId: "", role: "" }])}
+        onClick={() =>
+          change({ roles: [...roles, { personId: "", role: "" }] })
+        }
       >
         + Stakeholder
       </button>

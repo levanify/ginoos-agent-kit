@@ -3,13 +3,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import * as fc from "fast-check";
-import { Crm } from "../src/crm.ts";
 import type { Database } from "../src/database.ts";
-import { localDirectory } from "../src/directory.ts";
-import { CrmError } from "../src/errors.ts";
 import { type Kind, kinds, linksOf } from "../src/schema.ts";
 import { fold } from "../src/search.ts";
-import { database, first, membersOf } from "./crew.ts";
+import { codeOf as told, crmOf, database, first, membersOf } from "./crew.ts";
 
 const numRuns = Number(process.env.FC_RUNS ?? 30);
 const due = "2026-05-01";
@@ -24,14 +21,7 @@ async function team(db: Database) {
       added.push((await members.add(name)).id);
     return added;
   });
-  const crms = ids.map(
-    (member) =>
-      new Crm(
-        db,
-        { organization, member, write: true, via: "api" },
-        localDirectory,
-      ),
-  );
+  const crms = ids.map((member) => crmOf(db, organization, member));
   return { ids, crms };
 }
 const codeOf = async (work: () => unknown) => {
@@ -39,7 +29,7 @@ const codeOf = async (work: () => unknown) => {
     await work();
     return null;
   } catch (error) {
-    return error instanceof CrmError ? error.code : String(error);
+    return told(error);
   }
 };
 

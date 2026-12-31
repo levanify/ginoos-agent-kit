@@ -7,7 +7,7 @@ import {
   SquareCheckBig,
   Users,
 } from "lucide-react";
-import type { Kind, Row, Workspace } from "../src/client.ts";
+import type { Kind, Row, Workspace } from "../src/model.ts";
 
 export const labels = {
   Today: "Today",

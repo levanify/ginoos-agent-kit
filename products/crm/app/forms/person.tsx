@@ -10,18 +10,11 @@ import {
   text,
 } from "./fields.tsx";
 
-export function PersonForm({
-  w,
-  record,
-  draft,
-  busy,
-  submit,
-}: FormProps<"people">) {
+export function PersonForm({ w, record, draft, busy }: FormProps<"people">) {
   return (
     <Form
       kind="people"
       busy={busy}
-      submit={submit}
       read={(form) => ({
         email: orNull(form, "email"),
         phone: text(form, "phone"),

@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright";
 import { CrmClient } from "../../src/client.ts";
-import { seed } from "../../src/demo.ts";
-import { first, local, organizations } from "../crew.ts";
+import { first, local, organizations, seeded } from "../crew.ts";
 import { add, edit, find, launch, save, visit } from "../desk.ts";
 
 const { SCREENSHOTS } = process.env;
@@ -16,7 +15,7 @@ async function picture(page: Page, name: string) {
 test("a local member works with every kind of record", async (t) => {
   const browser = await launch(t);
   const { db, a, b, api, url } = await local(t);
-  await seed(db, a.id);
+  await seeded(db, a.id);
   const { page, errors } = await visit(browser, `${url}/#token=${a.token}`);
   await page.getByText("My follow-ups").waitFor();
   assert.equal(new URL(page.url()).hash, "");

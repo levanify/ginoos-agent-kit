@@ -1,8 +1,8 @@
+/** Fictional work for the demo. */
+import { DateTime, Effect } from "effect";
 import { Crm } from "./crm.ts";
-import type { Database } from "./database.ts";
-import { localDirectory } from "./directory.ts";
-import { LOCAL } from "./members.ts";
-import { day } from "./schema.ts";
+import { dayAt } from "./rules.ts";
+import { Caller, LOCAL, type MemberId, type Session } from "./session.ts";
 
 /** Name, company, sector, title, pipeline, stage, amount, channel, notes, next action, due in days. */
 const examples = [
@@ -118,13 +118,21 @@ const pursuit = {
 };
 
 /** Fills the demo with fictional work of one member. */
-export async function seed(db: Database, member: string) {
-  const crm = new Crm(
-    db,
-    { organization: LOCAL, member, write: true, via: "demo" },
-    localDirectory,
-  );
-  for (const [i, example] of examples.entries()) {
+export const seed = Effect.fn("demo.seed")(function* (member: MemberId) {
+  const crm = yield* Crm;
+  const session: Session = {
+    ...{ organization: LOCAL, member },
+    ...{ write: true, via: "demo" },
+  };
+  const as = Caller.of({
+    session: Effect.succeed(session),
+    member: crm.memberOf(session),
+  });
+  const at = yield* DateTime.now;
+  const now = DateTime.toDateUtc(at);
+  const fill = Effect.fnUntraced(function* (i: number) {
+    const example = examples[i];
+    if (!example) return;
     const [
       name,
       company,
@@ -139,18 +147,18 @@ export async function seed(db: Database, member: string) {
       due,
     ] = example;
     const domain = `${company.toLowerCase().replaceAll(" ", "")}.example`;
-    const employer = await crm.create("companies", {
+    const employer = yield* crm.create("companies", {
       name: company,
       domain,
       sector,
     });
-    const person = await crm.create("people", {
+    const person = yield* crm.create("people", {
       name,
       title,
       email: `${name.toLowerCase().replace(/ .*/, "")}@${domain}`,
       companyId: employer.id,
     });
-    const deal = await crm.create("deals", {
+    const deal = yield* crm.create("deals", {
       name: `${company} ${pursuit[pipeline]}`,
       pipeline,
       companyId: employer.id,
@@ -158,19 +166,26 @@ export async function seed(db: Database, member: string) {
       amount: amount * 100,
       roles: [{ personId: person.id, role: title }],
     });
-    await crm.create("interactions", {
+    yield* crm.create("interactions", {
       name: `${channel} with ${name}`,
       notes,
       channel,
-      occurredAt: new Date(Date.now() - (i * 7 + 1) * 3600000).toISOString(),
+      occurredAt: DateTime.formatIso(
+        DateTime.subtract(at, { hours: i * 7 + 1 }),
+      ),
       personIds: [person.id],
       companyIds: [employer.id],
       dealIds: [deal.id],
       followUp: {
         name: next,
-        due: day(due),
+        due: dayAt(now, due),
         priority: i === 0 ? "High" : "Normal",
       },
     });
-  }
-}
+  });
+  yield* Effect.provideService(
+    Effect.forEach(examples.keys(), fill, { concurrency: 1, discard: true }),
+    Caller,
+    as,
+  );
+});

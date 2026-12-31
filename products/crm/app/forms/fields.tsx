@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
-import type { Kind, Row, Workspace } from "../../src/client.ts";
+import type { Kind, Row, Workspace } from "../../src/model.ts";
 import { type Draft, singular } from "../names.ts";
+import type { Choices } from "../model.ts";
+import { tell } from "../store.ts";
 
-/** What every form gets. `submit` takes what the form says as it is, and the schema checks it. */
+/** What every form gets. What it says is sent on as it is, and the schema checks it. */
 export interface FormProps<K extends Kind> {
   w: Workspace;
   record?: Row<K>;
   draft: Draft;
+  choices: Choices;
   busy: boolean;
-  submit: (data: Record<string, unknown>) => void;
 }
 
 export const text = (form: FormData, name: string) =>
@@ -21,13 +23,11 @@ export function Form({
   kind,
   busy,
   read,
-  submit,
   children,
 }: {
   kind: Kind;
   busy: boolean;
   read: (form: FormData) => Record<string, unknown>;
-  submit: (data: Record<string, unknown>) => void;
   children: ReactNode;
 }) {
   return (
@@ -35,10 +35,14 @@ export function Form({
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        submit({
-          name: text(form, "name"),
-          notes: text(form, "notes"),
-          ...read(form),
+        tell({
+          is: "submit",
+          data: {
+            name: text(form, "name"),
+            notes: text(form, "notes"),
+            ...read(form),
+          },
+          key: crypto.randomUUID(),
         });
       }}
     >

@@ -7,7 +7,7 @@ RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')" && \
     pnpm install --frozen-lockfile
-COPY tsconfig*.json ./
+COPY tsconfig*.json effect.json ./
 COPY src/ src/
 COPY app/ app/
 RUN pnpm build && pnpm prune --prod

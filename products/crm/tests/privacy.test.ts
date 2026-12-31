@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CrmClient } from "../src/client.ts";
-import { LOCAL } from "../src/members.ts";
-import { restrict, review } from "../src/privacy.ts";
+import { LOCAL } from "../src/session.ts";
+import { type Organization, Stored } from "../src/stored.ts";
+import { Effect } from "effect";
+import { restrict, review } from "../src/restriction.ts";
 import { first, local } from "./crew.ts";
 
 test("offline privacy recovery protects history and retires cached write responses", async (t) => {
   const { api, b, url, db, a } = await local(t);
-  const rows = db.of(LOCAL);
+  const inside = <A, E>(work: (rows: Organization) => Effect.Effect<A, E>) =>
+    db.run(Effect.flatMap(Stored, (stored) => work(stored.of(LOCAL))));
+  const found = () => inside((rows) => rows.read(review));
   const peer = new CrmClient(url, b.token);
   const parent = await api.create(
     "interactions",
@@ -26,13 +30,13 @@ test("offline privacy recovery protects history and retires cached write respons
     { name: "Confidential memo", ownerId: b.id },
     "edit",
   );
-  assert.equal((await rows.read(review))[0]?.id, task.id);
+  assert.equal((await found())[0]?.id, task.id);
   const makePrivate = (version: number) =>
-    rows.write((rows) => restrict(rows, task.id, version));
+    inside((rows) => rows.write((all) => restrict(all, task.id, version)));
   await assert.rejects(makePrivate(1), /Version changed/);
   assert.equal((await peer.get("tasks", task.id)).name, task.name);
   await makePrivate(2);
-  assert.equal((await rows.read(review)).length, 0);
+  assert.equal((await found()).length, 0);
   await assert.rejects(
     peer.update(
       "tasks",

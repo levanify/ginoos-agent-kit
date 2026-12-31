@@ -1,6 +1,7 @@
 /** What other apps import, from the client and for React. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
+import { Effect, type Schema } from "effect";
 import {
   createElement,
   type FunctionComponent,
@@ -25,6 +26,16 @@ import {
   schemas,
   templates,
 } from "../src/client.ts";
+import {
+  ContextOf,
+  call,
+  Everything,
+  History,
+  Imported,
+  ListOf,
+  Myself,
+  RowOf,
+} from "../src/effect.ts";
 import type * as Views from "../src/views.tsx";
 import { local } from "./crew.ts";
 
@@ -69,6 +80,48 @@ test("a refusal reaches an app with its message, code and status, also a code fr
     Response.json({ error: "Come back", code: "sleeping" }, { status: 418 }),
   );
   await assert.rejects(wrong.workspace(), { code: "internal", status: 418 });
+});
+
+test("a program on Effect gets records, typed refusals and lost connections", async (t) => {
+  const { url, a } = await local(t);
+  const crm = { url, token: a.token };
+  const asked = Effect.gen(function* () {
+    const { organization } = yield* call(
+      crm,
+      { method: "GET", path: "me" },
+      Myself,
+    );
+    const data = { name: "Lumen" };
+    const add = { method: "POST", path: "companies", data, key: "one" };
+    const made = yield* call(crm, add, RowOf("companies"));
+    // The same key gives the same record.
+    assert.deepEqual(yield* call(crm, add, RowOf("companies")), made);
+    const get = <A>(path: string, answer: Schema.ConstraintDecoder<A>) =>
+      call(crm, { method: "GET", path }, answer);
+    const at = `companies/${made.id}`;
+    const { items, total } = yield* get("companies", ListOf("companies"));
+    assert.deepEqual([items, total], [[made], 1]);
+    const { record } = yield* get(`${at}/context`, ContextOf("companies"));
+    assert.deepEqual(record, made);
+    assert.equal((yield* get(`${at}/history`, History)).length, 1);
+    assert.equal((yield* get("workspace", Everything)).companies.length, 1);
+    const csv = { csv: "name,email,company\nNoor,,", commit: false };
+    const load = { method: "POST", path: "import", data: csv, key: "two" };
+    assert.equal((yield* call(crm, load, Imported)).rows.length, 1);
+    return organization;
+  });
+  assert.ok(await Effect.runPromise(asked));
+  const failed = (connection: typeof crm) =>
+    call(connection, { method: "GET", path: "me" }, Myself).pipe(
+      Effect.flip,
+      Effect.runPromise,
+    );
+  const refused = await failed({ url, token: "wrong" });
+  assert.ok(refused._tag === "Refused");
+  assert.deepEqual([refused.code, refused.status], ["unauthorized", 401]);
+  // Nothing listens on port 1.
+  const lost = await failed({ ...crm, url: "http://127.0.0.1:1" });
+  assert.equal(lost._tag, "NoAnswer");
 });
 
 test("a day is the date in a time zone, some days from now", (t) => {

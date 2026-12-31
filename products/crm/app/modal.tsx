@@ -1,13 +1,14 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { tell } from "./store.ts";
+
+const close = () => tell({ is: "close" });
 
 export function Modal({
-  close,
   ended,
   name,
   children,
 }: {
-  close: () => void;
   /** Their session is over, and what they filled in is still here. */
   ended: boolean;
   /** Who filled it in. */

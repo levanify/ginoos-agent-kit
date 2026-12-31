@@ -1,4 +1,4 @@
-import { day } from "../../src/client.ts";
+import { day } from "../../src/today.ts";
 import {
   About,
   Check,
@@ -12,20 +12,13 @@ import {
   text,
 } from "./fields.tsx";
 
-export function TaskForm({
-  w,
-  record,
-  draft,
-  busy,
-  submit,
-}: FormProps<"tasks">) {
+export function TaskForm({ w, record, draft, busy }: FormProps<"tasks">) {
   const { interactionId } = draft;
   const inheritsPrivacy = !!interactionId && !!draft.private;
   return (
     <Form
       kind="tasks"
       busy={busy}
-      submit={submit}
       read={(form) => ({
         personIds: form.getAll("personIds"),
         companyIds: form.getAll("companyIds"),
