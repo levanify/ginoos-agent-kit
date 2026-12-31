@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -105,6 +107,38 @@ test("With rules on rows, a query that forgets the organisation finds only its o
   assert.equal((await db.all("SELECT * FROM cards")).length, 2);
 });
 
+test("A folder is for one process, also when another container gave both the same number", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "database-"));
+  const url = join(folder, "data");
+  const source = new URL("../src/index.ts", import.meta.url).href;
+  const other = spawn(
+    process.execPath,
+    [
+      "--input-type=module",
+      "--eval",
+      `Object.defineProperty(process, "pid", { value: ${process.pid} });
+      const { openDatabase } = await import(${JSON.stringify(source)});
+      await openDatabase({ url: ${JSON.stringify(url)}, name: "boards", migrations: [${JSON.stringify(CARDS)}] });
+      console.log("open");
+      setInterval(() => {}, 1000);`,
+    ],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  t.after(async () => {
+    other.kill("SIGKILL");
+    await rm(folder, { recursive: true });
+  });
+  await once(other.stdout, "data");
+  const open = () => openDatabase({ url, name: "boards", migrations: [CARDS] });
+  const second = await open().catch((error: Error) => error);
+  if (!(second instanceof Error)) await second.close();
+  assert.match(String(second), /in use by another process/);
+  // One that was killed holds nothing.
+  other.kill("SIGKILL");
+  await once(other, "exit");
+  await (await open()).close();
+});
+
 test("Each migration runs once, and a database is never opened by the wrong program", async (t) => {
   const { url, remove } = await testDatabase();
   const folder = await mkdtemp(join(tmpdir(), "database-"));
@@ -118,7 +152,7 @@ test("Each migration runs once, and a database is never opened by the wrong prog
   await assert.rejects(start([CARDS, "CREATE TABLE broken ("]), /syntax/);
   const first = await start([CARDS]);
   await first.run("INSERT INTO cards (org, title) VALUES ('a', 'kept')");
-  if (place !== url) await assert.rejects(start([CARDS]), /in use by process/);
+  if (place !== url) await assert.rejects(start([CARDS]), /in use by another process/);
   await first.close();
   const second = await start([CARDS, "ALTER TABLE cards ADD COLUMN colour text"]);
   assert.deepEqual(await second.all("SELECT title, colour FROM cards"), [
