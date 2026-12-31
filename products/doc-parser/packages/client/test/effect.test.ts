@@ -41,6 +41,27 @@ it.effect("reads a file as a service", () =>
   }).pipe(Effect.provide(using(answers))),
 );
 
+it.effect("has the languages of the moment when a file is sent", () => {
+  const sent: unknown[] = [];
+  let language = "en";
+  const settings: DocParserSettings = {
+    url: "http://service",
+    get languages() {
+      return [language];
+    },
+    fetch: async (input, init) => {
+      if (init?.body instanceof FormData) sent.push(init.body.getAll("ocr_lang"));
+      return answers(String(input));
+    },
+  };
+  return Effect.gen(function* () {
+    yield* parse;
+    language = "de";
+    yield* parse;
+    expect(sent).toEqual([["en"], ["de"]]);
+  }).pipe(Effect.provide(DocParser.layer(settings)));
+});
+
 describe("a failure has a kind of its own, a status, and says what to do next", () => {
   it.effect("the file", () =>
     Effect.gen(function* () {

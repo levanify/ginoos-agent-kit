@@ -8,7 +8,7 @@ export interface DocParserOptions {
   key?: string | undefined;
   /**
    * Languages in scans and pictures, most likely first, like `["en", "zh-Hans"]`. The service must have them.
-   * Without this it uses the ones it is set up with.
+   * Without this it uses the ones it is set up with. They are read whenever a file is sent, everything else once.
    */
   languages?: readonly string[] | undefined;
   /**
@@ -38,7 +38,8 @@ const MOST_MS = 2_147_483_647;
 export interface Checked {
   readonly url: string;
   readonly headers: Headers;
-  readonly languages: readonly string[];
+  /** Those of the moment. A product may change them between two files. */
+  readonly languages: () => readonly string[];
   readonly atOnce: number;
   readonly maxWaiting: number;
   readonly maxBytes: number;
@@ -47,7 +48,7 @@ export interface Checked {
 
 /** Settings that can never work are refused at the start. */
 export function checked(options: DocParserSettings): Result.Result<Checked, ParserRefused> {
-  const { languages = [], atOnce = 4, maxWaiting = 32, maxBytes = MOST_BYTES } = options;
+  const { atOnce = 4, maxWaiting = 32, maxBytes = MOST_BYTES } = options;
   const { timeoutMs = 3_600_000 } = options;
   return Result.gen(function* () {
     const url = yield* address(options.url);
@@ -60,6 +61,7 @@ export function checked(options: DocParserSettings): Result.Result<Checked, Pars
       timeoutMs >= 1 &&
       timeoutMs <= MOST_MS;
     if (!fits) return yield* refused("Check the document parser limits.");
+    const languages = () => options.languages ?? [];
     return { url, headers, languages, atOnce, maxWaiting, maxBytes, timeoutMs };
   });
 }

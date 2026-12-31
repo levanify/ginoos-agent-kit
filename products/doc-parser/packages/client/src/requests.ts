@@ -37,7 +37,7 @@ export interface Connection {
 
 export const convert = Effect.fnUntraced(
   function* (to: Connection, name: string, bytes: Uint8Array) {
-    const form = () => formOf(name, bytes, to.settings.languages);
+    const form = () => formOf(name, bytes, to.settings.languages());
     let task = yield* ask(to, "/convert/file/async", taskOf, form);
     const id = encodeURIComponent(task.task_id);
     // The service may hold its answer back for that long. With its queue it does not and answers at once, so the
