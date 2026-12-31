@@ -259,6 +259,24 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     assert.match(says, /proof\s+src\n\s+`pnpm run typecheck` does not notice an Effect that never/);
     assert.match(says, /does not notice a timer here/);
   });
+  test("does not plant an import that old code may have", async () => {
+    await using product = copyOf(main);
+    product.write("src/main.ts", "export const started = 1;\n");
+    product.write("src/client.ts", "export const asked = 1;\n");
+    settings(product, (now) => ({
+      ...now,
+      old: ["src/client.ts"],
+      map: [
+        { path: "src/main.ts", kind: "start", holds: "starts the program" },
+        { path: "src/client.ts", kind: "client", holds: "asks the server" },
+        ...(now.map ?? []),
+      ],
+    }));
+    product.merge();
+    await product.standard("--write");
+    const { passed, says } = await product.standard("--prove");
+    assert.ok(passed, says);
+  });
   test("says when a check cannot run at all, and does not blame the code", async () => {
     const broken = '#!/bin/sh\necho "Error: Cannot find module effect-tsgo"\nexit 1\n';
     const { says } = await judged(

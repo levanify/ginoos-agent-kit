@@ -802,7 +802,7 @@ if (process.argv.includes("--prove") || (judge === root && !problems.length && c
     const file = path.endsWith("/") ? `${path}planted-by-standard.ts` : path;
     const texts = PATTERNS.filter(({ kinds, shared }) => kinds.includes(kind) && (shared || !isShared(path)));
     for (const { what, planted } of texts) if (!isApart(file) && !habits(file, kindOf(file), (({ bare, spoken }) => ({ bare, spoken, imports: importsIn({ bare, spoken }) }))(strip(WORK + planted))).length) problems.push(["proof", path, `The standard does not notice "${what}" here. Tell the owner of agent-kit.`]);
-    const wrong = !hasOwnChecker && map.find((line) => line.kind === "services" || line.kind === "start" || line.kind === "actions");
+    const wrong = !hasOwnChecker && map.find((line) => ["services", "actions"].includes(line.kind) || (line.kind === "start" && !isOld(file)));
     if (wrong && !PLACES[kind].uses.includes(wrong.kind)) {
       const target = code.find((each) => under(wrong.path, each) && kindOf(each) === wrong.kind);
       const text = strip(`import { planted } from "./${posix.relative(posix.dirname(file), target ?? file)}";\n`);
