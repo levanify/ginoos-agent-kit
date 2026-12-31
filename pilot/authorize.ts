@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { Schema } from "effect";
 import { chromium } from "playwright";
-import { z } from "zod";
+
+/** The texts of an answer that are needed here. */
+const textsIn = <Name extends string>(...names: Name[]) =>
+  Schema.decodeUnknownSync(Schema.Record(Schema.Literals(names), Schema.String));
+const issuersIn = Schema.decodeUnknownSync(
+  Schema.Struct({ authorization_servers: Schema.Array(Schema.String) }),
+);
 
 // The test browser uses only ephemeral users and the local Access server.
 export async function authorize(resource: string, ownerKey: string) {
@@ -14,17 +21,13 @@ export async function authorize(resource: string, ownerKey: string) {
   assert.equal(metadata, `${url.origin}/.well-known/oauth-protected-resource/mcp`);
   const {
     authorization_servers: [issuer],
-  } = z
-    .object({ authorization_servers: z.array(z.string()) })
-    .parse(await (await fetch(metadata)).json());
+  } = issuersIn(await (await fetch(metadata)).json());
   assert.equal(issuer, "http://127.0.0.1:19671");
-  const server = z
-    .object({
-      authorization_endpoint: z.string(),
-      registration_endpoint: z.string(),
-      token_endpoint: z.string(),
-    })
-    .parse(await (await fetch(`${issuer}/.well-known/oauth-authorization-server`)).json());
+  const server = textsIn(
+    "authorization_endpoint",
+    "registration_endpoint",
+    "token_endpoint",
+  )(await (await fetch(`${issuer}/.well-known/oauth-authorization-server`)).json());
   for (const endpoint of Object.values(server)) assert.equal(new URL(endpoint).origin, issuer);
   const callback = "http://127.0.0.1:33418/callback";
   const register = await fetch(server.registration_endpoint, {
@@ -36,7 +39,7 @@ export async function authorize(resource: string, ownerKey: string) {
       token_endpoint_auth_method: "none",
     }),
   });
-  const { client_id } = z.object({ client_id: z.string() }).parse(await register.json());
+  const { client_id } = textsIn("client_id")(await register.json());
   const verifier = randomBytes(40).toString("base64url");
   const state = randomBytes(16).toString("hex");
   const query = new URLSearchParams({
@@ -87,7 +90,7 @@ export async function authorize(resource: string, ownerKey: string) {
         resource,
       }),
     });
-    const tokens = z.object({ access_token: z.string() }).parse(await exchange.json());
+    const tokens = textsIn("access_token")(await exchange.json());
     console.log("Browser login, consent, OAuth discovery and PKCE passed");
     return tokens.access_token;
   } finally {

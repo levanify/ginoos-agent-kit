@@ -5,7 +5,7 @@ import type { TestContext } from "node:test";
 import type { ActionRecord } from "@agent-access/client";
 import type { KitTool } from "@agent-kit/product";
 import { serve } from "@hono/node-server";
-import { gateway } from "../src/server.ts";
+import { gateway } from "./gateway.ts";
 
 export type Handler = (request: Request) => Response | Promise<Response>;
 export async function listen(t: TestContext, fetch: Handler) {
@@ -32,6 +32,8 @@ interface Options {
   connection?: () => string;
   organization?: () => string;
   env?: NodeJS.ProcessEnv;
+  /** Of a product that does not run here. */
+  address?: (handle: string) => string;
 }
 interface Answer {
   // biome-ignore lint/suspicious/noExplicitAny: tests look into answers of many shapes, and fail when one is not there
@@ -48,12 +50,13 @@ export async function kit(
     connection = () => "con_1",
     organization = () => "org_1",
     env: more,
+    address,
   }: Options = {},
 ) {
   const actions: ActionRecord[] = [];
   const resources = new Map<string, string>();
   for (const [handle, handler] of Object.entries(services))
-    resources.set(handle, `${await listen(t, handler)}/mcp`);
+    resources.set(handle, address?.(handle) ?? `${await listen(t, handler)}/mcp`);
 
   const products = (handle?: string) => {
     const all: object[] = [];
@@ -74,7 +77,8 @@ export async function kit(
     switch (new URL(request.url).pathname) {
       case "/v1/agent":
         return Response.json({
-          person: { id: "usr_1" },
+          person: { id: "usr_1", name: "Ada", email: "ada@example.com", confirmed: true },
+          ...{ organizations: [], principals: ["person:usr_1"], signedOutAt: null },
           organization: organization(),
           agent: { id: connection(), name: "Claude" },
           scopes: ["read", "write", "publish"],
@@ -97,20 +101,21 @@ export async function kit(
     KIT_ORIGIN: origin,
   };
   const logs: Called[] = [];
-  const { fetch: handle, recorded } = gateway(env, (entry) => logs.push(entry));
-  const send = (method: string, params: object = {}) =>
+  const { fetch: handle, recorded } = gateway(env, (entry) => logs.push({ ...entry }));
+  /** A request as it is, with the headers of an agent unless it brings others. */
+  const raw = (path: string, init: RequestInit = {}) =>
     handle(
-      new Request(`${origin}/mcp`, {
+      new Request(origin + path, {
         method: "POST",
-        headers: {
-          authorization: "Bearer private-token",
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "mcp-protocol-version": "2025-11-25",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }),
+        ...init,
+        headers: { ...AGENT, ...init.headers },
       }),
     );
+  const send = (method: string, params: object = {}, signal?: AbortSignal) =>
+    raw("/mcp", {
+      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }),
+      ...(signal && { signal }),
+    });
   const ask = async (method: string, params?: object) =>
     (await (await send(method, params)).json()) as Answer;
   const call = (name: string, args: object = {}) => ask("tools/call", { name, arguments: args });
@@ -119,8 +124,14 @@ export async function kit(
     await recorded();
     return actions;
   };
-  return { env, logs, send, ask, call, reported };
+  return { env, logs, raw, send, ask, call, reported };
 }
+export const AGENT = {
+  authorization: "Bearer private-token",
+  "content-type": "application/json",
+  accept: "application/json, text/event-stream",
+  "mcp-protocol-version": "2025-11-25",
+};
 
 export const reply = (result: object) => Response.json({ jsonrpc: "2.0", id: 1, result });
 export const text = (value: string) => ({ content: [{ type: "text", text: value }] });

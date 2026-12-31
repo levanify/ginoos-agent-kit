@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 declare global {
   interface Window {
     messages: string[];
@@ -8,7 +6,8 @@ declare global {
 
 import assert from "node:assert/strict";
 import { showPanel } from "@agent-kit/product/testing";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Client } from "@modelcontextprotocol/client";
+import { Schema } from "effect";
 import { chromium, type FrameLocator } from "playwright";
 
 /** What the panels of Office, Sites and Video call without the name of their product. */
@@ -16,6 +15,8 @@ const PLAIN = new Set([
   ...["fetch", "edit", "undo", "load_preview", "open_video", "cut_video"],
   ...["comment_video", "start_render", "render_status", "inspect_frame"],
 ]);
+
+const opened = Schema.decodeUnknownSync(Schema.Struct({ resourceUri: Schema.String }));
 
 export async function panel(
   client: Client,
@@ -33,9 +34,7 @@ export async function panel(
     const errors: string[] = [];
     tab.on("pageerror", (err) => errors.push(err.message));
     const tools = (await client.listTools()).tools;
-    const { resourceUri: uri } = z
-      .object({ resourceUri: z.string() })
-      .parse(tools.find((t) => t.name === name)?._meta?.ui);
+    const { resourceUri: uri } = opened(tools.find((t) => t.name === name)?._meta?.ui);
     const page = (await client.readResource({ uri })).contents[0];
     assert.ok(page && "text" in page);
     assert.equal(

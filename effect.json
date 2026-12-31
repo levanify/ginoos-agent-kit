@@ -81,7 +81,7 @@
         "allowedUnstableApis": [],
         "overrides": [
           {
-            "include": ["src/main.ts"],
+            "include": ["src/main.ts", "src/live.ts"],
             "options": {
               "diagnosticSeverity": {
                 "strictEffectProvide": "off",
@@ -103,7 +103,8 @@
               "src/session.ts",
               "src/rpc.ts",
               "src/memory.ts",
-              "src/references.ts"
+              "src/references.ts",
+              "src/home.ts"
             ],
             "options": {
               "diagnosticSeverity": {
@@ -129,7 +130,8 @@
           {
             "include": [
               "packages/product/src/effect/settings.ts",
-              "packages/database/src/effect/settings.ts"
+              "packages/database/src/effect/settings.ts",
+              "src/settings.ts"
             ],
             "options": {
               "diagnosticSeverity": {
@@ -159,16 +161,10 @@
               "packages/product/src/effect/errors.ts",
               "packages/product/src/effect/fields.ts",
               "packages/product/src/effect/ids.ts",
-              "packages/database/src/effect/errors.ts"
+              "packages/database/src/effect/errors.ts",
+              "src/address.ts",
+              "src/model.ts"
             ],
-            "options": {
-              "diagnosticSeverity": {
-                "globalDate": "off"
-              }
-            }
-          },
-          {
-            "include": ["src/home.ts"],
             "options": {
               "diagnosticSeverity": {
                 "globalDate": "off"
@@ -215,7 +211,6 @@
               "**/*.config.*",
               "**/generated/**/*",
               "**/vendor/**/*",
-              "src/**/*",
               "packages/product/src/contract.ts",
               "packages/product/src/check.ts",
               "packages/product/src/panel.ts",

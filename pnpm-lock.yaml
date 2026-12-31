@@ -9,23 +9,20 @@ importers:
   .:
     dependencies:
       '@agent-access/client':
-        specifier: file:vendor/agent-access-client-0.3.0.tgz
-        version: file:vendor/agent-access-client-0.3.0.tgz
+        specifier: file:vendor/agent-access-client-0.5.0.tgz
+        version: file:vendor/agent-access-client-0.5.0.tgz(effect@4.2.3)
       '@agent-kit/product':
         specifier: workspace:*
         version: link:packages/product
-      '@hono/node-server':
-        specifier: ^1.19.5
-        version: 1.19.20(hono@4.13.28)
-      '@modelcontextprotocol/sdk':
-        specifier: 1.32.3
-        version: 1.32.3(zod@4.6.7)
+      '@effect/platform-node':
+        specifier: 4.2.3
+        version: 4.2.3(effect@4.2.3)(redis@6.4.0(@opentelemetry/api@1.9.1))
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
       eventsource-parser:
         specifier: 3.1.1
         version: 3.1.1
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.12
@@ -33,12 +30,15 @@ importers:
       '@effect/tsgo':
         specifier: 0.81.1
         version: 0.81.1
+      '@hono/node-server':
+        specifier: ^1.19.5
+        version: 1.19.20(hono@4.13.28)
+      '@modelcontextprotocol/client':
+        specifier: 2.6.0
+        version: 2.6.0
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      effect:
-        specifier: 4.2.3
-        version: 4.2.3
       playwright:
         specifier: 1.66.1
         version: 1.66.1
@@ -94,9 +94,11 @@ importers:
 
 packages:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz':
-    resolution: {integrity: sha512-6XjXEjbD81FsNDtFKkz92wsDPwJPiGt06gP780Nq04aQSawNTZFv3eDr5hZnCiPa+uXY4W8KxIksemjxP8pmSw==, tarball: file:vendor/agent-access-client-0.3.0.tgz}
-    version: 0.3.0
+  '@agent-access/client@file:vendor/agent-access-client-0.5.0.tgz':
+    resolution: {integrity: sha512-Fv1dq5fcM801x7OTENblbsnFHvCUryFcTW3THCEM/PpuIHgUZwgwI0Z7HpM/2LP6SPQvP7qBlGgtFQO3qMAVHA==, tarball: file:vendor/agent-access-client-0.5.0.tgz}
+    version: 0.5.0
+    peerDependencies:
+      effect: 4.2.3
 
   '@biomejs/biome@2.6.12':
     resolution: {integrity: sha512-gOBoblH1yDwGDBlg0uk8lc+Gwynfcj38FzUljRRR+6bG8m+ehK+FjRf3NbrcwRR90v3/4lBs09/Whmfzx+viRA==}
@@ -1058,7 +1060,9 @@ packages:
 
 snapshots:
 
-  '@agent-access/client@file:vendor/agent-access-client-0.3.0.tgz': {}
+  '@agent-access/client@file:vendor/agent-access-client-0.5.0.tgz(effect@4.2.3)':
+    dependencies:
+      effect: 4.2.3
 
   '@biomejs/biome@2.6.12':
     optionalDependencies:
