@@ -1,6 +1,6 @@
 /** The standard is what stops an agent that nobody watches. So each way around it is tried here. */
 import assert from "node:assert/strict";
-import { execFile, execSync } from "node:child_process";
+import { execFile, execFileSync, execSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -30,6 +30,9 @@ git("init -q -b main");
 // Git would tidy up in the background while the folder is copied.
 git("config maintenance.auto false");
 git("config gc.auto 0");
+git("add -A");
+// The copy in scripts/ and effect.json follow the original in a pull request of their own.
+execFileSync(process.execPath, [CHECK, main, "--write"], { stdio: "pipe" });
 git("add -A");
 git("-c user.name=Test -c user.email=test@example.com commit -qm before --no-gpg-sign");
 git("update-ref refs/remotes/origin/main HEAD");
@@ -283,6 +286,14 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     ({ edit, remove }) => {
       edit("README.md", (text) => `${text}\n`);
       remove(".github/workflows/guard.yml");
+    },
+  ],
+  "a link in place of the standard": [
+    /scripts\/standard\.mjs\s+Put the file itself here, and not a link to it\.\s/,
+    ({ link, product, remove }) => {
+      product();
+      remove("scripts/standard.mjs");
+      link("standard/standard.mjs", "scripts/standard.mjs");
     },
   ],
   "a standard of its own": [

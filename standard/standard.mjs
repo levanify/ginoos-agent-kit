@@ -163,6 +163,8 @@ const COPIES = { "scripts/standard.mjs": "standard/standard.mjs", ".github/workf
 const judge = resolve(import.meta.dirname, "..");
 for (const [path, original] of Object.entries(COPIES)) {
   if (!files.includes(path)) report("copies", path, "Copy it unchanged from agent-kit: `pnpm fleet --write` there.");
+  // Git keeps a link as a line of its own. Read through it, any file could look like the original.
+  else if (tracked.some((line) => line.startsWith("120000") && line.endsWith(`\t${path}`))) report("copies", path, "Put the file itself here, and not a link to it.");
   // agent-kit has the originals.
   else if (onMain("standard/standard.mjs") === undefined && judge !== root && ![onMain(path), readFileSync(join(judge, original), "utf8")].includes(read(path))) {
     const latest = await fetch(`https://raw.githubusercontent.com/levanify/agent-kit/main/${original}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);

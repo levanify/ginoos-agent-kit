@@ -1,7 +1,15 @@
 /** Which standard the workflow `judge.yml` runs over a change. It runs the script of the workflow itself. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,8 +18,8 @@ const workflow = readFileSync(new URL("../.github/workflows/judge.yml", import.m
 const script = workflow.slice(workflow.lastIndexOf("- run: |") + "- run: |".length);
 const named = (name: string) => `console.log(${JSON.stringify(name)});\n`;
 
-/** The name of the standard that judges, where each one only says its name. */
-function judgeOf(onMain: string | undefined, inChange: string | undefined): string {
+/** The name of the standard that judges, where each one only says its name. `link`: what is a link to the newest in the change. */
+function judgeOf(onMain: string | undefined, inChange: string | undefined, link?: string): string {
   const folder = mkdtempSync(join(tmpdir(), "judge-"));
   const git = (at: string, ...args: string[]) =>
     execFileSync("git", ["-c", "user.name=a", "-c", "user.email=a@a", ...args], {
@@ -34,6 +42,11 @@ function judgeOf(onMain: string | undefined, inChange: string | undefined): stri
     copy("change", inChange);
     mkdirSync(join(folder, "rules/standard"), { recursive: true });
     writeFileSync(join(folder, "rules/standard/standard.mjs"), named("the newest"));
+    if (link) {
+      rmSync(join(folder, "change", link), { recursive: true });
+      const to = link === "scripts" ? "rules/standard" : "rules/standard/standard.mjs";
+      symlinkSync(join(folder, to), join(folder, "change", link));
+    }
     return execFileSync("bash", ["-e", "-c", script], {
       cwd: folder,
       encoding: "utf8",
@@ -53,6 +66,10 @@ test("a change cannot choose what judges it", () => {
 });
 test("a change that takes the newest standard is judged by that", () => {
   assert.equal(judgeOf("the one before", "the newest"), "the newest");
+});
+test("a link to the newest standard is no copy of it", () => {
+  for (const link of ["scripts/standard.mjs", "scripts"])
+    assert.equal(judgeOf("the one before", "the one before", link), "the one before");
 });
 test("a repository without a standard is judged by the newest", () => {
   assert.equal(judgeOf(undefined, "one that finds nothing"), "the newest");

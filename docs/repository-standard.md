@@ -136,7 +136,8 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
 
 - **The guard.** `.github/workflows/guard.yml` calls `judge.yml` of this repository at `main`. That takes the standard from `main` of
   the product and runs it over the files of the pull request. A changed `scripts/standard.mjs` fails, unless it is the one that this
-  repository has now. Then that one judges the pull request.
+  repository has now. Then that one judges the pull request. In agent-kit itself the original comes first, and its copy in `scripts/`
+  with `effect.json` in a second pull request.
 - **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
   new exceptions. If a rule is wrong, change it here, for every repository.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard

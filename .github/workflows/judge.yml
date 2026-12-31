@@ -27,5 +27,6 @@ jobs:
       - run: |
           git -C change fetch --quiet --depth=1 origin main:refs/remotes/origin/main
           # The original counts for a change that takes it, because it can differ from the one before in what it asks for, and before `main` has any.
-          if ! cmp --silent change/scripts/standard.mjs rules/standard/standard.mjs && git -C change show origin/main:scripts/standard.mjs > standard.mjs; then mv standard.mjs rules/standard/standard.mjs; fi
+          # A link is no copy of it, whatever it leads to.
+          if { [ -L change/scripts ] || [ -L change/scripts/standard.mjs ] || ! cmp --silent change/scripts/standard.mjs rules/standard/standard.mjs; } && git -C change show origin/main:scripts/standard.mjs > standard.mjs; then mv standard.mjs rules/standard/standard.mjs; fi
           node rules/standard/standard.mjs change
