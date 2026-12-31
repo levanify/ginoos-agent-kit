@@ -16,7 +16,7 @@ CREATE TABLE files_unused (object text PRIMARY KEY, since timestamptz NOT NULL D
 `;
 
 /** Postgres hands out bytes as text with two letters for each, and the longest text in Node has 2^29 letters. */
-const MOST_IN_DATABASE = 200 * 1024 * 1024;
+export const MOST_IN_DATABASE = 200 * 1024 * 1024;
 
 export interface Bucket {
   /** With the bucket: `https://<account>.r2.cloudflarestorage.com/<bucket>`. */
@@ -55,69 +55,76 @@ export interface Files {
   sweep(): Promise<number>;
 }
 
-const OF_KEY = "(key = $1 OR starts_with(key, $1 || '/'))";
+/** What both entries ask the database. */
+const KEY = "key = $1";
+const UNDER_KEY = "(key = $1 OR starts_with(key, $1 || '/'))";
+const forgets = (which: string) => [
+  `INSERT INTO files_unused (object) SELECT object FROM files WHERE ${which} AND object IS NOT NULL ON CONFLICT (object) DO NOTHING`,
+  `DELETE FROM files WHERE ${which}`,
+];
+export const SQL = {
+  note: "INSERT INTO files_unused (object) VALUES ($1)",
+  use: "DELETE FROM files_unused WHERE object = $1",
+  add: "INSERT INTO files (key, size, bytes, object) VALUES ($1, $2, $3, $4)",
+  read: "SELECT bytes, object FROM files WHERE key = $1",
+  unused:
+    "SELECT object FROM files_unused WHERE since < now() - interval '1 day' ORDER BY since LIMIT 1000",
+  forget: forgets(KEY),
+  forgetAll: forgets(UNDER_KEY),
+};
+export const USED_TWICE = "An upload can be saved once, and within a day.";
+export const NO_BUCKET = "This file is in a bucket. Set S3_BUCKET and what belongs to it.";
+export const TOO_LARGE =
+  "Without a bucket, a file can have at most 200 MB. Set S3_BUCKET for larger ones.";
 
 export function openFiles(db: Database, bucket?: Bucket): Files {
   const send = bucket && sender(bucket);
-  const forget = async (sql: Sql, which: string, key: string) => {
-    await sql.run(
-      `INSERT INTO files_unused (object) SELECT object FROM files WHERE ${which} AND object IS NOT NULL ON CONFLICT (object) DO NOTHING`,
-      [key],
-    );
-    await sql.run(`DELETE FROM files WHERE ${which}`, [key]);
+  const forget = async (sql: Sql, statements: string[], key: string) => {
+    for (const each of statements) await sql.run(each, [key]);
   };
   return {
     async upload(bytes) {
-      if (!send && bytes.length > MOST_IN_DATABASE)
-        throw new Error(
-          "Without a bucket, a file can have at most 200 MB. Set S3_BUCKET for larger ones.",
-        );
+      if (!send && bytes.length > MOST_IN_DATABASE) throw new Error(TOO_LARGE);
       const object = send && crypto.randomUUID();
       if (object) {
         // Noted first, so that an object is never there without anything that knows of it.
-        await db.run("INSERT INTO files_unused (object) VALUES ($1)", [object]);
+        await db.run(SQL.note, [object]);
         await send("PUT", object, bytes);
       }
       return {
         async save(sql, key) {
-          await forget(sql, "key = $1", key);
-          if (object && !(await sql.run("DELETE FROM files_unused WHERE object = $1", [object])))
-            throw new Error("An upload can be saved once, and within a day.");
-          await sql.run("INSERT INTO files (key, size, bytes, object) VALUES ($1, $2, $3, $4)", [
-            ...[key, bytes.length],
-            ...(object ? [null, object] : [bytes, null]),
-          ]);
+          await forget(sql, SQL.forget, key);
+          if (object && !(await sql.run(SQL.use, [object]))) throw new Error(USED_TWICE);
+          await sql.run(SQL.add, [key, bytes.length, ...(object ? [null, object] : [bytes, null])]);
         },
       };
     },
     async read(sql, key) {
-      const file = await sql.one<{ bytes: Uint8Array | null; object: string | null }>(
-        "SELECT bytes, object FROM files WHERE key = $1",
-        [key],
-      );
+      const file = await sql.one<{ bytes: Uint8Array | null; object: string | null }>(SQL.read, [
+        key,
+      ]);
       if (!file?.object) return file?.bytes ?? undefined;
-      if (!send) throw new Error("This file is in a bucket. Set S3_BUCKET and what belongs to it.");
+      if (!send) throw new Error(NO_BUCKET);
       return new Uint8Array(await (await send("GET", file.object)).arrayBuffer());
     },
-    remove: (sql, key) => forget(sql, OF_KEY, key),
+    remove: (sql, key) => forget(sql, SQL.forgetAll, key),
     async sweep() {
       if (!send) return 0;
-      const unused = await db.all<{ object: string }>(
-        "SELECT object FROM files_unused WHERE since < now() - interval '1 day' LIMIT 1000",
-      );
+      const unused = await db.all<{ object: string }>(SQL.unused);
       for (const { object } of unused) {
         await send("DELETE", object);
-        await db.run("DELETE FROM files_unused WHERE object = $1", [object]);
+        await db.run(SQL.use, [object]);
       }
       return unused.length;
     },
   };
 }
 
+export type Method = "PUT" | "GET" | "DELETE";
 function sender({ url, ...keys }: Bucket) {
   // It signs, and tries 429 and 5xx again after a pause.
   const client = new AwsClient({ ...keys, service: "s3", retries: 4 });
-  return async (method: "PUT" | "GET" | "DELETE", object: string, bytes?: Uint8Array) => {
+  return async (method: Method, object: string, bytes?: Uint8Array) => {
     const response = await client.fetch(`${url}/${object}`, {
       method,
       ...(bytes && { body: bytes as Uint8Array<ArrayBuffer> }),

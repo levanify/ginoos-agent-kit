@@ -1,0 +1,354 @@
+/** Slow work that survives a restart, on Effect's stored queue. */
+import {
+  Cause,
+  Context,
+  type Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Predicate,
+  type Schedule,
+  Schema,
+} from "effect";
+import { PersistedQueue } from "effect/persistence";
+import { type SqlClient, SqlError } from "effect/sql";
+import { Database } from "./database.ts";
+import { type DatabaseError, errorOf, QueryFailed } from "./errors.ts";
+
+/**
+ * A step for the list of a product that has jobs. It is the table of `effect/persistence` with times that know their
+ * zone, and `told`, which says that somebody heard of a dead job.
+ */
+export const JOBS_STEP = `
+CREATE TABLE agent_jobs (
+  sequence bigserial PRIMARY KEY,
+  id text COLLATE "C" NOT NULL,
+  queue_name text COLLATE "C" NOT NULL,
+  element text NOT NULL,
+  state text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  last_failure text,
+  visible_at timestamptz NOT NULL,
+  acquired_at timestamptz,
+  acquired_by uuid,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  told timestamptz
+);
+CREATE UNIQUE INDEX agent_jobs_id ON agent_jobs (id, queue_name);
+CREATE INDEX agent_jobs_next ON agent_jobs (queue_name, visible_at) WHERE state = 'pending';
+CREATE INDEX agent_jobs_dead ON agent_jobs (queue_name, sequence) WHERE state = 'failed';
+CREATE INDEX agent_jobs_old ON agent_jobs (state, updated_at) WHERE state <> 'pending';
+`;
+
+/** A worker that died is noticed after this time, and somebody else then takes its job. */
+const LEASE_SECONDS = 30;
+/** Often enough that a busy process does not lose its jobs. */
+const RENEWED = "5 seconds";
+/** A process has 8 seconds to end, and the database closes after its jobs. */
+const LONGEST_STOP = "5 seconds";
+
+export interface Job<Payload> {
+  readonly name: string;
+  readonly payload: Schema.ConstraintCodec<Payload, unknown>;
+  /** How often it is tried before it is dead. A worker that dies uses up a try. One that is stopped does not. */
+  readonly tries: number;
+  /** The time between tries. If not given: a second, then twice as long each time, and 5 minutes at most. */
+  readonly wait?: Schedule.Schedule<unknown, number> | undefined;
+  /** One try that takes longer has failed. */
+  readonly longest?: Duration.Input | undefined;
+}
+/**
+ * One kind of slow work. Put IDs into its payload and read the rest when it runs: the payload stays in the database
+ * for a month after the job, also when what it was about is erased.
+ */
+export const job = <Payload>(about: Job<Payload>): Job<Payload> => about;
+
+export interface Offer {
+  /** A second offer with the same ID does nothing, also after the job was done, such as `<video>:<revision>`. */
+  readonly id: string;
+  /** Not before this time has passed, in whole seconds. */
+  readonly delay?: Duration.Input | undefined;
+  /**
+   * The ID may come again once its job is done or dead, such as the ID of an account that is read now and then. An
+   * offer while it still waits or runs does nothing, so the job has to read what is there when it runs.
+   */
+  readonly again?: boolean | undefined;
+}
+export type State = "waiting" | "running" | "done" | "dead";
+export interface DeadJob {
+  readonly job: string;
+  readonly id: string;
+  readonly tries: number;
+  readonly at: Date;
+  /** The names of the errors and where they came from, without their texts. */
+  readonly why: string;
+}
+export interface Try {
+  readonly id: string;
+  /** 1 for the first one. */
+  readonly number: number;
+}
+/**
+ * Does the work. **It may run twice, also at the same moment**: after a crash, a stop, or a lost connection just when it
+ * was done. So look whether the work is done already, and give the ID to other systems as their idempotency key.
+ * Never send mail or run an agent here, unless the other side takes the same key only once.
+ */
+export type Handler<Payload, E, R> = (payload: Payload, run: Try) => Effect.Effect<void, E, R>;
+export interface WorkerOptions<Payload, E, R> {
+  /** How many run at once in this process. 1 if not given. */
+  readonly atOnce?: number | undefined;
+  /** Notes in the product that a job is dead. In one transaction with the note that this was told, so it happens once. */
+  readonly onDead?: ((payload: Payload, dead: DeadJob) => Effect.Effect<void, E, R>) | undefined;
+}
+export interface JobsOptions {
+  /** How long the ID of a job that is done is remembered. 30 days if not given. */
+  readonly keepDone?: Duration.Input | undefined;
+  /** Dead ones stay if this is not given. */
+  readonly keepDead?: Duration.Input | undefined;
+}
+
+export interface JobsService {
+  /** Stores the job. In a transaction, it is there only if the change is saved. */
+  readonly offer: <Payload>(
+    job: Job<Payload>,
+    payload: Payload,
+    offer: Offer,
+  ) => Effect.Effect<void, DatabaseError>;
+  readonly state: <Payload>(
+    job: Job<Payload>,
+    id: string,
+  ) => Effect.Effect<State | undefined, DatabaseError>;
+  /** The newest first. */
+  readonly dead: (most?: number) => Effect.Effect<DeadJob[], DatabaseError>;
+  /** Gives a dead job all its tries again. False if there is none. */
+  readonly revive: <Payload>(
+    job: Job<Payload>,
+    id: string,
+  ) => Effect.Effect<boolean, DatabaseError>;
+  /** Removes a job with its payload and its ID. One that runs now still ends. */
+  readonly forget: <Payload>(
+    job: Job<Payload>,
+    id: string,
+  ) => Effect.Effect<boolean, DatabaseError>;
+}
+
+class TryFailed extends Schema.TaggedError<TryFailed, { readonly brand: unique symbol }>()(
+  "TryFailed",
+  { message: Schema.String },
+) {}
+/** Names and places only. The words of an error can hold what somebody wrote. */
+const whyOf = (cause: Cause.Cause<unknown>): string =>
+  cause.reasons
+    .map((reason) => {
+      if (Cause.isInterruptReason(reason)) return "interrupted";
+      const error = Cause.isFailReason(reason) ? reason.error : reason.defect;
+      const name = Predicate.hasProperty(error, "_tag")
+        ? String(error._tag)
+        : error instanceof Error
+          ? error.name
+          : typeof error;
+      // Ours never hold values.
+      const said = error instanceof QueryFailed ? `: ${error.message}` : "";
+      const places = error instanceof Error ? (error.stack ?? "").split("\n") : [];
+      return [`${name}${said}`, ...places.filter((line) => /^\s+at /.test(line)).slice(0, 5)].join(
+        "\n",
+      );
+    })
+    .join("\n");
+
+const Dead = Schema.Struct({
+  job: Schema.String,
+  id: Schema.String,
+  tries: Schema.Number,
+  at: Schema.Date,
+  why: Schema.String,
+});
+const DEAD = `queue_name AS job, id, attempts AS tries, updated_at AS at, coalesce(last_failure, '') AS why`;
+const Untold = Schema.Struct({ ...Dead.fields, sequence: Schema.Number, element: Schema.String });
+
+/** A failure of the queue is always one of the database under it. */
+const ofDatabase = (error: PersistedQueue.PersistedQueueError | Schema.SchemaError) => {
+  const under =
+    error._tag === "PersistedQueueError" && Cause.isCause(error.cause)
+      ? Cause.squash(error.cause)
+      : error;
+  if (!SqlError.isSqlError(under)) return Effect.die(under);
+  const known = errorOf(under);
+  return known instanceof QueryFailed ? Effect.die(known) : Effect.fail(known);
+};
+const queueOf = <Payload>({ name, payload, tries, wait }: Job<Payload>) =>
+  PersistedQueue.make({
+    name,
+    schema: payload,
+    maxAttempts: tries,
+    ...(wait && { retrySchedule: wait }),
+  });
+
+export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/database/Jobs") {
+  /** Needs `JOBS_STEP` among the steps of the product. */
+  static readonly layer = ({
+    keepDone,
+    keepDead,
+  }: JobsOptions = {}): Layer.Layer<
+    Jobs | PersistedQueue.PersistedQueueFactory,
+    never,
+    Database | SqlClient.SqlClient
+  > =>
+    Layer.effect(
+      Jobs,
+      Effect.gen(function* () {
+        const db = yield* Database;
+        const factory = yield* PersistedQueue.PersistedQueueFactory;
+        const change = (text: string, name: string, id: string) =>
+          Effect.map(db.run(text, [name, id]), (count) => count > 0);
+        return Jobs.of({
+          offer: Effect.fn("Jobs.offer")(function* (job, payload, { id, delay, again }) {
+            yield* Effect.annotateCurrentSpan({ job: job.name, id });
+            const queue = yield* queueOf(job).pipe(
+              Effect.provideService(PersistedQueue.PersistedQueueFactory, factory),
+            );
+            yield* queue
+              .offer(payload, {
+                id,
+                delay,
+                deduplicate: again ? "untilExecuted" : "untilRemoved",
+              })
+              .pipe(Effect.catch(ofDatabase));
+          }),
+          state: ({ name }, id) =>
+            Effect.map(
+              db.one<{ state: State }>(
+                `SELECT CASE state WHEN 'completed' THEN 'done' WHEN 'failed' THEN 'dead' ELSE
+                   CASE WHEN acquired_at > now() - interval '${LEASE_SECONDS} seconds' THEN 'running' ELSE 'waiting' END
+                 END AS state FROM agent_jobs WHERE queue_name = $1 AND id = $2`,
+                [name, id],
+              ),
+              (row) => row?.state,
+            ),
+          dead: (most = 100) =>
+            db
+              .rows(Dead)
+              .all(
+                `SELECT ${DEAD} FROM agent_jobs WHERE state = 'failed' ORDER BY updated_at DESC, sequence DESC LIMIT $1`,
+                [most],
+              ),
+          revive: ({ name }, id) =>
+            change(
+              `UPDATE agent_jobs SET state = 'pending', attempts = 0, visible_at = now(), updated_at = now(), told = NULL
+               WHERE queue_name = $1 AND id = $2 AND state = 'failed'`,
+              name,
+              id,
+            ),
+          forget: ({ name }, id) =>
+            change("DELETE FROM agent_jobs WHERE queue_name = $1 AND id = $2", name, id),
+        });
+      }),
+    ).pipe(
+      Layer.provideMerge(PersistedQueue.layer),
+      Layer.provide(
+        PersistedQueue.layerCleanup({ timeToLive: keepDone, failedTimeToLive: keepDead }).pipe(
+          Layer.provideMerge(
+            PersistedQueue.layerStorageSql({
+              tableName: "agent_jobs",
+              pollInterval: "1 second",
+              lockRefreshInterval: RENEWED,
+              lockExpiration: `${LEASE_SECONDS} seconds`,
+            }),
+          ),
+        ),
+      ),
+    );
+
+  /**
+   * Works on one kind of job as long as the layer lives. Every process that has this layer takes a part of them. When it
+   * closes, the jobs that run are interrupted, and run again elsewhere or after the next start.
+   */
+  static readonly worker = <Payload, E, R, E2 = never, R2 = never>(
+    job: Job<Payload>,
+    handler: Handler<Payload, E, R>,
+    { atOnce = 1, onDead }: WorkerOptions<Payload, E2, R2> = {},
+  ): Layer.Layer<never, never, Jobs | PersistedQueue.PersistedQueueFactory | Database | R | R2> =>
+    Layer.effectDiscard(
+      Effect.gen(function* () {
+        const queue = yield* queueOf(job);
+        const db = yield* Database;
+        const attempt = (payload: Payload, { id, attempts }: { id: string; attempts: number }) => {
+          const work = handler(payload, { id, number: attempts });
+          return (job.longest === undefined ? work : Effect.timeout(work, job.longest)).pipe(
+            Effect.withSpan("Jobs.try", { attributes: { job: job.name, id, try: attempts } }),
+            Effect.catchCause((cause) => {
+              if (Cause.hasInterruptsOnly(cause))
+                return Effect.failCause(cause as Cause.Cause<never>);
+              const message = whyOf(cause);
+              return Effect.logWarning("A try of a job failed", message).pipe(
+                Effect.annotateLogs({ job: job.name, id, try: attempts, of: job.tries }),
+                Effect.andThen(new TryFailed({ message })),
+              );
+            }),
+          );
+        };
+        /** One dead job that nobody has heard of. False if there is none. */
+        const tell = db.transaction(
+          Effect.gen(function* () {
+            const row = yield* db.rows(Untold).one(
+              `SELECT ${DEAD}, sequence, element FROM agent_jobs
+               WHERE queue_name = $1 AND state = 'failed' AND told IS NULL ORDER BY sequence LIMIT 1 FOR UPDATE SKIP LOCKED`,
+              [job.name],
+            );
+            if (!row) return false;
+            const { sequence, element, ...dead } = row;
+            yield* db.run("UPDATE agent_jobs SET told = now() WHERE sequence = $1", [sequence]);
+            yield* Effect.logError("A job is dead", dead.why).pipe(
+              Effect.annotateLogs({ job: job.name, id: dead.id, tries: dead.tries }),
+            );
+            const payload = yield* Effect.option(read(element));
+            if (onDead && payload._tag === "Some") yield* onDead(payload.value, dead);
+            return true;
+          }),
+        );
+        const read = Schema.decodeUnknownEffect(
+          Schema.fromJsonString(Schema.toCodecJson(job.payload)),
+        );
+        const tellAll = Effect.repeat(tell, { while: (told) => told }).pipe(
+          Effect.asVoid,
+          Effect.catchCause((cause) =>
+            Effect.logWarning("A dead job could not be told of", whyOf(cause)).pipe(
+              Effect.annotateLogs({ job: job.name }),
+            ),
+          ),
+        );
+        // Also those whose worker died in their last try.
+        const teller = Effect.forever(Effect.andThen(tellAll, Effect.sleep(RENEWED)));
+        const worker = queue.take(attempt).pipe(
+          Effect.catchCause((cause) => {
+            if (Cause.hasInterruptsOnly(cause)) return Effect.sleep("1 second");
+            if (cause.reasons.some((each) => Cause.isFailReason(each) && isTryFailed(each.error)))
+              return tellAll;
+            return Effect.logWarning("A worker lost the database for a moment", whyOf(cause)).pipe(
+              Effect.annotateLogs({ job: job.name }),
+              Effect.andThen(Effect.sleep("1 second")),
+            );
+          }),
+          Effect.forever,
+        );
+        const all = yield* Effect.forEach(
+          [teller, ...Array.from({ length: atOnce }, () => worker)],
+          (each) => Effect.forkDetach(each),
+        );
+        yield* Effect.addFinalizer(() =>
+          Fiber.interruptAll(all).pipe(
+            Effect.timeoutOption(LONGEST_STOP),
+            Effect.flatMap((done) =>
+              done._tag === "Some"
+                ? Effect.void
+                : Effect.logWarning("A job did not stop in time. It runs again later.").pipe(
+                    Effect.annotateLogs({ job: job.name }),
+                  ),
+            ),
+          ),
+        );
+      }),
+    );
+}
+const isTryFailed = (error: unknown) => error instanceof TryFailed;

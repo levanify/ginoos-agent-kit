@@ -1,0 +1,340 @@
+import { Context, Effect, Layer, Redacted, Result, Schema, type Scope, Semaphore } from "effect";
+import { Reactivity } from "effect/reactivity";
+import { SqlClient, SqlError } from "effect/sql";
+import {
+  type As,
+  type DatabaseOptions,
+  handleOf,
+  lentTo,
+  lockOn,
+  openDatabase,
+  type Database as PromiseDatabase,
+  type Transaction as PromiseTransaction,
+} from "../database.ts";
+import type { Answer, Connection, Row, Value } from "../driver.ts";
+import { Beginning, clientOf, connectionOf, type Isolation, isOpen, Joining } from "./client.ts";
+import {
+  type DatabaseError,
+  DatabaseNotOpened,
+  DatabaseUnavailable,
+  errorOf,
+  QueryFailed,
+  short,
+  sqlErrorOf,
+} from "./errors.ts";
+
+export interface Options extends Omit<DatabaseOptions, "url"> {
+  /** `postgres://...`, a folder for the built-in one, `memory:`, or the SQLite file of an earlier version. */
+  readonly url: string | Redacted.Redacted;
+}
+
+/** Statements with `$1`, `$2`. In `Database.transaction` they are in that transaction, wherever they are written. */
+export interface Statements {
+  /** `T` is only what you say it is. New code uses `rows`, which looks. */
+  readonly all: <T extends object = Row>(
+    text: string,
+    values?: readonly Value[],
+  ) => Effect.Effect<T[], DatabaseError>;
+  readonly one: <T extends object = Row>(
+    text: string,
+    values?: readonly Value[],
+  ) => Effect.Effect<T | undefined, DatabaseError>;
+  /** Gives how many rows changed. */
+  readonly run: (text: string, values?: readonly Value[]) => Effect.Effect<number, DatabaseError>;
+  /** The same with rows that a schema has read. One that does not fit is a defect: our own code wrote it. */
+  readonly rows: <S extends Schema.ConstraintDecoder<unknown>>(schema: S) => Decoded<S["Type"]>;
+}
+export interface Decoded<T> {
+  readonly all: (text: string, values?: readonly Value[]) => Effect.Effect<T[], DatabaseError>;
+  readonly one: (
+    text: string,
+    values?: readonly Value[],
+  ) => Effect.Effect<T | undefined, DatabaseError>;
+}
+
+export interface TransactionOptions {
+  /**
+   * Transactions with the same name here run one after the other, on every server that shares the database. Use it
+   * wherever what is written depends on what was read, such as `board:<id>`.
+   */
+  readonly lock?: string | undefined;
+  /** Work as a role that the rules on rows hold for, with what those rules look at. */
+  readonly as?: As | undefined;
+  /** `read committed` if not given. With `serializable`, repeat all of it after a `SerializationFailure`. */
+  readonly isolation?: Isolation | undefined;
+}
+type Failures<E> = Exclude<E, SqlError.SqlError> | DatabaseError;
+
+export interface DatabaseService extends Statements {
+  /**
+   * All of it happens or nothing. An error, a defect and an interruption take everything back.
+   *
+   * Inside another transaction this becomes a part of that one: if it fails and somebody catches the error, only this
+   * part is taken back. It is a defect if it asks for other rights (`as`) or another isolation than the one it is in.
+   */
+  readonly transaction: <A, E, R>(
+    work: Effect.Effect<A, E, R>,
+    options?: TransactionOptions,
+  ) => Effect.Effect<A, Failures<E>, R>;
+  /** One more lock, in a transaction. Take several in the same order everywhere, or two wait for each other. */
+  readonly lock: (name: string) => Effect.Effect<void, DatabaseError>;
+  /** Runs once everything is saved, and not if it is taken back. Without a transaction, now. */
+  readonly afterCommit: <R>(work: Effect.Effect<void, never, R>) => Effect.Effect<void, never, R>;
+  /** A copy of a built-in database, to keep or to start another one from. */
+  readonly copy: Effect.Effect<Blob>;
+  /** For code that has not moved: the same open database with promises. Not in a transaction, see `withPromises`. */
+  readonly promises: PromiseDatabase;
+  /** Lets promise code work in this transaction, or in a new one. What it throws is a defect with the same object. */
+  readonly withPromises: <A>(
+    work: (sql: PromiseTransaction) => Promise<A>,
+    options?: TransactionOptions,
+  ) => Effect.Effect<A, DatabaseError>;
+  /** The other way round: lets an Effect work in the transaction that promise code has open. */
+  readonly join: <A, E, R>(
+    sql: PromiseTransaction,
+    work: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, Failures<E>, R>;
+}
+
+/** What promises would throw stays a defect. What a caller can act on becomes an error with a type. */
+const typed = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, Failures<E>, R> =>
+  Effect.catch(work, (error): Effect.Effect<never, Failures<E>> => {
+    if (!SqlError.isSqlError(error)) return Effect.fail(error as Exclude<E, SqlError.SqlError>);
+    const ours = errorOf(error);
+    return ours instanceof QueryFailed ? Effect.die(ours) : Effect.fail(ours);
+  });
+
+const decoder = <S extends Schema.ConstraintDecoder<unknown>>(schema: S) => {
+  const read = Schema.decodeUnknownResult(schema);
+  return (row: unknown, text: string): Effect.Effect<S["Type"]> => {
+    const result = read(row);
+    if (Result.isSuccess(result)) return Effect.succeed(result.success);
+    return Effect.die(
+      new QueryFailed({
+        code: "",
+        message: `A row does not have the shape that this expects (${columnsIn(result.failure.issue)}): ${short(text)}`,
+      }),
+    );
+  };
+};
+/** The columns, without what was in them. */
+function columnsIn(issue: unknown): string {
+  const found = new Set<string>();
+  const look = (at: unknown): void => {
+    if (typeof at !== "object" || at === null) return;
+    if ("path" in at && Array.isArray(at.path) && at.path.length > 0) {
+      found.add(String(at.path[0]));
+      return;
+    }
+    if ("issue" in at) look(at.issue);
+    if ("issues" in at && Array.isArray(at.issues)) for (const each of at.issues) look(each);
+  };
+  look(issue);
+  return [...found].join(", ") || "the whole row";
+}
+
+const statementsOf = (
+  ask: (text: string, values: readonly Value[]) => Effect.Effect<Answer, DatabaseError>,
+): Statements => ({
+  all: <T extends object>(text: string, values: readonly Value[] = []) =>
+    Effect.map(ask(text, values), ({ rows }) => rows as T[]),
+  one: <T extends object>(text: string, values: readonly Value[] = []) =>
+    Effect.map(ask(text, values), ({ rows }) => rows[0] as T | undefined),
+  run: (text, values = []) => Effect.map(ask(text, values), ({ count }) => count),
+  rows: (schema) => {
+    const read = decoder(schema);
+    return {
+      all: (text, values = []) =>
+        Effect.flatMap(ask(text, values), ({ rows }) =>
+          Effect.forEach(rows, (row) => read(row, text)),
+        ),
+      one: (text, values = []) =>
+        Effect.flatMap(ask(text, values), ({ rows: [row] }) =>
+          row === undefined ? Effect.undefined : read(row, text),
+        ),
+    };
+  },
+});
+
+/** The rights of the transaction that this code is in. */
+const Rights = Context.Reference<{ readonly as: As | undefined }>("@agent-kit/database/Rights", {
+  defaultValue: () => ({ as: undefined }),
+});
+const isSame = (one: As | undefined, other: As | undefined) => {
+  const key = (as: As | undefined) =>
+    as && JSON.stringify([as.role, Object.entries(as.settings).sort()]);
+  return key(one) === key(other);
+};
+/** Those of one connection happen one after the other, because savepoints lie inside each other. */
+const joins = new WeakMap<Connection, Semaphore.Semaphore>();
+
+const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
+  const handle = handleOf(promises);
+  if (!handle)
+    return yield* Effect.die(new Error("This is not a database that `openDatabase` gave."));
+  const client = yield* clientOf(handle);
+  const ask = (text: string, values: readonly Value[]) =>
+    // The client says that this is unknown. It is what our own connection gave.
+    typed(client.unsafe(text, values).raw as Effect.Effect<Answer, SqlError.SqlError>);
+
+  const lock = (name: string) =>
+    Effect.flatMap(Effect.context<never>(), (context) => {
+      const connection = connectionOf(client, context);
+      if (!connection)
+        return Effect.die(new Error("`lock` only holds until a transaction ends. Open one first."));
+      return typed(
+        Effect.tryPromise({
+          try: () => lockOn(connection, name),
+          catch: (error) => sqlErrorOf(error, "inside", "pg_advisory_xact_lock"),
+        }),
+      );
+    });
+
+  const transaction = <A, E, R>(
+    work: Effect.Effect<A, E, R>,
+    { lock: name, as, isolation }: TransactionOptions = {},
+  ): Effect.Effect<A, Failures<E>, R> =>
+    Effect.gen(function* () {
+      const isPart = isOpen(client, yield* Effect.context<never>());
+      const rights = yield* Rights;
+      if (isPart && as && !isSame(as, rights.as))
+        return yield* Effect.die(
+          new Error(
+            "This is in a transaction with other rights. Open that one with the same `as`.",
+          ),
+        );
+      if (isPart && isolation)
+        return yield* Effect.die(
+          new Error("Only the outermost transaction chooses its isolation."),
+        );
+      const all = name === undefined ? work : Effect.andThen(lock(name), work);
+      return yield* typed(
+        client.withTransaction(
+          isPart ? all : Effect.provideService(all, Rights, { as: as ?? rights.as }),
+        ),
+      ).pipe(isPart ? (same) => same : Effect.provideService(Beginning, { as, isolation }));
+    });
+
+  const withPromises: DatabaseService["withPromises"] = (work, options) =>
+    transaction(
+      Effect.gen(function* () {
+        const connection = connectionOf(client, yield* Effect.context<never>());
+        if (!connection) return yield* Effect.die(new Error("There is no transaction."));
+        const { as } = yield* Rights;
+        return yield* Effect.tryPromise({
+          try: () => handle.lend(connection, as, work),
+          catch: (error) => error,
+        });
+      }).pipe(
+        Effect.catch((error) => {
+          const known = errorOf(sqlErrorOf(error, "inside"));
+          return known instanceof QueryFailed ? Effect.die(error) : Effect.fail(known);
+        }),
+      ),
+      options,
+    );
+
+  const join: DatabaseService["join"] = (sql, work) =>
+    Effect.suspend(() => {
+      const open = lentTo(sql);
+      if (!open)
+        return Effect.die(new Error("This is not the `sql` of a transaction that is open."));
+      const { connection, as } = open;
+      let turn = joins.get(connection);
+      if (!turn) {
+        turn = Semaphore.makeUnsafe(1);
+        joins.set(connection, turn);
+      }
+      const inner = work.pipe(
+        Effect.provideService(Joining, undefined),
+        Effect.provideService(Rights, { as }),
+      );
+      return typed(client.withTransaction(inner)).pipe(
+        Effect.provideService(Joining, connection),
+        turn.withPermit,
+      );
+    });
+
+  const service: DatabaseService = {
+    ...statementsOf(ask),
+    transaction,
+    lock,
+    afterCommit: client.afterCommit,
+    copy: Effect.promise(() => promises.copy()),
+    promises,
+    withPromises,
+    join,
+  };
+  return Context.make(Database, service).pipe(Context.add(SqlClient.SqlClient, client));
+});
+
+const open = ({ url, ...options }: Options) =>
+  Effect.acquireRelease(
+    Effect.tryPromise({
+      try: () =>
+        openDatabase({ ...options, url: Redacted.isRedacted(url) ? Redacted.value(url) : url }),
+      catch: (error) => {
+        const known = errorOf(sqlErrorOf(error, "open"));
+        if (known instanceof DatabaseUnavailable) return known;
+        // Without a code, it is a sentence of ours that says what to do.
+        const isOurs = error instanceof Error && !("code" in error);
+        return new DatabaseNotOpened({ message: isOurs ? error.message : known.message });
+      },
+    }),
+    // A server that no longer answers must not hold up the end of the process.
+    (database) => Effect.promise(() => database.close()).pipe(Effect.timeoutOption("2 seconds")),
+  );
+const layerOf = <E>(database: Effect.Effect<PromiseDatabase, E, Scope.Scope>) =>
+  Layer.effectContext(Effect.flatMap(database, make)).pipe(Layer.provide(Reactivity.layer));
+
+/**
+ * The database of a product. Everything inside `transaction` uses its connection by itself, because the fiber carries it:
+ * there is no `sql` to hand on, and no way to wait for a second connection by mistake.
+ */
+export class Database extends Context.Service<Database, DatabaseService>()(
+  "@agent-kit/database/Database",
+) {
+  /** Opens it, runs the steps that are missing, and closes it with the scope. */
+  static readonly layer = (
+    options: Options,
+  ): Layer.Layer<Database | SqlClient.SqlClient, DatabaseNotOpened | DatabaseUnavailable> =>
+    layerOf(open(options));
+  /** Over a database that promise code has opened already and closes itself. Both use the same connections. */
+  static readonly layerFrom = (
+    database: PromiseDatabase,
+  ): Layer.Layer<Database | SqlClient.SqlClient> => layerOf(Effect.succeed(database));
+  /** Statements that begin with whose rows they are about, which is always `$1`. The other values start at `$2`. */
+  static readonly about = (whose: Value) =>
+    Effect.map(Database, (db): Scoped => {
+      const { all, one, run, rows } = db;
+      return {
+        all: (text, values = []) => all(text, [whose, ...values]),
+        one: (text, values = []) => one(text, [whose, ...values]),
+        run: (text, values = []) => run(text, [whose, ...values]),
+        rows: (schema) => {
+          const { all, one } = rows(schema);
+          return {
+            all: (text, values = []) => all(text, [whose, ...values]),
+            one: (text, values = []) => one(text, [whose, ...values]),
+          };
+        },
+      };
+    });
+}
+/** The compiler refuses a statement that does not name the organization. Only rules on rows stop one that names it wrongly. */
+export type AboutOrganization = `${string}organization${string}$1${string}`;
+type Asks<Args extends unknown[], T> = (...args: Args) => T;
+type With = [text: AboutOrganization, values?: readonly Value[]];
+export interface Scoped {
+  readonly all: <T extends object = Row>(...given: With) => Effect.Effect<T[], DatabaseError>;
+  readonly one: <T extends object = Row>(
+    ...given: With
+  ) => Effect.Effect<T | undefined, DatabaseError>;
+  readonly run: Asks<With, Effect.Effect<number, DatabaseError>>;
+  readonly rows: <S extends Schema.ConstraintDecoder<unknown>>(
+    schema: S,
+  ) => {
+    readonly all: Asks<With, Effect.Effect<S["Type"][], DatabaseError>>;
+    readonly one: Asks<With, Effect.Effect<S["Type"] | undefined, DatabaseError>>;
+  };
+}
