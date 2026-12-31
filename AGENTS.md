@@ -20,6 +20,70 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 
 ## Where things go
 
+<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+
+| Path | Kind | Holds |
+| --- | --- | --- |
+| `packages/product/src/contract.ts` | rules | what a product says about its tools |
+| `packages/product/src/check.ts` | rules | what breaks the users of a product, as its own CI sees it |
+| `packages/product/src/panel.ts` | rules | what a panel needs to run in any chat |
+| `packages/product/src/page.ts` | edge | a page of a product that is served whole |
+| `packages/product/src/testing.ts` | script | the checks of the contract, for the tests of a product |
+| `packages/product/assets/` | pages | the bridge between a panel and the chat |
+| `packages/product/src/effect/errors.ts` | data | the refusals that a caller can act on |
+| `packages/product/src/effect/fields.ts` | data | schemas that take and refuse the same as before |
+| `packages/product/src/effect/ids.ts` | data | new IDs, which a test can choose |
+| `packages/product/src/effect/explain.ts` | rules | what is wrong with an input, in words |
+| `packages/product/src/effect/json-schema.ts` | rules | a schema as JSON Schema |
+| `packages/product/src/effect/settings.ts` | settings | reads settings and names all that are wrong |
+| `packages/product/src/effect/lanes.ts` | services | one change at a time for one item |
+| `packages/product/src/effect/logs.ts` | actions | what the log says of a mistake of ours, without the words of a person |
+| `packages/product/src/effect/action.ts` | actions | what an action is |
+| `packages/product/src/effect/product.ts` | actions | a product, and the one place where every call of an action passes |
+| `packages/product/src/effect/openapi.ts` | actions | OpenAPI made from the actions |
+| `packages/product/src/effect/http.ts` | edge | routes, limits and answers for web requests |
+| `packages/product/src/effect/mcp.ts` | edge | MCP without sessions |
+| `packages/product/src/effect/node.ts` | edge | server, standard input, start and stop on Node |
+| `packages/product/src/effect/bridge.ts` | runtime | from Effect to promises |
+| `packages/product/src/effect/index.ts` | index | what a product on Effect imports |
+| `packages/product/src/effect/schema.ts` | index | only the schemas |
+| `packages/product/src/effect/testing.ts` | script | what every product tries on its own actions |
+| `packages/database/src/` | services | the database with promises: Postgres, migrations, large files, the move from SQLite |
+| `packages/database/src/index.ts` | index | what a product with promises imports |
+| `packages/database/src/testing.ts` | script | databases for tests, with promises |
+| `packages/database/src/effect/` | services | the database, jobs, files and changes that happen once, as services |
+| `packages/database/src/effect/errors.ts` | data | what can go wrong with a database that a caller can act on |
+| `packages/database/src/effect/settings.ts` | settings | the settings that every product has for its database |
+| `packages/database/src/effect/index.ts` | index | what a product on Effect imports |
+| `packages/database/src/effect/testing.ts` | script | databases for tests |
+| `src/main.ts` | start | the process |
+| `src/server.ts` | edge | the MCP server: admission, messages to the model, logs |
+| `src/session.ts` | services | which products one request may use, and what happens when one is down |
+| `src/rpc.ts` | services | requests to products: limits, time, streams |
+| `src/memory.ts` | services | tool lists that are kept for when a product is down |
+| `src/references.ts` | services | links between products |
+| `src/tools.ts` | rules | names and addresses of tools and panels through Kit |
+| `src/home.ts` | views | the home view |
+| `scripts/` | script | the plugins for Claude and Codex, the fleet, and what agents run |
+| `standard/` | script | what all repositories must have |
+
+| Kind | What it is | May import |
+| --- | --- | --- |
+| rules | product logic and calculations, as plain functions | rules, data |
+| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| script | tools for the people and agents who work here | everything |
+| pages | what runs in a browser | pages, client, rules, data |
+| data | schemas, IDs and errors | data |
+| settings | what the program is told from outside, read once with Config | settings, data |
+| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
+| index | what a package shows to others: only export lines | what it shows |
+| start | starts the program and puts all services together | everything |
+| views | pages that the server draws | views, rules, data |
+
+<!-- /map -->
+
 | To change | Start in |
 | --- | --- |
 | What a product says about its tools | `packages/product/src/contract.ts`, then `docs/product-contract.md` |
@@ -52,7 +116,9 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
 | `packages/product` has no dependencies and runs in a browser, but for `check.ts`. Only `src/effect/` uses Effect, and only its `node.ts` uses Node | `packages/product/test/check.test.ts` |
 | All repositories have the same standard | the guard on each pull request, and `pnpm fleet` every night |
-| No known way around the standard works | `tests/standard.test.ts` |
+| No known way around the standard works | `tests/standard.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
+| The examples of `docs/effect.md` compile and meet the standard | `tests/effect-guide.test.ts` |
+| Folders that have moved to Effect stay moved, and imports go only where the map allows | the standard, from `standard.json` |
 
 These need judgment:
 
