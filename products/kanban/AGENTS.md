@@ -19,6 +19,57 @@ the shortest story that breaks a rule.
 
 ## Where things go
 
+<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+
+| Path | Kind | Holds |
+| --- | --- | --- |
+| `src/model.ts` | data | projects, tasks, edits and events, and what each may be |
+| `src/calls.ts` | data | what goes into each action and what comes out |
+| `src/refusals.ts` | data | why something is refused |
+| `src/visitor.ts` | data | who asks, for the actions |
+| `src/schema.ts` | data | the tables of the database |
+| `src/demo.ts` | data | the board that a first visitor sees |
+| `src/engine.ts` | rules | what an edit does to a project, and whether it may |
+| `src/select.ts` | rules | which tasks a filter finds, and the metrics |
+| `src/boards.ts` | services | the boards in the database, one change at a time |
+| `src/visit.ts` | services | the boards for one person, with names from Agent Access |
+| `src/tools.ts` | actions | what people and agents can do |
+| `src/edge.ts` | edge | the actions over HTTP and MCP, and the page |
+| `src/settings.ts` | settings | everything that is read from the environment |
+| `src/http.ts` | start | the board inside the server of a host |
+| `src/server.ts` | start | the server of its own |
+| `src/promises.ts` | runtime | the published SDK with promises |
+| `src/index.ts` | index | what the package exports |
+| `src/effect.ts` | index | what it exports for programs with Effect |
+| `web/model.ts` | data | all that the page knows, and what can happen to it |
+| `web/drafts.ts` | rules | what a form shows, and which edits come from it |
+| `web/update.ts` | rules | what follows when something happens on the page |
+| `web/` | pages | the page: what it shows, its buttons, and what it asks the server |
+| `test/` | tests | the tests, those in a browser in `test/browser` |
+| `evals/` | script | how much an agent reads for typical jobs |
+| `examples/` | script | hosts to start from |
+| `scripts/` | script | the shared standard |
+| `build.mjs` | script | makes `dist` |
+
+| Kind | What it is | May import |
+| --- | --- | --- |
+| data | schemas, IDs and errors | data |
+| rules | product logic and calculations, as plain functions | rules, data |
+| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| settings | what the program is told from outside, read once with Config | settings, data |
+| start | starts the program and puts all services together | everything |
+| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
+| index | what a package shows to others: only export lines | what it shows |
+| pages | what runs in a browser | pages, client, rules, data |
+| tests | tests, and what only they use | everything |
+| script | tools for the people and agents who work here | everything |
+
+<!-- /map -->
+
+## Where a change starts
+
 | To change | Start in |
 | --- | --- |
 | What a task, project or edit is | `src/model.ts`, then `apply` in `src/engine.ts` |

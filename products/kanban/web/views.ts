@@ -2,9 +2,18 @@ import { report, select } from "../src/select.js";
 import type { Column, Project, Task } from "../src/model.js";
 import { btn, options, small, taskButton } from "./controls.ts";
 import { type Html, html } from "./html.ts";
-import { icon } from "./icons.ts";
-import { type Found, type Model, tabs } from "./model.ts";
+import { type Icon, icon } from "./icons.ts";
+import type { Found, Model, Tab } from "./model.ts";
 import { now } from "./store.ts";
+
+export const tabs = {
+  Board: "Columns3",
+  List: "List",
+  Backlog: "Inbox",
+  Schedule: "CalendarDays",
+  Cycles: "RefreshCw",
+  Insights: "ChartNoAxesColumn",
+} as const satisfies Record<Tab, Icon>;
 
 export const nameOf = (id: string) => now().people.get(id) ?? "Former member";
 /** Such as 2026-01-31, as the board counts days. */

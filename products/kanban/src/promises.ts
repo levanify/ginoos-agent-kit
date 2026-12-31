@@ -7,14 +7,23 @@ import {
   reading,
   sayRefusal,
 } from "@agent-kit/product/effect";
-import { Context, Effect, Layer, type Redacted, Result, Schema } from "effect";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  type Redacted,
+  Result,
+  Schema,
+} from "effect";
 import {
   Boards,
   membership,
+  READ_ONLY,
   type Workspace as WorkspaceOfEffects,
 } from "./boards.js";
 import * as model from "./model.js";
-import type { Refused } from "./refusals.js";
+import { Forbidden, type Refused } from "./refusals.js";
 import { MIGRATIONS, OLD } from "./schema.js";
 import * as rules from "./select.js";
 
@@ -91,7 +100,7 @@ export const filters = checker<model.Filter>(model.filters);
 export const edit = checker<model.Edit>(model.edit);
 export const change = checker<model.Change>(model.change);
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => DateTime.formatIsoDateUtc(DateTime.nowUnsafe());
 /** `date` is today unless you say another, such as 2026-01-31. */
 export const select = (
   project: model.Project,
@@ -127,6 +136,14 @@ export const boardsIn = (
       }),
     ),
   );
+/** Checks what a host gives before anything else is done. */
+const check = <T>({ safeParse }: Checker<T>, value: unknown) =>
+  Effect.suspend(() => {
+    const result = safeParse(value);
+    return result.success
+      ? Effect.succeed(result.data)
+      : Effect.fail(result.error);
+  });
 const openEdge = (url: string, options: OpenOptions) =>
   bridge(boardsIn(url, options), { rejects });
 
@@ -153,18 +170,18 @@ export class Kanban {
    * `postgres://...`, a folder, or `memory:`, which is gone when the process ends. The SQLite file of a version
    * before 0.4.0 moves by itself. Open a folder once: a second process needs a server.
    */
-  static async open(url = "memory:", options: OpenOptions = {}) {
+  static open(url = "memory:", options: OpenOptions = {}): Promise<Kanban> {
     const edge = openEdge(url, options);
-    await edge.run(Effect.void);
-    return new Kanban(edge);
+    return edge.run(Effect.sync(() => new Kanban(edge)));
   }
   close() {
     this.#isClosed = true;
     return this.#edge.close();
   }
-  async #run<A>(work: Effect.Effect<A, unknown, Boards>) {
-    if (this.#isClosed) throw new Error("These boards are closed");
-    return this.#edge.run(work);
+  #run<A, E>(work: Effect.Effect<A, E, Boards>): Promise<A> {
+    return this.#isClosed
+      ? Promise.reject(new Error("These boards are closed"))
+      : this.#edge.run(work);
   }
   /** Fails when the database does not answer. */
   ping() {
@@ -174,43 +191,47 @@ export class Kanban {
     const s = structuredClone(session);
     now(membership(s));
     const run = <A>(
-      work: (workspace: WorkspaceOfEffects) => Effect.Effect<A, Refused>,
+      work: (
+        workspace: WorkspaceOfEffects,
+      ) => Effect.Effect<A, Refused | KanbanError>,
     ): Promise<A> =>
       this.#run(
         Effect.flatMap(Boards, (boards) => Effect.flatMap(boards.in(s), work)),
       );
     return {
-      get: async (project: string) => {
-        const wanted = key.parse(project);
-        return run((w) => w.get(wanted));
-      },
-      commit: async (input: model.Change) => {
-        requireThat(s.write, "Read-only session", "forbidden");
-        const wanted = change.parse(input);
-        return run((w) => w.commit(wanted));
-      },
+      get: (project: string) =>
+        run((w) => Effect.flatMap(check(key, project), w.get)),
+      commit: (input: model.Change) =>
+        run((w) =>
+          s.write
+            ? Effect.flatMap(check(change, input), w.commit)
+            : new Forbidden({ message: READ_ONLY }),
+        ),
       /**
        * The IDs of everybody whom a change can assign or notify. A host with a large directory needs
        * only these people, and the actor, as `members` of the session that commits it, and names in
        * `asked` for whom it looked.
        */
-      concerns: async (input: model.Change) => {
-        const wanted = change.parse(input);
-        return run((w) => w.concerns(wanted));
-      },
+      concerns: (input: model.Change) =>
+        run((w) => Effect.flatMap(check(change, input), w.concerns)),
       unread: () => run((w) => w.unread),
       inbox: (before?: number) => run((w) => w.inbox(before)),
       markRead: (through: number) => run((w) => w.markRead(through)),
       list: () => run((w) => w.list),
-      search: async (filter: model.Filter = {}, project?: string) => {
-        const wanted = filters.parse(filter);
-        const within = project ? key.parse(project) : undefined;
-        return run((w) => w.search(wanted, within));
-      },
-      history: async (project: string, after?: number, limit?: number) => {
-        const wanted = key.parse(project);
-        return run((w) => w.history(wanted, after, limit));
-      },
+      search: (filter: model.Filter = {}, project?: string) =>
+        run((w) =>
+          Effect.gen(function* () {
+            const wanted = yield* check(filters, filter);
+            const within = project ? yield* check(key, project) : undefined;
+            return yield* w.search(wanted, within);
+          }),
+        ),
+      history: (project: string, after?: number, limit?: number) =>
+        run((w) =>
+          Effect.flatMap(check(key, project), (wanted) =>
+            w.history(wanted, after, limit),
+          ),
+        ),
     };
   }
 }

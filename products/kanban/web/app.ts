@@ -17,10 +17,9 @@ import {
 } from "./forms.ts";
 import { $, append, type Html, html } from "./html.ts";
 import { draw } from "./icons.ts";
-import { tabs } from "./model.ts";
 import { apiIn, react } from "./perform.ts";
 import { dispatch, now, onChange, warn } from "./store.ts";
-import { card, today } from "./views.ts";
+import { card, tabs, today } from "./views.ts";
 
 const orElse = <T>(list: T[], none: string) =>
   list.length ? list : html`<p>${none}</p>`;

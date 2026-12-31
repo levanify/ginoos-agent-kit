@@ -1,21 +1,13 @@
 /** Everything that the page knows, what can happen to it, and what it asks the browser to do. */
 import type { Answer, Me } from "../src/calls.js";
 import type { Change, Column, Edit, Filter, Project } from "../src/model.js";
-import type { Icon } from "./icons.ts";
 
 export type Space = Answer<"workspace">;
 export type Found = Answer<"search">[number];
 export type Person = Space["members"][number];
 
-export const tabs = {
-  Board: "Columns3",
-  List: "List",
-  Backlog: "Inbox",
-  Schedule: "CalendarDays",
-  Cycles: "RefreshCw",
-  Insights: "ChartNoAxesColumn",
-} as const satisfies Record<string, Icon>;
-export type Tab = keyof typeof tabs;
+export type Tab =
+  "Board" | "List" | "Backlog" | "Schedule" | "Cycles" | "Insights";
 
 /** What can be changed in each form. The names are those of its controls. */
 export type Fields = {

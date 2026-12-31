@@ -17,16 +17,9 @@ export const apiFor =
 export const whoAmI = (): Promise<Me> =>
   post("me", {}, { person: "", organization: "" });
 
-/** The server said no. Any other error means that its answer did not come. */
-export class Refused extends Error {
-  constructor(
-    message: string,
-    /** Such as "conflict". See src/refusals.ts. */
-    readonly code?: string,
-  ) {
-    super(message);
-  }
-}
+/** The server said no. Any other error, without a code, means that its answer did not come. For the codes see src/refusals.ts. */
+const refused = (message: string, code: string) =>
+  Object.assign(Error(message), { code });
 
 async function post(
   name: string,
@@ -42,15 +35,14 @@ async function post(
     },
     body: JSON.stringify(body),
   });
-  if (r.status === 401)
-    throw new Refused("Your session has ended.", "signedOut");
+  if (r.status === 401) throw refused("Your session has ended.", "signedOut");
   if (r.ok) return r.json();
   const problem = await r.json().catch(() => null);
   // An error page of something in between does not say what the server did.
   if (!problem?.error && r.status >= 500)
     throw Error("The server cannot be reached. Try again soon.");
-  throw new Refused(
+  throw refused(
     problem?.message || "Cannot access this workspace",
-    problem?.error,
+    problem?.error || "refused",
   );
 }

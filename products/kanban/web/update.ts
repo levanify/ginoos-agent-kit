@@ -194,11 +194,14 @@ function repeat(model: Model, job: Job | undefined): Next | undefined {
 
 export function update(model: Model, message: Message): Next {
   const { dialog, project, organization } = model;
-  if ("job" in message) {
-    const job = model.jobs.find(({ id }) => id === message.job);
-    return job ? answered(model, job, message) : stay(model);
-  }
   switch (message.type) {
+    case "saved":
+    case "refused":
+    case "lost":
+    case "changed": {
+      const job = model.jobs.find(({ id }) => id === message.job);
+      return job ? answered(model, job, message) : stay(model);
+    }
     case "started": {
       const { me } = message;
       const [first] = me.organizations;

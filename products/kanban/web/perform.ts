@@ -1,5 +1,5 @@
 /** Does what `update` asks for, and draws the page when the model has changed. */
-import { type Api, apiFor, Refused } from "./api.ts";
+import { type Api, apiFor } from "./api.ts";
 import { close, hush, root, say, showSaving } from "./dialog.ts";
 import { ask, taskForm, valuesNow } from "./forms.ts";
 import { $, html, show } from "./html.ts";
@@ -36,11 +36,10 @@ async function send(command: Extract<Command, { type: "send" }>) {
   const { job, organization, change } = command;
   try {
     await apiIn(organization)("commit", change);
-  } catch (error) {
+  } catch (reason) {
+    const error = failureOf(reason);
     return dispatch(
-      error instanceof Refused
-        ? { type: "refused", job, error: failureOf(error) }
-        : { type: "lost", job },
+      error.code ? { type: "refused", job, error } : { type: "lost", job },
     );
   }
   dispatch({ type: "saved", job });
