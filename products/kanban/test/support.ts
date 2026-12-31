@@ -43,7 +43,12 @@ export async function setup(t: TestContext) {
     return call(operation, input);
   }) as typeof people.call;
   const db = await openKanban(t);
-  const app = application(db, people, origin);
+  const kanban = application(db, people, origin);
+  const app = {
+    ...kanban,
+    request: (url: string, init?: RequestInit) =>
+      kanban.fetch(new Request(new URL(url, origin), init)),
+  };
   const post = async (
     path: string,
     data: unknown = {},

@@ -1,8 +1,10 @@
-import type { Workspace, Task, Edit } from "./index.js";
-export async function seed(db: Workspace, person = "me") {
-  if ((await db.list()).length) return;
+/** What the board of `--demo` begins with. */
+import type { Change, Edit, Task } from "./model.js";
+
+/** `today` in milliseconds. */
+export function demoBoard(today: number, person = "me"): Change {
   const date = (offset: number) =>
-    new Date(Date.now() + 86400000 * offset).toISOString().slice(0, 10);
+    new Date(today + 86400000 * offset).toISOString().slice(0, 10);
   const edits: Edit[] = [
     {
       type: "createProject",
@@ -91,5 +93,5 @@ export async function seed(db: Workspace, person = "me") {
     task: "BETA-4",
     body: "Check the free trial flow on mobile before review.",
   });
-  await db.commit({ project: "BETA", edits });
+  return { project: "BETA", edits };
 }

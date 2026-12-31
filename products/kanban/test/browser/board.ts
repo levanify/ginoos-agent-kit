@@ -1,24 +1,38 @@
 import { once } from "node:events";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { buffer } from "node:stream/consumers";
 import type { TestContext } from "node:test";
-import { serve } from "@hono/node-server";
 import type { Browser, Page } from "@playwright/test";
 import { pretendPeople } from "@agent-access/client/testing";
-import { seed } from "../../dist/demo.js";
+import { demoBoard } from "../../dist/demo.js";
 import { application } from "../../dist/http.js";
 import { openKanban } from "../support.ts";
 import { newPage } from "./chrome.ts";
 
+type Answer = (request: Request) => Promise<Response>;
+/** What a host does that has a server of its own. */
+const serverOf = (answer: Answer) =>
+  createServer(async (asked, response) => {
+    const { method = "GET", url = "/", headers } = asked;
+    const said = await answer(
+      new Request(`http://${headers.host}${url}`, {
+        method,
+        headers: Object.entries(headers).map(
+          ([name, value]): [string, string] => [name, String(value)],
+        ),
+        ...(method === "POST" ? { body: await buffer(asked) } : {}),
+      }),
+    );
+    response.writeHead(said.status, [...said.headers].flat());
+    response.end(Buffer.from(await said.arrayBuffer()));
+  }).listen(0, "127.0.0.1");
+
 /** The demo board on a free port, with Ana and Ben. */
 export async function board(t: TestContext, browser: Browser) {
-  let answer: (request: Request) => Response | Promise<Response> = () =>
-    new Response(null, { status: 503 });
-  const server = serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch: (request) => answer(request),
-  });
-  if (!server.listening) await once(server, "listening");
+  let answer: Answer = async () => new Response(null, { status: 503 });
+  const server = serverOf((request) => answer(request));
+  await once(server, "listening");
   const { port } = server.address() as AddressInfo;
   const origin = "http://127.0.0.1:" + port;
   const people = pretendPeople({
@@ -37,7 +51,7 @@ export async function board(t: TestContext, browser: Browser) {
   const session = { organization: org, members, admin: false, write: true };
   const w = db.for({ ...session, actor });
   const forBen = db.for({ ...session, actor: { id: ben.id, name: "Ben Lee" } });
-  await seed(w, ana.id);
+  await w.commit(demoBoard(Date.now(), ana.id));
   answer = application(db, people, origin).fetch;
   t.after(() => server.close());
   async function as(

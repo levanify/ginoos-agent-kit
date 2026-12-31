@@ -119,9 +119,7 @@ test("whoever watches the server learns whether the database answers", async (t)
   const well = await health();
   assert.equal(well.status, 200);
   assert.deepEqual(await well.json(), { ok: true });
-  db.ping = async () => {
-    throw Error("Away");
-  };
+  await db.close();
   const ill = await health();
   assert.equal(ill.status, 503);
   assert.deepEqual(await ill.json(), { ok: false });

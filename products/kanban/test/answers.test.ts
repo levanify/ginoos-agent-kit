@@ -1,10 +1,11 @@
 /**
  * What every door says, word for word: answers, refusals and their status. `released/answers.json` was written by
- * version 0.4.0. If a change is meant, run `UPDATE_ANSWERS=1 pnpm test` and read the difference.
+ * version 0.4.0 and stays as it is. A change that is meant is in `CHANGED`, with its reason.
  */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { origin, setup } from "./support.ts";
 
 const file = new URL("released/answers.json", import.meta.url);
@@ -35,6 +36,84 @@ async function told(response: Response): Promise<Told> {
   }
   return { status: response.status, headers, body };
 }
+
+/** The text of a tool's result is JSON for a model, so the order of its fields says nothing. */
+function asData(told: Told | undefined): Told {
+  assert(told);
+  const { body } = structuredClone(told);
+  const { content = [] } =
+    (body as { result?: { content?: { text: string }[] } } | null)?.result ??
+    {};
+  for (const part of content) part.text = JSON.parse(part.text);
+  return { ...told, body };
+}
+
+const answer = (status: number, body: object): Told => ({
+  status,
+  headers: { "content-type": "application/json" },
+  body,
+});
+const rpcError = (id: number | null, code: number, message: string) =>
+  answer(id === null ? 400 : 200, {
+    ...{ jsonrpc: "2.0", id },
+    error: { code, message },
+  });
+const noObject = (id: number, received: string) => {
+  const message = " Invalid input: expected object, received " + received;
+  const text = { status: 400, error: "invalid", message };
+  const result = {
+    isError: true,
+    _meta: { kit: { refused: "request" }, error: { code: "invalid" } },
+    content: [{ type: "text", text }],
+  };
+  return answer(200, { jsonrpc: "2.0", id, result });
+};
+const tooLong = answer(413, {
+  status: 413,
+  error: "too_large",
+  message: "This is too long.",
+});
+const noMessage = rpcError(
+  null,
+  -32600,
+  "Bad Request: the request body is not a valid JSON-RPC message",
+);
+/**
+ * What is meant to be another answer since 0.4.0. All of them are for requests that no working client sends, and
+ * come from the MCP code that all products share.
+ */
+const CHANGED: Record<string, (released: Told, said: Told) => Told> = {
+  // Some clients send `null` for no arguments. It was an error of the protocol, which says "expected record".
+  "agent projects null": (_, said) => {
+    const { result } = said.body as { result: { isError?: boolean } };
+    assert.equal(result.isError, undefined);
+    return said;
+  },
+  // The model is told what to correct, as for any other wrong input.
+  "agent projects [1]": () => noObject(9, "array"),
+  'agent projects "text"': () => noObject(10, "string"),
+  // One sentence in place of a dump of Zod, and "Invalid params" in place of "Internal error".
+  "no such resource": () => rpcError(104, -32602, "There is no such resource."),
+  "no address": () =>
+    rpcError(
+      105,
+      -32602,
+      "Invalid resources/read request: params.uri must be a string",
+    ),
+  "no tool": () =>
+    rpcError(
+      109,
+      -32602,
+      "Invalid tools/call request: params.name must be a string",
+    ),
+  // It is JSON, but no message. "Parse error" is only for what is no JSON.
+  "no message": () => noMessage,
+  "an agent POST /mcp": () => noMessage,
+  // The same form as every other refusal. It was the text "Payload Too Large".
+  "nobody sends too much": () => tooLong,
+  "a person sends too much": () => tooLong,
+  "an agent sends too much": () => tooLong,
+};
 
 const project = "WEB";
 const task = "WEB-1";
@@ -340,10 +419,15 @@ test("every door says the same as in version 0.4.0", async (t) => {
     ),
   );
 
-  if (process.env.UPDATE_ANSWERS || !existsSync(file))
-    writeFileSync(file, JSON.stringify(said, null, 1) + "\n");
   const released = JSON.parse(readFileSync(file, "utf8"));
-  for (const [name, answer] of Object.entries(said))
-    assert.deepEqual(answer, released[name], name);
   assert.deepEqual(Object.keys(said), Object.keys(released));
+  const wrong = Object.keys(said).filter((name) => {
+    const [before, now] = [asData(released[name]), asData(said[name])];
+    const expected = CHANGED[name.slice(4)]?.(before, now) ?? before;
+    return !isDeepStrictEqual(now, expected);
+  });
+  // All of them at once, because one cause often changes many.
+  for (const name of wrong)
+    t.diagnostic(name + "\n" + JSON.stringify(said[name]));
+  assert.deepEqual(wrong, []);
 });

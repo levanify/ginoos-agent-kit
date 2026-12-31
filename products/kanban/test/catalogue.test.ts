@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { edit, filters } from "../dist/effect.js";
 import * as sdk from "../dist/index.js";
 import { toolNames } from "../dist/tools.js";
 import { actions } from "../web/actions.ts";
@@ -25,14 +26,15 @@ test("every tool, address, function, command and panel is in the catalogue", asy
   const there = {
     tools: toolNames,
     endpoints: app.routes
-      .filter(({ method }) => method !== "ALL")
+      // MCP answers the other methods itself.
+      .filter(({ method, path }) => path !== "/mcp" || method === "POST")
       .map(({ method, path }) => method + " " + path),
     functions: [
       ...Object.keys(sdk),
       ...["open", "for", "ping", "close"].map((name) => "Kanban." + name),
       ...Object.keys(workspace).map((name) => "workspace." + name),
-      ...sdk.edit.options.map(({ shape }) => "edit " + shape.type.value),
-      ...Object.keys(sdk.filters.shape).map((name) => "filter " + name),
+      ...edit.members.map(({ fields }) => "edit " + fields.type.literal),
+      ...Object.keys(filters.fields).map((name) => "filter " + name),
     ],
     commands: [...Object.keys(json("package.json").bin), "agent-kanban --demo"],
     panels: [

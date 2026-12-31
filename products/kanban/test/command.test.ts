@@ -156,7 +156,7 @@ test("the command says which setting it cannot use", async (t) => {
   const settings = { OWNER_KEY, DATABASE_POOL: "many" };
   const { ended, said } = await start(t, folder(t), settings);
   assert.notEqual((await ended)[0], 0);
-  assert.match(said(), /DATABASE_POOL is a number/);
+  assert.match(said(), /DATABASE_POOL: It is a number/);
 });
 
 test("the command does not start open when it should be managed", async (t) => {
@@ -175,9 +175,10 @@ test("the command does not start open when it should be managed", async (t) => {
 test("the command tells Agent Access what agents did before it ends", async (t) => {
   const org = "org_1";
   const person = { id: "usr_1", name: "Anna", email: "", confirmed: true };
+  const rules = { shareOutside: false, sharePublicly: false };
   const identity = {
     person,
-    organizations: [{ id: org, name: "Team", role: "member", rules: {} }],
+    organizations: [{ id: org, name: "Team", role: "member", rules }],
     principals: [`organization:${org}`, `member:${org}:${person.id}`],
     signedOutAt: null,
   };

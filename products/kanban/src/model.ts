@@ -1,10 +1,26 @@
-import { z } from "zod";
+import { int, isoDate, oneOf, trimmed, urlOf } from "@agent-kit/product/effect";
+import { Schema, Struct } from "effect";
 
-export const id = z.string().trim().min(1).max(160);
-export const key = z.string().regex(/^[A-Z][A-Z0-9]{0,11}$/);
-const title = z.string().trim().min(1).max(240);
-const date = z.iso.date();
-const kinds = z.enum([
+/** Hosts could always change what they got, so the public types stay so. */
+type Open<T> = { -readonly [Name in keyof T]: T[Name] };
+
+const text = (least: number, most: number) =>
+  trimmed.check(Schema.isMinCodePoints(least), Schema.isMaxCodePoints(most));
+const words = (most: number) =>
+  Schema.String.check(Schema.isMaxCodePoints(most));
+const list = <S extends Schema.Constraint>(item: S) =>
+  Schema.mutable(Schema.Array(item));
+/** Each only once. */
+const once = Schema.makeFilter(
+  (all: readonly string[]) => new Set(all).size === all.length,
+);
+
+export const id = text(1, 160);
+export const key = Schema.String.check(
+  Schema.isPattern(/^[A-Z][A-Z0-9]{0,11}$/),
+);
+const title = text(1, 240);
+const kinds = Schema.Literals([
   "task",
   "bug",
   "story",
@@ -12,121 +28,123 @@ const kinds = z.enum([
   "improvement",
   "subtask",
 ]);
-const priorities = z.enum(["none", "low", "medium", "high", "urgent"]);
-const column = z.strictObject({
+const priorities = Schema.Literals(["none", "low", "medium", "high", "urgent"]);
+const column = Schema.Struct({
   id,
   name: title,
-  stage: z.enum(["backlog", "todo", "active", "done", "canceled"]),
-  limit: z.int().positive().nullable(),
+  stage: Schema.Literals(["backlog", "todo", "active", "done", "canceled"]),
+  limit: Schema.NullOr(int.check(Schema.isGreaterThan(0))),
 });
-export type Column = z.infer<typeof column>;
-export const defaults: Column[] = [
-  { id: "backlog", name: "Backlog", stage: "backlog", limit: null },
-  { id: "todo", name: "To do", stage: "todo", limit: null },
-  { id: "doing", name: "In progress", stage: "active", limit: null },
-  { id: "review", name: "In review", stage: "active", limit: null },
-  { id: "done", name: "Done", stage: "done", limit: null },
-];
-const cycle = z.strictObject({ id, name: title, start: date, end: date });
-const checklist = z
-  .array(z.strictObject({ title, done: z.boolean() }))
-  .max(200);
+export type Column = Open<typeof column.Type>;
+const cycle = Schema.Struct({ id, name: title, start: isoDate, end: isoDate });
+export type Cycle = Open<typeof cycle.Type>;
+const step = Schema.Struct({ title, done: Schema.Boolean });
+const NO_LINK = { message: "Use an http or https link" };
 /** Also in an own network, such as http://wiki/page. The page makes a link of it, so never another protocol. */
-const link = z
-  .url({ protocol: /^https?$/, error: "Use an http or https link" })
-  .max(2048);
-const unique = (v: string[]) => new Set(v).size === v.length;
-const fields = z.strictObject({
+const link = urlOf(/^https?$/)
+  .annotate(NO_LINK)
+  .check(Schema.isMaxCodePoints(2048, NO_LINK));
+
+const fields = Schema.Struct({
   title,
-  description: z.string().max(30000),
+  description: words(30000),
   kind: kinds,
   priority: priorities,
-  assignee: id.nullable(),
-  due: date.nullable(),
-  start: date.nullable(),
-  estimate: z.number().nonnegative().max(100000).nullable(),
-  labels: z.array(id).max(40).refine(unique),
-  checklist,
-  parent: id.nullable(),
-  blockedBy: z.array(id).max(100).refine(unique),
-  cycle: id.nullable(),
-  references: z
-    .array(z.string().regex(/^kitref[.]v1[.][A-Za-z0-9_-]{32,4096}$/))
-    .max(20)
-    .optional(),
-  links: z.array(link).max(40),
+  assignee: Schema.NullOr(id),
+  due: Schema.NullOr(isoDate),
+  start: Schema.NullOr(isoDate),
+  estimate: Schema.NullOr(
+    Schema.Finite.check(
+      Schema.isGreaterThanOrEqualTo(0),
+      Schema.isLessThanOrEqualTo(100000),
+    ),
+  ),
+  labels: list(id).check(Schema.isMaxLength(40), once),
+  checklist: list(step).check(Schema.isMaxLength(200)),
+  parent: Schema.NullOr(id),
+  blockedBy: list(id).check(Schema.isMaxLength(100), once),
+  cycle: Schema.NullOr(id),
+  references: list(
+    Schema.String.check(
+      Schema.isPattern(/^kitref[.]v1[.][A-Za-z0-9_-]{32,4096}$/),
+    ),
+  ).check(Schema.isMaxLength(20)),
+  links: list(link).check(Schema.isMaxLength(40)),
 });
-export const filters = z
-  .strictObject({
-    text: z.string().max(300),
-    column: id,
-    kind: kinds,
-    priority: priorities,
-    assignee: id.nullable(),
-    label: id,
-    cycle: id.nullable(),
-    parent: id.nullable(),
-    blocked: z.boolean(),
-    overdue: z.boolean(),
-    archived: z.boolean(),
-    dueBy: date,
-    closed: z.boolean(),
-  })
-  .partial();
-const view = z.strictObject({ name: title, filter: filters });
-export const edit = z.discriminatedUnion("type", [
-  z.strictObject({
-    type: z.literal("createProject"),
+const some = fields.mapFields(Struct.map(Schema.optional));
+export const filters = Schema.Struct({
+  text: words(300),
+  column: id,
+  kind: kinds,
+  priority: priorities,
+  assignee: Schema.NullOr(id),
+  label: id,
+  cycle: Schema.NullOr(id),
+  parent: Schema.NullOr(id),
+  blocked: Schema.Boolean,
+  overdue: Schema.Boolean,
+  archived: Schema.Boolean,
+  dueBy: isoDate,
+  closed: Schema.Boolean,
+}).mapFields(Struct.map(Schema.optional));
+export type Filter = Open<typeof filters.Type>;
+const view = Schema.Struct({ name: title, filter: filters });
+export type View = Open<typeof view.Type>;
+
+export const edit = oneOf("type", [
+  Schema.Struct({
+    type: Schema.Literal("createProject"),
     name: title,
-    description: z.string().max(4000).optional(),
+    description: Schema.optional(words(4000)),
   }),
-  z.strictObject({
-    type: z.literal("configure"),
-    name: title.optional(),
-    description: z.string().max(4000).optional(),
-    columns: z.array(column).min(1).max(60).optional(),
-    archived: z.boolean().optional(),
+  Schema.Struct({
+    type: Schema.Literal("configure"),
+    name: Schema.optional(title),
+    description: Schema.optional(words(4000)),
+    columns: Schema.optional(
+      list(column).check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+    ),
+    archived: Schema.optional(Schema.Boolean),
   }),
-  z.strictObject({ type: z.literal("saveCycle"), cycle }),
-  z.strictObject({ type: z.literal("saveView"), view }),
-  z.strictObject({ type: z.literal("deleteView"), name: title }),
-  z.strictObject({
-    type: z.literal("create"),
-    fields: fields.partial().required({ title: true }),
-    column: id.optional(),
-    before: id.optional(),
+  Schema.Struct({ type: Schema.Literal("saveCycle"), cycle }),
+  Schema.Struct({ type: Schema.Literal("saveView"), view }),
+  Schema.Struct({ type: Schema.Literal("deleteView"), name: title }),
+  Schema.Struct({
+    type: Schema.Literal("create"),
+    fields: some.mapFields(Struct.assign({ title })),
+    column: Schema.optional(id),
+    before: Schema.optional(id),
   }),
-  z.strictObject({
-    type: z.literal("update"),
-    task: id,
-    fields: fields.partial(),
-  }),
-  z.strictObject({
-    type: z.literal("move"),
+  Schema.Struct({ type: Schema.Literal("update"), task: id, fields: some }),
+  Schema.Struct({
+    type: Schema.Literal("move"),
     task: id,
     column: id,
-    before: id.optional(),
+    before: Schema.optional(id),
   }),
-  z.strictObject({
-    type: z.literal("archive"),
+  Schema.Struct({
+    type: Schema.Literal("archive"),
     task: id,
-    archived: z.boolean(),
+    archived: Schema.Boolean,
   }),
-  z.strictObject({
-    type: z.literal("comment"),
+  Schema.Struct({
+    type: Schema.Literal("comment"),
     task: id,
-    body: z.string().trim().min(1).max(10000),
+    body: text(1, 10000),
   }),
 ]);
-export const change = z.strictObject({
+export const change = Schema.Struct({
   project: key,
-  expectedRevision: z.int().nonnegative().optional(),
-  requestId: id.optional(),
-  edits: z.array(edit).min(1).max(100),
+  expectedRevision: Schema.optional(
+    int.check(Schema.isGreaterThanOrEqualTo(0)),
+  ),
+  requestId: Schema.optional(id),
+  edits: list(edit).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
 });
-export type Edit = z.infer<typeof edit>;
-export type Change = z.infer<typeof change>;
-export type Filter = z.infer<typeof filters>;
+type Each<T> = T extends unknown ? Open<T> : never;
+export type Edit = Each<typeof edit.Type>;
+export type Change = Open<typeof change.Type>;
+
 export type Author = {
   id: string;
   name: string;
@@ -147,47 +165,77 @@ export type Session = {
    */
   asked?: string[];
 };
-export interface Task extends z.infer<typeof fields> {
-  id: string;
-  column: string;
-  archived: boolean;
-  reporter: string;
-  created: string;
-  updated: string;
-  started: string | null;
-  completed: string | null;
-  comments: { author: Author; body: string; at: string }[];
-}
-export interface Project {
-  key: string;
-  name: string;
-  description: string;
-  owner: string;
-  archived: boolean;
-  revision: number;
+const author = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  agent: Schema.optionalKey(
+    Schema.Struct({ id: Schema.String, name: Schema.String }),
+  ),
+});
+const { references, ...always } = fields.fields;
+export const task = Schema.Struct({
+  id: Schema.String,
+  archived: Schema.Boolean,
+  reporter: Schema.String,
+  created: Schema.String,
+  updated: Schema.String,
+  started: Schema.NullOr(Schema.String),
+  completed: Schema.NullOr(Schema.String),
+  column: Schema.String,
+  ...always,
+  /** Only there if somebody gave some. */
+  references: Schema.optional(references),
+  comments: list(
+    Schema.Struct({ author, body: Schema.String, at: Schema.String }),
+  ),
+});
+export type Task = Open<typeof task.Type>;
+export const project = Schema.Struct({
+  key,
+  name: Schema.String,
+  description: Schema.String,
+  owner: Schema.String,
+  archived: Schema.Boolean,
+  revision: int,
+  columns: list(column),
+  tasks: list(task),
+  cycles: list(cycle),
+  views: list(view),
+});
+export interface Project extends Omit<
+  Open<typeof project.Type>,
+  "columns" | "tasks" | "cycles" | "views"
+> {
   columns: Column[];
   tasks: Task[];
-  cycles: z.infer<typeof cycle>[];
-  views: z.infer<typeof view>[];
+  cycles: Cycle[];
+  views: View[];
 }
+/** One change, as the history keeps it. */
+export const event = Schema.Struct({
+  revision: int,
+  author,
+  at: Schema.String,
+  edits: list(
+    Schema.Struct({ action: edit, task: Schema.optionalKey(Schema.String) }),
+  ),
+});
 export interface Event {
   revision: number;
   author: Author;
   at: string;
   edits: { action: Edit; task?: string }[];
 }
-export class KanbanError extends Error {
-  constructor(
-    public code: "invalid" | "missing" | "conflict" | "forbidden",
-    message: string,
-  ) {
-    super(message);
-  }
-}
-export function requireThat(
-  ok: unknown,
-  message: string,
-  code: KanbanError["code"] = "invalid",
-): asserts ok {
-  if (!ok) throw new KanbanError(code, message);
-}
+export const notice = Schema.Struct({
+  id: int,
+  seen: Schema.Boolean,
+  task: Schema.String,
+  title: Schema.String,
+  author,
+  at: Schema.String,
+  /** Why somebody is told of it. */
+  reason: Schema.Literals(["comment", "moved", "assigned"]),
+});
+export type Notice = Omit<Open<typeof notice.Type>, "author"> & {
+  author: Author;
+};
