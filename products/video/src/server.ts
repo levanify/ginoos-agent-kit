@@ -2,16 +2,16 @@
 import type { People as PeopleOfPromises } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
 import type { Bucket } from "@agent-kit/database/effect";
-import { bridge, webHandler } from "@agent-kit/product/effect";
-import { Effect, Layer } from "effect";
+import { bridge, Stopping, webHandler } from "@agent-kit/product/effect";
+import { Deferred, Effect, Layer, Result } from "effect";
 import { projectOf } from "./address.ts";
 import { videoApp } from "./app.ts";
 import type * as cuts from "./cut.ts";
 import { RenderFailed } from "./errors.ts";
 import { type Asset, Renderer } from "./film.ts";
-import { live } from "./live.ts";
+import { live, ownRenderer } from "./live.ts";
 import { using } from "./programs.ts";
-import { type Media, plain, Refusal, type Video } from "./promises.ts";
+import { type Media, plain, Refusal, refusalOf, type Video } from "./promises.ts";
 
 export const peopleOf = projectOf;
 /** Makes the MP4 of a cut. `asset` gives the bytes of its media, and `signal` says that nobody wants the film any more. */
@@ -43,23 +43,36 @@ const rendererOf = (render: Render) =>
       render: <E>(video: cuts.Video, media: readonly cuts.Media[], asset: Asset<E>) =>
         Effect.gen(function* () {
           const run = Effect.runPromiseWith(yield* Effect.context<never>());
-          // Of a media file that could not be read, the first reason goes on as it is.
-          const reasons: E[] = [];
-          const noted = (id: string) =>
-            Effect.tapError(asset(id), (reason) => Effect.sync(() => void reasons.push(reason)));
+          const read = (id: string, signal: AbortSignal) =>
+            run(Effect.result(asset(id)), { signal }).then(Result.getOrThrowWith(refusalOf));
           return yield* using("render", (signal) =>
-            render(plain(video), plain(media), (id) => run(noted(id), { signal }), signal),
+            render(plain(video), plain(media), (id) => read(id, signal), signal),
           ).pipe(
-            Effect.catchTag("ToolFailed", ({ cause }): Effect.Effect<never, E | RenderFailed> => {
-              const [reason] = reasons;
-              if (reason !== undefined) return Effect.fail(reason);
-              if (cause instanceof Refusal) return Effect.fail(new RenderFailed({ message: cause.message }));
-              return Effect.die(cause);
+            Effect.catchTag("ToolFailed", ({ cause }) => {
+              if (!(cause instanceof Refusal)) return Effect.die(cause);
+              const { status, refused: code, message } = cause;
+              return Effect.fail(new RenderFailed({ status, code, message }));
             }),
           );
         }),
     }),
   );
+
+/** Without this, a caller who waits for a film would hold up `close`, and the film would be lost all the same. */
+const untilClosed = Layer.effect(
+  Renderer,
+  Effect.map(Renderer, ({ render }) =>
+    Renderer.of({
+      render: (...input) => {
+        const closed = Effect.andThen(
+          Effect.flatMap(Stopping, Deferred.await),
+          new RenderFailed({ message: "Video was closed before the film was done. Start it again." }),
+        );
+        return Effect.raceFirst(render(...input), closed);
+      },
+    }),
+  ),
+);
 
 /** Give `app.fetch` the requests, and call `close` at the end. A film that is being made then has failed. */
 export function createVideo({ origin: address, people, render, ...options }: VideoOptions) {
@@ -67,9 +80,10 @@ export function createVideo({ origin: address, people, render, ...options }: Vid
     const { origin, scopes } = projectOf(address);
     const definition = videoApp(origin);
     const { run, close } = bridge(
-      live({ origin, ...options }, render && rendererOf(render)).pipe(
-        Layer.provideMerge(layerFrom(people, scopes)),
-      ),
+      live(
+        { origin, ...options },
+        Layer.provide(untilClosed, render ? rendererOf(render) : ownRenderer),
+      ).pipe(Layer.provideMerge(layerFrom(people, scopes))),
     );
     const answer = yield* Effect.promise(() => run(webHandler(definition)));
     const fetch = (request: Request): Promise<Response> => answer(request);

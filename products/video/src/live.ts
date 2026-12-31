@@ -21,11 +21,9 @@ const Sweeper = Layer.effectDiscard(
   }),
 );
 
+export const ownRenderer = Layer.provide(Renderer.layer, Layer.effectDiscard(findChromium));
 /** `renderer` makes the films. */
-export const live = <E = never>(
-  { origin, ...options }: LiveOptions,
-  renderer: Layer.Layer<Renderer, E> = Layer.provide(Renderer.layer, Layer.effectDiscard(findChromium)),
-) =>
+export const live = <E>({ origin, ...options }: LiveOptions, renderer: Layer.Layer<Renderer, E>) =>
   Layer.mergeAll(Encoder, Sweeper).pipe(
     Layer.provideMerge(storage(options)),
     Layer.provideMerge(renderer),

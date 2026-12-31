@@ -4,9 +4,10 @@ import { type TestContext, test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { openDatabase } from "@agent-kit/database";
 import { createClient } from "../src/client.ts";
+import { Refusal } from "../src/engine.ts";
 import { MIGRATIONS } from "../src/schema.ts";
 import { createVideo, type Render } from "../src/server.ts";
-import { atEnd, lasting, options, origin } from "./support.ts";
+import { atEnd, lasting, options, origin, setup } from "./support.ts";
 
 const film = Uint8Array.of(1, 2, 3);
 const makes: Render = async () => film;
@@ -76,15 +77,48 @@ test("a server that is stopped ends its render at once, and the film can be made
   assert.equal(made, 1, "The one that was stopped was made as well");
 });
 
-test("a caller who waits for a film hears that the server stopped", async (t) => {
+test("a caller who waits for a film does not hold up the end, and hears of it", async (t) => {
   const { start } = await place(t);
-  const { render, began } = endless();
-  const { sdk, close } = await start(render);
+  const began = Promise.withResolvers<void>();
+  // One that looks at no signal, as every renderer was written before there was one.
+  const { sdk, close } = await start(() => {
+    began.resolve();
+    return new Promise(() => {});
+  });
   const { id } = await sdk.create();
   const waiting = assert.rejects(sdk.render(id, 1));
-  await began;
+  await began.promise;
   await close();
   await waiting;
+});
+
+test("whoever waits for a film hears why the renderer of a program made none", async (t) => {
+  const { people, key, sdk, send } = await setup(t, {
+    render: async (cut, _media, asset) => {
+      if (cut.title === "Refused") throw new Refusal(400, "too_loud", "Turn it down.");
+      if (cut.title === "Broken") throw new Error("Secret");
+      const missing = await asset(crypto.randomUUID()).catch((error: unknown) => error);
+      assert.ok(missing instanceof Refusal, "A renderer knows a refusal by its class");
+      if (cut.title === "Missing") throw missing;
+      if (cut.title === "Own") throw new Refusal(409, "own", "Upload it again.");
+      return film;
+    },
+  });
+  const cases = [
+    ["Refused", 400, "too_loud", "Turn it down.", "refused"],
+    ["Missing", 404, "not_found", "Video or asset unavailable.", "refused"],
+    ["Own", 409, "own", "Upload it again.", "refused"],
+    ["Broken", 500, "internal", "Video request failed.", "failed"],
+  ] as const;
+  for (const [title, status, code, message, outcome] of cases) {
+    const { id } = await sdk.create({ title });
+    const answer = await send(key, "POST", `/videos/${id}/render`, { revision: 1 });
+    assert.deepEqual([answer.status, await answer.json()], [status, { error: { code, message } }]);
+    assert.equal(people.actions.at(-1)?.outcome, outcome);
+    assert.equal((await sdk.status(id)).status, "failed");
+  }
+  const { id } = await sdk.create({ title: "Without it" });
+  assert.equal((await sdk.render(id, 1)).bytes, film.length);
 });
 
 test("a render whose server was gone in the middle has failed a moment after the next start", async (t) => {

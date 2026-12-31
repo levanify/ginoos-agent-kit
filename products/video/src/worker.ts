@@ -1,11 +1,14 @@
 /** Makes the films that are waiting, one at a time. */
 import { Jobs } from "@agent-kit/database/effect";
+import type { Refusal } from "@agent-kit/product/effect";
 import { Effect, Fiber, Schedule } from "effect";
+import { RenderFailed } from "./errors.ts";
 import { Renderer } from "./film.ts";
 import { Render, Renders, type Task } from "./renders.ts";
 import { Store } from "./store.ts";
 
-const STOPPED = "Check HyperFrames, Chromium, FFmpeg and server storage.";
+const stopped = () =>
+  new RenderFailed({ message: "Check HyperFrames, Chromium, FFmpeg and server storage." });
 
 const makeFilm = Effect.fn("makeFilm")(function* (task: Task) {
   const renders = yield* Renders;
@@ -26,7 +29,7 @@ export const handle = Effect.fnUntraced(function* (task: Task) {
   // The database can be busy or away for a while. A later one keeps the encoder, or `finish` refuses the film.
   const keep = Effect.ignore(renders.keep(task), { log: "Warn" });
   yield* Effect.forkScoped(Effect.repeat(Effect.delay(keep, "15 seconds"), Schedule.forever));
-  const failed = ({ message }: { readonly message: string }) => renders.fail(task, message);
+  const failed = (why: Refusal) => renders.fail(task, why);
   const work = makeFilm(task).pipe(
     Effect.catchTags({
       ...{ NotFound: failed, NotAllowed: failed, RevisionChanged: failed, RenderFailed: failed },
@@ -36,7 +39,7 @@ export const handle = Effect.fnUntraced(function* (task: Task) {
   const making = yield* Effect.forkScoped(work);
   // Noted before the programs have ended, which can take longer than a server has.
   yield* Fiber.join(making).pipe(
-    Effect.onInterrupt(() => Effect.ignore(renders.fail(task, STOPPED), { log: "Warn" })),
+    Effect.onInterrupt(() => Effect.ignore(renders.fail(task, stopped()), { log: "Warn" })),
   );
 }, Effect.scoped);
 

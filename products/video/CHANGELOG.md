@@ -27,8 +27,14 @@ Then 0.4.0 starts, with all projects and films.
   schemas of a cut. Everything in `@agent-video/sdk` and `@agent-video/sdk/server` keeps its name and gives the same promises.
 - `@agent-video/sdk/engine`: the parts of a cut keep `parse` and `safeParse`, but they are no longer Zod schemas. What does
   not fit is a `Refusal` with the code `invalid`. It was a `ZodError`.
+- `createClient`: what is no ID of a project, or no revision, throws an `Error` at once as before. It was a `ZodError`. An
+  answer may have fields that this client does not know. It leaves them out, where 0.4.0 refused the answer.
+- In types, `status` of a `Refusal` is a `number`. It was one of 400, 403, 404, 409 and 503.
 - `@agent-video/sdk/server`: `app` of `createVideo` has `fetch`, `request` and `routes`. It is no longer a Hono app, so what
   else Hono has, such as `app.route`, is gone. Send it requests with `app.fetch(request)`.
+- `@agent-video/sdk/server`: a renderer of your own gets an `AbortSignal` as its fourth argument. It says that nobody
+  wants the film any more, because the server stops. One that does not look at it goes on until it is done, and its film is
+  not saved.
 - An address has to be written as documented: `/%761/videos` was read as `/v1/videos`, and is 404 now.
 - Video itself no longer needs Zod, Hono and the MCP server package.
 

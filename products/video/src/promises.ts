@@ -1,8 +1,9 @@
 /** What programs without Effect call. They get values, promises, and errors that they can catch. */
-import { explain, isRefusal, problemText, reading } from "@agent-kit/product/effect";
+import { explain, isRefusal, problemText, reading, sayRefusal } from "@agent-kit/product/effect";
 import { Effect, Result, Schema } from "effect";
 import {
   type ClientOptions,
+  isRevision,
   isVideoId,
   makeVideoClient,
   type VideoFailure,
@@ -43,7 +44,7 @@ export class Refusal extends Error {
 }
 /** Our own refusal as the one that programs know. Anything else stays as it is. */
 export const refusalOf = (error: unknown): unknown =>
-  isRefusal(error) ? new Refusal(error.status, error.code, error.message) : error;
+  isRefusal(error) ? new Refusal(error.status, error.code, sayRefusal(error)) : error;
 
 export const changed = () => {
   const { status, code, message } = revisionChanged();
@@ -151,6 +152,11 @@ export function createClient(options: Omit<ClientOptions, "token"> & { readonly 
       return ask(id, ...input);
     };
   };
+  const film = about(client.download);
+  const download: typeof film = (id, rev) => {
+    if (isVideoId(id) && !isRevision(rev)) throw new Error("This is not a revision.");
+    return film(id, rev);
+  };
   return {
     ...{
       list: promise(client.list),
@@ -164,6 +170,6 @@ export function createClient(options: Omit<ClientOptions, "token"> & { readonly 
     ...{ comments: promise(client.comments), comment: about(client.comment), resolve: about(client.resolve) },
     ...{ history: promise(client.history), revision: about(client.revision), restore: about(client.restore) },
     ...{ render: about(client.render), startRender: about(client.startRender), status: about(client.status) },
-    ...{ frame: about(client.frame), download: about(client.download), source: about(client.source) },
+    ...{ frame: about(client.frame), download, source: about(client.source) },
   } satisfies { [Name in keyof Client]: Promised<Client[Name]> };
 }
