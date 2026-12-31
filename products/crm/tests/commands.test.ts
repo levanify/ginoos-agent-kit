@@ -96,7 +96,7 @@ test("a backup of the built-in database holds everything, starts a new one, and 
   assert.notEqual(run("backup", [], env).status, 0);
   // While a server has it, a second process would destroy it.
   const busy = run("backup", [`${copy}.2`], { CRM_DB: restored });
-  assert.match(busy.stderr, /is in use by process/);
+  assert.match(busy.stderr, /is in use by another process/);
 });
 
 test("a database on a server is copied with the tools of Postgres", async (t) => {

@@ -56,7 +56,7 @@ CRM keeps everything in Postgres. Without settings, Postgres runs inside CRM and
 | `SQLITE_FILE`   | Fills a new, empty database on a server from the file of v0.3 or earlier. Later starts ignore it                                    |
 | `CRM_DB`        | Without a server: another folder, or the SQLite file of v0.3 or earlier                                                             |
 
-The built-in database is for one process at a time. A second one on the same computer is refused. A second container with the same volume is not, and can damage the data, so never run two.
+The built-in database is for one process at a time. A second one is refused, also in another container with the same volume.
 
 All organizations are in one database. Every query names its organization, and Postgres itself refuses to show or change the rows of any other.
 
