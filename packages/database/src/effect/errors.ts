@@ -170,6 +170,8 @@ const LOST_WORDS =
 /** Then nothing was sent, so nothing can have been saved. */
 const NOT_SENT =
   /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|53300|57P03|timeout exceeded)/;
+/** A code of Postgres. Those of the system, such as EPERM, have no digit. */
+const SQLSTATE = /^(?=.*\d)[0-9A-Z]{5}$/;
 /** About the statement itself, so they repeat only its own words. */
 const ABOUT_THE_STATEMENT = /^(42|0A|25|3[BDF]|55|57)/;
 /** Our own mistakes, without values. */
@@ -193,8 +195,8 @@ export function sqlErrorOf(thrown: unknown, operation: Operation, text = ""): Sq
   const isSafe =
     ABOUT_THE_STATEMENT.test(code) ||
     SAFE_WORDS.test(words) ||
-    // What a step says with RAISE is for whoever starts the product.
-    (operation === "open" && code === "P0001");
+    // For whoever starts the product: what a step says with RAISE, and what SQLite and the system say.
+    (operation === "open" && !isLost && (code === "P0001" || !SQLSTATE.test(code)));
   const said = isSafe ? words : isLost ? "The connection was lost" : "Postgres refused it";
   const message = `${said}${code && ` [${code}]`}${text && ` in: ${short(text)}`}`;
   const maybeSaved =
