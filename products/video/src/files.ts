@@ -33,7 +33,7 @@ const video = parameter("video", { type: "string", format: "uuid" });
 const own = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(bytes);
 function binary(bytes: Uint8Array, type: string, range: string | undefined) {
   const headers = new Headers({ "content-type": type, "accept-ranges": "bytes" });
-  if (range === undefined) return new Response(own(bytes), { headers });
+  if (!range) return new Response(own(bytes), { headers });
   const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
   // `bytes=-10` asks for the last 10.
   const from = first ? Number(first) : last ? Math.max(0, bytes.length - Number(last)) : bytes.length;

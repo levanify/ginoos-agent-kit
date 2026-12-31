@@ -67,6 +67,7 @@ test("a player can ask for a part of a file", async (t) => {
     assert.equal(part.headers.get("content-range"), content);
     assert.deepEqual([...new Uint8Array(await part.arrayBuffer())], expected);
   }
+  assert.equal((await get("")).status, 200, "An empty one asks for no part");
   for (const range of ["bytes=10-", "bytes=4-2", "bytes=-0", "bytes=-", "lines=1-2"])
     assert.equal((await get(range)).status, 416, range);
 });
