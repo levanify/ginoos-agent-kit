@@ -45,6 +45,9 @@ const move = Effect.fn("Cards.move")(
   cannot wait for the outer one, which is why the other entry refuses it. If the inner part fails and its error is
   caught, only that part is taken back. Nothing is saved before the outermost one is. An inner one cannot ask for other
   rights (`as`) or another `isolation`.
+- **A statement beside an inner part waits for that part**, or it would be taken back with it. A part that itself waits
+  for such a statement ends with `DatabaseUnavailable`.
+- **A lock does not go with `repeatable read`**, because what is read after it would be older than the lock.
 - **After a statement failed, Postgres refuses the rest of the transaction.** To go on after a `UniqueViolation`, put
   that statement in a `transaction` of its own.
 - **Errors** that a caller can act on have a type: `DatabaseUnavailable`, `UniqueViolation`, `ConstraintViolation`,
@@ -85,9 +88,9 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
 - **What is written because of what was read needs a `lock`.** SQLite did one thing at a time. With Postgres another
   request can come between a read and a write. Name the lock after the smallest thing that must not change.
   `sql.lock` takes one more, later in the transaction. Take several in the same order everywhere.
-- **Inside a transaction only use the `sql` it gives.** The database refuses anything else there. With Effect there is
-  no `sql`: every statement inside belongs to it. Do not wait for a model, a person or another server in a transaction
-  either: it holds one of few connections.
+- **Inside a transaction only use the `sql` it gives**, and not after its end. The database refuses anything else. With
+  Effect there is no `sql`: every statement inside belongs to it. Do not wait for a model, a person or another server in
+  a transaction either: it holds one of few connections.
 - **Rules on rows** are the second lock on what an organisation may see. `roleStep` makes the role they hold for, and
   `transaction(…, { as })` works as that role. Roles belong to the whole server, so all databases of one product on it
   need the same login.

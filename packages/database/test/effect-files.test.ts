@@ -69,6 +69,14 @@ test("Storage that is busy is asked again, and one that stays so ends in an erro
   assert.match(String(Cause.squash(gone.cause)), /404 NoSuchKey/);
 });
 
+test("An upload in a transaction is refused, because nothing would know of it after a rollback", async (t) => {
+  const { env, objects } = await storage(t);
+  const app = await opened(t, bucketFrom(env));
+  const inside = use((db) => db.transaction(files((all) => all.upload(bytes("lost")))));
+  await assert.rejects(app.runPromise(inside), /Upload before the transaction/);
+  assert.equal(objects.size, 0);
+});
+
 test("Without a bucket, a file that is too large is refused with what to do", async (t) => {
   const app = await opened(t);
   const large = files((all) => all.upload(new Uint8Array(200 * 1024 * 1024 + 1)));

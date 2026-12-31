@@ -70,6 +70,9 @@ test("The order of the fields in a request does not matter", () => {
     printOf({ b: { d: 2, c: [1, 2] }, a: 1 }),
   );
   assert.notEqual(printOf({ a: [1, 2] }), printOf({ a: [2, 1] }));
+  assert.equal(printOf({ at: new Date(0) }), printOf({ at: "1970-01-01T00:00:00.000Z" }));
+  for (const lost of [new Map([[1, 2]]), new Set([1]), () => 1, Number.NaN])
+    assert.throws(() => printOf({ a: lost }), /JSON cannot hold what is in `a`/);
 });
 
 /** What CRM has stored until now: a table of its own, its own digest, and receipts that were withdrawn. */

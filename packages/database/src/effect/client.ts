@@ -5,7 +5,15 @@
 import { Context, Effect, Fiber, type Scope } from "effect";
 import { SqlClient, type SqlConnection, type SqlError, Statement } from "effect/sql";
 import { type As, type Handle, settingsOf } from "../database.ts";
-import { type Answer, after, type Connection, type Open, type Value } from "../driver.ts";
+import {
+  type Answer,
+  after,
+  BUSY,
+  type Connection,
+  type Open,
+  Turns,
+  type Value,
+} from "../driver.ts";
 import { type Operation, sqlErrorOf } from "./errors.ts";
 
 export type Isolation = "read committed" | "repeatable read" | "serializable";
@@ -22,7 +30,14 @@ export const Joining = Context.Reference<Connection | undefined>("@agent-kit/dat
   defaultValue: () => undefined,
 });
 
-const BUSY = "The database was busy for too long. Code in a transaction may be waiting for itself.";
+/** Where new code in a transaction of promise code leaves what waits for the commit. */
+export interface Waits {
+  readonly handle: Handle;
+  readonly add: (work: Effect.Effect<void>) => void;
+}
+export const Outside = Context.Reference<Waits | undefined>("@agent-kit/database/Outside", {
+  defaultValue: () => undefined,
+});
 
 /** What a driver promises, as an Effect. If it is interrupted, nobody waits for the answer any more. */
 const asking =
@@ -45,32 +60,75 @@ const asking =
       return Effect.sync(stop);
     });
 
-type Asked = ReturnType<typeof asking>;
-
 /** How a transaction ends. */
 interface Ends {
   readonly commit: Effect.Effect<void, SqlError.SqlError>;
   readonly rollback: Effect.Effect<void>;
 }
+type Level = Context.Service<
+  SqlClient.TransactionConnection,
+  SqlClient.TransactionConnection.Service
+>;
+/** What all connections of one client share. */
+interface Shared {
+  readonly asked: ReturnType<typeof asking>;
+  /** Tells in which part of a transaction a fiber is. */
+  readonly level: Level;
+}
+/** How Effect's client opens and ends a part of a transaction. */
+const PART = /^(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT) effect_sql_(\d+)$/;
+
 class Lease implements SqlConnection.Connection {
   readonly connection: Connection;
-  readonly asked: Asked;
+  readonly shared: Shared;
+  readonly turns = new Turns();
   readonly ends: Ends | undefined;
-  constructor(connection: Connection, asked: Asked, ends?: Ends) {
+  constructor(connection: Connection, shared: Shared, ends?: (turns: Turns) => Ends) {
     this.connection = connection;
-    this.asked = asked;
-    this.ends = ends;
+    this.shared = shared;
+    this.ends = ends?.(this.turns);
   }
   readonly executeRaw = (text: string, values: ReadonlyArray<unknown>): Raw =>
-    this.asked(
-      // The only place where values without a type arrive: from the statements of Effect itself.
-      () => this.connection.query(text, values as readonly Value[]),
-      this.ends ? "inside" : "statement",
-      text,
-    );
+    Effect.withFiber((fiber) => {
+      const level = Context.getOrUndefined(fiber.context, this.shared.level);
+      const ask = this.shared.asked<Answer | undefined>(
+        () =>
+          this.turns.wait(level?.[1] ?? 0)?.then(() => undefined) ??
+          // The only place where values without a type arrive: from the statements of Effect itself.
+          this.connection.query(text, values as readonly Value[]),
+        this.ends ? "inside" : "statement",
+        text,
+      );
+      // After it waited for its turn, because the part that it is in can have ended meanwhile.
+      const check = Effect.suspend(() =>
+        level ? Effect.asVoid(SqlClient.activeTransactionConnection(level)) : Effect.void,
+      );
+      const all: Raw = Effect.flatMap(ask, (answer) =>
+        answer ? Effect.succeed(answer) : Effect.andThen(check, all),
+      );
+      return all;
+    });
   readonly execute: SqlConnection.Connection["execute"] = (text, values, transform) =>
     Effect.map(this.executeRaw(text, values), ({ rows }) => (transform ? transform(rows) : rows));
-  readonly executeUnprepared = this.execute;
+  readonly executeUnprepared: SqlConnection.Connection["execute"] = (text, values, transform) => {
+    const [, what, id] = PART.exec(text) ?? [];
+    if (!what) return this.execute(text, values, transform);
+    const depth = Number(id);
+    const say = this.shared.asked(
+      () => {
+        // At the same moment as it is sent, because the connection keeps the order.
+        if (what === "SAVEPOINT") this.turns.set(depth);
+        if (what === "RELEASE SAVEPOINT") this.turns.set(depth - 1);
+        return this.connection.query(text);
+      },
+      "inside",
+      text,
+    );
+    const rows = Effect.map(say, (answer) => answer.rows);
+    return what === "SAVEPOINT"
+      ? Effect.tapError(rows, () => Effect.sync(() => this.turns.set(depth - 1)))
+      : rows;
+  };
   readonly executeValues = (text: string, values: ReadonlyArray<unknown>) =>
     Effect.map(this.executeRaw(text, values), ({ rows }) => rows.map((row) => Object.values(row)));
   readonly executeValuesUnprepared = this.executeValues;
@@ -85,7 +143,7 @@ const leaseOf = (connection: SqlConnection.Connection) =>
 /** A transaction that ends with the scope at the latest. */
 const begun = (
   handle: Handle,
-  asked: Asked,
+  shared: Shared,
 ): Effect.Effect<Lease, SqlError.SqlError, Scope.Scope> =>
   Effect.gen(function* () {
     let isOver = false;
@@ -98,7 +156,7 @@ const begun = (
         return mine ? Effect.promise(() => mine.rollback()) : Effect.void;
       }),
     );
-    const mine = yield* asked(
+    const mine = yield* shared.asked(
       () =>
         handle.driver.begin().then((mine) => {
           open = mine;
@@ -106,27 +164,32 @@ const begun = (
         }),
       "inside",
     );
-    return new Lease(mine, asked, {
-      commit: asked(() => mine.commit(), "commit", "COMMIT"),
-      rollback: Effect.promise(() => mine.rollback()),
-    });
+    // Whoever still waits for a turn is told that it is over.
+    const last = (turns: Turns, end: Promise<void>) => {
+      turns.set(0);
+      return end;
+    };
+    return new Lease(mine, shared, (turns) => ({
+      commit: shared.asked(() => last(turns, mine.commit()), "commit", "COMMIT"),
+      rollback: Effect.promise(() => last(turns, mine.rollback())),
+    }));
   });
 
 let saved = 0;
 /** A part of the transaction of promise code, which goes on after it. */
 const savepoint = (
   connection: Connection,
-  asked: Asked,
+  shared: Shared,
 ): Effect.Effect<Lease, SqlError.SqlError> => {
   const name = `agent_kit_${++saved}`;
-  const say = (text: string) => asked(() => connection.script(text), "inside", text);
+  const say = (text: string) => shared.asked(() => connection.script(text), "inside", text);
   return Effect.as(
     say(`SAVEPOINT ${name}`),
-    new Lease(connection, asked, {
+    new Lease(connection, shared, () => ({
       commit: say(`RELEASE SAVEPOINT ${name}`),
       // If this fails, the connection is lost, and with it all that the transaction did.
       rollback: Effect.ignore(say(`ROLLBACK TO SAVEPOINT ${name}`)),
-    }),
+    })),
   );
 };
 
@@ -144,17 +207,21 @@ const compiler = Statement.makeCompiler({
 
 /** One for each open database, however many layers use it: two could each wait for the connection of the other. */
 const clients = new WeakMap<Handle, SqlClient.SqlClient>();
+let named = 0;
 export const clientOf = Effect.fnUntraced(function* (handle: Handle) {
   const known = clients.get(handle);
   if (known) return known;
-  const asked = asking(handle.driver.longest);
+  // A name of its own for each client: a transaction in one database can be inside one in another.
+  const level: Level = Context.Service(`@agent-kit/database/Transaction/${++named}`);
+  const shared: Shared = { asked: asking(handle.driver.longest), level };
   const client = yield* SqlClient.make({
     driver: "agent-kit",
+    transactionService: level,
     compiler,
     spanAttributes: [["db.system.name", "postgresql"]],
-    acquirer: Effect.succeed(new Lease(handle.driver, asked)),
+    acquirer: Effect.succeed(new Lease(handle.driver, shared)),
     transactionAcquirer: Effect.flatMap(Joining, (outer) =>
-      outer ? savepoint(outer, asked) : begun(handle, asked),
+      outer ? savepoint(outer, shared) : begun(handle, shared),
     ),
     // It has begun already. This is the first statement in it.
     begin: (connection) =>
@@ -173,6 +240,22 @@ export const clientOf = Effect.fnUntraced(function* (handle: Handle) {
     onCommitFailure: () => Effect.void,
     releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
   });
+  // In a transaction of promise code, this client thinks that all is saved once its own part is.
+  const { afterCommit } = client;
+  const afterAll: SqlClient.SqlClient["afterCommit"] = (work) =>
+    Effect.withFiber((fiber) => {
+      const outside = fiber.getRef(Outside);
+      if (outside?.handle !== handle) return afterCommit(work);
+      const context = Context.omit(level)(fiber.context) as Context.Context<
+        Effect.Services<typeof work>
+      >;
+      const later = work.pipe(
+        Effect.provideService(Outside, undefined),
+        Effect.provideContext(context),
+      );
+      return afterCommit(Effect.sync(() => outside.add(later)));
+    });
+  Object.assign(client, { afterCommit: afterAll });
   // Promise code that starts here would wait for the connection that this transaction has.
   handle.isInside = () => {
     const fiber = Fiber.getCurrent();

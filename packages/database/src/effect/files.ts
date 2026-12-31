@@ -92,6 +92,11 @@ export class Files extends Context.Service<Files, FilesService>()("@agent-kit/da
           );
         return Files.of({
           upload: Effect.fn("Files.upload")(function* (bytes) {
+            // If it was taken back, nothing would know of the object any more.
+            if (yield* db.isInside)
+              return yield* Effect.die(
+                new Error("Upload before the transaction, and save the upload in it."),
+              );
             if (!send && bytes.length > MOST_IN_DATABASE)
               return yield* new FileTooLarge({ most: MOST_IN_DATABASE });
             const object = send && (yield* Effect.sync(() => randomUUID()));

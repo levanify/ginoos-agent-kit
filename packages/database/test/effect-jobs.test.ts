@@ -152,6 +152,18 @@ test("A worker that is stopped gives its job back at once, and no try is lost", 
   assert.deepEqual(seen, [1]);
 });
 
+test("Work that ends itself with an interruption has failed, like any other", async (t) => {
+  const { run, work } = await place(t);
+  let runs = 0;
+  await work(render, () => {
+    runs++;
+    return Effect.interrupt;
+  });
+  await run(jobs((all) => all.offer(render, cut, { id: "v:1" })));
+  await until(async () => (await run(jobs((all) => all.state(render, "v:1")))) === "dead");
+  assert.equal(runs, 3);
+});
+
 test("Several workers share the jobs, each job goes to one, and a slow one has a limit", async (t) => {
   const { run, work } = await place(t);
   const seen: string[] = [];

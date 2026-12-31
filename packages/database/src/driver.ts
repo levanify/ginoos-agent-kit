@@ -61,6 +61,29 @@ export function after(milliseconds: number, then: () => void): () => void {
   late.unref();
   return () => clearTimeout(late);
 }
+export const BUSY =
+  "The database was busy for too long. Code in a transaction may be waiting for itself.";
+/** What the built-in database says by itself. On a server the connection belongs to somebody else by then. */
+export const closed = () => new Error("Transaction is closed");
+
+/**
+ * Whose turn it is in one transaction. A part of it that can be taken back alone is open until it ends, and a statement
+ * from outside that part would be taken back with it. So such a statement waits.
+ */
+export class Turns {
+  #depth = 0;
+  readonly #waiting: (() => void)[] = [];
+  /** Undefined if code that is this deep may go now. If not, ask again afterwards. */
+  wait(depth: number): Promise<void> | undefined {
+    if (this.#depth <= depth) return undefined;
+    return new Promise((resolve) => this.#waiting.push(resolve));
+  }
+  /** How many parts are open now, one inside the other. */
+  set(depth: number): void {
+    this.#depth = depth;
+    for (const go of this.#waiting.splice(0)) go();
+  }
+}
 export const GIVEN_UP =
   "Nothing was saved. A statement in this transaction failed before, and Postgres then takes back all of it.";
 
@@ -89,16 +112,27 @@ export function server(url: string, max: number, limit = A_MINUTE): Driver {
   });
   const begin = async (): Promise<Open> => {
     const client = await pool.connect();
+    const { query, script } = over(client);
+    let last: Promise<unknown> = Promise.resolve();
+    /** One statement after the other. `pg` itself will no longer keep a line for them. */
+    const inLine = <A>(ask: () => Promise<A>): Promise<A> => {
+      const answer = last.then(ask, ask);
+      last = answer;
+      return answer;
+    };
     let isOpen = true;
+    // From the moment that it begins to end: what comes later would run after the ROLLBACK, for itself.
+    let isOver = false;
     const release = (broken?: Error) => {
       if (isOpen) client.release(broken);
       isOpen = false;
     };
     const rollback = async () => {
+      isOver = true;
       if (!isOpen) return;
       const late = setTimeout(() => release(new Error("ROLLBACK took too long")), LONGEST_ROLLBACK);
       try {
-        await client.query("ROLLBACK");
+        await inLine(() => client.query("ROLLBACK"));
         release();
       } catch (error) {
         release(error as Error);
@@ -113,13 +147,17 @@ export function server(url: string, max: number, limit = A_MINUTE): Driver {
       throw error;
     }
     return {
-      ...over(client),
+      query: (text, values) =>
+        isOver ? Promise.reject(closed()) : inLine(() => query(text, values)),
+      script: (text) => (isOver ? Promise.reject(closed()) : inLine(() => script(text))),
       rollback,
       async commit() {
-        if (!isOpen) return;
+        if (isOver) return;
+        isOver = true;
         try {
           // What a server answers when a statement had failed. It is no error to it.
-          if ((await client.query("COMMIT")).command === "ROLLBACK") throw new Error(GIVEN_UP);
+          const { command } = await inLine(() => client.query("COMMIT"));
+          if (command === "ROLLBACK") throw new Error(GIVEN_UP);
         } catch (error) {
           await rollback();
           throw error;

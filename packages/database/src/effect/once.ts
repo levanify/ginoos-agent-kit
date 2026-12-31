@@ -85,11 +85,20 @@ export const once = <A, E, R, E2 = never, R2 = never>(
     );
   });
 
-const sorted = (_: string, value: unknown) =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : value;
-/** A digest of data as JSON. The order of the fields does not matter. */
+function sorted(key: string, value: unknown) {
+  const isLost =
+    typeof value === "function" ||
+    typeof value === "symbol" ||
+    (typeof value === "number" && !Number.isFinite(value));
+  if (isLost) throw new Error(`JSON cannot hold what is in \`${key}\`. Give plain data.`);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const fields = Object.entries(value);
+  // A Map, a Set and the like look empty to JSON, so two that differ would have the same print.
+  if (fields.length === 0 && Object.prototype.toString.call(value) !== "[object Object]")
+    throw new Error(`JSON cannot hold what is in \`${key}\`. Give plain data.`);
+  return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+/** A digest of data as JSON. The order of the fields does not matter. What JSON would lose is a defect. */
 export const printOf = (data: unknown): string =>
   createHash("sha256")
     .update(JSON.stringify(data, sorted) ?? "")

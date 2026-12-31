@@ -2,13 +2,17 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import {
+  after,
+  BUSY,
   type BuiltInOptions,
   builtIn,
   type Connection,
+  closed,
   type Driver,
   type Extensions,
   type Row,
   server,
+  Turns,
   type Value,
 } from "./driver.ts";
 import { isSqlite, moveFrom, type SqliteSource } from "./sqlite.ts";
@@ -135,10 +139,22 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
   const handle: Handle = {
     driver,
     isInside: () => false,
-    async lend(connection, as, work) {
-      const sql: Transaction = { ...sqlOver(connection), lock: (name) => lockOn(connection, name) };
+    async lend(connection, as, work, { signal, later }) {
       const state = { over: false };
-      lent.set(sql, { connection, as });
+      const isClosed = () => state.over || signal?.aborted === true;
+      const mine: Connection = {
+        query: (text, values) =>
+          isClosed() ? Promise.reject(closed()) : connection.query(text, values),
+        script: (text) => (isClosed() ? Promise.reject(closed()) : connection.script(text)),
+      };
+      const turns = new Turns();
+      const query: Connection["query"] = async (text, values) => {
+        for (let wait = turns.wait(0); wait; wait = turns.wait(0))
+          await inTime(wait, driver.longest);
+        return mine.query(text, values);
+      };
+      const sql: Transaction = { ...sqlOver({ query }), lock: (name) => lockOn({ query }, name) };
+      lent.set(sql, { connection: mine, as, turns, later });
       try {
         return await inside.run(state, () => work(sql));
       } finally {
@@ -162,12 +178,15 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
     }),
     transaction: async (work, { lock, as } = {}) => {
       guard();
-      return driver.transaction(async (connection) => {
+      const later: Later = [];
+      const result = await driver.transaction(async (connection) => {
         const [text, values] = settingsOf(as);
         await connection.query(text, values);
         if (lock !== undefined) await lockOn(connection, lock);
-        return handle.lend(connection, as, work);
+        return handle.lend(connection, as, work, { later });
       });
+      for (const each of later) await each();
+      return result;
     },
     copy: () => driver.copy(),
     close: () => driver.close(),
@@ -186,15 +205,25 @@ export interface Handle {
     connection: Connection,
     as: As | undefined,
     work: (sql: Transaction) => Promise<T>,
+    /** `signal` ends it before the work does. `later` gets what waits for the commit. */
+    how: { signal?: AbortSignal; later: Later },
   ): Promise<T>;
+}
+/** What new code in this transaction wants to do once all of it is saved. None of it fails. */
+export type Later = (() => Promise<void>)[];
+interface Lent {
+  connection: Connection;
+  as: As | undefined;
+  turns: Turns;
+  later: Later;
 }
 const handles = new WeakMap<Database, Handle>();
 export const handleOf = (db: Database) => handles.get(db);
 /** Transactions that promise code uses now, and what they run on. */
-const lent = new WeakMap<Transaction, { connection: Connection; as: As | undefined }>();
+const lent = new WeakMap<Transaction, Lent>();
 export const lentTo = (sql: Transaction) => lent.get(sql);
 
-const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
+export const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
 export const lockOn = async (connection: Pick<Connection, "query">, name: string) => {
   await connection.query(LOCK, [name]);
 };
@@ -210,6 +239,13 @@ export function settingsOf(as: As | undefined): [text: string, values: string[]]
   return [`SELECT ${each.join(", ")}`, settings.flat()];
 }
 
+function inTime(wait: Promise<void>, longest: number): Promise<void> {
+  let stop = () => {};
+  const late = new Promise<void>((_, reject) => {
+    stop = after(longest, () => reject(new Error(BUSY)));
+  });
+  return Promise.race([wait, late]).finally(stop);
+}
 const sqlOver = (connection: Pick<Connection, "query">): Sql => ({
   all: async <T extends object>(text: string, values?: readonly Value[]) =>
     (await connection.query(text, values)).rows as T[],

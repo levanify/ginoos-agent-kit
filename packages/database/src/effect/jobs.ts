@@ -280,8 +280,7 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
           return (job.longest === undefined ? work : Effect.timeout(work, job.longest)).pipe(
             Effect.withSpan("Jobs.try", { attributes: { job: job.name, id, try: attempts } }),
             Effect.catchCause((cause) => {
-              if (Cause.hasInterruptsOnly(cause))
-                return Effect.failCause(cause as Cause.Cause<never>);
+              // A worker that is stopped never comes here. This is work that ended itself this way.
               const message = whyOf(cause);
               return Effect.logWarning("A try of a job failed", message).pipe(
                 Effect.annotateLogs({ job: job.name, id, try: attempts, of: job.tries }),

@@ -15,15 +15,24 @@ import {
   type As,
   type DatabaseOptions,
   handleOf,
+  type Later,
+  LOCK,
   lentTo,
-  lockOn,
   openDatabase,
   type Database as PromiseDatabase,
   type Transaction as PromiseTransaction,
   type Rows,
 } from "../database.ts";
-import type { Answer, Connection, Row, Value } from "../driver.ts";
-import { Beginning, clientOf, connectionOf, type Isolation, isOpen, Joining } from "./client.ts";
+import type { Answer, Row, Turns, Value } from "../driver.ts";
+import {
+  Beginning,
+  clientOf,
+  connectionOf,
+  type Isolation,
+  isOpen,
+  Joining,
+  Outside,
+} from "./client.ts";
 import {
   type DatabaseError,
   DatabaseNotOpened,
@@ -81,7 +90,7 @@ export interface TransactionOptions {
   readonly lock?: string | undefined;
   /** Work as a role that the rules on rows hold for, with what those rules look at. */
   readonly as?: As | undefined;
-  /** `read committed` if not given. With `serializable`, repeat all of it after a `SerializationFailure`. */
+  /** `read committed` if not given. `repeatable read` cannot have a lock. With `serializable`, repeat all of it after a `SerializationFailure`. */
   readonly isolation?: Isolation | undefined;
 }
 type Failures<E> = Exclude<E, SqlError.SqlError> | DatabaseError;
@@ -99,6 +108,8 @@ export interface DatabaseService extends Statements {
   ) => Effect.Effect<A, Failures<E>, R>;
   /** One more lock, in a transaction. Take several in the same order everywhere, or two wait for each other. */
   readonly lock: (name: string) => Effect.Effect<void, DatabaseError>;
+  /** Whether this code is in a transaction, for work that must not wait or be taken back in one. */
+  readonly isInside: Effect.Effect<boolean>;
   /** Runs once everything is saved, and not if it is taken back. Without a transaction, now. */
   readonly afterCommit: <R>(work: Effect.Effect<void, never, R>) => Effect.Effect<void, never, R>;
   /** A copy of a built-in database, to keep or to start another one from. */
@@ -179,17 +190,22 @@ const statementsOf = (
   },
 });
 
-/** The rights of the transaction that this code is in. */
-const Rights = Context.Reference<{ readonly as: As | undefined }>("@agent-kit/database/Rights", {
-  defaultValue: () => ({ as: undefined }),
-});
+/** How the transaction began that this code is in. */
+const Rights = Context.Reference<{
+  readonly as?: As | undefined;
+  readonly isolation?: Isolation | undefined;
+}>("@agent-kit/database/Rights", { defaultValue: () => ({}) });
 const isSame = (one: As | undefined, other: As | undefined) => {
   const key = (as: As | undefined) =>
     as && JSON.stringify([as.role, Object.entries(as.settings).sort()]);
   return key(one) === key(other);
 };
-/** Those of one connection happen one after the other, because savepoints lie inside each other. */
-const joins = new WeakMap<Connection, Semaphore.Semaphore>();
+/** Those of one transaction happen one after the other, because savepoints lie inside each other. */
+const joins = new WeakMap<Turns, Semaphore.Semaphore>();
+
+/** For promise code to run after its commit, which no longer can fail. */
+const promised = (work: Effect.Effect<void>) => () =>
+  Effect.runPromise(Effect.ignoreCause(work, { log: "Error" }));
 
 const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
   const handle = handleOf(promises);
@@ -202,15 +218,15 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
 
   const lock = (name: string) =>
     Effect.flatMap(Effect.context<never>(), (context) => {
-      const connection = connectionOf(client, context);
-      if (!connection)
+      if (!isOpen(client, context))
         return Effect.die(new Error("`lock` only holds until a transaction ends. Open one first."));
-      return typed(
-        Effect.tryPromise({
-          try: () => lockOn(connection, name),
-          catch: (error) => sqlErrorOf(error, "inside", "pg_advisory_xact_lock"),
-        }),
-      );
+      if (Context.get(context, Rights).isolation === "repeatable read")
+        return Effect.die(
+          new Error(
+            "With `repeatable read`, what is read after a lock is older than the lock. Leave out one of them.",
+          ),
+        );
+      return Effect.asVoid(ask(LOCK, [name]));
     });
 
   const transaction = <A, E, R>(
@@ -233,7 +249,7 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
       const all = name === undefined ? work : Effect.andThen(lock(name), work);
       return yield* typed(
         client.withTransaction(
-          isPart ? all : Effect.provideService(all, Rights, { as: as ?? rights.as }),
+          isPart ? all : Effect.provideService(all, Rights, { as, isolation }),
         ),
       ).pipe(isPart ? (same) => same : Effect.provideService(Beginning, { as, isolation }));
     });
@@ -244,10 +260,14 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
         const connection = connectionOf(client, yield* Effect.context<never>());
         if (!connection) return yield* Effect.die(new Error("There is no transaction."));
         const { as } = yield* Rights;
-        const [end] = yield* Effect.promise(() =>
-          Promise.allSettled([handle.lend(connection, as, work)]),
+        const later: Later = [];
+        const [end] = yield* Effect.promise((signal) =>
+          Promise.allSettled([handle.lend(connection, as, work, { signal, later })]),
         );
-        if (end.status === "fulfilled") return end.value;
+        if (end.status === "fulfilled") {
+          for (const each of later) yield* client.afterCommit(Effect.promise(each));
+          return end.value;
+        }
         const known = errorOf(sqlErrorOf(end.reason, "inside"));
         return yield* known._tag === "QueryFailed" ? Effect.die(end.reason) : Effect.fail(known);
       }),
@@ -259,19 +279,28 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
       const open = lentTo(sql);
       if (!open)
         return Effect.die(new Error("This is not the `sql` of a transaction that is open."));
-      const { connection, as } = open;
-      let turn = joins.get(connection);
-      if (!turn) {
-        turn = Semaphore.makeUnsafe(1);
-        joins.set(connection, turn);
+      const { connection, as, turns, later } = open;
+      let one = joins.get(turns);
+      if (!one) {
+        one = Semaphore.makeUnsafe(1);
+        joins.set(turns, one);
       }
+      const add = (each: Effect.Effect<void>) => void later.push(promised(each));
       const inner = work.pipe(
         Effect.provideService(Joining, undefined),
         Effect.provideService(Rights, { as }),
+        Effect.provideService(Outside, { handle, add }),
       );
-      return typed(client.withTransaction(inner)).pipe(
+      const part = typed(client.withTransaction(inner)).pipe(
         Effect.provideService(Joining, connection),
-        turn.withPermit,
+      );
+      const turn = (depth: number) => Effect.sync(() => turns.set(depth));
+      return one.withPermit(
+        Effect.acquireUseRelease(
+          turn(1),
+          () => part,
+          () => turn(0),
+        ),
       );
     });
 
@@ -279,6 +308,7 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
     ...statementsOf(ask),
     transaction,
     lock,
+    isInside: Effect.map(Effect.context<never>(), (context) => isOpen(client, context)),
     afterCommit: client.afterCommit,
     copy: Effect.promise(() => promises.copy()),
     promises,
