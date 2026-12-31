@@ -1,14 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+  type Transport,
+} from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { CrmClient, day, openTasks } from "../src/client.ts";
-import { Crm } from "../src/crm.ts";
-import { localDirectory } from "../src/directory.ts";
-import { LOCAL } from "../src/members.ts";
-import { first, local as setup, membersOf, place, serve } from "./crew.ts";
+import { LOCAL } from "../src/session.ts";
+import {
+  crmOf,
+  first,
+  local as setup,
+  membersOf,
+  place,
+  serve,
+} from "./crew.ts";
 
 const meeting = {
   name: "Meet Noor",
@@ -39,11 +46,7 @@ test("atomic interaction, retries, stale edits and task history", async (t) => {
     { status: 409 },
   );
   assert.equal((await api.history("tasks", first(items).id)).length, 2);
-  const again = new Crm(
-    db,
-    { organization: LOCAL, member: a.id, write: true, via: "api" },
-    localDirectory,
-  );
+  const again = crmOf(db, LOCAL, a.id);
   assert.equal(first((await again.list("tasks", {})).items).status, "Done");
 });
 test("restricted and private activity cannot leak via links, search, direct lookup or history", async (t) => {

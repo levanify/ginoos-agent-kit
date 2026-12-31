@@ -7241,7 +7241,7 @@
    "jsonrpc": "2.0",
    "id": 1,
    "error": {
-    "code": -32603,
+    "code": -32602,
     "message": "Unknown resource"
    }
   }

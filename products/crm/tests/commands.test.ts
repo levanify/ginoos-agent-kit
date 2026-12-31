@@ -4,11 +4,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Crm } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
-import { localDirectory } from "../src/directory.ts";
-import { LOCAL, type Members } from "../src/members.ts";
-import { membersOf, place, temporary } from "./crew.ts";
+import { LOCAL } from "../src/session.ts";
+import {
+  crmOf,
+  type Members,
+  membersOf,
+  place,
+  rowsOf,
+  temporary,
+} from "./crew.ts";
 import { run } from "./shell.ts";
 
 const tokenIn = (text: string) =>
@@ -113,16 +118,8 @@ test("old linked tasks are found and restricted on the server", async (t) => {
       member: (await members.add("Alex")).id,
     })),
   );
-  const withCrm = <T>(work: (crm: Crm) => Promise<T>) =>
-    use((db) =>
-      work(
-        new Crm(
-          db,
-          { organization: LOCAL, member, write: true, via: "api" },
-          localDirectory,
-        ),
-      ),
-    );
+  const withCrm = <T>(work: (crm: ReturnType<typeof crmOf>) => Promise<T>) =>
+    use((db) => work(crmOf(db, LOCAL, member)));
   const { followUpId = "" } = await withCrm((crm) =>
     crm.create("interactions", {
       name: "Intro",
@@ -155,12 +152,7 @@ test("a restricted task is hidden with its history, once, and only in its own or
     const add = (name: string) =>
       membersOf(db, LOCAL, async (members) => (await members.add(name)).id);
     const [alex, pat] = [await add("Alex"), await add("Pat")];
-    const as = (member: string) =>
-      new Crm(
-        db,
-        { organization: LOCAL, member, write: true, via: "api" },
-        localDirectory,
-      );
+    const as = (member: string) => crmOf(db, LOCAL, member);
     const crm = as(alex);
     const { followUpId: open = "" } = await crm.create(
       "interactions",
@@ -211,12 +203,7 @@ test("a restricted task is hidden with its history, once, and only in its own or
   assert.match(privacy("restrict", made.open, "3").stderr, /non-private/);
 
   await use(async (db) => {
-    const as = (member: string) =>
-      new Crm(
-        db,
-        { organization: LOCAL, member, write: true, via: "api" },
-        localDirectory,
-      );
+    const as = (member: string) => crmOf(db, LOCAL, member);
     const [alex, pat] = [as(made.alex), as(made.pat)];
     const hidden = { code: "not_found" };
     await assert.rejects(pat.get("tasks", made.open), hidden);
@@ -250,11 +237,9 @@ test("a restricted task is hidden with its history, once, and only in its own or
       made.other,
     );
     const text = JSON.stringify(
-      await db
-        .of(LOCAL)
-        .read((rows) =>
-          rows.all("SELECT result FROM receipts WHERE organization=$1"),
-        ),
+      await rowsOf(db, LOCAL).read((rows) =>
+        rows.all("SELECT result FROM receipts WHERE organization=$1"),
+      ),
     );
     assert.ok(!text.includes(`"id":"${made.open}"`), text);
     assert.ok(text.includes("null"));
@@ -272,11 +257,7 @@ test("a backup keeps every record, its history and receipts, and only its owner 
       const token = tokenIn(stdout);
       const found = await membersOf(db, LOCAL, (all) => all.ofToken(token));
       assert.ok(found);
-      const crm = new Crm(
-        db,
-        { organization: LOCAL, member: found, write: true, via: "api" },
-        localDirectory,
-      );
+      const crm = crmOf(db, LOCAL, found);
       const made = await crm.create("companies", { name: "Lumen" }, "once");
       await crm.update(
         "companies",
@@ -286,7 +267,7 @@ test("a backup keeps every record, its history and receipts, and only its owner 
       );
       return {
         made,
-        rows: await db.of(LOCAL).read(async (rows) => ({
+        rows: await rowsOf(db, LOCAL).read(async (rows) => ({
           members: await rows.all(
             "SELECT * FROM members WHERE organization=$1 ORDER BY id",
           ),

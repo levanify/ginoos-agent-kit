@@ -11,7 +11,8 @@ import { type TestContext, test } from "node:test";
 import { setTimeout as after } from "node:timers/promises";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { CrmClient } from "../src/client.ts";
-import { place, temporary } from "./crew.ts";
+import { LOCAL } from "../src/session.ts";
+import { membersOf, place, rowsOf, temporary } from "./crew.ts";
 import { clean, run } from "./shell.ts";
 
 /** Runs the server until the test ends, or until it is stopped. */
@@ -31,7 +32,7 @@ async function start(
     ["src/server.ts", ...args],
     {
       env: { ...clean, PORT: String(port), ...env },
-      stdio: ["ignore", "pipe", "inherit"],
+      stdio: ["ignore", "pipe", "pipe"],
     },
   );
   t.after(() => child.kill("SIGKILL"));
@@ -39,17 +40,24 @@ async function start(
   child.stdout?.on("data", (part) => {
     said += part;
   });
+  let logged = "";
+  child.stderr?.on("data", (part) => {
+    logged += part;
+  });
   while (!/Agent CRM/.test(said)) {
     if (!child.stdout) throw Error("No output");
     await Promise.race([once(child.stdout, "data"), once(child, "exit")]);
-    if (child.exitCode !== null) throw Error(`It stopped: ${said}`);
+    if (child.exitCode !== null) throw Error(`It stopped: ${said}${logged}`);
   }
   const stop = async () => {
     child.kill("SIGTERM");
     const [code] = await once(child, "exit");
     return code;
   };
-  return { url, stop, link: /#token=(\S+)/.exec(said)?.[1] };
+  return {
+    ...{ url, stop, log: () => logged },
+    link: /#token=(\S+)/.exec(said)?.[1],
+  };
 }
 
 test("MCP over stdio needs the token of a member", async (t) => {
@@ -178,8 +186,81 @@ test("with Agent Access the server takes agents from there, and tells it the las
   assert.deepEqual([action?.action, action?.outcome], ["settings", "ok"]);
 });
 
+test("a write that waits when the server is told to stop is saved, answered and reported", async (t) => {
+  const asked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let isHeld = false;
+  const { world, access } = await agentAccess(t, async () => {
+    if (!isHeld) return;
+    asked.resolve();
+    await release.promise;
+  });
+  const team = world.organization("Team");
+  const token = world.allow(world.person("Alex", team).id, {
+    organization: team,
+  });
+  const { env } = await place(t);
+  const settings = {
+    ...env,
+    AGENT_ACCESS_URL: access.url,
+    AGENT_ACCESS_ID: "crm",
+    AGENT_ACCESS_SECRET: "secret",
+  };
+  const { url, stop } = await start(t, settings);
+  const api = new CrmClient(url, token);
+  await api.workspace();
+  isHeld = true;
+  const written = api.create("companies", { name: "Lumen" });
+  await asked.promise;
+  const stopped = stop();
+  await after(300);
+  // Nothing new is taken.
+  await assert.rejects(fetch(`${url}/health`));
+  release.resolve();
+  const { id } = await written;
+  assert.equal(await stopped, 0);
+  assert.deepEqual(
+    access.recorded.map(({ action, outcome }) => [action, outcome]),
+    [
+      ["workspace", "ok"],
+      ["create_company", "ok"],
+    ],
+  );
+  isHeld = false;
+  const again = await start(t, settings);
+  const { name } = await new CrmClient(again.url, token).get("companies", id);
+  assert.equal(name, "Lumen");
+  assert.equal(await again.stop(), 0);
+});
+
+test("what people wrote is not in the log when something unexpected happens", async (t) => {
+  const { env, use } = await place(t);
+  const { token } = await use((db) =>
+    membersOf(db, LOCAL, (members) => members.add("Alex")),
+  );
+  // No version ever wrote such a record, so it cannot be read.
+  await use((db) =>
+    rowsOf(db, LOCAL).write((rows) =>
+      rows.run(
+        `INSERT INTO records(organization,id,kind,body)
+         VALUES($1,'x','people','{"name":"Confidential memo"}')`,
+      ),
+    ),
+  );
+  const { url, stop, log } = await start(t, env);
+  const refused = { code: "internal", message: "Internal error", status: 500 };
+  await assert.rejects(new CrmClient(url, token).workspace(), refused);
+  assert.equal(await stop(), 0);
+  assert.match(log(), /ERROR/);
+  assert.doesNotMatch(log(), /Confidential/);
+});
+
 /** Agent Access as a server, with only what an agent needs. It takes a moment to note an action. */
-async function agentAccess(t: TestContext) {
+async function agentAccess(
+  t: TestContext,
+  /** What the answer about the members of an organization waits for. */
+  waits: () => Promise<unknown> = async () => undefined,
+) {
   const world: Pretend = pretendPeople({
     origin: "http://localhost",
     resource: "http://localhost/mcp",
@@ -193,7 +274,10 @@ async function agentAccess(t: TestContext) {
         const headers = { authorization: `Bearer ${input.token}` };
         return world.agent(new Request("http://localhost", { headers }));
       }
-      if (request.url === "/v1/members") return world.call("members", input);
+      if (request.url === "/v1/members") {
+        await waits();
+        return world.call("members", input);
+      }
       await new Promise((resolve) => setTimeout(resolve, 200));
       recorded.push(...input.actions);
       return {};

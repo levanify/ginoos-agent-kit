@@ -1,7 +1,7 @@
 /** Who may see and change what, for each kind of person, in one table. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { membersOf, organizations } from "./crew.ts";
+import { membersOf, organizations, rowsOf } from "./crew.ts";
 
 /** What each may do: read (r) and edit (e), or nothing (-). */
 const TABLE = {
@@ -197,11 +197,9 @@ test("a team is for its members and its owner: whoever is taken out sees it no m
   assert.equal(history[0]?.actor, me.id);
   assert.equal(
     (
-      await db
-        .of(team)
-        .read((rows) =>
-          rows.all("SELECT id FROM members WHERE organization = $1"),
-        )
+      await rowsOf(db, team).read((rows) =>
+        rows.all("SELECT id FROM members WHERE organization = $1"),
+      )
     ).length,
     2,
   );

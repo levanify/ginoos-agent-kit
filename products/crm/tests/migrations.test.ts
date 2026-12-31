@@ -9,10 +9,17 @@ import { roleStep } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
 import { CrmClient } from "../src/client.ts";
 import { Database } from "../src/database.ts";
-import { LOCAL } from "../src/members.ts";
+import { LOCAL } from "../src/session.ts";
 import { MIGRATIONS, ROLE } from "../src/migrations.ts";
 import { STEPS } from "../src/sqlite.ts";
-import { first, membersOf, organizations, serve, temporary } from "./crew.ts";
+import {
+  first,
+  membersOf,
+  organizations,
+  rowsOf,
+  serve,
+  temporary,
+} from "./crew.ts";
 import { run } from "./shell.ts";
 
 const fixture = (name: string) =>
@@ -55,7 +62,7 @@ async function moved(t: TestContext, path: string) {
 }
 /** What is stored for an organization, without its name and without the numbers that only say the order. */
 const without = (db: Database, organization: string) =>
-  db.of(organization).read(async (rows) => ({
+  rowsOf(db, organization).read(async (rows) => ({
     records: await rows.all(
       "SELECT id,kind,body FROM records WHERE organization=$1 ORDER BY changed",
     ),
@@ -277,7 +284,7 @@ test("a database of v0.3 keeps every organization, the order of its lists, and g
     { id: "three", kind: "people", body: body("three") },
     { id: "one", kind: "people", body: body("one") },
   ]);
-  const rows = db.of("org_b");
+  const rows = rowsOf(db, "org_b");
   const key = await rows.read((rows) =>
     rows.get(
       "SELECT digest FROM receipts WHERE organization=$1 AND actor='m' AND key=$2",

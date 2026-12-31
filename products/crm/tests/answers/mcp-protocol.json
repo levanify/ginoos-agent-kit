@@ -231,8 +231,8 @@
    "jsonrpc": "2.0",
    "id": 1,
    "error": {
-    "code": -32603,
-    "message": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"params\",\n      \"name\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+    "code": -32602,
+    "message": "Invalid tools/call request: params.name must be a string"
    }
   }
  },
@@ -323,8 +323,8 @@
   "body": {
    "jsonrpc": "2.0",
    "error": {
-    "code": -32700,
-    "message": "Parse error: Invalid JSON-RPC message"
+    "code": -32600,
+    "message": "Bad Request: the request body is not a valid JSON-RPC message"
    },
    "id": null
   }
@@ -350,9 +350,18 @@
  },
  {
   "ask": "POST /mcp | accept: application/json, text/event-stream | []",
-  "status": 202,
-  "headers": {},
-  "body": ""
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "jsonrpc": "2.0",
+   "id": null,
+   "error": {
+    "code": -32600,
+    "message": "Bad Request: empty JSON-RPC batch"
+   }
+  }
  },
  {
   "ask": "GET /mcp | accept: application/json, text/event-stream",

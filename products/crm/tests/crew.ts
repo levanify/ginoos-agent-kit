@@ -1,18 +1,41 @@
 /** Starts a CRM for a test, and gives it people. */
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 import type { AgentIdentity, People } from "@agent-access/client";
+import { layerFrom } from "@agent-access/client/effect";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
-import { createAdaptorServer } from "@hono/node-server";
-import { z } from "zod";
-import { CrmClient } from "../src/client.ts";
+import { serve as listen } from "@agent-kit/product/effect/node";
+import {
+  type Context,
+  Effect,
+  Exit,
+  Layer,
+  Redacted,
+  Schema,
+  Scope,
+} from "effect";
+import { CrmClient, CrmError } from "../src/client.ts";
+import { Crm } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
-import { application } from "../src/http.ts";
-import { LOCAL, Members } from "../src/members.ts";
+import { seed } from "../src/demo.ts";
+import { Directory } from "../src/directory.ts";
+import { alone, together } from "../src/live.ts";
+import { membersIn } from "../src/members.ts";
+import type { Kind } from "../src/model.ts";
+import {
+  Caller,
+  LOCAL,
+  MemberId,
+  OrganizationId,
+  type Session,
+} from "../src/session.ts";
+import { type Rows, Stored } from "../src/stored.ts";
+import { appAt } from "../src/web.ts";
 
 export function temporary(t: TestContext) {
   const folder = mkdtempSync(join(tmpdir(), "crm-"));
@@ -55,31 +78,170 @@ export async function place(t: TestContext) {
     },
   };
 }
+type Run = <A, E>(work: Effect.Effect<A, E>) => Promise<A>;
+/** Rows in a transaction, for a test that waits for promises in between. */
+const waiting = ({ all, one, run }: Rows, runPromise: Run) => ({
+  all: <T extends object = Record<string, unknown>>(
+    ...statement: Parameters<Rows["run"]>
+  ) => runPromise(all<T>(...statement)),
+  get: <T extends object = Record<string, unknown>>(
+    ...statement: Parameters<Rows["run"]>
+  ) => runPromise(one<T>(...statement)),
+  run: (...statement: Parameters<Rows["run"]>) => runPromise(run(...statement)),
+});
+type Waiting = ReturnType<typeof waiting>;
+/** What fails in `work` fails the transaction, as it is. What it runs is in the same transaction. */
+const step = <T>(work: (run: Run) => Promise<T>) =>
+  Effect.contextWith((context: Context.Context<never>) =>
+    Effect.tryPromise({
+      try: () => work(Effect.runPromiseWith(context)),
+      catch: (error) => error,
+    }),
+  );
+/** The rows of one organization, as the services read and write them. */
+export const rowsOf = (db: Database, organization: string) => {
+  const on =
+    (way: "read" | "write") =>
+    <T>(work: (rows: Waiting) => Promise<T>): Promise<T> =>
+      db.run(
+        Effect.flatMap(Stored, (stored) =>
+          stored
+            .of(OrganizationId.make(organization))
+            [way]((rows) => step((run) => work(waiting(rows, run)))),
+        ),
+      );
+  return { read: on("read"), write: on("write") };
+};
+const membersWaiting = (rows: Rows, runPromise: Run) => {
+  const members = membersIn(rows);
+  return {
+    list: () => runPromise(members.list),
+    get: (id: string) => runPromise(members.get(id)),
+    add: async (name: string, role?: string) => {
+      const { id, token } = await runPromise(members.add(name, role));
+      return { id, token: Redacted.value(token) };
+    },
+    setRole: (id: string, role: string) =>
+      runPromise(members.setRole(id, role)),
+    ofToken: (token: string) =>
+      runPromise(members.ofToken(Redacted.make(token))),
+    rotate: async (id: string) =>
+      Redacted.value(await runPromise(members.rotate(id))),
+    revoke: (id: string) => runPromise(members.revoke(id)),
+  };
+};
+export type Members = ReturnType<typeof membersWaiting>;
 /** Changes the members of an organization, as the commands on the server do. */
 export const membersOf = <T>(
   db: Database,
   organization: string,
   work: (members: Members) => Promise<T>,
-) => db.of(organization).write((rows) => work(new Members(rows)));
+): Promise<T> =>
+  db.run(
+    Effect.flatMap(Stored, (stored) =>
+      stored
+        .of(OrganizationId.make(organization))
+        .write((rows) => step((run) => work(membersWaiting(rows, run)))),
+    ),
+  );
+const servicesHere = Crm.layer.pipe(Layer.provide(Directory.local));
+/** What a member can do in one organization, without a server. */
+export function crmOf(db: Database, organization: string, id: string) {
+  const session: Session = {
+    organization: OrganizationId.make(organization),
+    ...{ member: MemberId.make(id), write: true, via: "api" },
+  };
+  const ask = <T, E>(
+    work: (crm: Crm["Service"]) => Effect.Effect<T, E, Caller>,
+  ) =>
+    db.run(
+      Effect.gen(function* () {
+        const crm = yield* Crm;
+        const caller = {
+          session: Effect.succeed(session),
+          member: crm.memberOf(session),
+        };
+        return yield* Effect.provideService(work(crm), Caller, caller);
+      }).pipe(Effect.provide(servicesHere)),
+    );
+  return {
+    list: <K extends Kind>(kind: K, filter: object) =>
+      ask((crm) => crm.list(kind, filter)),
+    get: <K extends Kind>(kind: K, id: string) =>
+      ask((crm) => crm.get(kind, id)),
+    context: <K extends Kind>(kind: K, id: string) =>
+      ask((crm) => crm.context(kind, id)),
+    history: (kind: Kind, id: string) => ask((crm) => crm.history(kind, id)),
+    create: <K extends Kind>(kind: K, data: unknown, key?: string) =>
+      ask((crm) => crm.create(kind, data, key)),
+    update: <K extends Kind>(
+      kind: K,
+      id: string,
+      data: unknown,
+      key?: string,
+    ) => ask((crm) => crm.update(kind, id, data, key)),
+    importPeople: (data: unknown, key?: string) =>
+      ask((crm) => crm.importPeople(data, key)),
+    workspace: () => ask((crm) => crm.workspace),
+    followUps: (wanted: { ownerId?: string }) =>
+      ask((crm) => crm.followUps(wanted)),
+  };
+}
+/** Fills the CRM as `--demo` does. */
+export const seeded = (db: Database, id: string) =>
+  db.run(Effect.provide(seed(MemberId.make(id)), servicesHere));
+/** What one server knows of the people of an organization. Each call makes another server. */
+export async function directoryOf(
+  db: Database,
+  access: People,
+  organization: string,
+) {
+  const id = OrganizationId.make(organization);
+  const layer = Directory.layer.pipe(Layer.provide(layerFrom(access)));
+  const directory = await db.run(
+    Effect.scoped(Effect.provide(Effect.service(Directory), layer)),
+  );
+  return {
+    readAll: () => db.run(directory.readAll(id)),
+    memberOf: (person: string) => db.run(directory.memberOf(id, person)),
+  };
+}
+/** The code of a refusal, from the services or from the client. Anything else is thrown on. */
+export function codeOf(error: unknown): string {
+  if (error instanceof CrmError) return error.code;
+  if (error instanceof Error && "code" in error && "status" in error)
+    return String(error.code);
+  throw error;
+}
 
-/** Serves a database on a free port. Its address is known before Agent Access is made for it. */
+/** A port that nobody has now. */
+async function freePort() {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+/** Serves a database on a free port, as the program does. Its address is known before Agent Access is made for it. */
 export async function serve(
   t: TestContext,
   db: Database,
   peopleAt?: (origin: string) => People,
 ) {
-  const handler: {
-    fetch?: (request: Request) => Response | Promise<Response>;
-  } = {};
-  const server = createAdaptorServer({
-    fetch: (request: Request) =>
-      handler.fetch?.(request) ?? new Response(null, { status: 503 }),
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
+  const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
-  handler.fetch = application(db, origin, peopleAt?.(origin)).fetch;
-  t.after(() => server.close());
+  const people = peopleAt?.(origin);
+  const services = people
+    ? together(origin).pipe(Layer.provide(layerFrom(people)))
+    : alone;
+  const scope = Scope.makeUnsafe();
+  t.after(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+  await db.run(
+    Effect.gen(function* () {
+      const context = yield* Layer.build(services);
+      yield* Effect.provideContext(listen(appAt(origin), { port }), context);
+    }).pipe(Effect.provideService(Scope.Scope, scope)),
+  );
   return origin;
 }
 
@@ -107,33 +269,55 @@ export async function local(t: TestContext) {
   };
 }
 
-const reply = z.object({
-  result: z.object({
-    tools: z
-      .array(
-        z.looseObject({
-          name: z.string(),
-          inputSchema: z.looseObject({
-            properties: z.record(z.string(), z.unknown()).optional(),
+const Things = Schema.Record(Schema.String, Schema.Unknown);
+const Reply = Schema.Struct({
+  result: Schema.Struct({
+    tools: Schema.optional(
+      Schema.Array(
+        Schema.StructWithRest(
+          Schema.Struct({
+            name: Schema.String,
+            inputSchema: Schema.StructWithRest(
+              Schema.Struct({ properties: Schema.optional(Things) }),
+              [Things],
+            ),
+            annotations: Schema.Struct({ readOnlyHint: Schema.Boolean }),
+            _meta: Things,
           }),
-          annotations: z.object({ readOnlyHint: z.boolean() }),
-          _meta: z.record(z.string(), z.unknown()),
-        }),
-      )
-      .default([]),
-    resources: z
-      .array(z.object({ uri: z.string(), mimeType: z.string() }))
-      .default([]),
-    contents: z.array(z.object({ text: z.string() })).default([]),
-    content: z.array(z.looseObject({ text: z.string() })).default([]),
-    isError: z.boolean().default(false),
-    structuredContent: z
-      .object({ value: z.any(), lookup: z.unknown().optional() })
-      .optional(),
-    _meta: z.unknown().optional(),
+          [Things],
+        ),
+      ),
+    ),
+    resources: Schema.optional(
+      Schema.Array(
+        Schema.Struct({ uri: Schema.String, mimeType: Schema.String }),
+      ),
+    ),
+    contents: Schema.optional(
+      Schema.Array(Schema.Struct({ text: Schema.String })),
+    ),
+    content: Schema.optional(
+      Schema.Array(
+        Schema.StructWithRest(Schema.Struct({ text: Schema.String }), [Things]),
+      ),
+    ),
+    isError: Schema.optional(Schema.Boolean),
+    structuredContent: Schema.optional(
+      Schema.Struct({
+        value: Schema.Any,
+        lookup: Schema.optional(Schema.Unknown),
+      }),
+    ),
+    _meta: Schema.optional(Schema.Unknown),
   }),
 });
-export type Reply = z.output<typeof reply>["result"];
+const replyOf = (body: unknown) => {
+  const { result } = Schema.decodeUnknownSync(Reply)(body);
+  const { tools = [], resources = [], contents = [] } = result;
+  const { content = [], isError = false } = result;
+  return { ...result, tools, resources, contents, content, isError };
+};
+export type Reply = ReturnType<typeof replyOf>;
 
 /** A CRM with Agent Access: two organizations, and people of each. */
 export async function organizations(t: TestContext, given?: Database) {
@@ -198,7 +382,7 @@ export async function organizations(t: TestContext, given?: Database) {
       method: string,
       params?: object,
       headers?: Record<string, string>,
-    ) => reply.parse(await (await send(method, params, headers)).json()).result;
+    ) => replyOf(await (await send(method, params, headers)).json());
     return {
       token,
       api: new CrmClient(url, token),

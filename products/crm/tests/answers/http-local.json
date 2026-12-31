@@ -2554,7 +2554,7 @@
    "content-type": "application/json"
   },
   "body": {
-   "error": "Record not found",
+   "error": "Not found",
    "code": "not_found"
   }
  },
@@ -2565,7 +2565,7 @@
    "content-type": "application/json"
   },
   "body": {
-   "error": "Record not found",
+   "error": "Not found",
    "code": "not_found"
   }
  },
@@ -2576,7 +2576,7 @@
    "content-type": "application/json"
   },
   "body": {
-   "error": "Record not found",
+   "error": "Not found",
    "code": "not_found"
   }
  },

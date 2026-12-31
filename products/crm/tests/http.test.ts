@@ -45,10 +45,7 @@ test("the document describes every route of the API and no other", async (t) => 
   );
   const { routes } = application(db, url);
   const offered = routes
-    .filter(
-      ({ method, path }) =>
-        path.startsWith("/v1/") && !path.endsWith("*") && method !== "ALL",
-    )
+    .filter(({ path }) => path.startsWith("/v1/") && !path.endsWith("*"))
     .flatMap(({ method, path }) =>
       (path.includes(":kind") ? kinds : [""]).map(
         (kind) =>
