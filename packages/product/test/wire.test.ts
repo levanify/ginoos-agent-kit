@@ -1,5 +1,6 @@
 /** What Node lets through, and a web `Request` or `URL` does not take, is refused, and is no mistake of ours. */
 import assert from "node:assert/strict";
+import { STATUS_CODES } from "node:http";
 import { connect } from "node:net";
 import { test } from "node:test";
 import { Effect, Logger } from "effect";
@@ -20,6 +21,10 @@ const asked: Record<number, string[][]> = {
     [get, host, "X-A: \xff\tb", "__proto__: a", "!#$%&'*+.^_`|~: a"],
     [get, host, ...upgrade],
     ["POST /a HTTP/1.1", host, ...upgrade, "Content-Length: 3", "", "abc"],
+    // Clients work out dots, and the part after a `#` is theirs.
+    ...["/x/../a", "/./a", "/a#b", "/a?x=\\", "/a?x=/%2e%2e/", "http://x/b/../a"].map((path) => [
+      ...[`GET ${path} HTTP/1.1`, host],
+    ]),
   ],
   400: [
     ["GET * HTTP/1.1", host],
@@ -45,18 +50,10 @@ const asked: Record<number, string[][]> = {
     ].map((name) => [get, `Host: ${name}`]),
     // The route would see /b/a, and not what a proxy saw.
     ...["x/b/", "x\\b\\", "x?b", "x#b"].map((name) => [get, `Host: ${name}`]),
-    // Nor what the address would become.
-    ...[
-      "/b\\a",
-      "/a#b",
-      "/x/../a",
-      "/./a",
-      "/%2E%2e/a",
-      "/a/.",
-      "/a/..",
-      "/x/.%2e/a?b",
-      "http://x/b/../a",
-    ].map((path) => [`GET ${path} HTTP/1.1`, host]),
+    // Nor what these would become.
+    ...["/b\\a", "/%2E%2e/a", "/x/.%2e/a?b", "/a/%2e", "http://x/b/%2e./a"].map((path) => [
+      ...[`GET ${path} HTTP/1.1`, host],
+    ]),
     [get, "Host: a b", ...upgrade],
     ...["X-A: a\x01b", "X-A: a\x00b", "X-A: a\x7fb", "X-A: a\rb", "X A: a", ": a"].map((line) => [
       ...[get, host, line],
@@ -120,6 +117,7 @@ test("what cannot be a request is refused, is not logged, and leaves the connect
         const got = yield* Effect.promise(() => say(port, lines));
         const [first = "", second] = got.split(/(?=HTTP\/1\.1 )/);
         assert.equal(first.slice(9, 12), status, `${lines.join(" | ")} got ${first}`);
+        assert.equal(first.split("\r\n", 1)[0], `HTTP/1.1 ${status} ${STATUS_CODES[status]}`);
         const isOpen = !/^connection: close/im.test(first);
         assert.equal(second?.slice(9, 12), isOpen ? "200" : undefined, lines.join(" | "));
         if (status === "405") assert.match(first, /^allow: GET, POST, DELETE\r$/im);
