@@ -166,3 +166,16 @@ test("a bridge that had to stop work does not keep the program alive", async (t)
   assert.deepEqual(await once(own, "exit"), [0, null]);
   assert.ok(performance.now() - began < 30_000);
 });
+
+test("a program that never closes ends by itself, and not before its work is done", async (t) => {
+  for (const [kind, last] of [
+    ["open", "done"],
+    ["closing", "closed"],
+  ] as const) {
+    const own = program(kind);
+    t.after(() => own.kill("SIGKILL"));
+    const said = (await own.stdout.toArray()).join("");
+    assert.equal(said.trim(), last);
+    assert.equal(own.exitCode ?? (await once(own, "exit"))[0], 0);
+  }
+});

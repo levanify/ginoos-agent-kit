@@ -47,5 +47,21 @@ const kinds = {
     run(Effect.sleep("60 seconds")).catch(() => {});
     void close();
   },
+  /** It never closes. Its loop goes on for ever, its layer and its work only sleep. */
+  open() {
+    const loop = Effect.forkScoped(Effect.forever(Effect.sleep("10 seconds")));
+    const layer = Layer.effectDiscard(Effect.andThen(loop, Effect.sleep("200 millis")));
+    const { run } = bridge(layer);
+    void run(Effect.sleep("200 millis")).then(() => console.log("done"));
+  },
+  /** What the layer closes only sleeps, and it closes to its end. */
+  closing() {
+    const last = Effect.andThen(
+      Effect.sleep("200 millis"),
+      Effect.sync(() => console.log("closed")),
+    );
+    const { run, close } = bridge(Layer.effectDiscard(Effect.addFinalizer(() => last)));
+    void run(Effect.void).then(close);
+  },
 };
 kinds[process.argv[2] as keyof typeof kinds]();

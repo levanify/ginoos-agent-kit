@@ -1,7 +1,7 @@
 /** Effects for code with promises: what has not moved yet, and public functions that must go on giving promises. */
 import { Cause, Deferred, type Duration, type Effect, Exit, Layer, ManagedRuntime } from "effect";
 import { Stopping } from "./http.ts";
-import { LONGEST_STOP, makeAtWork, Underway } from "./underway.ts";
+import { hold, LONGEST_STOP, makeAtWork, quietClock, Underway } from "./underway.ts";
 
 export interface Bridge<R, E> {
   /**
@@ -15,7 +15,8 @@ export interface Bridge<R, E> {
   readonly runtime: ManagedRuntime.ManagedRuntime<R, E>;
   /**
    * Takes nothing new, waits for every `run` and every request of a `webHandler` that began, and then closes what the
-   * layer opened. What the runtime was given directly does not hold it up. Every call gives the same end.
+   * layer opened. What the runtime was given directly does not hold it up. Every call gives the same end. A program
+   * that never calls it still ends when it is done: loops of the layer do not keep it alive, and work under way does.
    */
   readonly close: () => Promise<void>;
 }
@@ -36,7 +37,7 @@ export function bridge<R, E>(
   const atWork = makeAtWork();
   const stopping = Deferred.makeUnsafe<void>();
   const ending = Layer.merge(Layer.succeed(Stopping, stopping), Layer.succeed(Underway, atWork));
-  const runtime = ManagedRuntime.make(Layer.provideMerge(layer, ending));
+  const runtime = ManagedRuntime.make(Layer.provide(Layer.provideMerge(layer, ending), quietClock));
   let end: Promise<void> | undefined;
   return {
     runtime,
@@ -53,7 +54,11 @@ export function bridge<R, E>(
       if (!end) {
         // Answers without an end hear of it, and end.
         Deferred.doneUnsafe(stopping, Exit.void);
-        end = atWork.end(longestClose).then(() => runtime.dispose());
+        const letGo = hold();
+        end = atWork
+          .end(longestClose)
+          .then(() => runtime.dispose())
+          .finally(letGo);
       }
       return end;
     },
