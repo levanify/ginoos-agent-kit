@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { Effect } from "effect";
 import * as fc from "fast-check";
-import { video } from "../../src/engine.ts";
+import { video } from "../../src/cut.ts";
 import { compose } from "../../src/film.ts";
 import { made } from "../services.ts";
 import { must, NIGHT } from "../support.ts";

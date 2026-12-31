@@ -1,16 +1,20 @@
-/** `@agent-video/sdk/engine`: what a cut is made of, and its rules. The schemas are those of Effect. */
+/** `@agent-video/sdk/engine`: what a cut is made of, and its rules, for programs without Effect. */
+export type { Cut, Media, Scene, Video } from "./cut.ts";
 export {
   afterCut,
-  type Cut,
+  applyOperations,
+  type Checker,
+  changed,
   comment,
   cue,
   cut,
-  type Media,
+  invalid,
   media,
+  misplaced,
   operation,
   overlay,
+  Refusal,
   revision,
-  type Scene,
   savedVersion,
   scene,
   soundtrack,
@@ -18,9 +22,8 @@ export {
   timeline,
   title,
   tracks,
-  type Video,
+  validateCut,
   video,
   videoId,
-} from "./cut.ts";
-export { applyOperations, changed, invalid, misplaced, Refusal, validateCut } from "./promises.ts";
+} from "./promises.ts";
 export { duration } from "./timeline.ts";

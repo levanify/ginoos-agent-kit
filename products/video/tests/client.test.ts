@@ -4,8 +4,17 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect, Option, Redacted, Result } from "effect";
 import { strToU8, zipSync } from "fflate";
 import { createClient, VideoError } from "../src/client.ts";
+import {
+  makeVideoClient,
+  VideoClient,
+  VideoRefused,
+  VideoUnreachable,
+  WrongAddress,
+  WrongArchive,
+} from "../src/effect.ts";
 import { blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
 
 const scenes = [
@@ -208,4 +217,42 @@ test("the token goes only to the server that was named, and never along with a r
   assert.equal(asked[0]?.init?.redirect, "error");
   assert.throws(() => sdk.read("../../connect"));
   assert.equal(asked.length, 1, "An address that is no project is never asked for");
+});
+
+test("a program on Effect gets the same as a service, with each failure in its type", async (t) => {
+  const { app, key, sdk } = await setup(t);
+  const [project] = await sdk.list();
+  const asked: string[] = [];
+  const layer = VideoClient.layer({
+    origin,
+    token: Redacted.make(key),
+    fetch: (url, init) => {
+      asked.push(String(url));
+      return app.fetch(new Request(url, init));
+    },
+  });
+  const tried = <A, E>(work: (video: typeof VideoClient.Service) => Effect.Effect<A, E>) =>
+    Effect.runPromise(Effect.result(Effect.flatMap(VideoClient, work)).pipe(Effect.provide(layer)));
+
+  const made = Result.getOrThrow(await tried((video) => video.create({ title: "By Effect", scenes })));
+  assert.deepEqual(await sdk.read(made.id), made);
+  assert.notEqual(made.id, project?.id);
+
+  const failure = async (work: Parameters<typeof tried>[0]) => must(Result.getFailure(await tried(work)));
+  const refused = Option.getOrThrow(
+    await failure((video) => video.edit(made.id, { revision: 9, title: "Old" })),
+  );
+  assert.ok(refused instanceof VideoRefused);
+  assert.equal(refused.status, 409);
+  const before = asked.length;
+  for (const id of ["", "../videos", "none"])
+    assert.ok(Option.getOrThrow(await failure((video) => video.read(id))) instanceof WrongAddress, id);
+  assert.equal(asked.length, before, "Nothing is asked for an address that cannot be one");
+  const notes = zipSync({ "notes.txt": strToU8("Hello") });
+  assert.ok(Option.getOrThrow(await failure((video) => video.importSource(notes))) instanceof WrongArchive);
+
+  const away = makeVideoClient({ origin, token: key, fetch: () => Promise.reject(new Error("No network")) });
+  const gone = Result.getFailure(await Effect.runPromise(Effect.result(away.list())));
+  const lost = Option.getOrThrow(gone);
+  assert.ok(lost instanceof VideoUnreachable);
 });

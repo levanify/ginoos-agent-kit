@@ -27,11 +27,11 @@ docker exec "try-video-$$" node --eval '
   (async () => {
     const { video } = await import("./src/engine.ts");
     const { renderVideo } = await import("./src/film.ts");
-    const { Effect, Schema } = await import("effect");
+    const { Effect } = await import("effect");
     const scenes = [{ text: "One", seconds: 0.5 }, { shape: "knot", seconds: 0.5 }];
     const cut = { id: crypto.randomUUID(), title: "Film", revision: 1, updated: new Date().toISOString(), scenes };
     const film = await Effect.runPromise(
-      renderVideo(Schema.decodeUnknownSync(video)(cut), [], () => Effect.die("It has no media")),
+      renderVideo(video.parse(cut), [], () => Effect.die("It has no media")),
     );
     console.log("\nRendered", film.length, "bytes");
   })();

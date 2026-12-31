@@ -1,4 +1,4 @@
-/** `@agent-video/sdk/effect`: the client for programs with Effect. */
+/** `@agent-video/sdk/effect`: the client, and the schemas of a cut, for programs with Effect. */
 export {
   type AnalysisSettings,
   type ClientOptions,
@@ -10,4 +10,26 @@ export {
   WrongAddress,
   WrongArchive,
 } from "./calls.ts";
-export type { Cut, Media, Scene, Video } from "./cut.ts";
+export {
+  afterCut,
+  type Cut,
+  comment,
+  cue,
+  cut,
+  type Media,
+  media,
+  operation,
+  overlay,
+  revision,
+  type Scene,
+  savedVersion,
+  scene,
+  soundtrack,
+  summary,
+  timeline,
+  title,
+  tracks,
+  type Video,
+  video,
+  videoId,
+} from "./cut.ts";

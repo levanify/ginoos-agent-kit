@@ -1,6 +1,6 @@
 /** What programs without Effect call. They get values, promises, and errors that they can catch. */
-import { isRefusal } from "@agent-kit/product/effect";
-import { Effect, Result } from "effect";
+import { explain, isRefusal, problemText, reading } from "@agent-kit/product/effect";
+import { Effect, Result, Schema } from "effect";
 import {
   type ClientOptions,
   isVideoId,
@@ -9,6 +9,7 @@ import {
   type WrongArchive,
 } from "./calls.ts";
 import type { Cut, Media, Misplaced, Operation, Video } from "./cut.ts";
+import * as parts from "./cut.ts";
 import { changed as revisionChanged } from "./errors.ts";
 import { cutUp, fits } from "./timeline.ts";
 
@@ -33,6 +34,51 @@ export function invalid(reason: string): never {
   throw new Refusal(400, "invalid", reason);
 }
 const resultOf = <A, E>(result: Result.Result<A, E>): A => Result.getOrThrowWith(result, refusalOf);
+
+/** What a cut is made of, for programs that check something themselves. `src/effect.ts` has the schemas. */
+export interface Checker<T> {
+  /** Gives the value with its defaults. Throws a `Refusal` with the code `invalid`. */
+  parse(value: unknown): T;
+  safeParse(value: unknown): { success: true; data: T } | { success: false; error: Refusal };
+}
+function checker<T>(schema: Schema.Codec<T, unknown>): Checker<T> {
+  const read = Schema.decodeUnknownResult(schema, reading);
+  const safeParse: Checker<T>["safeParse"] = (value) =>
+    Result.match(read(value), {
+      onSuccess: (data) => ({ success: true, data }),
+      onFailure: (error) => ({
+        ...{ success: false, error: new Refusal(400, "invalid", problemText(explain(error))) },
+      }),
+    });
+  const parse = (value: unknown) => {
+    const result = safeParse(value);
+    if (!result.success) throw result.error;
+    return result.data;
+  };
+  return { parse, safeParse };
+}
+export const videoId = checker(parts.videoId);
+export const revision = checker(parts.revision);
+export const title = checker(parts.title);
+export const scene = checker(parts.scene);
+export const soundtrack = checker(parts.soundtrack);
+export const overlay = checker(parts.overlay);
+export const timeline = checker(parts.timeline);
+export const cue = checker(parts.cue);
+export const tracks = {
+  subtitles: checker(parts.tracks.subtitles),
+  scenes: timeline,
+  audio: checker(parts.tracks.audio),
+  overlays: checker(parts.tracks.overlays),
+};
+export const cut = checker(parts.cut);
+export const video = checker(parts.video);
+export const summary = checker(parts.summary);
+export const media = checker(parts.media);
+export const comment = checker(parts.comment);
+export const savedVersion = checker(parts.savedVersion);
+export const operation = checker(parts.operation);
+export const afterCut = checker(parts.afterCut);
 
 export const validateCut = (cut: Cut, assets: readonly Media[]): void => resultOf(fits(cut, assets));
 export const applyOperations = (input: Video, operations: readonly Operation[]): Video =>

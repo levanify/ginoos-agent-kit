@@ -1,5 +1,6 @@
 /** Everything that a running Video consists of, except who its people are. */
 import { Files } from "@agent-kit/database/effect";
+import { Logs } from "@agent-kit/product/effect";
 import { Effect, Layer, Schedule } from "effect";
 import { Address } from "./address.ts";
 import { Renderer } from "./film.ts";
@@ -33,4 +34,6 @@ export const live = <E = never>(
     Layer.provideMerge(storage(options)),
     Layer.provideMerge(renderer),
     Layer.provideMerge(Layer.succeed(Address, { origin })),
+    // As before: without the words of FFmpeg and HyperFrames nobody finds out why a film failed.
+    Layer.provideMerge(Layer.succeed(Logs, "whole")),
   );
