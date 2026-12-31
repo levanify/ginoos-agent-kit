@@ -99,6 +99,7 @@ the shortest story that breaks a rule.
 | What is written because of what was read holds a lock from before the read | `test/together.test.ts` |
 | Only `web/html.ts` writes markup, so the text of people is escaped | Lint: `lint/markup.grit`; the type `Html` |
 | `select.ts` also runs in the browser: nothing of Node in it, and only types from `model.ts`, which would bring Effect along | `pnpm build` |
+| The package installs with npm, also as a program, and its types have no error for a user without `skipLibCheck` | `scripts/pack.sh`, on GitHub and for a release |
 | The shared packages are not published. `build.mjs` puts their code and their types into `dist/` | `test/package.test.ts` |
 | Only `web/update.ts` changes what the page knows. It calculates, and leaves the rest to `web/perform.ts` | Its kind in the map: rules import nothing else |
 | Another spelling of an address, such as `/MCP`, is not that address | `test/http.test.ts` |
