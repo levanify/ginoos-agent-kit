@@ -30,12 +30,17 @@ git("init -q -b main");
 // Git would tidy up in the background while the folder is copied.
 git("config maintenance.auto false");
 git("config gc.auto 0");
-git("add -A");
+const asOnMain = () => {
+  git("add -A");
+  git(
+    "-c user.name=Test -c user.email=test@example.com commit -qm before --allow-empty --no-gpg-sign",
+  );
+  git("update-ref refs/remotes/origin/main HEAD");
+};
+asOnMain();
 // The copy in scripts/ and effect.json follow the original in a pull request of their own.
 execFileSync(process.execPath, [CHECK, main, "--write"], { stdio: "pipe" });
-git("add -A");
-git("-c user.name=Test -c user.email=test@example.com commit -qm before --no-gpg-sign");
-git("update-ref refs/remotes/origin/main HEAD");
+asOnMain();
 
 /** What the standard says about a change on top of it. */
 async function judge(change: Change, ...more: string[]) {
