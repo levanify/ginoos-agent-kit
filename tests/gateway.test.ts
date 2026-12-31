@@ -1,10 +1,11 @@
 /** How clients find Kit, and how products look through it. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Result } from "effect";
+import { endpoint } from "../src/address.ts";
 import { panel } from "../src/home.ts";
-import { endpoint } from "../src/rpc.ts";
-import { gateway } from "../src/server.ts";
 import { publicTools, route, routeView, withPrefix } from "../src/tools.ts";
+import { gateway } from "./gateway.ts";
 import { type Handler, kit, names, product, reply, tables, text, tool } from "./support.ts";
 
 const env = {
@@ -23,8 +24,9 @@ test("Only trusted service addresses are allowed", () => {
     "http://office.example.com/mcp",
     "file:///tmp/mcp",
   ])
-    assert.throws(() => endpoint(url), url);
-  assert.equal(endpoint("http://127.0.0.1:4600/mcp"), "http://127.0.0.1:4600/mcp");
+    assert.ok(Result.isFailure(endpoint(url)), url);
+  const here = "http://127.0.0.1:4600/mcp";
+  assert.deepEqual(endpoint(here), Result.succeed(here));
   assert.throws(() => gateway({ ...env, KIT_ORIGIN: `${env.KIT_ORIGIN}/prefix` }));
 });
 
@@ -95,10 +97,10 @@ test("Two products with the same panel do not get into each other's way", () => 
 
 test("A panel learns what its tools are called, and stays in standards mode", () => {
   const page = { uri: "ui://x", text: "<!doctype html><title>Board</title>" };
-  assert.equal(
-    withPrefix("boards", page).text,
-    '<!doctype html><meta name="agent-kit-tools" content="boards_"><title>Board</title>',
-  );
+  assert.deepEqual(withPrefix("boards", page), {
+    uri: page.uri,
+    text: '<!doctype html><meta name="agent-kit-tools" content="boards_"><title>Board</title>',
+  });
 });
 
 test("Panel preferences keep the product's sandbox and private metadata", () => {

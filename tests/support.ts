@@ -5,7 +5,7 @@ import type { TestContext } from "node:test";
 import type { ActionRecord } from "@agent-access/client";
 import type { KitTool } from "@agent-kit/product";
 import { serve } from "@hono/node-server";
-import { gateway } from "../src/server.ts";
+import { gateway } from "./gateway.ts";
 
 export type Handler = (request: Request) => Response | Promise<Response>;
 export async function listen(t: TestContext, fetch: Handler) {
@@ -77,7 +77,8 @@ export async function kit(
     switch (new URL(request.url).pathname) {
       case "/v1/agent":
         return Response.json({
-          person: { id: "usr_1" },
+          person: { id: "usr_1", name: "Ada", email: "ada@example.com", confirmed: true },
+          ...{ organizations: [], principals: ["person:usr_1"], signedOutAt: null },
           organization: organization(),
           agent: { id: connection(), name: "Claude" },
           scopes: ["read", "write", "publish"],

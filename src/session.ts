@@ -1,188 +1,250 @@
-/** What one request of a connection may do with its products. Nothing here outlives the request but `memory`. */
-
-import type { connectAccess, KitProduct } from "@agent-access/client";
+/** What one request of a connection may do with its products. Nothing here outlives the request but `Memory`. */
+import { Access, type AccessFailure, type KitProduct } from "@agent-access/client/effect";
 import { type Contract, contractOf } from "@agent-kit/product";
+import { Clock, Context, Effect, Layer, Option, Redacted, Result, type Schema } from "effect";
+import { endpoint } from "./address.ts";
+import { Memory } from "./memory.ts";
 import {
-  type CallToolResult,
-  CallToolResultSchema,
-  ListResourcesResultSchema,
-  ListToolsResultSchema,
-  ReadResourceResultSchema,
+  type Contents,
+  Read,
   type Resource,
+  ResourcePage,
+  reasonOf,
   type Tool,
-} from "@modelcontextprotocol/sdk/types.js";
-import type { z } from "zod";
-import type { Memory } from "./memory.ts";
-import { endpoint, MOST_BYTES, ProductError, rpc, within } from "./rpc.ts";
-import { publicView, withPrefix } from "./tools.ts";
+  ToolPage,
+  ToolResult,
+  type Unanswered,
+  unanswered,
+  type VisitShape,
+} from "./model.ts";
+import { ask, MOST_BYTES } from "./rpc.ts";
+import { about, publicView, withPrefix } from "./tools.ts";
 
 /** For looking around, where one slow product must not hold up the others. */
 const LOOK_MS = 5_000;
 const CALL_MS = 24_000;
 const MOST_CATALOG = 4 * 1024 * 1024;
 
-export interface SessionOptions {
-  access: Pick<ReturnType<typeof connectAccess>, "call">;
-  /** Of the agent, for Kit. */
-  token: string;
-  /** Whose tools are remembered. */
-  connection: string;
-  signal: AbortSignal;
-  memory: Memory;
-  trace?: string;
-  /** A product did not answer while looking around. */
-  failed?: (product: KitProduct, error: unknown) => void;
-  /** Kit itself called a tool, for the home view. */
-  child?: (product: KitProduct, tool: string, ms: number, ok: boolean) => void;
+type Asked<A> = Effect.Effect<A, Unanswered>;
+export interface Offer {
+  readonly tool: Tool;
+  readonly contract: Contract;
+}
+/** A product that this connection may use, for one call. */
+export interface Opened {
+  readonly product: KitProduct;
+  readonly find: (name: string) => Asked<(Contract & { readonly allowed: boolean }) | undefined>;
+  /** What this connection may do, with what the product says about it. */
+  readonly offers: Asked<readonly Offer[]>;
+  /** The same tools, or those that it had a moment ago when it does not answer. */
+  readonly tools: Asked<readonly Tool[]>;
+  readonly resources: Asked<readonly Resource[]>;
+  /** `asked` is the address through Kit, and `uri` the one in the product. */
+  readonly read: (asked: string, uri: string) => Asked<readonly Contents[] | undefined>;
+  readonly call: (tool: string, args: object) => Asked<ToolResult>;
+}
+export interface Collected<A> {
+  readonly items: readonly A[];
+  /** Products that did not answer. */
+  readonly absent: readonly string[];
+  /** Products whose tools are from memory. */
+  readonly stale: readonly string[];
+}
+export interface Session {
+  /** Nothing if this connection may not use it, or if there is no such product. */
+  readonly connect: (handle: string) => Asked<Opened | undefined>;
+  /** Asks all products at once, and goes on without those that do not answer. */
+  readonly collect: <A>(get: (product: Opened) => Asked<readonly A[]>) => Asked<Collected<A>>;
+}
+export class Sessions extends Context.Service<
+  Sessions,
+  { readonly of: (visit: VisitShape) => Session }
+>()("kit/Sessions") {
+  static readonly layer = Layer.effect(
+    Sessions,
+    Effect.gen(function* () {
+      const access = yield* Access;
+      const memory = yield* Memory;
+      return { of: (visit) => sessionOf(access, memory, visit) };
+    }),
+  );
 }
 
-export function createSession(options: SessionOptions) {
-  const { access, token, connection, signal, memory, trace, failed = () => {} } = options;
-  /** Products whose tools are from memory. */
-  const stale = new Set<string>();
+const ofAccess = (error: AccessFailure) =>
+  unanswered("unconfirmed", reasonOf(error), error.message);
 
-  function open(product: KitProduct, late: AbortSignal) {
-    const { handle, scopes } = product;
-    const request = async <T>(
+function sessionOf(
+  access: Access["Service"],
+  memory: Memory["Service"],
+  visit: VisitShape,
+): Session {
+  const { who, organization, trace, note } = visit;
+  const token = Redacted.value(visit.token);
+  /** Whose tools are remembered. */
+  const connection = `${organization} ${who.agent.id}`;
+  const failed = (product: KitProduct, { outcome, reason }: Unanswered) =>
+    note({ event: "look", ...about(product), outcome, reason });
+  const soon = (ms: number) =>
+    Effect.map(Clock.currentTimeMillis, (now) => Math.min(visit.until, now + ms));
+
+  function open(product: KitProduct, last: number, stale: Set<string>): Opened {
+    const { handle, scopes, resource, pass } = product;
+    const request = Effect.fnUntraced(function* <A>(
       method: string,
       params: object,
-      schema: z.ZodType<T>,
-      ...limits: AbortSignal[]
-    ) => {
+      answer: Schema.ConstraintDecoder<A>,
+      until = last,
+    ): Effect.fn.Return<A, Unanswered> {
       // An address that Kit does not take is the trouble of this product alone.
-      const address = { url: endpoint(product.resource), token: product.pass.token, trace };
-      return rpc(address, method, params, schema, AbortSignal.any([signal, late, ...limits]));
-    };
-    const may = ({ scope }: Contract) => scopes.includes(scope);
+      const url = yield* Effect.mapError(Effect.fromResult(endpoint(resource)), (why) =>
+        unanswered("unconfirmed", "wrong address", why),
+      );
+      return yield* ask({ url, token: pass.token, trace }, { method, params, answer, until });
+    });
 
-    async function learn(mayRemember = false): Promise<Tool[]> {
-      const refresh = memory.refresh(connection, handle, scopes);
-      const deadline = AbortSignal.timeout(LOOK_MS);
-      try {
-        const tools = await pages(async (params) => {
-          const page = await request("tools/list", params, ListToolsResultSchema, deadline);
-          return { items: page.tools, next: page.nextCursor };
-        });
-        const offered = tools.filter((tool) => contractOf(tool));
-        if (tools.length && !offered.length) throw new ProductError("denied", "no contract");
-        requireOnce(tools.map(({ name }) => name));
-        refresh.finish(offered);
-        return offered;
-      } catch (error) {
-        if (error instanceof ProductError && error.outcome === "denied") {
-          refresh.finish([]);
-          throw error;
-        }
-        const last = mayRemember ? refresh.fallback() : undefined;
-        refresh.finish();
-        if (!last) throw error;
-        stale.add(handle);
-        failed(product, error);
-        return last;
+    const live = Effect.gen(function* () {
+      const until = Math.min(last, yield* soon(LOOK_MS));
+      const tools = yield* pages((params) =>
+        Effect.map(request("tools/list", params, ToolPage, until), (page) => ({
+          items: page.tools,
+          next: page.nextCursor,
+        })),
+      );
+      const offered = tools.filter((tool) => contractOf(tool));
+      if (tools.length && !offered.length) return yield* unanswered("denied", "no contract");
+      yield* requireOnce(tools.map(({ name }) => name));
+      return offered;
+    });
+    const learn = Effect.fnUntraced(function* (
+      mayRemember: boolean,
+    ): Effect.fn.Return<readonly Tool[], Unanswered> {
+      const refresh = yield* memory.refresh(connection, handle, scopes);
+      const found = yield* Effect.onInterrupt(Effect.result(live), () => refresh.finish());
+      if (Result.isSuccess(found)) {
+        yield* refresh.finish(found.success);
+        return found.success;
       }
-    }
-    /** What this connection may do, with what the product says about it. */
-    const allowed = async (mayRemember = false) =>
-      (await learn(mayRemember)).flatMap((tool) => {
-        const contract = contractOf(tool);
-        return contract && may(contract) ? [{ tool, contract }] : [];
-      });
+      const error = found.failure;
+      if (error.outcome === "denied") {
+        yield* refresh.finish([]);
+        return yield* error;
+      }
+      const kept = mayRemember ? yield* refresh.fallback : Option.none();
+      yield* refresh.finish();
+      if (Option.isNone(kept)) return yield* error;
+      stale.add(handle);
+      yield* failed(product, error);
+      return kept.value;
+    });
+    const isAllowed = ({ scope }: Contract) => scopes.includes(scope);
+    const allowed = (mayRemember: boolean) =>
+      Effect.map(learn(mayRemember), (tools) =>
+        tools.flatMap((tool): Offer[] => {
+          const contract = contractOf(tool);
+          return contract && isAllowed(contract) ? [{ tool, contract }] : [];
+        }),
+      );
 
     return {
       product,
-      async find(name: string) {
-        const tool = (await learn()).find((each) => each.name === name);
-        const contract = tool && contractOf(tool);
-        return contract && { ...contract, allowed: may(contract) };
-      },
-      contracts: () => allowed(),
-      tools: async () => (await allowed(true)).map(({ tool }) => tool),
-      async resources(): Promise<Resource[]> {
-        const resources = await pages(async (params) => {
-          const page = await request("resources/list", params, ListResourcesResultSchema);
-          return { items: page.resources, next: page.nextCursor };
-        });
-        requireOnce(resources.map(({ uri }) => uri));
+      find: (name) =>
+        Effect.map(learn(false), (tools) => {
+          const tool = tools.find((each) => each.name === name);
+          const contract = tool && contractOf(tool);
+          return contract && { ...contract, allowed: isAllowed(contract) };
+        }),
+      offers: allowed(false),
+      tools: Effect.map(allowed(true), (offers) => offers.map(({ tool }) => tool)),
+      resources: Effect.gen(function* () {
+        const resources = yield* pages((params) =>
+          Effect.map(request("resources/list", params, ResourcePage), (page) => ({
+            items: page.resources,
+            next: page.nextCursor,
+          })),
+        );
+        yield* requireOnce(resources.map(({ uri }) => uri));
         return resources
           .filter(({ uri }) => uri.startsWith("ui://"))
-          .map((resource) => publicView(handle, resource));
-      },
-      /** `asked` is the address through Kit, and `uri` the one in the product. */
-      async read(asked: string, uri: string) {
-        const { contents } = await request("resources/read", { uri }, ReadResourceResultSchema);
-        if (contents.some((content) => content.uri !== uri)) return undefined;
-        return contents.map((content) => withPrefix(handle, { ...content, uri: asked }));
-      },
-      async call(tool: string, args: object): Promise<CallToolResult> {
-        const params = { name: tool, arguments: args };
-        return request("tools/call", params, CallToolResultSchema);
-      },
+          .map((each) => publicView(handle, each));
+      }),
+      read: (asked, uri) =>
+        Effect.map(request("resources/read", { uri }, Read), ({ contents }) =>
+          contents.some((content) => content.uri !== uri)
+            ? undefined
+            : contents.map((content) => withPrefix(handle, { ...content, uri: asked })),
+        ),
+      call: (tool, args) => request("tools/call", { name: tool, arguments: args }, ToolResult),
     };
   }
-  type Opened = ReturnType<typeof open>;
 
-  /** Nothing if this connection may not use it, or if there is no such product. */
-  async function connect(handle: string): Promise<Opened | undefined> {
-    // Counts the time that Access takes too.
-    const late = AbortSignal.timeout(CALL_MS);
-    const [product] = await access.call("products", { token, handle });
-    if (product) return open(product, late);
-    memory.revoke(connection, handle);
-    return undefined;
-  }
-
-  /** Asks all products at once, and goes on without those that do not answer. */
-  async function collect<T>(get: (product: Opened) => Promise<T[]>) {
-    const products = await access.call("products", { token });
-    const parts = await Promise.all(
-      products.map(async (product) => {
-        // A little longer, so that what is remembered can still take the place of a late answer.
-        const work = within(LOOK_MS + 1_000, get(open(product, AbortSignal.timeout(LOOK_MS))));
-        const items = await work.catch((error: unknown) => {
-          failed(product, error);
-          return null;
-        });
-        return { handle: product.handle, items };
-      }),
-    );
-    const absent: string[] = [];
-    const items: T[] = [];
-    let size = 0;
-    for (const part of parts) {
-      const length = part.items ? Buffer.byteLength(JSON.stringify(part.items)) : 0;
-      if (!part.items || size + length > MOST_BYTES - 65_536) {
-        absent.push(part.handle);
-        continue;
+  return {
+    connect: Effect.fn("Session.connect")(function* (handle) {
+      // Counts the time that Access takes too.
+      const last = yield* soon(CALL_MS);
+      const [product] = yield* Effect.mapError(
+        access.call("products", { token, handle }),
+        ofAccess,
+      );
+      if (product) return open(product, last, new Set());
+      yield* memory.revoke(connection, handle);
+      return undefined;
+    }),
+    collect: Effect.fn("Session.collect")(function* <A>(
+      get: (product: Opened) => Asked<readonly A[]>,
+    ): Effect.fn.Return<Collected<A>, Unanswered> {
+      const products = yield* Effect.mapError(access.call("products", { token }), ofAccess);
+      const last = yield* soon(LOOK_MS);
+      const stale = new Set<string>();
+      const parts = yield* Effect.forEach(
+        products,
+        (product) =>
+          get(open(product, last, stale)).pipe(
+            Effect.catchTag("Unanswered", (error) => Effect.as(failed(product, error), undefined)),
+            Effect.map((items) => ({ handle: product.handle, items })),
+          ),
+        { concurrency: "unbounded" },
+      );
+      const absent: string[] = [];
+      const items: A[] = [];
+      let size = 0;
+      for (const part of parts) {
+        const length = part.items ? Buffer.byteLength(JSON.stringify(part.items)) : 0;
+        if (!part.items || size + length > MOST_BYTES - 65_536) {
+          absent.push(part.handle);
+          continue;
+        }
+        items.push(...part.items);
+        size += length;
       }
-      items.push(...part.items);
-      size += length;
-    }
-    return { items, absent };
-  }
-  return { connect, collect, stale, child: options.child };
+      return { items, absent, stale: [...stale] };
+    }),
+  };
 }
-export type Session = ReturnType<typeof createSession>;
 
-function requireOnce(names: string[]) {
-  if (new Set(names).size !== names.length) throw new ProductError("denied", "duplicate names");
-}
-async function pages<T>(
-  read: (params: { cursor?: string }) => Promise<{ items: T[]; next: string | undefined }>,
-): Promise<T[]> {
-  const items: T[] = [];
+const requireOnce = (names: readonly string[]): Asked<void> =>
+  new Set(names).size === names.length
+    ? Effect.void
+    : Effect.fail(unanswered("denied", "duplicate names"));
+
+const pages = Effect.fnUntraced(function* <A>(
+  read: (params: {
+    readonly cursor?: string;
+  }) => Asked<{ readonly items: readonly A[]; readonly next: string | undefined }>,
+): Effect.fn.Return<readonly A[], Unanswered> {
+  const items: A[] = [];
   const seen = new Set<string>();
   let cursor: string | undefined;
   let size = 0;
   do {
     if (seen.size >= 32 || (cursor !== undefined && seen.has(cursor)))
-      throw new ProductError("unconfirmed", "incomplete catalog");
+      return yield* unanswered("unconfirmed", "incomplete catalog");
     if (cursor !== undefined) seen.add(cursor);
-    const page = await read(cursor === undefined ? {} : { cursor });
+    const page = yield* read(cursor === undefined ? {} : { cursor });
     size += Buffer.byteLength(JSON.stringify(page.items));
     if (size > MOST_CATALOG || items.length + page.items.length > 2_048)
-      throw new ProductError("unconfirmed", "catalog too large");
+      return yield* unanswered("unconfirmed", "catalog too large");
     items.push(...page.items);
     cursor = page.next;
   } while (cursor !== undefined);
   return items;
-}
+});
