@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import * as fc from 'fast-check'
 import { escapeText, mime, plain, readMime, safe } from '../src/content.ts'
 import type { Message } from '../src/sdk.ts'
-import { fake, input, must, runs, setup } from './helpers.ts'
+import { fake, input, must, runs, setup, finished } from './helpers.ts'
 
 const many = { numRuns: runs }
 /** Text with the characters that HTML, headers and addresses treat in their own way. */
@@ -124,9 +124,9 @@ test('a message that is written as MIME is read as the same message', async () =
 })
 
 test('the pages of a search hold every match once, the newest first, however they are cut', async () => {
-  const { db, a, b, one, m } = (() => {
-    const s = setup()
-    return { ...s, m: must(s.db.list(s.a)[0]) }
+  const { db, a, b, who, m } = await (async () => {
+    const s = await setup()
+    return { ...s, m: must((await s.db.list(s.a))[0]) }
   })()
   const mail = fc.uniqueArray(
     fc.record({
@@ -138,16 +138,16 @@ test('the pages of a search hold every match once, the newest first, however the
     { selector: (x) => x.id, maxLength: 30 },
   )
   await fc.assert(
-    fc.property(mail, fc.integer({ min: 1, max: 7 }), fc.boolean(), (list, limit, unread) => {
-      for (const account of [a, b]) for (const old of db.list(account)) db.drop(account, old.id)
+    fc.asyncProperty(mail, fc.integer({ min: 1, max: 7 }), fc.boolean(), async (list, limit, unread) => {
+      for (const account of [a, b]) for (const old of await db.list(account)) await db.drop(account, old.id)
       for (const { second, ...x } of list) {
         const account = second ? b : a
-        db.put(account, { ...m, ...x, accountId: account.id })
+        await db.put(account, { ...m, ...x, accountId: account.id })
       }
       const found: Message[] = []
       let cursor: string | undefined
       do {
-        const page = db.search(one.id, { unread, limit, cursor })
+        const page = await db.search(who, { unread, limit, cursor })
         assert.ok(page.items.length <= limit)
         found.push(...page.items)
         assert.ok(found.length <= list.length, 'The pages do not end.')
@@ -183,7 +183,7 @@ test('no id leads a request out of the mailbox, and none is asked for that the p
   await fc.assert(
     fc.asyncProperty(fc.constantFrom('gmail' as const, 'outlook' as const), name, async (provider, id) => {
       const seen: string[] = []
-      const { mail, a, one } = fake(provider, () => new Response(null, { status: 404 }))
+      const { mail, a, who, db } = await fake(provider, () => new Response(null, { status: 404 }))
       mail.auth.config.fetch = async (url) => {
         seen.push(String(url))
         return new Response(null, { status: 404 })
@@ -193,7 +193,7 @@ test('no id leads a request out of the mailbox, and none is asked for that the p
         ['thread', { thread: id }],
         ['discard', { draftId: id, revision: 'r' }],
       ] as const)
-        await assert.rejects(mail.run(one.id, a.id, op, body))
+        await assert.rejects(mail.run(who, a.id, op, body))
       for (const url of seen) {
         const { origin, pathname, hash } = new URL(url)
         const base =
@@ -205,6 +205,7 @@ test('no id leads a request out of the mailbox, and none is asked for that the p
         assert.ok(['messages', 'threads', 'drafts'].includes(must(kind)) && !more.length, url)
         if (last) assert.equal(decodeURIComponent(last), id)
       }
+      finished(db)
     }),
     many,
   )

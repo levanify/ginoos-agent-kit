@@ -1,58 +1,60 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { fake, input, key, setup, grant, must } from './helpers.ts'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { fake, input, key, setup, grant, must, person } from './helpers.ts'
 import { Store, newAccount } from '../src/store.ts'
 import { safe, mime, readMime } from '../src/content.ts'
 import type { Action } from '../src/sdk.ts'
 import { resolve } from 'node:path'
-import { Worker } from 'node:worker_threads'
-test('database reopens, seals sensitive data and fails closed with wrong key', () => {
+import { testDatabase } from '@agent-kit/database/testing'
+test('database reopens, seals sensitive data and fails closed with wrong key', async () => {
   const root = mkdtempSync(resolve('.test-db-')),
     path = root + '/test.sqlite'
   try {
-    const db = new Store(path, key),
+    const db = await Store.open({ url: path, key }),
       a = newAccount('one', 'gmail', input.from, grant)
-    db.insert(a)
-    db.close()
+    await db.insert(a)
+    await db.close()
     for (const sensitive of [input.from, grant.refresh, grant.access])
-      assert.equal(readFileSync(path).includes(sensitive), false)
-    assert.throws(() => new Store(path, Buffer.alloc(32, 1)))
-    const reopened = new Store(path, key)
-    assert.deepEqual(reopened.account('one', a.id), a)
-    reopened.close()
+      for (const file of readdirSync(path, { recursive: true, withFileTypes: true }))
+        if (file.isFile())
+          assert.equal(readFileSync(resolve(file.parentPath, file.name)).includes(sensitive), false)
+    await assert.rejects(Store.open({ url: path, key: Buffer.alloc(32, 1) }))
+    const reopened = await Store.open({ url: path, key })
+    assert.deepEqual(await reopened.account(person('one'), a.id), a)
+    await reopened.close()
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 test('mail and cursors cannot cross accounts or users', async (t) => {
-  const { a, b, db, one, two, box } = setup()
-  await assert.rejects(box.open(must(db.list(b)[0]).id), /unavailable/)
+  const { a, b, db, who, two, away, box } = await setup(),
+    them = person(two.id, away)
+  await assert.rejects(box.open(must((await db.list(b))[0]).id), /unavailable/)
   const q = { limit: 3, folder: 'inbox' as const }
-  const first = db.search(one.id, q)
+  const first = await db.search(who, q)
   assert.equal(first.items.length, 3)
-  assert.throws(() => db.search(two.id, { ...q, cursor: first.next }), /search changed/)
-  assert.throws(() => db.search(one.id, { ...q, cursor: first.next, q: 'changed' }), /search changed/)
+  await assert.rejects(db.search(them, { ...q, cursor: first.next }), /search changed/)
+  await assert.rejects(db.search(who, { ...q, cursor: first.next, q: 'changed' }), /search changed/)
   // A list stays open for hours, and the page asks for it again every half minute.
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 86400000 })
-  assert.equal(db.search(one.id, { ...q, cursor: first.next }).items.length, 3)
+  assert.equal((await db.search(who, { ...q, cursor: first.next })).items.length, 3)
   t.mock.timers.reset()
   const ids = new Set(first.items.map((m) => m.id))
   let cursor = first.next
   while (cursor) {
-    const page = db.search(one.id, { ...q, cursor })
+    const page = await db.search(who, { ...q, cursor })
     for (const m of page.items) ids.add(m.id)
     cursor = page.next
   }
   assert.equal(ids.size, first.total)
-  assert.equal(db.search(one.id, { accountId: a.id, from: 'MAYA', files: true }).items.length, 1)
-  assert.equal(db.search(one.id, { after: Date.now() + 5000 }).items.length, 0)
+  assert.equal((await db.search(who, { accountId: a.id, from: 'MAYA', files: true })).items.length, 1)
+  assert.equal((await db.search(who, { after: Date.now() + 5000 })).items.length, 0)
 })
 test('thread, star, read, archive, trash, restore and bulk partial results preserve account and labels', async () => {
-  const { a, box, db, one } = setup()
-  const m = must(db.search(one.id, { accountId: a.id, folder: 'inbox' }).items[0])
+  const { a, box, db, who } = await setup()
+  const m = must((await db.search(who, { accountId: a.id, folder: 'inbox' })).items[0])
   assert.equal((await box.thread(m.thread)).length, 2)
   const update = (action: Action) => box.update([m.id, 'absent'], action)
   const result = await update({ type: 'read', value: false })
@@ -61,7 +63,7 @@ test('thread, star, read, archive, trash, restore and bulk partial results prese
   await update({ type: 'star', value: false })
   await update({ type: 'tag', id: 'Finance', value: true })
   await update({ type: 'archive' })
-  const row = db.get(a, m.id)
+  const row = await db.get(a, m.id)
   assert.equal(row.folder, 'archive')
   assert.ok(row.unread)
   assert.ok(!row.starred)
@@ -69,10 +71,10 @@ test('thread, star, read, archive, trash, restore and bulk partial results prese
   assert.ok(row.files[0]?.data)
   await update({ type: 'trash' })
   await update({ type: 'restore' })
-  assert.equal(db.get(a, m.id).folder, 'inbox')
+  assert.equal((await db.get(a, m.id)).folder, 'inbox')
 })
 test('draft conflict, idempotent concurrent submission, and access revocation', async () => {
-  const { a, b, db, one, box } = setup()
+  const { a, b, db, who, box } = await setup()
   const first = await box.drafts.save(input),
     draftId = must(first.draftId)
   const next = await box.drafts.save({ ...input, draftId, revision: first.revision, text: 'Latest' })
@@ -84,19 +86,19 @@ test('draft conflict, idempotent concurrent submission, and access revocation', 
   assert.deepEqual(sent, again)
   assert.equal(sent.state, 'sent')
   const messageId = must(sent.messageId)
-  assert.equal(db.get(a, messageId).text, 'Latest')
+  assert.equal((await db.get(a, messageId)).text, 'Latest')
   await assert.rejects(box.send(draftId, next.revision, 'another'))
   await assert.rejects(box.send(draftId, first.revision, key), /key was already used/)
-  assert.equal(db.search(one.id, { subject: 'Lunch' }).total, 1)
+  assert.equal((await db.search(who, { subject: 'Lunch' })).total, 1)
   assert.deepEqual(await box.status(key), sent)
   await box.disconnect()
-  assert.deepEqual(db.list(a), [])
-  assert.equal(db.submission(a, key), undefined)
+  assert.deepEqual(await db.list(a), [])
+  assert.equal(await db.submission(a, key), undefined)
   await assert.rejects(box.open(messageId), /unavailable/)
-  assert.ok(db.list(b).length)
+  assert.ok((await db.list(b)).length)
 })
 test('draft input rejects mailbox switch, header injection, invalid attachment and empty send', async () => {
-  const { box, b } = setup(),
+  const { box, b } = await setup(),
     { save, discard } = box.drafts
   await assert.rejects(save({ ...input, from: b.email }), /verified sender/)
   await assert.rejects(save({ ...input, subject: 'Header\r\nBcc: a@example.org' }))
@@ -119,8 +121,8 @@ test('HTML allowlist removes external requests, scripts, forms, styles and activ
   assert.match(html, /<b>Ok<\/b>/)
 })
 test('MIME round-trip preserves hidden recipients, Unicode, reply references and duplicate file names', async () => {
-  const { a, db } = setup(),
-    parent = must(db.list(a)[0])
+  const { a, db } = await setup(),
+    parent = must((await db.list(a))[0])
   const f = { name: 'agenda.txt', type: 'text/plain', size: 1, data: 'QQ==' }
   const raw = await mime(
     {
@@ -144,17 +146,17 @@ test('MIME round-trip preserves hidden recipients, Unicode, reply references and
   assert.match(result.html, /<b>Hi/)
 })
 test('undo skips an item that moved in another client', async () => {
-  const { box, a, db } = setup()
-  const m = must(db.list(a).find((m) => m.folder === 'inbox'))
+  const { box, a, db } = await setup()
+  const m = must((await db.list(a)).find((m) => m.folder === 'inbox'))
   const mutate = (action: Action) => box.update([m.id], action)
   await mutate({ type: 'archive' })
   await mutate({ type: 'trash' })
   const outcome = await mutate({ type: 'undo', folder: 'archive' })
   assert.match(outcome[0]?.error ?? '', /moved elsewhere/)
-  assert.equal(db.get(a, m.id).folder, 'trash')
+  assert.equal((await db.get(a, m.id)).folder, 'trash')
 })
 test('account operation queue keeps edits serialized and other accounts responsive', async () => {
-  const { a, b, mail } = setup()
+  const { a, b, mail } = await setup()
   const log: string[] = []
   const { promise: gate, resolve: release } = Promise.withResolvers<void>()
   const one = mail.serial(a.id, async () => {
@@ -184,7 +186,7 @@ for (const provider of ['gmail', 'outlook'] as const)
       from: { emailAddress: { address: 'New.Name@Example.com' } },
     }
     const recipients = [{ emailAddress: { address: 'person@example.com' } }]
-    const { mail, db, a, one, box, calls } = fake(provider, (path, init) => {
+    const { mail, db, a, who, box, calls } = await fake(provider, (path, init) => {
       if (path === '/drafts/send' || path.endsWith('/send')) return Response.json({ id: 'sent' })
       if (path === '/settings/sendAs')
         return Response.json({
@@ -201,8 +203,8 @@ for (const provider of ['gmail', 'outlook'] as const)
     })
     await box.sync()
     const others = provider === 'gmail' ? ['team@example.com'] : []
-    await mail.attach(one.id, provider, 'new.name@example.com', grant)
-    assert.deepEqual(db.account(one.id, a.id).aliases, ['new.name@example.com', ...others])
+    await mail.attach(who, provider, { email: 'new.name@example.com', grant })
+    assert.deepEqual((await db.account(who, a.id)).aliases, ['new.name@example.com', ...others])
     // The provider is asked again at once, and not an hour after it was last asked.
     const before = calls.length
     await box.sync()
@@ -213,19 +215,19 @@ for (const provider of ['gmail', 'outlook'] as const)
     const saved = await save('New.Name@Example.com')
     assert.equal((await box.send('d', saved.revision, 'k')).state, 'submitted')
     if (provider === 'gmail') {
-      await mail.attach(one.id, provider, 'team@example.com', grant)
-      assert.deepEqual(db.account(one.id, a.id).aliases, ['team@example.com'])
-      await mail.attach(one.id, provider, 'new.name@example.com', grant)
+      await mail.attach(who, provider, { email: 'team@example.com', grant })
+      assert.deepEqual((await db.account(who, a.id)).aliases, ['team@example.com'])
+      await mail.attach(who, provider, { email: 'new.name@example.com', grant })
     }
     // An account from before this was repaired has the address, and not the sender.
-    db.change(db.account(one.id, a.id), { aliases: [input.from], checkpoints: {} })
+    await db.change(await db.account(who, a.id), { aliases: [input.from], checkpoints: {} })
     await box.sync()
-    assert.deepEqual(db.account(one.id, a.id).aliases, ['new.name@example.com', ...others])
+    assert.deepEqual((await db.account(who, a.id)).aliases, ['new.name@example.com', ...others])
   })
 const reply = { id: 'old', thread: 'T', references: ['<first@example.org>', '<orig@example.org>'] }
 test('Gmail: a copy of a draft stays in its conversation', async () => {
   for (const copyOf of [reply, { ...reply, references: [] }]) {
-    const { box, calls } = fake('gmail', (_path, init) => {
+    const { box, calls } = await fake('gmail', (_path, init) => {
       if (init.method === 'POST') return Response.json({ id: 'copy' })
       const { raw } = JSON.parse(String(must(calls.find((c) => c.path === '/drafts')).init.body)).message
       return Response.json({ message: { id: 'v', threadId: 'T', labelIds: ['DRAFT'], raw } })
@@ -259,7 +261,7 @@ test('Outlook: a copy of a draft answers the last message of its conversation', 
     '': [draft],
   }
   for (const [answers, value] of Object.entries(conversations)) {
-    const { box, calls } = fake('outlook', (path, init) => {
+    const { box, calls } = await fake('outlook', (path, init) => {
       if (path.startsWith('/messages?')) return Response.json({ value })
       if (init.method === 'POST') return Response.json({ id: 'copy' })
       return Response.json(row('copy', 9, { isDraft: true }))
@@ -269,57 +271,44 @@ test('Outlook: a copy of a draft answers the last message of its conversation', 
     assert.deepEqual(made, [answers ? '/messages/' + answers.slice(8) + '/createReply' : '/messages'])
   }
 })
-test('after a restart a refused draft can be sent again, and one that may have been sent cannot', () => {
+test('after a restart a refused draft can be sent again, and one that may have been sent cannot', async () => {
   const root = mkdtempSync(resolve('.test-db-')),
     path = root + '/test.sqlite'
   try {
-    const db = new Store(path, key),
+    const db = await Store.open({ url: path, key }),
       a = newAccount('one', 'gmail', input.from, grant),
       b = newAccount('two', 'gmail', input.from, grant),
       c = newAccount('one', 'gmail', input.from, { ...grant, subject: 'other' })
-    for (const x of [a, b, c]) db.insert(x)
+    for (const x of [a, b, c]) await db.insert(x)
     const send = (draftId: string, id = draftId) => ({
       id,
       draftId,
       revision: 'v',
       state: 'checking' as const,
     })
-    for (const id of ['refused', 'unclear']) db.reserve(a, send(id))
-    db.record(a, { ...send('refused'), state: 'rejected' })
-    db.close()
-    const again = new Store(path, key)
-    again.reserve(a, send('refused', 'k'))
-    assert.throws(() => again.reserve(a, send('unclear', 'k2')), { code: 'duplicate' })
+    for (const id of ['refused', 'unclear']) await db.reserve(a, send(id))
+    await db.record(a, { ...send('refused'), state: 'rejected' })
+    await db.close()
+    const again = await Store.open({ url: path, key })
+    await again.reserve(a, send('refused', 'k'))
+    await assert.rejects(again.reserve(a, send('unclear', 'k2')), { code: 'duplicate' })
     // The same mailbox of somebody else holds the same draft. Another mailbox may have one with the same id.
-    assert.throws(() => again.reserve(b, send('unclear')), { code: 'duplicate' })
-    again.reserve(c, send('unclear'))
-    again.close()
+    await assert.rejects(again.reserve(b, send('unclear')), { code: 'duplicate' })
+    await again.reserve(c, send('unclear'))
+    await again.close()
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
-test('programs that start on a new database at the same moment all open it', async (t) => {
-  const opener = `
-    const { workerData } = require('node:worker_threads')
-    import(workerData.store).then(({ Store }) => {
-      const gate = new Int32Array(workerData.gate)
-      Atomics.add(gate, 0, 1)
-      while (Atomics.load(gate, 0) < workerData.count);
-      new Store(workerData.path, Buffer.alloc(32, 1)).close()
-    })`
-  const count = 4
-  const root = mkdtempSync(resolve('.test-db-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  for (let round = 0; round < 20; round++) {
-    const workerData = {
-      store: new URL('../src/store.ts', import.meta.url).href,
-      path: `${root}/${round}.sqlite`,
-      gate: new SharedArrayBuffer(4),
-      count,
-    }
-    // A thread that fails rejects here with its error.
-    await Promise.all(
-      Array.from({ length: count }, () => once(new Worker(opener, { eval: true, workerData }), 'exit')),
-    )
-  }
+test('servers that start on a new database at the same moment all open it, and share what is in it', async (t) => {
+  const { url, remove } = await testDatabase()
+  if (url === 'memory:') return t.skip('Only a server has a database that several share.')
+  const stores = await Promise.all(Array.from({ length: 5 }, () => Store.open({ url, key, pool: 1 })))
+  const [first, ...others] = stores
+  const a = newAccount('one', 'gmail', input.from, grant)
+  await must(first).insert(a)
+  for (const other of others) assert.deepEqual(await other.account(person('one'), a.id), a)
+  await assert.rejects(Store.open({ url, key: Buffer.alloc(32, 1) }))
+  for (const each of stores) await each.close()
+  await remove()
 })

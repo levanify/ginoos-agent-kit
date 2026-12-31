@@ -7,8 +7,7 @@ import { serve } from '@hono/node-server'
 import { once } from 'node:events'
 import { appFor } from '../src/server.ts'
 import { Service } from '../src/service.ts'
-import { Store } from '../src/store.ts'
-import { input, origin, key, must } from './helpers.ts'
+import { input, origin, must, store } from './helpers.ts'
 import { createMail, type Overview } from '../src/sdk.ts'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const label = (p: Page, name: string) => p.getByLabel(name, { exact: true })
@@ -28,8 +27,8 @@ const installed = process.env.CHROMIUM ?? (existsSync('/usr/bin/chromium') ? '/u
 const browser = await chromium.launch({ timeout: 20000, ...(installed && { executablePath: installed }) })
 after(() => browser.close())
 async function fixture(width: number, fn: (page: Page) => Promise<void>) {
-  const db = new Store(':memory:', key)
-  const app = appFor(new Service(db, { origin, clients: {} }))
+  const db = await store()
+  const app = await appFor(new Service(db, { origin, clients: {} }))
   const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' })
   await once(server, 'listening')
   const address = server.address() as { port: number }
@@ -57,7 +56,7 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
   } finally {
     await context.close()
     server.close()
-    db.close()
+    await db.close()
   }
 }
 test('desktop reply, attachments, autosave, reopen, review, send and search Sent', async () => {

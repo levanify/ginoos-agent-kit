@@ -11,8 +11,8 @@ const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
 const catalogue: Record<string, Record<string, string[]>> = read('catalogue.json')
 const listed = (kind: string) => Object.keys(catalogue[kind] ?? {}).sort()
 
-test('the catalogue has every endpoint', () => {
-  const { app } = fake('gmail', () => new Response(), {
+test('the catalogue has every endpoint', async () => {
+  const { app } = await fake('gmail', () => new Response(), {
     google: { topic: 't', subscription: 's', serviceAccount: 'a' },
     microsoft: true,
   })

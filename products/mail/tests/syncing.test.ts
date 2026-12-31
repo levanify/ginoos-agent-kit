@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fc from 'fast-check'
-import { fake, must, runs } from './helpers.ts'
+import { fake, finished, must, runs, whoOf } from './helpers.ts'
 
 const json = Response.json.bind(Response),
   status = (n: number) => new Response(null, { status: n })
@@ -33,12 +33,12 @@ const outlookRow = (id: string, folder = 'inbox'): Row => ({
  * An Outlook mailbox. `news` holds what the next deltas of a folder bring, two messages in each, and `mails`
  * what Outlook has. It no longer knows the last delta of the folders in `expired`.
  */
-function outlook() {
+async function outlook() {
   const mails = new Map<string, Row>(),
     news: Record<string, Row[]> = {},
     broken = new Set<string>(),
     expired = new Set<string>()
-  const m = fake('outlook', (path) => {
+  const m = await fake('outlook', (path) => {
     const url = new URL('https://x.example' + path),
       [, kind, id = ''] = url.pathname.split('/')
     if (url.pathname.endsWith('/delta')) {
@@ -57,12 +57,12 @@ function outlook() {
   return { ...m, mails, news, broken, expired, list: () => m.db.list(m.a) }
 }
 /** A Gmail mailbox. Its history is the ids in `history`, and it no longer knows points before `oldest`. */
-function gmail() {
+async function gmail() {
   const mails = new Set<string>(),
     history: string[] = [],
     broken = new Map<string, number>(),
     box = { oldest: 0 }
-  const m = fake('gmail', (path) => {
+  const m = await fake('gmail', (path) => {
     const url = new URL('https://x.example' + path),
       ask = (name: string) => Number(url.searchParams.get(name) ?? 0),
       [, kind, id = ''] = url.pathname.split('/')
@@ -92,12 +92,8 @@ function gmail() {
     history,
     broken,
     gmail: box,
-    list: () =>
-      m.db
-        .list(m.a)
-        .map((x) => x.id)
-        .sort(),
-    account: () => must(m.db.accounts()[0]),
+    list: async () => (await m.db.list(m.a)).map((x) => x.id).sort(),
+    account: async () => must((await m.db.accounts())[0]),
     arrive(...ids: string[]) {
       for (const id of ids) {
         mails.add(id)
@@ -134,13 +130,15 @@ test('Outlook may name only what changed in a message, and the rest stays as it 
   /** Outlook gives the new version in one of two ways. Without it the message could not be changed. */
   const versions = { key: { changeKey: 'k2' }, etag: { '@odata.etag': 'W/"k2"' }, none: {} }
   const after = async (change: Row, now: Row) => {
-    const { box, mails, news, list } = outlook()
+    const { box, mails, news, list, db } = await outlook()
     mails.set('m1', now)
     news.inbox = [outlookRow('m1')]
     await box.sync()
     news.inbox = [change]
     await box.sync()
-    return must(list()[0])
+    const shown = must((await list())[0])
+    finished(db)
+    return shown
   }
   const names = Object.keys(changed),
     ways = ['key', 'etag', 'none'] as const,
@@ -162,7 +160,7 @@ test('Outlook may name only what changed in a message, and the rest stays as it 
 })
 
 test('a change of an Outlook message that is not here yet brings the whole message', async () => {
-  const { box, mails, news, list } = outlook()
+  const { box, mails, news, list } = await outlook()
   mails.set('m1', outlookRow('m1'))
   news.inbox = [
     { id: 'm1', isRead: true },
@@ -170,13 +168,13 @@ test('a change of an Outlook message that is not here yet brings the whole messa
   ]
   await box.sync()
   assert.deepEqual(
-    list().map((m) => [m.subject, m.from.email]),
+    (await list()).map((m) => [m.subject, m.from.email]),
     [['About m1', 'boss@example.com']],
   )
 })
 
 test('a message that Gmail cannot give holds up no other, is counted, and comes when Gmail can give it', async () => {
-  const m = gmail(),
+  const m = await gmail(),
     synced = async (missing: number | undefined) => {
       const account = await m.box.sync()
       assert.deepEqual([account.missing, account.error], [missing, undefined])
@@ -186,15 +184,15 @@ test('a message that Gmail cannot give holds up no other, is counted, and comes 
   m.arrive(...many(9))
   await synced(1)
   assert.deepEqual(
-    m.list(),
+    await m.list(),
     many(9).filter((id) => id !== 'm0001'),
   )
   m.arrive(...many(5, 'n'))
   await synced(1)
-  assert.equal(m.list().length, 13)
+  assert.equal((await m.list()).length, 13)
   m.broken.clear()
   await synced(undefined)
-  assert.equal(m.list().length, 14)
+  assert.equal((await m.list()).length, 14)
   // The same for one that was deleted in the meantime.
   m.broken.set('o0000', 500)
   m.arrive(...many(2, 'o'))
@@ -202,26 +200,26 @@ test('a message that Gmail cannot give holds up no other, is counted, and comes 
   m.broken.clear()
   m.mails.delete('o0000')
   await synced(undefined)
-  assert.equal(m.list().length, 15)
+  assert.equal((await m.list()).length, 15)
 })
 
 test('one message that Outlook cannot give holds up no other', async () => {
-  const { box, mails, news, broken, list } = outlook()
+  const { box, mails, news, broken, list } = await outlook()
   mails.set('bad', outlookRow('bad'))
   broken.add('bad')
   news.inbox = [{ id: 'bad', isRead: true }, outlookRow('good')]
   assert.equal((await box.sync()).missing, 1)
   assert.deepEqual(
-    list().map((m) => m.id),
+    (await list()).map((m) => m.id),
     ['good'],
   )
   broken.clear()
   assert.equal((await box.sync()).missing, undefined)
-  assert.equal(list().length, 2)
+  assert.equal((await list()).length, 2)
 })
 
 test('an outage of Gmail ends the sync early, and then everything comes, whatever stays broken', async () => {
-  const m = gmail()
+  const m = await gmail()
   await m.box.sync()
   const news = many(60)
   m.arrive(...news)
@@ -233,8 +231,8 @@ test('an outage of Gmail ends the sync early, and then everything comes, whateve
     const before = m.calls.length
     await assert.rejects(m.box.sync())
     assert.ok(m.calls.length - before <= asked + 2, 'asked ' + (m.calls.length - before) + ' times')
-    assert.deepEqual(m.list(), [])
-    m.db.change(m.account(), { backoff: 0 })
+    assert.deepEqual(await m.list(), [])
+    await m.db.change(await m.account(), { backoff: 0 })
   }
   // A limit concerns the account, and not the one message that met it.
   m.broken.clear()
@@ -242,84 +240,81 @@ test('an outage of Gmail ends the sync early, and then everything comes, whateve
   m.arrive('late')
   m.broken.set('late', 429)
   await assert.rejects(m.box.sync(), { code: 'throttled' })
-  assert.deepEqual(m.account().missed, [])
-  m.db.change(m.account(), { backoff: 0 })
+  assert.deepEqual((await m.account()).missed, [])
+  await m.db.change(await m.account(), { backoff: 0 })
   m.leave('late')
-  for (const id of news) m.db.drop(m.a, id)
+  for (const id of news) await m.db.drop(m.a, id)
   m.arrive(...news)
   // More broken messages than one group holds, and next to each other.
   m.broken.clear()
   for (const id of news.slice(0, 10)) m.broken.set(id, 500)
   for (let pass = 0; pass < 4; pass++) await m.box.sync().catch(() => {})
-  assert.deepEqual(m.list(), news.slice(10))
-  assert.equal(m.account().missed?.length, 10)
+  assert.deepEqual(await m.list(), news.slice(10))
+  assert.equal((await m.account()).missed?.length, 10)
   // Known by now, so they are no sign of an outage.
   assert.equal((await m.box.sync()).missing, 10)
 })
 
 test('the list stays while Gmail is read again after its history expired, and only what is gone goes', async () => {
-  const m = gmail(),
+  const m = await gmail(),
     done = async () => {
       let passes = 0
       do {
         await m.box.sync()
         passes++
-        for (const id of m.mails) assert.ok(m.list().includes(id), id + ' is away in pass ' + passes)
-      } while (m.account().partial)
+        for (const id of m.mails) assert.ok((await m.list()).includes(id), id + ' is away in pass ' + passes)
+      } while ((await m.account()).partial)
       return passes
     }
   for (const id of many(250)) m.mails.add(id)
   do await m.box.sync()
-  while (m.account().partial)
+  while ((await m.account()).partial)
   // Nobody hears of these, because Gmail no longer has the history.
   m.leave('m0007')
   m.arrive('n0001')
   m.gmail.oldest = m.history.length
   m.broken.set('m0100', 500)
   await m.box.sync()
-  assert.ok(m.account().partial)
-  assert.equal(m.account().error, undefined)
+  assert.ok((await m.account()).partial)
+  assert.equal((await m.account()).error, undefined)
   // This one goes and that one comes while the rest is read again.
   m.leave('m0008')
   m.arrive('n0002')
   assert.ok((await done()) > 1)
-  assert.deepEqual(m.list(), [...m.mails].sort())
+  assert.deepEqual(await m.list(), [...m.mails].sort())
 })
 
 test('the list stays while an Outlook folder is read again, and only what is gone goes', async () => {
-  const { box, news, list, expired, broken, a, db } = outlook()
-  const ids = () =>
-    list()
-      .map((m) => m.id)
-      .sort()
+  const { box, news, list, expired, broken, a, db } = await outlook()
+  const ids = async () => (await list()).map((m) => m.id).sort()
   const folder = ['a', 'b', 'c', 'd', 'e'].map((id) => outlookRow(id))
   news.inbox = folder.slice()
   news.archive = [outlookRow('other', 'archive')]
   const again = async () => {
     do await box.sync()
-    while (db.account(a.owner, a.id).partial)
+    while ((await db.account(whoOf(a), a.id)).partial)
   }
   await again()
-  assert.equal(ids().length, 6)
+  assert.equal((await ids()).length, 6)
   expired.add('inbox')
   // Without `b`, and `e` cannot be read when its turn comes.
   news.inbox = [...folder.filter((m) => !['b', 'e'].includes(m.id)), { id: 'e', isRead: true }]
   broken.add('e')
   await box.sync()
-  assert.deepEqual(ids(), ['a', 'b', 'c', 'd', 'e', 'other'])
+  assert.deepEqual(await ids(), ['a', 'b', 'c', 'd', 'e', 'other'])
   await again()
-  assert.deepEqual(ids(), ['a', 'c', 'd', 'e', 'other'])
+  assert.deepEqual(await ids(), ['a', 'c', 'd', 'e', 'other'])
 })
 
 test('new mail comes before older mail, which comes a hundred messages at a time', async () => {
-  const m = gmail()
+  const m = await gmail()
   for (const id of many(250)) m.mails.add(id)
   await m.box.sync()
-  assert.equal(m.list().length, 100)
+  assert.equal((await m.list()).length, 100)
   m.arrive('new')
   const before = m.calls.length
   await m.box.sync()
   const asked = m.calls.slice(before).map((c) => c.path.replace(/\?.*/, ''))
   assert.deepEqual(asked.slice(0, 3), ['/history', '/messages/new', '/messages'])
-  assert.equal(m.list().length, 200)
+  assert.equal((await m.list()).length, 200)
 })

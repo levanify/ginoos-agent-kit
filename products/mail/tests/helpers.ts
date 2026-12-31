@@ -1,6 +1,8 @@
+import { after, afterEach } from 'node:test'
 import type { Hono } from 'hono'
+import { testDatabase } from '@agent-kit/database/testing'
 import { pretendPeople } from '@agent-access/client/testing'
-import { newAccount, Store } from '../src/store.ts'
+import { newAccount, Store, type Local, type Who } from '../src/store.ts'
 import type { Config } from '../src/auth.ts'
 import { Service, type operation } from '../src/service.ts'
 import { appFor } from '../src/server.ts'
@@ -32,6 +34,31 @@ export function must<T>(value: T | undefined | null): T {
   if (value === undefined || value === null) throw new Error('The test expected a value here.')
   return value
 }
+/** Somebody in these organizations. */
+export const person = (owner: string, ...organizations: string[]): Who => ({ owner, organizations })
+export const whoOf = (a: Local) => person(a.owner, ...(a.organization ? [a.organization] : []))
+const opened: { db: Store; remove: () => Promise<void> }[] = [],
+  idle: Store[] = []
+/** An empty store. After the test, or `finished`, another one gets it, because a new database takes long to make. */
+export async function store() {
+  const used = idle.pop()
+  if (used) {
+    for (const table of ['accounts', 'sends', 'connecting']) await used.db.run('DELETE FROM ' + table)
+    return used
+  }
+  const { url, remove } = await testDatabase()
+  const db = await Store.open({ url, key })
+  opened.push({ db, remove })
+  return db
+}
+export const finished = (db: Store) => void idle.push(db)
+afterEach(() => void idle.splice(0, idle.length, ...opened.map((o) => o.db)))
+after(async () => {
+  for (const { db, remove } of opened) {
+    await db.close()
+    await remove()
+  }
+})
 export const signedIn = () => pretendPeople({ origin, resource: origin + '/mcp', scopes: [] })
 /** A request of the page. */
 export const post = (body: unknown, headers: Record<string, string> = {}) => ({
@@ -66,18 +93,21 @@ export function browserOf(app: App, cookie = '') {
     },
   })
 }
-/** Two people with two sample mailboxes each. `a` and `b` belong to the first. */
-export function setup(clients: Config['clients'] = {}) {
+/** Two people with two sample mailboxes each, in an organization each. `a` and `b` belong to the first. */
+export async function setup(clients: Config['clients'] = {}) {
   const people = signedIn(),
-    one = people.person('One'),
-    two = people.person('Two')
-  const db = new Store(':memory:', key),
+    home = people.organization('Studio'),
+    away = people.organization('Elsewhere'),
+    one = people.person('One', home),
+    two = people.person('Two', away),
+    who = person(one.id, home)
+  const db = await store(),
     mail = new Service(db, { origin, clients })
-  seed(db, one.id)
-  seed(db, two.id)
-  const app = appFor(mail, people),
+  await db.transaction((sql) => seed(db, one.id, sql, home))
+  await db.transaction((sql) => seed(db, two.id, sql, away))
+  const app = await appFor(mail, people),
     sdk = browserOf(app, one.cookie)
-  const accounts = db.accounts(one.id),
+  const accounts = await db.accounts(who),
     a = must(accounts[0]),
     b = must(accounts[1])
   return {
@@ -87,6 +117,9 @@ export function setup(clients: Config['clients'] = {}) {
     people,
     one,
     two,
+    who,
+    home,
+    away,
     a,
     b,
     sdk,
@@ -95,14 +128,14 @@ export function setup(clients: Config['clients'] = {}) {
   }
 }
 /** One live account whose provider is `handler`. */
-export function fake(
+export async function fake(
   provider: Provider,
   handler: (path: string, init: RequestInit) => Response | Promise<Response>,
   push: Config['push'] = {},
 ) {
   const people = signedIn(),
     one = people.person('One')
-  const db = new Store(':memory:', key)
+  const db = await store()
   const calls: { path: string; init: RequestInit }[] = []
   const mail = new Service(db, {
     origin,
@@ -116,9 +149,21 @@ export function fake(
     },
   })
   const a = newAccount(one.id, provider, input.from, grant)
-  db.insert(a)
-  const app = appFor(mail, people),
+  await db.insert(a)
+  const app = await appFor(mail, people),
     sdk = browserOf(app, one.cookie)
-  return { db, mail, app, people, one, calls, a, api: mail.adapter(a), sdk, box: sdk.account(a.id) }
+  return {
+    db,
+    mail,
+    app,
+    people,
+    one,
+    who: person(one.id),
+    calls,
+    a,
+    api: mail.adapter(a),
+    sdk,
+    box: sdk.account(a.id),
+  }
 }
 export const header = (init: RequestInit, name: string) => new Headers(init.headers).get(name)

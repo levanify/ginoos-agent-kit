@@ -21,8 +21,8 @@ const microsoft = (props: object) => ({ id: 'm', changeKey: 'r', from, toRecipie
 const places = { inbox: ['INBOX'], archive: [], trash: ['TRASH'], junk: ['SPAM'], drafts: ['DRAFT'] }
 type Place = keyof typeof places
 /** An account with the message or draft `m`, and a log of what the provider was asked. */
-function account(provider: Provider, folder: Place, tags: string[] = []) {
-  const f = fake(provider, (path) => {
+async function account(provider: Provider, folder: Place, tags: string[] = []) {
+  const f = await fake(provider, (path) => {
     if (path === '/revoke') return new Response(null, { status: 200 })
     if (path.startsWith('/drafts/m?')) return Response.json({ message: google('r', ['DRAFT']) })
     if (path.startsWith('/drafts') || path === '/messages/m/createReply') return Response.json({ id: 'm' })
@@ -50,7 +50,7 @@ function account(provider: Provider, folder: Place, tags: string[] = []) {
     { id: 'cat:Work', name: 'Work', kind: 'category' },
     { id: 'Later', name: 'Later', kind: 'folder' },
   ]
-  db.change(a, { folders, collections })
+  await db.change(a, { folders, collections })
   const row = {
     accountId: a.id,
     id: 'm',
@@ -62,8 +62,8 @@ function account(provider: Provider, folder: Place, tags: string[] = []) {
     tags,
   }
   const people = { from: { email: '' }, to: [], cc: [], bcc: [], replyTo: [] }
-  db.put(a, { ...row, ...people, folder, unread: true, starred: false, hasFiles: false })
-  db.reserve(a, { id: 'k', draftId: 'other', revision: 'r', state: 'submitted', messageId: 'm' })
+  await db.put(a, { ...row, ...people, folder, unread: true, starred: false, hasFiles: false })
+  await db.reserve(a, { id: 'k', draftId: 'other', revision: 'r', state: 'submitted', messageId: 'm' })
   const asked = () =>
     calls.map(({ path, init }) => {
       const fields = new URLSearchParams(path.split('?')[1])
@@ -125,7 +125,7 @@ const provider = ['gmail', 'outlook'] as const
 for (const p of provider)
   for (const op of operation.options)
     test(p + ' is asked exactly what ' + op + ' needs', async () => {
-      const { run, asked } = account(p, ['draft', 'discard', 'send'].includes(op) ? 'drafts' : 'inbox')
+      const { run, asked } = await account(p, ['draft', 'discard', 'send'].includes(op) ? 'drafts' : 'inbox')
       const { [op]: valid } = inputs('m', 'r', 't')
       const body = op === 'send' ? { ...valid, key: 'new' } : valid
       const { status, body: answer } = await run(op, body)
@@ -232,7 +232,7 @@ for (const p of provider)
   for (const [type, list] of Object.entries(changes))
     test(p + ' is asked exactly what the action ' + type + ' means', async () => {
       for (const { action, from = 'inbox', tags = [], patch, ...expected } of list) {
-        const { run, asked, calls } = account(p, from, tags)
+        const { run, asked, calls } = await account(p, from, tags)
         const { status } = await run('update', { ids: ['m', 'm'], action })
         assert.equal(status, 200)
         assert.deepEqual(asked(), expected[p], JSON.stringify(action))

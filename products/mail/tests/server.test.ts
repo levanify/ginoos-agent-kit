@@ -3,13 +3,12 @@ import { strict as assert } from 'node:assert'
 import { justMe } from '@agent-access/client'
 import { appFor } from '../src/server.ts'
 import { Service } from '../src/service.ts'
-import { Store } from '../src/store.ts'
 import type { Overview } from '../src/sdk.ts'
-import { browserOf, key, must, origin } from './helpers.ts'
+import { browserOf, must, origin, store } from './helpers.ts'
 const cookieOf = (res: Response) => must(must(res.headers.get('set-cookie')).split(';')[0])
 test('SDK through HTTP uses cookie isolation, origin checks and redacts account internals', async () => {
-  const db = new Store(':memory:', key)
-  const app = appFor(new Service(db, { origin, clients: {} }))
+  const db = await store()
+  const app = await appFor(new Service(db, { origin, clients: {} }))
   const first = browserOf(app),
     second = browserOf(app)
   const overview = await first.overview()
@@ -28,10 +27,9 @@ test('SDK through HTTP uses cookie isolation, origin checks and redacts account 
     ).status,
     403,
   )
-  db.close()
 })
 test('private mode requires sign-in and never seeds demo data', async () => {
-  const db = new Store(':memory:', key)
+  const db = await store()
   const people = justMe({
     origin,
     project: 'mail',
@@ -39,7 +37,7 @@ test('private mode requires sign-in and never seeds demo data', async () => {
     scopes: [],
     resource: origin + '/mcp',
   })
-  const app = appFor(new Service(db, { origin, clients: {} }), people)
+  const app = await appFor(new Service(db, { origin, clients: {} }), people)
   assert.equal(
     (await app.request(origin + '/api/overview', { headers: { 'x-mail-client': '1' } })).status,
     401,
@@ -58,10 +56,9 @@ test('private mode requires sign-in and never seeds demo data', async () => {
     headers: { 'x-mail-client': '1', origin: 'https://outside.example', cookie },
   })
   assert.equal(denied.status, 403)
-  db.close()
 })
 test('private OAuth callback binds only the signed-in session and starts a real adapter sync with a simulated Gmail API', async () => {
-  const db = new Store(':memory:', key)
+  const db = await store()
   const people = justMe({
     origin,
     project: 'mail',
@@ -92,7 +89,7 @@ test('private OAuth callback binds only the signed-in session and starts a real 
       throw Error('Unknown route ' + path)
     },
   })
-  const app = appFor(service, people)
+  const app = await appFor(service, people)
   const session = await app.request(origin + '/access/signin', {
     method: 'POST',
     headers: { origin },
@@ -124,5 +121,4 @@ test('private OAuth callback binds only the signed-in session and starts a real 
   assert.match(await search.text(), /Signed-in sync/)
   const replay = await app.request(callback, { headers: { cookie } })
   assert.match(replay.headers.get('location') ?? '', /failed/)
-  db.close()
 })
