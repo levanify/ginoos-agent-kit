@@ -9,6 +9,9 @@ export class ChangeIdReused extends Schema.TaggedError<
   ChangeIdReused,
   { readonly brand: unique symbol }
 >()("ChangeIdReused", {}, { httpApiStatus: 409 }) {
+  static readonly tag = "ChangeIdReused";
+  static readonly status = 409;
+  static readonly code = "change_id_reused";
   readonly status = 409;
   readonly code = "change_id_reused";
   readonly next = "Use a new ID for a new change. Send the same ID only with the same content.";

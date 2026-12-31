@@ -1,4 +1,8 @@
-/** What can go wrong with a database that a caller can act on. Everything else is a defect. */
+/**
+ * What can go wrong with a database that a caller can act on. Everything else is a defect.
+ *
+ * `anywhere` says that every action can end this way, so that none has to list it.
+ */
 import { Schema } from "effect";
 import { SqlError } from "effect/sql";
 import { GIVEN_UP } from "../driver.ts";
@@ -17,8 +21,12 @@ export class DatabaseUnavailable extends Schema.TaggedError<DatabaseUnavailable,
   },
   { httpApiStatus: 503 },
 ) {
+  static readonly tag = "DatabaseUnavailable";
+  static readonly status = 503;
+  static readonly code = "unavailable";
   readonly status = 503;
   readonly code = "unavailable";
+  readonly anywhere = true;
   override get message(): string {
     return this.maybeSaved
       ? "The database stopped answering. The change may have been saved."
@@ -36,8 +44,12 @@ export class UniqueViolation extends Schema.TaggedError<UniqueViolation, Brand>(
   { constraint: Schema.String, table: Schema.String },
   { httpApiStatus: 409 },
 ) {
+  static readonly tag = "UniqueViolation";
+  static readonly status = 409;
+  static readonly code = "conflict";
   readonly status = 409;
   readonly code = "conflict";
+  readonly anywhere = true;
   readonly next = "Read it again, then change what is there.";
   override get message(): string {
     return `This is there already (${this.constraint}).`;
@@ -53,8 +65,12 @@ export class ConstraintViolation extends Schema.TaggedError<ConstraintViolation,
   },
   { httpApiStatus: 409 },
 ) {
+  static readonly tag = "ConstraintViolation";
+  static readonly status = 409;
+  static readonly code = "conflict";
   readonly status = 409;
   readonly code = "conflict";
+  readonly anywhere = true;
   readonly next = "Read it again, then change what is there.";
   override get message(): string {
     return `This does not fit what is stored (${this.constraint}).`;
@@ -66,8 +82,12 @@ export class LockTimeout extends Schema.TaggedError<LockTimeout, Brand>()(
   {},
   { httpApiStatus: 503 },
 ) {
+  static readonly tag = "LockTimeout";
+  static readonly status = 503;
+  static readonly code = "busy";
   readonly status = 503;
   readonly code = "busy";
+  readonly anywhere = true;
   readonly next = TRY_AGAIN;
   override get message(): string {
     return "Somebody else is changing this.";
@@ -79,8 +99,12 @@ export class SerializationFailure extends Schema.TaggedError<SerializationFailur
   {},
   { httpApiStatus: 503 },
 ) {
+  static readonly tag = "SerializationFailure";
+  static readonly status = 503;
+  static readonly code = "busy";
   readonly status = 503;
   readonly code = "busy";
+  readonly anywhere = true;
   readonly next = TRY_AGAIN;
   override get message(): string {
     return "Somebody else changed this at the same moment.";

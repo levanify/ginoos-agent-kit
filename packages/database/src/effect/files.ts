@@ -21,8 +21,12 @@ export class StorageUnavailable extends Schema.TaggedError<StorageUnavailable, B
   { method: Schema.String, reason: Schema.String },
   { httpApiStatus: 503 },
 ) {
+  static readonly tag = "StorageUnavailable";
+  static readonly status = 503;
+  static readonly code = "unavailable";
   readonly status = 503;
   readonly code = "unavailable";
+  readonly anywhere = true;
   readonly next = "Try again in a moment.";
   override get message(): string {
     return "The storage for files does not answer.";
@@ -33,6 +37,9 @@ export class FileTooLarge extends Schema.TaggedError<FileTooLarge, Brand>()(
   { most: Schema.Number },
   { httpApiStatus: 413 },
 ) {
+  static readonly tag = "FileTooLarge";
+  static readonly status = 413;
+  static readonly code = "too_large";
   readonly status = 413;
   readonly code = "too_large";
   readonly next = "Send a smaller file.";
