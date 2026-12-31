@@ -1,6 +1,7 @@
 name: Judge
 # Every Agent Kit repository calls this from its guard.yml, at `main` of agent-kit. So a pull request cannot change what judges it.
 # It takes the standard that the repository has on `main` and runs it over the files of the change. It never runs those files.
+# Only a change that brings the newest standard, exactly as it is here on `main`, is judged by that one.
 on:
   workflow_call:
 permissions:
@@ -25,6 +26,6 @@ jobs:
           node-version-file: rules/.node-version
       - run: |
           git -C change fetch --quiet --depth=1 origin main:refs/remotes/origin/main
-          # Before `main` has the standard, the original counts.
-          if git -C change show origin/main:scripts/standard.mjs > standard.mjs; then mv standard.mjs rules/standard/standard.mjs; fi
+          # The original counts for a change that takes it, because it can differ from the one before in what it asks for, and before `main` has any.
+          if ! cmp --silent change/scripts/standard.mjs rules/standard/standard.mjs && git -C change show origin/main:scripts/standard.mjs > standard.mjs; then mv standard.mjs rules/standard/standard.mjs; fi
           node rules/standard/standard.mjs change
