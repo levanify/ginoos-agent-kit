@@ -4,26 +4,27 @@
  * published was made by the worker that held the lease, for the revision that people see.
  */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { test } from "node:test";
 import * as fc from "fast-check";
-import { cut } from "../src/engine.ts";
-import { type Lease, openStore, type Store } from "../src/store.ts";
-import { encode } from "../src/worker.ts";
-import { actor, atEnd, lasting, NIGHT, rows, sameFile } from "./support.ts";
+import { actor, cutOf, NIGHT, rows, type Store, sameFile } from "./services.ts";
 
-const MINUTE = 60_000;
+type Lease = Awaited<ReturnType<Store["begin"]>>;
+
+const HOUR = 3_600_000;
+/** How long somebody has the encoder who is never heard of again. */
+const LEASE = 12 * HOUR + 60_000;
 const alice = actor("Alice");
-const input = cut.parse({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
+const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 
 /** How many workers are remembered, the last one and some that are late. */
 const WORKERS = NIGHT ? 3 : 2;
 const workers = Array.from({ length: WORKERS }, (_, i) => i);
 type Event =
   | { what: "begin" | "wait" | "expire" | "edit" | "look" | "restart" }
-  | { what: "heartbeat" | "finish" | "fail"; worker: number };
+  | { what: "finish" | "fail"; worker: number };
 const events: Event[] = [
   ...(["begin", "wait", "expire", "edit", "look", "restart"] as const).map((what) => ({ what })),
-  ...(["heartbeat", "finish", "fail"] as const).flatMap((what) =>
+  ...(["finish", "fail"] as const).flatMap((what) =>
     workers.map((worker) => ({ what, worker })),
   ),
 ];
@@ -62,16 +63,16 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
       }
       end();
       const lease = await store.begin(alice, video, revision, now);
-      world.workers.push({ lease, until: now + 5 * MINUTE, status: "rendering" });
+      world.workers.push({ lease, until: now + LEASE, status: "rendering" });
       world.workers = world.workers.slice(-WORKERS);
       world.begun++;
       break;
     }
     case "wait":
-      world.now += 3 * MINUTE;
+      world.now += 7 * HOUR;
       break;
     case "expire":
-      world.now += 5 * MINUTE;
+      world.now += 13 * HOUR;
       break;
     case "edit":
       world.revision = (await store.edit(alice, video, revision, (now) => now)).revision;
@@ -84,11 +85,6 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
       assert.deepEqual(job && { ...job }, last && { job: last.lease.job, status: last.status });
       break;
     }
-    case "heartbeat":
-      if (!worker) break;
-      await store.renew(worker.lease, now);
-      if (holds(worker)) worker.until = now + 5 * MINUTE;
-      break;
     case "finish": {
       if (!worker) break;
       const file = Uint8Array.of(world.begun, event.worker, 1);
@@ -98,7 +94,7 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
         world.published = file;
       } else {
         await assert.rejects(store.save(worker.lease, file, now), { status: 409 });
-        await store.fail(worker.lease, now); // As `encode` does.
+        await store.fail(worker.lease, now); // As the worker does.
         if (worker.status === "rendering") worker.status = "failed";
       }
       break;
@@ -161,49 +157,4 @@ test("the same holds in long random orders, with and without restarts", async (t
     }),
     { numRuns: NIGHT ? 5000 : 100 },
   );
-});
-
-test("a render of an hour keeps its lease, and gives it back at the end", async (t: TestContext) => {
-  const store = (await rows(t)).store();
-  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
-  const { id } = await store.create(alice, input);
-  const output = Promise.withResolvers<Uint8Array>();
-  const encoding = encode(store, () => output.promise, await store.begin(alice, id, 1));
-  for (let minute = 0; minute < 60; minute++) {
-    t.mock.timers.tick(MINUTE);
-    await assert.rejects(store.begin(alice, id, 1), { status: 503 });
-  }
-  output.resolve(Uint8Array.of(7));
-  assert.equal(await encoding, 1);
-  sameFile(await store.video(alice, id, 1), Uint8Array.of(7));
-
-  const broken = encode(store, () => Promise.reject(Error("No space left")), await store.begin(alice, id, 1));
-  await assert.rejects(broken, /No space left/);
-  assert.equal((await store.job(alice, id, 1))?.status, "failed");
-  await store.begin(alice, id, 1);
-});
-
-test("a heartbeat that fails ends nothing but the lease", async (t: TestContext) => {
-  const url = await lasting(t);
-  const store = await openStore({ database: url });
-  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
-  const { id } = await store.create(alice, input);
-  const output = Promise.withResolvers<Uint8Array>();
-  const started = Promise.withResolvers<void>();
-  const render = () => {
-    started.resolve();
-    return output.promise;
-  };
-  const encoding = encode(store, render, await store.begin(alice, id, 1));
-  await started.promise;
-  await store.close();
-  t.mock.timers.tick(MINUTE); // Four heartbeats, and the database does not answer.
-  output.resolve(Uint8Array.of(7));
-  await assert.rejects(encoding);
-
-  const next = await openStore({ database: url });
-  atEnd(t, () => next.close());
-  await assert.rejects(next.begin(alice, id, 1), { status: 503 });
-  t.mock.timers.tick(5 * MINUTE);
-  await next.begin(alice, id, 1);
 });

@@ -28,7 +28,7 @@ test("HTTP, OpenAPI and MCP offer the same actions with the same scope", async (
   );
   for (const prefix of ["/v1", "/api"]) {
     const served = app.routes
-      .filter(({ method, path }) => method !== "ALL" && path.startsWith(prefix + "/videos"))
+      .filter(({ path }) => path.startsWith(prefix + "/videos"))
       .map(({ method, path }) => method + " " + path.slice(prefix.length));
     // These two are for the browser only: agents must not give access.
     const browser = ["GET", "POST", "DELETE"].map((method) => method + " /videos/:video/sharing");

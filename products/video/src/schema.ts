@@ -1,4 +1,4 @@
-import { FILES_STEP } from "@agent-kit/database";
+import { FILES_STEP, JOBS_STEP } from "@agent-kit/database/effect";
 
 /** What the search for titles looks at. One letter with an accent can also be written as two characters. */
 export const folded = (text: string) => text.normalize("NFC").toLowerCase();
@@ -7,8 +7,6 @@ export const folded = (text: string) => text.normalize("NFC").toLowerCase();
 export const exportsOf = (project: string) => `${project}/export`;
 export const exportKey = (project: string, revision: number) => `${exportsOf(project)}/${revision}`;
 export const mediaKey = (project: string, asset: string) => `${project}/media/${asset}`;
-/** The most that the database can hold in one file. A bucket has no such limit. */
-export const EXPORT_LIMIT = 200 * 1024 * 1024;
 
 /**
  * What a database goes through, oldest first. Databases in use have run these, so never change a released
@@ -98,4 +96,8 @@ CREATE TABLE events (
   at bigint NOT NULL
 );`,
   FILES_STEP,
+  JOBS_STEP,
+  // For whoever waits for a film: how large it became, or why there is none.
+  `ALTER TABLE jobs ADD COLUMN bytes bigint;
+ALTER TABLE jobs ADD COLUMN problem text;`,
 ];

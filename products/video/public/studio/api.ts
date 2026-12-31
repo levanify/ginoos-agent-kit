@@ -1,17 +1,16 @@
 import type { Role } from "@agent-access/client";
-import type { z } from "zod";
 import type { comment, Media, savedVersion, summary, Video } from "../../src/engine.ts";
 import { unsaved } from "./drafts.ts";
 
-export type Comment = z.output<typeof comment>;
+export type Comment = typeof comment.Type;
 export type Opened = { project: Video; media: Media[]; comments: Comment[]; role: Role };
 /** What the server answers. It is the same version as this page. */
 type Answers = {
   "/me": { name: string; mode: "access" | "me" | "host"; organizations: { id: string; name: string }[] };
-  "/videos": { videos: z.output<typeof summary>[] };
+  "/videos": { videos: (typeof summary.Type)[] };
   "/open": Opened;
   "/comments": { comments: Comment[] };
-  "/history": { versions: z.output<typeof savedVersion>[] };
+  "/history": { versions: (typeof savedVersion.Type)[] };
   "/status": { revision: number; status: "unrendered" | "rendering" | "ready" | "failed" };
   "/subtitles": { text: string };
 };

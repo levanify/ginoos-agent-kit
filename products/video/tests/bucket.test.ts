@@ -3,9 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { serve } from "@hono/node-server";
-import { cut } from "../src/engine.ts";
-import { openStore } from "../src/store.ts";
-import { actor, atEnd, database, must, sameFile } from "./support.ts";
+import { actor, atEnd, cutOf, database, must, openStore, sameFile } from "./services.ts";
 
 test("films and media can be in a bucket, and an edit or a refused file leaves nothing there for long", async (t) => {
   const objects = new Map<string, Uint8Array>();
@@ -34,7 +32,7 @@ test("films and media can be in a bucket, and an edit or a refused file leaves n
   atEnd(t, () => store.close());
 
   const alice = actor("Alice");
-  const { id } = await store.create(alice, cut.parse({ title: "Test", scenes: [{ text: "A", seconds: 3 }] }));
+  const { id } = await store.create(alice, cutOf({ title: "Test", scenes: [{ text: "A", seconds: 3 }] }));
   const sound = { name: "cue.wav", type: "audio/wav" as const, duration: 1, hasAudio: true, bytes: 2 };
   const add = (bytes: Uint8Array, key: string) =>
     store.add(alice, id, { ...sound, id: crypto.randomUUID() }, bytes, key);

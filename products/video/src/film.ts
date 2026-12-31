@@ -1,0 +1,123 @@
+/** A cut as files that play anywhere, and as an MP4. */
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { openComposition } from "@hyperframes/sdk";
+import { strToU8 } from "fflate";
+import { Context, Effect, Layer } from "effect";
+import { mediaPath, pageOf, sourceOf } from "./composition.ts";
+import type { Media, Video } from "./cut.ts";
+import { RenderFailed, ToolFailed } from "./errors.ts";
+import { folder, read, using, write } from "./programs.ts";
+import { serializeCaptions } from "./subtitles.ts";
+
+export const threeFile = new URL("./three.core.js", import.meta.resolve("three"));
+export const shapeFile = new URL("../public/shape.js", import.meta.url);
+
+/** Gives the bytes of a media file. */
+export type Asset<E> = (id: string) => Effect.Effect<Uint8Array, E>;
+
+export const compose = Effect.fn("compose")(function* (v: Video, media: readonly Media[], base = "") {
+  const { html, timing } = pageOf(v, media, base);
+  return yield* using("HyperFrames", async () => {
+    const composition = await openComposition(html);
+    try {
+      composition.batch(() => {
+        for (const [i, t] of timing.entries()) composition.setTiming("hf-clip-" + i, t);
+      });
+      return composition.serialize();
+    } finally {
+      composition.dispose();
+    }
+  });
+});
+
+/** Everything that the film needs, by name. */
+export const projectFiles = Effect.fn("projectFiles")(function* <E>(
+  v: Video,
+  media: readonly Media[],
+  asset: Asset<E>,
+) {
+  const files: Record<string, Uint8Array> = {
+    "index.html": strToU8(yield* compose(v, media)),
+    "timeline.json": strToU8(JSON.stringify(v, null, 2)),
+  };
+  if (v.subtitles.length) files["captions.srt"] = strToU8(serializeCaptions(v.subtitles));
+  for (const clip of [...v.scenes, ...v.audio, ...v.overlays])
+    if ("asset" in clip) {
+      const file = mediaPath(sourceOf(media, clip.asset));
+      files[file] ??= yield* asset(clip.asset);
+    }
+  if (v.scenes.some((s) => "shape" in s)) {
+    files["three.core.js"] = yield* read(threeFile);
+    files["three.LICENSE"] = yield* read(new URL("../LICENSE", threeFile));
+    files["shape.js"] = yield* read(shapeFile);
+  }
+  return files;
+});
+
+/**
+ * Films a folder. Who does not want it any more waits until Chromium and FFmpeg are gone, because the renderer still
+ * uses the folder until then.
+ */
+const produce = (project: string, out: string) =>
+  Effect.gen(function* () {
+    const { createConsoleLogger, createRenderJob, executeRenderJob } = yield* using(
+      "HyperFrames",
+      () => import("@hyperframes/producer"),
+    );
+    const job = createRenderJob({
+      ...{ fps: 24, quality: "standard", format: "mp4", workers: 1 },
+      logger: createConsoleLogger("warn"),
+    });
+    yield* Effect.callback<void, ToolFailed>((resume) => {
+      const stop = new AbortController();
+      const failed = (cause: unknown) => Effect.fail(new ToolFailed({ tool: "HyperFrames", cause }));
+      const ended = executeRenderJob(job, project, out, undefined, stop.signal).then(
+        () => resume(job.status === "complete" ? Effect.void : failed(job.error ?? "Incomplete render")),
+        (cause) => resume(failed(cause)),
+      );
+      return Effect.callback<void>((gone) => {
+        stop.abort();
+        ended.then(() => gone(Effect.void));
+      });
+    });
+  });
+
+export const renderVideo = Effect.fn("renderVideo")(function* <E>(
+  v: Video,
+  media: readonly Media[],
+  asset: Asset<E>,
+) {
+  const files = projectFiles(v, media, asset);
+  const film = Effect.gen(function* () {
+    const cwd = yield* folder("agent-video-");
+    const project = join(cwd, "project"),
+      out = join(cwd, "output.mp4");
+    yield* using("disk", () => mkdir(project));
+    for (const [file, bytes] of Object.entries(yield* files)) yield* write(join(project, file), bytes);
+    yield* produce(project, out);
+    return new Uint8Array(yield* read(out));
+  });
+  return yield* Effect.scoped(film).pipe(
+    Effect.catchTag("ToolFailed", (error) =>
+      Effect.andThen(
+        Effect.logError("Video export failed", error),
+        new RenderFailed({ message: "Check HyperFrames, Chromium, FFmpeg and server storage." }),
+      ),
+    ),
+  );
+});
+
+/** Makes the MP4 of a cut. A program can bring its own. */
+export class Renderer extends Context.Service<
+  Renderer,
+  {
+    readonly render: <E>(
+      video: Video,
+      media: readonly Media[],
+      asset: Asset<E>,
+    ) => Effect.Effect<Uint8Array, E | RenderFailed>;
+  }
+>()("video/Renderer") {
+  static readonly layer = Layer.succeed(Renderer, Renderer.of({ render: renderVideo }));
+}

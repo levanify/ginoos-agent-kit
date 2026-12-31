@@ -1,7 +1,6 @@
 /** The compact editor beside a chat, as an MCP App. It runs in a sandbox and speaks only to its host. */
 import type { Role } from "@agent-access/client";
 import { toolName } from "@agent-kit/product/panel";
-import type { z } from "zod";
 import type { ActionName } from "../src/actions.ts";
 import type { comment, Media, operation, Video } from "../src/engine.ts";
 import { addOnce, follow } from "./studio/keep.ts";
@@ -9,7 +8,7 @@ import { addOnce, follow } from "./studio/keep.ts";
 type Opened = {
   project: Video;
   media: Media[];
-  comments: z.output<typeof comment>[];
+  comments: (typeof comment.Type)[];
   role: Role;
   url: string;
 };
@@ -22,7 +21,7 @@ type Message = {
   result?: unknown;
   error?: { message: string };
 };
-type Operation = z.input<typeof operation>;
+type Operation = typeof operation.Encoded;
 /** What somebody typed for a shot and did not apply yet. */
 type Draft = { caption?: string; seconds?: string };
 /** Where a shot of the cut that is shown is in the next one, or null if nobody can say. */

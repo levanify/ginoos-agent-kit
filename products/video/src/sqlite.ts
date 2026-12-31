@@ -1,6 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { SqliteSource } from "@agent-kit/database";
-import { EXPORT_LIMIT, folded } from "./schema.ts";
+import { folded } from "./schema.ts";
+
+/** The most that the database can hold in one file. */
+const EXPORT_LIMIT = 200 * 1024 * 1024;
 
 /**
  * Up to 0.3.0 Video kept its data in SQLite. This is only here to take over such a file, and nothing is added to it.

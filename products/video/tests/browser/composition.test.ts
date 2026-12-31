@@ -2,8 +2,10 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import * as fc from "fast-check";
-import { compose } from "../../src/composition.ts";
+import { Effect } from "effect";
 import { video } from "../../src/engine.ts";
+import { compose } from "../../src/film.ts";
+import { made } from "../services.ts";
 import { must, NIGHT } from "../support.ts";
 import { openBrowser } from "./support.ts";
 
@@ -15,7 +17,7 @@ async function open(t: TestContext) {
     const scenes = [{ shape: "knot", seconds: 10 }];
     const id = { id: crypto.randomUUID(), revision: 1, updated: new Date().toISOString() };
     await page.setContent(
-      await compose(video.parse({ ...id, title: "Test", scenes, overlays, subtitles }), []),
+      await Effect.runPromise(compose(made(video, { ...id, title: "Test", scenes, overlays, subtitles }), [])),
     );
     const places: Record<string, { top: number; bottom: number }> = {};
     for (const { text } of [...overlays, ...subtitles]) {

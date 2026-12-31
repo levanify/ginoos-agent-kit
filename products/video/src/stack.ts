@@ -1,4 +1,5 @@
-import type { Cut } from "./engine.ts";
+/** Where texts lie in the picture, so that none covers another. */
+import type { Cut } from "./cut.ts";
 
 export const escapeText = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -45,7 +46,7 @@ function stacksOf(texts: Text[]): Text[][][] {
 }
 
 /** Gives each label and caption its place in the picture, and none covers another. Asks for the `aside` of one of them. */
-export function stack(labels: Label[], captions: Caption[]) {
+export function stack(labels: readonly Label[], captions: readonly Caption[]) {
   const known = new Map<Label | Caption, Text>([
     ...labels.map((label) => [label, { ...label, isCaption: false }] as const),
     ...captions.map((caption) => [caption, captionAs(caption)] as const),
@@ -56,7 +57,7 @@ export function stack(labels: Label[], captions: Caption[]) {
   return (clip: Label | Caption, attributes: string) => {
     const text = known.get(clip);
     const rows = text && stacks.find((rows) => rows.some((row) => row.includes(text)));
-    if (!rows) throw Error("This text is not in the cut");
+    if (!rows) throw new Error("This text is not in the cut");
     const index = rows.findIndex((row) => row.includes(text));
     // The rows between a text and its edge once more, unseen. So the browser leaves as much room as they need.
     const needed = rows.slice(
