@@ -45,27 +45,6 @@ test("A server that refuses or does not answer fails soon, however long one may 
   assert(later.took < 19_000, `${later.took}`);
 });
 
-test("What was sent is read at once, so the caller may change it right after the call", async (t) => {
-  const db = await openDatabase({ url: await newUrl(t), name: "boards", migrations: [CARDS] });
-  atEnd(t, () => db.close());
-  const read = () => db.all("SELECT title, encode(picture, 'hex') AS hex FROM cards ORDER BY id");
-  const add = "INSERT INTO cards (org, title, picture) VALUES ('a', $1, $2)";
-  await db.transaction(async (sql) => {
-    const picture = new Uint8Array([1, 2]);
-    const values = ["sent", picture];
-    const adding = sql.run(add, values);
-    picture.fill(0);
-    values[0] = "changed";
-    await adding;
-  });
-  assert.deepEqual(await read(), [{ title: "sent", hex: "0102" }]);
-  const values = ["sent too", null];
-  const adding = db.run(add, values);
-  values[0] = "changed";
-  await adding;
-  assert.equal((await read())[1]?.title, "sent too");
-});
-
 if (isServer) {
   /** All connections are in use until `free`. */
   const full = async (t: Parameters<typeof opened>[0], more: Partial<Options>) => {

@@ -1,6 +1,7 @@
 /** Large files of a product: in its database, or in storage that speaks S3, such as Cloudflare R2. */
 import { AwsClient } from "aws4fetch";
 import type { Database, Sql } from "./database.ts";
+import { keep } from "./keep.ts";
 
 /** A migration of each product that keeps files. `files_unused` has objects that no file refers to (any more). */
 export const FILES_STEP = `
@@ -83,8 +84,9 @@ export function openFiles(db: Database, bucket?: Bucket): Files {
     for (const each of statements) await sql.run(each, [key]);
   };
   return {
-    async upload(bytes) {
-      if (!send && bytes.length > MOST_IN_DATABASE) throw new Error(TOO_LARGE);
+    async upload(given) {
+      if (!send && given.length > MOST_IN_DATABASE) throw new Error(TOO_LARGE);
+      const bytes = keep(given);
       const object = send && crypto.randomUUID();
       if (object) {
         // Noted first, so that an object is never there without anything that knows of it.

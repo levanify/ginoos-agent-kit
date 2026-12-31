@@ -2,6 +2,7 @@
 import { PGlite, type Transaction } from "@electric-sql/pglite";
 import pg from "pg";
 import { hold } from "./hold.ts";
+import { keep } from "./keep.ts";
 import { LONGEST_CLOCK, Places, type Wait } from "./waiting.ts";
 
 export type Value =
@@ -67,9 +68,13 @@ const types: pg.CustomTypesConfig = {
 /** Postgres refuses the character 0 in text, and people can send it. What it takes instead stands for a character that is unknown. */
 export const withoutZero = (text: string) => text.replaceAll("\0", "\uFFFD");
 const isTexts = (list: string[] | number[]): list is string[] => typeof list[0] === "string";
-const allowed = (value: Value): Value => {
+/** What Postgres takes, as it is at this moment: the caller may change it before it is sent. */
+export const allowed = (value: Value): Value => {
   if (typeof value === "string") return withoutZero(value);
-  return Array.isArray(value) && isTexts(value) ? value.map(withoutZero) : value;
+  if (value instanceof Uint8Array) return keep(value);
+  if (value instanceof Date) return new Date(value);
+  if (!Array.isArray(value)) return value;
+  return isTexts(value) ? value.map(withoutZero) : [...value];
 };
 
 const LONGEST_ROLLBACK = 3000;
@@ -154,7 +159,7 @@ export function server(
     use: <A>(ask: (client: pg.PoolClient) => Promise<A>, wait?: Wait) => Promise<A>,
   ): Connection => ({
     query(text, values, wait) {
-      // Now and not in its turn: the caller may change the list as soon as this returns.
+      // Now and not in its turn, which can be later.
       const given = values?.map(allowed);
       return use(async (client) => {
         const { rows, rowCount } = await client.query<Row>(text, given);
@@ -169,18 +174,12 @@ export function server(
   const begin = async (wait?: Wait): Promise<Open> => {
     const { client, release: letGo } = await connect(wait);
     let last: Promise<unknown> = Promise.resolve();
-    let running = 0;
     /**
-     * One statement after the other. `pg` itself will no longer keep a line for them. The first one is sent at once, so
-     * that its caller may change the bytes in it right after the call.
+     * One statement after the other. `pg` itself will no longer keep a line for them.
      */
     const inLine = <A>(ask: () => Promise<A>): Promise<A> => {
-      const answer = running === 0 ? ask() : last.then(ask);
-      const done = () => {
-        running--;
-      };
-      running++;
-      last = answer.then(done, done);
+      const answer = last.then(ask, ask);
+      last = answer;
       return answer;
     };
     let isOpen = true;

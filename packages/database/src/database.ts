@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import {
+  allowed,
   BUSY,
   type BuiltInOptions,
   builtIn,
@@ -161,7 +162,7 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
       const query: Connection["query"] = async (text, values) => {
         let given = values;
         for (let wait = turns.wait(0); wait; wait = turns.wait(0)) {
-          given = given && [...given];
+          given = given?.map(allowed);
           await inTime(wait, driver.longest);
         }
         return mine.query(text, given);
