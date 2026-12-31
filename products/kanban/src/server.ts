@@ -1,75 +1,68 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
-import { setTimeout } from "node:timers/promises";
-import { serve } from "@hono/node-server";
-import { readPeople } from "@agent-access/client";
-import { Kanban } from "./index.js";
-import { application } from "./http.js";
-import { seed } from "./demo.js";
+import { layer, layerJustMe, People } from "@agent-access/client/effect";
+import { runProduct, serve } from "@agent-kit/product/effect/node";
+import { Clock, Console, Effect, Layer, Option, Redacted } from "effect";
+import { Boards } from "./boards.js";
+import { demoBoard } from "./demo.js";
+import { kanbanApp } from "./edge.js";
+import { boardsIn } from "./promises.js";
+import { readSettings } from "./settings.js";
 
-const env = { ...process.env };
-const port = Number(env.PORT || 4610);
-const origin = new URL(env.ORIGIN || "http://localhost:" + port).origin;
-const demo = process.argv.includes("--demo");
-/** For who wants no server at all rather than one for a single person. */
-if (
-  env.KANBAN_MANAGED === "1" &&
-  (!env.AGENT_ACCESS_ID ||
-    !env.AGENT_ACCESS_URL ||
-    !env.AGENT_ACCESS_SECRET ||
-    demo)
-)
-  throw Error("Managed Kanban requires Agent Access");
-if (
-  !env.OWNER_KEY &&
-  !Object.keys(env).some(
-    (k) => k.startsWith("AGENT_ACCESS_") || k.startsWith("HOST_APP_"),
-  )
+const isDemo = process.argv.includes("--demo");
+
+/** One person, who gets a key for as long as this runs. */
+const forWhoStarted = Effect.fnUntraced(function* (
+  options: Omit<Parameters<typeof layerJustMe>[0], "ownerKey">,
 ) {
-  env.OWNER_KEY = randomBytes(24).toString("base64url");
-  console.log("Temporary owner key:", env.OWNER_KEY);
-}
-const people = readPeople(env, {
-  origin,
-  project: "kanban",
-  resource: origin + "/mcp",
-  scopes: ["read", "write"],
+  const ownerKey = randomBytes(24).toString("base64url");
+  yield* Console.log("Temporary owner key:", ownerKey);
+  return layerJustMe({ ...options, ownerKey: Redacted.make(ownerKey) });
 });
-const pool = Number(env.DATABASE_POOL || 5);
-if (!Number.isInteger(pool) || pool < 1)
-  throw Error("DATABASE_POOL is a number of connections, such as 5");
-const db = await Kanban.open(
-  env.DATABASE_URL || env.KANBAN_DB || (demo ? "demo.sqlite" : "kanban.sqlite"),
-  { pool, sqliteFile: env.SQLITE_FILE || undefined },
+const services = Layer.unwrap(
+  Effect.gen(function* () {
+    const settings = yield* readSettings(isDemo);
+    const { origin, pool, databaseUrl, file, sqliteFile } = settings;
+    const options = {
+      origin,
+      project: "kanban",
+      resource: origin + "/mcp",
+      scopes: ["read", "write"],
+    } as const;
+    const people = settings.needsKey
+      ? yield* forWhoStarted(options)
+      : layer(options);
+    const url = Option.getOrElse(
+      Option.orElse(databaseUrl, () => file),
+      () => (isDemo ? "demo.sqlite" : "kanban.sqlite"),
+    );
+    const boards = boardsIn(url, {
+      pool,
+      sqliteFile: Option.getOrUndefined(sqliteFile),
+    });
+    return Layer.merge(people, boards);
+  }),
 );
-if (demo && people.kind === "me")
-  await seed(
-    db.for({
-      actor: { id: "me", name: "Me" },
-      organization: "home",
-      write: true,
-      admin: true,
-      members: [{ id: "me", name: "Me" }],
-    }),
-  );
-const app = application(db, people, origin);
-const server = serve(
-  { fetch: app.fetch, hostname: env.HOST || "127.0.0.1", port },
-  () => console.log("Agent Kanban", origin),
-);
-/** Finishes what is under way, and tells Agent Access what agents did until now. */
-async function stop() {
-  const finished = new Promise<void>((resolve) => {
-    server.close(() => resolve());
+
+const seed = Effect.gen(function* () {
+  const me = { id: "me", name: "Me" };
+  const boards = yield* Boards;
+  const own = yield* boards.in({
+    actor: me,
+    organization: "home",
+    write: true,
+    admin: true,
+    members: [me],
   });
-  // The other half of a request may never come.
-  await Promise.race([finished, setTimeout(3000, undefined, { ref: false })]);
-  try {
-    await people.recorded();
-  } finally {
-    if ("closeAllConnections" in server) server.closeAllConnections();
-    await db.close();
-  }
-}
-process.once("SIGINT", () => void stop());
-process.once("SIGTERM", () => void stop());
+  if ((yield* own.list).length) return;
+  yield* own.commit(demoBoard(yield* Clock.currentTimeMillis));
+});
+const main = Effect.gen(function* () {
+  const { port, host, origin } = yield* readSettings(isDemo);
+  const { kind } = yield* People;
+  if (isDemo && kind === "me") yield* seed;
+  yield* serve(kanbanApp(origin), { port, host });
+  yield* Console.log("Agent Kanban", origin);
+});
+
+runProduct(main, services);

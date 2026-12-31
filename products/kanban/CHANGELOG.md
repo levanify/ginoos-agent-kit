@@ -1,3 +1,16 @@
+# Unreleased
+
+Kanban is built with Effect now. The tools, the addresses, the board and the database are the same, and there is nothing to do for an upgrade. To go back, start v0.4.0 with the same database.
+
+- SDK: `agent-kanban-sdk/effect` is new, for programs with Effect. Everything in `agent-kanban-sdk` keeps its name and gives the same promises.
+- SDK: `change`, `edit`, `filters`, `id` and `key` have `parse` and `safeParse`, but they are no longer Zod schemas. What does not fit gives a `KanbanError` with the code `invalid`, as every other refusal. It was a `ZodError`.
+- SDK: Zod, Hono and the MCP SDK are no longer installed with this package.
+- HTTP: a request that is too large is answered in JSON, as every other refusal. The status is still 413.
+- MCP: arguments that are no object are refused by the tool, with a text that an agent can read. They were a protocol error. A resource without a name, and a body that is no message, have the code that the protocol gives for it.
+- A wrong setting is named in one line, all of them at once, in place of a stack trace.
+- The page loads faster: its program is 45 KB. It was 495 KB.
+- A second click on a button that moves or archives something waits for the first one.
+
 # v0.4.0 · Postgres, built in or on your server
 
 - The boards are in Postgres. Without a setting it is built in, as SQLite was, and there is nothing to install.

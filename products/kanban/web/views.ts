@@ -1,12 +1,23 @@
-import { report, select } from "../src/engine.js";
+import { report, select } from "../src/select.js";
 import type { Column, Project, Task } from "../src/model.js";
-import type { Found } from "./api.js";
-import { btn, options, small, taskButton } from "./controls.js";
-import { type Html, html } from "./html.js";
-import { icon } from "./icons.js";
-import { state, tabs } from "./state.js";
+import { btn, options, small, taskButton } from "./controls.ts";
+import { type Html, html } from "./html.ts";
+import { type Icon, icon } from "./icons.ts";
+import type { Found, Model, Tab } from "./model.ts";
+import { now } from "./store.ts";
 
-export const nameOf = (id: string) => state.people.get(id) ?? "Former member";
+export const tabs = {
+  Board: "Columns3",
+  List: "List",
+  Backlog: "Inbox",
+  Schedule: "CalendarDays",
+  Cycles: "RefreshCw",
+  Insights: "ChartNoAxesColumn",
+} as const satisfies Record<Tab, Icon>;
+
+export const nameOf = (id: string) => now().people.get(id) ?? "Former member";
+/** Such as 2026-01-31, as the board counts days. */
+export const today = () => new Date().toISOString().slice(0, 10);
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -38,8 +49,7 @@ const priorityIcons = {
 /** A search leaves out the checklist and the comments. */
 type Shown = Found & Partial<Pick<Task, "checklist" | "comments">>;
 export function card(t: Shown) {
-  const late =
-    t.due && !t.completed && t.due < new Date().toISOString().slice(0, 10);
+  const late = t.due && !t.completed && t.due < today();
   const date =
     t.due &&
     new Date(t.due + "T00:00:00").toLocaleDateString("en-US", {
@@ -63,7 +73,7 @@ export function card(t: Shown) {
         ${t.blockedBy.length > 0 && icon("Link")}<span class="push"></span
         >${avatar(t.assignee)}</span
       >`,
-    !t.archived && !state.project?.archived,
+    !t.archived && !now().project?.archived,
   );
 }
 const stageIcons = {
@@ -120,7 +130,7 @@ function schedule(p: Project, tasks: Task[]) {
   </div>`;
 }
 function insights(p: Project) {
-  const r = report(p, state.filter);
+  const r = report(p, now().filter, today());
   const totals = {
     "Total tasks": r.total,
     Done: r.done,
@@ -180,7 +190,8 @@ function rows(p: Project, tasks: Task[], backlog: boolean) {
   </div>`;
 }
 function content(p: Project, tasks: Task[]) {
-  switch (state.tab) {
+  const { tab } = now();
+  switch (tab) {
     case "Board":
       return board(p, tasks);
     case "Schedule":
@@ -191,12 +202,12 @@ function content(p: Project, tasks: Task[]) {
       return cycles(p, tasks);
     case "List":
     case "Backlog":
-      return rows(p, tasks, state.tab === "Backlog");
+      return rows(p, tasks, tab === "Backlog");
   }
 }
 
 function sidebar(p: Project | undefined) {
-  const { me, organization, space, current } = state;
+  const { me, organization, space, current } = now();
   return html`<aside>
     <div class="brand">
       <span class="logo"><i></i><i></i><i></i></span>Agent Kanban
@@ -236,8 +247,8 @@ function sidebar(p: Project | undefined) {
   </aside>`;
 }
 function work(p: Project) {
-  const { tab, filter } = state;
-  const tasks = select(p, filter);
+  const { tab, filter } = now();
+  const tasks = select(p, filter, today());
   const onBoard = tasks.filter(
     (t) => p.columns.find((c) => c.id === t.column)?.stage !== "backlog",
   );
@@ -282,8 +293,13 @@ const welcome = () =>
   </section>`;
 
 /** Everything but the dialog. */
-export function page() {
-  const p = state.project;
+export function page({ stage, ended, project: p }: Model) {
+  // Whoever is here after the session ended may not see this workspace.
+  if (ended || stage === "blank") return html``;
+  if (stage === "starting") return html`Loading projects…`;
+  if (stage === "nowhere")
+    return html`Join an organization in Agent Access to start.`;
+  if (stage === "failed") return html`Could not open this workspace.`;
   return html`${sidebar(p)}
     <main>
       <div class="top">

@@ -382,6 +382,59 @@
     "filter closed": [
       "test/edits.test.ts: every filter finds what it names, alone and with others",
       "test/edits.test.ts: what is done or canceled is closed, blocks nothing and is not late"
+    ],
+    "effect Boards": [
+      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
+    ],
+    "effect boardsIn": [
+      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
+    ],
+    "effect Missing": [
+      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
+    ],
+    "effect Conflict": [
+      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
+    ],
+    "effect Forbidden": [
+      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes"
+    ],
+    "effect Invalid": [
+      "test/tools.test.ts: every tool refuses what it does not take, and says so"
+    ],
+    "effect change": [
+      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
+    ],
+    "effect edit": [
+      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
+    ],
+    "effect filters": [
+      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
+    ],
+    "effect id": [
+      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
+    ],
+    "effect key": [
+      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
+    ],
+    "effect event": [
+      "test/answers.test.ts: every door says the same as in version 0.4.0"
+    ],
+    "effect notice": [
+      "test/answers.test.ts: every door says the same as in version 0.4.0"
+    ],
+    "effect project": [
+      "test/answers.test.ts: every door says the same as in version 0.4.0"
+    ],
+    "effect task": [
+      "test/answers.test.ts: every door says the same as in version 0.4.0"
+    ],
+    "effect select": [
+      "test/edits.test.ts: every filter finds what it names, alone and with others",
+      "test/edits.test.ts: a task is late from the day after its deadline"
+    ],
+    "effect report": [
+      "test/sdk.test.ts: a report counts what the filter selects",
+      "test/core.test.ts: rank, WIP, archive, restore and rollback"
     ]
   },
   "commands": {

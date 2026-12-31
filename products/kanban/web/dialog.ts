@@ -1,68 +1,64 @@
-import { Refused } from "./api.js";
-import { small } from "./controls.js";
-import { $, type Html, html, show } from "./html.js";
-import { draw } from "./icons.js";
-import { type Sender, sender } from "./sender.js";
-import { state } from "./state.js";
+import { small } from "./controls.ts";
+import { $, type Html, html, show } from "./html.ts";
+import { draw } from "./icons.ts";
+import type { Model } from "./model.ts";
+import { dispatch, newId, now, warn } from "./store.ts";
 
 export const root = $("#root");
 export const modal = $<HTMLDialogElement>("dialog");
 const toast = $("#toast");
 let timer = 0;
-/** Somebody is filling in the form that is open. Nothing else takes its place. */
-let filling = false;
-export const isFilling = () => modal.open && filling;
 
-modal.onclose = () => {
-  // Another one can be open by now.
-  if (modal.open) return;
+/** Once for each dialog: at once if the page closed it, or with the event if somebody pressed Escape. */
+function closed() {
+  const { id } = modal.dataset;
+  if (modal.open || !id) return;
+  delete modal.dataset.id;
   document.body.append(toast);
   modal.replaceChildren();
-  if (state.ended) location.reload();
-};
-/** The form that is open. Ask before an `await`, because another one can be open after it. */
-export const opened = () => modal.querySelector("form");
-/** Closes this form, and no other that was opened meanwhile. */
-export function close(form: HTMLFormElement | null) {
-  if (form?.isConnected) modal.close();
+  dispatch({ type: "closed", id: Number(id) });
+}
+modal.onclose = closed;
+/** Closes whatever is open. */
+export function shut() {
+  modal.close();
+  closed();
+}
+/** Closes this dialog, and no other that was opened meanwhile. */
+export function close(id: number) {
+  if (modal.dataset.id === String(id)) shut();
 }
 
-export function warn(err: unknown) {
-  if (state.ended) {
-    // Whoever is here now may not see this workspace. A form keeps what was typed in it.
-    root.replaceChildren();
-    if (!isFilling()) return location.reload();
-  }
-  const isOut = err instanceof Refused && err.code === "signedOut";
-  show(
-    toast,
-    isOut
-      ? html`${err.message}
-          <a href="/" target="_blank"
-            >Sign in again as ${state.me.person.name}</a
-          >, then come back and save.`
-      : html`${err instanceof Error ? err.message : String(err)}`,
-  );
+export function say(content: Html, forever = false) {
+  show(toast, content);
   // What is behind an open dialog cannot be seen.
   (modal.open ? modal : document.body).append(toast);
   toast.hidden = false;
   clearTimeout(timer);
-  if (isOut) return;
-  timer = window.setTimeout(() => {
-    toast.hidden = true;
-  }, 5500);
+  if (forever) return;
+  timer = window.setTimeout(hush, 5500);
 }
-export function open(
-  title: string,
-  content: Html,
-  /** It closes the form itself. Until it ends, and as long as an answer is missing, nobody can type. */
-  save?: (form: HTMLFormElement, to: Sender) => Promise<void>,
-  submit = "Save changes",
-  extra: Html | "" = "",
-) {
-  if (isFilling()) return;
-  filling = !!save;
-  const to = sender();
+export function hush() {
+  toast.hidden = true;
+}
+
+export interface Opening {
+  title: string;
+  content: Html;
+  /** Without it, there is nothing to save. */
+  save?: (form: HTMLFormElement) => void;
+  submit?: string | undefined;
+  extra?: Html | "" | undefined;
+  /** It is about the project that is shown. */
+  isAbout?: boolean;
+}
+/** Nothing takes the place of a form that somebody is filling in. */
+export function open(opening: Opening) {
+  const { dialog, project } = now();
+  if (dialog?.saves) return;
+  const { title, content, save, submit = "Save changes", extra } = opening;
+  const id = newId();
+  modal.dataset.id = String(id);
   show(
     modal,
     html`<form>
@@ -75,25 +71,35 @@ export function open(
     </form>`,
   );
   const form = $<HTMLFormElement>("form", modal);
-  form.onsubmit = async (e) => {
+  form.onsubmit = (e) => {
     // Without this the browser would load the page again.
     e.preventDefault();
-    if (!save) return;
-    const button = e.submitter;
-    const section = $("section", form);
-    toast.hidden = true;
-    button?.toggleAttribute("disabled", true);
-    section.inert = true;
     try {
-      await save(form, to);
-    } catch (err) {
-      const isClosed = !form.isConnected && err instanceof Error;
-      warn(isClosed && !state.ended ? Error(title + ": " + err.message) : err);
-    } finally {
-      button?.toggleAttribute("disabled", false);
-      section.inert = !!to.unanswered();
+      save?.(form);
+    } catch (error) {
+      warn(error);
     }
   };
   draw();
   modal.showModal();
+  dispatch({
+    type: "opened",
+    dialog: {
+      id,
+      title,
+      saves: !!save,
+      project: opening.isAbout ? project : undefined,
+    },
+  });
+}
+
+/** Until an answer comes, and as long as it is missing, nobody can type. What was typed stays. */
+export function showSaving({ dialog, jobs }: Model) {
+  const form = modal.querySelector("form");
+  if (!form || !dialog?.saves) return;
+  const job = jobs.find(({ id }) => id === dialog.id);
+  $("section", form).inert = job !== undefined;
+  form
+    .querySelector("footer .primary")
+    ?.toggleAttribute("disabled", job?.state === "sent");
 }

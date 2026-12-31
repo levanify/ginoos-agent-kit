@@ -1,6 +1,7 @@
 {
+  "extends": "./effect.json",
   "compilerOptions": {
-    "target": "ES2023",
+    "target": "ESNext",
     "module": "NodeNext",
     "outDir": "dist",
     "rootDir": "src",
@@ -14,6 +15,7 @@
     "noUnusedParameters": true,
     "skipLibCheck": true,
     "declaration": true,
+    "emitDeclarationOnly": true,
     "types": ["node"]
   },
   "include": ["src"]

@@ -214,9 +214,7 @@ async function attempt(db: Kanban, session: Session, change: Change) {
   try {
     return await db.for(session).commit(change);
   } catch (error) {
-    assert(
-      error instanceof KanbanError || (error as Error).name === "ZodError",
-    );
+    assert(error instanceof KanbanError);
     return undefined;
   }
 }

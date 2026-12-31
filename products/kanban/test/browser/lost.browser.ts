@@ -147,6 +147,36 @@ test("what is saved again after a lost answer is done once", async (t) => {
   await page.getByRole("heading", { name: "Second", exact: true }).waitFor();
 });
 
+test("who clicks twice saves once, and what was typed stays until then", async (t) => {
+  const b = await board(t, await chrome(t));
+  const page = await b.as(b.ana);
+  const { button, field } = on(page);
+  const before = (await b.w.get(project)).tasks.length;
+  await button("New task").click();
+  await field("Title").fill("Only once");
+  const go = await hold(page, COMMIT);
+  await page.locator("dialog form").evaluate((form: HTMLFormElement) => {
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  assert(await button("Create task").isDisabled());
+  assert.equal(await field("Title").inputValue(), "Only once");
+  go();
+  await isSaved(page);
+  assert.equal((await b.w.get(project)).tasks.length, before + 1);
+  // The same with a button that needs no form.
+  const { revision } = await b.w.get(project);
+  await open(page, "BETA-2");
+  await page
+    .locator("dialog [data-action=hideTask]")
+    .evaluate((el: HTMLElement) => {
+      el.click();
+      el.click();
+    });
+  await isSaved(page);
+  assert.equal((await b.w.get(project)).revision, revision + 1);
+});
+
 test("a form stays when the session ends, for the person who opened it", async (t) => {
   const b = await board(t, await chrome(t));
   const page = await b.as(b.ana);

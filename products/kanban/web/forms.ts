@@ -1,10 +1,4 @@
-import {
-  type Column,
-  type Edit,
-  filters,
-  type Project,
-  type Task,
-} from "../src/model.js";
+import type { Column, Edit, Filter, Project, Task } from "../src/model.js";
 import {
   area,
   blank,
@@ -17,13 +11,14 @@ import {
   pick,
   read,
   small,
-} from "./controls.js";
-import { close, open } from "./dialog.js";
-import { click, edit } from "./editing.js";
-import { $, html } from "./html.js";
-import { state } from "./state.js";
-import { nameOf } from "./views.js";
-import { load, render, switchTo } from "./workspace.js";
+} from "./controls.ts";
+import { modal, open, shut } from "./dialog.ts";
+import { valuesOf } from "./drafts.ts";
+import { $, type Html, html, show } from "./html.ts";
+import { draw } from "./icons.ts";
+import type { Abouts, Command, Draft, Fields, FormName } from "./model.ts";
+import { dispatch, newId, now } from "./store.ts";
+import { nameOf } from "./views.ts";
 
 const priorities = [
   "none",
@@ -56,7 +51,7 @@ export const step = (title = "", done = false) =>
     />${small("remove", "Remove", "X")}
   </header>`;
 const everybody = () =>
-  Array.from(state.people, ([id, name]) => ({ id, name }));
+  Array.from(now().people, ([id, name]) => ({ id, name }));
 const list = (text: string, between: RegExp) =>
   text
     .split(between)
@@ -75,37 +70,21 @@ const stepsIn = (form: HTMLFormElement) =>
     title: $<HTMLInputElement>("[placeholder]", row).value,
   }));
 
-/** What the form about a task shows. Without an ID it is a new one. */
-function taskIn(p: Project, id?: string, column?: string) {
+/** The project that a form is about, with what it shows and how that is read from it. */
+type Form<Name extends FormName> = (
+  about: Abouts[Name],
+  p: Project,
+) => {
+  content(values: Fields[Name]): Html;
+  read(form: HTMLFormElement): Fields[Name];
+};
+const task: Form<"task"> = ({ id }, p) => {
   const t = p.tasks.find((x) => x.id === id);
-  const stage = state.tab === "Backlog" ? "backlog" : "todo";
-  const first = p.columns.find((c) => c.stage === stage) ?? p.columns[0];
-  const values = {
-    title: t?.title ?? "",
-    description: t?.description ?? "",
-    // The button above the board names no column.
-    column: t?.column ?? (column || first?.id || ""),
-    assignee: t?.assignee ?? null,
-    priority: t?.priority ?? "none",
-    kind: t?.kind ?? "task",
-    start: t?.start ?? null,
-    due: t?.due ?? null,
-    labels: t?.labels ?? [],
-    cycle: t?.cycle ?? null,
-    parent: t?.parent ?? null,
-    estimate: t?.estimate ?? null,
-    blockedBy: t?.blockedBy ?? [],
-    links: t?.links ?? [],
-    checklist: t?.checklist ?? [],
-    comment: "",
-  };
-  type Fields = typeof values;
   const others = p.tasks
     .filter((x) => x !== t)
     .map((x) => ({ id: x.id, name: x.id + " " + x.title }));
   return {
-    values,
-    content: (v: Fields) =>
+    content: (v) =>
       html`${input("title", "Title", v.title, html`required autofocus maxlength="240"`)}
         ${area("description", "Description", v.description)}
         <div class="grid">
@@ -114,7 +93,7 @@ function taskIn(p: Project, id?: string, column?: string) {
             blank("Unassigned"),
             ...options(everybody(), v.assignee),
             // Somebody who left keeps an old task, but cannot be assigned again.
-            ...(v.assignee && !state.people.has(v.assignee)
+            ...(v.assignee && !now().people.has(v.assignee)
               ? [option(v.assignee, nameOf(v.assignee), v.assignee)]
               : []),
           ])}
@@ -152,9 +131,9 @@ function taskIn(p: Project, id?: string, column?: string) {
             </article>`,
         )}
         ${area("comment", "Comment", v.comment)}`,
-    read(from: HTMLFormElement): Fields {
+    read(from) {
       const form = new FormData(from);
-      const val = (name: keyof Fields) => read(form, name);
+      const val = (name: keyof Fields["task"]) => read(form, name);
       return {
         title: val("title"),
         description: val("description"),
@@ -164,7 +143,7 @@ function taskIn(p: Project, id?: string, column?: string) {
         kind: pick(form, "kind", kinds),
         start: val("start") || null,
         due: val("due") || null,
-        labels: labelsIn(val("labels"), values.labels),
+        labels: labelsIn(val("labels"), t?.labels ?? []),
         cycle: val("cycle") || null,
         parent: val("parent") || null,
         estimate: val("estimate") ? Number(val("estimate")) : null,
@@ -174,37 +153,32 @@ function taskIn(p: Project, id?: string, column?: string) {
         comment: val("comment"),
       };
     },
-    edits(changed: Partial<Fields>, all: Fields): Edit[] {
-      const { column, comment, ...fields } = changed;
-      const { column: _, comment: __, ...every } = all;
-      const task = t?.id ?? p.key + "-" + (p.tasks.length + 1);
-      const edits: Edit[] = [];
-      if (!t) edits.push({ type: "create", column: all.column, fields: every });
-      else {
-        if (Object.keys(fields).length)
-          edits.push({ type: "update", task, fields });
-        if (column) edits.push({ type: "move", task, column });
-      }
-      if (comment) edits.push({ type: "comment", task, body: comment });
-      return edits;
-    },
   };
-}
-export function taskForm(p: Project, t?: Task, column?: string) {
+};
+export function taskForm(p: Project, t?: Task, column = "") {
   if (t?.archived) {
-    const { content, values } = taskIn(p, t.id);
-    return open(
-      t.id,
-      html`<fieldset disabled>${content(values)}</fieldset>`,
-      () => click({ type: "archive", task: t.id, archived: false }),
-      "Restore task",
-    );
+    const about = { id: t.id, column };
+    const { content } = task(about, p);
+    return open({
+      title: t.id,
+      content: html`<fieldset disabled>
+        ${content(valuesOf.task(p, about))}
+      </fieldset>`,
+      save: () => click({ type: "archive", task: t.id, archived: false }),
+      submit: "Restore task",
+    });
   }
-  return edit(
-    t?.id ?? "New task",
-    (now) => taskIn(now, t?.id, column),
-    t ? "Save changes" : "Create task",
-    t && btn("hideTask", "Archive", "Archive", t.id),
+  const stage = now().tab === "Backlog" ? "backlog" : "todo";
+  const first = p.columns.find((c) => c.stage === stage) ?? p.columns[0];
+  // The button above the board names no column.
+  const about = { id: t?.id, column: column || first?.id || "" };
+  edit(
+    { form: "task", about },
+    {
+      title: t?.id ?? "New task",
+      submit: t ? "Save changes" : "Create task",
+      extra: t && btn("hideTask", "Archive", "Archive", t.id),
+    },
   );
 }
 
@@ -235,121 +209,241 @@ const columnsIn = (form: HTMLFormElement) =>
       };
     },
   );
+const settings: Form<"settings"> = () => ({
+  content: (v) =>
+    html`${input("name", "Name", v.name, html`required`)}${area("description", "Description", v.description)}
+      <header>
+        <b>Workflow and work limits</b>${small("addCol", "New column", "Plus")}
+      </header>
+      <p>
+        Move tasks out before removing a column. An empty limit means unlimited
+        work.
+      </p>
+      <div
+        id="columns"
+        data-list="columns"
+        aria-label="Workflow and work limits"
+      >
+        ${v.columns.map(colForm)}
+      </div>`,
+  read(from) {
+    const form = new FormData(from);
+    return {
+      name: read(form, "name"),
+      description: read(form, "description"),
+      columns: columnsIn(from),
+    };
+  },
+});
 export const settingsForm = () =>
-  edit<Pick<Project, "name" | "description" | "columns">>(
-    "Project settings",
-    ({ name, description, columns }) => ({
-      values: { name, description, columns },
-      content: (v) =>
-        html`${input("name", "Name", v.name, html`required`)}${area("description", "Description", v.description)}
-          <header>
-            <b>Workflow and work limits</b
-            >${small("addCol", "New column", "Plus")}
-          </header>
-          <p>
-            Move tasks out before removing a column. An empty limit means
-            unlimited work.
-          </p>
-          <div
-            id="columns"
-            data-list="columns"
-            aria-label="Workflow and work limits"
-          >
-            ${v.columns.map(colForm)}
-          </div>`,
-      read(from) {
-        const form = new FormData(from);
-        return {
-          name: read(form, "name"),
-          description: read(form, "description"),
-          columns: columnsIn(from),
-        };
-      },
-      edits(changed, all) {
-        if (!all.columns.some((c) => c.stage !== "backlog"))
-          throw Error("Keep at least one board column.");
-        return [{ type: "configure", ...changed }];
-      },
-    }),
-    "Save changes",
-    btn("hideProject", "Archive", "Archive"),
+  edit(
+    { form: "settings", about: null },
+    {
+      title: "Project settings",
+      extra: btn("hideProject", "Archive", "Archive"),
+    },
   );
 
+const cycle: Form<"cycle"> = () => ({
+  content: (v) =>
+    html`${input("name", "Name", v.name, html`required`)}${input("start", "Starts", v.start, html`required type="date"`)}${input("end", "Ends", v.end, html`required type="date"`)}`,
+  read(from) {
+    const form = new FormData(from);
+    return {
+      name: read(form, "name"),
+      start: read(form, "start"),
+      end: read(form, "end"),
+    };
+  },
+});
+export const cycleForm = (_: Project, chosen: string) =>
+  edit(
+    { form: "cycle", about: { id: chosen || crypto.randomUUID() } },
+    { title: "Cycle" },
+  );
+
+const view: Form<"view"> = () => ({
+  content: ({ name }) =>
+    input("name", "View name", name, html`required autofocus`),
+  read: (from) => ({ name: read(new FormData(from), "name") }),
+});
+export const viewForm = () =>
+  edit(
+    { form: "view", about: { filter: now().filter } },
+    { title: "Save shared view" },
+  );
+
+const forms: { [Name in FormName]: Form<Name> } = {
+  task,
+  settings,
+  cycle,
+  view,
+};
+const drafts: {
+  [Name in FormName]: (
+    about: Abouts[Name],
+    before: Fields[Name],
+    mine: Fields[Name],
+  ) => Draft;
+} = {
+  task: (about, before, mine) => ({ form: "task", about, before, mine }),
+  settings: (about, before, mine) => ({
+    form: "settings",
+    about,
+    before,
+    mine,
+  }),
+  cycle: (about, before, mine) => ({ form: "cycle", about, before, mine }),
+  view: (about, before, mine) => ({ form: "view", about, before, mine }),
+};
+type Subject<Name extends FormName> = { form: Name; about: Abouts[Name] };
+/** The form as it would show this project now, with the values as it gives them back, for example without spaces around a text. */
+function shown<Name extends FormName>(
+  { form, about }: Subject<Name>,
+  p: Project,
+) {
+  const { content, read } = forms[form](about, p);
+  const place = document.createElement("form");
+  show(place, content(valuesOf[form](p, about)));
+  return { place, content, read, values: read(place) };
+}
+export const valuesNow = <Name extends FormName>(
+  subject: Subject<Name>,
+  p: Project,
+) => shown(subject, p).values;
+
+/** One click, without a form in which to choose. */
+export const click = (edit: Edit) =>
+  dispatch({
+    type: "click",
+    id: newId(),
+    edit,
+    requestId: crypto.randomUUID(),
+  });
+
+/** Opens a form about the project that is shown. */
+function edit<Name extends FormName>(
+  subject: Subject<Name>,
+  words: { title: string; submit?: string; extra?: Html | "" | undefined },
+) {
+  const { project } = now();
+  if (!project) return;
+  const { content } = forms[subject.form](subject.about, project);
+  open({
+    ...words,
+    content: content(valuesOf[subject.form](project, subject.about)),
+    isAbout: true,
+    save(form) {
+      const start = now().dialog?.project;
+      if (!start) return;
+      const { values: before, read } = shown(subject, start);
+      const mine = read(form);
+      const data = new FormData(form);
+      for (const name in mine)
+        if (data.get("keep " + name) === "theirs") mine[name] = before[name];
+      const draft = drafts[subject.form](subject.about, before, mine);
+      dispatch({ type: "submit", draft, requestId: crypto.randomUUID() });
+    },
+  });
+}
+
+/** What a field is called and what is in it, in the words of the form. */
+function inWords(form: HTMLFormElement, name: string) {
+  const words = (
+    el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
+  ) =>
+    "selectedOptions" in el
+      ? el.selectedOptions[0]?.text.trim()
+      : el.type === "checkbox"
+        ? "checked" in el && el.checked && "✓"
+        : el.value;
+  const list = form.querySelector<HTMLElement>(`[data-list="${name}"]`);
+  if (list)
+    return {
+      label: list.ariaLabel ?? name,
+      text: Array.from(list.children, (row) =>
+        Array.from(row.querySelectorAll<HTMLInputElement>("input, select"))
+          .map(words)
+          .filter(Boolean)
+          .join(" "),
+      ).join(", "),
+    };
+  const field = $<HTMLInputElement>(`[name="${name}"]`, form);
+  return {
+    label: field.closest("label")?.firstChild?.textContent?.trim(),
+    text: words(field),
+  };
+}
+const choice = ({ label, text }: ReturnType<typeof inWords>, name: string) =>
+  html`<fieldset class="clash">
+    <legend>${label}</legend>
+    <label
+      ><input type="radio" name="keep ${name}" value="mine" checked />Mine, as
+      it is in the form</label
+    >
+    <label
+      ><input type="radio" name="keep ${name}" value="theirs" />Theirs:
+      ${text || "empty"}</label
+    >
+  </fieldset>`;
+
+/** Somebody else changed the same. Shows both, and keeps what was typed. */
+export function ask({
+  draft,
+  project,
+  clashes,
+  all,
+}: Extract<Command, { type: "ask" }>) {
+  const { place, content } = shown(draft, project);
+  const section = $("section", modal);
+  show(
+    section,
+    html`<p role="alert">
+        Somebody else changed this too. Choose what to keep, and save again.
+      </p>
+      ${clashes.map((name) => choice(inWords(place, name), name))}
+      ${content(all)}`,
+  );
+  section.scrollTop = 0;
+  draw();
+}
+
 export const projectForm = () =>
-  open(
-    "New project",
-    html`${input("name", "Project name", "", html`required autofocus`)}${input(
+  open({
+    title: "New project",
+    submit: "Create project",
+    content: html`${input("name", "Project name", "", html`required autofocus`)}${input(
       "key",
       "Key · up to 12 letters or digits, starting with a letter",
       "",
       html`required pattern="[A-Za-z][A-Za-z0-9]{0,11}"`,
     )}${area("description", "Description")}`,
-    async (form, to) => {
+    save(form) {
       const data = new FormData(form);
-      const key = read(data, "key").toUpperCase();
-      const change = to.unanswered() ?? {
-        project: key,
-        expectedRevision: 0,
-        requestId: crypto.randomUUID(),
-        edits: [
-          {
-            type: "createProject" as const,
-            name: read(data, "name"),
-            description: read(data, "description"),
-          },
-        ],
-      };
-      await to.commit(change);
-      // Whoever closed the form does something else by now.
-      if (!form.isConnected) return load();
-      close(form);
-      await switchTo(key);
+      const [name, description] = [
+        read(data, "name"),
+        read(data, "description"),
+      ];
+      dispatch({
+        type: "create",
+        change: {
+          project: read(data, "key").toUpperCase(),
+          expectedRevision: 0,
+          requestId: crypto.randomUUID(),
+          edits: [{ type: "createProject", name, description }],
+        },
+      });
     },
-    "Create project",
-  );
-
-export function cycleForm(_: Project, chosen: string) {
-  const id = chosen || crypto.randomUUID();
-  edit<{ name: string; start: string; end: string }>("Cycle", (p) => {
-    const c = p.cycles.find((x) => x.id === id);
-    return {
-      values: {
-        name: c?.name ?? "",
-        start: c?.start ?? "",
-        end: c?.end ?? "",
-      },
-      content: (v) =>
-        html`${input("name", "Name", v.name, html`required`)}${input("start", "Starts", v.start, html`required type="date"`)}${input("end", "Ends", v.end, html`required type="date"`)}`,
-      read(from) {
-        const form = new FormData(from);
-        return {
-          name: read(form, "name"),
-          start: read(form, "start"),
-          end: read(form, "end"),
-        };
-      },
-      edits: (_, all) => [{ type: "saveCycle", cycle: { id, ...all } }],
-    };
   });
-}
-export const viewForm = () =>
-  edit("Save shared view", () => ({
-    values: { name: "" },
-    content: ({ name }) =>
-      input("name", "View name", name, html`required autofocus`),
-    read: (from) => ({ name: read(new FormData(from), "name") }),
-    edits: (_, { name }) => [
-      { type: "saveView", view: { name, filter: state.filter } },
-    ],
-  }));
 
 /** Stands for tasks without an assignee, because an empty choice means anyone. */
 const NOBODY = "~";
 export function filterForm(p: Project) {
-  const { filter } = state;
-  open(
-    "Filter tasks",
-    html`<div class="grid">
+  const { filter } = now();
+  open({
+    title: "Filter tasks",
+    submit: "Apply filters",
+    content: html`<div class="grid">
         ${dropdown("assignee", "Assignee", [
           blank("Anyone"),
           option(NOBODY, "Unassigned", filter.assignee === null ? NOBODY : ""),
@@ -358,7 +452,7 @@ export function filterForm(p: Project) {
         ${dropdown("priority", "Priority", [blank("Any"), ...choices(priorities, filter.priority)])}
         ${dropdown("kind", "Type", [blank("Any"), ...choices(kinds, filter.kind)])}
         ${dropdown("cycle", "Cycle", [blank("Any"), ...options(p.cycles, filter.cycle)])}
-        ${input("label", "Label", filter.label)}${input("dueBy", "Due by", filter.dueBy, html`type="date"`)}
+        ${input("label", "Label", filter.label, html`maxlength="160"`)}${input("dueBy", "Due by", filter.dueBy, html`type="date"`)}
       </div>
       <header>
         <input
@@ -374,22 +468,30 @@ export function filterForm(p: Project) {
           ${filter.blocked && "checked"}
         /><label for="blocked">Blocked</label>
       </header>`,
-    async (form) => {
+    save(form) {
       const data = new FormData(form);
-      const chosen = ["priority", "kind", "cycle", "label", "dueBy"]
-        .map((name) => [name, read(data, name)])
-        .filter(([, value]) => value);
-      const assignee = read(data, "assignee");
-      state.filter = filters.parse({
-        ...(state.filter.text ? { text: state.filter.text } : {}),
-        ...Object.fromEntries(chosen),
+      const chosen = (name: string) => read(data, name);
+      const [assignee, cycle, label, dueBy] = [
+        chosen("assignee"),
+        chosen("cycle"),
+        chosen("label"),
+        chosen("dueBy"),
+      ];
+      const priority = priorities.find((x) => x === chosen("priority"));
+      const kind = kinds.find((x) => x === chosen("kind"));
+      const next: Filter = {
+        ...(filter.text ? { text: filter.text } : {}),
+        ...(priority && { priority }),
+        ...(kind && { kind }),
+        ...(cycle && { cycle }),
+        ...(label && { label }),
+        ...(dueBy && { dueBy }),
         ...(assignee && { assignee: assignee === NOBODY ? null : assignee }),
         ...(data.has("overdue") && { overdue: true }),
         ...(data.has("blocked") && { blocked: true }),
-      });
-      close(form);
-      render();
+      };
+      shut();
+      dispatch({ type: "filter", filter: next });
     },
-    "Apply filters",
-  );
+  });
 }

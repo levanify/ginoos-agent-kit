@@ -10,7 +10,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { z } from "zod";
 
 const { BENCH_OUT, BENCH_VERSION, BENCH_MACHINE, PATH } = process.env;
 if (!BENCH_OUT) throw Error("Run it with `pnpm bench`");
@@ -72,13 +71,19 @@ const server = spawn(process.execPath, [resolve("dist/server.js")], {
   stdio: ["ignore", "pipe", "inherit"],
 });
 
-const answer = z.object({
-  result: z.object({
-    isError: z.boolean().default(false),
-    content: z.tuple([z.object({ text: z.string() })]),
-  }),
-});
-const found = z.array(z.object({ id: z.string(), title: z.string() }));
+/** What each tool answers with, as far as a job looks at it. */
+type Answers = {
+  search: { id: string; title: string }[];
+  metrics: object;
+  project: { tasks: unknown[] };
+  task: { revision: number; task: { column: string } };
+  members: { members: { id: string }[] };
+  projects: { projects: { revision: number }[] };
+  commit: { revision: number };
+};
+type Answer = {
+  result: { isError?: boolean; content: [{ text: string }] };
+};
 
 try {
   await new Promise<void>((ready, failed) => {
@@ -97,13 +102,14 @@ try {
     headers: { origin, cookie, "content-type": "application/json" },
     body: "{}",
   });
-  const { connecting } = z
-    .object({ connecting: z.object({ key: z.string() }) })
-    .parse(await me.json());
+  const { connecting }: { connecting: { key: string } } = await me.json();
 
   let used = { read: 0, calls: 0, ms: 0 };
   /** One call of the agent. It reads the whole answer. */
-  const use = async <T>(name: string, args: object, shape: z.ZodType<T>) => {
+  const use = async <Name extends keyof Answers>(
+    name: Name,
+    args: object,
+  ): Promise<Answers[Name]> => {
     const start = performance.now();
     const response = await fetch(`${origin}/mcp`, {
       method: "POST",
@@ -119,26 +125,22 @@ try {
         params: { name, arguments: args },
       }),
     });
-    const { result } = answer.parse(await response.json());
+    const { result }: Answer = await response.json();
     const [{ text }] = result.content;
     assert(!result.isError, `${name}: ${text}`);
     used.ms += performance.now() - start;
     used.calls++;
     used.read += text.length;
-    return shape.parse(JSON.parse(text));
+    return JSON.parse(text);
   };
   let commits = 0;
   const commit = (project: string, revision: number, edits: object[]) =>
-    use(
-      "commit",
-      {
-        project,
-        expectedRevision: revision,
-        requestId: `request-${++commits}`,
-        edits,
-      },
-      z.object({ revision: z.number() }),
-    );
+    use("commit", {
+      project,
+      expectedRevision: revision,
+      requestId: `request-${++commits}`,
+      edits,
+    });
 
   type Job = (project: string, made: Made[]) => Promise<void>;
   const titleOf = (made: Made[]) => {
@@ -150,7 +152,7 @@ try {
   const jobs: Record<string, Job> = {
     "what is overdue for me": async (project, made) => {
       const filter = { assignee: "me", overdue: true };
-      const tasks = await use("search", { project, filter }, found);
+      const tasks = await use("search", { project, filter });
       const right = made.filter(
         ({ column, fields: { assignee, due } }) =>
           assignee === "me" && due && due < day(0) && column !== "done",
@@ -159,51 +161,36 @@ try {
     },
     "find a task by its title": async (project, made) => {
       const filter = { text: titleOf(made) };
-      const tasks = await use("search", { project, filter }, found);
+      const tasks = await use("search", { project, filter });
       assert(tasks.some(({ title }) => title === filter.text));
     },
     "which tasks are in progress": async (project, made) => {
       const filter = { column: "doing" };
-      const tasks = await use("search", { project, filter }, found);
+      const tasks = await use("search", { project, filter });
       const right = made.filter(({ column }) => column === "doing");
       assert.equal(tasks.length, right.length);
     },
     "how is the project doing": async (project) => {
-      await use("metrics", { project }, z.looseObject({}));
+      await use("metrics", { project });
     },
     "read the whole project": async (project, made) => {
-      const { tasks } = await use(
-        "project",
-        { project },
-        z.object({ tasks: z.array(z.unknown()) }),
-      );
+      const { tasks } = await use("project", { project });
       assert.equal(tasks.length, made.length);
     },
     "move a task": async (project, made) => {
       const filter = { text: titleOf(made) };
-      const [first] = await use("search", { project, filter }, found);
+      const [first] = await use("search", { project, filter });
       assert(first);
       const read = { project, task: first.id };
-      const shape = z.object({
-        revision: z.number(),
-        task: z.object({ column: z.string() }),
-      });
-      const { revision } = await use("task", read, shape);
+      const { revision } = await use("task", read);
       const move = { type: "move", task: first.id, column: "review" };
       await commit(project, revision, [move]);
-      const { task } = await use("task", read, shape);
+      const { task } = await use("task", read);
       assert.equal(task.column, "review");
     },
     "give somebody a new task": async (project) => {
-      const people = z.object({
-        members: z.array(z.object({ id: z.string() })),
-      });
-      const { members } = await use("members", {}, people);
-      const { projects } = await use(
-        "projects",
-        { text: project },
-        z.object({ projects: z.array(z.object({ revision: z.number() })) }),
-      );
+      const { members } = await use("members", {});
+      const { projects } = await use("projects", { text: project });
       const [member, board] = [members[0], projects[0]];
       assert(member && board);
       const fields = { title: "Call the bank", assignee: member.id };
