@@ -31,3 +31,8 @@ export function endingOf(name: string): Ending | undefined {
   const word = /\.([a-z]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
   return isEnding(word) ? word : undefined;
 }
+
+export function hasPages(name: string): boolean {
+  const ending = endingOf(name);
+  return ending !== undefined && ENDINGS[ending].pages;
+}
