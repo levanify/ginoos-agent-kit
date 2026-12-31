@@ -40,6 +40,23 @@ for (const p of ['gmail', 'outlook'] as const) {
     await assert.rejects(auth.finish('one', p, 'browser', denied))
   })
 }
+test('a provider that wants to be left alone says for how long in seconds or with a date', async () => {
+  const at = Date.now() + 300000
+  for (const [said, wait] of [
+    ['30', 30000],
+    [new Date(at).toUTCString(), 300000],
+    [new Date(at - 900000).toUTCString(), 60000],
+    ['soon', 60000],
+  ] as const) {
+    const { a, api, db } = await fake('gmail', () =>
+      json({}, { status: 429, headers: { 'retry-after': said } }),
+    )
+    const before = Date.now()
+    await assert.rejects(api.metadata('id'), /limit/)
+    const waits = must((await db.account(whoOf(a), a.id)).backoff) - before
+    assert.ok(waits > wait - 2000 && waits < wait + 30000, said + ' gave ' + waits)
+  }
+})
 test('rotated refresh grant saved, origin checks, authorization failures and quota backoff', async () => {
   const { a, api, db, calls, mail } = await fake('gmail', (path, init) => {
     if (path === '/token') return json({ access_token: 'new', refresh_token: 'rotated', expires_in: 3600 })

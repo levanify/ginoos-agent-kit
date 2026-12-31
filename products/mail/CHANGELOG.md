@@ -5,6 +5,7 @@
 Agent Mail is written with Effect now. For you nothing changes: the same addresses, answers, page and stored data.
 
 - New: `agent-mail-sdk/effect` has the SDK for programs that use Effect 4. Each call is an effect that fails with `MailRefused` or `MailUnreachable`. `agent-mail-sdk` stays as it is and needs no package.
+- When Gmail or Outlook says with a date how long to wait, Agent Mail waits until then. Before, it always waited one minute.
 
 ## 0.2.0
 

@@ -56,6 +56,12 @@ export function addressOf(provider: Local['provider'], path: string): Result.Res
     : Result.fail(wrongPlace())
 }
 
+/** How long a provider wants to be left alone, in milliseconds. It gives seconds or a date. A minute if it is unclear. */
+const waitOf = (said: string | null, now: number) => {
+  const seconds = Number(said) || (Date.parse(said ?? '') - now) / 1000
+  return seconds > 0 ? 1000 * seconds : 60000
+}
+
 export class Remotes extends Context.Service<Remotes>()('agent-mail/Remotes', {
   make: Effect.gen(function* () {
     const store = yield* Store,
@@ -94,8 +100,8 @@ export class Remotes extends Context.Service<Remotes>()('agent-mail/Remotes', {
         if (status === 404 || status === 410) return yield* goneThere(status)
         if (status === 412) return yield* changedThere()
         if (status === 429 || (status === 403 && /rateLimit|quota/i.test(text))) {
-          const seconds = Number(headers.get('Retry-After')) || 60
-          yield* store.change(a, { backoff: (yield* Clock.currentTimeMillis) + 1000 * seconds })
+          const now = yield* Clock.currentTimeMillis
+          yield* store.change(a, { backoff: now + waitOf(headers.get('Retry-After'), now) })
           return yield* throttled()
         }
         return ok ? text : yield* providerFailed(status)
