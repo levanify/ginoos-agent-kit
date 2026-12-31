@@ -1,3 +1,14 @@
+# v0.4.0 · Postgres
+
+- CRM keeps its data in Postgres: on a server that `DATABASE_URL` names, or built in, without anything to install. Several CRM servers can share one database.
+- **Upgrade:** stop everything that uses `data/crm.sqlite`, make a copy of it, and start. The data moves by itself into the folder `data/crm.sqlite.postgres`, and the old file stays as it was. `SQLITE_FILE` fills a new database on a server from the old file. Read [Upgrading](README.md#upgrading).
+- The built-in database is for one process at a time. Stop CRM before you run `pnpm member`, `pnpm privacy` or `pnpm backup`, and connect agents over HTTP and not over stdio while it runs. With a Postgres server all of them work beside it, as before.
+- `pnpm backup FILE` writes a `.tar` of the folder now, and only for the built-in database. For a server, use `pg_dump`.
+- Without settings, a new CRM keeps its data in the folder `data/crm`. `CRM_DB` names another folder, or the file of an earlier version.
+- Postgres itself keeps organizations apart as well, as a second lock behind the checks of CRM.
+- `pnpm privacy restrict` is safe while CRM runs with a server.
+- Tools, endpoints, answers and tokens are the same.
+
 # v0.3.0 · Many organizations
 
 - One CRM serves any number of Agent Access organizations. Every record, revision, receipt and event belongs to one, and no request reaches another.

@@ -10,8 +10,9 @@ pnpm build && pnpm test:browser     # run it after a change of the page. CHROMIU
 pnpm build && pnpm demo             # http://localhost:4620 with sample data
 ```
 
-`node --test tests/organizations.test.ts` runs one file, and needs no build. `FC_RUNS=3000 node --test tests/random.test.ts` looks for
-rare cases, as `.github/workflows/nightly.yml` does.
+`node --test tests/organizations.test.ts` runs one file, and needs no build. Each test gets a new database: one in
+memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI does both.
+`FC_RUNS=3000 node --test tests/random.test.ts` looks for rare cases, as `.github/workflows/nightly.yml` does.
 
 ## Where things go
 
@@ -23,7 +24,7 @@ rare cases, as `.github/workflows/nightly.yml` does.
 | What a search finds, and in which order        | `src/search.ts`, then `tests/search.test.ts`                                                         |
 | Who gets in, with Agent Access and without     | `src/people.ts`. What it asks about others is in `src/directory.ts`                                  |
 | Who belongs to an organization, roles, tokens  | `src/members.ts`, and `src/member.ts` for its commands                                               |
-| What is stored                                 | A new step at the end of `src/migrations.ts`                                                         |
+| What is stored                                 | A new step at the end of `src/migrations.ts`. `src/sqlite.ts` only takes over files of old versions  |
 | A tool for agents                              | `src/tools.ts`, then its example in `tests/tools.test.ts`, and `catalogue.json`                      |
 | A route                                        | `src/http.ts` and `src/openapi.ts`, then `src/client.ts` and `catalogue.json`                        |
 | A reason to refuse                             | `src/errors.ts`, then the table in `docs/integrations.md`                                            |
@@ -33,24 +34,25 @@ rare cases, as `.github/workflows/nightly.yml` does.
 
 ## Rules
 
-| Rule                                                                                                                                                                   | Enforced by                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| A query names its organization. `db.of(organization)` fills it in, and is the only way to the rows                                                                     | The type `Scoped` in `src/database.ts`, SQLite, `tests/organizations.test.ts` |
-| Only `src/database.ts` opens SQLite                                                                                                                                    | Lint, `noRestrictedImports`                                                   |
-| Only `src/people.ts` and `src/directory.ts` ask Agent Access about people. Everything behind them works with a `Session`                                               | Lint, `noRestrictedImports`                                                   |
-| The page uses `src/client.ts` and `src/views.tsx`, and nothing else of the server                                                                                      | Lint, `noRestrictedImports`                                                   |
-| Released migrations never change. Add a step instead                                                                                                                   | Hashes in `tests/migrations.test.ts`                                          |
-| An upgrade loses no record, revision, receipt or privacy                                                                                                               | Databases of v0.1 and v0.2 in `tests/migrations.test.ts`                      |
-| Tool names, inputs and contracts stay the same. `UPDATE_CONTRACT=1` changes `tests/kit-contract.json`, only for what agents should see                                 | `tests/contract.test.ts`                                                      |
-| A refusal has a code from `REFUSALS`, and a code keeps its meaning                                                                                                     | The type `RefusalCode`, `tests/contract.test.ts`                              |
-| The same key gives the first receipt and writes once. Record, history, receipt and event are one transaction                                                           | `tests/crm.test.ts`, `tests/organizations.test.ts`                            |
-| A record that somebody may not see answers like one that does not exist                                                                                                | `tests/tools.test.ts`, `tests/random.test.ts`                                 |
-| A request asks Agent Access about its own person and the members it names. Only `workspace` and `settings` read everybody, once a minute                               | `tests/directory.test.ts`                                                     |
-| Each action of an agent is reported once, through every door, and never with something that somebody wrote. A request reaches `Crm` only through `act` of its `Caller` | The type `Entered` in `src/people.ts`, `tests/actions.test.ts`                |
-| Every tool has an example that runs as every role, twice and with old state                                                                                            | The type `Record<ToolName, Example>` in `tests/tools.test.ts`                 |
-| `catalogue.json` names a test for every tool, endpoint, export, command and panel                                                                                      | `tests/catalogue.test.ts`, `scripts/standard.mjs`                             |
-| `version` in `src/version.ts` and `package.json` is the same                                                                                                           | `tests/contract.test.ts`                                                      |
-| No `any`, no `!`, no forgotten promise, no import cycle, at most 500 lines a file                                                                                      | Lint, `scripts/standard.mjs`                                                  |
+| Rule                                                                                                                                                                                                                           | Enforced by                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| A query names its organization as `$1`. `db.of(organization)` fills it in, and is the only way to the rows. Rules on rows hide those of others from a query that asks for them. A new table needs `own` in `src/migrations.ts` | The type `Scoped` in `src/database.ts`, Postgres, `tests/organizations.test.ts` |
+| What is written because of what was read is in one `write`, which has the organization to itself. `read` cannot write                                                                                                          | Postgres, `tests/concurrent.test.ts`                                            |
+| Only `src/database.ts` opens the database                                                                                                                                                                                      | Lint, `noRestrictedImports`                                                     |
+| Only `src/people.ts` and `src/directory.ts` ask Agent Access about people. Everything behind them works with a `Session`                                                                                                       | Lint, `noRestrictedImports`                                                     |
+| The page uses `src/client.ts` and `src/views.tsx`, and nothing else of the server                                                                                                                                              | Lint, `noRestrictedImports`                                                     |
+| Released migrations never change. Add a step instead                                                                                                                                                                           | Hashes in `tests/migrations.test.ts`                                            |
+| An upgrade loses no record, revision, receipt or privacy                                                                                                                                                                       | Files of v0.1, v0.2 and v0.3 in `tests/migrations.test.ts`                      |
+| Tool names, inputs and contracts stay the same. `UPDATE_CONTRACT=1` changes `tests/kit-contract.json`, only for what agents should see                                                                                         | `tests/contract.test.ts`                                                        |
+| A refusal has a code from `REFUSALS`, and a code keeps its meaning                                                                                                                                                             | The type `RefusalCode`, `tests/contract.test.ts`                                |
+| The same key gives the first receipt and writes once. Record, history, receipt and event are one transaction                                                                                                                   | `tests/crm.test.ts`, `tests/organizations.test.ts`                              |
+| A record that somebody may not see answers like one that does not exist                                                                                                                                                        | `tests/tools.test.ts`, `tests/random.test.ts`                                   |
+| A request asks Agent Access about its own person and the members it names. Only `workspace` and `settings` read everybody, once a minute                                                                                       | `tests/directory.test.ts`                                                       |
+| Each action of an agent is reported once, through every door, and never with something that somebody wrote. A request reaches `Crm` only through `act` of its `Caller`                                                         | The type `Entered` in `src/people.ts`, `tests/actions.test.ts`                  |
+| Every tool has an example that runs as every role, twice and with old state                                                                                                                                                    | The type `Record<ToolName, Example>` in `tests/tools.test.ts`                   |
+| `catalogue.json` names a test for every tool, endpoint, export, command and panel                                                                                                                                              | `tests/catalogue.test.ts`, `scripts/standard.mjs`                               |
+| `version` in `src/version.ts` and `package.json` is the same                                                                                                                                                                   | `tests/contract.test.ts`                                                        |
+| No `any`, no `!`, no forgotten promise, no import cycle, at most 500 lines a file                                                                                                                                              | Lint, `scripts/standard.mjs`                                                    |
 
 - Members are never deleted, because records and history name them. Whoever left is `former`.
 - The digest of a receipt is made from the method, the path and the data. Old keys stop working if that changes.

@@ -1,6 +1,6 @@
-# Agent integrations · v0.3.0
+# Agent integrations · v0.4.0
 
-Build and start the service as described in the [README](../README.md). Every way in uses the same access checks, validation, history and SQLite transactions.
+Build and start the service as described in the [README](../README.md). Every way in uses the same access checks, validation, history and transactions.
 
 ## Who is asking
 
@@ -19,7 +19,7 @@ CRM tells Agent Access what an agent did, over MCP and HTTP alike, under the nam
 
 Use **Streamable HTTP** at `http://localhost:4620/mcp`. The endpoint accepts stateless POST requests. With Agent Access, a client that asks without a token learns where to sign in. Kit uses the same address: it gets the names below without `crm_`, a view of single records, and its trace is kept with each write.
 
-A CRM on its own also works over stdio, on a trusted host with access to the database. Use absolute paths, and take the token from the client's secret store.
+A CRM on its own also works over stdio, on a trusted host with access to the database. Take the token from the client's secret store. The example uses a Postgres server, which any number of processes can share. For the built-in database, set `CRM_DB` to the absolute path of its folder instead. Then only one process can use it, so use HTTP while the server runs.
 
 ```json
 {
@@ -28,7 +28,7 @@ A CRM on its own also works over stdio, on a trusted host with access to the dat
       "command": "node",
       "args": ["/absolute/path/agent-crm-sdk/dist/src/mcp.js"],
       "env": {
-        "CRM_DB": "/absolute/path/agent-crm-sdk/data/crm.sqlite",
+        "DATABASE_URL": "postgres://crm:PASSWORD@localhost/crm",
         "CRM_TOKEN": "REPLACE_WITH_DEDICATED_MEMBER_TOKEN"
       }
     }

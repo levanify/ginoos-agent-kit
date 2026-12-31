@@ -1,13 +1,11 @@
 /** catalogue.json lists all that others can call. The names come from the code, so nothing can be forgotten. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import * as client from "../src/client.ts";
-import { Database } from "../src/database.ts";
 import { application } from "../src/http.ts";
 import * as schema from "../src/schema.ts";
-import { organizations, temporary } from "./crew.ts";
+import { database, organizations } from "./crew.ts";
 import { run } from "./shell.ts";
 
 const read = (path: string) =>
@@ -34,8 +32,8 @@ test("the catalogue has every tool and panel", async (t) => {
   );
 });
 
-test("the catalogue has every endpoint", () => {
-  const { routes } = application(new Database(":memory:"), "http://localhost");
+test("the catalogue has every endpoint", async (t) => {
+  const { routes } = application(await database(t), "http://localhost");
   const offered = routes
     // Those with a star stand in front of others, or refuse what is not there.
     .filter(({ method, path }) => method !== "ALL" && !path.endsWith("*"))
@@ -67,15 +65,13 @@ test("the catalogue has everything that the package exports", () => {
   ]);
 });
 
-test("the catalogue has every command and what comes after it", (t) => {
-  const CRM_DB = join(temporary(t), "crm.sqlite");
-  new Database(CRM_DB).close();
+test("the catalogue has every command and what comes after it", () => {
   const commands = Object.entries<string>(manifest.scripts).flatMap(
     ([name, script]) => {
       const file = /^node dist\/src\/(\w+)\.js/.exec(script)?.[1];
       if (!file) return [];
       if (!/parseArgs/.test(read(`src/${file}.ts`))) return [`pnpm ${name}`];
-      const { stderr } = run(file, ["unknown"], { CRM_DB });
+      const { stderr } = run(file, ["unknown"], {});
       const after = [...stderr.matchAll(/^ {2}([a-z]+)(?: [A-Z]|$)/gm)];
       return after.map(([, word]) => `pnpm ${name} ${word}`);
     },

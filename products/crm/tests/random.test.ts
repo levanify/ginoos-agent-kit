@@ -1,34 +1,38 @@
 /** Rules with endless input, checked with random input. FC_RUNS=3000 looks for longer, as the nightly run does. */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import * as fc from "fast-check";
 import { Crm } from "../src/crm.ts";
-import { Database } from "../src/database.ts";
+import type { Database } from "../src/database.ts";
 import { localDirectory } from "../src/directory.ts";
 import { CrmError } from "../src/errors.ts";
-import { LOCAL, Members } from "../src/members.ts";
 import { type Kind, kinds, linksOf } from "../src/schema.ts";
 import { fold } from "../src/search.ts";
-import { first } from "./crew.ts";
+import { database, first, membersOf } from "./crew.ts";
 
 const numRuns = Number(process.env.FC_RUNS ?? 30);
 const due = "2026-05-01";
 const occurredAt = "2026-05-01T09:00:00Z";
 
-/** Three editors of one CRM. */
-function team() {
-  const db = new Database(":memory:");
-  const members = new Members(db.of(LOCAL));
-  const ids = ["Alex", "Pat", "Robin"].map((name) => members.add(name).id);
+/** Three editors of an organization that nobody used before. */
+async function team(db: Database) {
+  const organization = randomUUID();
+  const ids = await membersOf(db, organization, async (members) => {
+    const added = [];
+    for (const name of ["Alex", "Pat", "Robin"])
+      added.push((await members.add(name)).id);
+    return added;
+  });
   const crms = ids.map(
     (member) =>
       new Crm(
         db,
-        { organization: LOCAL, member, write: true, via: "api" },
+        { organization, member, write: true, via: "api" },
         localDirectory,
       ),
   );
-  return { db, ids, crms };
+  return { ids, crms };
 }
 const codeOf = async (work: () => unknown) => {
   try {
@@ -67,10 +71,11 @@ const step = fc.oneof(
 );
 const both = (a: Set<number>, b: Set<number>) => a.intersection(b);
 
-test("nobody sees or changes a record through any way in that its rules hide from them", async () => {
+test("nobody sees or changes a record through any way in that its rules hide from them", async (t) => {
+  const db = await database(t);
   await fc.assert(
     fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
-      const { db, ids, crms } = team();
+      const { ids, crms } = await team(db);
       const crmOf = (n: number) => crms[n] ?? assert.fail();
       const idOf = (n: number) => ids[n] ?? assert.fail();
       const all = new Set([0, 1, 2]);
@@ -154,13 +159,12 @@ test("nobody sees or changes a record through any way in that its rules hide fro
         for (const kind of kinds) {
           const found = workspace[kind].map(({ id }) => id).sort();
           assert.deepEqual(found, idsOf(kind));
-          const listed = crm
-            .list(kind, { limit: 500 })
-            .items.map(({ id }) => id);
+          const { items } = await crm.list(kind, { limit: 500 });
+          const listed = items.map(({ id }) => id);
           assert.deepEqual(listed.sort(), idsOf(kind));
         }
-        const mine = crm.followUps({ ownerId: idOf(n) }).map(({ id }) => id);
-        for (const id of mine) assert.ok(idsOf("tasks").includes(id));
+        const mine = await crm.followUps({ ownerId: idOf(n) });
+        for (const { id } of mine) assert.ok(idsOf("tasks").includes(id));
         for (const { kind, id, audience } of known) {
           const code = audience.has(n) ? null : "not_found";
           assert.equal(await codeOf(() => crm.get(kind, id)), code);
@@ -171,20 +175,20 @@ test("nobody sees or changes a record through any way in that its rules hide fro
             assert.equal(await codeOf(() => crm.update(kind, id, edit)), code);
             continue;
           }
-          const { deals, tasks, interactions } = crm.context(kind, id);
+          const { deals, tasks, interactions } = await crm.context(kind, id);
           for (const near of [...deals, ...tasks, ...interactions]) {
             assert.ok(seen.some((one) => one.id === near.id));
             assert.ok(linksOf({ ...near }).includes(id));
           }
         }
       }
-      db.close();
     }),
     { numRuns },
   );
 });
 
-test("however requests are repeated and mixed, each key writes once and each version follows the last", async () => {
+test("however requests are repeated and mixed, each key writes once and each version follows the last", async (t) => {
+  const db = await database(t);
   const request = fc.record({
     by: fc.nat(1),
     key: fc.option(fc.nat(3), { nil: undefined }),
@@ -194,7 +198,7 @@ test("however requests are repeated and mixed, each key writes once and each ver
   });
   await fc.assert(
     fc.asyncProperty(fc.array(request, { maxLength: 15 }), async (requests) => {
-      const { db, crms } = team();
+      const { crms } = await team(db);
       const { id } = await first(crms).create("people", { name: "Noor" });
       let current = 1;
       const receipts = new Map<string, { asked: string; answer: unknown }>();
@@ -221,7 +225,7 @@ test("however requests are repeated and mixed, each key writes once and each ver
         versions.push(title);
         if (key !== undefined) receipts.set(place, { asked, answer });
       }
-      const history = first(crms).history("people", id).reverse();
+      const history = (await first(crms).history("people", id)).reverse();
       assert.deepEqual(
         history.map(({ version }) => version),
         Array.from({ length: current }, (_, i) => i + 1),
@@ -232,13 +236,13 @@ test("however requests are repeated and mixed, each key writes once and each ver
           .map(({ record }) => ("title" in record ? record.title : "")),
         versions,
       );
-      db.close();
     }),
     { numRuns },
   );
 });
 
-test("an import adds what its preview said, and nothing when it is repeated", async () => {
+test("an import adds what its preview said, and nothing when it is repeated", async (t) => {
+  const db = await database(t);
   const cell = fc.oneof(
     fc.string({ maxLength: 12 }),
     fc.constantFrom(
@@ -262,32 +266,31 @@ test("an import adds what its preview said, and nothing when it is repeated", as
   const quoted = (text: string) => `"${text.replaceAll('"', '""')}"`;
   await fc.assert(
     fc.asyncProperty(fc.array(row, { maxLength: 10 }), async (rows) => {
-      const { db, crms } = team();
+      const { crms } = await team(db);
       const crm = first(crms);
       const lines = rows.map(({ name, email, company }) =>
         [name, email, company].map(quoted).join(","),
       );
       const csv = ["name,email,company", ...lines].join("\n");
       const preview = await crm.importPeople({ csv, commit: false });
-      assert.equal(crm.list("people", {}).total, 0);
+      assert.equal((await crm.list("people", {})).total, 0);
       assert.equal(preview.rows.length, rows.length);
       const done = await crm.importPeople({ csv, commit: true });
       assert.deepEqual(done.rows, preview.rows);
       const wanted = preview.rows.filter(({ result }) => result === "New");
       assert.equal(done.added, wanted.length);
-      const people = crm
-        .list("people", {})
-        .items.map(({ name, email }) => [name, email]);
+      const people = (await crm.list("people", {})).items.map(
+        ({ name, email }) => [name, email],
+      );
       assert.deepEqual(
         people.reverse(),
         wanted.map(({ name, email }) => [name.trim(), email]),
       );
-      const names = crm
-        .list("companies", {})
-        .items.map(({ name }) => name.toLowerCase());
+      const names = (await crm.list("companies", {})).items.map(({ name }) =>
+        name.toLowerCase(),
+      );
       assert.equal(new Set(names).size, names.length);
       assert.equal((await crm.importPeople({ csv, commit: true })).added, 0);
-      db.close();
     }),
     { numRuns },
   );

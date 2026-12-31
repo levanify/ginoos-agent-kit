@@ -2,7 +2,7 @@
 
 Self-hosted CRM for investment and sales teams. Track people, companies, interactions, deals and follow-ups in the browser, from TypeScript, over HTTP or through MCP.
 
-**v0.3.0** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
+**v0.4.0** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
 
 ![Agent CRM daily workspace with sample data](docs/dashboard.png)
 
@@ -29,7 +29,7 @@ Open the private link printed in your terminal. Demo data is fictional and disap
 
 Stop the demo. Run `CRM_NAME="Your name" pnpm start` or `docker compose up --build`, and open the link that the first start prints. The browser keeps its token for the tab and removes it from the address bar. Terminal and Docker logs can hold that first token. To avoid printing one, set a strong random `CRM_TOKEN` before the first start. Later starts ignore it.
 
-The address is http://localhost:4620 and the database is `data/crm.sqlite`. Change them with `PORT`, `HOST`, `CRM_ORIGIN` and `CRM_DB`. `CRM_ORIGIN` is the address that people type: requests from pages of any other address are refused. Do not expose plain HTTP or the database directory publicly.
+The address is http://localhost:4620. Change it with `PORT`, `HOST` and `CRM_ORIGIN`. `CRM_ORIGIN` is the address that people type: requests from pages of any other address are refused. Do not expose plain HTTP or the database publicly.
 
 Without Agent Access there is one organization, and members sign in with tokens that you give them on the server:
 
@@ -41,9 +41,24 @@ pnpm member rotate MEMBER_ID
 pnpm member revoke MEMBER_ID
 ```
 
-In a container, use `docker compose exec crm node dist/src/member.js` instead of `pnpm member`. Give each agent its own member.
+Give each agent its own member. With the built-in database, stop CRM before you run a command. In containers that is `docker compose stop`, `docker compose run --rm crm node dist/src/member.js list` and `docker compose start`. With a Postgres server, commands run at any time.
 
-These tokens open nothing once Agent Access is set. Its organizations start empty, and a workspace that v0.3.0 started without Agent Access cannot be moved into one yet.
+These tokens open nothing once Agent Access is set. Its organizations start empty, and a workspace that was started without Agent Access cannot be moved into one yet.
+
+## Where the data is
+
+CRM keeps everything in Postgres. Without settings, Postgres runs inside CRM and its files are in the folder `data/crm`. That is enough for one server. To run several, or to use a database that you already look after, give CRM a database of its own on a Postgres server.
+
+| Setting         | Meaning                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`  | A Postgres server, such as `postgres://crm:password@db.example.com/crm`. The login owns the database and has the right `CREATEROLE` |
+| `DATABASE_POOL` | The most connections of each CRM server. 5 if not set                                                                               |
+| `SQLITE_FILE`   | Fills a new, empty database on a server from the file of v0.3 or earlier. Later starts ignore it                                    |
+| `CRM_DB`        | Without a server: another folder, or the SQLite file of v0.3 or earlier                                                             |
+
+The built-in database is for one process at a time. A second one is refused, also in another container with the same volume.
+
+All organizations are in one database. Every query names its organization, and Postgres itself refuses to show or change the rows of any other.
 
 ## Work with your organization
 
@@ -81,20 +96,33 @@ Editors can change every record they can see, and viewers can read and export th
 
 **People → Import CSV** previews up to 1,000 rows with the exact header `name,email,company`. Provide a valid email. The importer skips duplicate emails, invalid rows and ambiguous company matches. It creates missing companies by name. **Reports → Export JSON** downloads the current visible records.
 
-For a full backup of every organization, run `pnpm backup data/snapshot.sqlite` with a new destination. This uses SQLite's online backup and verifies integrity. Protect copies like the live database, including history and token hashes. To test a restore, copy the backup to a new file and run `CRM_DB=data/restored.sqlite PORT=4621 pnpm start`. Verify records and permissions before switching. Restoring also restores earlier credentials. Revoke or rotate affected tokens.
+For a full backup of every organization on a Postgres server, use `pg_dump`. For the built-in database, stop CRM and run `pnpm backup data/snapshot.tar` with a new destination. It opens the copy once to see that it works. Protect copies like the live database, including history and token hashes. To test a restore, unpack it and start CRM with it:
+
+```sh
+mkdir data/restored && tar -xf data/snapshot.tar -C data/restored
+CRM_DB=data/restored PORT=4621 pnpm start
+```
+
+Verify records and permissions before switching. Restoring also restores earlier credentials. Revoke or rotate affected tokens.
 
 ## Upgrading
 
-**From v0.2.** The first start changes the database, and v0.2 cannot open it afterwards. If anything fails, the database stays as it was.
+**From v0.3.** Usually there is nothing to do. Stop every process that uses the database, copy the file `data/crm.sqlite`, and start v0.4. The first start moves everything into the folder `data/crm.sqlite.postgres` and compares each row. The old file stays as it was, and changes that are made from now on are not in it. If anything fails, nothing has moved, and the next start tries again.
 
-1. With v0.2 still installed, link everybody who should keep their records: `npm run member -- link ACCESS_PERSON_ID CRM_MEMBER_ID`. v0.3.0 has no such command. Somebody who was not linked gets a new, empty member, and their old one stays in the history as a former member.
+- To move to a Postgres server instead, set `DATABASE_URL` to an empty database and `SQLITE_FILE` to the old file for the first start. This works only before v0.4 has its own work in the folder, because the old file does not have it.
+- With the built-in database, only one process can use it. An agent that used MCP over stdio beside the server connects to `/mcp` over HTTP instead.
+- To go back, start v0.3 with the old file. It has nothing that was written since.
+
+**From v0.2.** Everything above holds as well. The first start takes over the file, which stays as it was.
+
+1. With v0.2 still installed, link everybody who should keep their records: `npm run member -- link ACCESS_PERSON_ID CRM_MEMBER_ID`. Later versions have no such command. Somebody who was not linked gets a new, empty member, and their old one stays in the history as a former member.
 2. Stop the server and stdio agents. Make a backup with v0.2 (`npm run backup -- FILE`).
 3. A database that was bound to an organization needs the Agent Access settings from now on. All its records, history and receipts go to that organization. Linked people keep their member and role, so viewers stay viewers. Other local tokens stop working for it. **Everybody else in the organization can now sign in**, so check who belongs to it first.
 4. Change the registered resource and Kit's `CRM_MCP` from `/kit/mcp` to `/mcp`. Agents that connected to the old address connect again. Remove `CRM_ACCESS_ORGANIZATION`. Set `CRM_ORIGIN` if CRM is behind a proxy. The default port is now 4620 instead of 4600.
 
 A database that was not bound becomes the local organization, and its tokens keep working.
 
-**From v0.1.0.** Its API and MCP could drop a task's own privacy or deal limits when it was attached to a shared interaction. Stored permissions stay as they are, because sharing may have been intended. After the upgrade, run `pnpm privacy review` with the server stopped. It lists linked tasks that are not private. Ask their creators, then run `pnpm privacy restrict TASK_ID VERSION` for each one that should have been. This makes the task and its history visible to its creator only, gives it back to them and withdraws the receipts that contain it. It cannot be undone in the app, and it cannot recall what was seen or exported before. Add `--organization ORGANIZATION_ID` for a database that was bound.
+**From v0.1.0.** Its API and MCP could drop a task's own privacy or deal limits when it was attached to a shared interaction. Stored permissions stay as they are, because sharing may have been intended. After the upgrade, run `pnpm privacy review`, with the server stopped if the database is built in. It lists linked tasks that are not private. Ask their creators, then run `pnpm privacy restrict TASK_ID VERSION` for each one that should have been. This makes the task and its history visible to its creator only, gives it back to them and withdraws the receipts that contain it. It cannot be undone in the app, and it cannot recall what was seen or exported before. Add `--organization ORGANIZATION_ID` for a database that was bound.
 
 ## Develop
 
@@ -107,9 +135,9 @@ The browser test can use another browser with `CHROMIUM=/path/to/chrome`. [AGENT
 
 ## Scope
 
-CRM is made for small teams. The service reads the workspace into memory per operation. The app refreshes every 20 seconds and on window focus. Follow-ups are in-app, with date-only deadlines. There is no external messaging, background calendar sync, automated AI inference, configurable stage builder or hard deletion. Archive people, organizations and deals instead. Audit snapshots persist. Do not use for regulated production data without security, retention and operational review.
+CRM is made for small teams. The service reads the workspace into memory per operation, and one organization saves one change at a time. The app refreshes every 20 seconds and on window focus. Follow-ups are in-app, with date-only deadlines. There is no external messaging, background calendar sync, automated AI inference, configurable stage builder or hard deletion. Archive people, organizations and deals instead. Audit snapshots persist. Do not use for regulated production data without security, retention and operational review.
 
-[Original SDK proposal](docs/sdk.md) and [implementation plan](docs/plan.md) describe future work as well. The [integration guide](docs/integrations.md) and running server's [OpenAPI document](http://localhost:4620/openapi.json) describe v0.3.
+[Original SDK proposal](docs/sdk.md) and [implementation plan](docs/plan.md) describe future work as well. The [integration guide](docs/integrations.md) and running server's [OpenAPI document](http://localhost:4620/openapi.json) describe v0.4.
 
 ## Licence
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Rows } from "./database.ts";
 import { refuse } from "./errors.ts";
-import type { Members } from "./members.ts";
+import { Members } from "./members.ts";
 import {
   type Kind,
   type Links,
@@ -12,6 +12,7 @@ import {
   schemas,
   templates,
 } from "./schema.ts";
+import type { Session } from "./session.ts";
 
 /** What decides who may see a record. */
 interface Guarded {
@@ -38,41 +39,51 @@ type Complete<K extends Kind> = (
   previous?: Row<K>,
 ) => Row<K>;
 
+/** Somebody who was removed a moment ago is out, and one who only reads through a connection is a viewer there. */
+export function present(member: Member | undefined, session: Session): Member {
+  if (!member || member.former)
+    refuse("forbidden", "You are not a member of this organization any more.");
+  return session.write ? member : { ...member, role: "viewer" };
+}
+
 /**
  * The records of one organization during one transaction, as one member may see and change them. Every read and
  * write of a record goes through here, so nobody has to remember who may see what.
  */
 export class Records {
   readonly me: Member;
-  readonly #rows: Rows;
-  readonly #members: Members;
+  readonly #members: Member[];
   readonly #via: string;
   readonly #tables: Tables;
+  /** What `save` changed and `store` has not written yet. */
+  readonly #changed: { kind: Kind; record: Row<Kind> }[] = [];
 
-  constructor(rows: Rows, me: Member, members: Members, via: string) {
-    this.#rows = rows;
-    this.me = me;
+  private constructor(tables: Tables, members: Member[], session: Session) {
+    this.#tables = tables;
     this.#members = members;
-    this.#via = via;
-    this.#tables = {
-      companies: this.#load("companies"),
-      people: this.#load("people"),
-      deals: this.#load("deals"),
-      interactions: this.#load("interactions"),
-      tasks: this.#load("tasks"),
-    };
-  }
-  /** Latest change first. */
-  #load<K extends Kind>(kind: K): Map<string, Row<K>> {
-    return new Map(
-      this.#rows
-        .all(
-          "SELECT id,body FROM records WHERE organization=:organization AND kind=:kind ORDER BY rowid DESC",
-          { kind },
-        )
-        // Only `save` writes these, after the schema.
-        .map((row) => [String(row.id), JSON.parse(String(row.body))]),
+    this.me = present(
+      members.find(({ id }) => id === session.member),
+      session,
     );
+    this.#via = session.via;
+  }
+  static async load(rows: Rows, session: Session): Promise<Records> {
+    // One statement, so that no record is there without those that decide who sees it. Latest change first.
+    const found = await rows.all<{ id: string; kind: Kind; body: string }>(
+      "SELECT id,kind,body FROM records WHERE organization=$1 ORDER BY changed DESC",
+    );
+    const tables: Tables = {
+      companies: new Map(),
+      people: new Map(),
+      deals: new Map(),
+      interactions: new Map(),
+      tasks: new Map(),
+    };
+    // Only `store` writes these, after the schema.
+    for (const { id, kind, body } of found)
+      tables[kind].set(id, JSON.parse(body));
+    // After the records, so everybody whom they name is there.
+    return new Records(tables, await new Members(rows).list(), session);
   }
 
   /** Attaching something restricted to a shared contact does not show it to more people. */
@@ -104,6 +115,7 @@ export class Records {
     return record;
   }
 
+  /** Checks it and has it from now on. `store` writes it. */
   save<K extends Kind>(kind: K, input: unknown, previous?: Row<K>): Row<K> {
     const now = new Date().toISOString();
     const record = this.#complete[kind](
@@ -121,27 +133,36 @@ export class Records {
     if (previous) this.#unchanged(previous, record);
     const table: Map<string, Row<K>> = this.#tables[kind];
     table.set(record.id, record);
-    const body = JSON.stringify(record);
-    this.#rows.run(
-      "INSERT OR REPLACE INTO records VALUES(:organization,:id,:kind,:body)",
-      {
-        id: record.id,
-        kind,
-        body,
-      },
-    );
-    this.#rows.run(
-      "INSERT INTO history VALUES(:organization,:id,:version,:actor,:via,:at,:body)",
-      {
-        id: record.id,
-        version: record.version,
-        actor: this.me.id,
-        via: this.#via,
-        at: now,
-        body,
-      },
-    );
+    this.#changed.push({ kind, record });
     return record;
+  }
+  /** Writes everything that was saved at once, so a large import does not hold the organization for long. */
+  async store(rows: Rows) {
+    const changed = this.#changed.splice(0);
+    if (!changed.length) return;
+    const ids = changed.map(({ record }) => record.id);
+    const bodies = changed.map(({ record }) => JSON.stringify(record));
+    await rows.run(
+      `INSERT INTO records(organization,id,kind,body)
+       SELECT $1,id,kind,body
+       FROM unnest($2::text[],$3::text[],$4::text[]) WITH ORDINALITY AS saved(id,kind,body,place)
+       ORDER BY place
+       ON CONFLICT(organization,id) DO UPDATE SET body=excluded.body, changed=excluded.changed`,
+      [ids, changed.map(({ kind }) => kind), bodies],
+    );
+    await rows.run(
+      `INSERT INTO history(organization,id,version,actor,via,at,body)
+       SELECT $1,id,version::integer,$2,$3,at,body
+       FROM unnest($4::text[],$5::text[],$6::text[],$7::text[]) AS saved(id,version,at,body)`,
+      [
+        this.me.id,
+        this.#via,
+        ids,
+        changed.map(({ record }) => String(record.version)),
+        changed.map(({ record }) => record.updatedAt),
+        bodies,
+      ],
+    );
   }
 
   readonly #complete: { [K in Kind]: Complete<K> } = {
@@ -241,7 +262,7 @@ export class Records {
     return id;
   }
   #colleague(id: string) {
-    const member = this.#members.get(id);
+    const member = this.#members.find((one) => one.id === id);
     if (!member || member.former) refuse("invalid", "Unknown member");
   }
   #seenBy<T extends Guarded>(record: T, owner: string): T {

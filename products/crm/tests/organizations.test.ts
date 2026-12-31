@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CrmClient } from "../src/client.ts";
-import { Members } from "../src/members.ts";
-import { first, organizations } from "./crew.ts";
+import { first, membersOf, organizations } from "./crew.ts";
 
 const deal = {
   name: "Series A",
@@ -181,7 +180,7 @@ test("a member who was made a viewer stays one, whatever their agent may do", as
   const team = access.organization("Team");
   const alex = agent(access.person("Alex", team), team);
   const { me } = await alex.api.workspace();
-  new Members(db.of(team)).setRole(me.id, "viewer");
+  await membersOf(db, team, (members) => members.setRole(me.id, "viewer"));
   assert.equal((await alex.api.workspace()).me.role, "viewer");
   await assert.rejects(alex.api.create("companies", { name: "Lumen" }), {
     status: 403,
@@ -283,13 +282,12 @@ test("a repeated key gives the first receipt and writes once, through every conn
   });
   assert.equal((await direct.api.workspace()).companies.length, 1);
   // One write leaves one event, with the agent and the trace of the gateway.
-  const events = db
+  const events = await db
     .of(team)
-    .all("SELECT action,trace FROM events WHERE organization=:organization");
-  assert.deepEqual(
-    events.map((event) => ({ ...event })),
-    [{ action: "POST companies", trace }],
-  );
+    .read((rows) =>
+      rows.all("SELECT action,trace FROM events WHERE organization=$1"),
+    );
+  assert.deepEqual(events, [{ action: "POST companies", trace }]);
   const history = await direct.api.history(
     "companies",
     created.structuredContent?.value.id,
@@ -382,7 +380,67 @@ test("nothing is shown while Agent Access is away", async (t) => {
 
 test("a query that names no organization neither compiles nor runs", async (t) => {
   const { db } = await organizations(t);
-  const rows = db.of("org_team");
-  // @ts-expect-error -- it would read the records of every organization.
-  assert.throws(() => rows.all("SELECT * FROM records"), /organization/);
+  await assert.rejects(
+    // @ts-expect-error -- it would read the records of every organization.
+    db.of("org_team").read((rows) => rows.all("SELECT * FROM records")),
+    /bind message|parameters/,
+  );
+});
+
+test("a query that asks for the rows of others finds and changes none, in any table", async (t) => {
+  const { db, access, agent } = await organizations(t);
+  const [team, rival] = [
+    access.organization("Team"),
+    access.organization("Rival"),
+  ];
+  const robin = access.person("Robin", team, rival);
+  for (const organization of [team, rival])
+    await agent(robin, organization).api.create(
+      "companies",
+      { name: "Lumen" },
+      "key",
+    );
+  // Every table that a query can reach, so a new one without a rule fails here.
+  const tables = await db.of(team).read((rows) =>
+    rows.all<{ name: string }>(
+      `SELECT table_name AS name FROM information_schema.tables
+       WHERE table_schema='public' AND 'organization'<>$1 ORDER BY name`,
+    ),
+  );
+  assert.deepEqual(
+    tables.map(({ name }) => name),
+    ["events", "history", "members", "receipts", "records"],
+  );
+  const count = (organization: string, table: string) =>
+    db.of(organization).read(async (rows) => {
+      const found = await rows.get<{ n: number }>(
+        `SELECT count(*) AS n FROM ${table} WHERE organization=$1`,
+      );
+      return found?.n;
+    });
+  for (const { name } of tables) {
+    assert.equal(await count(rival, name), 1, name);
+    await db.of(team).write(async (rows) => {
+      const others = `${name} WHERE organization<>$1` as const;
+      assert.deepEqual(await rows.all(`SELECT * FROM ${others}`), [], name);
+      assert.equal(await rows.run(`DELETE FROM ${others}`), 0, name);
+      const all = await rows.all(
+        `SELECT organization FROM ${name} WHERE organization=$1 OR true`,
+      );
+      assert.deepEqual(all, [{ organization: team }], name);
+    });
+    // Nor can one give a row to others.
+    await assert.rejects(
+      db
+        .of(team)
+        .write((rows) =>
+          rows.run(`UPDATE ${name} SET organization=$2 WHERE organization=$1`, [
+            rival,
+          ]),
+        ),
+      /row-level security/,
+      name,
+    );
+    assert.equal(await count(rival, name), 1, name);
+  }
 });

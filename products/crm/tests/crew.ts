@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import type { AgentIdentity, People } from "@agent-access/client";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
+import { testDatabase } from "@agent-kit/database/testing";
 import { createAdaptorServer } from "@hono/node-server";
 import { z } from "zod";
 import { CrmClient } from "../src/client.ts";
@@ -18,6 +19,49 @@ export function temporary(t: TestContext) {
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   return folder;
 }
+/** A database for one test: in memory, or a new one on the server in TEST_DATABASE_URL. */
+export async function database(t: TestContext) {
+  const { url, remove } = await testDatabase();
+  const db = await Database.open(url);
+  t.after(async () => {
+    await db.close();
+    await remove();
+  });
+  return db;
+}
+/** An empty database that other processes can open: a folder, or one on the server in TEST_DATABASE_URL. */
+export async function place(t: TestContext) {
+  const { url, remove } = await testDatabase();
+  t.after(remove);
+  const folder = join(temporary(t), "crm");
+  const server = url !== "memory:";
+  return {
+    folder,
+    /** Whether several processes can use it at once. */
+    server,
+    /** The settings that name it. */
+    env: (server ? { DATABASE_URL: url } : { CRM_DB: folder }) as Record<
+      string,
+      string
+    >,
+    /** Has it for some work, and closes it, because a folder is for one process at a time. */
+    async use<T>(work: (db: Database) => Promise<T>): Promise<T> {
+      const db = await Database.open(server ? url : folder);
+      try {
+        return await work(db);
+      } finally {
+        await db.close();
+      }
+    },
+  };
+}
+/** Changes the members of an organization, as the commands on the server do. */
+export const membersOf = <T>(
+  db: Database,
+  organization: string,
+  work: (members: Members) => Promise<T>,
+) => db.of(organization).write((rows) => work(new Members(rows)));
+
 /** Serves a database on a free port. Its address is known before Agent Access is made for it. */
 export async function serve(
   t: TestContext,
@@ -35,30 +79,30 @@ export async function serve(
   const { port } = server.address() as AddressInfo;
   const origin = `http://127.0.0.1:${port}`;
   handler.fetch = application(db, origin, peopleAt?.(origin)).fetch;
-  t.after(() => {
-    server.close();
-    db.close();
-  });
+  t.after(() => server.close());
   return origin;
 }
 
 /** A CRM without Agent Access, with two editors and somebody who only views. */
 export async function local(t: TestContext) {
-  const path = join(temporary(t), "crm.sqlite");
-  const db = new Database(path);
-  const members = new Members(db.of(LOCAL));
-  const a = members.add("Alex");
-  const b = members.add("Pat");
-  const viewer = members.add("Viewer", "viewer");
+  const db = await database(t);
+  const [a, b, viewer] = await membersOf(
+    db,
+    LOCAL,
+    async (members) =>
+      [
+        await members.add("Alex"),
+        await members.add("Pat"),
+        await members.add("Viewer", "viewer"),
+      ] as const,
+  );
   const url = await serve(t, db);
   return {
     db,
-    members,
     a,
     b,
     viewer,
     url,
-    path,
     api: new CrmClient(url, a.token),
   };
 }
@@ -92,10 +136,8 @@ const reply = z.object({
 export type Reply = z.output<typeof reply>["result"];
 
 /** A CRM with Agent Access: two organizations, and people of each. */
-export async function organizations(
-  t: TestContext,
-  db = new Database(":memory:"),
-) {
+export async function organizations(t: TestContext, given?: Database) {
+  const db = given ?? (await database(t));
   let people: Pretend | undefined;
   /** Tokens that came through Kit. */
   const passes = new Map<string, { personal: boolean }>();

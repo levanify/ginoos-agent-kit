@@ -67,7 +67,7 @@
       "tests/tools.test.ts: needs the right scope, role and organization",
       "tests/tools.test.ts: changes nothing when it is sent again",
       "tests/tools.test.ts: refuses a key that was used for something else",
-      "tests/crm.test.ts: atomic interaction, retries, stale edits, task history and persistent state"
+      "tests/crm.test.ts: atomic interaction, retries, stale edits and task history"
     ],
     "update_company": [
       "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
@@ -319,6 +319,8 @@
   },
   "commands": {
     "pnpm start": [
+      "tests/server.test.ts: several servers share one database, and make its first member once",
+      "tests/migrations.test.ts: a file moves once and stays as it was, and what was written since is there",
       "tests/server.test.ts: the first start makes a member and prints their link once, and the work is there after a restart",
       "tests/server.test.ts: with Agent Access the server takes agents from there, and tells it the last action before it stops"
     ],
@@ -326,6 +328,7 @@
       "tests/server.test.ts: the demo has work in it, and keeps nothing"
     ],
     "pnpm member list": [
+      "tests/migrations.test.ts: the commands move the file of an earlier version, and still find the data without it",
       "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
     ],
     "pnpm member role": [
@@ -341,19 +344,19 @@
       "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
     ],
     "pnpm mcp": [
-      "tests/crm.test.ts: client can log, query and edit via a shared database",
+      "tests/crm.test.ts: client can log, query and edit",
       "tests/server.test.ts: MCP over stdio needs the token of a member",
-      "tests/migrations.test.ts: a write waits for another process that is writing"
+      "tests/concurrent.test.ts: a write waits for another one of its organization, and for nobody else"
     ],
     "pnpm backup": [
-      "tests/commands.test.ts: a backup is made while CRM is used, holds everything, and overwrites nothing"
+      "tests/commands.test.ts: a backup of the built-in database holds everything, starts a new one, and overwrites nothing"
     ],
     "pnpm privacy review": [
       "tests/commands.test.ts: old linked tasks are found and restricted on the server"
     ],
     "pnpm privacy restrict": [
       "tests/commands.test.ts: old linked tasks are found and restricted on the server",
-      "tests/crm.test.ts: offline privacy recovery protects history and retires cached write responses"
+      "tests/privacy.test.ts: offline privacy recovery protects history and retires cached write responses"
     ]
   },
   "panels": {

@@ -185,8 +185,8 @@ export function createMcp(
       return { contents: [panel.contents] };
     });
   }
-  server.setRequestHandler(ListToolsRequestSchema, () => {
-    const writes = member().role === "editor";
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    const writes = (await member()).role === "editor";
     return {
       tools: shown.filter((tool) => writes || tool.annotations.readOnlyHint),
     };

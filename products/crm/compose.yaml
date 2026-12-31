@@ -1,6 +1,11 @@
 services:
   crm:
     build: .
+    environment:
+      # Empty means the database that is built in, in the volume below.
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_POOL: ${DATABASE_POOL:-}
+      SQLITE_FILE: ${SQLITE_FILE:-}
     ports:
       - "127.0.0.1:4620:4620"
     volumes:

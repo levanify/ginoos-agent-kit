@@ -11,7 +11,7 @@ import { type TestContext, test } from "node:test";
 import { setTimeout as after } from "node:timers/promises";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { CrmClient } from "../src/client.ts";
-import { temporary } from "./crew.ts";
+import { place, temporary } from "./crew.ts";
 import { clean, run } from "./shell.ts";
 
 /** Runs the server until the test ends, or until it is stopped. */
@@ -52,27 +52,43 @@ async function start(
   return { url, stop, link: /#token=(\S+)/.exec(said)?.[1] };
 }
 
-test("MCP over stdio needs the token of a member", (t) => {
-  const CRM_DB = join(temporary(t), "crm.sqlite");
-  const { status, stderr } = run("mcp", [], { CRM_DB, CRM_TOKEN: "guess" });
+test("MCP over stdio needs the token of a member", async (t) => {
+  const { env } = await place(t);
+  const { status, stderr } = run("mcp", [], { ...env, CRM_TOKEN: "guess" });
   assert.notEqual(status, 0);
   assert.match(stderr, /A valid CRM token is required/);
 });
 
 test("the first start makes a member and prints their link once, and the work is there after a restart", async (t) => {
-  const CRM_DB = join(temporary(t), "crm.sqlite");
-  const one = await start(t, { CRM_DB, CRM_NAME: "Robin" });
+  const { env } = await place(t);
+  const one = await start(t, { ...env, CRM_NAME: "Robin" });
   assert.ok(one.link);
   const api = new CrmClient(one.url, one.link);
   assert.equal((await api.workspace()).me.name, "Robin");
   const { id } = await api.create("companies", { name: "Lumen" });
   assert.equal(await one.stop(), 0);
 
-  const two = await start(t, { CRM_DB });
+  const two = await start(t, env);
   assert.equal(two.link, undefined);
   const again = new CrmClient(two.url, one.link);
   assert.equal((await again.get("companies", id)).name, "Lumen");
   assert.equal(await two.stop(), 0);
+});
+
+test("several servers share one database, and make its first member once", async (t) => {
+  const { env, server } = await place(t);
+  if (!server) return t.skip("Needs a server");
+  const started = await Promise.all([start(t, env), start(t, env)]);
+  const links = started.flatMap(({ link }) => link ?? []);
+  assert.equal(links.length, 1);
+  const [one, two] = started.map(({ url }) => new CrmClient(url, links[0]));
+  const made = await one?.create("companies", { name: "Lumen" }, "key");
+  assert.deepEqual(
+    await two?.create("companies", { name: "Lumen" }, "key"),
+    made,
+  );
+  assert.equal((await two?.workspace())?.members.length, 1);
+  for (const { stop } of started) assert.equal(await stop(), 0);
 });
 
 test("it stops in time, also when the rest of a request never comes", async (t) => {
@@ -100,7 +116,7 @@ test("it stops in time, also when the rest of a request never comes", async (t) 
 });
 
 test("the demo has work in it, and keeps nothing", async (t) => {
-  const CRM_DB = join(temporary(t), "crm.sqlite");
+  const CRM_DB = join(temporary(t), "crm");
   const { url, link, stop } = await start(t, { CRM_DB }, "--demo");
   const { people, deals, tasks } = await new CrmClient(url, link).workspace();
   assert.deepEqual([people.length, deals.length, tasks.length], [8, 8, 8]);
@@ -109,7 +125,7 @@ test("the demo has work in it, and keeps nothing", async (t) => {
 });
 
 test("the server refuses settings that would leave it open or half connected", (t) => {
-  const CRM_DB = join(temporary(t), "crm.sqlite");
+  const CRM_DB = join(temporary(t), "crm");
   for (const [env, reason] of [
     [
       { CRM_ORIGIN: "http://crm.example.com" },
@@ -131,9 +147,9 @@ test("with Agent Access the server takes agents from there, and tells it the las
   const token = world.allow(world.person("Alex", team).id, {
     organization: team,
   });
-  const CRM_DB = join(temporary(t), "crm.sqlite");
+  const { env } = await place(t);
   const { url, link, stop } = await start(t, {
-    CRM_DB,
+    ...env,
     AGENT_ACCESS_URL: access.url,
     AGENT_ACCESS_ID: "crm",
     AGENT_ACCESS_SECRET: "secret",

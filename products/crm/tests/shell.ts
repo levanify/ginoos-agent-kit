@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 
 export const clean = Object.fromEntries(
   Object.entries(process.env).filter(
-    ([name]) => !/^(CRM|AGENT_ACCESS)_/.test(name),
+    ([name]) => !/^((CRM|AGENT_ACCESS|DATABASE)_|SQLITE_FILE$)/.test(name),
   ),
 );
 /** Runs a command to its end. */

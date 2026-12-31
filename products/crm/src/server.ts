@@ -1,6 +1,6 @@
 import { readAccessSettings, readPeople } from "@agent-access/client";
 import { serve } from "@hono/node-server";
-import { Database, dbPath } from "./database.ts";
+import { Database } from "./database.ts";
 import { seed } from "./demo.ts";
 import { application } from "./http.ts";
 import { LOCAL, Members } from "./members.ts";
@@ -28,19 +28,21 @@ const people = readAccessSettings(env)
 if (people && demo)
   throw Error("The demo runs without Agent Access. Remove its settings.");
 
-const db = new Database(demo ? ":memory:" : dbPath());
-const members = new Members(db.of(LOCAL));
-let link = "";
-if (!people && !members.list().length) {
-  const { id, token } = members.add(
-    env.CRM_NAME ?? "Alex Morgan",
-    "editor",
-    demo ? undefined : env.CRM_TOKEN,
-  );
-  if (demo) await seed(db, id);
-  if (demo || !env.CRM_TOKEN)
-    link = `${origin}/#token=${encodeURIComponent(token)}`;
-}
+const db = await (demo ? Database.open("memory:") : Database.fromSettings());
+/** Somebody has to be able to sign in. Of several servers that start at once, one makes the first member. */
+const first = people
+  ? undefined
+  : await db.of(LOCAL).write(async (rows) => {
+      const members = new Members(rows);
+      if ((await members.list()).length) return undefined;
+      const token = demo ? undefined : env.CRM_TOKEN;
+      return members.add(env.CRM_NAME ?? "Alex Morgan", "editor", token);
+    });
+if (demo && first) await seed(db, first.id);
+const link =
+  first && (demo || !env.CRM_TOKEN)
+    ? `${origin}/#token=${encodeURIComponent(first.token)}`
+    : "";
 const app = application(db, origin, people);
 const server = serve(
   { fetch: app.fetch, port, hostname: env.HOST ?? "127.0.0.1" },
@@ -53,7 +55,7 @@ const server = serve(
 const stop = () => {
   server.close(async () => {
     await people?.recorded();
-    db.close();
+    await db.close();
     process.exit();
   });
   // The other half of a request may never come.

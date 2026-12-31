@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { Database, Rows } from "./database.ts";
+import type { Database, Organization } from "./database.ts";
 import type { Directory } from "./directory.ts";
 import { refuse } from "./errors.ts";
 import { importPeople } from "./import.ts";
 import { Members } from "./members.ts";
-import { everything, Records } from "./records.ts";
+import { everything, present, Records } from "./records.ts";
 import {
   type Change,
   type Context,
@@ -53,43 +53,42 @@ function idsIn(data: unknown): string[] {
 
 /** What one member can do in one organization. HTTP, MCP and the demo all go through here. */
 export class Crm {
-  readonly #db: Database;
-  readonly #rows: Rows;
-  readonly #members: Members;
+  readonly #rows: Organization;
   readonly #session: Session;
   readonly #directory: Directory;
   constructor(db: Database, session: Session, directory: Directory) {
-    this.#db = db;
     this.#rows = db.of(session.organization);
-    this.#members = new Members(this.#rows);
     this.#session = session;
     this.#directory = directory;
   }
 
-  /** Asked in every transaction, so that somebody who was removed a moment ago is out. */
-  me(): Member {
-    const me = this.#members.get(this.#session.member);
-    if (!me || me.former)
-      refuse(
-        "forbidden",
-        "You are not a member of this organization any more.",
-      );
-    return this.#session.write ? me : { ...me, role: "viewer" };
+  me(): Promise<Member> {
+    return this.#rows.read(async (rows) =>
+      present(await new Members(rows).get(this.#session.member), this.#session),
+    );
   }
   async settings(): Promise<Settings> {
     await this.#directory.readAll();
-    return {
-      me: this.me(),
-      members: this.#members.list(),
-      pipelines: templates,
-    };
+    return this.#rows.read(async (rows) => {
+      const members = await new Members(rows).list();
+      const me = members.find(({ id }) => id === this.#session.member);
+      return {
+        me: present(me, this.#session),
+        members,
+        pipelines: templates,
+      };
+    });
   }
   async workspace(): Promise<Workspace> {
     const settings = await this.settings();
     return this.#read((records) => ({ ...settings, ...everything(records) }));
   }
   /** What a member has to do now, their own when nobody is named. */
-  followUps({ ownerId, dueThrough, personId }: FollowUps): Row<"tasks">[] {
+  followUps({
+    ownerId,
+    dueThrough,
+    personId,
+  }: FollowUps): Promise<Row<"tasks">[]> {
     return this.#read((records) =>
       openTasks(records.list("tasks")).filter(
         (task) =>
@@ -102,7 +101,7 @@ export class Crm {
   list<K extends Kind>(
     kind: K,
     filter: unknown,
-  ): { total: number; items: Row<K>[] } {
+  ): Promise<{ total: number; items: Row<K>[] }> {
     const wanted = filters.parse(filter);
     return this.#read((records) => {
       const items = search(
@@ -117,10 +116,10 @@ export class Crm {
       };
     });
   }
-  get<K extends Kind>(kind: K, id: string): Row<K> {
+  get<K extends Kind>(kind: K, id: string): Promise<Row<K>> {
     return this.#read((records) => records.get(kind, id));
   }
-  context<K extends Kind>(kind: K, id: string): Context<K> {
+  context<K extends Kind>(kind: K, id: string): Promise<Context<K>> {
     return this.#read((records) => {
       const record = records.get(kind, id);
       const { companyId }: Links & { id: string } = record;
@@ -144,24 +143,20 @@ export class Crm {
       };
     });
   }
-  history(kind: Kind, id: string): Change[] {
-    return this.#read((records) => {
-      records.get(kind, id);
-      return this.#rows
-        .all(
-          `SELECT id,version,actor,via,at,body FROM history
-           WHERE organization=:organization AND id=:id ORDER BY version DESC`,
-          { id },
-        )
-        .map((row) => ({
-          id: String(row.id),
-          version: Number(row.version),
-          actor: String(row.actor),
-          via: String(row.via),
-          at: String(row.at),
-          kind,
-          record: JSON.parse(String(row.body)),
-        }));
+  history(kind: Kind, id: string): Promise<Change[]> {
+    return this.#rows.read(async (rows) => {
+      // Before the look at who may see it. A version that is written in between, and is private, is not in here.
+      const versions = await rows.all<Version>(
+        `SELECT id,version,actor,via,at,body FROM history
+         WHERE organization=$1 AND id=$2 ORDER BY version DESC`,
+        [id],
+      );
+      (await Records.load(rows, this.#session)).get(kind, id);
+      return versions.map(({ body, ...version }) => ({
+        ...version,
+        kind,
+        record: JSON.parse(body),
+      }));
     });
   }
 
@@ -206,11 +201,10 @@ export class Crm {
     );
   }
 
-  #records() {
-    return new Records(this.#rows, this.me(), this.#members, this.#session.via);
-  }
-  #read<T>(work: (records: Records) => T): T {
-    return this.#db.transaction("read", () => work(this.#records()));
+  #read<T>(work: (records: Records) => T): Promise<T> {
+    return this.#rows.read(async (rows) =>
+      work(await Records.load(rows, this.#session)),
+    );
   }
   /** The same key with the same request gives the first result and changes nothing. */
   async #write<T>(
@@ -221,15 +215,18 @@ export class Crm {
     await this.#directory.check(
       idsIn(request[2]).filter((id) => id !== this.#session.member),
     );
-    return this.#db.transaction("write", () => {
-      const records = this.#records();
+    return this.#rows.write(async (rows) => {
+      const records = await Records.load(rows, this.#session);
       const { me } = records;
       if (me.role !== "editor") refuse("forbidden", "Viewer access only");
       if (key) {
         z.string().max(160).parse(key);
-        const receipt = this.#rows.get(
-          "SELECT digest,result FROM receipts WHERE organization=:organization AND actor=:actor AND key=:key",
-          { actor: me.id, key },
+        const receipt = await rows.get<{
+          digest: string;
+          result: string | null;
+        }>(
+          "SELECT digest,result FROM receipts WHERE organization=$1 AND actor=$2 AND key=$3",
+          [me.id, key],
         );
         if (receipt) {
           if (receipt.result === null)
@@ -242,37 +239,35 @@ export class Crm {
               "key_reused",
               "Idempotency key already used for a different request",
             );
-          return JSON.parse(String(receipt.result));
+          return JSON.parse(receipt.result);
         }
       }
       const result = work(records);
+      await records.store(rows);
       const { agent } = this.#session;
       if (agent)
-        this.#rows.run(
+        await rows.run(
           `INSERT INTO events(organization,actor,connection,action,at,trace)
-           VALUES(:organization,:actor,:connection,:action,:at,:trace)`,
-          {
-            actor: me.id,
-            connection: agent.id,
-            action: `${request[0]} ${request[1].split("/")[1]}`,
-            at: new Date().toISOString(),
-            trace: agent.trace ?? null,
-          },
+           VALUES($1,$2,$3,$4,$5,$6)`,
+          [
+            me.id,
+            agent.id,
+            `${request[0]} ${request[1].split("/")[1]}`,
+            new Date().toISOString(),
+            agent.trace ?? null,
+          ],
         );
       if (key)
-        this.#rows.run(
-          "INSERT INTO receipts VALUES(:organization,:actor,:key,:digest,:result)",
-          {
-            actor: me.id,
-            key,
-            digest: digest(request),
-            result: JSON.stringify(result),
-          },
+        await rows.run(
+          "INSERT INTO receipts(organization,actor,key,digest,result) VALUES($1,$2,$3,$4,$5)",
+          [me.id, key, digest(request), JSON.stringify(result)],
         );
       return result;
     });
   }
 }
+/** One row of the history. */
+type Version = Omit<Change, "kind" | "record"> & { body: string };
 
 /** The fields that a list can be narrowed by. Records of some kinds have only a part of them. */
 interface Filterable extends Links {

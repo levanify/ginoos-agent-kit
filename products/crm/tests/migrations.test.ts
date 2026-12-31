@@ -1,20 +1,25 @@
-/** Databases of earlier versions, as those versions wrote them, and one that several processes use. */
+/** Databases of earlier versions, as those versions wrote them, and how each moves to Postgres. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { Worker } from "node:worker_threads";
+import { roleStep } from "@agent-kit/database";
+import { testDatabase } from "@agent-kit/database/testing";
 import { CrmClient } from "../src/client.ts";
 import { Database } from "../src/database.ts";
-import { LOCAL, Members } from "../src/members.ts";
-import { MIGRATIONS } from "../src/migrations.ts";
-import { first, organizations, serve, temporary } from "./crew.ts";
+import { LOCAL } from "../src/members.ts";
+import { MIGRATIONS, ROLE } from "../src/migrations.ts";
+import { STEPS } from "../src/sqlite.ts";
+import { first, membersOf, organizations, serve, temporary } from "./crew.ts";
+import { run } from "./shell.ts";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
 const token = (name: string) => `${name}-token-`.repeat(4);
+const hash = (data: string | Buffer) =>
+  createHash("sha256").update(data).digest("hex");
 
 /** Writes the old database to a file, and gives its rows before anything newer opened it. */
 function old(t: TestContext, name: string) {
@@ -22,84 +27,73 @@ function old(t: TestContext, name: string) {
   const db = new DatabaseSync(path);
   // `.dump` leaves out the version, which was 1 in both releases.
   db.exec(`${fixture(`${name}.sql`)}PRAGMA user_version=1;`);
-  const rows = (table: string) =>
-    db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all();
+  const rows = (table: string, order = "rowid") =>
+    db.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).all();
   const before = {
     records: rows("records"),
-    history: rows("history"),
-    receipts: rows("receipts"),
+    history: rows("history", "id,version"),
+    receipts: rows("receipts", "actor,key"),
     events: name.includes("bound") ? rows("kit_events") : [],
   };
   db.close();
   return { path, before };
 }
-/** The rows of the new tables without the organization, which every one of them must have. */
-function without(db: Database, organization: string) {
-  const rows = db.of(organization);
-  const strip = (found: Record<string, unknown>[]) =>
-    found.map(({ organization: given, ...row }) => {
-      assert.equal(given, organization);
-      return row;
-    });
-  return {
-    records: strip(
-      rows.all(
-        "SELECT * FROM records WHERE organization=:organization ORDER BY rowid",
-      ),
-    ),
-    history: strip(
-      rows.all(
-        "SELECT * FROM history WHERE organization=:organization ORDER BY rowid",
-      ),
-    ),
-    receipts: strip(
-      rows.all(
-        "SELECT * FROM receipts WHERE organization=:organization ORDER BY rowid",
-      ),
-    ),
-    events: strip(
-      rows.all(
-        "SELECT * FROM events WHERE organization=:organization ORDER BY rowid",
-      ),
-    ),
-  };
+/** Starts from the file as the server does: beside it, or in the database of TEST_DATABASE_URL. */
+async function starter(t: TestContext, path: string) {
+  const { url, remove } = await testDatabase();
+  t.after(remove);
+  return () =>
+    url === "memory:"
+      ? Database.open(path)
+      : Database.open(url, { file: path });
 }
+/** The same, open until the test ends. */
+async function moved(t: TestContext, path: string) {
+  const db = await (await starter(t, path))();
+  t.after(() => db.close());
+  return db;
+}
+/** What is stored for an organization, without its name and without the numbers that only say the order. */
+const without = (db: Database, organization: string) =>
+  db.of(organization).read(async (rows) => ({
+    records: await rows.all(
+      "SELECT id,kind,body FROM records WHERE organization=$1 ORDER BY changed",
+    ),
+    history: await rows.all(
+      `SELECT id,version,actor,via,at,body FROM history
+       WHERE organization=$1 ORDER BY id COLLATE "C",version`,
+    ),
+    receipts: await rows.all(
+      `SELECT actor,key,digest,result FROM receipts
+       WHERE organization=$1 ORDER BY actor COLLATE "C",key COLLATE "C"`,
+    ),
+    events: await rows.all(
+      "SELECT id,actor,connection,action,at,trace FROM events WHERE organization=$1 ORDER BY id",
+    ),
+  }));
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 test("released migrations never change", () => {
-  const hashes = MIGRATIONS.map((step) =>
-    createHash("sha256").update(step).digest("hex"),
-  );
   // Databases have run these. Undo your change to the old step, and add a step at the end instead.
-  assert.deepEqual(hashes, [
+  assert.deepEqual(
+    MIGRATIONS.map((step) => hash(step.replace(roleStep(ROLE), ""))),
+    ["a2f6dbba62414907e51e7032b859ecdbd0a73555288a2e0b1b4625e63b0f3e01"],
+  );
+  assert.deepEqual(STEPS.map(hash), [
     "c3a0b43b51d0b28e9b5bc184a4bc1396bceb174f1ef5f4062c86631cfd943b9b",
     "5eb057d61812f204ba077f058e9532fb694e431af1ee973fd2482e9ea054f50e",
     "54710aa6199d5c45c07caa66b951ec71c1ec9c1ee89f55dc0f588cbb0a1eb205",
   ]);
 });
 
-test("records of one kind are found without reading and sorting all others", (t) => {
-  const { path } = old(t, "v0.2-bound");
-  new Database(path).close();
-  const db = new DatabaseSync(path);
-  const plan = db
-    .prepare(
-      "EXPLAIN QUERY PLAN SELECT id,body FROM records WHERE organization=? AND kind=? ORDER BY rowid DESC",
-    )
-    .all("org_team", "people");
-  db.close();
-  assert.match(String(plan[0]?.detail), /organization=\? AND kind=\?/);
-  assert.equal(plan.length, 1, "It sorts them again.");
-});
-
 test("a database that v0.2 bound becomes its organization's, and its linked people keep their work", async (t) => {
   const ids = JSON.parse(fixture("v0.2-bound.json"));
   const { path, before } = old(t, "v0.2-bound");
-  const db = new Database(path);
+  const db = await moved(t, path);
   const { access, url } = await organizations(t, db);
 
-  assert.deepEqual(plain(without(db, "org_team")), plain(before));
-  assert.deepEqual(plain(without(db, LOCAL)), {
+  assert.deepEqual(await without(db, "org_team"), plain(before));
+  assert.deepEqual(await without(db, LOCAL), {
     records: [],
     history: [],
     receipts: [],
@@ -211,8 +205,8 @@ test("a database that v0.2 bound becomes its organization's, and its linked peop
 test("a database of v0.1 becomes the local organization, and its tokens keep working", async (t) => {
   const ids = JSON.parse(fixture("v0.1-local.json"));
   const { path, before } = old(t, "v0.1-local");
-  const db = new Database(path);
-  assert.deepEqual(plain(without(db, LOCAL)), plain(before));
+  const db = await moved(t, path);
+  assert.deepEqual(await without(db, LOCAL), plain(before));
   const url = await serve(t, db);
 
   const alex = new CrmClient(url, token("alex"));
@@ -239,80 +233,119 @@ test("a database of v0.1 becomes the local organization, and its tokens keep wor
   await assert.rejects(new CrmClient(url, token("gone")).workspace(), {
     code: "unauthorized",
   });
-  assert.equal(new Members(db.of(LOCAL)).ofToken(token("alex")), ids.alex);
+  assert.equal(
+    await membersOf(db, LOCAL, (members) => members.ofToken(token("alex"))),
+    ids.alex,
+  );
 });
 
-test("opening a database again changes nothing, and a newer one is refused", async (t) => {
+test("a database of v0.3 keeps every organization, the order of its lists, and goes on from there", async (t) => {
+  const path = join(temporary(t), "crm.sqlite");
+  const file = new DatabaseSync(path);
+  file.exec(`${STEPS.join("")}PRAGMA user_version=3;`);
+  const member = file.prepare(
+    "INSERT INTO members VALUES(?,?,?,?,'editor',NULL,?)",
+  );
+  for (const [organization, id, person, active] of [
+    ["org_a", "z", "usr_1", 1],
+    ["org_a", "a", "usr_2", 0],
+    ["org_b", "m", "usr_1", 1],
+  ] as const)
+    member.run(organization, id, person, `Name of ${id}`, active);
+  const body = (id: string) =>
+    JSON.stringify({ id, name: "Zoë \0 \ud83d {\"1\"}, '2'", version: 1 });
+  // An edit replaced the row, so the oldest record can be the latest change.
+  for (const id of ["one", "two", "three", "one"])
+    file
+      .prepare("INSERT OR REPLACE INTO records VALUES('org_a',?,'people',?)")
+      .run(id, body(id));
+  file.exec(`INSERT INTO events VALUES(41,'org_b','m','con','POST people','now',NULL);
+    INSERT INTO receipts VALUES('org_b','m','with ' || char(0),'digest',NULL)`);
+  file.close();
+
+  const db = await moved(t, path);
+  const people = (organization: string) =>
+    membersOf(db, organization, (members) => members.list());
+  assert.deepEqual(await people("org_a"), [
+    { id: "z", name: "Name of z", role: "editor" },
+    { id: "a", name: "Name of a", role: "editor", former: true },
+  ]);
+  assert.equal((await people("org_b")).length, 1);
+  const { records } = await without(db, "org_a");
+  assert.deepEqual(records, [
+    { id: "two", kind: "people", body: body("two") },
+    { id: "three", kind: "people", body: body("three") },
+    { id: "one", kind: "people", body: body("one") },
+  ]);
+  const rows = db.of("org_b");
+  const key = await rows.read((rows) =>
+    rows.get(
+      "SELECT digest FROM receipts WHERE organization=$1 AND actor='m' AND key=$2",
+      ["with \0"],
+    ),
+  );
+  assert.deepEqual(key, { digest: "digest" });
+  // New rows get numbers after the old ones.
+  await rows.write((rows) =>
+    rows.run(
+      "INSERT INTO events(organization,actor,connection,action,at) VALUES($1,'m','con','x','now')",
+    ),
+  );
+  assert.deepEqual(
+    (await without(db, "org_b")).events.map(
+      (event) => "id" in event && event.id,
+    ),
+    [41, 42],
+  );
+});
+
+test("a file moves once and stays as it was, and what was written since is there", async (t) => {
   const { path } = old(t, "v0.2-bound");
-  const once = new Database(path);
-  const after = without(once, "org_team");
-  once.close();
-  const again = new Database(path);
-  assert.deepEqual(without(again, "org_team"), after);
-  again.close();
+  const file = hash(readFileSync(path));
+  const start = await starter(t, path);
+  const once = await start();
+  const after = await without(once, "org_team");
+  const { id } = await membersOf(once, LOCAL, (members) => members.add("New"));
+  await once.close();
+  const again = await start();
+  assert.deepEqual(await without(again, "org_team"), after);
+  const found = await membersOf(again, LOCAL, (members) => members.get(id));
+  assert.equal(found?.name, "New");
+  await again.close();
+  assert.equal(hash(readFileSync(path)), file);
+});
+
+test("the commands move the file of an earlier version, and still find the data without it", (t) => {
+  const { path } = old(t, "v0.1-local");
+  const list = () => run("member", ["list"], { CRM_DB: path });
+  assert.match(list().stdout, /Alex[\s\S]*Vera[\s\S]*Gone/);
+  assert.ok(existsSync(`${path}.postgres`));
+  rmSync(path);
+  assert.match(list().stdout, /Alex[\s\S]*Vera[\s\S]*Gone/);
+});
+
+test("a newer file is refused", async (t) => {
+  const { path } = old(t, "v0.2-bound");
   const newer = new DatabaseSync(path);
-  newer.exec(`PRAGMA user_version=${MIGRATIONS.length + 1}`);
+  newer.exec(`PRAGMA user_version=${STEPS.length + 1}`);
   newer.close();
-  assert.throws(() => new Database(path), /Update CRM/);
+  await assert.rejects(await starter(t, path), /Update CRM/);
 });
 
-test("a migration that fails leaves the old database as it was", (t) => {
+test("a move that fails leaves the old file as it was, and the next start tries again", async (t) => {
   const { path, before } = old(t, "v0.2-bound");
-  const broken = new DatabaseSync(path);
-  broken.exec("INSERT INTO records VALUES('x','people',NULL)");
-  broken.close();
-  assert.throws(() => new Database(path), /NOT NULL/);
-  const db = new DatabaseSync(path);
+  const change = (sql: string) => {
+    const db = new DatabaseSync(path);
+    db.exec(sql);
+    db.close();
+  };
+  change("INSERT INTO records VALUES('x','people',NULL)");
+  const file = hash(readFileSync(path));
+  const start = await starter(t, path);
+  await assert.rejects(start, /NOT NULL/);
+  assert.equal(hash(readFileSync(path)), file);
+  change("DELETE FROM records WHERE id='x'");
+  const db = await start();
   t.after(() => db.close());
-  assert.equal(
-    db.prepare("SELECT count(*) n FROM records").get()?.n,
-    before.records.length + 1,
-  );
-  assert.equal(
-    db.prepare("SELECT organization FROM kit_workspace").get()?.organization,
-    "org_team",
-  );
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 1);
-});
-
-test("a write has the database to itself from its start, and a read does not", (t) => {
-  const path = join(temporary(t), "crm.sqlite");
-  const db = new Database(path);
-  const other = new DatabaseSync(path);
-  t.after(() => {
-    other.close();
-    db.close();
-  });
-  const write = () => other.exec("BEGIN IMMEDIATE; ROLLBACK");
-  db.transaction("write", () => assert.throws(write, /database is locked/));
-  db.transaction("read", write);
-});
-
-test("a write waits for another process that is writing", async (t) => {
-  const path = join(temporary(t), "crm.sqlite");
-  const db = new Database(path);
-  /** Turns 1 when the other one has the database, and 2 when this one asks for it. */
-  const turn = new Int32Array(new SharedArrayBuffer(4));
-  const other = new Worker(
-    `const { DatabaseSync } = require("node:sqlite");
-     const { path, turn } = require("node:worker_threads").workerData;
-     const db = new DatabaseSync(path);
-     db.exec("BEGIN IMMEDIATE");
-     Atomics.store(turn, 0, 1);
-     Atomics.notify(turn, 0);
-     Atomics.wait(turn, 0, 1);
-     Atomics.wait(turn, 0, 2, 200);
-     db.exec("COMMIT");
-     db.close();`,
-    { eval: true, workerData: { path, turn } },
-  );
-  t.after(async () => {
-    await other.terminate();
-    db.close();
-  });
-  assert.notEqual(Atomics.wait(turn, 0, 0, 10_000), "timed-out");
-  Atomics.store(turn, 0, 2);
-  Atomics.notify(turn, 0);
-  const { id } = new Members(db.of(LOCAL)).add("Alex");
-  assert.equal(new Members(db.of(LOCAL)).get(id)?.name, "Alex");
+  assert.deepEqual(await without(db, "org_team"), plain(before));
 });
