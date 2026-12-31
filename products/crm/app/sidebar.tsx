@@ -1,9 +1,10 @@
 import { LogOut } from "lucide-react";
-import type { Me, Workspace } from "../src/client.ts";
+import type { Me, Workspace } from "../src/model.ts";
 import { Avatar } from "../src/views.tsx";
-import { signOut, switchTo } from "./api.ts";
+import { signOut, switchTo } from "./browser.ts";
 import { logo } from "./login.tsx";
 import { icons, labels, type Page, pages } from "./names.ts";
+import { tell } from "./store.ts";
 
 export function Sidebar({
   w,
@@ -11,7 +12,6 @@ export function Sidebar({
   page,
   due,
   shown,
-  visit,
 }: {
   w: Workspace;
   me: Me;
@@ -19,7 +19,6 @@ export function Sidebar({
   /** How many follow-ups are due. */
   due: number;
   shown: boolean;
-  visit: (page: Page) => void;
 }) {
   return (
     <aside className={shown ? "shown" : ""}>
@@ -46,7 +45,7 @@ export function Sidebar({
             type="button"
             key={each}
             className={each === page ? "selected" : ""}
-            onClick={() => visit(each)}
+            onClick={() => tell({ is: "visit", page: each })}
           >
             <Icon size={18} />
             {labels[each]}

@@ -1,37 +1,24 @@
-import { useState } from "react";
-import type { Change, Workspace } from "../src/client.ts";
-import { saverOfForm } from "./api.ts";
+import type { Workspace } from "../src/model.ts";
 import { Detail } from "./detail.tsx";
 import { CompanyForm } from "./forms/company.tsx";
 import { DealForm } from "./forms/deal.tsx";
 import { InteractionForm } from "./forms/interaction.tsx";
 import { PersonForm } from "./forms/person.tsx";
 import { TaskForm } from "./forms/task.tsx";
-import { type Editing, type Item, itemsOf, singular } from "./names.ts";
-
-/** What the dialog shows about one record. */
-export type Focus =
-  | { mode: "view"; item: Item }
-  | { mode: "history"; item: Item; changes: Change[] }
-  | { mode: "edit"; editing: Editing }
-  | { mode: "import" };
+import { type Editing, itemsOf, singular } from "./names.ts";
+import type { Choices, Dialog as Shown } from "./model.ts";
+import { tell } from "./store.ts";
 
 export function Dialog({
   w,
-  focus,
+  dialog: focus,
   error,
   busy,
-  show,
-  save,
-  audit,
 }: {
   w: Workspace;
-  focus: Exclude<Focus, { mode: "import" }>;
+  dialog: Exclude<Shown, { mode: "import" }>;
   error: string;
   busy: boolean;
-  show: (focus: Focus) => void;
-  save: (work: () => Promise<unknown>) => void;
-  audit: (item: Item) => void;
 }) {
   const record =
     focus.mode === "edit" ? focus.editing.record : focus.item.record;
@@ -49,14 +36,12 @@ export function Dialog({
         <button
           type="button"
           className="outline"
-          onClick={() => show({ mode: "view", item: latest })}
+          onClick={() => tell({ is: "open", item: latest })}
         >
           New revision · reload record
         </button>
       )}
-      {focus.mode === "edit" && (
-        <Editor w={w} editing={focus.editing} busy={busy} save={save} />
-      )}
+      {focus.mode === "edit" && <Editor w={w} busy={busy} {...focus} />}
       {focus.mode === "history" &&
         focus.changes.map((change) => (
           <details key={change.version}>
@@ -69,15 +54,7 @@ export function Dialog({
             <pre>{JSON.stringify(change.record, null, 2)}</pre>
           </details>
         ))}
-      {focus.mode === "view" && (
-        <Detail
-          w={w}
-          item={focus.item}
-          edit={(editing) => show({ mode: "edit", editing })}
-          open={(item) => show({ mode: "view", item })}
-          audit={() => audit(focus.item)}
-        />
-      )}
+      {focus.mode === "view" && <Detail w={w} item={focus.item} />}
     </>
   );
 }
@@ -85,18 +62,15 @@ export function Dialog({
 function Editor({
   w,
   editing,
+  choices,
   busy,
-  save,
 }: {
   w: Workspace;
   editing: Editing;
+  choices: Choices;
   busy: boolean;
-  save: (work: () => Promise<unknown>) => void;
 }) {
-  const [store] = useState(saverOfForm);
-  const submit = (data: Record<string, unknown>) =>
-    save(() => store(editing.kind, editing.record, data));
-  const shared = { w, busy, submit };
+  const shared = { w, busy, choices };
   switch (editing.kind) {
     case "companies":
       return <CompanyForm {...shared} {...editing} />;

@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { signIn } from "./api.ts";
+import { signIn } from "./browser.ts";
 
 export const logo = (
   <div className="logo">

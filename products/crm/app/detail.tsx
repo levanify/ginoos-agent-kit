@@ -1,5 +1,6 @@
 import { History, Pencil } from "lucide-react";
-import { kinds, linksOf, type Member, type Workspace } from "../src/client.ts";
+import { kinds, type Member, type Workspace } from "../src/model.ts";
+import { linksOf } from "../src/rules.ts";
 import { money } from "../src/views.tsx";
 import {
   type Draft,
@@ -9,6 +10,7 @@ import {
   labels,
 } from "./names.ts";
 import { RecordLink } from "./record-link.tsx";
+import { tell } from "./store.ts";
 
 /** Shown as names or links elsewhere, or of no interest to people. */
 const HIDDEN = new Set([
@@ -54,19 +56,8 @@ function shown(key: string, value: unknown, r: Draft, members: Member[]) {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-export function Detail({
-  w,
-  item,
-  edit,
-  open,
-  audit,
-}: {
-  w: Workspace;
-  item: Item;
-  edit: (editing: Editing) => void;
-  open: (item: Item) => void;
-  audit: () => void;
-}) {
+const edit = (editing: Editing) => tell({ is: "edit", editing });
+export function Detail({ w, item }: { w: Workspace; item: Item }) {
   const { record } = item;
   const r: Draft = record;
   const writes = w.me.role === "editor";
@@ -89,7 +80,11 @@ export function Detail({
             Edit
           </button>
         )}
-        <button type="button" className="outline" onClick={audit}>
+        <button
+          type="button"
+          className="outline"
+          onClick={() => tell({ is: "ask history" })}
+        >
           <History size={16} />
           History
         </button>
@@ -144,12 +139,7 @@ export function Detail({
             <section key={kind}>
               <h3>{labels[kind]}</h3>
               {items.map((other) => (
-                <RecordLink
-                  key={other.record.id}
-                  w={w}
-                  item={other}
-                  open={open}
-                />
+                <RecordLink key={other.record.id} w={w} item={other} />
               ))}
             </section>
           )

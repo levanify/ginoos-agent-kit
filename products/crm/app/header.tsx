@@ -1,25 +1,21 @@
 import { ChevronDown, Menu, Plus, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { type Kind, kinds } from "../src/client.ts";
+import { useEffect, useRef } from "react";
+import { kinds } from "../src/model.ts";
 import { singular } from "./names.ts";
+import type { Model } from "./model.ts";
+import { tell } from "./store.ts";
 
 export function Header({
-  query,
-  search,
-  openMenu,
-  create,
+  model: { query, choosing, pipeline },
+  writes,
 }: {
-  query: string;
-  search: (query: string) => void;
-  openMenu: () => void;
-  /** Not there for somebody who only views. */
-  create: ((kind: Kind) => void) | undefined;
+  model: Model;
+  /** Not somebody who only views. */
+  writes: boolean;
 }) {
   const finder = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
       if ((event.metaKey || event.ctrlKey) && event.key === "k") {
         event.preventDefault();
         finder.current?.focus();
@@ -27,7 +23,7 @@ export function Header({
     };
     const click = (event: MouseEvent) => {
       if (!(event.target instanceof Element && event.target.closest(".new")))
-        setOpen(false);
+        tell({ is: "click elsewhere" });
     };
     window.addEventListener("keydown", key);
     window.addEventListener("click", click);
@@ -41,7 +37,7 @@ export function Header({
       <button
         type="button"
         className="mobile"
-        onClick={openMenu}
+        onClick={() => tell({ is: "open menu" })}
         aria-label="Navigation"
       >
         <Menu />
@@ -52,13 +48,15 @@ export function Header({
           ref={finder}
           placeholder="Search your workspace"
           value={query}
-          onChange={(event) => search(event.target.value)}
+          onChange={(event) =>
+            tell({ is: "search", query: event.target.value })
+          }
         />
         {query ? (
           <button
             type="button"
             aria-label="Clear search"
-            onClick={() => search("")}
+            onClick={() => tell({ is: "search", query: "" })}
           >
             <X size={16} />
           </button>
@@ -66,27 +64,29 @@ export function Header({
           <kbd>⌘ K</kbd>
         )}
       </label>
-      {create && (
+      {writes && (
         <div className="new">
           <button
             type="button"
             className="primary"
-            onClick={() => setOpen(!open)}
+            onClick={() => tell({ is: "press New" })}
           >
             <Plus size={17} />
             New
             <ChevronDown size={14} />
           </button>
-          {open && (
+          {choosing && (
             <div className="dropdown">
               {kinds.map((kind) => (
                 <button
                   type="button"
                   key={kind}
-                  onClick={() => {
-                    setOpen(false);
-                    create(kind);
-                  }}
+                  onClick={() =>
+                    tell({
+                      ...{ is: "create", kind },
+                      draft: kind === "deals" ? { pipeline } : {},
+                    })
+                  }
                 >
                   {singular[kind]}
                 </button>

@@ -7,42 +7,13 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import {
-  closed,
-  day,
-  openTasks,
-  type Pipeline,
-  type Row,
-  type Workspace,
-} from "../src/client.ts";
+import type { Pipeline, Row, Workspace } from "../src/model.ts";
 import { money } from "../src/views.tsx";
-import type { Item, Page } from "./names.ts";
+import { Interactions, Tasks } from "./lists.tsx";
+import type { Outlook } from "./outlook.ts";
 import { RecordLink } from "./record-link.tsx";
+import { tell } from "./store.ts";
 import { Tabs } from "./tabs.tsx";
-
-/** The numbers that the start page, the reports and the menu agree on. */
-export function outlook(w: Workspace) {
-  const tasks = openTasks(w.tasks.filter((task) => task.ownerId === w.me.id));
-  const deals = w.deals.filter(
-    (deal) => !deal.archived && !closed.includes(deal.stage),
-  );
-  return {
-    tasks,
-    due: tasks.filter((task) => task.due <= day(0, task.timeZone)),
-    deals,
-    withoutNextStep: deals.filter(
-      (deal) =>
-        !w.tasks.some(
-          (task) => task.status !== "Done" && task.dealIds?.includes(deal.id),
-        ),
-    ),
-    interactions: [...w.interactions].sort(
-      (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt),
-    ),
-  };
-}
-export type Outlook = ReturnType<typeof outlook>;
 
 /** One sum for each currency, because they do not add up. */
 function totals(deals: Row<"deals">[]) {
@@ -54,15 +25,11 @@ function totals(deals: Row<"deals">[]) {
   );
 }
 
-function Stats({
-  w,
-  outlook: { due, deals },
-  visit,
-}: {
-  w: Workspace;
-  outlook: Outlook;
-  visit: (page: Page, tab?: string) => void;
-}) {
+interface Overview {
+  readonly w: Workspace;
+  readonly outlook: Outlook;
+}
+function Stats({ w, outlook: { due, deals } }: Overview) {
   const stats = [
     {
       page: "tasks",
@@ -92,7 +59,9 @@ function Stats({
         <button
           type="button"
           key={name}
-          onClick={() => visit(page, page === "tasks" ? "Due" : undefined)}
+          onClick={() =>
+            tell({ is: "visit", page, tab: page === "tasks" ? "Due" : "Open" })
+          }
         >
           <span className={`statIcon ${color}`}>
             <Icon size={21} />
@@ -113,13 +82,7 @@ const splits = [
   "Investment",
   "Fundraising",
 ] as const satisfies Pipeline[];
-function Value({
-  deals,
-  openPipeline,
-}: {
-  deals: Row<"deals">[];
-  openPipeline: (pipeline?: Pipeline) => void;
-}) {
+function Value({ deals }: { deals: Row<"deals">[] }) {
   const sameCurrency = new Set(deals.map((deal) => deal.currency)).size <= 1;
   const of = (pipeline: Pipeline) =>
     deals.filter((deal) => deal.pipeline === pipeline);
@@ -130,7 +93,7 @@ function Value({
         <button
           type="button"
           aria-label="Open pipeline"
-          onClick={() => openPipeline()}
+          onClick={() => tell({ is: "open pipeline" })}
         >
           <ArrowUpRight size={18} />
         </button>
@@ -156,7 +119,7 @@ function Value({
         <button
           type="button"
           key={pipeline}
-          onClick={() => openPipeline(pipeline)}
+          onClick={() => tell({ is: "open pipeline", pipeline })}
         >
           <i className={`color${i}`} />
           {pipeline}
@@ -168,29 +131,9 @@ function Value({
   );
 }
 
-interface Overview {
-  w: Workspace;
-  outlook: Outlook;
-  visit: (page: Page, tab?: string) => void;
-  openPipeline: (pipeline?: Pipeline) => void;
-}
-export function Today({
-  tab,
-  select,
-  addTask,
-  queue,
-  timeline,
-  ...overview
-}: Overview & {
-  tab: string;
-  select: (tab: string) => void;
-  /** Not there for somebody who only views. */
-  addTask: (() => void) | undefined;
-  queue: (tasks: Row<"tasks">[]) => ReactNode;
-  timeline: (interactions: Row<"interactions">[]) => ReactNode;
-}) {
-  const { visit, openPipeline } = overview;
-  const { tasks, due, deals, interactions } = overview.outlook;
+const chooseTab = (tab: string) => tell({ is: "choose tab", tab });
+export function Today({ w, outlook, tab }: Overview & { tab: string }) {
+  const { tasks, due, deals, interactions } = outlook;
   const shown =
     tab === "Due"
       ? due
@@ -199,7 +142,7 @@ export function Today({
         : tasks.slice(0, 8);
   return (
     <>
-      <Stats {...overview} />
+      <Stats w={w} outlook={outlook} />
       <div className="grid">
         <section className="panel">
           <div className="heading">
@@ -207,7 +150,7 @@ export function Today({
             <button
               type="button"
               className="text"
-              onClick={() => visit("tasks")}
+              onClick={() => tell({ is: "visit", page: "tasks" })}
             >
               View all <ArrowRight size={14} />
             </button>
@@ -215,30 +158,34 @@ export function Today({
           <Tabs
             options={["Open", "Due", "Upcoming"]}
             chosen={tab}
-            choose={select}
+            choose={chooseTab}
           />
-          {queue(shown)}
-          {addTask && (
-            <button type="button" className="add" onClick={addTask}>
+          <Tasks w={w} tasks={shown} />
+          {w.me.role === "editor" && (
+            <button
+              type="button"
+              className="add"
+              onClick={() => tell({ is: "create", kind: "tasks" })}
+            >
               <Plus size={16} />
               Add follow-up
             </button>
           )}
         </section>
         <div className="stack">
-          <Value deals={deals} openPipeline={openPipeline} />
+          <Value deals={deals} />
           <section className="panel">
             <div className="heading">
               <h2>Recent interactions</h2>
               <button
                 type="button"
                 aria-label="All interactions"
-                onClick={() => visit("interactions")}
+                onClick={() => tell({ is: "visit", page: "interactions" })}
               >
                 <ArrowRight size={17} />
               </button>
             </div>
-            {timeline(interactions.slice(0, 4))}
+            <Interactions items={interactions.slice(0, 4)} />
           </section>
         </div>
       </div>
@@ -246,23 +193,19 @@ export function Today({
   );
 }
 
-export function Reports({
-  open,
-  ...overview
-}: Overview & { open: (item: Item) => void }) {
-  const { withoutNextStep, deals } = overview.outlook;
+export function Reports({ w, outlook }: Overview) {
+  const { withoutNextStep, deals } = outlook;
   return (
     <>
-      <Stats {...overview} />
+      <Stats w={w} outlook={outlook} />
       <div className="grid">
         <section className="panel">
           <h2>Deals without a next step ({withoutNextStep.length})</h2>
           {withoutNextStep.map((record) => (
             <RecordLink
               key={record.id}
-              w={overview.w}
+              w={w}
               item={{ kind: "deals", record }}
-              open={open}
             />
           ))}
           {!withoutNextStep.length && (
@@ -271,7 +214,7 @@ export function Reports({
             </div>
           )}
         </section>
-        <Value deals={deals} openPipeline={overview.openPipeline} />
+        <Value deals={deals} />
       </div>
     </>
   );
