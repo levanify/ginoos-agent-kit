@@ -21,8 +21,29 @@
     ]
   },
   "functions": {
-    "@agent-kit/product readContract": [
-      "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
+    "@agent-kit/database FILES_STEP": [
+      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    ],
+    "@agent-kit/database bucketFrom": [
+      "packages/database/test/files.test.ts: Half the settings of a bucket are a mistake, and none keep files in the database"
+    ],
+    "@agent-kit/database isSqlite": [
+      "packages/database/test/sqlite.test.ts: Only a SQLite file is taken for one"
+    ],
+    "@agent-kit/database openDatabase": [
+      "packages/database/test/database.test.ts: Each migration runs once, and a database is never opened by the wrong program",
+      "packages/database/test/database.test.ts: What depends on what was read stays right when many ask at once",
+      "packages/database/test/sqlite.test.ts: The file of an earlier version is taken over once and stays as it was",
+      "packages/database/test/database.test.ts: A transaction in which a statement failed is not said to be saved"
+    ],
+    "@agent-kit/database openFiles": [
+      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    ],
+    "@agent-kit/database roleStep": [
+      "packages/database/test/database.test.ts: With rules on rows, a query that forgets the organisation finds only its own"
+    ],
+    "@agent-kit/database/testing testDatabase": [
+      "packages/database/test/database.test.ts: Both kinds of Postgres give the same values"
     ],
     "@agent-kit/product contractOf": [
       "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
@@ -30,14 +51,344 @@
     "@agent-kit/product itemsOf": [
       "packages/product/test/check.test.ts: Work for the home view has to be complete"
     ],
-    "@agent-kit/product/check inspect": [
-      "packages/product/test/check.test.ts: Everything that Kit cannot work with is named at once"
+    "@agent-kit/product readContract": [
+      "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
+    ],
+    "@agent-kit/product/check checkContract": [
+      "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
+    ],
+    "@agent-kit/product/check checkTools": [
+      "packages/product/test/check.test.ts: A changed definition is noticed, also when it is called `title`"
     ],
     "@agent-kit/product/check differences": [
       "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
     ],
-    "@agent-kit/product/check checkContract": [
-      "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
+    "@agent-kit/product/check inspect": [
+      "packages/product/test/check.test.ts: Everything that Kit cannot work with is named at once"
+    ],
+    "@agent-kit/product/check toolDifferences": [
+      "packages/product/test/check.test.ts: A changed definition is noticed, also when it is called `title`"
+    ],
+    "@agent-kit/product/effect Conflict": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect Ids": [
+      "packages/product/test/parts.test.ts: a test knows the new IDs before"
+    ],
+    "@agent-kit/product/effect Invalid": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect Logs": [
+      "packages/product/test/logs.test.ts: a product can ask for the whole error"
+    ],
+    "@agent-kit/product/effect NotAllowed": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect NotFound": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect Reply": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP",
+      "packages/product/test/edges.test.ts: the client that most people still have works"
+    ],
+    "@agent-kit/product/effect Respond": [
+      "packages/product/test/edges.test.ts: a route that is no action is reported as well, in the words that the product chose"
+    ],
+    "@agent-kit/product/effect SettingsWrong": [
+      "packages/product/test/parts.test.ts: settings name everything that is wrong at once, and no value",
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+    ],
+    "@agent-kit/product/effect SignedOut": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect Stopping": [
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends"
+    ],
+    "@agent-kit/product/effect TooLarge": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect TooMany": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect Unavailable": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect action": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP",
+      "packages/product/test/edges.test.ts: the client that most people still have works"
+    ],
+    "@agent-kit/product/effect actionRoutes": [
+      "packages/product/test/edges.test.ts: HTTP: headers, files, limits, methods and who is not signed in"
+    ],
+    "@agent-kit/product/effect answerLine": [
+      "packages/product/test/edges.test.ts: standard input works for clients of every age"
+    ],
+    "@agent-kit/product/effect answerMcp": [
+      "packages/product/test/edges.test.ts: the client that most people still have works",
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect bridge": [
+      "packages/product/test/parts.test.ts: the bridge gives promises, with the same errors, and closes what it opened"
+    ],
+    "@agent-kit/product/effect cookie": [
+      "packages/product/test/edges.test.ts: a cookie is safe unless told otherwise, another site is turned away, and a stream is passed on"
+    ],
+    "@agent-kit/product/effect describe": [
+      "packages/product/test/edges.test.ts: HTTP: headers, files, limits, methods and who is not signed in"
+    ],
+    "@agent-kit/product/effect dropping": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect email": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect events": [
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends"
+    ],
+    "@agent-kit/product/effect explain": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect handlerOf": [
+      "packages/product/test/edges.test.ts: HTTP: headers, files, limits, methods and who is not signed in"
+    ],
+    "@agent-kit/product/effect httpApp": [
+      "packages/product/test/edges.test.ts: HTTP: headers, files, limits, methods and who is not signed in"
+    ],
+    "@agent-kit/product/effect inputJsonSchema": [
+      "packages/product/test/schema.test.ts: prints the same"
+    ],
+    "@agent-kit/product/effect int": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect isAbout": [
+      "packages/product/test/edges.test.ts: a write that broke off says so, with the item that it was about"
+    ],
+    "@agent-kit/product/effect isRefusal": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect isoDate": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect isoDateTime": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect isoDateTimeOffset": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect keeping": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect makeLanes": [
+      "packages/product/test/parts.test.ts: a lane does one thing at a time for its key, and leaves nothing behind"
+    ],
+    "@agent-kit/product/effect mcpRoute": [
+      "packages/product/test/edges.test.ts: the client that most people still have works",
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect newId": [
+      "packages/product/test/parts.test.ts: a test knows the new IDs before"
+    ],
+    "@agent-kit/product/effect nothing": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect oneOf": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect openApiRoute": [
+      "packages/product/test/edges.test.ts: HTTP: headers, files, limits, methods and who is not signed in"
+    ],
+    "@agent-kit/product/effect perform": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP",
+      "packages/product/test/edges.test.ts: the client that most people still have works"
+    ],
+    "@agent-kit/product/effect problemText": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect product": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP",
+      "packages/product/test/edges.test.ts: the client that most people still have works"
+    ],
+    "@agent-kit/product/effect reading": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect record": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect recorded": [
+      "packages/product/test/edges.test.ts: a route that is no action is reported as well, in the words that the product chose"
+    ],
+    "@agent-kit/product/effect refusal": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect refusedTool": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect reply": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP",
+      "packages/product/test/edges.test.ts: the client that most people still have works"
+    ],
+    "@agent-kit/product/effect respond": [
+      "packages/product/test/edges.test.ts: a route that is no action is reported as well, in the words that the product chose"
+    ],
+    "@agent-kit/product/effect route": [
+      "packages/product/test/edges.test.ts: HTTP: headers, files, limits, methods and who is not signed in"
+    ],
+    "@agent-kit/product/effect sameOrigin": [
+      "packages/product/test/edges.test.ts: a cookie is safe unless told otherwise, another site is turned away, and a stream is passed on"
+    ],
+    "@agent-kit/product/effect sayRefusal": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect settings": [
+      "packages/product/test/parts.test.ts: settings name everything that is wrong at once, and no value",
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+    ],
+    "@agent-kit/product/effect shapeIn": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect startsWith": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect streamed": [
+      "packages/product/test/edges.test.ts: a cookie is safe unless told otherwise, another site is turned away, and a stream is passed on"
+    ],
+    "@agent-kit/product/effect telling": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect traceOf": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect trimmed": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect typedQuery": [
+      "packages/product/test/edges.test.ts: a query is read as the input of the action says"
+    ],
+    "@agent-kit/product/effect undescribed": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP",
+      "packages/product/test/edges.test.ts: the client that most people still have works"
+    ],
+    "@agent-kit/product/effect url": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect urlOf": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect usualRefusals": [
+      "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect uuid": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect webHandler": [
+      "packages/product/test/edges.test.ts: HTTP: headers, files, limits, methods and who is not signed in"
+    ],
+    "@agent-kit/product/effect withDefault": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect within": [
+      "packages/product/test/edges.test.ts: a cookie is safe unless told otherwise, another site is turned away, and a stream is passed on"
+    ],
+    "@agent-kit/product/effect/node files": [
+      "packages/product/test/edges.test.ts: the files of a page are served, and TypeScript arrives as JavaScript"
+    ],
+    "@agent-kit/product/effect/node runProduct": [
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+    ],
+    "@agent-kit/product/effect/node serve": [
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends",
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+    ],
+    "@agent-kit/product/effect/node serveStdio": [
+      "packages/product/test/edges.test.ts: standard input works for clients of every age"
+    ],
+    "@agent-kit/product/effect/node textFile": [
+      "packages/product/test/edges.test.ts: the files of a page are served, and TypeScript arrives as JavaScript"
+    ],
+    "@agent-kit/product/effect/schema dropping": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema email": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema explain": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema inputJsonSchema": [
+      "packages/product/test/schema.test.ts: prints the same"
+    ],
+    "@agent-kit/product/effect/schema int": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema isoDate": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema isoDateTime": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema isoDateTimeOffset": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema keeping": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema nothing": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema oneOf": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema problemText": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema reading": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema record": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema shapeIn": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema startsWith": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema telling": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema trimmed": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema url": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema urlOf": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema uuid": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/schema withDefault": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect/testing askMcp": [
+      "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
+    ],
+    "@agent-kit/product/effect/testing callRoute": [
+      "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
+    ],
+    "@agent-kit/product/effect/testing callTool": [
+      "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
+    ],
+    "@agent-kit/product/effect/testing contractCases": [
+      "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
+    ],
+    "@agent-kit/product/effect/testing listTools": [
+      "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
+    ],
+    "@agent-kit/product/page panelPage": [
+      "packages/product/test/panel.test.ts: shows and saves, with the names that tools have where it is",
+      "packages/product/test/panel.test.ts: empties itself when access is gone, and hands back what was typed"
     ],
     "@agent-kit/product/panel PREFIX_META": [
       "tests/gateway.test.ts: A panel learns what its tools are called, and stays in standards mode"
@@ -45,35 +396,105 @@
     "@agent-kit/product/panel toolName": [
       "packages/product/test/check.test.ts: A panel uses the names of where it is shown"
     ],
-    "@agent-kit/product/page panelPage": [
-      "packages/product/test/panel.test.ts: shows and saves, with the names that tools have where it is",
-      "packages/product/test/panel.test.ts: empties itself when access is gone, and hands back what was typed"
-    ],
     "@agent-kit/product/testing showPanel": [
       "packages/product/test/panel.test.ts: sends a change whose answer was lost as the same change again"
     ],
-    "@agent-kit/database openDatabase": [
-      "packages/database/test/database.test.ts: Each migration runs once, and a database is never opened by the wrong program",
-      "packages/database/test/database.test.ts: What depends on what was read stays right when many ask at once",
-      "packages/database/test/sqlite.test.ts: The file of an earlier version is taken over once and stays as it was"
+    "@agent-kit/database/effect Database": [
+      "packages/database/test/effect-database.test.ts: A transaction happens whole or not at all, however it ends",
+      "packages/database/test/effect-database.test.ts: A transaction in a transaction is a part of it, and is taken back alone",
+      "packages/database/test/effect-database.test.ts: What depends on what was read stays right when many ask at once",
+      "packages/database/test/effect-bridge.test.ts: Old and new code share one open database without losing anything",
+      "packages/database/test/effect-crash.test.ts: Killed again and again on ${place}, all that was confirmed is there, and no half"
     ],
-    "@agent-kit/database roleStep": [
-      "packages/database/test/database.test.ts: With rules on rows, a query that forgets the organisation finds only its own"
+    "@agent-kit/database/effect DatabaseErrors": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
     ],
-    "@agent-kit/database isSqlite": [
+    "@agent-kit/database/effect UniqueViolation": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
+    ],
+    "@agent-kit/database/effect ConstraintViolation": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
+    ],
+    "@agent-kit/database/effect QueryFailed": [
+      "packages/database/test/effect-database.test.ts: What a caller can act on has a type, and no error repeats what was sent"
+    ],
+    "@agent-kit/database/effect DatabaseUnavailable": [
+      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why",
+      "packages/database/test/effect-database.test.ts: How long a statement may take is a choice, and then nobody knows whether it was saved",
+      "packages/database/test/effect-database.test.ts: A lost connection is told apart from a mistake"
+    ],
+    "@agent-kit/database/effect DatabaseNotOpened": [
+      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why"
+    ],
+    "@agent-kit/database/effect LockTimeout": [
+      "packages/database/test/effect-database.test.ts: A lock that somebody else keeps ends in an error with a type"
+    ],
+    "@agent-kit/database/effect SerializationFailure": [
+      "packages/database/test/effect-database.test.ts: What depends on what was read stays right when many ask at once"
+    ],
+    "@agent-kit/database/effect roleStep": [
+      "packages/database/test/effect-database.test.ts: Rules on rows hold inside, and a part cannot have other rights"
+    ],
+    "@agent-kit/database/effect isSqlite": [
       "packages/database/test/sqlite.test.ts: Only a SQLite file is taken for one"
     ],
-    "@agent-kit/database FILES_STEP": [
-      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    "@agent-kit/database/effect FILES_STEP": [
+      "packages/database/test/effect-files.test.ts: What nothing refers to for a day is removed from the bucket"
     ],
-    "@agent-kit/database openFiles": [
-      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    "@agent-kit/database/effect Files": [
+      "packages/database/test/effect-files.test.ts: Files in ${place} change together with the transaction, and old code reads them",
+      "packages/database/test/effect-files.test.ts: Storage that is busy is asked again, and one that stays so ends in an error with a type"
     ],
-    "@agent-kit/database bucketFrom": [
-      "packages/database/test/files.test.ts: Half the settings of a bucket are a mistake, and none keep files in the database"
+    "@agent-kit/database/effect FileTooLarge": [
+      "packages/database/test/effect-files.test.ts: Without a bucket, a file that is too large is refused with what to do"
     ],
-    "@agent-kit/database/testing testDatabase": [
-      "packages/database/test/database.test.ts: Both kinds of Postgres give the same values"
+    "@agent-kit/database/effect StorageUnavailable": [
+      "packages/database/test/effect-files.test.ts: Storage that is busy is asked again, and one that stays so ends in an error with a type"
+    ],
+    "@agent-kit/database/effect Jobs": [
+      "packages/database/test/effect-jobs.test.ts: A job is stored with the change or not at all, and an ID counts once",
+      "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it",
+      "packages/database/test/effect-jobs.test.ts: Several workers share the jobs, each job goes to one, and a slow one has a limit",
+      "packages/database/test/effect-jobs.test.ts: A handler that cannot be stopped does not hold up the end of the process",
+      "packages/database/test/effect-crash.test.ts: Killed in the middle of a job on ${place}, the job runs again, or is dead if that was its last try"
+    ],
+    "@agent-kit/database/effect JOBS_STEP": [
+      "packages/database/test/effect-jobs.test.ts: A job is stored with the change or not at all, and an ID counts once"
+    ],
+    "@agent-kit/database/effect job": [
+      "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it"
+    ],
+    "@agent-kit/database/effect ChangeIdReused": [
+      "packages/database/test/effect-once.test.ts: The same ID with other content is refused for programs, and a new change for agents"
+    ],
+    "@agent-kit/database/effect ONCE_STEP": [
+      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer"
+    ],
+    "@agent-kit/database/effect once": [
+      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer",
+      "packages/database/test/effect-once.test.ts: The same ID with other content is refused for programs, and a new change for agents",
+      "packages/database/test/effect-once.test.ts: A product goes on with the receipts that it has stored before"
+    ],
+    "@agent-kit/database/effect receiptsIn": [
+      "packages/database/test/effect-once.test.ts: A change that is sent twice happens once and gets the first answer"
+    ],
+    "@agent-kit/database/effect printOf": [
+      "packages/database/test/effect-once.test.ts: The order of the fields in a request does not matter"
+    ],
+    "@agent-kit/database/effect forgetReceipts": [
+      "packages/database/test/effect-once.test.ts: A change that failed left no receipt, and one without an ID just happens"
+    ],
+    "@agent-kit/database/effect bucketSettings": [
+      "packages/database/test/effect-files.test.ts: The settings of a product, and those that are empty or half there"
+    ],
+    "@agent-kit/database/effect databaseSettings": [
+      "packages/database/test/effect-files.test.ts: The settings of a product, and those that are empty or half there"
+    ],
+    "@agent-kit/database/effect/testing testLayer": [
+      "packages/database/test/effect-database.test.ts: Each test layer is a new database"
+    ],
+    "@agent-kit/database/effect/testing testUrl": [
+      "packages/database/test/effect-database.test.ts: A database that cannot be opened says why"
     ]
   },
   "commands": {

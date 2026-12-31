@@ -114,10 +114,21 @@ test("A product can take the package anywhere: no dependencies, and none of Node
   const folder = new URL("../", import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL("package.json", folder), "utf8"));
   assert.equal(manifest.dependencies, undefined);
-  assert.equal(manifest.peerDependencies, undefined);
-  for (const name of readdirSync(new URL("src/", folder))) {
+  // Only the entries below ./effect need them, so nobody else has to install them.
+  assert.deepEqual(manifest.peerDependencies, {
+    "@effect/platform-node": "4.2.3",
+    effect: "4.2.3",
+  });
+  for (const name of Object.keys(manifest.peerDependencies))
+    assert.equal(manifest.peerDependenciesMeta[name].optional, true);
+  const foreignOf = (name: string) => {
     const text = readFileSync(new URL(`src/${name}`, folder), "utf8");
-    const foreign = [...text.matchAll(/ from "([^".][^"]*)"/g)].map(([, from = ""]) => from);
+    return [...text.matchAll(/ from "([^".][^"]*)"/g)].map(([, from = ""]) => from);
+  };
+  const files = (below: string) =>
+    readdirSync(new URL(`src/${below}`, folder)).filter((name) => name.endsWith(".ts"));
+  for (const name of files("")) {
+    const foreign = foreignOf(name);
     assert.ok(
       foreign.every(
         (from) => name !== "contract.ts" && name !== "panel.ts" && from.startsWith("node:"),
@@ -125,6 +136,12 @@ test("A product can take the package anywhere: no dependencies, and none of Node
       `${name} imports ${foreign}`,
     );
   }
+  // Cloudflare Workers run the rest.
+  for (const name of files("effect/").filter((each) => each !== "node.ts" && each !== "testing.ts"))
+    assert.ok(
+      foreignOf(`effect/${name}`).every((from) => /^effect(\/|$)/.test(from)),
+      `effect/${name} imports ${foreignOf(`effect/${name}`)}`,
+    );
 });
 
 test("A changed definition is noticed, also when it is called `title`", () => {

@@ -25,6 +25,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | What a product says about its tools | `packages/product/src/contract.ts`, then `docs/product-contract.md` |
 | What breaks a product's users, as its own CI sees it | `packages/product/src/check.ts` |
 | What a panel needs to run in any chat | `packages/product/src/panel.ts` |
+| What every product shares on Effect: actions, errors, MCP, HTTP, settings, start and stop | `packages/product/src/effect/`, then `packages/product/README.md` |
 | The database of the products: Postgres, migrations, large files, the move from SQLite | `packages/database/src/`, then `docs/database.md` |
 | Names and addresses of tools and panels through Kit | `src/tools.ts` |
 | Which products one request may use, and what happens when one is down | `src/session.ts` |
@@ -49,7 +50,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | A write that may have happened is called unconfirmed, and is not sent again | `tests/calls.test.ts` |
 | Tools that only a panel may call never reach a model | `tests/gateway.test.ts` |
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
-| `packages/product` has no dependencies and runs in a browser, but for `check.ts` | `packages/product/test/check.test.ts` |
+| `packages/product` has no dependencies and runs in a browser, but for `check.ts`. Only `src/effect/` uses Effect, and only its `node.ts` uses Node | `packages/product/test/check.test.ts` |
 | All repositories have the same standard | the guard on each pull request, and `pnpm fleet` every night |
 | No known way around the standard works | `tests/standard.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
 | The examples of `docs/effect.md` compile and meet the standard | `tests/effect-guide.test.ts` |

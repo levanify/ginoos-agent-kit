@@ -1,0 +1,205 @@
+/** What only a program on Node needs: a server, standard input, and an orderly end. */
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { stripTypeScriptTypes } from "node:module";
+// Not from the index, which also starts Redis, workers and more: that takes twice as long.
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import {
+  Cause,
+  Context,
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  type Layer,
+  Option,
+  References,
+  type Scope,
+  Stream,
+} from "effect";
+import type { ServeError } from "effect/http/HttpServerError";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { type App, handlerOf, type Route, route, Stopping } from "./http.ts";
+import { Logs, withoutWords } from "./logs.ts";
+import { answerLine } from "./mcp.ts";
+import type { Entered, Product } from "./product.ts";
+
+/** Hosts kill a program ten seconds after they asked it to stop. */
+const LONGEST_STOP = Duration.seconds(8);
+/** What was asked before gets this long, and the rest is for reports and the database. */
+const LAST_ANSWERS = Duration.seconds(5);
+
+/** Whether the program answers already. What goes wrong before is about the start, and what comes later can be about people. */
+const Answering = Context.Reference<{ is: boolean }>("@agent-kit/product/Answering", {
+  defaultValue: () => ({ is: false }),
+});
+const answers = Effect.map(Answering, (now) => {
+  now.is = true;
+});
+
+export interface Listening {
+  readonly port: number;
+  readonly host: string;
+}
+/** Listens until the scope closes. Then it answers what was asked before, and takes nothing new. */
+export const serve = <R>(
+  app: App<R>,
+  options: {
+    readonly port: number;
+    readonly host?: string;
+    /** How long it answers what was asked before it stops. Less than `longestStop` of `runProduct`. Five seconds. */
+    readonly lastAnswers?: Duration.Input;
+  },
+): Effect.Effect<Listening, ServeError, R | Scope.Scope> =>
+  Effect.gen(function* () {
+    const { port, host = "127.0.0.1", lastAnswers = LAST_ANSWERS } = options;
+    const http = createServer();
+    const server = yield* NodeHttpServer.make(() => http, {
+      ...{ port, host },
+      gracefulShutdownTimeout: lastAnswers,
+    });
+    const handle = handlerOf(app);
+    yield* server.serve(
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const web = yield* HttpServerRequest.toWeb(request);
+        const peer = Option.getOrUndefined(request.remoteAddress);
+        return HttpServerResponse.fromWeb(yield* handle(web, peer));
+      }),
+    );
+    const stopping = yield* Stopping;
+    yield* Effect.addFinalizer(() =>
+      Effect.gen(function* () {
+        yield* Deferred.succeed(stopping, undefined);
+        const longest = Duration.toMillis(lastAnswers);
+        // A connection that had its last answer would stay open for more.
+        const idle = setInterval(() => http.closeIdleConnections(), 50).unref();
+        // Who sent half a request, and nothing more, does not hold it up.
+        const all = setTimeout(() => http.closeAllConnections(), longest).unref();
+        http.once("close", () => {
+          clearInterval(idle);
+          clearTimeout(all);
+        });
+      }),
+    );
+    yield* answers;
+    const address = http.address();
+    return { host, port: typeof address === "object" && address ? address.port : port };
+  });
+
+const encoder = new TextEncoder();
+/** MCP over standard input and output. It ends with the input, when everything asked is answered. */
+export const serveStdio = <R, S, E, RBy>(
+  product: Product<R>,
+  {
+    by,
+    input = process.stdin,
+    output = process.stdout,
+  }: {
+    /** Asked for every message, because access can end while this runs. */
+    readonly by: Effect.Effect<Entered<S>, E, RBy>;
+    readonly input?: NodeJS.ReadableStream;
+    readonly output?: NodeJS.WritableStream;
+  },
+): Effect.Effect<void, E, RBy | Exclude<R, S>> =>
+  // Not with `node:readline`: it loses what comes before somebody reads, and ends lines at signs that JSON leaves in texts.
+  Stream.fromAsyncIterable(input, (error) => error).pipe(
+    Stream.orDie,
+    Stream.map((part) => (typeof part === "string" ? encoder.encode(part) : part)),
+    Stream.decodeText,
+    Stream.splitLines,
+    Stream.filter((line) => line.trim() !== ""),
+    Stream.mapEffect(
+      (line) =>
+        Effect.flatMap(by, (entered) => answerLine({ product, entered, trace: null }, line)),
+      { concurrency: 16, unordered: true },
+    ),
+    Stream.runForEach((answer) =>
+      Effect.sync(() => {
+        if (answer !== undefined) output.write(`${answer}\n`);
+      }),
+    ),
+    (work) => Effect.andThen(answers, work),
+  );
+
+const TYPES: Readonly<Record<string, string>> = {
+  ...{ css: "text/css", js: "text/javascript", html: "text/html; charset=utf-8" },
+  ...{ json: "application/json", svg: "image/svg+xml", txt: "text/plain; charset=utf-8" },
+  ...{ png: "image/png", jpg: "image/jpeg", webp: "image/webp", ico: "image/x-icon" },
+  ...{ woff2: "font/woff2", wasm: "application/wasm" },
+};
+/** A text file of the product, read when the program starts. What a page gets of TypeScript is JavaScript. */
+export function textFile(address: URL | string): string {
+  const text = readFileSync(new URL(address), "utf8");
+  if (!String(address).endsWith(".ts")) return text;
+  return stripTypeScriptTypes(text).replace(/(from\s*"\.[^"]+)\.ts"/g, '$1.js"');
+}
+/** Files of a page: `files({ "/page.js": new URL("../public/page.ts", import.meta.url) })`. For `open` of an app. */
+export const files = (all: Readonly<Record<`/${string}`, URL | string>>): Route[] =>
+  Object.entries(all).map(([path, address]) => {
+    const isText = /\.(ts|js|css|html|json|svg|txt)$/.test(String(address));
+    const body = isText ? textFile(address) : new Uint8Array(readFileSync(new URL(address)));
+    const type = TYPES[path.slice(path.lastIndexOf(".") + 1)] ?? "application/octet-stream";
+    return route("GET", path as `/${string}`, () =>
+      Effect.succeed(new Response(body, { headers: { "content-type": type } })),
+    );
+  });
+
+/** What failed as expected says itself what to do. Of a mistake of ours the whole cause helps. */
+const why = (cause: Cause.Cause<unknown>) => {
+  const error = Option.getOrUndefined(Cause.findErrorOption(cause));
+  return error instanceof Error && error.message ? error.message : Cause.pretty(cause);
+};
+/**
+ * The whole program. `main` starts it, such as with `serve`, and may end by itself with `ends`. When the host asks it to
+ * stop, it closes `main` first and then the layer. What takes longer than `longestStop`, which is eight seconds, is cut
+ * off, and the program ends with 1. The log of a mistake says where it was, and with `logs: "whole"` also the message of
+ * the error, which can be what a person wrote.
+ */
+export function runProduct<R, E, E2>(
+  main: Effect.Effect<unknown, E, R | Scope.Scope>,
+  layer: Layer.Layer<R, E2>,
+  {
+    ends = false,
+    longestStop = LONGEST_STOP,
+    logs = "places",
+  }: {
+    readonly ends?: boolean;
+    readonly longestStop?: Duration.Input;
+    readonly logs?: "places" | "whole";
+  } = {},
+): void {
+  const stopping = Deferred.makeUnsafe<void>();
+  const answering = { is: false };
+  const isWhole = () => logs === "whole" || !answering.is;
+  // Outside of every effect, such as in a callback of a library. Node would print all of it.
+  process.once("uncaughtException", (error) => {
+    console.error(isWhole() ? error : `The program broke: ${withoutWords(Cause.die(error))}`);
+    process.exit(1);
+  });
+  const last = () => {
+    setTimeout(() => {
+      console.error("It took too long to stop. What was still running is lost.");
+      process.exit(1);
+    }, Duration.toMillis(longestStop)).unref();
+  };
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, last);
+  const program = Effect.scoped(ends ? main : Effect.andThen(main, Effect.never)).pipe(
+    Effect.provide(layer),
+    Effect.provideService(Stopping, stopping),
+    Effect.provideService(Answering, answering),
+    Effect.provideService(Logs, logs),
+    // Standard output can be the connection itself.
+    Effect.provideService(References.LogToStderr, true),
+  );
+  NodeRuntime.runMain(program, {
+    disableErrorReporting: true,
+    teardown: (exit, end) => {
+      if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) return end(0);
+      console.error(isWhole() ? why(exit.cause) : `The program ended: ${withoutWords(exit.cause)}`);
+      return end(1);
+    },
+  });
+}
