@@ -11,7 +11,7 @@ pnpm check                                   # standard, format, lint, types and
 pnpm format
 ```
 
-One file: `pnpm build && node --test tests/promises.test.ts`. The server tests need the built page. `RANDOM_RUNS=2000` tries more random cases, as the nightly run does.
+One file: `pnpm build && node --test tests/promises.test.ts`. The tests use a database in memory. `TEST_DATABASE_URL=postgres://...` runs them on a server, each file in databases of its own. The server tests need the built page. `RANDOM_RUNS=2000` tries more random cases, as the nightly run does.
 
 ## Where things go
 
@@ -34,9 +34,10 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The server tests n
 
 | Rule | Enforced by |
 | --- | --- |
-| **Mail stays outside Agent Kit and has no MCP tools.** Google's rules on AI access to mail do not allow them over this API ([design](docs/design.md#gmail-agent-access-and-launch-policy)). Do not add tools, an MCP address, or a package for MCP or models. Only the owner of this repository can change that | `noRestrictedImports`; tests of the lockfile, of `/mcp` and of agent tokens in `tests/promises.test.ts` |
+| **Mail stays outside Agent Kit and has no MCP tools.** Google's rules on AI access to mail do not allow them over this API ([design](docs/design.md#gmail-agent-access-and-launch-policy)). Do not add tools, an MCP address, or a package for MCP or models. Of `@agent-kit/*`, only `@agent-kit/database` is allowed, in `src/store.ts`, and its `/testing` in tests. Only the owner of this repository can change that | `noRestrictedImports`; tests of the lockfile, of `/mcp` and of agent tokens in `tests/promises.test.ts` |
 | Errors and logs never hold mail, addresses or tokens. `MailError` has a fixed text, and only `src/main.ts` prints | `lint/mail-error-text.grit`, `noConsole`, failure tests in `tests/promises.test.ts` |
 | Mail is sent only when a person pressed Send now under the message they reviewed. The page sends a `Reviewed` draft, and the server refuses any other revision | Type `Reviewed` in `web/compose.tsx`, review test in `tests/browser.test.ts` |
+| Work with an account goes through `Service.alone`, which keeps every other request and every other server away meanwhile. Never wait for a provider inside a transaction: note it, ask, note the answer | `tests/together.test.ts` |
 | A send that may have worked is never repeated, not even after an edit. `Store.reserve` comes before the request, and lets a draft through again only after a refusal. Its note outlives the account | `tests/sending.test.ts`: every answer of the provider with every event after it |
 | A write that failed is "refused" only when the provider cannot have acted on it. `Remote.touched` decides that in one place, for sending and for saving | `tests/sending.test.ts`, `tests/providers.test.ts` |
 | Whoever changes an account writes only the fields it owns, with `Store.change`. A sync holds an old copy for a long time | There is no way to write a whole account. `tests/endpoints.test.ts` |
@@ -48,9 +49,10 @@ One file: `pnpm build && node --test tests/promises.test.ts`. The server tests n
 | The browser gets the account fields that `publicAccount` names, and nothing else | Its return type, key list in `tests/promises.test.ts` |
 | Answers of a provider are `unknown` until `Remote.read` parsed them | `Remote.read`, `noExplicitAny` |
 | Only `src/auth.ts` calls `fetch`. Its version sets a time limit and follows no redirect | `noRestrictedGlobals` |
+| What reads the database and then writes it is one statement, or one transaction with a lock. Await every promise | `tests/together.test.ts` |
 | Only `src/store.ts` opens the database, and the page imports only `src/sdk.ts` from the server | `noRestrictedImports` |
 | `src/sdk.ts` imports nothing. It is published alone | `noRestrictedImports` |
-| A stored database opens in every later version. Add a step for a new column, and never edit a table in place | `tests/fixtures/first-database.db`, which must not be made again |
+| A stored database opens in every later version. Add a step at the end of `MIGRATIONS`, and never change one that is there. `upgrade` is only for the file of 0.1.0 | `tests/fixtures/first-database.db`, which must not be made again |
 | A background sync asks Agent Access first whether the person still exists | `tests/promises.test.ts` |
 | Browser tests use assertions that wait | `lint/waiting.grit` |
 | No real mail, address or token in tests, fixtures, documents or commits. Use `example.com` | Your care |

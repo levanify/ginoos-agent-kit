@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+Agent Mail now keeps its data in Postgres. Usually you have nothing to do.
+
+- **Make a backup of `data` first.** At the first start, the file `data/mail.sqlite` moves into the folder `data/mail.sqlite.postgres`, and the log says how many rows it moved. Every row is compared. The file stays as it was, and Agent Mail no longer reads it. It still holds the encrypted access of mailboxes that you disconnect later, so delete it once you have seen that everything is there.
+- Keep `MAIL_KEY` as it is. The records stay encrypted with it in the same way. With another key nothing moves and Agent Mail does not start.
+- To go back to 0.1.0, start that version again. It opens the old file, without what happened since. Before you send a draft there, look in Sent.
+- New: `DATABASE_URL` names a Postgres server. `DATABASE_POOL` limits the connections to it. `SQLITE_FILE` fills a new, empty database there from the file of 0.1.0. Without `DATABASE_URL`, only one server can use the folder.
+- Several servers can share one Postgres database. A mailbox is worked with by one of them at a time. When a server stops in the middle of its work, that mailbox waits for up to 30 seconds.
+- A mailbox belongs to the organization that it was connected for. Who leaves that organization in Agent Access cannot open it any more, and it is no longer synced. Mailboxes from 0.1.0, and those of people without an organization, stay the person's own. Who is in several organizations chooses one in Account settings.
+- The SDK has two new optional fields, `organization` of an account and `organizations` of the overview, and `connect` takes an organization as its third argument. It is needed only by a person in several organizations. Without it the answer is then the new error `organization`.
+- Several requests that need a new token at the same moment share one renewal. Before, each asked the provider, which may end the access of a mailbox.
+- The same mailbox connected twice at the same moment is one account. Before, it could become two.
+- A sign-in at Gmail or Outlook goes on after a restart of the server.
+- Agent Mail ends the work that runs before it stops.
+
 ## 0.1.0
 
 Changes since 0.1.0-beta.1:

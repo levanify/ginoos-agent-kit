@@ -37,8 +37,8 @@ Only on explicit user submission, persist a fresh intent ID and pass it to `box.
 
 | Method | Behavior |
 | --- | --- |
-| `overview()` | Connected accounts, identities, provider availability, sync status and counts. `missing` counts messages that the provider could not give. |
-| `connect(provider, accountId?)` | Begin OAuth. Navigate the same signed-in browser to the returned URL. Pass an existing account ID for reconnection. |
+| `overview()` | Connected accounts, identities, provider availability, sync status and counts. `missing` counts messages that the provider could not give. `organizations` lists those that the person is in, and `organization` of an account says which one it was connected for. |
+| `connect(provider, accountId?, organization?)` | Begin OAuth. Navigate the same signed-in browser to the returned URL. Pass an existing account ID for reconnection. A person in several organizations has to pass the ID of one for a new mailbox, or gets the code `organization`. |
 | `search(query)` | Search cached metadata and previews, with account, folder, tag, date, recipient, sender, unread and attachment filters. Pass the same filters and returned cursor to continue. |
 | `searchProvider(term, accountId?)` | Bounded live provider search including bodies. Inspect partial and unavailable account IDs. |
 | `account(id).open(messageId)` | Get a single message, sanitized HTML, plain text and base64 file data without changing read state. `omitted` names attachments that only the provider's own client can open. |
