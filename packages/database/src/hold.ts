@@ -1,42 +1,30 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
-/** Folders that this process has open. */
-const held = new Set<string>();
+const BUSY = 5;
 
-/** Two processes that write one built-in database would destroy it. Gives what lets go of it. */
-export async function hold(folder: string): Promise<() => Promise<void>> {
+/**
+ * Two processes that write one built-in database would destroy it. Gives what lets go of it.
+ *
+ * SQLite locks the file beside the folder with the operating system. So the lock ends with its process, however that
+ * ends, and holds between containers that share a volume. Numbers of processes do not: each container has its own 1.
+ */
+export async function hold(folder: string): Promise<() => void> {
   const path = resolve(folder);
   await mkdir(dirname(path), { recursive: true });
   await mkdir(path, { recursive: true, mode: 0o700 });
-  const file = `${path}.lock`;
-  for (;;) {
-    try {
-      await writeFile(file, String(process.pid), { flag: "wx" });
-      held.add(path);
-      return async () => {
-        held.delete(path);
-        await rm(file, { force: true });
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const holder = Number(await readFile(file, "utf8").catch(() => ""));
-      // In a container that was killed and started again, the new process often has the number of the old one.
-      if (holder === process.pid ? held.has(path) : holder > 0 && isRunning(holder))
-        throw new Error(
-          `The database in ${path} is in use by process ${holder}. Stop that one first, or use a Postgres server to share it.`,
-          { cause: error },
-        );
-      await rm(file, { force: true });
-    }
-  }
-}
-
-function isRunning(id: number): boolean {
+  // It stays there. Removing it would let two processes lock two files of the same name.
+  const lock = new DatabaseSync(`${path}.lock`);
   try {
-    process.kill(id, 0);
-    return true;
+    lock.exec("BEGIN EXCLUSIVE");
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    lock.close();
+    if ((error as { errcode?: number }).errcode !== BUSY) throw error;
+    throw new Error(
+      `The database in ${path} is in use by another process. Stop that one first, or use a Postgres server to share it.`,
+      { cause: error },
+    );
   }
+  return () => lock.close();
 }

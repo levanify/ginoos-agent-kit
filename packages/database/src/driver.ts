@@ -87,7 +87,7 @@ export function server(url: string, max: number): Driver {
 
 /** `folder` is undefined for a database that ends with the process. */
 export async function builtIn(folder: string | undefined, start?: Blob): Promise<Driver> {
-  const release = folder === undefined ? async () => {} : await hold(folder);
+  const release = folder === undefined ? () => {} : await hold(folder);
   const db = await PGlite.create({
     ...(folder !== undefined && { dataDir: folder }),
     ...(start && { loadDataDir: start }),
@@ -103,8 +103,8 @@ export async function builtIn(folder: string | undefined, start?: Blob): Promise
           ? bytes
           : `\\x${Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("hex")}`,
     },
-  }).catch(async (error: unknown) => {
-    await release();
+  }).catch((error: unknown) => {
+    release();
     throw error;
   });
   const over = (client: Pick<Transaction, "query" | "exec">): Connection => ({
