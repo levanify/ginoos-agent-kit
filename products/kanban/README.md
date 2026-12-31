@@ -50,7 +50,7 @@ Every member of the selected organization can read and edit its projects. Projec
 
 Give Kanban a database of its own. Its login has to own that database and needs `CREATEROLE`, because every query runs as a role that sees only the rows of one organization. All Kanban databases on one server need the same login.
 
-If `KANBAN_DB` names the SQLite file of an earlier version, its data moves once, at the first start, into the folder `<file>.postgres`. The file stays as it was.
+If `KANBAN_DB` names the SQLite file of an earlier version, its data moves once, at the first start, into the folder `<file>.postgres`. The file stays as it was. Keep the setting as it is, also if you remove the file later.
 
 To back up a folder, stop Kanban and copy it. Of a server, use `pg_dump`. `GET /healthz` answers 200 while the database answers, and 503 when it does not.
 

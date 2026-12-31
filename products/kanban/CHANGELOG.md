@@ -7,7 +7,7 @@
 - SDK: `await Kanban.open(place)` takes the place of `new Kanban(place)`, and everything that a workspace does gives a promise. Write `await` before each call. `:memory:` still works.
 - SDK: `db.ping()` is new, and so is `asked` in a session: with it, a commit is refused when it concerns somebody whom you did not look up.
 - SDK: `inbox(before)` refuses what is not a whole number. It gave nothing or rounded.
-- Only one process can use a folder. Two servers on one SQLite file worked before. They need `DATABASE_URL` now.
+- Only one process can use a folder. Two servers, or a server and a script with the SDK, worked on one SQLite file before. They need `DATABASE_URL` now.
 
 The tools, the addresses and their answers are the same.
 
