@@ -29,12 +29,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      - run: pnpm install --frozen-lockfile
+      # The vendored packages travel inside the package, and are packed only from a flat node_modules.
+      - run: pnpm install --frozen-lockfile --config.node-linker=hoisted
       - run: test "v$(node -p 'require("./package.json").version')" = "$TAG"
       - run: pnpm check
       - run: pnpm build
       - run: |
-          npm pack --ignore-scripts
+          pnpm pack --config.node-linker=hoisted
           sha256sum agent-crm-sdk-*.tgz > SHA256SUMS
       - name: It can be installed and used in another project
         run: |
