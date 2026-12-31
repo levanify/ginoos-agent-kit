@@ -343,7 +343,8 @@ const resultOf = Effect.fnUntraced(function* <A>(
   // A refusal may have a field `problems` of its own.
   if (error && isRefusal(error)) return Result.fail(error);
   if (error) return Result.fail(refusals.invalid(error.problems));
-  yield* logDefect(name, exit.cause, trace);
+  // The server stops, or who asked went away. That is no mistake of ours.
+  if (!Cause.hasInterruptsOnly(exit.cause)) yield* logDefect(name, exit.cause, trace);
   return Result.fail(refusals.broken);
 });
 

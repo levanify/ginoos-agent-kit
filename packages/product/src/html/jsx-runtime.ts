@@ -16,7 +16,7 @@ export type Child = string | number | boolean | null | undefined | Html | readon
 /** `true` is written as the word, except in the attributes of HTML that are on or off. */
 type Attribute = string | number | boolean | null | undefined;
 
-/** For our own styles and scripts. Never give it anything that came from outside. */
+/** The only way to put in markup, styles or scripts of our own. Never give it anything that came from outside. */
 export const raw = (markup: string): Html => html(markup);
 
 const ESCAPED: Record<string, string> = {
@@ -35,6 +35,12 @@ const ON_OR_OFF = words(
     "formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open " +
     "playsinline readonly required reversed selected",
 );
+/** A browser goes there, or loads what is there. */
+const ADDRESSES = words("action data formaction href src xlink:href");
+/** A browser runs these. It skips spaces and control signs in them, so they are skipped here too. */
+const isCode = (address: string) => /^(java|vb)script:/i.test(address.replace(/[^!-\uffff]/g, ""));
+/** What is in them is no text for a browser, so escaping does not make it harmless. */
+const CODE = words("script style");
 const isName = (name: string) => /^[a-z][\w.:-]*$/i.test(name);
 
 function drawn(child: Child): string {
@@ -46,6 +52,9 @@ function drawn(child: Child): string {
   throw new TypeError("A page can show text, numbers, tags and lists of them.");
 }
 
+const isOurs = (child: Child): boolean =>
+  Array.isArray(child) ? child.every(isOurs) : typeof child === "object" || drawn(child) === "";
+
 function attribute([name, value]: [string, unknown]): string {
   if (value === null || value === undefined || name === "children" || name === "key") return "";
   // A name with a quote or a space in it would become an attribute of its own.
@@ -53,6 +62,11 @@ function attribute([name, value]: [string, unknown]): string {
   if (typeof value === "boolean" && ON_OR_OFF.has(name)) return value ? ` ${name}=""` : "";
   if (typeof value === "object" || typeof value === "function" || typeof value === "symbol")
     throw new TypeError(`The attribute ${name} takes a text, a number or a boolean.`);
+  const lower = name.toLowerCase();
+  if (lower === "srcdoc" || lower.startsWith("on"))
+    throw new TypeError(`The attribute ${name} is code. Use an address or a script instead.`);
+  // Left out, it is no link, and the rest of the page is still there.
+  if (ADDRESSES.has(lower) && isCode(String(value))) return "";
   return ` ${name}="${escaped(String(value))}"`;
 }
 
@@ -64,6 +78,8 @@ export function jsx(tag: string | Component, props: Props): Html {
   if (!isName(tag)) throw new TypeError("This is not the name of a tag.");
   const start = `<${tag}${Object.entries(props).map(attribute).join("")}`;
   if (EMPTY.has(tag)) return html(`${start}/>`);
+  if (CODE.has(tag.toLowerCase()) && !isOurs(props.children))
+    throw new TypeError(`Put what is in <${tag}> in with raw, and nothing from outside.`);
   return html(`${start}>${drawn(props.children)}</${tag}>`);
 }
 export const jsxs = jsx;

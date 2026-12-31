@@ -63,6 +63,56 @@ test("tags without one around them are drawn one after the other", () => {
   );
 });
 
+test("an address that is code is no link", () => {
+  const code = [
+    "javascript:alert(1)",
+    " JavaScript:alert(1)",
+    "java\nscript:alert(1)",
+    "\u0001javascript:x",
+    "vbscript:x",
+  ];
+  for (const each of code) {
+    assert.equal(String(<a href={each}>a</a>), "<a>a</a>");
+    assert.equal(String(<iframe title="a" src={each} />), '<iframe title="a"></iframe>');
+    assert.equal(String(<form action={each} />), "<form></form>");
+    assert.equal(
+      String(<button type="submit" formaction={each} />),
+      '<button type="submit"></button>',
+    );
+    assert.equal(String(<object title="a" data={each} />), '<object title="a"></object>');
+    assert.equal(String(<use xlink:href={each} />), "<use></use>");
+    assert.equal(String(<a {...{ HREF: each }}>a</a>), "<a>a</a>");
+  }
+  // This text stays as it is after a browser has read the signs, so it is no code.
+  assert.equal(
+    String(<a {...{ href: "javascript&#58;x" }}>a</a>),
+    '<a href="javascript&amp;#58;x">a</a>',
+  );
+  for (const each of [
+    "/a?b=javascript:x",
+    "https://example.com/",
+    "mailto:a@example.com",
+    "javascript.html",
+    "#javascript:",
+  ])
+    assert.equal(String(<a href={each}>a</a>), `<a href="${each}">a</a>`);
+  assert.equal(String(<p title="javascript: a book" />), '<p title="javascript: a book"></p>');
+});
+
+test("only raw puts in markup, styles or scripts", () => {
+  assert.equal(String(<script>{raw("a('b')")}</script>), "<script>a('b')</script>");
+  assert.equal(String(<style>{[raw("a{}"), null]}</style>), "<style>a{}</style>");
+  assert.equal(String(<script src="/a.js" />), '<script src="/a.js"></script>');
+  assert.throws(() => String(<script>{"alert(1)"}</script>), TypeError);
+  assert.throws(() => String(<style>{[raw("a{}"), "b{}"]}</style>), TypeError);
+  for (const name of ["srcdoc", "srcDoc", "onclick", "onClick"])
+    assert.throws(() => String(<p {...{ [name]: "x" }} />), TypeError);
+  assert.throws(
+    () => String(<p {...{ dangerouslySetInnerHTML: given({ __html: "<b>" }) }} />),
+    TypeError,
+  );
+});
+
 test("a name cannot bring another attribute or tag with it", () => {
   for (const name of ['x" onclick="y', "a b", "a>", "a=b", "", "<a", "a\n", "a/"]) {
     assert.throws(() => String(<p {...{ [name]: "1" }} />), TypeError);

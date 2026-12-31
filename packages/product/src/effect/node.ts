@@ -22,6 +22,7 @@ import type { ServeError } from "effect/http/HttpServerError";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { type App, handlerOf, type Route, route, Stopping } from "./http.ts";
+import { withLength } from "./length.ts";
 import { Logs, withoutWords } from "./logs.ts";
 import { answerLine } from "./mcp.ts";
 import type { Entered, Product } from "./product.ts";
@@ -66,7 +67,8 @@ export const serve = <R>(
         const request = yield* HttpServerRequest.HttpServerRequest;
         const web = yield* HttpServerRequest.toWeb(request);
         const peer = Option.getOrUndefined(request.remoteAddress);
-        return HttpServerResponse.fromWeb(yield* handle(web, peer));
+        const answer = yield* handle(web, peer);
+        return HttpServerResponse.fromWeb(yield* Effect.promise(() => withLength(answer)));
       }),
     );
     const stopping = yield* Stopping;
