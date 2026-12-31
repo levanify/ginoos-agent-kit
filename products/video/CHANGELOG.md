@@ -35,6 +35,8 @@ Then 0.4.0 starts, with all projects and films.
 - `@agent-video/sdk/server`: a renderer of your own gets an `AbortSignal` as its fourth argument. It says that nobody
   wants the film any more, because the server stops. One that does not look at it goes on until it is done, and its film is
   not saved.
+- `close` of `createVideo` waits for the requests that began, for eight seconds at most. A film that is being made ends at
+  once, and a caller who waits for it gets 503. In 0.4.0 the caller heard nothing.
 - An address has to be written as documented: `/%761/videos` was read as `/v1/videos`, and is 404 now.
 - Video itself no longer needs Zod, Hono and the MCP server package.
 
