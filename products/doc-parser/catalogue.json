@@ -22,7 +22,26 @@
     ],
     "@agent-doc-parser/client DocParserError": [
       "packages/client/test/answers.test.ts: ends in time with a result or a documented refusal, whatever the service says",
-      "test/package.test.ts: the package works alone, with types, and needs nothing"
+      "packages/client/test/words.test.ts: an error is an error with a code, and can be made by a product"
+    ],
+    "@agent-doc-parser/client/effect DocParser": [
+      "packages/client/test/effect.test.ts: reads a file as a service",
+      "packages/client/test/effect.test.ts: whoever is interrupted stops the request and gives the place back"
+    ],
+    "@agent-doc-parser/client/effect DocParser.layer": [
+      "packages/client/test/effect.test.ts: reads a file as a service"
+    ],
+    "@agent-doc-parser/client/effect DocParser.make": [
+      "packages/client/test/effect.test.ts: the settings, already when the layer is made"
+    ],
+    "@agent-doc-parser/client/effect FileUnreadable": [
+      "packages/client/test/effect.test.ts: the file"
+    ],
+    "@agent-doc-parser/client/effect ParserRefused": [
+      "packages/client/test/effect.test.ts: the settings, already when the layer is made"
+    ],
+    "@agent-doc-parser/client/effect ParserUnavailable": [
+      "packages/client/test/effect.test.ts: the service, after the time that one file has"
     ]
   }
 }
