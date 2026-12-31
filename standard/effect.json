@@ -133,6 +133,7 @@
             "options": {
               "diagnosticSeverity": {
                 "asyncFunction": "off",
+                "extendsNativeError": "off",
                 "newPromise": "off",
                 "cryptoRandomUUID": "off",
                 "globalConsole": "off",

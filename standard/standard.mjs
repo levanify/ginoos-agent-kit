@@ -19,7 +19,7 @@ const files = tracked
 
 /**
  * @type {{ catalogue?: string, skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[],
- *   map?: { path: string, kind: string, holds: string }[], old?: string[], wrongImports?: string[], places?: string, ownEdge?: string }}
+ *   map?: { path: string, kind: string, holds: string }[], old?: string[], plain?: Record<string, string>, wrongImports?: string[], places?: string, ownEdge?: string }}
  */
 const settings = existsSync(at("standard.json")) ? JSON.parse(read("standard.json")) : {};
 const problems = [];
@@ -309,8 +309,13 @@ const LAYERS = Object.keys(PLACES).filter((kind) => PLACES[kind].uses);
 const mapBefore = JSON.parse(onMain("standard.json") ?? "{}");
 const map = (Array.isArray(settings.map) ? settings.map : []).filter((line) => typeof line?.path === "string");
 const oldCode = settings.old ?? [];
+/** Code that stays without Effect, and why. */
+const plain = settings.plain ?? {};
 const under = (start, path) => path === start || (start.endsWith("/") && path.startsWith(start));
 const isOld = (path) => oldCode.some((start) => under(start, path));
+const isPlain = (path) => Object.keys(plain).some((start) => under(start, path));
+/** The rules about Effect do not hold here. */
+const isApart = (path) => isOld(path) || isPlain(path);
 const byLength = [...map].sort((a, b) => b.path.length - a.path.length);
 /** A test is a test wherever it is. Everything else has the kind of the closest line. */
 /** Helpers of tests that stand beside the code, such as `start.testing.ts`, are tests too. */
@@ -423,7 +428,7 @@ const IMPORTS = [
   // A worker runs the file. Any other address of a file is only for reading it.
   /\bWorker\s*\(\s*new\s+(?<word>URL)\s*\(\s*(?=["'`])/g,
 ];
-/** What a file imports, and what it hands on: `{ wanted, names, all, isExport, at }`. `all` is a whole module. */
+/** What a file imports, and what it hands on: `{ wanted, names, all, isExport, isType, isLater, at }`. `all` is a whole module, `isLater` one that loads only when it is needed. */
 const importsIn = ({ bare, spoken }) =>
   IMPORTS.flatMap((pattern) =>
     [...bare.matchAll(pattern)].flatMap((match) => {
@@ -433,7 +438,7 @@ const importsIn = ({ bare, spoken }) =>
       if (match.groups.word === "URL" && !wanted.startsWith(".")) return [];
       const list = match[3]?.startsWith("{") ? match[3].slice(1, -1).split(",").map((name) => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)).filter(([name]) => name) : [];
       if (match[2] && match[2] !== "type") list.push(["default", match[2]]);
-      return [{ wanted, names: list, all: !list.length, isExport: match.groups.word === "export", at: match.index }];
+      return [{ wanted, names: list, all: !list.length, isExport: match.groups.word === "export", isType: /^(import|export)\s*type(\s*[{*]|\s+(?!from\b)[\w$])/.test(match[0]), isLater: /\($/.test(match[0].trimEnd()), at: match.index }];
     }),
   );
 const parsed = new Map();
@@ -520,6 +525,28 @@ for (const start of oldCode) {
   if (!code.some((path) => under(start, path))) report("map", start, "Nothing old is there any more. Remove it from `old` in standard.json.");
   if (mapBefore.map && !mapBefore.old?.some((before) => under(before, start))) report("map", start, "`old` only gets shorter. Write this the new way: docs/effect.md of agent-kit shows it.");
 }
+/** The libraries that a program without Effect must not load. */
+const HEAVY = /^(effect|@effect\/[\w-]+|zod|hono|@hono\/[\w-]+|@modelcontextprotocol\/[\w-]+)(\/|$)|^@[\w-]+\/[\w-]+\/effect(\/|$)/;
+/** The way from a file to such a library, over everything that loads with it. */
+const loads = (path, seen = new Set(), isFirst = true) => {
+  seen.add(path);
+  for (const { wanted, isType, isLater, at } of partsOf(path).imports) {
+    const to = resolved(path, wanted);
+    if (isType || (isLater && (to || !isFirst))) continue;
+    const further = to ? !seen.has(to) && loads(to, seen, false) : HEAVY.test(wanted) && { by: path, wanted };
+    if (further) return { ...further, at };
+  }
+};
+for (const [start, why] of Object.entries(plain)) {
+  if (typeof why !== "string" || !/\S\s+\S/.test(why)) report("map", start, "Say in `plain` in one sentence why this stays without Effect.");
+  if (!code.some((path) => under(start, path))) report("map", start, "Nothing is there any more. Remove it from `plain` in standard.json.");
+  if (mapBefore.map && ![...Object.keys(mapBefore.plain ?? {}), ...(mapBefore.old ?? [])].some((before) => under(before, start))) report("map", start, "`plain` only gets shorter. Write this with Effect: docs/effect.md of agent-kit shows it.");
+}
+for (const path of code.filter((each) => isPlain(each) && kindOf(each) !== "tests")) {
+  if (!["client", "start"].includes(kindOf(path))) report("map", path, "Only files of kind `client` and `start` can be in `plain`. Everything else is written with Effect.");
+  const found = loads(path);
+  if (found) report("map", `${path}:${lineAt(partsOf(path).bare, found.at)}`, `This file is in \`plain\`, and this line loads ${found.wanted}${found.by === path ? "" : ` through ${found.by}`}. For types write \`import type\`. What only some calls need, load there with \`await import("./file.ts")\`.`);
+}
 const hasOwnChecker = settings.places !== undefined;
 if (hasOwnChecker) {
   // Office has a stricter map of its own. The files that `check` starts have to use it.
@@ -576,7 +603,7 @@ const PATTERNS = [
   { what: "environment", shared: true, kinds: inCode.filter((kind) => kind !== "settings").concat("start", "runtime"), find: () => "\\bprocess\\s*\\??\\.\\s*env\\b|\\bprocess\\s*\\[|\\benv\\b[^{};]*\\}\\s*=\\s*process\\b|\\b(Bun|Deno)\\s*\\.\\s*env\\b", planted: "export const planted = process.env.PORT;", fix: "Read it with `Config` in the file of kind `settings`, and take it from there" },
   { what: "lock of promises", kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use the `lock` of a transaction or `makeLanes` of @agent-kit/product, for something that is loaded once `Cache`, for something that is shared and closed `RcMap`, and for work that must end before the program does `FiberSet`" },
   { what: "timer", kinds: inCode, find: () => "(?<![\\w$.])(setTimeout|setInterval|setImmediate)\\s*\\(", planted: "export const planted = () => setTimeout(() => {}, 10);", fix: "Use `Effect.sleep`, `Effect.timeout` or `Schedule`, so that a test moves the clock. Work that must happen later is a job" },
-  { what: "JSON.parse", kinds: inCode, find: () => "\\bJSON\\s*\\.\\s*parse\\b", planted: 'export const planted = JSON.parse("1");', fix: "Decode it: `Schema.decodeUnknownEffect(Schema.fromJsonString(Note))`, or `decodeUnknownResult` in a rule" },
+  { what: "JSON.parse", kinds: inCode, find: () => "(?<!\\bResult\\s*\\.\\s*try\\s*\\(\\s*\\{\\s*try\\s*:\\s*\\(\\s*\\)\\s*:\\s*unknown\\s*=>\\s*)\\bJSON\\s*\\.\\s*parse\\b", planted: 'export const planted = JSON.parse("1");', fix: "Decode it: `Schema.decodeUnknownEffect(Schema.fromJsonString(Note))`, or `decodeUnknownResult` in a rule. If a person has to read where the mistake is: `Result.try({ try: (): unknown => JSON.parse(text), catch })`, and decode that" },
   { what: "clock in a rule", shared: true, kinds: ["rules", "data"], find: () => "\\bDate\\s*\\.\\s*now\\b|\\bnew\\s+Date\\s*(\\(\\s*\\)|(?![\\s\\w(]))|\\bperformance\\s*\\.\\s*now\\b", planted: "export const planted = () => Date.now();", fix: "A rule has no clock. Take the time as a value from the service, which reads `Clock` or `DateTime.now`" },
   { what: "cast", kinds: LAYERS, find: () => `(?<![\\w$.])as\\s+(${[...brands].join("|")})\\b(?!\\s*[,}])|(?<![\\w$.])as\\s+never\\b`, planted: 'export const planted = "x" as never;', fix: "A cast skips the check. Make the value with its schema: `NoteId.make(...)` for one of ours, `Schema.decodeUnknownEffect(NoteId)` for one from outside. If a library has a wrong type, decode what it gives, or check it with `Predicate`" },
 ];
@@ -613,7 +640,7 @@ if (settings.map) {
         seen.add(`${path} -> ${target}`);
         if (!allowed.has(`${path} -> ${target}`)) report("layer", place, fix);
       }
-    if (!isOld(path)) for (const [line, fix] of habits(path, kind, parts)) report("pattern", `${path}:${line}`, fix);
+    if (!isApart(path)) for (const [line, fix] of habits(path, kind, parts)) report("pattern", `${path}:${line}`, fix);
   }
   for (const each of allowed) if (!seen.has(each)) report("map", each, "This import is gone. Remove it from `wrongImports` in standard.json.");
   if (!oldCode.length)
@@ -640,7 +667,8 @@ const LOOSE = {
   rules: ["globalDate"],
   data: ["globalDate"],
   views: ["globalDate"],
-  pages: ["asyncFunction", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalFetch", "globalFetchInEffect", "globalRandom", "globalTimers", "schemaSync", "strictEffectProvide", "missingConcurrencyOption"],
+  // A browser may get a page without Effect.
+  pages: ["asyncFunction", "extendsNativeError", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalFetch", "globalFetchInEffect", "globalRandom", "globalTimers", "schemaSync", "strictEffectProvide", "missingConcurrencyOption"],
   script: HOLD.product,
   tests: HOLD.product,
 };
@@ -657,10 +685,11 @@ const effectSettings = () => {
   if (ownEdge) loosen([ownEdge], [], IN_OWN_EDGE);
   const folders = ["test", "tests", "e2e", "evals", "checks", "pilot"].map((name) => `**/${name}/**/*`);
   loosen([...of("script", "tests"), ...folders, "**/*.test.*", "**/*.spec.*", "**/*.testing.*", "**/*.config.*", "**/generated/**/*", "**/vendor/**/*", ...(settings.skip ?? []).map(globs), ...oldCode.map(globs)], HOLD.product, IN_TESTS);
+  loosen(Object.keys(plain).map(globs), HOLD.product);
   // After the line for tests, because the last list of unstable modules counts, and their tests use the same ones.
   for (const { name, folder } of packages) if (Object.hasOwn(SHARED, name ?? "")) loosen([`${folder}**/*`], WRAPPED, [...SHARED[name], ...IN_TESTS.filter((each) => !SHARED[name].includes(each))]);
   // The name of a folder with code of the product can look like one of tests.
-  const strict = map.filter((line) => line.path.endsWith("/") && isTest(line.path) && LAYERS.includes(line.kind) && !isOld(line.path));
+  const strict = map.filter((line) => line.path.endsWith("/") && isTest(line.path) && LAYERS.includes(line.kind) && !isApart(line.path));
   for (const { path, kind } of strict) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(HOLD.product.filter((rule) => !LOOSE[kind]?.includes(rule)), "error") } });
   return { compilerOptions: { plugins: [{ name: "@effect/language-service", includeSuggestionsInTsc: false, diagnosticSeverity: severities([...HOLD.always, ...HOLD.product], "error"), allowedUnstableApis: [], overrides }] } };
 };
@@ -669,6 +698,8 @@ const table = () => {
   const kinds = [...new Set(map.map(({ kind }) => kind))];
   const rows = map.map(({ path, kind, holds }) => `| \`${path}\` | ${kind} | ${holds.replaceAll("|", "\\|")} |`);
   const uses = kinds.filter((kind) => PLACES[kind]).map((kind) => `| ${kind} | ${PLACES[kind].says} | ${PLACES[kind].uses?.join(", ") ?? (kind === "index" ? "what it shows" : "everything")} |`);
+  const apart = Object.entries(plain).map(([path, why]) => `| \`${path}\` | ${String(why).replaceAll("|", "\\|")} |`);
+  if (apart.length) rows.push("", "| Stays without Effect | Why |", "| --- | --- |", ...apart);
   return [TABLE[0], "", "| Path | Kind | Holds |", "| --- | --- | --- |", ...rows, "", "| Kind | What it is | May import |", "| --- | --- | --- |", ...uses, "", TABLE[1]].join("\n");
 };
 const flat = (text) => text.replace(/-{3,}/g, "---").replace(/[ \t]+/g, " ").replace(/\n\s*\n/g, "\n").trim();
@@ -762,15 +793,15 @@ if (process.argv.includes("--prove") || (judge === root && !problems.length && c
   /** One folder for each line of the map with code that has moved to Effect. A new file beside files with lines of their own has no line, and all rules hold. */
   const moved = new Map();
   if (usesEffect && settings.map)
-    for (const path of code.filter((each) => /\.tsx?$/.test(each) && LAYERS.includes(kindOf(each)) && !isOld(each) && Object.keys(usesOf(packageOf(each) ?? {})).includes("effect"))) {
+    for (const path of code.filter((each) => /\.tsx?$/.test(each) && LAYERS.includes(kindOf(each)) && !isApart(each) && Object.keys(usesOf(packageOf(each) ?? {})).includes("effect"))) {
       const planted = join(dirname(path), "planted-by-standard.ts");
       const line = byLength.find((each) => under(each.path, planted));
-      if (!isOld(planted) && (!line || LAYERS.includes(kindOf(planted)))) moved.set(line?.path ?? dirname(path), { folder: dirname(path), kind: line?.kind });
+      if (!isApart(planted) && (!line || LAYERS.includes(kindOf(planted)))) moved.set(line?.path ?? dirname(path), { folder: dirname(path), kind: line?.kind });
     }
   for (const { path, kind } of map.filter((line) => PLACES[line.kind]?.uses)) {
     const file = path.endsWith("/") ? `${path}planted-by-standard.ts` : path;
     const texts = PATTERNS.filter(({ kinds, shared }) => kinds.includes(kind) && (shared || !isShared(path)));
-    for (const { what, planted } of texts) if (!isOld(file) && !habits(file, kindOf(file), (({ bare, spoken }) => ({ bare, spoken, imports: importsIn({ bare, spoken }) }))(strip(WORK + planted))).length) problems.push(["proof", path, `The standard does not notice "${what}" here. Tell the owner of agent-kit.`]);
+    for (const { what, planted } of texts) if (!isApart(file) && !habits(file, kindOf(file), (({ bare, spoken }) => ({ bare, spoken, imports: importsIn({ bare, spoken }) }))(strip(WORK + planted))).length) problems.push(["proof", path, `The standard does not notice "${what}" here. Tell the owner of agent-kit.`]);
     const wrong = !hasOwnChecker && map.find((line) => line.kind === "services" || line.kind === "start" || line.kind === "actions");
     if (wrong && !PLACES[kind].uses.includes(wrong.kind)) {
       const target = code.find((each) => under(wrong.path, each) && kindOf(each) === wrong.kind);

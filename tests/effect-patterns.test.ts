@@ -99,6 +99,13 @@ const HABITS: Record<string, [RegExp, Change]> = {
     /Effect\.sleep/,
     add(notes, "export const x = () => setTimeout(() => {}, 10);"),
   ],
+  "JSON that becomes `any`": [
+    /Decode it/,
+    add(
+      notes,
+      "export const x = (text: string) => Result.try({ try: () => JSON.parse(text), catch: String });",
+    ),
+  ],
   "JSON that nobody checked": [
     /Decode it/,
     add(notes, 'export const x: unknown = JSON.parse("1");'),
@@ -140,6 +147,10 @@ const HABITS: Record<string, [RegExp, Change]> = {
   ],
 };
 const FINE: Record<string, Change> = {
+  "JSON.parse that says where the mistake is": add(
+    notes,
+    "export const x = (text: string) => Result.try({\n  try: (): unknown => JSON.parse(text),\n  catch: String,\n});",
+  ),
   "words about old habits": add(
     notes,
     '// Never throw new Error, process.env or Effect.orDie.\nexport const x = "Effect.orDie(work); throw new Error()";\nexport const y = `setTimeout(() => {}) and JSON.parse`;\nexport const z = /Effect\\.orDie\\(["\']/;',

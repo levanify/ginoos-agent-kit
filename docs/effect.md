@@ -128,6 +128,8 @@ export const appendToNote = action({
 ## Settings, start and promises (`settings`, `start`, `runtime`)
 
 All settings are in one file. Secrets are `Config.Redacted`. The start file builds the layers once and runs the program with `runProduct`.
+It closes them after the server has given its last answer. If you provide them yourself around `serve`, close the server first:
+`Effect.provide(Effect.scoped(answers), services)`. Without `Effect.scoped`, a request that still runs loses its database.
 How the edge puts actions behind HTTP and MCP (`product`, `httpApp`, `mcpRoute`) is in `packages/product/README.md` of agent-kit.
 
 ```ts

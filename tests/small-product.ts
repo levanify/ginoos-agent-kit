@@ -195,6 +195,7 @@ export type Change = (product: Folder) => void;
 export type Settings = {
   map?: Line[];
   old?: string[];
+  plain?: Record<string, string>;
   wrongImports?: string[];
   places?: string;
   ownEdge?: string | string[];

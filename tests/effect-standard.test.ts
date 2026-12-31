@@ -1,5 +1,7 @@
 /** The map and the settings of products on Effect: each rule names its mistake, and no known way around works. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import {
   add,
@@ -294,5 +296,109 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     assert.ok(before.passed, before.says);
     settings(product, (now) => ({ ...now, old: ["src/rules.ts"] }));
     assert.match((await product.standard("--write")).says, /Read it with `Config`/);
+  });
+});
+
+/** A hook that every prompt of an agent starts. It reads JSON, the environment and the clock by itself. */
+const hook =
+  (code = "", path = "src/hook.ts", kind = "client"): Change =>
+  (product) => {
+    product.write(
+      path,
+      `${code}\nexport class Lost extends Error {}\nexport const read = async () => JSON.parse(process.env.NOTE ?? "1") as unknown;\n`,
+    );
+    line(product, { path, kind, holds: "runs at every prompt" });
+    settings(product, (now) => ({ ...now, plain: { [path]: "Effect takes too long to load" } }));
+  };
+const all =
+  (...changes: Change[]): Change =>
+  (product) => {
+    for (const change of changes) change(product);
+  };
+/** Before it had a map, so that `plain` may begin. */
+let without: Awaited<ReturnType<typeof smallProduct>>;
+describe("Code that stays without Effect", () => {
+  before(async () => {
+    without = copyOf(main);
+    settings(without, ({ map, ...others }) => others);
+    without.merge();
+    settings(without, (now) => ({ ...now, map: MAP }));
+  });
+  after(() => without[Symbol.asyncDispose]());
+  cases(
+    () => without,
+    {
+      "Effect itself": [
+        /src\/hook\.ts:1\s+This file is in `plain`, and this line loads effect\. For types/,
+        hook('import { Effect } from "effect";'),
+      ],
+      "Effect behind another file": [
+        /src\/hook\.ts:1\s+.*loads @agent-kit\/product\/effect through src\/note\.ts/,
+        hook('import { Note } from "./note.ts";'),
+      ],
+      "a type that still loads its file": [
+        /loads @agent-kit\/product\/effect through src\/note\.ts/,
+        hook('import { type Note } from "./note.ts";'),
+      ],
+      "Effect loaded later, to write with it here": [
+        /this line loads effect\/Schema/,
+        hook('export const later = () => import("effect/Schema");'),
+      ],
+      "an old library": [/this line loads zod/, hook('import { z } from "zod";')],
+      "a service": [
+        /src\/hook\.ts\s+Only files of kind `client` and `start` can be in `plain`/,
+        hook("", "src/hook.ts", "services"),
+      ],
+      "no reason": [
+        /src\/hook\.ts\s+Say in `plain` in one sentence why/,
+        all(hook(), (product) =>
+          settings(product, (now) => ({ ...now, plain: { "src/hook.ts": "" } })),
+        ),
+      ],
+      "what is not there": [
+        /src\/gone\.ts\s+Nothing is there any more\. Remove it from `plain`/,
+        (product) =>
+          settings(product, (now) => ({ ...now, plain: { "src/gone.ts": "is not there" } })),
+      ],
+      "a service that it imports": [
+        /client cannot use src\/notes\.ts, which is services/,
+        hook('import type { Notes } from "./notes.ts";'),
+      ],
+    },
+    {
+      "a hook that uses only Node": hook('import { readFileSync } from "node:fs";'),
+      "types, and a file of ours that is loaded later": hook(
+        'import type { Note } from "./note.ts";\nexport type { Note };\nexport const later = () => import("./note.ts");',
+      ),
+      "a start file": hook("", "src/hook.ts", "start"),
+    },
+  );
+  test("switches the rules off only there, and shows the reason", async () => {
+    await using product = copyOf(without);
+    hook()(product);
+    product.write("src/other.ts", "export const read = async () => 1;\n");
+    line(product, { path: "src/other.ts", kind: "client", holds: "another client file" });
+    const written = await product.standard("--write");
+    assert.ok(written.passed, written.says);
+    const found = await product.typecheck();
+    assert.equal(found.length, 1, found.join("\n"));
+    assert.match(found[0] ?? "", /^src\/other\.ts.*asyncFunction/);
+    assert.match(
+      readFileSync(join(product.folder, "AGENTS.md"), "utf8"),
+      /\| `src\/hook\.ts` \| Effect takes too long to load \|/,
+    );
+  });
+  test("takes only what was old once there is a map", async () => {
+    assert.match((await judged(main, hook())).says, /`plain` only gets shorter/);
+    await using product = copyOf(main);
+    hook()(product);
+    settings(product, ({ plain, ...now }) => ({ ...now, old: ["src/hook.ts"] }));
+    product.merge();
+    settings(product, ({ old, ...now }) => ({
+      ...now,
+      plain: { "src/hook.ts": "Effect takes too long to load" },
+    }));
+    const { passed, says } = await product.standard("--write");
+    assert.ok(passed, says);
   });
 });
