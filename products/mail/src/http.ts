@@ -3,6 +3,10 @@ import { createServer } from 'node:http'
 import { NodeHttpServer } from '@effect/platform-node'
 import { Effect, Fiber, FiberSet } from 'effect'
 import { HttpBody, HttpServerRequest, HttpServerResponse } from 'effect/http'
+import { AnswerBroke } from './failures.ts'
+
+const whole = (said: Response) =>
+  Effect.tryPromise({ try: () => said.arrayBuffer(), catch: () => new AnswerBroke() })
 
 type Place = { readonly port: number; readonly host: string }
 /**
@@ -25,10 +29,10 @@ export const listen = Effect.fn('Http.listen')(function* <E, R>(
       const { status, headers } = said
       if (!said.body) return HttpServerResponse.fromWeb(said)
       // Every answer is ready as a whole, so it says how long it is.
-      const body = new Uint8Array(yield* Effect.promise(() => said.arrayBuffer()))
-      const whole = HttpServerResponse.fromWeb(new Response(null, { status, headers }))
+      const body = new Uint8Array(yield* whole(said))
+      const empty = HttpServerResponse.fromWeb(new Response(null, { status, headers }))
       const contentType = headers.get('content-type') ?? undefined
-      return HttpServerResponse.setBody(whole, HttpBody.uint8Array(body, contentType))
+      return HttpServerResponse.setBody(empty, HttpBody.uint8Array(body, contentType))
     }),
   )
   const address = http.address()

@@ -38,6 +38,8 @@ export class MimeFailed extends Schema.TaggedError<MimeFailed, Brand>()('MimeFai
 }) {}
 /** Somebody sent something else than JSON, or left in the middle of it. */
 export class NotJson extends Schema.TaggedError<NotJson, Brand>()('NotJson', {}) {}
+/** An answer of our own broke off before it was sent. */
+export class AnswerBroke extends Schema.TaggedError<AnswerBroke, Brand>()('AnswerBroke', {}) {}
 export type { AccessEnded, Conflict, Missing, ProviderFailed, Refused, Throttled, Unclear }
 /** All that the provider side of an account can fail with. */
 export type RemoteFailure =
