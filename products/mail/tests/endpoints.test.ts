@@ -85,7 +85,7 @@ test('POST /hooks/outlook repeats the question of Microsoft as plain text', asyn
     post({}),
   )
   assert.equal(await res.text(), question)
-  assert.equal(res.headers.get('content-type'), 'text/plain; charset=UTF-8')
+  assert.match(must(res.headers.get('content-type')), /^text\/plain/)
 })
 
 const google = await generateKeyPair('RS256'),

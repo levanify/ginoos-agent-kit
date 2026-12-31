@@ -17,9 +17,8 @@ const guard = {
 }
 const json = (body: unknown, status = 200) => Response.json(body, { status })
 const redirect = (Location: string) => new Response(null, { status: 302, headers: { Location } })
-const plainText = (said: string, status = 200) =>
-  new Response(said, { status, headers: { 'Content-Type': 'text/plain; charset=UTF-8' } })
-const nothingHere = () => plainText('404 Not Found', 404)
+const nothingHere = () =>
+  new Response('404 Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=UTF-8' } })
 /** What went wrong, as somebody may know it. Of anything else they hear only that it failed. */
 const explained = <E, R>(answer: Effect.Effect<Response, E, R>): Effect.Effect<Response, never, R> =>
   Effect.matchCauseEffect(answer, {
@@ -128,7 +127,7 @@ const routes = [
 const hooks = {
   microsoft: route('POST', '/hooks/outlook', ({ url, body }) => {
     const challenge = url.searchParams.get('validationToken')
-    if (challenge) return Effect.succeed(plainText(challenge))
+    if (challenge) return Effect.succeed(new Response(challenge))
     return Effect.as(Effect.flatMap(body, actions.newsOfOutlook), new Response(null, { status: 202 }))
   }),
   google: route('POST', '/hooks/gmail', ({ request, body }) =>
