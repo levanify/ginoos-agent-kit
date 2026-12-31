@@ -1,53 +1,42 @@
-import { z } from "zod";
-import type { Action } from "./action.ts";
-import type { FileRoute } from "./files.ts";
-import { version } from "./mcp.ts";
+/** OpenAPI as programs know it: the actions, and the bytes that go in and out. */
+import type { ApiOptions } from "@agent-kit/product/effect";
+import { fileRoutes } from "./files.ts";
+import { version } from "./product.ts";
 
-export function openApi(origin: string, actions: Action[], files: FileRoute[]) {
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+const within = (value: unknown, ...path: string[]): unknown =>
+  path.reduce((at, key) => (isObject(at) ? at[key] : undefined), value);
+
+const files = () => {
   const paths: Record<string, Record<string, object>> = {};
-  function add(method: string, path: string, operation: object) {
-    const key = path.replace(/:(\w+)/g, "{$1}");
-    paths[key] = { ...paths[key], [method.toLowerCase()]: operation };
+  for (const { method, path, scope, spec } of fileRoutes) {
+    const address = path.replace(/:(\w+)/g, "{$1}");
+    paths[address] = { ...paths[address], [method.toLowerCase()]: { ...spec, "x-agent-scope": scope } };
   }
-  for (const action of actions) {
-    const path = action.path.replace(/:(\w+)/g, "{$1}");
-    const schema = z.toJSONSchema(action.input, { io: "input" });
-    const fields = Object.entries(schema.properties ?? {});
-    const parameters = fields
-      .filter(([key]) => path.includes("{" + key + "}") || action.method === "GET")
-      .map(([name, field]) => ({
-        name,
-        in: path.includes("{" + name + "}") ? "path" : "query",
-        required: schema.required?.includes(name) ?? false,
-        schema: field,
-      }));
-    const body = Object.fromEntries(fields.filter(([key]) => !path.includes("{" + key + "}")));
-    const required = schema.required?.filter((name) => Object.hasOwn(body, name)) ?? [];
-    add(action.method, action.path, {
-      operationId: action.name,
-      summary: action.description,
-      parameters,
-      "x-agent-scope": action.kit.scope,
-      ...(action.method === "POST" && {
-        requestBody: {
-          required: required.length > 0,
-          content: {
-            "application/json": {
-              schema: { type: "object", properties: body, required, additionalProperties: false },
-            },
-          },
-        },
+  return paths;
+};
+/** Paths that both have, such as the media of a project, keep the operations of each. */
+const joined = (paths: unknown) => {
+  const all = isObject(paths) ? { ...paths } : {};
+  for (const [path, operations] of Object.entries(files())) {
+    const known = all[path];
+    all[path] = { ...(isObject(known) ? known : {}), ...operations };
+  }
+  return all;
+};
+
+export const openApiOptions = (origin: string): ApiOptions => ({
+  ...{ title: "Agent Video", version, server: `${origin}/v1` },
+  operation: ({ requestBody, ...made }) => {
+    const required = within(requestBody, "content", "application/json", "schema", "required");
+    return {
+      ...made,
+      ...(isObject(requestBody) && {
+        requestBody: { required: Array.isArray(required) && required.length > 0, ...requestBody },
       }),
       responses: { 200: { description: "Success" }, default: { description: "Request refused" } },
-    });
-  }
-  for (const { method, path, scope, spec } of files) add(method, path, { ...spec, "x-agent-scope": scope });
-  return {
-    openapi: "3.1.0",
-    info: { title: "Agent Video", version },
-    servers: [{ url: origin + "/v1" }],
-    security: [{ bearer: [] }],
-    components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
-    paths,
-  };
-}
+    };
+  },
+  document: ({ paths, ...made }) => ({ ...made, paths: joined(paths) }),
+});

@@ -24,7 +24,7 @@ export function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: strin
 export function button(text: string, action: () => unknown, cls?: string) {
   const b = node("button", text, cls);
   b.type = "button";
-  b.onclick = () => run(action);
+  b.onclick = () => action();
   return b;
 }
 export function download(name: string, address: string) {
@@ -34,34 +34,10 @@ export function download(name: string, address: string) {
   a.click();
 }
 
-export function say(message: string, error = false) {
-  $("status").textContent = message;
-  $("status").classList.toggle("error", error);
-}
-export const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
-let working = false;
-const waiting: (() => unknown)[] = [];
-export const busy = () => working;
-/** Runs what a click asks for, one at a time, and shows what went wrong. */
-export function run(action: () => unknown) {
-  if (working) return;
-  working = true;
-  Promise.resolve()
-    .then(action)
-    .catch((error) => say(reason(error), true))
-    .finally(() => {
-      working = false;
-      const next = waiting.shift();
-      if (next) run(next);
-    });
-}
-/** The same for what must not get lost when something else is running: it waits for its turn. */
-export function runNext(action: () => unknown) {
-  if (working) waiting.push(action);
-  else run(action);
-}
-
-export const round = (n: number) => Math.round(n * 1000) / 1000;
+/** Leaves a field alone that has this value, because somebody may be typing in it. */
+export const fill = (field: { value: string }, value: string) => {
+  if (field.value !== value) field.value = value;
+};
 export const pad = (n: number) => String(n).padStart(2, "0");
 export const timecode = (t: number) =>
   [Math.floor(t / 60), Math.floor(t % 60), Math.floor((t % 1) * 24)].map(pad).join(":");

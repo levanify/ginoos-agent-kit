@@ -1,6 +1,8 @@
+/** The player of HyperFrames. It says how far it is, and does what it is told. */
 import type { HyperframesPlayer } from "@hyperframes/player";
-import { $, say, timecode } from "./dom.ts";
-import { cut, duration, percent, state } from "./state.ts";
+import type { Video } from "../../src/cut.ts";
+import { $ } from "./dom.ts";
+import type { Tell } from "./state.ts";
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -8,56 +10,40 @@ declare global {
   }
 }
 let player: HyperframesPlayer | null = null;
-let playing = false;
-export const isPlaying = () => playing;
 
-/** Shows the time without moving the picture. */
-export function stamp(t: number) {
-  state.playhead = Math.min(Math.max(0, t), duration());
-  $("time").textContent = timecode(state.playhead);
-  $("head").style.left = percent(state.playhead);
+export function seek(time: number) {
+  if (player?.duration) player.seek(time);
 }
-export function seek(t: number) {
-  if (!state.opened) return;
-  stamp(Math.min(duration() - 0.001, t));
-  if (player?.duration) player.seek(state.playhead);
+export function toggle(isPlaying: boolean) {
+  if (isPlaying) player?.pause();
+  else player?.play();
 }
-export function step(frames: number) {
-  seek(state.playhead + frames / 24);
-}
-function show(now: boolean) {
-  playing = now;
-  $("play").textContent = playing ? "Ⅱ" : "▶︎";
-}
-export function preview() {
-  const { id, revision } = cut();
+/** Loads a cut. `playhead` is asked when it is ready, because somebody may have moved it meanwhile. */
+export function load({ id, revision }: Video, playhead: () => number, tell: Tell) {
   const current = document.createElement("hyperframes-player");
   player = current;
+  let isPlaying = false;
+  const show = (now: boolean) => {
+    isPlaying = now;
+    tell({ is: "playing", now });
+  };
   show(false);
   const on = (event: string, then: () => void) =>
     current.addEventListener(event, () => {
       if (player === current) then();
     });
-  on("ready", () => seek(state.playhead));
+  on("ready", () => tell({ is: "sought", time: playhead() }));
   on("timeupdate", () => {
-    if (playing) stamp(current.currentTime);
+    if (isPlaying) tell({ is: "played", time: current.currentTime });
   });
-  on("error", () => say("Preview unavailable. Reload the cut.", true));
+  on("error", () => tell({ is: "said", text: "Preview unavailable. Reload the cut.", isError: true }));
   on("play", () => show(true));
   on("pause", () => show(false));
   on("ended", () => {
     show(false);
-    stamp(duration());
+    tell({ is: "played", time: Number.POSITIVE_INFINITY });
   });
   current.setAttribute("src-carries-runtime", "");
   current.setAttribute("src", `/api/videos/${id}/preview?r=${revision}`);
   $("stage").replaceChildren(current);
-}
-export function toggle() {
-  if (!player) return;
-  if (playing) player.pause();
-  else {
-    if (state.playhead >= duration() - 0.01) seek(0);
-    player.play();
-  }
 }

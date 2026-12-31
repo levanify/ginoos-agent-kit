@@ -4,12 +4,10 @@
  */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { cut } from "../src/engine.ts";
-import { openStore, type Store } from "../src/store.ts";
-import { actor, atEnd, database, must } from "./support.ts";
+import { actor, atEnd, cutOf, database, must, openStore, type Store } from "./services.ts";
 
 const alice = actor("Alice");
-const input = cut.parse({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
+const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 const sound = (bytes = 1) => ({
   ...{ id: crypto.randomUUID(), name: "cue.wav", type: "audio/wav" as const },
   ...{ duration: 1, hasAudio: true, bytes },

@@ -1,9 +1,7 @@
-import { readFileSync } from "node:fs";
-import { openComposition } from "@hyperframes/sdk";
-import { strToU8 } from "fflate";
-import { duration, type Media, type Video, video } from "./engine.ts";
+/** How a cut looks and sounds, as a page. */
+import type { Media, Video } from "./cut.ts";
 import { escapeText, stack } from "./stack.ts";
-import { serializeCaptions } from "./subtitles.ts";
+import { duration } from "./timeline.ts";
 
 const effects = {
   none: "",
@@ -15,18 +13,22 @@ const effects = {
 export function mediaPath(m: Media) {
   return m.id + "." + { "video/mp4": "mp4", "audio/wav": "wav", "audio/mpeg": "mp3" }[m.type];
 }
-function sourceOf(media: Media[], id: string) {
+export function sourceOf(media: readonly Media[], id: string) {
   const found = media.find((m) => m.id === id);
-  if (!found) throw Error("The timeline uses media that is not in the project: " + id);
+  if (!found) throw new Error("The timeline uses media that is not in the project: " + id);
   return found;
 }
-export const threeFile = new URL("./three.core.js", import.meta.resolve("three"));
-export const shapeFile = new URL("../public/shape.js", import.meta.url);
+/** Where a clip lies on the timeline, for the element with the ID `hf-clip-<its place>`. */
+export interface Timing {
+  readonly start: number;
+  readonly duration: number;
+  readonly trackIndex: number;
+}
 
-export async function compose(input: Video, media: Media[], base = "") {
-  const v = video.parse(input);
+/** The page that HyperFrames plays and films. The times of its clips come beside it. */
+export function pageOf(v: Video, media: readonly Media[], base = ""): { html: string; timing: Timing[] } {
   const clips: string[] = [];
-  const timing: { start: number; duration: number; trackIndex: number }[] = [];
+  const timing: Timing[] = [];
   function attributes(start: number, seconds: number, trackIndex: number) {
     const id = "hf-clip-" + timing.length;
     timing.push({ start, duration: seconds, trackIndex });
@@ -87,31 +89,5 @@ export async function compose(input: Video, media: Media[], base = "") {
  }});</script>
  ${v.scenes.some((s) => "shape" in s) ? `<script type="module" src="${base}shape.js"></script>` : ""}
  </body></html>`;
-  const comp = await openComposition(html);
-  try {
-    comp.batch(() => {
-      for (const [i, t] of timing.entries()) comp.setTiming("hf-clip-" + i, t);
-    });
-    return comp.serialize();
-  } finally {
-    comp.dispose();
-  }
-}
-export async function projectFiles(v: Video, media: Media[], asset: (id: string) => Promise<Uint8Array>) {
-  const files: Record<string, Uint8Array> = {
-    "index.html": strToU8(await compose(v, media)),
-    "timeline.json": strToU8(JSON.stringify(v, null, 2)),
-  };
-  if (v.subtitles.length) files["captions.srt"] = strToU8(serializeCaptions(v.subtitles));
-  for (const clip of [...v.scenes, ...v.audio, ...v.overlays])
-    if ("asset" in clip) {
-      const file = mediaPath(sourceOf(media, clip.asset));
-      files[file] ??= await asset(clip.asset);
-    }
-  if (v.scenes.some((s) => "shape" in s)) {
-    files["three.core.js"] = readFileSync(threeFile);
-    files["three.LICENSE"] = readFileSync(new URL("../LICENSE", threeFile));
-    files["shape.js"] = readFileSync(shapeFile);
-  }
-  return files;
+  return { html, timing };
 }

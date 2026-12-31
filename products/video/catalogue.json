@@ -44,14 +44,14 @@
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
       "tests/actions.test.ts: is safe to send again",
-      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT",
+      "tests/subtitles.test.ts: captions keep their words and times through SRT and WebVTT",
       "tests/store.test.ts: and a stranger does not learn that the project exists",
-      "tests/engine.test.ts: WebVTT may have a header, notes and styles, which are no captions"
+      "tests/subtitles.test.ts: WebVTT may have a header, notes and styles, which are no captions"
     ],
     "read_subtitles": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
       "tests/actions.test.ts: needs the right scope, organization and role",
-      "tests/engine.test.ts: captions keep their words and times through SRT and WebVTT",
+      "tests/subtitles.test.ts: captions keep their words and times through SRT and WebVTT",
       "tests/store.test.ts: and a stranger does not learn that the project exists"
     ],
     "inspect_media": [
@@ -131,7 +131,7 @@
       "tests/actions.test.ts: is safe to send again",
       "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again",
       "tests/store.test.ts: and a stranger does not learn that the project exists",
-      "tests/lease.test.ts: a heartbeat that fails ends nothing but the lease"
+      "tests/worker.test.ts: a server that is stopped ends its render at once, and the film can be made again"
     ],
     "render_status": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",
@@ -508,6 +508,63 @@
     "@agent-video/sdk/engine misplaced": [
       "tests/engine.test.ts: a cut says which sounds, layers and captions now lie over another shot",
       "tests/engine.test.ts: a cut says which clips start at another moment of their shot, if somebody can see it"
+    ],
+    "@agent-video/sdk/effect afterCut": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect comment": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect cue": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/effect cut": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/effect media": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/effect operation": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect overlay": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect revision": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect savedVersion": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect scene": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/effect soundtrack": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect summary": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect timeline": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect title": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/effect tracks": [
+      "tests/engine.test.ts: tracks that are left out are empty, and at most so many clips fit"
+    ],
+    "@agent-video/sdk/effect video": ["tests/engine.test.ts: takes what a cut can hold and refuses the rest"],
+    "@agent-video/sdk/effect videoId": [
+      "tests/engine.test.ts: takes what a cut can hold and refuses the rest"
+    ],
+    "@agent-video/sdk/effect makeVideoClient": [
+      "tests/client.test.ts: a program on Effect gets the same as a service, with each failure in its type"
+    ],
+    "@agent-video/sdk/effect VideoClient": [
+      "tests/client.test.ts: a program on Effect gets the same as a service, with each failure in its type"
+    ],
+    "@agent-video/sdk/effect VideoRefused": [
+      "tests/client.test.ts: a program on Effect gets the same as a service, with each failure in its type"
+    ],
+    "@agent-video/sdk/effect VideoUnreachable": [
+      "tests/client.test.ts: a program on Effect gets the same as a service, with each failure in its type"
+    ],
+    "@agent-video/sdk/effect WrongAddress": [
+      "tests/client.test.ts: a program on Effect gets the same as a service, with each failure in its type"
+    ],
+    "@agent-video/sdk/effect WrongArchive": [
+      "tests/client.test.ts: a program on Effect gets the same as a service, with each failure in its type"
     ]
   },
   "commands": {

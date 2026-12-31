@@ -65,8 +65,10 @@ test("a player can ask for a part of a file", async (t) => {
     const part = await get(range);
     assert.equal(part.status, 206);
     assert.equal(part.headers.get("content-range"), content);
+    assert.equal(part.headers.get("content-length"), String(expected.length), "A browser shows the progress");
     assert.deepEqual([...new Uint8Array(await part.arrayBuffer())], expected);
   }
+  assert.equal((await get("")).status, 200, "An empty one asks for no part");
   for (const range of ["bytes=10-", "bytes=4-2", "bytes=-0", "bytes=-", "lines=1-2"])
     assert.equal((await get(range)).status, 416, range);
 });
@@ -87,4 +89,45 @@ test("a browser gets every module of Studio, without types and without packages 
   assert.ok(seen.size > 5);
   for (const name of ["none.ts", "..%2Fpanel.ts", "..%2F..%2Fsrc%2Fmain.ts", "Main.ts"])
     assert.equal((await app.request("/static/studio/" + name)).status, 404, name);
+});
+
+test("another spelling of a guarded address is never answered, for nobody and for an agent", async (t) => {
+  const { app, key, sdk } = await setup(t);
+  const { id } = await sdk.create({ title: "Private film" });
+  const guarded = ["v1", "api"].flatMap((area) => [
+    ...["videos", `videos/${id}`, `videos/${id}/open`, `videos/${id}/source`].map(
+      (rest) => [area, rest] as const,
+    ),
+  ]);
+  const spellings = guarded.flatMap(([area, rest]) => {
+    const [first = ""] = area;
+    const encoded = "%" + first.charCodeAt(0).toString(16) + area.slice(1);
+    return [
+      `/${area.toUpperCase()}/${rest}`,
+      `/${area}//${rest}`,
+      `//${area}/${rest}`,
+      `/${encoded}/${rest}`,
+    ];
+  });
+  for (const path of [...spellings, "/MCP", "/%6dcp", "//mcp", "/API/me", "/Studio", "/Connect"])
+    for (const headers of [{}, bearer(key)]) {
+      // Built by hand, because a path that starts with `//` would name another host.
+      const response = await app.fetch(new Request(origin + path, { headers }));
+      const text = await response.text();
+      assert.ok([400, 401, 403, 404].includes(response.status), `${path} gave ${response.status}`);
+      assert.doesNotMatch(text, /Private film/, path);
+    }
+});
+
+test("the address of a page file cannot leave its folder", async (t) => {
+  const { app } = await setup(t);
+  for (const name of [
+    "..%2Fstudio.html",
+    "%2e%2e%2f%2e%2e%2fpackage.json",
+    "studio/..%2Fpanel.ts",
+    "studio%2Fmain.ts",
+    "studio/%2e%2e%2f%2e%2e%2fsrc%2fsettings.ts",
+    "..%5Cstudio.html",
+  ])
+    assert.equal((await app.fetch(new Request(`${origin}/static/${name}`))).status, 404, name);
 });

@@ -5,11 +5,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { type TestContext, test } from "node:test";
-import { cut } from "../src/engine.ts";
 import { MIGRATIONS } from "../src/schema.ts";
 import { migrate, STEPS } from "../src/sqlite.ts";
-import { openStore } from "../src/store.ts";
-import { actor, atEnd, database, folder, sameFile } from "./support.ts";
+import { actor, atEnd, cutOf, database, folder, openStore, sameFile } from "./services.ts";
 
 /**
  * The first 16 letters of the SHA-256 of each released step. Add one for a new step. If an old one differs,
@@ -17,7 +15,7 @@ import { actor, atEnd, database, folder, sameFile } from "./support.ts";
  */
 const RELEASED = {
   sqlite: ["2213101acc6db0a6"],
-  postgres: ["b51d0c0416be9206", "edfb100eed0e28c3"],
+  postgres: ["b51d0c0416be9206", "edfb100eed0e28c3", "6b7fdf5cb149626a", "2fe914b19b93d8e9"],
 };
 const fingerprint = (content: string | Uint8Array) => createHash("sha256").update(content).digest("hex");
 
@@ -77,7 +75,7 @@ test("a database from before steps keeps its projects, and retries still find th
     ],
   );
 
-  const made = cut.parse({ title: "Before steps", scenes: [{ text: "Opening", seconds: 3 }] });
+  const made = cutOf({ title: "Before steps", scenes: [{ text: "Opening", seconds: 3 }] });
   assert.equal((await store.create(alice, made, "create-1")).id, id);
   const [note] = await store.notes(alice, id);
   assert.equal(note?.resolved, 0);
@@ -118,7 +116,7 @@ test("a database of 0.3.0 keeps the order of everything, all letters, and a rend
       [personal, null, "Own"],
       [large, "org_studio", "Large"],
     ] as const) {
-      const v = { ...cut.parse({ title, scenes }), id, revision: 1, updated: at };
+      const v = { ...cutOf({ title, scenes }), id, revision: 1, updated: at };
       // The database cannot hold this one, which nobody could download either. It can be rendered again.
       const film = id === large ? new Uint8Array(200 * 1024 * 1024 + 1) : null;
       project.run(id, organization, "person_alice", title, at, JSON.stringify(v), film);

@@ -27,11 +27,11 @@ test("every tool, panel and address is in the catalogue", async (t) => {
     "panels",
     offered.filter(({ _meta }) => _meta.ui).map(({ name }) => name),
   );
-  // Hono lists what runs before every request in the same way as the addresses, with a star.
-  const addresses = app.routes.filter(({ path }) => !path.endsWith("*"));
+  // MCP answers every method, and refuses all but POST.
+  const addresses = app.routes.filter(({ method, path }) => path !== "/mcp" || method === "POST");
   same(
     "endpoints",
-    addresses.map(({ method, path }) => (method === "ALL" ? "POST" : method) + " " + path),
+    addresses.map(({ method, path }) => method + " " + path),
   );
 });
 

@@ -47,7 +47,8 @@
           "options": {
             "paths": {
               "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
-              "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+              "@agent-kit/database": "Only the services touch the database. Add a method to one of them.",
+              "@agent-kit/database/effect": "Only the services touch the database. Add a method to one of them."
             }
           }
         }
@@ -64,13 +65,20 @@
   "overrides": [
     {
       "includes": [
+        "src/projects.ts",
         "src/store.ts",
+        "src/renders.ts",
+        "src/worker.ts",
+        "src/storage.ts",
         "src/schema.ts",
         "src/sqlite.ts",
-        "src/main.ts",
+        "src/settings.ts",
+        "src/live.ts",
+        "src/server.ts",
         "tests/schema.test.ts",
         "tests/start.test.ts",
-        "tests/support.ts"
+        "tests/worker.test.ts",
+        "tests/services.ts"
       ],
       "linter": {
         "rules": {
@@ -81,7 +89,14 @@
       }
     },
     {
-      "includes": ["src/engine.ts"],
+      "includes": [
+        "src/cut.ts",
+        "src/timeline.ts",
+        "src/stack.ts",
+        "src/subtitles.ts",
+        "src/listen.ts",
+        "src/composition.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -90,12 +105,13 @@
               "options": {
                 "paths": {
                   "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
-                  "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                  "@agent-kit/database": "Only the services touch the database. Add a method to one of them.",
+                  "@agent-kit/database/effect": "Only the services touch the database. Add a method to one of them."
                 },
                 "patterns": [
                   {
-                    "group": ["./*", "node:*", "@*/**"],
-                    "message": "The rules of a cut stay pure: no files, network, database or other modules. Pass in what they need."
+                    "group": ["node:*", "@hyperframes/**"],
+                    "message": "The rules of a cut stay pure: no files, network, database or renderer. Pass in what they need."
                   }
                 ]
               }
@@ -105,7 +121,7 @@
       }
     },
     {
-      "includes": ["src/client.ts"],
+      "includes": ["src/client.ts", "src/effect.ts", "src/engine.ts", "src/calls.ts", "src/promises.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -114,44 +130,21 @@
               "options": {
                 "paths": {
                   "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
-                  "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
-                },
-                "patterns": [
-                  {
-                    "group": ["./*", "!./engine.ts", "node:*"],
-                    "message": "The client runs in other programs and browsers. It may import only ./engine.ts from here."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/action.ts", "src/actions.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "paths": {
-                  "node:sqlite": "Only src/sqlite.ts reads SQLite, to take over an old file.",
-                  "@agent-kit/database": "Only src/store.ts and src/schema.ts touch the database. Add a method to the store, inside `reads` or `changes`."
+                  "@agent-kit/database": "Only the services touch the database. Add a method to one of them.",
+                  "@agent-kit/database/effect": "Only the services touch the database. Add a method to one of them."
                 },
                 "patterns": [
                   {
                     "group": [
-                      "hono",
-                      "hono/**",
-                      "@hono/**",
-                      "@modelcontextprotocol/**",
-                      "./server.ts",
-                      "./mcp.ts",
-                      "./openapi.ts"
+                      "./*",
+                      "!./calls.ts",
+                      "!./cut.ts",
+                      "!./errors.ts",
+                      "!./timeline.ts",
+                      "!./promises.ts",
+                      "node:*"
                     ],
-                    "message": "An action does not know who calls it. src/server.ts, src/mcp.ts and src/openapi.ts are made from the table."
+                    "message": "The client runs in other programs and browsers. It takes nothing of the server along."
                   }
                 ]
               }

@@ -2,7 +2,7 @@
 
 ## TypeScript
 
-This repository is a private workspace package for local builds. Its public source entry points are `src/client.ts`, `src/server.ts` and `src/engine.ts`. Generated JavaScript and declarations are in `dist` after a build.
+This repository is a private workspace package for local builds. Its public source entry points are `src/client.ts`, `src/effect.ts`, `src/server.ts` and `src/engine.ts`. Generated JavaScript and declarations are in `dist` after a build.
 
 ```ts
 import { createClient } from "./src/client.ts";
@@ -25,6 +25,23 @@ await writeFile("launch.mp4", await video.download(cut.id, cut.revision));
 ```
 
 This example needs a source at least four seconds long. For long exports call `startRender`, poll `status` and download only when the returned revision matches. The client never forwards a bearer to a returned download URL.
+
+Programs that use [Effect](https://effect.website) take the same client as a service from `src/effect.ts`. Each method has its failures in the type: `VideoRefused` with the status of HTTP, `VideoUnreachable` if there was no answer, and `WrongAddress` if nothing was sent. Such a program needs `effect` 4.2.3 in its own `package.json`, the version that Video uses.
+
+```ts
+import { VideoClient } from "@agent-video/sdk/effect";
+import { Effect, Redacted } from "effect";
+
+const launch = Effect.gen(function* () {
+  const video = yield* VideoClient;
+  return yield* video.create({ title: "Launch" });
+}).pipe(Effect.catchTag("VideoRefused", ({ status }) => Effect.succeed(`Refused: ${status}`)));
+
+const token = Redacted.make(process.env.VIDEO_TOKEN ?? "");
+await Effect.runPromise(Effect.provide(launch, VideoClient.layer({ origin: "http://localhost:4800", token })));
+```
+
+It also has the schemas of a cut. Without Effect, `src/engine.ts` has the same parts with `parse` and `safeParse`: `cut.parse(data)` gives the cut with its defaults, or throws a `Refusal` that names what is wrong.
 
 ## Discovery
 
@@ -68,11 +85,11 @@ The example continues the five-second sequence above. Keep all cues inside that 
 - Node 26 is required. Set `HOST`, `PORT` and `ORIGIN` as needed. Defaults are loopback, 4800 and `http://localhost:4800`. Terminate TLS at a reverse proxy and preserve authorization, authentication challenge and origin headers. Versions, discussions, permissions, files and the latest render live in Postgres. The [README](../README.md#where-the-data-is) has the settings.
 - The login for a server has to own its database. It needs no other rights. Limits on time are set in each transaction, so a pooler such as PgBouncer works in transaction mode.
 - Back up a server with `pg_dump`, and a bucket with the tools of its provider. For the built-in database stop the service and copy its folder. Protect backups like source footage.
-- One film is rendered at a time in the whole database, however many copies of the service and organizations share it. Another render gets 503. A stop interrupts the render, and its job ends as failed at most five minutes later. A completed render only attaches to the revision it started from. Long-running work needs the asynchronous endpoint. Configure timeout, disk and CPU quotas in the host environment.
+- One film is rendered at a time in the whole database, however many copies of the service and organizations share it. Another render gets 503. A stop interrupts the render, and its job has failed at once. If the service was cut off, the job fails within about a minute after a service runs again. Either way somebody can start it again. A completed render only attaches to the revision it started from. Long-running work needs the asynchronous endpoint. Configure timeout, disk and CPU quotas in the host environment.
 - The browser checks for saved revisions every three seconds and preserves unapplied inspector changes. Collaboration is optimistic and revision-based. The current release has no live cursors or simultaneous merging of individual fields.
 - Maximum project length is 180 seconds, with 48 shots, 32 overlays, 150 subtitle cues and 12 audio clips. Individual clips require at least 0.125 seconds. Uploads are limited to 32 MiB per file and 256 MiB per project. Input files can run up to one hour. Standard REST JSON requests are limited to 64 KiB. MCP and the inline import endpoint allow 6 MiB requests for up to 4 MiB of base64-encoded source media before encoding. The recent project list shows up to 30 matches. The discussion and history lists show the latest 200 notes and 100 revisions.
 - The renderer generates controlled HTML from validated fields. It accepts no arbitrary agent scripts or remote source URLs. Keep native decoders and Chromium updated. For a public service accepting untrusted uploads, isolate rendering and media probing in restricted workers, set tenant quotas, add rate limiting and monitor file growth. This release is intended for a trusted team.
-- `vendor` holds the client of [Agent Access 0.3.0](https://github.com/levanify/agent-access-sdk/tree/v0.3.0/packages/client), the [database package of Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/database.md) and the [product contract of Agent Kit 0.1.0](https://github.com/levanify/agent-kit/tree/v0.1.0/packages/product). Refresh an archive and the lockfile together.
+- `vendor` holds the client of [Agent Access](https://github.com/levanify/agent-access-sdk/tree/main/packages/client), and the [database](https://github.com/levanify/agent-kit/blob/main/docs/database.md) and [product](https://github.com/levanify/agent-kit/tree/main/packages/product) packages of Agent Kit. `package.json` has their versions. Refresh an archive and the lockfile together.
 - A new version upgrades the database when it starts, in steps that either finish or change nothing. Servers that start together wait for the first one. An older version refuses a database that a newer one has upgraded, so make a backup before an upgrade.
 
 ## Files and memory

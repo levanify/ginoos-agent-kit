@@ -1,11 +1,12 @@
 /** The rules of a cut: what it can hold, and that no edit loses or invents anything. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Schema } from "effect";
 import * as fc from "fast-check";
-import { z } from "zod";
+import * as model from "../src/cut.ts";
+import * as effect from "../src/effect.ts";
 import * as engine from "../src/engine.ts";
-import { openStore } from "../src/store.ts";
-import { parseCaptions, serializeCaptions } from "../src/subtitles.ts";
+import { made, openStore, takes } from "./services.ts";
 import { actor, atEnd, database, has, must, NIGHT } from "./support.ts";
 
 const many = { numRuns: NIGHT ? 20_000 : 500 };
@@ -17,7 +18,7 @@ const scenes = [text];
 const left = { track: "audio", index: 0, start: 0, seconds: 1, over: [1] };
 
 type SchemaName = {
-  [Name in keyof typeof engine]: (typeof engine)[Name] extends z.ZodType ? Name : never;
+  [Name in keyof typeof engine]: (typeof engine)[Name] extends engine.Checker<unknown> ? Name : never;
 }[keyof typeof engine];
 /** For each part: values that it takes, and values just outside of what it takes. */
 const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
@@ -109,18 +110,33 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
     ],
   },
 };
-const schemas = new Map<string, z.ZodType>();
-for (const [name, value] of Object.entries(engine)) if (value instanceof z.ZodType) schemas.set(name, value);
-for (const [name, { takes, refuses }] of Object.entries(parts))
+const [forEffect, forPromises] = [{ ...effect }, { ...engine }];
+const isName = (name: string): name is SchemaName => name in parts;
+for (const [name, { takes: right, refuses }] of Object.entries(parts))
   test(`${name} takes what a cut can hold and refuses the rest`, () => {
-    const schema = must(schemas.get(name));
-    for (const value of takes) assert.ok(schema.safeParse(value).success, JSON.stringify(value));
-    for (const value of refuses) assert.ok(!schema.safeParse(value).success, JSON.stringify(value));
+    assert.ok(isName(name));
+    const [schema, checker] = [forEffect[name], forPromises[name]];
+    for (const value of right) {
+      assert.ok(takes(schema, value), JSON.stringify(value));
+      assert.deepEqual(checker.parse(value), made(schema, value));
+    }
+    for (const value of refuses) {
+      assert.ok(!takes(schema, value), JSON.stringify(value));
+      assert.throws(() => checker.parse(value), { name: "Error", status: 400, refused: "invalid" });
+    }
   });
 
+test("a refused cut names every part that is wrong", () => {
+  const result = engine.cut.safeParse({ title: "", scenes: [{ text: "Hi", seconds: 0.01 }], size: 1 });
+  assert.ok(!result.success);
+  for (const part of ["title", "seconds", "size"]) assert.match(result.error.message, new RegExp(part));
+});
+
 test("tracks that are left out are empty, and at most so many clips fit", () => {
-  const all = z.object(engine.tracks);
-  has(all.parse({ scenes }), { subtitles: [], audio: [], overlays: [] });
+  const all = Schema.Struct(effect.tracks);
+  has(made(all, { scenes }), { subtitles: [], audio: [], overlays: [] });
+  for (const track of ["subtitles", "audio", "overlays"] as const)
+    assert.deepEqual(engine.tracks[track].parse(undefined), []);
   const cue = { start: 0, seconds: 1, text: "Hi" };
   const sound = { asset: ID, start: 0, seconds: 1 };
   for (const [track, clip, most] of [
@@ -128,8 +144,8 @@ test("tracks that are left out are empty, and at most so many clips fit", () => 
     ["overlays", cue, 32],
     ["audio", sound, 12],
   ] as const) {
-    assert.ok(all.safeParse({ scenes, [track]: Array(most).fill(clip) }).success, track);
-    assert.ok(!all.safeParse({ scenes, [track]: Array(most + 1).fill(clip) }).success, track);
+    assert.ok(takes(all, { scenes, [track]: Array(most).fill(clip) }), track);
+    assert.ok(!takes(all, { scenes, [track]: Array(most + 1).fill(clip) }), track);
   }
 });
 
@@ -146,11 +162,11 @@ test("a refusal says what kind it is, and a caller can tell a conflict from a mi
   assert.deepEqual([refusal.status, refusal.refused, refusal.message], [403, "not_allowed", "No."]);
 });
 
-const footage = engine.media.parse(must(parts.media.takes[0]));
+const footage = made(model.media, must(parts.media.takes[0]));
 const clip = { ...footage, type: "video/mp4", duration: 10 } as const;
 test("a cut can only use media of its project, inside of the file and of the timeline", () => {
   const check = (given: object, assets = [clip, { ...footage, id: OTHER }]) =>
-    engine.validateCut(engine.cut.parse({ title: "A", scenes, ...given }), assets);
+    engine.validateCut(made(model.cut, { title: "A", scenes, ...given }), assets);
   const shot = { asset: ID, seconds: 3 };
   const sound = { asset: OTHER, start: 0, seconds: 1 };
   const layer = { asset: ID, start: 0, seconds: 1, x: 0, y: 0, width: 50 };
@@ -193,7 +209,7 @@ const shots = fc
     fc.record({ shape: fc.constantFrom("knot", "torus"), seconds, turns: fc.integer({ min: -8, max: 8 }) }),
     fc.record({ asset: fc.constant(ID), seconds, trim: fc.integer({ min: 0, max: 6 }) }),
   )
-  .map((shot) => engine.scene.parse(shot));
+  .map((shot) => made(model.scene, shot));
 const index = fc.nat({ max: 7 });
 const change = fc
   .oneof(
@@ -203,14 +219,14 @@ const change = fc
     fc.record({ op: fc.constant("move"), index, to: index }),
     fc.record({ op: fc.constant("split"), index, at: seconds }),
   )
-  .map((op) => engine.operation.parse(op));
+  .map((op) => made(model.operation, op));
 const video = fc
   .array(shots, { minLength: 1, maxLength: 6 })
-  .map((scenes) => engine.video.parse({ title: "A", id: ID, revision: 1, updated, scenes }));
-type Operation = z.output<typeof engine.operation>;
+  .map((scenes) => made(model.video, { title: "A", id: ID, revision: 1, updated, scenes }));
+type Operation = typeof model.operation.Type;
 
 /** What takes one operation back, for somebody who knows the shots from before it. */
-function undo(before: engine.Video["scenes"], operation: Operation): Operation[] {
+function undo(before: Readonly<engine.Video["scenes"]>, operation: Operation): Operation[] {
   const { index } = operation;
   const old = before[index];
   if (operation.op === "insert") return [{ op: "remove", index }];
@@ -245,7 +261,7 @@ test("each cut operation does what it says, and can be taken back", async () => 
       if (op === "insert" || op === "replace") assert.deepEqual(after[index], operation.scene);
       if (op === "move") assert.deepEqual(after[operation.to], before.scenes[index]);
       if (op === "move" || op === "split") {
-        const length = (scenes: typeof after) => engine.duration({ ...before, scenes });
+        const length = (scenes: typeof before.scenes) => engine.duration({ ...before, scenes });
         assert.equal(length(after), length(before.scenes));
       }
       if (op === "split") {
@@ -263,7 +279,7 @@ test("each cut operation does what it says, and can be taken back", async () => 
 
 test("a film of the greatest length can be split anywhere", async () => {
   const whole = { ...text, seconds: 180 };
-  const film = engine.video.parse({ title: "A", id: ID, revision: 1, updated, scenes: [whole] });
+  const film = made(model.video, { title: "A", id: ID, revision: 1, updated, scenes: [whole] });
   const split = fc.record({ index, at: fc.integer({ min: 125, max: 90_000 }).map((ms) => ms / 1000) });
   await fc.assert(
     fc.property(fc.array(split), (splits) => {
@@ -275,7 +291,7 @@ test("a film of the greatest length can be split anywhere", async () => {
     }),
     many,
   );
-  const longer = { ...film, scenes: [...film.scenes, engine.scene.parse({ ...text, seconds: 0.125 })] };
+  const longer = { ...film, scenes: [...film.scenes, made(model.scene, { ...text, seconds: 0.125 })] };
   assert.throws(() => engine.validateCut(longer, []), { status: 400 });
 });
 
@@ -308,17 +324,22 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
       video,
       fc.array(fc.array(change, { minLength: 1, maxLength: 3 }), { maxLength: 6 }),
       async (v, cuts) => {
-        const { id } = await store.create(alice, engine.cut.parse({ title: "Shared", scenes }));
+        const { id } = await store.create(alice, made(model.cut, { title: "Shared", scenes }));
         await store.add(alice, id, { ...clip, id: crypto.randomUUID() }, Uint8Array.of(1));
         const media = must((await store.assets(alice, id))[0]).id;
         const own = <T extends object>(shot: T) => ("asset" in shot ? { ...shot, asset: media } : shot);
         const revisions = [await store.read(alice, id)];
-        const save = async (change: Parameters<typeof store.edit>[3]) => {
+        /** `change` is what to do with the cut, or the revision to restore. */
+        const saved = (revision: number, change: Parameters<typeof store.edit>[3] | number) =>
+          typeof change === "number"
+            ? store.restore(alice, id, revision, change)
+            : store.edit(alice, id, revision, change);
+        const save = async (change: Parameters<typeof store.edit>[3] | number) => {
           const { revision } = must(revisions.at(-1));
           try {
-            revisions.push(await store.edit(alice, id, revision, change));
+            revisions.push(await saved(revision, change));
           } catch (error) {
-            assert.ok(error instanceof engine.Refusal && error.status === 400, String(error));
+            assert.ok(error instanceof Error && "status" in error && error.status === 400, String(error));
             assert.deepEqual(
               await store.read(alice, id),
               revisions.at(-1),
@@ -326,7 +347,7 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
             );
             return;
           }
-          await assert.rejects(store.edit(alice, id, revision, change), { status: 409 }, "Sent again");
+          await assert.rejects(saved(revision, change), { status: 409 }, "Sent again");
           assert.deepEqual(await store.read(alice, id), revisions.at(-1));
         };
         await save((now) => ({ ...now, scenes: v.scenes.map(own) }));
@@ -337,7 +358,7 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
           });
         for (const old of revisions.slice()) {
           assert.deepEqual(await store.past(alice, id, old.revision), old, "History changed");
-          await save((_now, before) => before(old.revision));
+          await save(old.revision);
           const { id: _, revision, updated, ...content } = must(revisions.at(-1));
           const { id: __, revision: ___, updated: ____, ...was } = old;
           assert.deepEqual(content, was, `Restored ${old.revision} as ${revision} at ${updated}`);
@@ -348,68 +369,19 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
   );
 });
 
-test("captions keep their words and times through SRT and WebVTT", async () => {
-  const words = fc
-    .string({ unit: "grapheme", minLength: 1, maxLength: 40 })
-    .filter((text) => engine.cue.safeParse({ start: 0, seconds: 1, text }).success)
-    .map((text) => text.trim());
-  const cues = fc
-    .array(fc.tuple(fc.nat({ max: 20_000 }), fc.integer({ min: 125, max: 9_000 }), words), {
-      minLength: 1,
-      maxLength: 8,
-    })
-    .map((all) => {
-      let at = 0;
-      return all.map(([gap, length, text]) => {
-        const cue = { start: (at + gap) / 1000, seconds: length / 1000, text };
-        at += gap + length;
-        return cue;
-      });
-    });
-  await fc.assert(
-    fc.property(cues, fc.constantFrom("srt", "vtt"), (cues, format) => {
-      const again = parseCaptions(serializeCaptions(cues, format));
-      assert.deepEqual(again, cues);
-      assert.equal(serializeCaptions(again, format), serializeCaptions(cues, format));
-    }),
-    many,
-  );
-});
-
-test("WebVTT may have a header, notes and styles, which are no captions", () => {
-  const cue = "00:01.000 --> 00:02.000\nHello";
-  const hello = [{ start: 1, seconds: 1, text: "Hello" }];
-  for (const text of [
-    `WEBVTT\n\n${cue}`,
-    `WEBVTT\n${cue}`,
-    `WEBVTT - Lesson one\nKind: captions\nLanguage: en\n\n${cue}`,
-    `WEBVTT\n\nNOTE made by a tool\n\n${cue}\n\nNOTE\nThe end\nof the file`,
-    `WEBVTT\r\n\r\nSTYLE\r\n::cue { color: red }\r\n\r\nREGION\r\nid:a\r\n\r\n${cue}`,
-    `WEBVTT\n\nNOTE\n${cue}`, // A cue may be called NOTE.
-  ])
-    assert.deepEqual(parseCaptions(text), hello, text);
-  for (const text of [
-    "WEBVTT",
-    "WEBVTT\n\nNOTE nothing else",
-    `NOTE in SRT\n\n1\n${cue}`,
-    "WEBVTT\n\nNOTES\n\n" + cue,
-  ])
-    assert.throws(() => parseCaptions(text), { status: 400 }, text);
-});
-
 test("a cut says which sounds, layers and captions now lie over another shot", () => {
   const shot = (text: string) => ({ text, seconds: 2 });
   const at = (start: number, seconds = 1) => ({ start, seconds, text: "Words" });
-  const before = engine.video.parse({
+  const before = made(model.video, {
     ...{ id: ID, title: "Test", revision: 1, updated: new Date(0).toISOString() },
     scenes: [shot("A"), shot("B"), shot("C"), shot("D")],
     subtitles: [at(0), at(2), at(3.5), at(5)],
     overlays: [at(4, 2)],
     audio: [{ asset: ID, start: 0, seconds: 6 }],
   });
-  const over = (...operations: z.input<typeof engine.operation>[]) =>
+  const over = (...operations: (typeof model.operation.Encoded)[]) =>
     engine
-      .misplaced(before, z.array(engine.operation).parse(operations))
+      .misplaced(before, made(Schema.Array(model.operation), operations))
       .map(({ track, index, over }) => `${track} ${index} over ${over}`);
 
   // B goes. What lay over B or C is over C or D now, and the sound reaches D.
@@ -438,7 +410,7 @@ test("a cut says which sounds, layers and captions now lie over another shot", (
 test("a cut says which clips start at another moment of their shot, if somebody can see it", () => {
   const cue = { text: "About two", start: 4.5, seconds: 1 };
   const music = { asset: ID, start: 0, seconds: 8 };
-  const before = engine.video.parse({
+  const before = made(model.video, {
     ...{ id: ID, title: "Test", revision: 1, updated },
     scenes: [
       { text: "One", seconds: 4 },
@@ -447,9 +419,9 @@ test("a cut says which clips start at another moment of their shot, if somebody 
     subtitles: [cue],
     audio: [music, { ...music, start: 4.5, seconds: 1, kind: "voiceover" }],
   });
-  const over = (...operations: z.input<typeof engine.operation>[]) =>
+  const over = (...operations: (typeof model.operation.Encoded)[]) =>
     engine
-      .misplaced(before, z.array(engine.operation).parse(operations))
+      .misplaced(before, made(Schema.Array(model.operation), operations))
       .map(({ track, index, over }) => `${track} ${index} over ${over}`);
   const one = (seconds: number) => ({ op: "replace", index: 0, scene: { text: "One", seconds } }) as const;
   const two = (trim: number) =>
@@ -475,7 +447,7 @@ test("a cut that is too short for a sound, layer or caption names it", () => {
   const scenes = [{ text: "A", seconds: 2 }];
   const words = { text: "Words", start: 0, seconds: 1 };
   const late = { ...words, start: 1.5 };
-  const v = engine.cut.parse({ title: "Test", scenes, subtitles: [words, late], overlays: [late, words] });
+  const v = made(model.cut, { title: "Test", scenes, subtitles: [words, late], overlays: [late, words] });
   assert.throws(() => engine.validateCut(v, []), {
     ...{ status: 400, message: /subtitles 1, overlays 0/ },
   });

@@ -289,10 +289,13 @@ for (const [name, { input, gives, white, least, repeats }] of Object.entries(exa
   });
 
   test(title("is safe to send again"), async (t) => {
-    const { call, key, project, everything, tools } = await prepare(t);
+    const { call, key, project, everything, tools, sdk } = await prepare(t);
     const given = input(project);
     const before = await everything();
     const first = await call(key, name, given);
+    // A render goes on after its answer, and there is one encoder.
+    while ((await sdk.status(project.video)).status === "rendering")
+      await new Promise((resolve) => setTimeout(resolve, 10));
     const once = await everything();
     const second = await call(key, name, given);
     const twice = await everything();
@@ -374,7 +377,7 @@ test("another organization sees nothing and changes nothing, at any address and 
   let asked = 0;
   for (const { method, path } of app.routes) {
     const [, prefix, rest] = /^(\/v1|\/api)(\/videos\/:video.*)$/.exec(path) ?? [];
-    if (!prefix || !rest || method === "ALL") continue;
+    if (!prefix || !rest) continue;
     const operation = spec.paths[rest.replace(/:(\w+)/g, "{$1}")]?.[method.toLowerCase()]?.operationId;
     const known = toolName.safeParse(operation);
     const { video: _, ...input } = known.success ? examples[known.data].input(project) : {};

@@ -1,213 +1,133 @@
-/** Opens a project, saves changes and connects the buttons of studio.html. */
-import type { Video } from "../../src/engine.ts";
+/** Studio: says what happened, does what `update.ts` answers, and connects the buttons of studio.html. */
 import * as api from "./api.ts";
-import { $, busy, dialog, download, enable, input, reason, round, run, runNext, say, select } from "./dom.ts";
-import { drafts, settle, unsaved } from "./drafts.ts";
-import { drawInspector } from "./inspector.ts";
-import { addOnce, follow } from "./keep.ts";
-import { mediaBin } from "./media.ts";
-import { isPlaying, preview, seek, step, toggle } from "./player.ts";
-import { drawHistory, drawNotes, refreshNotes } from "./review.ts";
-import {
-  type Clip,
-  cut,
-  duration,
-  mayEdit,
-  type Selection,
-  selected,
-  start,
-  state,
-  type Track,
-} from "./state.ts";
-import { cursor, drawTimeline } from "./timeline.ts";
-import "./connect.ts";
+import { connectAgent } from "./connect.ts";
+import { $, dialog, download, input, select } from "./dom.ts";
+import { draw, showDialog } from "./draw.ts";
+import { addOnce } from "./keep.ts";
+import { sendMedia } from "./media.ts";
+import * as player from "./player.ts";
+import { type Ask, type Command, duration, empty, isUnsaved, type Message, type Tab } from "./state.ts";
+import { cursor } from "./timeline.ts";
+import { update } from "./update.ts";
 
-let mode: Awaited<ReturnType<typeof api.me>>["mode"] = "me";
-const note = () => $("note", HTMLTextAreaElement);
-let library: Awaited<ReturnType<typeof api.projects>>["videos"] = [];
-let render: Awaited<ReturnType<typeof api.read<"/status">>>["status"] = "unrendered";
-
-const show = (what: string) => {
-  for (const b of document.querySelectorAll<HTMLElement>("[data-tab]")) {
-    const name = b.dataset.tab ?? "";
-    b.classList.toggle("active", name === what);
-    $(name).hidden = name !== what;
-  }
-  if (what === "history") versions().catch((error) => say(reason(error), true));
-};
-const versions = () => drawHistory((from) => canLeave() && save({ from }, { route: "/restore" }));
-for (const b of document.querySelectorAll<HTMLElement>("[data-tab]"))
-  b.onclick = () => show(b.dataset.tab ?? "");
-
-function mark() {
-  const { id, revision } = cut();
-  const isTyped = drafts.clip.has(id) || drafts.title.has(id);
-  $("saved").textContent = `r${revision} · ${isTyped ? "Unapplied" : "Saved"}`;
+let model = empty;
+/** Ends when everything that follows is done, one thing after the other, or at the first that fails. */
+async function tell(message: Message) {
+  const before = model;
+  const [next, commands] = update(model, message);
+  model = next;
+  draw(model, before, say);
+  for (const command of commands) await perform(command);
 }
-/** Asks before the typed properties of the clip are given up. */
-function canLeave() {
-  const film = state.opened?.project.id;
-  if (!film || !drafts.clip.has(film)) return true;
-  if (!confirm("Discard unapplied changes?")) return false;
-  drafts.clip.delete(film);
-  mark();
-  inspector();
-  return true;
+function reason(error: unknown) {
+  const text = error instanceof Error ? error.message : String(error);
+  if (api.statusOf(error) !== 401) return text;
+  if (isUnsaved(model)) return "Sign in again in another tab. What you typed is still here.";
+  location.reload();
+  return text;
 }
-addEventListener("beforeunload", (event) => {
-  if (unsaved()) event.preventDefault();
-});
-
-function timeline() {
-  drawTimeline({
-    choose,
-    drop: (track, index, at) =>
-      run(async () => {
-        if (!canLeave()) return;
-        if (track === "scenes") {
-          const after = cut().scenes.findIndex((s, i) => at < start(track, i) + s.seconds);
-          const to = after < 0 ? cut().scenes.length - 1 : after;
-          const operations = [{ op: "move", index, to }];
-          await save({ operations }, { route: "/cuts", next: { track, index: to } });
-        } else {
-          const clip = cut()[track][index];
-          if (!clip) return;
-          const moved = { ...clip, start: round(Math.min(at, duration() - clip.seconds)) };
-          await put({ track, index }, moved);
-        }
-        reveal();
-      }),
-  });
-}
-const inspector = () =>
-  drawInspector({
-    typed: mark,
-    async save() {
-      const { selection } = state;
-      if (!selection) return;
-      const { id } = cut();
-      const typed = drafts.clip.get(id);
-      await put(selection, { ...selected(), ...typed }, () => typed && settle(drafts.clip, id, typed));
-    },
-  });
-function choose(track: Track, index: number) {
-  if (!canLeave()) return;
-  state.selection = { track, index };
-  timeline();
-  inspector();
-  reveal();
-}
-/** Goes to the selected clip, unless somebody is typing. */
-function reveal() {
-  if (!state.selection || drafts.clip.has(cut().id)) return;
-  seek(start(state.selection.track, state.selection.index));
-  show("inspector");
-}
-
-async function projects() {
-  library = (await api.projects()).videos;
-  const list = select("library");
-  list.replaceChildren(new Option("Projects", ""), ...library.map(({ title, id }) => new Option(title, id)));
-  list.value = state.opened?.project.id ?? "";
-}
-/** The film that somebody asked for last. An answer about another one is too late. */
-let wanted: string | undefined;
-async function open(id: string) {
-  wanted = id;
+/** Does what a click asks for, and says when it is over or why it is not done. */
+async function attempt(message: Message) {
+  // It waits, or does nothing. Whatever is being done now says when it is over.
+  if (model.isBusy) return tell(message);
+  let problem: string | undefined;
   try {
-    await load(id);
+    await tell(message);
   } catch (error) {
-    if (wanted === id) wanted = state.opened?.project.id;
-    throw error;
+    problem = reason(error);
   }
+  return tell({ is: "done", problem });
 }
-/** Our own change: the cut that it made, what was selected before it, and what to select in the new cut. */
-type Own = { project: Video; was: Selection | null; next: Selection };
-/** The clip that is selected now, in a newer cut. */
-function followed(before: Video, after: Video, own?: Own): Selection | null {
-  // Somebody may have selected another clip while the change was on its way.
-  const isOwn = own && own.was === state.selection;
-  const selection = isOwn ? own.next : state.selection;
-  if (!selection) return null;
-  const { track } = selection;
-  const index = follow((isOwn ? own.project : before)[track], after[track], selection.index);
-  return index === null ? null : { track, index };
+function say(message: Message) {
+  if (message.is === "ask") void attempt(message);
+  else tell(message).catch((error) => tell({ is: "said", text: reason(error), isError: true }));
 }
-/** Shows the newest cut of a film, if somebody still wants to see it. */
-async function load(id: string, own?: Own) {
-  const now = await api.read(id, "/open");
-  if (wanted !== id) return;
-  const before = state.opened?.project;
-  const v = now.project;
-  let isLost = false;
-  if (before?.id === id) {
-    if (v.revision < before.revision) return;
-    const selection = followed(before, v, own);
-    if (!selection && drafts.clip.has(id)) return say("New revision available. Reload before editing.", true);
-    isLost = state.selection !== null && selection === null;
-    state.selection = selection;
-  } else {
-    if (!canLeave()) {
-      wanted = before?.id;
+const ask = (ask: Ask, canWait = false) => say({ is: "ask", ask, canWait });
+
+async function perform(command: Command): Promise<void> {
+  switch (command.do) {
+    case "tell":
+      return command.message.is === "ask" ? attempt(command.message) : tell(command.message);
+    case "confirm": {
+      const next = confirm(command.question) ? command.yes : command.no;
+      return next && tell(next);
+    }
+    case "start":
+      return tell({ is: "started", me: await api.me(), video: command.video });
+    case "read": {
+      const { video, own } = command;
+      return tell({ is: "read", video, own, now: await api.read(video, "/open") });
+    }
+    case "save": {
+      const { video, route, body } = command;
+      return tell({ is: "saved", command, project: await api.edit(video, route, body) });
+    }
+    case "library":
+      return tell({ is: "library", videos: (await api.projects()).videos });
+    case "history": {
+      const { video } = command;
+      return tell({ is: "history", video, versions: (await api.read(video, "/history")).versions });
+    }
+    case "comments": {
+      const { video } = command;
+      return tell({ is: "comments", video, comments: (await api.read(video, "/comments")).comments });
+    }
+    case "status": {
+      const { video } = command;
+      const { revision, status } = await api.read(video, "/status");
+      const isTitling = document.activeElement === $("title");
+      return tell({ is: "status", video, revision, status, isTitling });
+    }
+    case "create": {
+      const organization = select("organization").value;
+      const made = await addOnce(organization, command.body, (body) => api.createVideo(body, organization));
+      return tell({ is: "created", video: made.id });
+    }
+    case "comment": {
+      const { video, note } = command;
+      await addOnce(video, note, (body) => api.change(video, "/comments", body));
+      return tell({ is: "commented", video, body: note.body });
+    }
+    case "resolve": {
+      const { video, comment, resolved } = command;
+      await api.change(video, "/resolve", { comment, resolved });
       return;
     }
-    state.playhead = 0;
-    state.selection = { track: "scenes", index: 0 };
-    note().value = drafts.note.get(id) ?? "";
-    show("inspector");
+    case "render":
+      await api.change(command.video, "/jobs", { revision: command.revision });
+      return;
+    case "upload": {
+      const { video, file } = command;
+      return tell({ is: "uploaded", video, media: await sendMedia(video, file) });
+    }
+    case "text":
+      return tell({ is: "text", text: await command.file.text() });
+    case "export subtitles": {
+      const { text } = await api.read(command.video, "/subtitles");
+      const address = URL.createObjectURL(new Blob([text], { type: "application/x-subrip" }));
+      download(command.title + ".srt", address);
+      setTimeout(() => URL.revokeObjectURL(address), 30000);
+      return;
+    }
+    case "download":
+      return download(command.name, command.address);
+    case "address":
+      return history.replaceState(null, "", "#" + command.project.id);
+    case "player":
+      return model.opened ? player.load(model.opened.project, () => model.playhead, say) : undefined;
+    case "seek":
+      return player.seek(command.time);
+    case "toggle":
+      return player.toggle(model.isPlaying);
+    case "dialog":
+      return showDialog(command.isOpen);
+    case "agents":
+      return connectAgent();
+    case "pick subtitles":
+      return $("subtitleFile").click();
+    case "leave":
+      return location.replace("/studio");
   }
-  state.opened = now;
-  history.replaceState(null, "", "#" + v.id);
-  input("title").hidden = false;
-  input("title").value = drafts.title.get(id) ?? v.title;
-  document.title = v.title + " · Agent Video";
-  $("role").textContent = now.role;
-  $("comment").hidden = now.role === "viewer";
-  $("share").replaceChildren();
-  if (mode !== "me") {
-    const share = document.createElement("agent-share");
-    share.setAttribute("src", `/api/videos/${v.id}/sharing`);
-    $("share").append(share);
-  }
-  const editing = "title addCue importSubs upload addText addShape addOverlay duplicate remove split";
-  for (const name of editing.split(" ")) enable(name, mayEdit());
-  enable("source", true);
-  enable("saveSubs", v.subtitles.length > 0);
-  mark();
-  drawMedia();
-  if (!drafts.clip.has(id)) inspector();
-  timeline();
-  drawNotes();
-  preview();
-  await projects();
-  await checkRender();
-  if (!$("history").hidden) await versions();
-  say(
-    isLost
-      ? "The cut changed. Your clip is gone, or cannot be told from an equal one. Select it again."
-      : `Saved to workspace · ${v.scenes.length} shots`,
-  );
-}
-/** Every change goes through here. The server refuses it if somebody else saved a newer revision. */
-async function save(
-  changes: object,
-  { route = "/edits", next, saved }: { route?: api.Edit; next?: Selection; saved?: () => void } = {},
-) {
-  const { id, revision } = cut();
-  const was = state.selection;
-  const project = await api.edit(id, route, { revision, ...changes });
-  saved?.();
-  await load(id, next && { project, was, next });
-}
-/** A clip with the fields of the inspector. */
-type Changed = { start?: string | number; seconds?: string | number };
-/** Saves a clip in place of another one, and selects it. Subtitles stay in order of time. */
-async function put({ track, index }: Selection, clip: Changed, saved?: () => void) {
-  const clips: Changed[] = [...cut()[track]];
-  clips[index] = clip;
-  if (track === "subtitles") clips.sort((a, b) => Number(a.start) - Number(b.start));
-  const next = { track, index: clips.indexOf(clip) };
-  await save({ [track]: clips }, { next, ...(saved && { saved }) });
 }
 
 const SAMPLE = {
@@ -219,257 +139,117 @@ const SAMPLE = {
   ],
   overlays: [{ text: "01   /   Orbital study", start: 0, seconds: 3.7, size: 36 }],
 };
-async function create(body: Record<string, unknown>) {
-  const organization = select("organization").value;
-  const { id } = await addOnce(organization, body, (input) => api.createVideo(input, organization));
-  dialog("create").close();
-  await open(id);
-}
-for (const id of ["new", "blank"])
-  $(id).onclick = () => {
-    if (canLeave()) dialog("create").showModal();
+const onClick = (all: Readonly<Record<string, () => void>>) => {
+  for (const [id, then] of Object.entries(all)) $(id).onclick = then;
+};
+onClick({
+  new: () => say({ is: "new" }),
+  blank: () => say({ is: "new" }),
+  example: () => ask({ is: "create", body: SAMPLE }),
+  cancel: () => showDialog(false),
+  connect: () => ask({ is: "agents" }),
+  reload: () => ask({ is: "reload" }),
+  source: () => say({ is: "source" }),
+  export: () => ask({ is: "export" }),
+  importSubs: () => say({ is: "import subtitles" }),
+  saveSubs: () => ask({ is: "save subtitles" }),
+  play: () => say({ is: "toggle" }),
+  next: () => say({ is: "stepped", frames: 1 }),
+  prev: () => say({ is: "stepped", frames: -1 }),
+  zoomIn: () => say({ is: "zoomed", to: model.zoom + 0.5 }),
+  zoomOut: () => say({ is: "zoomed", to: model.zoom - 0.5 }),
+  split: () => ask({ is: "split" }),
+  duplicate: () => ask({ is: "duplicate" }),
+  remove: () => ask({ is: "remove" }),
+  addText: () =>
+    ask({ is: "add", track: "scenes", clip: { text: "New title", seconds: 3, background: "#302659" } }),
+  addShape: () =>
+    ask({
+      ...{ is: "add", track: "scenes" },
+      clip: { shape: "knot", seconds: 4, color: "#a899ff", background: "#13122a" },
+    }),
+  addOverlay: () => ask({ is: "add", track: "overlays", clip: { text: "New caption", seconds: 2 } }),
+  addCue: () => ask({ is: "add", track: "subtitles", clip: { text: "New subtitle", seconds: 2 } }),
+});
+const isTab = (name: string | undefined): name is Tab =>
+  name === "inspector" || name === "comments" || name === "history";
+for (const b of document.querySelectorAll<HTMLElement>("[data-tab]"))
+  b.onclick = () => {
+    const { tab } = b.dataset;
+    if (isTab(tab)) say({ is: "tab", tab });
   };
-$("example").onclick = () => run(() => create(SAMPLE));
-$("cancel").onclick = () => dialog("create").close();
 $("setup").onsubmit = (event) => {
   event.preventDefault();
-  run(() => create({ title: input("projectName").value }));
-};
-select("library").onchange = () => {
-  const list = select("library");
-  const id = list.value;
-  runNext(async () => {
-    try {
-      if (id && canLeave()) await open(id);
-    } finally {
-      list.value = state.opened?.project.id ?? "";
-    }
-  });
-};
-$("reload").onclick = () =>
-  run(() => {
-    if (state.opened && canLeave()) return load(cut().id);
-    return undefined;
-  });
-$("source").onclick = () => download("", `/api/videos/${cut().id}/source`);
-input("title").oninput = () => {
-  drafts.title.set(cut().id, input("title").value);
-  mark();
-};
-input("title").onblur = () => {
-  const { id } = cut();
-  if (drafts.title.has(id)) runNext(() => saveTitle(id));
-};
-async function saveTitle(id: string) {
-  const title = drafts.title.get(id);
-  if (title === undefined || cut().id !== id) return;
-  const saved = () => settle(drafts.title, id, title);
-  if (title.trim() && title.trim() !== cut().title) return save({ title }, { saved });
-  saved();
-  mark();
-  input("title").value = drafts.title.get(id) ?? cut().title;
-}
-input("title").onkeydown = (event) => {
-  if (event.key === "Enter") input("title").blur();
-};
-
-const drawMedia = mediaBin(add);
-/** Adds a clip at the playhead, or a shot at the end. */
-async function add(track: Track, clip: Record<string, string | number> & { seconds: number }) {
-  if (!mayEdit() || !canLeave()) return;
-  const v = cut();
-  if (track === "scenes") {
-    await save({ scenes: [...v.scenes, clip] }, { next: { track, index: v.scenes.length } });
-    return reveal();
-  }
-  const at = state.playhead >= duration() - 0.125 ? 0 : round(state.playhead);
-  const added = { ...clip, start: at, seconds: Math.min(clip.seconds, round(duration() - at)) };
-  if (track !== "subtitles") {
-    await save({ [track]: [...v[track], added] }, { next: { track, index: v[track].length } });
-    return reveal();
-  }
-  const index = v.subtitles.filter((cue) => cue.start <= at).length;
-  const next = v.subtitles[index];
-  if (next) added.seconds = Math.min(added.seconds, round(next.start - at));
-  const taken = v.subtitles.some((cue) => at >= cue.start && at < cue.start + cue.seconds - 1e-6);
-  if (added.seconds < 0.125 || taken) throw Error("Move the playhead to a gap between subtitles.");
-  const subtitles = [...v.subtitles.slice(0, index), added, ...v.subtitles.slice(index)];
-  await save({ subtitles }, { next: { track, index } });
-  reveal();
-}
-$("addText").onclick = () =>
-  run(() => add("scenes", { text: "New title", seconds: 3, background: "#302659" }));
-$("addShape").onclick = () =>
-  run(() => add("scenes", { shape: "knot", seconds: 4, color: "#a899ff", background: "#13122a" }));
-$("addOverlay").onclick = () => run(() => add("overlays", { text: "New caption", seconds: 2 }));
-$("addCue").onclick = () => run(() => add("subtitles", { text: "New subtitle", seconds: 2 }));
-$("importSubs").onclick = () => {
-  if (canLeave()) $("subtitleFile").click();
-};
-input("subtitleFile").onchange = () => {
-  const file = input("subtitleFile").files?.[0];
-  run(async () => {
-    if (!file) return;
-    if (file.size > 48000) throw Error("Use a subtitle file up to 48 KB.");
-    if (cut().subtitles.length && !confirm("Replace subtitles for this cut?")) return;
-    const next: Selection = { track: "subtitles", index: 0 };
-    await save({ text: await file.text() }, { route: "/subtitles", next });
-    reveal();
-  });
-  input("subtitleFile").value = "";
-};
-$("saveSubs").onclick = () =>
-  run(async () => {
-    const { text } = await api.read(cut().id, "/subtitles");
-    const address = URL.createObjectURL(new Blob([text], { type: "application/x-subrip" }));
-    download(cut().title + ".srt", address);
-    setTimeout(() => URL.revokeObjectURL(address), 30000);
-  });
-
-$("play").onclick = toggle;
-$("next").onclick = () => step(1);
-$("prev").onclick = () => step(-1);
-$("ruler").onpointerdown = (event) => {
-  if (!state.opened) return;
-  $("ruler").setPointerCapture(event.pointerId);
-  seek(cursor(event));
-};
-$("ruler").onpointermove = (event) => {
-  if (state.opened && event.buttons) seek(cursor(event));
-};
-const zoom = (by: number) => {
-  input("zoom").value = String(Number(input("zoom").value) + by);
-  if (state.opened) timeline();
-};
-input("zoom").oninput = () => zoom(0);
-$("zoomIn").onclick = () => zoom(0.5);
-$("zoomOut").onclick = () => zoom(-0.5);
-$("split").onclick = () =>
-  run(async () => {
-    if (!state.opened || !mayEdit() || !canLeave()) return;
-    const { scenes } = cut();
-    const index = scenes.findIndex((s, i) => state.playhead < start("scenes", i) + s.seconds);
-    const at = round(state.playhead - start("scenes", index));
-    const shot = scenes[index];
-    if (!shot || at < 0.125 || shot.seconds - at < 0.125) throw Error("Position the playhead inside a shot.");
-    const next: Selection = { track: "scenes", index: index + 1 };
-    await save({ operations: [{ op: "split", index, at }] }, { route: "/cuts", next });
-    reveal();
-  });
-const UNSELECTED = "Nothing is selected. Select a clip first.";
-$("duplicate").onclick = () =>
-  run(async () => {
-    const clip = state.opened && selected();
-    const next = state.selection;
-    if (!clip || !next) throw Error(UNSELECTED);
-    if (!mayEdit() || !canLeave()) return;
-    const { track, index } = next;
-    const clips: Clip[] = [...cut()[track]];
-    if (track !== "subtitles") return save({ [track]: clips.toSpliced(index, 0, clip) }, { next });
-    const from = round(start(track, index) + clip.seconds);
-    const end = index + 1 < clips.length ? start(track, index + 1) : duration();
-    if (end - from < 0.125) throw Error("Make room after this subtitle before duplicating it.");
-    const copy = { ...clip, start: from, seconds: Math.min(clip.seconds, round(end - from)) };
-    return save({ subtitles: clips.toSpliced(index + 1, 0, copy) }, { next });
-  });
-$("remove").onclick = () =>
-  run(async () => {
-    if (!state.selection) throw Error(UNSELECTED);
-    if (!mayEdit() || !canLeave()) return;
-    const { track, index } = state.selection;
-    const saved = () => {
-      state.selection = null;
-    };
-    await save({ [track]: cut()[track].filter((_, i) => i !== index) }, { saved });
-  });
-
-note().oninput = () => {
-  const { id } = cut();
-  if (note().value) drafts.note.set(id, note().value);
-  else drafts.note.delete(id);
+  ask({ is: "create", body: { title: input("projectName").value } });
 };
 $("comment").onsubmit = (event) => {
   event.preventDefault();
-  run(async () => {
-    const { id, revision } = cut();
-    const body = note().value;
-    await addOnce(id, { at: round(state.playhead), revision, body }, (input) =>
-      api.change(id, "/comments", input),
-    );
-    settle(drafts.note, id, body);
-    note().value = drafts.note.get(id) ?? "";
-    await refreshNotes();
-    say("Comment saved");
-  });
+  ask({ is: "post" });
 };
-async function checkRender() {
-  const { id, revision } = cut();
-  const now = await api.read(id, "/status");
-  if (state.opened?.project.id !== id) return;
-  if (now.revision !== revision) {
-    if (drafts.clip.has(id) || document.activeElement === $("title") || isPlaying() || busy())
-      say("New revision available. Reload before editing.", true);
-    else await load(id);
-    return;
-  }
-  render = now.status;
-  if (render === "ready" && $("status").textContent.startsWith("Rendering"))
-    say("Export ready · Download MP4");
-  $("export").textContent = {
-    ...{ ready: "Download MP4", rendering: "Rendering…", failed: "Retry export" },
-    unrendered: "Export MP4",
-  }[render];
-  enable("export", render !== "rendering" && (mayEdit() || render === "ready"));
-  if (render === "failed") say("Render failed. Check server logs, then retry.", true);
-}
-$("export").onclick = () =>
-  run(async () => {
-    if (drafts.clip.has(cut().id)) throw Error("Apply your changes before exporting.");
-    const { id, revision, title } = cut();
-    if (render === "ready") return download(title + ".mp4", `/api/videos/${id}/exports/${revision}`);
-    await api.change(id, "/jobs", { revision });
-    await checkRender();
-    say("Rendering revision " + revision);
-  });
+select("library").onchange = () => {
+  const video = select("library").value;
+  if (video) ask({ is: "open", video }, true);
+  else say({ is: "said", ...{ text: model.status.text, isError: model.status.isError } });
+};
+input("title").oninput = () => say({ is: "titled", text: input("title").value });
+input("title").onblur = () => {
+  const video = model.opened?.project.id;
+  if (video && model.drafts.title.has(video)) ask({ is: "rename", video }, true);
+};
+input("title").onkeydown = (event) => {
+  if (event.key === "Enter") input("title").blur();
+};
+$("note").oninput = () => say({ is: "noted", text: $("note", HTMLTextAreaElement).value });
+input("zoom").oninput = () => say({ is: "zoomed", to: Number(input("zoom").value) });
+input("subtitleFile").onchange = () => {
+  const file = input("subtitleFile").files?.[0];
+  if (file) ask({ is: "subtitles", file });
+  input("subtitleFile").value = "";
+};
+input("upload").onchange = () => {
+  const files = Array.from(input("upload").files ?? []);
+  input("upload").value = "";
+  ask({ is: "upload", files });
+};
+$("drop").ondragover = (event) => event.preventDefault();
+$("drop").ondrop = (event) => {
+  event.preventDefault();
+  ask({ is: "upload", files: Array.from(event.dataTransfer?.files ?? []) });
+};
+const seekTo = (event: MouseEvent) => {
+  if (model.opened) say({ is: "sought", time: cursor(event, duration(model.opened.project)) });
+};
+$("ruler").onpointerdown = (event) => {
+  if (!model.opened) return;
+  $("ruler").setPointerCapture(event.pointerId);
+  seekTo(event);
+};
+$("ruler").onpointermove = (event) => {
+  if (event.buttons) seekTo(event);
+};
 addEventListener("keydown", (event) => {
-  const typing = event.target instanceof Element && event.target.matches("input,select,textarea,button");
-  if (!state.opened || typing || event.metaKey || event.ctrlKey || dialog("create").open) return;
+  const isTyping = event.target instanceof Element && event.target.matches("input,select,textarea,button");
+  if (!model.opened || isTyping || event.metaKey || event.ctrlKey || dialog("create").open) return;
   if (event.key === " ") {
     event.preventDefault();
-    toggle();
+    say({ is: "toggle" });
   }
-  if (event.key.toLowerCase() === "s") $("split").click();
-  if (event.key === "ArrowRight") step(1);
-  if (event.key === "ArrowLeft") step(-1);
+  if (event.key.toLowerCase() === "s") ask({ is: "split" });
+  if (event.key === "ArrowRight") say({ is: "stepped", frames: 1 });
+  if (event.key === "ArrowLeft") say({ is: "stepped", frames: -1 });
+});
+addEventListener("beforeunload", (event) => {
+  if (isUnsaved(model)) event.preventDefault();
 });
 
-let checking = false;
-async function check() {
-  if (!state.opened || busy() || checking || document.hidden) return;
-  checking = true;
-  const { id } = cut();
+async function look() {
+  const video = model.opened?.project.id;
+  if (!video || document.hidden || model.isChecking) return;
   try {
-    await checkRender();
-    if (!$("comments").hidden) await refreshNotes();
+    await tell({ is: "tick" });
   } catch (error) {
-    if (wanted !== id) return;
-    if (error instanceof api.RequestError && [403, 404].includes(error.status)) location.replace("/studio");
-    else say(reason(error), true);
-  } finally {
-    checking = false;
+    await tell({ is: "checked", video, problem: { text: reason(error), status: api.statusOf(error) } });
   }
 }
-setInterval(() => void check(), 3000);
-
-run(async () => {
-  const user = await api.me();
-  mode = user.mode;
-  $("person").textContent = user.name;
-  const personal = [new Option("Personal", "")];
-  const organizations = user.organizations.map(({ name, id }) => new Option(name, id));
-  select("organization").replaceChildren(...(organizations.length ? organizations : personal));
-  await projects();
-  const id = location.hash.slice(1) || library[0]?.id;
-  if (id && /^[a-f0-9-]{36}$/.test(id)) await open(id);
-  else say("Workspace ready");
-});
+setInterval(() => void look(), 3000);
+ask({ is: "start", video: location.hash.slice(1) });

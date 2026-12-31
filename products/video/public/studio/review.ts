@@ -1,10 +1,9 @@
-import { change, read } from "./api.ts";
+/** The notes and the versions of the film. */
 import { $, button, node, timecode } from "./dom.ts";
-import { seek } from "./player.ts";
-import { cut, mayEdit, opened, state } from "./state.ts";
+import { type Model, mayEdit, type Tell } from "./state.ts";
 
-export function drawNotes() {
-  const { comments, project } = opened();
+export function drawNotes(model: Model, tell: Tell) {
+  const comments = model.opened?.comments ?? [];
   $("count").textContent = String(comments.filter((c) => !c.resolved).length || "");
   $("discussion").replaceChildren(
     ...comments.map(({ id: comment, author, revision, resolved, body, at }) => {
@@ -12,37 +11,22 @@ export function drawNotes() {
       el.append(
         node("small", author + " · r" + revision + (resolved ? " · Resolved" : "")),
         node("p", body),
-        button(timecode(at), () => seek(at)),
+        button(timecode(at), () => tell({ is: "sought", time: at })),
       );
-      if (mayEdit())
-        el.append(
-          button(resolved ? "Reopen" : "Resolve", async () => {
-            await change(project.id, "/resolve", { comment, resolved: !resolved });
-            await refreshNotes();
-          }),
-        );
+      const resolve = () => tell({ is: "ask", ask: { is: "resolve", comment, resolved: !resolved } });
+      if (mayEdit(model)) el.append(button(resolved ? "Reopen" : "Resolve", resolve));
       return el;
     }),
   );
 }
-export async function refreshNotes() {
-  const { id } = cut();
-  const { comments } = await read(id, "/comments");
-  if (state.opened?.project.id !== id) return;
-  state.opened.comments = comments;
-  drawNotes();
-}
-export async function drawHistory(restore: (revision: number) => unknown) {
-  if (!state.opened) return;
-  const { id } = cut();
-  const { versions } = await read(id, "/history");
-  if (state.opened?.project.id !== id) return;
+export function drawHistory(model: Model, tell: Tell) {
+  const latest = model.opened?.project.revision;
   $("history").replaceChildren(
-    ...versions.map(({ revision, author, updated }) => {
+    ...model.versions.map(({ revision, author, updated }) => {
       const el = node("div", undefined, "note");
       el.append(node("b", "r" + revision + " · " + author), node("p", new Date(updated).toLocaleString()));
-      if (mayEdit() && revision !== cut().revision)
-        el.append(button("Restore as new revision", () => restore(revision)));
+      const restore = () => tell({ is: "ask", ask: { is: "restore", from: revision } });
+      if (mayEdit(model) && revision !== latest) el.append(button("Restore as new revision", restore));
       return el;
     }),
   );

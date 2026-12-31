@@ -1,16 +1,17 @@
-import { once } from "node:events";
-import type { AddressInfo } from "node:net";
 import type { TestContext } from "node:test";
 import { readPeople } from "@agent-access/client";
-import { serve } from "@hono/node-server";
 import { type Request as Asked, type Browser, chromium, type Page } from "playwright";
 import { createClient } from "../../src/client.ts";
 import { createVideo, peopleOf } from "../../src/server.ts";
-import { atEnd, database, must } from "../support.ts";
+import { atEnd, database, listening, must } from "../services.ts";
 
 /** Chromium, or the browser at `CHROMIUM`. It closes after the test. */
 export async function openBrowser(t: TestContext): Promise<Browser> {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+    // On a Mac it would ask for the keychain of the person who runs the tests.
+    args: ["--use-mock-keychain", "--password-store=basic"],
+  });
   t.after(() => browser.close());
   return browser;
 }
@@ -19,17 +20,11 @@ export async function openBrowser(t: TestContext): Promise<Browser> {
 export async function listen(t: TestContext) {
   const OWNER_KEY = crypto.randomUUID();
   let answer: (request: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });
-  const server = serve({ hostname: "127.0.0.1", port: 0, fetch: (request) => answer(request) });
-  await once(server, "listening");
-  const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  const origin = await listening(t, (request) => answer(request));
   const people = readPeople({ OWNER_KEY }, peopleOf(origin));
   const { app, close } = await createVideo({ origin, people, database: await database(t) });
   answer = app.fetch;
-  atEnd(t, async () => {
-    server.close();
-    if ("closeAllConnections" in server) server.closeAllConnections();
-    await close();
-  });
+  atEnd(t, close);
   const token = must((await people.connecting(must(await people.identity("me")))).key, "a token");
   return { origin, OWNER_KEY, token, sdk: createClient({ origin, token }) };
 }

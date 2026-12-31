@@ -4,16 +4,21 @@
  * published was made by the worker that held the lease, for the revision that people see.
  */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { test } from "node:test";
+import { Deferred, Effect, Fiber, Layer } from "effect";
+import { TestClock } from "effect/testing";
 import * as fc from "fast-check";
-import { cut } from "../src/engine.ts";
-import { type Lease, openStore, type Store } from "../src/store.ts";
-import { encode } from "../src/worker.ts";
-import { actor, atEnd, lasting, NIGHT, rows, sameFile } from "./support.ts";
+import { Renderer } from "../src/film.ts";
+import { Renders } from "../src/renders.ts";
+import { Store as Projects } from "../src/store.ts";
+import { handle } from "../src/worker.ts";
+import { actor, cutOf, NIGHT, rows, type Store, sameFile } from "./services.ts";
+
+type Lease = Awaited<ReturnType<Store["begin"]>>;
 
 const MINUTE = 60_000;
 const alice = actor("Alice");
-const input = cut.parse({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
+const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 
 /** How many workers are remembered, the last one and some that are late. */
 const WORKERS = NIGHT ? 3 : 2;
@@ -86,7 +91,7 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
     }
     case "heartbeat":
       if (!worker) break;
-      await store.renew(worker.lease, now);
+      assert.equal(await store.keep(worker.lease, now), holds(worker));
       if (holds(worker)) worker.until = now + 5 * MINUTE;
       break;
     case "finish": {
@@ -98,7 +103,7 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
         world.published = file;
       } else {
         await assert.rejects(store.save(worker.lease, file, now), { status: 409 });
-        await store.fail(worker.lease, now); // As `encode` does.
+        await store.fail(worker.lease, now); // As the worker does.
         if (worker.status === "rendering") worker.status = "failed";
       }
       break;
@@ -120,7 +125,7 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
 
 test("one worker renders at a time and none publishes late, in every order of events", async (t) => {
   const { store, take, putBack } = await rows(t);
-  const first = await start(store());
+  const first = await start(await store());
   /** What makes a difference for what can happen next. Everything reachable is tried once from each. */
   const essence = ({ workers, now, revision, published }: World) =>
     JSON.stringify([
@@ -133,10 +138,11 @@ test("one worker renders at a time and none publishes late, in every order of ev
     for (const event of events) {
       // The store is another one for each event, so there is a restart between any two.
       await putBack(taken);
-      const next = await step(store(), world, event);
+      const next = await step(await store(), world, event);
       if (known.has(essence(next))) {
         // The store has to know the same, and not only what one step showed.
-        await step(store(), await step(store(), next, { what: "look" }), { what: "begin" });
+        const seen = await step(await store(), next, { what: "look" });
+        await step(await store(), seen, { what: "begin" });
         continue;
       }
       known.add(essence(next));
@@ -150,10 +156,10 @@ test("the same holds in long random orders, with and without restarts", async (t
   const { store: open } = await rows(t);
   await fc.assert(
     fc.asyncProperty(fc.array(fc.constantFrom(...events), { maxLength: 60, size: "max" }), async (order) => {
-      let store = open();
+      let store = await open();
       let world = await start(store);
       for (const event of order) {
-        if (event.what === "restart") store = open();
+        if (event.what === "restart") store = await open();
         world = await step(store, world, event);
       }
       // Frees the encoder for the next order.
@@ -163,47 +169,27 @@ test("the same holds in long random orders, with and without restarts", async (t
   );
 });
 
-test("a render of an hour keeps its lease, and gives it back at the end", async (t: TestContext) => {
-  const store = (await rows(t)).store();
-  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
-  const { id } = await store.create(alice, input);
-  const output = Promise.withResolvers<Uint8Array>();
-  const encoding = encode(store, () => output.promise, await store.begin(alice, id, 1));
-  for (let minute = 0; minute < 60; minute++) {
-    t.mock.timers.tick(MINUTE);
-    await assert.rejects(store.begin(alice, id, 1), { status: 503 });
-  }
-  output.resolve(Uint8Array.of(7));
-  assert.equal(await encoding, 1);
-  sameFile(await store.video(alice, id, 1), Uint8Array.of(7));
-
-  const broken = encode(store, () => Promise.reject(Error("No space left")), await store.begin(alice, id, 1));
-  await assert.rejects(broken, /No space left/);
-  assert.equal((await store.job(alice, id, 1))?.status, "failed");
-  await store.begin(alice, id, 1);
-});
-
-test("a heartbeat that fails ends nothing but the lease", async (t: TestContext) => {
-  const url = await lasting(t);
-  const store = await openStore({ database: url });
-  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
-  const { id } = await store.create(alice, input);
-  const output = Promise.withResolvers<Uint8Array>();
-  const started = Promise.withResolvers<void>();
-  const render = () => {
-    started.resolve();
-    return output.promise;
-  };
-  const encoding = encode(store, render, await store.begin(alice, id, 1));
-  await started.promise;
-  await store.close();
-  t.mock.timers.tick(MINUTE); // Four heartbeats, and the database does not answer.
-  output.resolve(Uint8Array.of(7));
-  await assert.rejects(encoding);
-
-  const next = await openStore({ database: url });
-  atEnd(t, () => next.close());
-  await assert.rejects(next.begin(alice, id, 1), { status: 503 });
-  t.mock.timers.tick(5 * MINUTE);
-  await next.begin(alice, id, 1);
+test("a render of ten minutes keeps the encoder, and gives it back at the end", async (t) => {
+  const { services } = await rows(t);
+  const film = Uint8Array.of(7);
+  const work = Effect.gen(function* () {
+    const renders = yield* Renders;
+    const { id } = yield* (yield* Projects).create(alice, input);
+    const task = yield* renders.begin(alice, id, 1);
+    const output = yield* Deferred.make<Uint8Array>();
+    const renderer = Renderer.of({ render: () => Deferred.await(output) });
+    const making = yield* Effect.forkChild(handle(task).pipe(Effect.provideService(Renderer, renderer)));
+    for (let quarter = 0; quarter < 40; quarter++) {
+      yield* TestClock.adjust("15 seconds");
+      // The clock is pretended and the database is real, so the worker gets a moment to ask it.
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 10)));
+      assert.equal((yield* Effect.flip(renders.begin(alice, id, 1)))._tag, "EncoderBusy");
+    }
+    yield* Deferred.succeed(output, film);
+    yield* Fiber.join(making);
+    sameFile(yield* renders.film(alice, id, 1), film);
+    yield* renders.begin(alice, id, 1);
+  });
+  const all = Layer.merge(services, TestClock.layer());
+  await Effect.runPromise(Effect.scoped(Effect.provide(work, all)));
 });

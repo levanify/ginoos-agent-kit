@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { ROLES, type Role } from "@agent-access/client";
-import { cut } from "../src/engine.ts";
-import { type Actor, openStore, type Store } from "../src/store.ts";
-import { actor, atEnd, database, lasting, sameFile } from "./support.ts";
+import { actor, atEnd, cutOf, database, lasting, openStore, type Store, sameFile } from "./services.ts";
+
+type Actor = Parameters<Store["read"]>[0];
 
 const HOUR = 3_600_000;
 const media = { id: "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f", name: "cue.wav", type: "audio/wav" } as const;
-const input = cut.parse({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
+const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 
 const alice = actor("Alice");
 const bob = actor("Bob");
@@ -29,16 +29,17 @@ async function open(t: TestContext, url?: string) {
 }
 
 /**
- * The least role for each method about one project. A new method does not compile until it is here. `renew`
- * and `fail` need the lease that only `begin` gives.
+ * The least role for each method about one project. A new method does not compile until it is here. `keep` and `fail`
+ * need the task that only `begin` gives.
  */
 const methods: Record<
-  Exclude<keyof Store, "close" | "sweep" | "list" | "create" | "renew" | "fail">,
+  Exclude<keyof Store, "ready" | "close" | "sweep" | "list" | "create" | "keep" | "fail">,
   [Role, (store: Store, who: Actor, id: string) => Promise<unknown>]
 > = {
   access: ["viewer", (store, who, id) => store.access(who, id)],
   read: ["viewer", (store, who, id) => store.read(who, id)],
   edit: ["editor", (store, who, id) => store.edit(who, id, 1, (now) => ({ ...now, title: "New" }))],
+  restore: ["editor", (store, who, id) => store.restore(who, id, 1, 1)],
   history: ["viewer", (store, who, id) => store.history(who, id)],
   past: ["viewer", (store, who, id) => store.past(who, id, 1)],
   shares: ["viewer", (store, who, id) => store.shares(who, id)],
@@ -71,8 +72,7 @@ const methods: Record<
   begin: ["editor", (store, who, id) => store.begin(who, id, 1)],
   save: [
     "editor",
-    async (store, who, id) =>
-      store.save({ ...(await store.begin(alice, id, 1)), actor: who }, Uint8Array.of(2)),
+    async (store, who, id) => store.save({ ...(await store.begin(alice, id, 1)), who }, Uint8Array.of(2)),
   ],
   job: ["viewer", (store, who, id) => store.job(who, id, 1)],
   rendered: ["viewer", (store, who, id) => store.rendered(who, id, 1)],
@@ -106,7 +106,7 @@ test("lists the work of one organization, and personal work only for its person"
   await store.create(alone, { ...input, title: "Own" });
   assert.deepEqual(await titles(alice), ["Of Studio"]);
   assert.deepEqual(await titles(alone), ["Own"]);
-  const { agent: _, ...herself } = alice;
+  const herself = { ...alice, agent: null };
   assert.deepEqual(await titles(herself), ["Own", "Of Studio"], "In the browser there is no agent");
   assert.deepEqual(await titles(bob), []);
   assert.deepEqual(await titles(actor("Bob", null)), []);
@@ -181,12 +181,12 @@ test("one render at a time, and a crashed worker frees the encoder when its leas
   const now = Date.now();
   const lost = await before.begin(alice, id, 1, now);
   await assert.rejects(before.begin(alice, id, 1, now + 1), { status: 503 });
-  await before.renew(lost, now + 60_000);
+  assert.equal(await before.keep(lost, now + 60_000), true);
 
   const store = await restart();
   await assert.rejects(store.begin(alice, id, 1, now + 5 * 60_000 + 1), { status: 503 }, "It was renewed");
-  await store.renew(lost, now + HOUR);
-  assert.equal((await store.job(alice, id, 1, now + HOUR))?.status, "failed", "It is too late to renew it");
+  assert.equal(await store.keep(lost, now + HOUR), false, "It is too late to renew it");
+  assert.equal((await store.job(alice, id, 1, now + HOUR))?.status, "failed");
   const next = await store.begin(alice, id, 1, now + HOUR);
   await assert.rejects(store.save(lost, Uint8Array.of(1)), { status: 409 }, "The late result of the old one");
   await store.fail(lost);

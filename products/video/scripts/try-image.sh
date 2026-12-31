@@ -26,10 +26,13 @@ echo " with the built-in database"
 docker exec "try-video-$$" node --eval '
   (async () => {
     const { video } = await import("./src/engine.ts");
-    const { renderVideo } = await import("./src/render.ts");
+    const { renderVideo } = await import("./src/film.ts");
+    const { Effect } = await import("effect");
     const scenes = [{ text: "One", seconds: 0.5 }, { shape: "knot", seconds: 0.5 }];
     const cut = { id: crypto.randomUUID(), title: "Film", revision: 1, updated: new Date().toISOString(), scenes };
-    const film = await renderVideo(video.parse(cut));
+    const film = await Effect.runPromise(
+      renderVideo(video.parse(cut), [], () => Effect.die("It has no media")),
+    );
     console.log("\nRendered", film.length, "bytes");
   })();
 '

@@ -1,20 +1,16 @@
-/** The compact editor beside a chat, as an MCP App. It runs in a sandbox and speaks only to its host. */
-import type { Role } from "@agent-access/client";
+/**
+ * The compact editor beside a chat, as an MCP App. It runs in a sandbox and speaks only to its host. It draws the
+ * state, tells it what happened, and does what it asks for. The decisions are in `panel-state.ts`.
+ */
 import { toolName } from "@agent-kit/product/panel";
-import type { z } from "zod";
-import type { ActionName } from "../src/actions.ts";
-import type { comment, Media, operation, Video } from "../src/engine.ts";
-import { addOnce, follow } from "./studio/keep.ts";
+import type { Video } from "../src/cut.ts";
+import { begin, type Command, empty, fields, type Message, type Model, update } from "./panel-state.ts";
+import { addOnce } from "./studio/keep.ts";
 
-type Opened = {
-  project: Video;
-  media: Media[];
-  comments: z.output<typeof comment>[];
-  role: Role;
-  url: string;
-};
+/** The tools that the panel calls. */
+type Tool = "cut_video" | "comment_video" | "inspect_frame" | "open_video" | "render_status" | "start_render";
 type Answer = { isError?: boolean; content: { type: string; text?: string; data?: string }[] };
-type Message = {
+type Sent = {
   jsonrpc?: string;
   id?: number;
   method?: string;
@@ -22,13 +18,6 @@ type Message = {
   result?: unknown;
   error?: { message: string };
 };
-type Operation = z.input<typeof operation>;
-/** What somebody typed for a shot and did not apply yet. */
-type Draft = { caption?: string; seconds?: string };
-/** Where a shot of the cut that is shown is in the next one, or null if nobody can say. */
-type Place = (shot: number) => number | null;
-/** `index` is added for the selected shot. */
-type Cut = Operation extends infer One ? (One extends Operation ? Omit<One, "index"> : never) : never;
 
 const el = <T extends HTMLElement>(id: string, kind: new () => T) => {
   const found = document.getElementById(id);
@@ -43,20 +32,9 @@ const fill = (id: string, value: string) => {
 };
 const enable = (id: string, enabled: boolean) => $(id).toggleAttribute("disabled", !enabled);
 
-let doc: Opened | null = null;
-let index = 0;
-let time = 0;
-let timer: ReturnType<typeof setTimeout> | undefined;
-/** By shot. An answer never writes over them. */
-let drafts = new Map<number, Draft>();
-const opened = () => {
-  if (!doc) throw Error("Opening timeline…");
-  return doc;
-};
-
 let last = 0;
-const requests = new Map<number, (message: Message) => void>();
-const post = (message: object) => parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+const requests = new Map<number, (answer: Sent) => void>();
+const post = (sent: object) => parent.postMessage({ jsonrpc: "2.0", ...sent }, "*");
 function rpc(method: string, params: object) {
   const id = ++last;
   return new Promise<unknown>((resolve, reject) => {
@@ -64,36 +42,85 @@ function rpc(method: string, params: object) {
       requests.delete(id);
       reject(Error("Host did not respond."));
     }, 30000);
-    requests.set(id, (message) => {
+    requests.set(id, (answer) => {
       clearTimeout(alarm);
-      if (message.error) reject(Error(message.error.message));
-      else resolve(message.result);
+      if (answer.error) reject(Error(answer.error.message));
+      else resolve(answer.result);
     });
     post({ id, method, params });
   });
-}
-const say = (text: string) => {
-  $("status").textContent = text;
-};
-function run(action: () => unknown) {
-  Promise.resolve()
-    .then(action)
-    .catch((error) => say(error instanceof Error ? error.message : String(error)));
 }
 function unpack(answer: Answer) {
   const text = answer.content[0]?.text ?? "";
   if (answer.isError) throw Error(text);
   return JSON.parse(text);
 }
-async function call(name: ActionName, input: object = {}) {
-  const video = opened().project.id;
-  return (await rpc("tools/call", { name: toolName(name), arguments: { video, ...input } })) as Answer;
+const call = async (name: Tool, given: object) =>
+  (await rpc("tools/call", { name: toolName(name), arguments: given })) as Answer;
+
+let model = empty;
+let timer: ReturnType<typeof setTimeout> | undefined;
+function tell(message: Message) {
+  const before = model;
+  const [next, commands] = update(model, message);
+  model = next;
+  draw(model, before);
+  for (const command of commands) attempt(() => perform(command));
 }
-addEventListener("message", ({ source, data }: MessageEvent<Message | undefined>) => {
+/** What goes wrong stands in the status line. */
+function attempt(work: () => unknown) {
+  Promise.resolve()
+    .then(work)
+    .catch((error) => tell({ is: "failed", text: error instanceof Error ? error.message : String(error) }));
+}
+async function perform(command: Command) {
+  switch (command.do) {
+    case "open": {
+      const now = unpack(await call("open_video", { video: command.video }));
+      return tell({ is: "opened", now, isAsked: command.isAsked });
+    }
+    case "status": {
+      const { video, revision: asked } = command;
+      clearTimeout(timer);
+      const { revision, status } = unpack(await call("render_status", { video }));
+      return tell({ is: "status", asked, revision, status });
+    }
+    case "wait":
+      clearTimeout(timer);
+      timer = setTimeout(() => tell({ is: "looked" }), 2000);
+      return;
+    case "frame": {
+      const { do: _, ...given } = command;
+      const found = (await call("inspect_frame", given)).content.find(({ type }) => type === "image");
+      return found && tell({ is: "framed", command, picture: "data:image/jpeg;base64," + found.data });
+    }
+    case "cut": {
+      const { before, operation } = command;
+      const given = { video: before.id, revision: before.revision, operations: [operation] };
+      const project: Video = unpack(await call("cut_video", given));
+      return tell({ is: "cut", command, project });
+    }
+    case "comment": {
+      const { do: _, video, ...note } = command;
+      await addOnce(video, note, async (once) => unpack(await call("comment_video", { video, ...once })));
+      return tell({ is: "commented", body: note.body });
+    }
+    case "render": {
+      const { video, revision } = command;
+      unpack(await call("start_render", { video, revision }));
+      return tell({ is: "looked" });
+    }
+    case "studio":
+      return rpc("ui/open-link", { url: command.url });
+  }
+}
+
+addEventListener("message", ({ source, data }: MessageEvent<Sent | undefined>) => {
   if (source !== parent || data?.jsonrpc !== "2.0") return;
   const { id, method, params } = data;
   const waiting = id !== undefined && requests.get(id);
-  if (method === "ui/notifications/tool-result" && params) run(() => show(unpack(params)));
+  if (method === "ui/notifications/tool-result" && params)
+    attempt(() => tell({ is: "opened", now: unpack(params), isAsked: false }));
   else if (method === "ui/resource-teardown") {
     clearTimeout(timer);
     document.body.replaceChildren();
@@ -103,7 +130,7 @@ addEventListener("message", ({ source, data }: MessageEvent<Message | undefined>
     waiting(data);
   }
 });
-run(async () => {
+attempt(async () => {
   await rpc("ui/initialize", {
     appInfo: { name: "Agent Video", version: "0.1.0" },
     protocolVersion: "2026-01-26",
@@ -115,181 +142,89 @@ run(async () => {
   ).observe(document.body);
 });
 
-const begin = (shot: number) =>
-  opened()
-    .project.scenes.slice(0, shot)
-    .reduce((sum, s) => sum + s.seconds, 0);
-/** Moves the playhead, and with it the selected shot. */
-function moveTo(t: number) {
-  const { scenes } = opened().project;
-  time = Math.max(0, Math.min(t, begin(scenes.length) - 0.001));
-  index = scenes.findIndex((_, i) => time < begin(i + 1));
-}
-const nameOf = (s: Video["scenes"][number]) =>
-  "text" in s ? s.text : "shape" in s ? s.shape : opened().media.find((m) => m.id === s.asset)?.name;
-function select(t: number) {
-  moveTo(t);
-  const { scenes } = opened().project;
-  const shot = scenes[index];
-  if (!shot) return;
+function draw(now: Model, before: Model) {
+  $("status").textContent = now.status;
+  fill("message", now.note);
+  const { opened } = now;
+  if (!opened) return;
+  if (opened !== before.opened) drawProject(now);
+  const { index, picture, time } = now;
+  const isMoved = index !== before.index || opened !== before.opened;
+  if (isMoved || picture !== before.picture) drawDisplay(now);
+  if (isMoved)
+    for (const [i, b] of [...$("track").children].entries()) b.classList.toggle("active", i === index);
   input("bar").value = String(time);
   $("clock").textContent = time.toFixed(2) + " s";
-  for (const [i, b] of Array.from($("track").children).entries()) b.classList.toggle("active", i === index);
-  const title = document.createElement("strong");
-  title.textContent = nameOf(shot) ?? "";
-  title.style.color = "color" in shot ? shot.color : "white";
-  $("display").replaceChildren(title);
-  $("display").style.background = "background" in shot ? shot.background : "#111";
-  $("caption").hidden = !("text" in shot);
-  const draft = drafts.get(index);
-  fill("caption", draft?.caption ?? ("text" in shot ? shot.text : ""));
-  fill("seconds", draft?.seconds ?? String(shot.seconds));
+  const { caption = "", seconds = "" } = fields(now) ?? {};
+  fill("caption", caption);
+  fill("seconds", seconds);
   enable("back", index > 0);
-  enable("next", index < scenes.length - 1);
+  enable("next", index < opened.project.scenes.length - 1);
 }
-async function preview() {
-  clearTimeout(timer);
-  const { revision } = opened().project;
-  const state: { revision: number; status: string } = unpack(await call("render_status"));
-  if (state.revision !== revision) {
-    say("A new edit is available. Refresh to load it.");
-    return;
-  }
-  if (state.status === "rendering") {
-    say("Rendering…");
-    timer = setTimeout(() => run(preview), 2000);
-    return;
-  }
-  if (state.status !== "ready") {
-    say(state.status === "failed" ? "Render failed." : "Timeline preview · Render to inspect frames.");
-    return;
-  }
-  const at = time;
-  const frame = (await call("inspect_frame", { revision, at })).content.find((c) => c.type === "image");
-  if (frame && at === time && opened().project.revision === revision) {
-    const image = new Image();
-    image.src = "data:image/jpeg;base64," + frame.data;
-    $("display").replaceChildren(image);
-    say("Rendered frame · " + time.toFixed(2) + " s");
-  }
-}
-/**
- * Takes a newer state of the project. The playhead and what is typed go with their shots. If a typed text would lose
- * its shot, the cut stays as it is until somebody presses Refresh.
- */
-function take(now: Opened, { place, isAsked = false }: { place?: Place; isAsked?: boolean } = {}) {
-  const old = doc?.project;
-  if (old?.id !== now.project.id) {
-    doc = now;
-    drafts = new Map();
-    moveTo(0);
-    return;
-  }
-  if (now.project.revision < old.revision) return;
-  const placeOf = place ?? ((shot) => follow(old.scenes, now.project.scenes, shot));
-  const moved = new Map<number, Draft>();
-  for (const [shot, draft] of drafts) {
-    const to = placeOf(shot);
-    if (to !== null) moved.set(to, draft);
-    else if (!isAsked) {
-      doc = { ...now, project: old };
-      return;
-    }
-  }
-  const to = placeOf(index);
-  const offset = time - begin(index);
-  doc = now;
-  drafts = moved;
-  const isThere = to === null || (time >= begin(to) && time < begin(to + 1));
-  moveTo(isThere ? time : Math.min(begin(to) + offset, begin(to + 1) - 0.001));
-}
-function show(now: Opened, isAsked = false) {
-  take(now, { isAsked });
-  const { project, comments, role } = opened();
+function drawProject({ opened, index }: Model) {
+  if (!opened) return;
+  const { project, comments, role } = opened;
+  const { scenes } = project;
   $("name").textContent = project.title;
   $("rev").textContent = "r" + project.revision;
-  input("bar").max = String(begin(project.scenes.length));
+  input("bar").max = String(begin(scenes, scenes.length));
   $("track").replaceChildren(
-    ...project.scenes.map((s, i) => {
+    ...scenes.map((shot, i) => {
       const b = document.createElement("button");
-      b.style.flex = String(s.seconds);
-      b.textContent = "text" in s ? s.text : "shape" in s ? s.shape : "Video";
-      b.onclick = () => {
-        select(begin(i));
-        run(preview);
-      };
+      b.style.flex = String(shot.seconds);
+      b.textContent = "text" in shot ? shot.text : "shape" in shot ? shot.shape : "Video";
+      b.classList.toggle("active", i === index);
+      b.onclick = () => tell({ is: "chosen", index: i });
       return b;
     }),
   );
   $("notes").replaceChildren(
     ...comments.map((note) => {
       const p = document.createElement("p");
-      p.textContent = (note.resolved ? "✓ " : "") + note.at + "s · " + note.author + " — " + note.body;
+      p.textContent = `${note.resolved ? "✓ " : ""}${note.at}s · ${note.author} — ${note.body}`;
       return p;
     }),
   );
-  const readonly = role !== "editor" && role !== "owner";
-  $("edit").hidden = readonly;
+  const isReader = role !== "editor" && role !== "owner";
+  $("edit").hidden = isReader;
   $("comment").hidden = role === "viewer";
-  for (const id of ["back", "next", "split", "render"]) $(id).hidden = readonly;
-  select(time);
-  return preview();
+  for (const id of ["back", "next", "split", "render"]) $(id).hidden = isReader;
+}
+function drawDisplay({ opened, index, picture }: Model) {
+  const shot = opened?.project.scenes[index];
+  if (!opened || !shot) return;
+  $("caption").hidden = !("text" in shot);
+  $("display").style.background = "background" in shot ? shot.background : "#111";
+  if (picture) {
+    const image = new Image();
+    image.src = picture;
+    return $("display").replaceChildren(image);
+  }
+  const title = document.createElement("strong");
+  const file = "asset" in shot ? opened.media.find(({ id }) => id === shot.asset)?.name : undefined;
+  title.textContent = "text" in shot ? shot.text : "shape" in shot ? shot.shape : (file ?? "");
+  title.style.color = "color" in shot ? shot.color : "white";
+  $("display").replaceChildren(title);
 }
 
-const refresh = async (isAsked = false) => show(unpack(await call("open_video")), isAsked);
-/** Changes the selected shot. `place` says where each shot is after that. */
-const cut = (operation: Cut, place: Place = (shot) => shot) =>
-  run(async () => {
-    const before = opened();
-    const sent = operation.op === "replace" && drafts.get(index);
-    const operations = [{ index, ...operation }];
-    const project: Video = unpack(await call("cut_video", { revision: before.project.revision, operations }));
-    for (const [shot, draft] of drafts) if (draft === sent) drafts.delete(shot);
-    if (opened().project === before.project) take({ ...opened(), project }, { place });
-    await refresh();
-  });
-function move(to: number) {
-  const from = index;
-  cut({ op: "move", to }, (shot) => (shot === from ? to : shot === to ? from : shot));
+$("back").onclick = () => tell({ is: "moved", by: -1 });
+$("next").onclick = () => tell({ is: "moved", by: 1 });
+$("split").onclick = () => tell({ is: "split" });
+input("caption").oninput = () => tell({ is: "typed", draft: { caption: input("caption").value } });
+input("seconds").oninput = () => tell({ is: "typed", draft: { seconds: input("seconds").value } });
+input("message").oninput = () => tell({ is: "noted", text: input("message").value });
+input("bar").oninput = () => tell({ is: "sought", time: Number(input("bar").value) });
+input("bar").onchange = () => tell({ is: "looked" });
+for (const [button, form, is] of [
+  ["apply", "edit", "applied"],
+  ["post", "comment", "posted"],
+] as const) {
+  $(button).onclick = () => tell({ is });
+  $(form).onsubmit = (event) => {
+    event.preventDefault();
+    tell({ is });
+  };
 }
-$("back").onclick = () => move(index - 1);
-$("next").onclick = () => move(index + 1);
-$("split").onclick = () => {
-  const from = index;
-  cut({ op: "split", at: time - begin(from) }, (shot) => (shot < from ? shot : shot + 1));
-};
-input("caption").oninput = () => drafts.set(index, { ...drafts.get(index), caption: input("caption").value });
-input("seconds").oninput = () => drafts.set(index, { ...drafts.get(index), seconds: input("seconds").value });
-input("bar").oninput = () => select(Number(input("bar").value));
-input("bar").onchange = () => run(preview);
-function apply(event: Event) {
-  event.preventDefault();
-  const shot = opened().project.scenes[index];
-  if (!shot) return;
-  const scene = { ...shot, seconds: Number(input("seconds").value) };
-  cut({ op: "replace", scene: "text" in scene ? { ...scene, text: input("caption").value } : scene });
-}
-$("apply").onclick = apply;
-$("edit").onsubmit = apply;
-function send(event: Event) {
-  event.preventDefault();
-  run(async () => {
-    const { id, revision } = opened().project;
-    const body = input("message").value;
-    if (!body.trim()) return;
-    await addOnce(id, { revision, at: time, body }, async (note) =>
-      unpack(await call("comment_video", note)),
-    );
-    if (input("message").value === body) input("message").value = "";
-    await refresh();
-  });
-}
-$("post").onclick = send;
-$("comment").onsubmit = send;
-$("refresh").onclick = () => run(() => refresh(true));
-$("full").onclick = () => run(() => rpc("ui/open-link", { url: opened().url }));
-$("render").onclick = () =>
-  run(async () => {
-    unpack(await call("start_render", { revision: opened().project.revision }));
-    await preview();
-  });
+$("refresh").onclick = () => tell({ is: "refresh" });
+$("full").onclick = () => tell({ is: "studio" });
+$("render").onclick = () => tell({ is: "render" });
