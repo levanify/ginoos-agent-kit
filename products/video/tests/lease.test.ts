@@ -159,7 +159,7 @@ test("the same holds in long random orders, with and without restarts", async (t
       // Frees the encoder for the next order.
       for (const { lease } of world.workers) await store.fail(lease);
     }),
-    { numRuns: NIGHT ? 1000 : 50 },
+    { numRuns: NIGHT ? 5000 : 100 },
   );
 });
 

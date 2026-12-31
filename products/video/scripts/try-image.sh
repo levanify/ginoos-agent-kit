@@ -1,13 +1,29 @@
 #!/bin/sh
-# Starts a built image, waits until it answers, and renders a film in it: scripts/try-image.sh <image>
+# Starts a built image with the built-in database and with a server, and renders a film in it: scripts/try-image.sh <image>
 set -eu
 port=${PORT:-4800}
-server=$(docker run --detach --publish "127.0.0.1:$port:4800" --env OWNER_KEY="$(openssl rand -hex 32)" "$1")
-trap 'docker rm --force "$server" >/dev/null' EXIT
-curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors "http://127.0.0.1:$port/healthz" ||
-  { docker logs "$server"; exit 1; }
+network=$(docker network create "try-video-$$")
+trap 'docker rm --force "try-video-$$" "try-video-db-$$" >/dev/null 2>&1; docker network rm "$network" >/dev/null' EXIT
+# The rest are more settings.
+start() {
+  docker rm --force "try-video-$$" >/dev/null 2>&1 || true
+  docker run --detach --name "try-video-$$" --network "$network" --publish "127.0.0.1:$port:4800" \
+    --env OWNER_KEY="$(openssl rand -hex 32)" "$@" >/dev/null
+  curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors "http://127.0.0.1:$port/healthz" ||
+    { docker logs "try-video-$$"; exit 1; }
+}
+docker run --detach --name "try-video-db-$$" --network "$network" --env POSTGRES_PASSWORD=test "${POSTGRES:-postgres:18}" >/dev/null
+# While it is set up it listens only inside its container.
+until docker exec "try-video-db-$$" pg_isready --quiet --host "try-video-db-$$" --username postgres; do sleep 1; done
+start --env DATABASE_URL="postgres://postgres:test@try-video-db-$$:5432/postgres" "$1"
+tables=$(docker exec "try-video-db-$$" psql --username postgres --tuples-only --no-align --command "SELECT count(*) FROM projects")
+test "$tables" = 0
+echo " with a server"
+start "$1"
+docker exec "try-video-$$" test -d data/video
+echo " with the built-in database"
 # Without `--input-type`, which the workers of the renderer would inherit and refuse.
-docker exec "$server" node --eval '
+docker exec "try-video-$$" node --eval '
   (async () => {
     const { video } = await import("./src/engine.ts");
     const { renderVideo } = await import("./src/render.ts");

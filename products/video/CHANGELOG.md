@@ -1,5 +1,20 @@
 # Changes
 
+## 0.4.0
+
+- Video keeps its data in Postgres: inside the service, as before without anything to set up, or on a server with
+  `DATABASE_URL`. Several copies of the service can share a server.
+- A database of an earlier version moves by itself on the first start, and the old SQLite file stays as it was. Copy it
+  first. For a server, also set `SQLITE_FILE` to that file. An older version cannot read what the new one writes.
+- `DATABASE` can still name the old file, or now a folder. A new installation uses the folder `data/video`.
+- Media and films can be kept in a bucket such as Cloudflare R2, with `S3_BUCKET` and the settings that belong to it.
+- Without a bucket, a film can have at most 200 MB. A larger one from before is left behind when the database moves, and
+  can be rendered again. The service needs more memory than before for large files: see `docs/api.md`.
+- For programs that run the server themselves: `createVideo` and its `close` now return promises, so `await` them. It
+  takes `pool`, `sqliteFile` and `bucket`, and `database` can be the address of a server. A renderer of your own gets
+  each media file as a promise.
+- Tools, addresses, inputs and answers are the same.
+
 ## 0.3.0
 
 - Needs Agent Access 0.3 and Agent Kit 0.1. Who may use Video through Kit is now a permit: `agent-access permit video --to

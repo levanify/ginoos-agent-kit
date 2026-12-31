@@ -69,14 +69,19 @@ export async function rows(t: Test) {
       const row = await db.one(`SELECT json_build_object(${each})::text AS taken`);
       return z.record(z.string(), z.unknown()).parse(JSON.parse(String(row?.taken)));
     },
-    putBack: (taken: Record<string, unknown>) =>
-      db.transaction(async (sql) => {
-        for (const table of tables.toReversed()) await sql.run(`DELETE FROM ${table}`);
-        for (const table of tables)
-          await sql.run(`INSERT INTO ${table} SELECT * FROM json_populate_recordset(NULL::${table},$1)`, [
-            JSON.stringify(taken[table] ?? []),
-          ]);
-      }),
+    /** Two statements, as it is done thousands of times. References are checked at the end of each. */
+    async putBack(taken: Record<string, unknown>) {
+      const all = (each: (table: string, i: number) => string) =>
+        `WITH ${tables.map((table, i) => `new_${table} AS (${each(table, i)})`)} SELECT`;
+      await db.all(all((table) => `DELETE FROM ${table}`));
+      await db.all(
+        all(
+          (table, i) =>
+            `INSERT INTO ${table} SELECT * FROM json_populate_recordset(NULL::${table},$${i + 1})`,
+        ),
+        tables.map((table) => JSON.stringify(taken[table] ?? [])),
+      );
+    },
   };
 }
 
