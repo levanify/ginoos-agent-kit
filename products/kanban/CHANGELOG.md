@@ -1,3 +1,18 @@
+# v0.4.0 · Postgres, built in or on your server
+
+- The boards are in Postgres. Without a setting it is built in, as SQLite was, and there is nothing to install.
+- With `DATABASE_URL` they are on your own Postgres server, and several copies of Kanban can share it. `DATABASE_POOL` limits the connections of each.
+- Rules in the database keep each organization to its own rows, also if a query forgets to.
+- There is a `Dockerfile`, and `GET /healthz` says whether the database answers.
+- SDK: `await Kanban.open(place)` takes the place of `new Kanban(place)`, and everything that a workspace does gives a promise. Write `await` before each call. `:memory:` still works.
+- SDK: `db.ping()` is new, and so is `asked` in a session: with it, a commit is refused when it concerns somebody whom you did not look up.
+- SDK: `inbox(before)` refuses what is not a whole number. It gave nothing or rounded.
+- Only one process can use a folder. Two servers on one SQLite file worked before. They need `DATABASE_URL` now.
+
+The tools, the addresses and their answers are the same.
+
+To upgrade, stop the server, copy the database, install the package and start it again. The SQLite file moves by itself at the first start, into the folder `<file>.postgres` beside it, and stays as it was. To move it to a server, set `DATABASE_URL`, and `SQLITE_FILE` to the old file, for the first start. To go back to v0.3.0, start that version with the old file. It does not have what was changed since.
+
 # v0.3.0 · Fast in large organizations
 
 - An edit asks Agent Access only about the people in it. Before, every request read the whole directory.

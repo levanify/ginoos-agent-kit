@@ -4,7 +4,7 @@
 
 All requests use the same validated operations. An agent presents its Agent Access bearer token with read permission for one organization. Mutations also require write permission. In owner mode the Connect agent dialog provides a separate bearer key. Treat it as a secret.
 
-Send JSON via POST to `/api/<name>`. A browser uses a session cookie, the matching Origin and the `X-Organization` header. The server checks membership on each request. The optional organization header cannot expand an agent grant. Use the stateless Streamable HTTP endpoint at `/mcp` for agents. It supports POST with JSON responses. Tools have the same names and inputs as HTTP.
+Send JSON via POST to `/api/<name>`. A browser uses a session cookie, the matching Origin and the `X-Organization` header. The server checks membership on each request. The optional organization header cannot expand an agent grant. `GET /healthz` needs no login: 200 while the database answers, or else 503. Use the stateless Streamable HTTP endpoint at `/mcp` for agents. It supports POST with JSON responses. Tools have the same names and inputs as HTTP.
 
 | Name | Input | Result |
 | --- | --- | --- |
@@ -59,6 +59,8 @@ See [the runtime schemas](../src/model.ts) for exact keys and limits. The root e
 
 ## Embedding
 
-The Node SDK trusts the calling process. Construct a fresh session for every request from verified identity and directory data. A session is a snapshot of permissions. Never accept it from a client or reuse one after membership changes. The bundled server handles this for you. In a large organization `members` can be short: open a workspace with the actor alone, ask your directory about the actor and the IDs that `workspace.concerns(change)` gives, and commit in a session with those who are still members. See [the runnable example](../examples/team.mjs).
+The Node SDK trusts the calling process. Construct a fresh session for every request from verified identity and directory data. A session is a snapshot of permissions. Never accept it from a client or reuse one after membership changes. The bundled server handles this for you. In a large organization `members` can be short: open a workspace with the actor alone, ask your directory about the actor and the IDs that `workspace.concerns(change)` gives, and commit in a session with those who are still members, and with everybody whom you asked about in `asked`. If a task got another assignee meanwhile, the commit is refused with `conflict`: ask again. See [the runnable example](../examples/team.mjs).
 
-The SDK stores one JSON snapshot per project plus append-only history and a private inbox in SQLite. Keep the database on a local filesystem. Stop the server before copying the database and any WAL files, or take a consistent SQLite backup. The browser polls for changes every 15 seconds while idle. Large boards and high write concurrency need separate benchmarking.
+`await Kanban.open(url, { pool, sqliteFile })` takes `postgres://...`, a folder for the built-in Postgres, or `memory:`, which is also what it opens without a URL. The SQLite file of a version before 0.4.0 moves by itself into `<file>.postgres`. For a server name it in `sqliteFile`. Everything of a workspace gives a promise. `db.ping()` fails when the database does not answer.
+
+The SDK stores one JSON snapshot per project plus append-only history and a private inbox. Changes to one project happen one after the other, also when several servers share the database. Every row has its organization, and rules in the database keep a query from the rows of others. A folder is for one process: a second one is refused. The folder has to be on a local disk. Stop the server before you copy it. The browser polls for changes every 15 seconds while idle. Large boards and high write concurrency need separate benchmarking.
