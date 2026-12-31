@@ -313,7 +313,9 @@ const oldCode = settings.old ?? [];
 const plain = settings.plain ?? {};
 const under = (start, path) => path === start || (start.endsWith("/") && path.startsWith(start));
 const isOld = (path) => oldCode.some((start) => under(start, path));
-const isPlain = (path) => Object.keys(plain).some((start) => under(start, path));
+/** An entry of `plain` belongs to one line of the map. What has a line of its own below it keeps its rules. */
+const kindOfEntry = (start) => byLength.find((each) => under(each.path, start))?.kind;
+const isPlain = (path) => Object.keys(plain).some((start) => under(start, path) && kindOf(path) === kindOfEntry(start));
 /** The rules about Effect do not hold here. A rule in `plain` keeps all but those that say to use Effect. */
 const isApart = (path) => isOld(path) || (isPlain(path) && kindOf(path) !== "rules");
 const byLength = [...map].sort((a, b) => b.path.length - a.path.length);
@@ -538,17 +540,13 @@ const loads = (path, seen = new Set(), isFirst = true) => {
   }
 };
 const WHEN_PLAIN = "It has to run in a process or on a page that cannot load Effect, or be a published function that gives a promise. If only a small part of a file needs that, put it into a file of its own.";
-/** The files in `plain` that count. Tests, data and lists of exports can stand beside them. */
-const plainIn = (start) => code.filter((path) => under(start, path) && !["tests", "data", "index", undefined].includes(kindOf(path)));
-const kindsIn = (start) => [...new Set(plainIn(start).map(kindOf))];
 for (const [start, why] of Object.entries(plain)) {
   if (typeof why !== "string" || !/\S\s+\S/.test(why)) report("map", start, `Say in \`plain\` in one sentence why this stays without Effect. ${WHEN_PLAIN}`);
   if (!code.some((path) => under(start, path))) report("map", start, "Nothing is there any more. Remove it from `plain` in standard.json.");
-  if (kindsIn(start).includes("rules") && kindsIn(start).length > 1) report("map", start, "Name the rules and the other files in `plain` one by one, because more is refused in a rule.");
+  if (!["client", "start", "rules"].includes(kindOfEntry(start))) report("map", start, `Only code of kind \`rules\`, \`client\` and \`start\` can be in \`plain\`, as a line of the map or a part of one. ${WHEN_PLAIN} Everything else is written with Effect.`);
   if (mapBefore.map && ![...Object.keys(mapBefore.plain ?? {}), ...(mapBefore.old ?? [])].some((before) => under(before, start))) report("map", start, "`plain` only gets shorter. Write this with Effect: docs/effect.md of agent-kit shows it.");
 }
-for (const path of new Set(Object.keys(plain).flatMap(plainIn))) {
-  if (!["client", "start", "rules"].includes(kindOf(path))) report("map", path, `Only files of kind \`rules\`, \`client\` and \`start\` can be in \`plain\`. ${WHEN_PLAIN} Everything else is written with Effect.`);
+for (const path of code.filter(isPlain)) {
   // A rule can use `Schema` and `Result` like any other. The start file of a process shows what that process loads.
   const found = kindOf(path) !== "rules" && loads(path);
   if (found) report("map", `${path}:${lineAt(partsOf(path).bare, found.at)}`, `This file is in \`plain\`, and this line loads ${found.wanted}${found.by === path ? "" : ` through ${found.by}`}. For types write \`import type\`. What only some calls need, load there with \`await import("./file.ts")\`.`);
@@ -694,16 +692,20 @@ const effectSettings = () => {
   const of = (...kinds) => map.filter((line) => kinds.includes(line.kind)).map((line) => globs(line.path));
   for (const [kind, rules] of Object.entries(LOOSE)) if (!["script", "tests"].includes(kind)) loosen(of(kind), rules, { start: STARTS, runtime: STARTS, pages: ON_PAGES }[kind]);
   if (ownEdge) loosen([ownEdge], [], IN_OWN_EDGE);
+  for (const [start, off] of Object.keys(plain).map((each) => [each, kindOfEntry(each) === "rules" ? PLAIN_RULE : HOLD.product])) {
+    loosen([globs(start)], off);
+    for (const { path, kind } of map.filter((line) => line.path !== start && under(start, line.path) && LAYERS.includes(line.kind) && !isOld(line.path))) {
+      const on = off.filter((rule) => !LOOSE[kind]?.includes(rule));
+      if (!isPlain(path) && on.length) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(on, "error") } });
+    }
+  }
   const folders = ["test", "tests", "e2e", "evals", "checks", "pilot"].map((name) => `**/${name}/**/*`);
   loosen([...of("script", "tests"), ...folders, "**/*.test.*", "**/*.spec.*", "**/*.testing.*", "**/*.config.*", "**/generated/**/*", "**/vendor/**/*", ...(settings.skip ?? []).map(globs), ...oldCode.map(globs)], HOLD.product, IN_TESTS);
   // After the line for tests, because the last list of unstable modules counts, and their tests use the same ones.
   for (const { name, folder } of packages) if (Object.hasOwn(SHARED, name ?? "")) loosen([`${folder}**/*`], WRAPPED, [...SHARED[name], ...IN_TESTS.filter((each) => !SHARED[name].includes(each))]);
   // The name of a folder with code of the product can look like one of tests.
   const strict = map.filter((line) => line.path.endsWith("/") && isTest(line.path) && LAYERS.includes(line.kind) && !isApart(line.path));
-  for (const { path, kind } of strict) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(HOLD.product.filter((rule) => !LOOSE[kind]?.includes(rule)), "error") } });
-  const isRule = (start) => kindsIn(start).includes("rules");
-  loosen(Object.keys(plain).filter((start) => !isRule(start)).map(globs), HOLD.product);
-  loosen(Object.keys(plain).filter(isRule).map(globs), PLAIN_RULE);
+  for (const { path, kind } of strict) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(HOLD.product.filter((rule) => !LOOSE[kind]?.includes(rule) && !(isPlain(path) && PLAIN_RULE.includes(rule))), "error") } });
   return { compilerOptions: { plugins: [{ name: "@effect/language-service", includeSuggestionsInTsc: false, diagnosticSeverity: severities([...HOLD.always, ...HOLD.product], "error"), allowedUnstableApis: [], overrides }] } };
 };
 const TABLE = ["<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->", "<!-- /map -->"];

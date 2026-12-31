@@ -83,7 +83,7 @@ describe("Code that stays without Effect", () => {
       ],
       "an old library": [/this line loads zod/, hook('import { z } from "zod";')],
       "a service": [
-        /src\/hook\.ts\s+Only files of kind `rules`, `client` and `start` can be in `plain`\. It has to run in a process/,
+        /src\/hook\.ts\s+Only code of kind `rules`, `client` and `start` can be in `plain`, as a line of the map or a part of one\. It has/,
         hook("", "src/hook.ts", "services"),
       ],
       "no reason": [
@@ -176,13 +176,6 @@ describe("Code that stays without Effect", () => {
             }));
           }),
         ],
-        "a client in the same entry": [
-          /src\/engine\/\s+Name the rules and the other files in `plain` one by one/,
-          all(engine(), (product) => {
-            product.write("src/engine/ask.ts", "export const x = 1;\n");
-            line(product, { path: "src/engine/ask.ts", kind: "client", holds: "asks the server" });
-          }),
-        ],
       },
       {
         "a rule that reads with Schema and gives a Result": engine(
@@ -200,6 +193,30 @@ describe("Code that stays without Effect", () => {
         }),
       },
     );
+    test("leaves what has a line of its own below it as it was", async () => {
+      await using product = copyOf(without);
+      engine()(product);
+      const slow = "export const slow = async () => 1;\n";
+      for (const [path, kind] of [
+        ["src/engine/store.ts", "services"],
+        ["src/engine/editor/", "pages"],
+      ] as const)
+        line(product, { path, kind, holds: "stands beside the engine" });
+      product.write("src/engine/store.ts", slow);
+      product.write("src/engine/store.test.ts", slow);
+      product.write("src/engine/editor/draw.ts", slow);
+      product.write("src/engine/editor/draw.test.ts", slow);
+      const { passed, says } = await product.standard("--write");
+      assert.ok(passed, says);
+      const found = await product.typecheck();
+      assert.equal(found.length, 1, found.join("\n"));
+      assert.match(found[0] ?? "", /^src\/engine\/store\.ts.*asyncFunction/);
+      add("src/engine/store.ts", 'export const x: unknown = JSON.parse("1");')(product);
+      assert.match(
+        (await product.standard("--write")).says,
+        /src\/engine\/store\.ts:\d+\s+Decode it/,
+      );
+    });
     test("holds all other rules, and proves it", async () => {
       await using product = copyOf(without);
       engine()(product);

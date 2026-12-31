@@ -82,7 +82,8 @@ MCP library have to be gone from the dependencies. Only `views` may keep hono, t
 `"plain": { "src/hook.ts": "starts at every prompt, and Effect takes too long to load" }`. There are only three good reasons: it runs in a
 process that must not load Effect, it runs on a page without Effect, or it is a published function that gives a promise.
 
-- Only `client`, `start` and `rules` can be there. A folder can have `data`, `index` and tests too.
+- Only `client`, `start` and `rules` can be there, as a line of the map or a part of one. A file or folder below it with a line of its own and
+  another kind keeps its rules.
 - A `client` or `start` file there may not load Effect, also not through another file. Types and `await import()` of a file of ours are fine.
   So for a process that must not load Effect, put its start file into `plain`. Then the check follows everything that it loads.
 - In `client` and `start` the rules about Effect do not hold. A rule may have `async`, promises, `JSON.parse` and error classes of its own,
