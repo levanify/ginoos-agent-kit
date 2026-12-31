@@ -14,7 +14,9 @@
     "./effect": "./src/effect/index.ts",
     "./effect/node": "./src/effect/node.ts",
     "./effect/schema": "./src/effect/schema.ts",
-    "./effect/testing": "./src/effect/testing.ts"
+    "./effect/testing": "./src/effect/testing.ts",
+    "./html/jsx-runtime": "./src/html/jsx-runtime.ts",
+    "./html/jsx-dev-runtime": "./src/html/jsx-runtime.ts"
   },
   "files": [
     "dist",
@@ -58,6 +60,14 @@
       "./effect/testing": {
         "types": "./dist/effect/testing.d.ts",
         "default": "./dist/effect/testing.js"
+      },
+      "./html/jsx-runtime": {
+        "types": "./dist/html/jsx-runtime.d.ts",
+        "default": "./dist/html/jsx-runtime.js"
+      },
+      "./html/jsx-dev-runtime": {
+        "types": "./dist/html/jsx-runtime.d.ts",
+        "default": "./dist/html/jsx-runtime.js"
       }
     }
   },

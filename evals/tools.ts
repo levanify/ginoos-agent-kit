@@ -9,15 +9,15 @@
  * Office is not in it, because it needs containers.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { serve } from "@hono/node-server";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { gateway } from "../src/server.ts";
 
 const { BENCH_OUT, BENCH_VERSION, BENCH_MACHINE, PRODUCTS } = process.env;
 if (!BENCH_OUT || !PRODUCTS) throw Error("Run it with `pnpm bench`");
@@ -139,7 +139,8 @@ for (const [handle, start] of Object.entries(products)) {
 const access = await listen((request) => {
   const answers: Record<string, unknown> = {
     "/v1/agent": {
-      person: { id: "usr_1" },
+      person: { id: "usr_1", name: "Ann", email: "ann@example.com", confirmed: true },
+      ...{ organizations: [], principals: ["person:usr_1"], signedOutAt: null },
       organization: "org_1",
       agent: { id: "con_1", name: "Claude" },
       scopes,
@@ -150,41 +151,65 @@ const access = await listen((request) => {
   const answer = answers[new URL(request.url).pathname];
   return answer ? Response.json(answer) : new Response(null, { status: 404 });
 });
-const origin = "http://127.0.0.1:4600";
-const kit = gateway(
-  {
+/** A port that was free a moment ago. */
+async function freePort() {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert(address && typeof address === "object");
+  server.close();
+  await once(server, "close");
+  return address.port;
+}
+// As people run it, because an older Kit that this is compared with has other functions inside.
+const port = await freePort();
+const origin = `http://127.0.0.1:${port}`;
+const kit = spawn(process.execPath, [join(import.meta.dirname, "../src/main.ts")], {
+  env: {
+    PATH: process.env.PATH,
+    PORT: String(port),
     AGENT_ACCESS_URL: access,
     AGENT_ACCESS_ID: "project_kit",
     AGENT_ACCESS_SECRET: "secret",
     KIT_ORIGIN: origin,
     KIT_REFERENCE_KEYS: "0".repeat(64),
   },
-  ({ outcome, product, reason }) => {
-    if (outcome !== "ok") console.error(product ?? "kit", outcome, reason);
+  // Its log says which product did not answer. Standard output is for the result.
+  stdio: ["ignore", 2, 2],
+});
+process.on("exit", () => kit.kill());
+const isUp = () =>
+  fetch(`${origin}/healthz`).then(
+    ({ ok }) => ok,
+    () => false,
+  );
+while (!(await isUp())) {
+  assert.equal(kit.exitCode, null, "Kit did not start");
+  await pause(50);
+}
+const response = await fetch(`${origin}/mcp`, {
+  method: "POST",
+  headers: {
+    authorization: "Bearer any",
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "mcp-protocol-version": "2025-11-25",
   },
-);
-const response = await kit.fetch(
-  new Request(`${origin}/mcp`, {
-    method: "POST",
-    headers: {
-      authorization: "Bearer any",
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-      "mcp-protocol-version": "2025-11-25",
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-  }),
-);
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+});
+interface Tool {
+  name: string;
+  description?: string;
+  inputSchema: object;
+  _meta?: { ui?: { visibility?: string[] } };
+}
 const { result } = (await response.json()) as {
   result: { tools: Tool[]; _meta: { partial: boolean } };
 };
 assert.equal(result._meta.partial, false, "A product did not answer");
 
 /** Panels call some tools themselves, and a model never sees those. */
-const forModel = ({ _meta }: Tool) => {
-  const ui = _meta?.ui as { visibility?: string[] } | undefined;
-  return ui?.visibility?.includes("model") ?? true;
-};
+const forModel = ({ _meta }: Tool) => _meta?.ui?.visibility?.includes("model") ?? true;
 const read = result.tools.filter(forModel).map(({ name, description, inputSchema }) => ({
   name,
   product: name.slice(0, name.indexOf("_")),

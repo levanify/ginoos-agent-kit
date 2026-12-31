@@ -1,8 +1,7 @@
 /** Kanban, CRM and Harness: links between products, teams inside one, and an app that acts for people. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { readPeople } from "../../agent-access-sdk/packages/client/src/index.ts";
 import { startGateway } from "../../agent-harness-sdk/packages/harnesses/src/gateway.ts";
 import { projectOf } from "../../agent-harness-sdk/packages/server/src/people.ts";

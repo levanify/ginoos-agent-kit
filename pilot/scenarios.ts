@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { z } from "zod";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Schema } from "effect";
 import type { Browser } from "../../agent-access-sdk/packages/core/test/support.ts";
 import { editText, panelEdit, picker, sitePreview } from "./editor.ts";
 
@@ -21,24 +20,23 @@ interface Scenario {
   refresh(): Promise<string>;
   revoke(): Promise<void>;
 }
-const receipt = z.object({ id: z.string() });
-const workbook = z.object({
-  cells: z.array(z.array(z.object({ value: z.unknown() }).nullish())),
-});
+const Receipt = Schema.Struct({ id: Schema.String });
+const receipt = Schema.decodeUnknownSync(Receipt);
+const Cell = Schema.NullishOr(Schema.Struct({ value: Schema.Unknown }));
+const workbook = Schema.decodeUnknownSync(
+  Schema.Struct({ cells: Schema.Array(Schema.Array(Cell)) }),
+);
 const value = (file: unknown, row: number, col: number) =>
-  workbook.parse(file).cells[row - 1]?.[col - 1]?.value;
-const items = z.object({ items: z.array(receipt) });
-const openable = z.object({
-  items: z.array(
-    z.object({
-      title: z.string(),
-      open: z.object({
-        tool: z.string(),
-        arguments: z.record(z.string(), z.unknown()),
-      }),
-    }),
-  ),
-});
+  workbook(file).cells[row - 1]?.[col - 1]?.value;
+const Fields = Schema.Record(Schema.String, Schema.Unknown);
+const fieldsOf = Schema.decodeUnknownSync(Fields);
+const items = Schema.decodeUnknownSync(Schema.Struct({ items: Schema.Array(Receipt) }));
+const Open = Schema.Struct({ tool: Schema.String, arguments: Fields });
+const openable = Schema.decodeUnknownSync(
+  Schema.Struct({ items: Schema.Array(Schema.Struct({ title: Schema.String, open: Open })) }),
+);
+const listOf = Schema.decodeUnknownSync(Schema.Array(Schema.Unknown));
+const textOf = Schema.decodeUnknownSync(Schema.String);
 export async function exercise({
   a,
   b,
@@ -68,11 +66,11 @@ export async function exercise({
       const r = await raw(name, args);
       if (r.isError || !r.structuredContent)
         throw Error(`${name} ${JSON.stringify(r.content).slice(0, 450)}`);
-      return z.record(z.string(), z.unknown()).parse(r.structuredContent);
+      return fieldsOf(r.structuredContent);
     }
     const changeId = () => `g1-${randomUUID()}`;
     const create = async (type: string, title: string) =>
-      receipt.parse(await call("office_create", { type, title, changeId: changeId() })).id;
+      receipt(await call("office_create", { type, title, changeId: changeId() })).id;
     const read = (id: string, what = "content", place?: string) =>
       call("office_fetch", { id, what, place });
     const change = (id: string, seen: Record<string, unknown>, edits: object[]) => ({
@@ -109,7 +107,7 @@ export async function exercise({
     ]);
     assert.equal(value(await second.read(sheet), 3, 2), 70);
     const home = await second.call("kit_home");
-    assert.ok(items.parse(home).items.some((item) => item.id === sheet));
+    assert.ok(items(home).items.some((item) => item.id === sheet));
     await panelEdit(first.client, sheet, async () => {
       assert.equal(value(await second.read(sheet), 1, 2), 150);
       const input = second.change(sheet, await second.read(sheet), set("B2", 55));
@@ -142,7 +140,7 @@ export async function exercise({
       },
     ]);
     for (const id of [sheet, doc, deck]) {
-      assert.ok(z.array(z.unknown()).parse((await first.read(id, "history")).changes).length > 0);
+      assert.ok(listOf((await first.read(id, "history")).changes).length > 0);
       await first.call("office_open", { id });
     }
     assert.match(JSON.stringify(await first.read(deck)), /Profit 95/);
@@ -218,7 +216,7 @@ export async function exercise({
     await enableSites();
     assert.ok(!(await colleague.client.listTools()).tools.some((t) => t.name.startsWith("sites_")));
     assert.ok((await first.client.listTools()).tools.some((t) => t.name === "sites_create_site"));
-    const site = receipt.parse(
+    const site = receipt(
       await first.call("sites_create_site", {
         name: "Investor day",
         files: [{ path: "index.html", content: "<h1>Investor day</h1>" }],
@@ -280,7 +278,7 @@ export async function exercise({
         do: "approve-agent",
         version: "2",
         live: "0",
-        address: z.string().parse(draft.url),
+        address: textOf(draft.url),
       }),
     });
     assert.equal(review.status, 303, "Human review of version 2");
@@ -291,9 +289,9 @@ export async function exercise({
       "Site created, edited in another client, stale edit rejected and embedded preview updated",
     );
     assert.equal(value(await first.read(sheet), 2, 2), 55);
-    assert.ok(items.parse(await second.call("kit_home")).items.some((item) => item.id === site.id));
+    assert.ok(items(await second.call("kit_home")).items.some((item) => item.id === site.id));
     // What a product says about opening its work has to be true.
-    const { items: work } = openable.parse(await second.call("kit_home"));
+    const { items: work } = openable(await second.call("kit_home"));
     assert.ok(work.some(({ open }) => open.tool === "office_open"));
     for (const { title, open } of work)
       assert.ok(!(await second.raw(open.tool, open.arguments)).isError, title);

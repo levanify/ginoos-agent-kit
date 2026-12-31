@@ -28,6 +28,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/product/src/check.ts` | rules | what breaks the users of a product, as its own CI sees it |
 | `packages/product/src/panel.ts` | rules | what a panel needs to run in any chat |
 | `packages/product/src/page.ts` | edge | a page of a product that is served whole |
+| `packages/product/src/html/` | rules | draws pages on the server, and escapes every text in them |
 | `packages/product/src/testing.ts` | script | the checks of the contract, for the tests of a product |
 | `packages/product/assets/` | pages | the bridge between a panel and the chat |
 | `packages/product/src/effect/errors.ts` | data | the refusals that a caller can act on |
@@ -36,6 +37,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/product/src/effect/explain.ts` | rules | what is wrong with an input, in words |
 | `packages/product/src/effect/json-schema.ts` | rules | a schema as JSON Schema |
 | `packages/product/src/effect/settings.ts` | settings | reads settings and names all that are wrong |
+| `packages/product/src/effect/length.ts` | edge | how long an answer is, where that is known without waiting |
 | `packages/product/src/effect/lanes.ts` | services | one change at a time for one item |
 | `packages/product/src/effect/logs.ts` | actions | what the log says of a mistake of ours, without the words of a person |
 | `packages/product/src/effect/action.ts` | actions | what an action is |
@@ -56,14 +58,19 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/database/src/effect/settings.ts` | settings | the settings that every product has for its database |
 | `packages/database/src/effect/index.ts` | index | what a product on Effect imports |
 | `packages/database/src/effect/testing.ts` | script | databases for tests |
-| `src/main.ts` | start | the process |
-| `src/server.ts` | edge | the MCP server: admission, messages to the model, logs |
+| `src/main.ts` | start | the process: how Kit starts and stops |
+| `src/live.ts` | start | which services Kit has |
+| `src/server.ts` | edge | who may come in, and how many at once |
+| `src/calls.ts` | actions | what an agent can do through Kit, what a model reads when something fails, and what the operator reads |
 | `src/session.ts` | services | which products one request may use, and what happens when one is down |
 | `src/rpc.ts` | services | requests to products: limits, time, streams |
 | `src/memory.ts` | services | tool lists that are kept for when a product is down |
 | `src/references.ts` | services | links between products |
+| `src/home.ts` | services | the home view |
 | `src/tools.ts` | rules | names and addresses of tools and panels through Kit |
-| `src/home.ts` | views | the home view |
+| `src/address.ts` | data | which address of a product Kit takes |
+| `src/model.ts` | data | what Kit takes of the answer of a product, its errors, and the entries of its log |
+| `src/settings.ts` | settings | the settings of Kit |
 | `scripts/` | script | the plugins for Claude and Codex, the fleet, and what agents run |
 | `standard/` | script | what all repositories must have |
 
@@ -80,7 +87,6 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
 | index | what a package shows to others: only export lines | what it shows |
 | start | starts the program and puts all services together | everything |
-| views | pages that the server draws | views, rules, data |
 
 <!-- /map -->
 
@@ -91,13 +97,17 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | What a panel needs to run in any chat | `packages/product/src/panel.ts` |
 | What every product shares on Effect: actions, errors, MCP, HTTP, settings, start and stop | `packages/product/src/effect/`, then `packages/product/README.md` |
 | The database of the products: Postgres, migrations, large files, the move from SQLite | `packages/database/src/`, then `docs/database.md` |
+| What an agent can do through Kit, what a model reads when something fails, and what the operator reads | `src/calls.ts` |
+| Who may come in, and how many at once | `src/server.ts` |
 | Names and addresses of tools and panels through Kit | `src/tools.ts` |
 | Which products one request may use, and what happens when one is down | `src/session.ts` |
 | Requests to products: limits, time, streams | `src/rpc.ts` |
 | Tool lists that are kept for when a product is down | `src/memory.ts` |
-| The MCP server: admission, messages to the model, logs | `src/server.ts` |
 | The home view | `src/home.ts`, `src/workspace.html` |
 | Links between products | `src/references.ts` |
+| What Kit takes of the answer of a product, its errors, and the entries of its log | `src/model.ts` |
+| Settings | `src/settings.ts` |
+| How it starts and stops, and which services it has | `src/main.ts`, `src/live.ts` |
 | The plugins for Claude and Codex | `scripts/plugins.ts` |
 | A test of what an agent observes | `tests/`, with the stand-ins in `tests/support.ts` |
 | A test with real products | `pilot/`, with `pilot/suite.mjs` |
@@ -110,8 +120,10 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | Kit knows no product by name. A new one needs no change here | `tests/gateway.test.ts`: every tool gets the handle that Access gives |
 | Every call asks Access again. What is remembered only fills a list | `tests/degraded.test.ts` |
 | A product gets the pass that was made for it, and never the token of the agent | `tests/gateway.test.ts` |
-| Logs and reports hold no arguments, results or words of a product | the types `Log` and `ActionRecord`, `tests/calls.test.ts` |
+| Logs and reports hold no arguments, results or words of a product | the types `Entry` and `Done`, `tests/calls.test.ts` |
 | A write that may have happened is called unconfirmed, and is not sent again | `tests/calls.test.ts` |
+| What Kit answered, logged and reported before stays word for word the same | `tests/answers.test.ts`, with `tests/released/answers.json` |
+| A product that hangs, breaks off or says too much, and a caller who leaves, do no harm | `tests/failures.test.ts`, `tests/clock.test.ts` |
 | Tools that only a panel may call never reach a model | `tests/gateway.test.ts` |
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
 | `packages/product` has no dependencies and runs in a browser, but for `check.ts`. Only `src/effect/` uses Effect, and only its `node.ts` uses Node | `packages/product/test/check.test.ts` |

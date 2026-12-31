@@ -1,7 +1,8 @@
 /** How the tools and panels of a product look from outside: under the handle that Access gives it. */
 import { contractOf } from "@agent-kit/product";
 import { PREFIX_META } from "@agent-kit/product/panel";
-import type { ResourceContents, Tool } from "@modelcontextprotocol/sdk/types.js";
+import { Predicate } from "effect";
+import type { Contents, Tool } from "./model.ts";
 
 /**
  * Panels from before 0.2 call their tools by plain names, and a chat can hold such a panel forever. This
@@ -43,8 +44,8 @@ export const publicView = <T extends { uri: string }>(handle: string, view: T): 
   uri: viewOf(handle, view.uri),
 });
 /** Tells the panel what the names of its tools begin with here. */
-export function withPrefix<T extends ResourceContents>(handle: string, content: T): T {
-  if (!("text" in content) || typeof content.text !== "string") return content;
+export function withPrefix(handle: string, content: Contents): Contents {
+  if (!("text" in content)) return content;
   const meta = `<meta name="${PREFIX_META}" content="${handle}_">`;
   // After the doctype, or the page would be shown in quirks mode.
   const text = content.text.replace(/^(\s*<!doctype[^>]*>)?/i, (doctype) => doctype + meta);
@@ -54,18 +55,30 @@ export function withPrefix<T extends ResourceContents>(handle: string, content: 
 const PRIVATE_NOTE =
   " This is personal. Use it only when the person asks, and never copy it into shared work without their approval.";
 
-export function publicTools(product: { handle: string; personal: boolean }, tools: Tool[]): Tool[] {
+interface Owner {
+  readonly handle: string;
+  readonly personal: boolean;
+}
+/** Which product an entry is about. Who used what is personal is not for the log. */
+export const about = ({ handle, personal }: Owner) => ({
+  product: handle,
+  ...(personal && { person: undefined }),
+});
+
+export function publicTools(product: Owner, tools: readonly Tool[]): Tool[] {
   const { handle } = product;
   return tools.flatMap((tool) => {
     const contract = contractOf(tool);
     if (!contract) return [];
-    const { kit: _, ...meta } = tool._meta ?? {};
-    const own = (meta.ui as { resourceUri?: string } | undefined)?.resourceUri;
-    const view = own && viewOf(handle, own);
+    const { kit: said, ...meta } = tool._meta ?? {};
+    const ui = Predicate.isObject(meta.ui) ? meta.ui : undefined;
+    const own = ui && "resourceUri" in ui && ui.resourceUri;
+    const view = typeof own === "string" && own ? viewOf(handle, own) : undefined;
     const forPanel = { visibility: ["app"] };
     const { inputSchema, description } = tool;
     const { reference, actionVersion, retry, scope } = contract;
-    const said = tool._meta?.kit as { actionVersion?: number };
+    const isVersioned =
+      Predicate.isObject(said) && "actionVersion" in said && Boolean(said.actionVersion);
     const named: Tool = {
       ...tool,
       name: `${handle}_${tool.name}`,
@@ -78,12 +91,12 @@ export function publicTools(product: { handle: string; personal: boolean }, tool
       }),
       _meta: {
         ...meta,
-        ...((reference || said.actionVersion) && {
+        ...((reference || isVersioned) && {
           kit: { v: 1, actionVersion, retry, scope, ...(reference && { reference }) },
         }),
-        ...((meta.ui !== undefined || view) && {
+        ...((ui || view) && {
           ui: {
-            ...(meta.ui as object),
+            ...ui,
             ...(view && { resourceUri: view }),
             ...(!contract.model && forPanel),
           },

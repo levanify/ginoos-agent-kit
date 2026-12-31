@@ -1,19 +1,22 @@
-/** The home view: recent work of all products together. */
+/** The home view: recent work of all products together, and the page that shows it. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { itemsOf, type KitItem } from "@agent-kit/product";
-import type { ResourceContents } from "@modelcontextprotocol/sdk/types.js";
+import { Clock, Effect, Exit, Predicate } from "effect";
+import { type Contents, type Tool, unanswered, type VisitShape } from "./model.ts";
 import type { Session } from "./session.ts";
+import { about } from "./tools.ts";
 
-export function panel<T extends ResourceContents>(content: T) {
+const fieldsOf = (value: unknown) => (Predicate.isObject(value) ? value : {});
+export function panel<C extends Contents>(content: C) {
   const meta = content._meta;
   return {
     ...content,
     _meta: {
       ...meta,
-      ui: { ...(meta?.ui as object), preferredDisplayMode: "fullscreen" },
+      ui: { ...fieldsOf(meta?.ui), preferredDisplayMode: "fullscreen" },
       "openai/ui": {
-        ...(meta?.["openai/ui"] as object),
+        ...fieldsOf(meta?.["openai/ui"]),
         availableDisplayModes: ["inline", "fullscreen"],
         preferredDisplayMode: "fullscreen",
       },
@@ -32,14 +35,14 @@ export const homeView = panel({
   text: html,
   _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
 });
-export const homeTool = {
+export const homeTool: Tool = {
   name: "kit_home",
   title: "Agent Kit",
   description:
     "Show recent work, or find a project, file, site, table base, whiteboard or video by name. Open the selected item with its product tool.",
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
-    type: "object" as const,
+    type: "object",
     properties: { query: { type: "string", maxLength: 200 } },
     additionalProperties: false,
   },
@@ -50,42 +53,56 @@ export const homeTool = {
 };
 
 const MOST_ITEMS = 30;
-export async function recent(session: Session, query: string) {
-  const start: { title: string; open: KitItem["open"] }[] = [];
-  const { items, absent } = await session.collect(async (service) => {
-    const { handle, personal } = service.product;
-    const contracts = await service.contracts();
-    for (const { tool, contract } of contracts)
-      if (contract.start !== undefined)
-        start.push({
-          title: contract.start,
-          open: { tool: `${handle}_${tool.name}`, arguments: {} },
-        });
-    const lists = contracts.find(({ contract }) => contract.home);
-    // What is personal never stands next to shared work.
-    if (!lists?.contract.home || personal) return [];
-    const { name } = lists.tool;
-    const began = Date.now();
-    let ok = false;
-    try {
-      const args = query ? { [lists.contract.home.search]: query } : {};
-      const result = await service.call(name, args);
-      ok = !result.isError;
-      if (!ok) throw Error("Cannot list work");
-      return itemsOf(result._meta).map((item, rank) => ({
+const noList = () => unanswered("unconfirmed", "no list of work");
+/** What people worked on last, and what they can begin. With `query`, what fits best stands first. */
+export const recent = Effect.fn("recent")(function* (
+  session: Session,
+  { note }: VisitShape,
+  query: string,
+) {
+  const start: { readonly title: string; readonly open: KitItem["open"] }[] = [];
+  const { items, absent } = yield* session.collect(
+    Effect.fnUntraced(function* ({ product, offers, call }) {
+      const { handle, personal } = product;
+      const all = yield* offers;
+      for (const { tool, contract } of all)
+        if (contract.start !== undefined)
+          start.push({
+            title: contract.start,
+            open: { tool: `${handle}_${tool.name}`, arguments: {} },
+          });
+      const lists = all.find(({ contract }) => contract.home);
+      // What is personal never stands next to shared work.
+      if (!lists?.contract.home || personal) return [];
+      const { name } = lists.tool;
+      const { search } = lists.contract.home;
+      const began = yield* Clock.currentTimeMillis;
+      const found = Effect.gen(function* () {
+        const { isError, _meta } = yield* call(name, query ? { [search]: query } : {});
+        if (isError) return yield* noList();
+        return yield* Effect.try({ try: () => itemsOf(_meta), catch: noList });
+      });
+      // Kit itself called a tool, and no agent did.
+      const items = yield* Effect.onExit(
+        found,
+        Effect.fnUntraced(function* (exit) {
+          const ms = (yield* Clock.currentTimeMillis) - began;
+          const outcome = Exit.isSuccess(exit) ? "ok" : "failed";
+          yield* note({ event: "home/read", ...about(product), tool: name, ms, outcome });
+        }),
+      );
+      return items.map((item, rank) => ({
         ...item,
         rank,
         open: { ...item.open, tool: `${handle}_${item.open.tool}` },
       }));
-    } finally {
-      session.child?.(service.product, name, Date.now() - began, ok);
-    }
-  });
+    }),
+  );
   return {
     partial: absent.length > 0,
     start: start.sort((a, b) => a.title.localeCompare(b.title)),
     items: items
-      .sort(
+      .toSorted(
         (a, b) =>
           (query ? a.rank - b.rank : 0) ||
           (b.at ?? "").localeCompare(a.at ?? "") ||
@@ -94,4 +111,4 @@ export async function recent(session: Session, query: string) {
       .slice(0, MOST_ITEMS)
       .map(({ rank: _, ...item }) => item),
   };
-}
+});

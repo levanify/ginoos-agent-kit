@@ -1,7 +1,7 @@
 {
   "extends": "./effect.json",
   "compilerOptions": {
-    "target": "ES2023",
+    "target": "ES2024",
     "module": "NodeNext",
     "strict": true,
     "noEmit": true,
@@ -18,7 +18,9 @@
     "noUnusedParameters": true,
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
-    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+    "jsx": "react-jsx",
+    "jsxImportSource": "@agent-kit/product/html",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
   "include": ["src", "tests", "scripts", "packages", "evals"]
 }

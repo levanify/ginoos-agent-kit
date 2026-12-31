@@ -6,8 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentAccess } from "@agent-access/client";
 import { serve } from "@hono/node-server";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import {
   connectAgent,
   idOf,
@@ -15,7 +14,7 @@ import {
   organization,
   World,
 } from "../../agent-access-sdk/packages/core/test/support.ts";
-import { gateway } from "../src/server.ts";
+import { gateway } from "../tests/gateway.ts";
 
 export const host = (port) => `http://127.0.0.1:${port}`;
 

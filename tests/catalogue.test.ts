@@ -8,7 +8,8 @@ import { test } from "node:test";
 import catalogue from "../catalogue.json" with { type: "json" };
 import database from "../packages/database/package.json" with { type: "json" };
 import product from "../packages/product/package.json" with { type: "json" };
-import { ENDPOINTS, gateway } from "../src/server.ts";
+import { ENDPOINTS } from "../src/server.ts";
+import { gateway } from "./gateway.ts";
 import { kit, names } from "./support.ts";
 
 const keys = (part: object) => Object.keys(part).sort();
