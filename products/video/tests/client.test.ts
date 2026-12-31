@@ -216,7 +216,46 @@ test("the token goes only to the server that was named, and never along with a r
   assert.equal(new Headers(asked[0]?.init?.headers).get("authorization"), "Bearer secret");
   assert.equal(asked[0]?.init?.redirect, "error");
   assert.throws(() => sdk.read("../../connect"));
+  assert.throws(() => sdk.download(crypto.randomUUID(), 0), /revision/);
   assert.equal(asked.length, 1, "An address that is no project is never asked for");
+});
+
+test("each request has the token of its moment, and has left before the call returns", async () => {
+  const sent: (string | null)[] = [];
+  const token = (init: RequestInit | undefined) => new Headers(init?.headers).get("authorization");
+  const options = {
+    ...{ origin, token: "first" },
+    fetch: async (_: unknown, init?: RequestInit) => {
+      sent.push(token(init));
+      return Response.json({ error: { message: "No" } }, { status: 401 });
+    },
+  };
+  const sdk = createClient(options);
+  const effects = makeVideoClient(options);
+  const id = crypto.randomUUID();
+  const calls = [
+    ...[() => sdk.list(), () => sdk.create(), () => sdk.read(id), () => sdk.media(id)],
+    ...[() => sdk.upload(id, "a.wav", "audio/wav", sound), () => sdk.source(id), () => sdk.download(id, 1)],
+    () => Effect.runPromise(effects.read(id)),
+  ];
+  for (const [n, call] of calls.entries()) {
+    options.token = `token ${n}`;
+    const answer = assert.rejects(call());
+    options.token = "too late";
+    assert.deepEqual(sent, [`Bearer token ${n}`]);
+    sent.length = 0;
+    await answer;
+  }
+  let asked = 0;
+  const renewing = createClient({
+    ...{ origin, fetch: options.fetch },
+    get token() {
+      return `renewed ${++asked}`;
+    },
+  });
+  await assert.rejects(renewing.list());
+  await assert.rejects(renewing.list());
+  assert.deepEqual(sent, ["Bearer renewed 1", "Bearer renewed 2"]);
 });
 
 test("a program on Effect gets the same as a service, with each failure in its type", async (t) => {

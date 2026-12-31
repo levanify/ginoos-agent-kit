@@ -56,6 +56,7 @@ export interface AnalysisSettings {
 }
 export interface ClientOptions {
   readonly origin: string;
+  /** Read for every request, so that a program can renew it here or give it with a getter. */
   readonly token: string | Redacted.Redacted;
   readonly fetch?: typeof fetch;
 }
@@ -89,13 +90,17 @@ const answers = {
 };
 const Failure = Schema.Struct({ error: Schema.Struct({ message: Schema.String }) });
 export const isVideoId = Schema.is(videoId);
-const isRevision = Schema.is(revision);
+export const isRevision = Schema.is(revision);
 const wrongId = () => new WrongAddress({ message: "This is not the ID of a video." });
 
 /** Every method asks the server that `origin` names, and no other. */
-export function makeVideoClient({ origin, token, fetch: send = fetch }: ClientOptions) {
-  const base = `${new URL(origin).origin}/v1/videos`;
-  const secret = Redacted.isRedacted(token) ? token : Redacted.make(token);
+export function makeVideoClient(options: ClientOptions) {
+  const base = `${new URL(options.origin).origin}/v1/videos`;
+  const send = options.fetch ?? fetch;
+  const bearer = () => {
+    const { token } = options;
+    return `Bearer ${Redacted.isRedacted(token) ? Redacted.value(token) : token}`;
+  };
   const promised = <A>(work: (signal: AbortSignal) => Promise<A>) =>
     Effect.tryPromise({ try: work, catch: (cause) => new VideoUnreachable({ cause }) });
 
@@ -105,7 +110,7 @@ export function makeVideoClient({ origin, token, fetch: send = fetch }: ClientOp
         method: body ? "POST" : "GET",
         redirect: "error",
         headers: {
-          Authorization: `Bearer ${Redacted.value(secret)}`,
+          Authorization: bearer(),
           ...(body && { "Content-Type": type }),
         },
         body: body instanceof Uint8Array ? new Uint8Array(body) : body ? JSON.stringify(body) : null,
