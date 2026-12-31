@@ -65,7 +65,7 @@ jobs:
           timeout 60 sh -c 'until docker exec db pg_isready --host 127.0.0.1 --username postgres; do sleep 1; done'
           docker run --detach --name live --network mail --publish 3001:3000 \
             --env DATABASE_URL=postgres://postgres:test@db/postgres \
-            --env OWNER_KEY=example --env MAIL_KEY="$(head -c 32 /dev/zero | base64)" agent-mail
+            --env OWNER_KEY=example-owner-key --env MAIL_KEY="$(head -c 32 /dev/zero | base64)" agent-mail
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3001/ | grep -q "Agent Mail"
       - if: failure()
         run: docker logs mail; docker logs live
