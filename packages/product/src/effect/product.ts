@@ -1,5 +1,5 @@
 /** A product: its actions, and how it speaks. Every door is made from it. */
-import { Cause, Clock, type Context, Effect, Exit, Result } from "effect";
+import { Cause, Clock, Context, Effect, Exit, Result } from "effect";
 import type { KitTool } from "../contract.ts";
 import type { About, Action, Part, Reply, WrongInput } from "./action.ts";
 import {
@@ -14,7 +14,8 @@ import {
 import { type Problem, problemText } from "./explain.ts";
 import { inputJsonSchema } from "./json-schema.ts";
 
-export type Outcome = "ok" | "denied" | "refused" | "failed";
+/** `unconfirmed`: a write broke off, and part of it may be saved. */
+export type Outcome = "ok" | "denied" | "refused" | "failed" | "unconfirmed";
 /** What Agent Access hears of one call. */
 export interface Done {
   readonly action: string;
@@ -76,7 +77,7 @@ export interface Refusals {
   readonly unknownTool?: (name: string) => Refusal;
   /** The body of an HTTP answer. */
   readonly json: (refusal: Refusal) => object;
-  readonly tool: (refusal: Refusal) => ToolResult;
+  readonly tool: (refusal: Refusal, action?: About) => ToolResult;
 }
 /** `Refused (code): message`. Only the request was wrong at 400 and 409, so a panel keeps what it shows. */
 export const refusedTool = (refusal: Refusal): ToolResult => ({
@@ -154,8 +155,11 @@ export interface ProductAbout<
   readonly allows?: (action: AnyAction, scopes: readonly string[]) => boolean;
   /** The ID of what a call was about, from what was asked and answered. Never what somebody wrote. */
   readonly item?: (given: unknown, data: unknown) => string | undefined;
-  /** What Agent Access hears of a refusal with this status. Left out: `failed` from 500 on, else `refused`. */
-  readonly outcomeOf?: (status: number) => Outcome;
+  /**
+   * What Agent Access hears of a refusal with this status. Left out: `failed` from 500 on, else `refused`.
+   * Without an action it was a route that is none.
+   */
+  readonly outcomeOf?: (status: number, action?: AnyAction) => Outcome;
   /** The last word on how a tool looks: a prefix, or fields that only this product has. */
   readonly tool?: (made: Tool, action: AnyAction) => Tool;
   /** The last word on the result of a tool. */
@@ -239,6 +243,15 @@ function toolOf(action: Action<unknown>, panel: Panel | undefined): Tool {
   };
 }
 
+const Subject = Context.Reference<{ id?: string } | undefined>("@agent-kit/product/Subject", {
+  defaultValue: () => undefined,
+});
+/** For the report of this call: the ID of what it is about, once `run` knows it. It counts also if the call then fails. */
+export const isAbout = (id: string): Effect.Effect<void> =>
+  Effect.map(Subject, (subject) => {
+    if (subject) subject.id = id;
+  });
+
 /**
  * Runs an action for whoever came in, and tells Agent Access when an agent did it, however it ended. Every door
  * calls this. A failure is a refusal that can be said as it is.
@@ -258,14 +271,18 @@ export const perform = Effect.fnUntraced(function* <R, S>(
   )
     ? action.run(given)
     : Effect.fail(refusals.scope(action));
-  const exit = yield* Effect.exit(Effect.provideContext(work, entered.services));
+  const subject: { id?: string } = {};
+  const exit = yield* Effect.exit(
+    Effect.provideContext(work, entered.services).pipe(Effect.provideService(Subject, subject)),
+  );
   const result = yield* resultOf(exit, refusals, action.name);
   // The panel looks for news by itself. That is nothing that the agent did.
   if (!(action.hidden && action.scope === "read")) {
     const reply = Result.isSuccess(result) ? result.success : undefined;
-    const about = reply?.extras.item ?? item?.(given, reply?.data);
+    const about = reply?.extras.item ?? subject.id ?? item?.(given, reply?.data);
     const status = Result.isFailure(result) ? result.failure.status : 200;
-    yield* report(product, entered, started, status, { action: action.name, trace, item: about });
+    const named = { action: action.name, trace, item: about };
+    yield* report(product, entered, started, status, named, action);
   }
   return yield* Effect.fromResult(result);
 });
@@ -276,10 +293,11 @@ const report = Effect.fnUntraced(function* (
   started: bigint,
   status: number,
   named: Named,
+  action?: AnyAction,
 ) {
   if (!record) return;
   const ms = Number((yield* Clock.currentTimeNanos) - started) / 1e6;
-  yield* record({ ...named, outcome: status < 400 ? "ok" : outcomeOf(status), ms });
+  yield* record({ ...named, outcome: status < 400 ? "ok" : outcomeOf(status, action), ms });
 });
 const usualOutcome = (status: number): Outcome => (status >= 500 ? "failed" : "refused");
 /** For a route that is no action, such as an upload: Agent Access hears of it in the same way. */

@@ -13,7 +13,7 @@ export interface Refusal {
   /** Goes out with the HTTP answer, such as `retry-after`. */
   readonly headers?: Readonly<Record<string, string>> | undefined;
 }
-interface Said {
+export interface Said {
   readonly status: number;
   readonly code: string;
 }
@@ -26,7 +26,7 @@ export interface RefusalClass extends Schema.Constraint, Said {
 const said = { message: Schema.String, next: Schema.optionalKey(Schema.String) };
 /** Lets the class that comes out have what every one of its errors has. */
 // biome-ignore lint/suspicious/noExplicitAny: TypeScript takes a mixin only with `any[]`.
-type Mixin<T> = new (...given: any[]) => T;
+export type Mixin<T> = new (...given: any[]) => T;
 
 /**
  * A kind of refusal of this product:
