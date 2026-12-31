@@ -160,6 +160,8 @@ export const openNotes = (url: string) => {
 };
 ```
 
+`close` waits for every `run` that began, so give it no work of your own beside `run`. What is asked afterwards rejects with an `Error`.
+
 ## Pages (`pages`)
 
 One model, messages that say what happened, and one pure `update`. It returns side effects as data, so a test sees them without a browser.

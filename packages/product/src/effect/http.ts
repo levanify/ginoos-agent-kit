@@ -14,6 +14,7 @@ import {
   type Refusals,
   usualRefusals,
 } from "./product.ts";
+import { Underway } from "./underway.ts";
 
 /** One request, and what was read from it. */
 export interface Ask {
@@ -358,14 +359,26 @@ export function handlerOf<R>(
     return after ? after(response, ask) : response;
   });
 }
-/** For Cloudflare Workers, Bun, tests and code with promises. */
+const CLOSED = {
+  ...{ _tag: "Closed", status: 503, code: "closed" },
+  message: "This server is stopping. Try again soon.",
+};
+/** For Cloudflare Workers, Bun, tests and code with promises. The end of a `bridge` waits for the answers that began. */
 export const webHandler = <R>(
   app: App<R>,
 ): Effect.Effect<(request: Request, peer?: string) => Promise<Response>, never, R> =>
-  Effect.map(Effect.context<R>(), (context) => {
+  Effect.map(Effect.all([Effect.context<R>(), Underway]), ([context, atWork]) => {
     const handle = handlerOf(app);
     const run = Effect.runPromiseWith(context);
-    return (request, peer) => run(handle(request, peer));
+    if (!atWork) return (request, peer) => run(handle(request, peer));
+    const closed = () => turnAway(app, CLOSED);
+    return (request, peer) =>
+      atWork.start((signal) =>
+        run(handle(request, peer), { signal }).catch((error: unknown) => {
+          if (signal.aborted) return closed();
+          throw error;
+        }),
+      ) ?? Promise.resolve(closed());
   });
 
 /** Refuses pages of other places. Browsers say where a request comes from, and programs do not. */

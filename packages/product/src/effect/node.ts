@@ -12,6 +12,7 @@ import {
   Duration,
   Effect,
   Exit,
+  Fiber,
   type Layer,
   Option,
   References,
@@ -27,11 +28,16 @@ import { withLength } from "./length.ts";
 import { Logs, withoutWords } from "./logs.ts";
 import { answerLine } from "./mcp.ts";
 import type { Entered, Product } from "./product.ts";
+import { LONGEST_STOP } from "./underway.ts";
 
-/** Hosts kill a program ten seconds after they asked it to stop. */
-const LONGEST_STOP = Duration.seconds(8);
 /** What was asked before gets this long, and the rest is for reports and the database. */
 const LAST_ANSWERS = Duration.seconds(5);
+/** For the answer that it is too late, in milliseconds. */
+const LAST_WORDS = 100;
+const STOPPED = {
+  ...{ _tag: "Stopped", status: 503, code: "stopped" },
+  message: "The server stopped before this was done. It may have been saved.",
+};
 
 /** Whether the program answers already. What goes wrong before is about the start, and what comes later can be about people. */
 const Answering = Context.Reference<{ is: boolean }>("@agent-kit/product/Answering", {
@@ -83,9 +89,34 @@ export const serve = <R>(
     });
     const server = yield* NodeHttpServer.make(() => http, {
       ...{ port, host },
-      gracefulShutdownTimeout: lastAnswers,
+      // A little later than ours, so that who waits still hears that it is too late.
+      gracefulShutdownTimeout: Duration.sum(
+        Duration.fromInputUnsafe(lastAnswers),
+        Duration.millis(2 * LAST_WORDS),
+      ),
     });
     const handle = handlerOf(app);
+    const late = yield* Deferred.make<void>();
+    /** A handler that is not done when the time is up is left behind, or it would keep the rest from closing. */
+    const inTime = Effect.fnUntraced(function* (work: Effect.Effect<Response, never, R>) {
+      const answer = yield* Deferred.make<Response>();
+      const isLate = Effect.andThen(
+        Deferred.await(late),
+        Effect.sync(() => turnAway(app, STOPPED)),
+      );
+      const atWork = yield* Effect.forkDetach(Effect.uninterruptible(Deferred.into(work, answer)));
+      const waits = yield* Effect.forkDetach(Effect.interruptible(Deferred.into(isLate, answer)));
+      return yield* Effect.interruptible(Deferred.await(answer)).pipe(
+        // Who asked is gone. What the handler lets go of ends, and a write goes on.
+        Effect.onInterrupt(() =>
+          Effect.andThen(
+            Effect.sync(() => atWork.interruptUnsafe()),
+            Effect.exit(Deferred.await(answer)),
+          ),
+        ),
+        Effect.ensuring(Effect.sync(() => waits.interruptUnsafe())),
+      );
+    });
     yield* server.serve(
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
@@ -95,7 +126,7 @@ export const serve = <R>(
         let answer: Response;
         if (/^(CONNECT|TRACE|TRACK)$/.test(request.method)) answer = turnAway(app, wrongMethod);
         else if (Exit.isFailure(web) || !hasAddress(request)) answer = turnAway(app, WRONG_ADDRESS);
-        else answer = yield* handle(web.value, peer);
+        else answer = yield* inTime(handle(web.value, peer));
         return HttpServerResponse.fromWeb(yield* Effect.promise(() => withLength(answer)));
       }),
     );
@@ -106,8 +137,11 @@ export const serve = <R>(
         const longest = Duration.toMillis(lastAnswers);
         // A connection that had its last answer would stay open for more.
         const idle = setInterval(() => http.closeIdleConnections(), 50).unref();
-        // Who sent half a request, and nothing more, does not hold it up.
-        const all = setTimeout(() => http.closeAllConnections(), longest).unref();
+        // Who sent half a request, and nothing more, does not hold it up. Everybody else gets an answer first.
+        const all = setTimeout(() => {
+          Deferred.doneUnsafe(late, Exit.void);
+          setTimeout(() => http.closeAllConnections(), LAST_WORDS).unref();
+        }, longest).unref();
         http.once("close", () => {
           clearInterval(idle);
           clearTimeout(all);
@@ -127,31 +161,48 @@ export const serveStdio = <R, S, E, RBy>(
     by,
     input = process.stdin,
     output = process.stdout,
+    lastAnswers = LAST_ANSWERS,
   }: {
     /** Asked for every message, because access can end while this runs. */
     readonly by: Effect.Effect<Entered<S>, E, RBy>;
     readonly input?: NodeJS.ReadableStream;
     readonly output?: NodeJS.WritableStream;
+    /** How long it answers what it has read before it stops. Five seconds. */
+    readonly lastAnswers?: Duration.Input;
   },
 ): Effect.Effect<void, E, RBy | Exclude<R, S>> =>
-  // Not with `node:readline`: it loses what comes before somebody reads, and ends lines at signs that JSON leaves in texts.
-  Stream.fromAsyncIterable(input, (error) => error).pipe(
-    Stream.orDie,
-    Stream.map((part) => (typeof part === "string" ? encoder.encode(part) : part)),
-    Stream.decodeText,
-    Stream.splitLines,
-    Stream.filter((line) => line.trim() !== ""),
-    Stream.mapEffect(
-      (line) =>
-        Effect.flatMap(by, (entered) => answerLine({ product, entered, trace: null }, line)),
-      { concurrency: 16, unordered: true },
-    ),
-    Stream.runForEach((answer) =>
-      Effect.sync(() => {
-        if (answer !== undefined) output.write(`${answer}\n`);
-      }),
-    ),
-    (work) => Effect.andThen(answers, work),
+  Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const over = yield* Deferred.make<void>();
+      // Not with `node:readline`: it loses what comes before somebody reads, and ends lines at signs that JSON leaves in texts.
+      const work = Stream.fromAsyncIterable(input, (error) => error).pipe(
+        Stream.orDie,
+        Stream.map((part) => (typeof part === "string" ? encoder.encode(part) : part)),
+        Stream.decodeText,
+        Stream.splitLines,
+        Stream.filter((line) => line.trim() !== ""),
+        Stream.interruptWhen(Deferred.await(over)),
+        Stream.mapEffect(
+          (line) =>
+            Effect.flatMap(by, (entered) => answerLine({ product, entered, trace: null }, line)),
+          { concurrency: 16, unordered: true },
+        ),
+        Stream.runForEach((answer) =>
+          Effect.sync(() => {
+            if (answer !== undefined) output.write(`${answer}\n`);
+          }),
+        ),
+      );
+      yield* answers;
+      const reading = yield* Effect.forkDetach(restore(work));
+      // Asked to stop, it reads nothing more, and answers what it has read.
+      const finish = Deferred.succeed(over, undefined).pipe(
+        Effect.andThen(Effect.interruptible(Fiber.await(reading))),
+        Effect.timeoutOption(lastAnswers),
+        Effect.andThen(Effect.sync(() => reading.interruptUnsafe())),
+      );
+      return yield* restore(Fiber.join(reading)).pipe(Effect.onInterrupt(() => finish));
+    }),
   );
 
 const TYPES: Readonly<Record<string, string>> = {

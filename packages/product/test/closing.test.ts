@@ -1,0 +1,168 @@
+/** The end: nothing new, then what is under way, then what the layer opened. */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { join } from "node:path";
+import { test } from "node:test";
+import { Context, Effect, Layer, Semaphore } from "effect";
+import { bridge, httpApp, route, webHandler } from "../src/effect/index.ts";
+
+/** Says what happens to it, and refuses work after it closed. */
+class Store extends Context.Service<
+  Store,
+  { readonly save: (name: string) => Effect.Effect<string> }
+>()("test/ClosingStore") {}
+function storeWith(saved: string[]) {
+  let isOpen = true;
+  const line = Semaphore.makeUnsafe(1);
+  const save = (name: string) =>
+    line.withPermit(
+      Effect.andThen(
+        Effect.sleep("20 millis"),
+        Effect.sync(() => {
+          assert.ok(isOpen, "It is saved while the store is open");
+          saved.push(name);
+          return name;
+        }),
+      ),
+    );
+  const close = Effect.sync(() => {
+    isOpen = false;
+    saved.push("closed");
+  });
+  return Layer.effect(
+    Store,
+    Effect.acquireRelease(Effect.succeed({ save }), () => close),
+  );
+}
+const save = (name: string) => Effect.flatMap(Store, (store) => store.save(name));
+
+test("what began before `close` is done first, also what waits for its turn, and nothing new begins", async () => {
+  const saved: string[] = [];
+  const { run, close } = bridge(storeWith(saved));
+  const works = ["a", "b", "c"].map((name) => run(save(name)));
+  const ends = [close(), close()];
+  await assert.rejects(run(save("late")), { name: "Error", message: "This is closed already." });
+  assert.deepEqual(await Promise.all(works), ["a", "b", "c"]);
+  await Promise.all(ends);
+  await close();
+  assert.deepEqual(saved, ["a", "b", "c", "closed"]);
+  await assert.rejects(run(Effect.void), { message: "This is closed already." });
+});
+
+test("the layer may still be opening, and one that nobody used closes too", async () => {
+  const saved: string[] = [];
+  const slow = Layer.unwrap(Effect.as(Effect.sleep("30 millis"), storeWith(saved)));
+  const { run, close } = bridge(slow);
+  const work = run(save("a"));
+  await close();
+  assert.equal(await work, "a");
+  assert.deepEqual(saved, ["a", "closed"]);
+  await bridge(storeWith(saved)).close();
+});
+
+test("work without an end is stopped when its time is up, with an error that callers know", async () => {
+  const saved: string[] = [];
+  class Old extends Error {}
+  const rejects = (error: unknown) => new Old(error instanceof Error ? error.message : "");
+  const { run, close } = bridge(storeWith(saved), { rejects, longestClose: "50 millis" });
+  const hangs = assert.rejects(run(Effect.never), (error) => {
+    assert.ok(error instanceof Old);
+    return error.message === "This was closed before it was done.";
+  });
+  await run(save("a"));
+  await close();
+  await hangs;
+  await assert.rejects(run(Effect.void), Old);
+  assert.deepEqual(saved, ["a", "closed"]);
+});
+
+test("work that starts other work, or closes, does not wait for itself", async () => {
+  const saved: string[] = [];
+  const { run, close } = bridge(storeWith(saved), { longestClose: "100 millis" });
+  const outer = run(
+    Effect.promise(async () => {
+      const first = await run(save("inner"));
+      const end = close();
+      const second = await run(save("too late")).catch((error: Error) => error.message);
+      return { first, second, end };
+    }),
+  );
+  const { first, second, end } = await outer;
+  assert.deepEqual([first, second], ["inner", "This is closed already."]);
+  await end;
+  assert.deepEqual(saved, ["inner", "closed"]);
+  const own = bridge(storeWith([]), { longestClose: "50 millis" });
+  await assert.rejects(own.run(Effect.promise(() => own.close())), /closed before/);
+});
+
+test("a signal of the caller still ends its work, and says nothing about closing", async () => {
+  const { run, close } = bridge(Layer.empty);
+  const caller = new AbortController();
+  const work = run(Effect.never, { signal: caller.signal });
+  const end = close();
+  caller.abort();
+  await assert.rejects(work, (error: Error) => !/closed/.test(error.message));
+  await end;
+});
+
+test("requests of a web handler are answered before it closes, and later ones hear that it stops", async () => {
+  const saved: string[] = [];
+  const { run, close } = bridge(storeWith(saved), { longestClose: "200 millis" });
+  const app = httpApp({
+    routes: [
+      route("POST", "/save", () => Effect.map(save("asked"), (name) => new Response(name))),
+      route("GET", "/far", () => Effect.never),
+    ],
+  });
+  const handle = await run(webHandler(app));
+  const ask = (path: string, method = "GET") =>
+    handle(new Request(`http://a.test${path}`, { method }));
+  const [asked, far] = [ask("/save", "POST"), ask("/far")];
+  const end = close();
+  const late = await ask("/save", "POST");
+  assert.equal(late.status, 503);
+  assert.match(await late.text(), /stopping/);
+  assert.equal(await (await asked).text(), "asked");
+  assert.equal((await far).status, 503);
+  await end;
+  assert.deepEqual(saved, ["asked", "closed"]);
+});
+
+const program = (kind: string, env = {}) =>
+  spawn(process.execPath, [join(import.meta.dirname, "stops.ts"), kind], { env });
+test("a stopped program answers what it can, leaves the rest behind, and ends in time", async (t) => {
+  const server = program("server");
+  t.after(() => server.kill("SIGKILL"));
+  const url = String((await once(server.stdout, "data"))[0]).trim();
+  const asked = ["write", "far"].map((path) => fetch(`${url}${path}`, { method: "POST" }));
+  await once(server.stdout, "data");
+  server.kill("SIGTERM");
+  const [write, far] = await Promise.all(asked);
+  assert.equal(await write?.text(), "saved");
+  assert.equal(far?.status, 503);
+  // With 1 it would say that what still ran kept the rest from closing.
+  assert.deepEqual(await once(server, "exit"), [0, null]);
+});
+test("a stopped line answers what it has read, and reads nothing more", async (t) => {
+  const line = program("line");
+  t.after(() => line.kill("SIGKILL"));
+  let said = "";
+  line.stdout.on("data", (part) => {
+    said += part;
+  });
+  line.stdin.write(
+    '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"slow","arguments":{}}}\n',
+  );
+  await once(line.stderr, "data");
+  line.kill("SIGTERM");
+  assert.deepEqual(await once(line, "exit"), [0, null]);
+  assert.match(said, /"id":1.*done/);
+});
+test("a bridge that had to stop work does not keep the program alive", async (t) => {
+  const own = program("bridge");
+  t.after(() => own.kill("SIGKILL"));
+  const began = performance.now();
+  assert.deepEqual(await once(own, "exit"), [0, null]);
+  assert.ok(performance.now() - began < 30_000);
+});

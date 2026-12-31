@@ -159,7 +159,7 @@ runProduct(serveStdio(notes, { by }), MainLive, { ends: true });   // MCP over s
 files({ "/page.js": new URL("../public/page.ts", import.meta.url) });  // routes for `open`; textFile(url) is one text
 ```
 
-SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was asked (5 s), then closes the layers (reports, database), at most 8 s, exit
+SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was asked (5 s, then `503`), then closes the layers (reports, database), at most 8 s, exit
 code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, lastAnswers: "20 seconds" })` and
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
 
@@ -199,6 +199,8 @@ export const readNote = (id: string) => run(notes.read(id));   // rejects with t
 ```
 
 One bridge for a program, never one for a request. `rejects(error)` turns an error into the class that callers know, if that is another one.
+`close()` takes nothing new, waits for every `run` and every request of a `webHandler` that began, and then closes the layer. A `run` after it rejects with
+an `Error`. What takes longer than `longestClose` (8 s) is stopped and rejects too. What was started with `runtime.runFork` is not waited for: end it before.
 
 ## Tests
 
