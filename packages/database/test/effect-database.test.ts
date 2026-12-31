@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Cause, Deferred, Effect, Exit, Fiber, Layer, Schedule, Schema } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Layer, Schedule, Schema, Scope } from "effect";
 import { SqlClient } from "effect/sql";
 import { Database, UniqueViolation } from "../src/effect/index.ts";
+import { testLayer, testUrl } from "../src/effect/testing.ts";
 import {
   ADD,
+  atEnd,
   CARDS,
   Card,
   isServer,
@@ -419,7 +421,10 @@ test("How long a statement may take is a choice, and then nobody knows whether i
 });
 
 test("A database that cannot be opened says why", async (t) => {
-  const url = await newUrl(t);
+  const scope = Effect.runSync(Scope.make());
+  atEnd(t, () => Effect.runPromise(Scope.close(scope, Exit.void)));
+  // Without a server this is a folder, so the second one finds what the first one left.
+  const url = await Effect.runPromise(Scope.provide(testUrl, scope));
   const open = (options: { url: string; name: string }) =>
     Effect.runPromiseExit(
       Effect.scoped(Layer.build(Database.layer({ migrations: [CARDS], ...options }))),
@@ -429,13 +434,19 @@ test("A database that cannot be opened says why", async (t) => {
     [nobody._tag, nobody.maybeSaved, nobody.reason],
     ["DatabaseUnavailable", false, "ECONNREFUSED"],
   );
-  if (!isServer) return;
-  await open({ url, name: "boards" });
+  assert(Exit.isSuccess(await open({ url, name: "boards" })));
   const other = failureOf(await open({ url, name: "video" }));
   assert.deepEqual(
     [other._tag, other.message],
     ["DatabaseNotOpened", "This is the database of boards. Give video one of its own."],
   );
+});
+
+test("Each test layer is a new database", async () => {
+  const count = use((db) =>
+    Effect.andThen(db.run(ADD, ["one"]), db.one<{ n: number }>("SELECT count(*) AS n FROM cards")),
+  ).pipe(Effect.provide(testLayer({ name: "boards", migrations: [CARDS] })));
+  assert.deepEqual(await Effect.runPromise(Effect.all([count, count])), [{ n: 1 }, { n: 1 }]);
 });
 
 if (isServer) {
@@ -460,9 +471,7 @@ if (isServer) {
     assert.deepEqual(await app.runPromise(titles), []);
   });
 
-  test("A lock that somebody else keeps ends in an error with a type", {
-    skip: !isServer,
-  }, async (t) => {
+  test("A lock that somebody else keeps ends in an error with a type", async (t) => {
     const app = await opened(t);
     await app.runPromise(
       use((db) =>

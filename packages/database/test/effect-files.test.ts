@@ -69,6 +69,14 @@ test("Storage that is busy is asked again, and one that stays so ends in an erro
   assert.match(String(Cause.squash(gone.cause)), /404 NoSuchKey/);
 });
 
+test("Without a bucket, a file that is too large is refused with what to do", async (t) => {
+  const app = await opened(t);
+  const large = files((all) => all.upload(new Uint8Array(200 * 1024 * 1024 + 1)));
+  const refused = await app.runPromise(Effect.flip(large));
+  assert.equal(refused._tag, "FileTooLarge");
+  assert.match(refused.message, /Set S3_BUCKET/);
+});
+
 test("What nothing refers to for a day is removed from the bucket", async (t) => {
   const { env, objects } = await storage(t);
   const app = await opened(t, bucketFrom(env));

@@ -77,7 +77,8 @@ export interface DatabaseOptions {
   extensions?: Extensions | undefined;
   /**
    * For a product that counted its steps in a table of its own before it used this package: that table, with the columns
-   * `version` and `at`, and the number of the lock that it took. Older versions of the product then still understand it.
+   * `version` and `at`, and the number of the lock that it took. Older versions of the product then still understand
+   * it, and a database that is too new is refused in the words that these products had.
    */
   versions?: { table: string; lock: number } | undefined;
   /** Such a product may also have its own way to keep other processes out of the folder. */
@@ -232,7 +233,9 @@ async function migrate(
       : stepsOf(connection, name));
     if (done > migrations.length)
       throw new Error(
-        `The database is at version ${done}, and this ${name} knows ${migrations.length}. Install the newer version again.`,
+        versions
+          ? `The database is at version ${done}, newer than this program (${migrations.length}). Upgrade agent-${name}.`
+          : `The database is at version ${done}, and this ${name} knows ${migrations.length}. Install the newer version again.`,
       );
     for (const [index, step] of migrations.entries()) {
       if (index < done) continue;

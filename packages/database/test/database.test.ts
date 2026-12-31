@@ -276,11 +276,12 @@ test("A product that opened its database itself until now keeps its table of ste
     await old.run(each);
   await old.close();
   const held: string[] = [];
+  const versions = { table: "brain_schema_version", lock: 727275 };
   const db = await openDatabase({
     url: place,
     name: "brain",
     migrations: [FIRST, "ALTER TABLE notes ADD COLUMN colour text"],
-    versions: { table: "brain_schema_version", lock: 727275 },
+    versions,
     hold: async (path) => {
       held.push(`holds ${path}`);
       return () => void held.push("lets go");
@@ -295,6 +296,9 @@ test("A product that opened its database itself until now keeps its table of ste
   ]);
   await db.close();
   assert.deepEqual(held, place === url ? [] : [`holds ${place}`, "lets go"]);
+  await assert.rejects(openDatabase({ url: place, name: "brain", migrations: [FIRST], versions }), {
+    message: "The database is at version 2, newer than this program (1). Upgrade agent-brain.",
+  });
 });
 
 test("The built-in database can have extensions", async () => {
