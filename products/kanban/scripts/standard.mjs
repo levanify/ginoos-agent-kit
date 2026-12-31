@@ -163,6 +163,8 @@ const COPIES = { "scripts/standard.mjs": "standard/standard.mjs", ".github/workf
 const judge = resolve(import.meta.dirname, "..");
 for (const [path, original] of Object.entries(COPIES)) {
   if (!files.includes(path)) report("copies", path, "Copy it unchanged from agent-kit: `pnpm fleet --write` there.");
+  // Git keeps a link as a line of its own. Read through it, any file could look like the original.
+  else if (tracked.some((line) => line.startsWith("120000") && line.endsWith(`\t${path}`))) report("copies", path, "Put the file itself here, and not a link to it.");
   // agent-kit has the originals.
   else if (onMain("standard/standard.mjs") === undefined && judge !== root && ![onMain(path), readFileSync(join(judge, original), "utf8")].includes(read(path))) {
     const latest = await fetch(`https://raw.githubusercontent.com/levanify/agent-kit/main/${original}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
@@ -701,11 +703,15 @@ const effectSettings = () => {
     if (Object.keys(options).length) overrides.push({ include: [globs(line.path)], options });
   }
   if (ownEdge) loosen([ownEdge], [], IN_OWN_EDGE);
-  for (const [start, off] of Object.keys(plain).map((each) => [each, kindOfEntry(each) === "rules" ? PLAIN_RULE : HOLD.product])) {
+  // From the widest entry to the closest, and inside each from the widest line to the closest, because the last one counts.
+  for (const start of Object.keys(plain).sort((a, b) => a.length - b.length)) {
+    const mine = kindOfEntry(start);
+    const off = mine === "rules" ? PLAIN_RULE : HOLD.product;
     loosen([globs(start)], off);
-    for (const { path, kind } of map.filter((line) => line.path !== start && under(start, line.path) && LAYERS.includes(line.kind) && !isOld(line.path))) {
-      const on = off.filter((rule) => !LOOSE[kind]?.includes(rule));
-      if (!isPlain(path) && on.length) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(on, "error") } });
+    for (const line of byLength.filter((each) => each.path !== start && under(start, each.path) && !isOld(each.path)).reverse()) {
+      const on = off.filter((rule) => !LOOSE[line.kind]?.includes(rule));
+      if (line.kind !== mine) on.length && overrides.push({ include: [globs(line.path)], options: { diagnosticSeverity: severities(on, "error") } });
+      else if (around(line)?.kind !== mine) loosen([globs(line.path)], off);
     }
   }
   const folders = ["test", "tests", "e2e", "evals", "checks", "pilot"].map((name) => `**/${name}/**/*`);
