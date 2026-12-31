@@ -457,13 +457,7 @@ try {
   process.chdir(folder)
   await import('../src/main.ts')
   // The program may still be starting.
-  while (
-    !(await visit(origin).then(
-      () => true,
-      () => false,
-    ))
-  )
-    await turn()
+  while ((await Promise.allSettled([visit(origin)]))[0].status === 'rejected') await turn()
   await settle()
   await visit(`${origin}/access/signin`, { method: 'POST', body: new URLSearchParams({ key: OWNER_KEY }) })
   // It gives the cookie that every connection needs.
