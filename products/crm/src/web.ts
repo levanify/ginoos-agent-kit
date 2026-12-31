@@ -18,6 +18,7 @@ import {
   NotFound,
   NotJson,
   SignedOut,
+  TooLarge,
   Unsupported,
 } from "./errors.ts";
 import { kinds } from "./model.ts";
@@ -92,7 +93,10 @@ const bodyOf = Effect.fnUntraced(function* (ask: Ask) {
   if (!ask.header("content-type")?.startsWith("application/json"))
     return Result.fail(new NotJson({ message: "Expected application/json" }));
   const malformed = new Invalid({ message: "Malformed JSON" });
-  return Result.mapError(yield* Effect.result(ask.text), () => malformed).pipe(
+  // One that is too large is no JSON either, but its sender has to know why.
+  return Result.mapError(yield* Effect.result(ask.text), (why) =>
+    why instanceof TooLarge ? why : malformed,
+  ).pipe(
     Result.flatMap((text) =>
       Schema.decodeUnknownResult(Json)(text).pipe(
         Result.mapError(() => malformed),

@@ -28,6 +28,7 @@ import {
   SignedOut,
   Stale,
   Unauthorized,
+  TooLarge,
 } from "./errors.ts";
 import { Sheet } from "./import.ts";
 import { Creates, Edits, type Kind, kinds } from "./model.ts";
@@ -211,14 +212,14 @@ export const tools = [
 ] as const;
 
 /** The body of a request, or why it cannot be read. */
-export type Sent = Result.Result<unknown, Invalid | NotJson>;
+export type Sent = Result.Result<unknown, Invalid | NotJson | TooLarge>;
 const sent = Schema.declare((value): value is Sent => Result.isResult(value));
 /** What a route that writes takes. The body is checked where the record is saved. */
 const written = { key: optional(Schema.String), data: sent };
 const overHttp = { tool: false } as const;
 const one = { ...overHttp, scope: "read" } as const;
 const either = { kind, id: Schema.String };
-const saved = [...saving, NotJson] as const;
+const saved = [...saving, NotJson, TooLarge] as const;
 
 const routesOf = <K extends Kind>(kind: K) =>
   [

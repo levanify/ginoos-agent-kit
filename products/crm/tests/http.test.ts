@@ -130,3 +130,29 @@ test("another spelling of a path is never a way around who asks", async (t) => {
   ])
     assert.ok([400, 401, 404].includes((await status(path)) ?? 0), path);
 });
+
+test("a body that is too large is called that, also when nobody said how long it is", async (t) => {
+  const { url, a, viewer } = await local(t);
+  const send = async (path: string, token: string, size: number) => {
+    const text = JSON.stringify({ name: "Lumen" }).padEnd(size);
+    const init = {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      // A stream has no length to tell.
+      body: new Blob([text]).stream(),
+      duplex: "half",
+    };
+    const response = await fetch(`${url}${path}`, init);
+    return [response.status, await response.json()];
+  };
+  const tooLarge = [413, { error: "Request too large", code: "too_large" }];
+  for (const { token } of [a, viewer])
+    for (const path of ["/v1/companies", "/v1/import", "/mcp"])
+      assert.deepEqual(await send(path, token, 1_500_001), tooLarge, path);
+  const [status] = await send("/v1/companies", a.token, 1_500_000);
+  assert.equal(status, 200);
+});
