@@ -12,6 +12,7 @@ import {
   TOO_LARGE,
   USED_TWICE,
 } from "../files.ts";
+import { keep } from "../keep.ts";
 import { Database } from "./database.ts";
 import type { DatabaseError } from "./errors.ts";
 
@@ -91,14 +92,15 @@ export class Files extends Context.Service<Files, FilesService>()("@agent-kit/da
             }),
           );
         return Files.of({
-          upload: Effect.fn("Files.upload")(function* (bytes) {
+          upload: Effect.fn("Files.upload")(function* (given) {
             // If it was taken back, nothing would know of the object any more.
             if (yield* db.isInside)
               return yield* Effect.die(
                 new Error("Upload before the transaction, and save the upload in it."),
               );
-            if (!send && bytes.length > MOST_IN_DATABASE)
+            if (!send && given.length > MOST_IN_DATABASE)
               return yield* new FileTooLarge({ most: MOST_IN_DATABASE });
+            const bytes = keep(given);
             const object = send && (yield* Effect.sync(() => randomUUID()));
             if (object) {
               // Noted first, so that an object is never there without anything that knows of it.

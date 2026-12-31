@@ -117,7 +117,9 @@ test("A job that fails is tried again, and then it is dead where people can see 
     },
   );
   await run(jobs((all) => all.offer(render, cut, { id: "v:1" })));
-  await until(() => told.length === 1);
+  // `onDead` ran in a transaction. Others see what it noted once that is saved.
+  await until(async () => (await run(titles)).length > 0);
+  assert.equal(told.length, 1);
   assert.deepEqual(tries, [1, 2, 3]);
   assert.deepEqual([told[0]?.id, told[0]?.video, told[0]?.tries], ["v:1", "v", 3]);
   assert.match(told[0]?.why ?? "", /Error\n\s+at /);

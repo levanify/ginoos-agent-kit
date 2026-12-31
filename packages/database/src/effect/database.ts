@@ -43,9 +43,15 @@ import {
   sqlErrorOf,
 } from "./errors.ts";
 
-export interface Options extends Omit<DatabaseOptions, "url" | "longest"> {
+export interface Options extends Omit<DatabaseOptions, "url" | "longest" | "patience"> {
   /** `postgres://...`, a folder for the built-in one, `memory:`, or the SQLite file of an earlier version. */
   readonly url: string | Redacted.Redacted;
+  /**
+   * How long one waits for a connection while all of them are in use. Ten seconds if not given, and "Infinity" is as long
+   * as it takes; whoever is interrupted waits no longer. It does not count in `longest`. A server that does not answer
+   * fails after ten seconds in any case. The built-in database has one connection, and there the wait counts in `longest`.
+   */
+  readonly patience?: Duration.Input | undefined;
   /**
    * How long one statement may take, also in a migration, such as "10 minutes" or "Infinity". A minute if not given. In
    * a transaction, `statement_timeout` is 30 seconds, and the settings of `as` can change that.
@@ -318,13 +324,16 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
   return Context.make(Database, service).pipe(Context.add(SqlClient.SqlClient, client));
 });
 
-const open = ({ url, longest, ...options }: Options) =>
+const inMillis = (time: Duration.Input | undefined) =>
+  time === undefined ? undefined : Duration.toMillis(time);
+const open = ({ url, longest, patience, ...options }: Options) =>
   Effect.acquireRelease(
     Effect.tryPromise({
       try: () =>
         openDatabase({
           ...options,
-          longest: longest === undefined ? undefined : Duration.toMillis(longest),
+          longest: inMillis(longest),
+          patience: inMillis(patience),
           url: Redacted.isRedacted(url) ? Redacted.value(url) : url,
         }),
       catch: (error) => {
