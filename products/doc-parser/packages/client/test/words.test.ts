@@ -154,6 +154,13 @@ describe("the words of a refusal", () => {
     });
   });
 
+  it("when the time is up during a request, after a failure that has passed", async () => {
+    let n = 0;
+    const submit = () => (n++ ? never() : says(503, "busy"));
+    const end = refusal(parserFor({ submit }, { timeoutMs: 700 }).parse("a.pdf", file));
+    expect((await end).message).toBe(`${late}The operation was aborted due to timeout`);
+  });
+
   it("when the time is up in the queue", async () => {
     const parser = parserFor({ submit: never }, { atOnce: 1, timeoutMs: 50 });
     const [, second] = await Promise.all(
