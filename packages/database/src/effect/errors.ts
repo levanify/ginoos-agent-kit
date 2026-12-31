@@ -191,8 +191,11 @@ export function sqlErrorOf(thrown: unknown, operation: Operation, text = ""): Sq
   const code = word(raw.code);
   // The built-in database has its own words for this.
   const words = operation === "commit" && code === "25P02" ? GIVEN_UP : word(raw.message);
-  const isLost = LOST.test(code) || (code === "" && LOST_WORDS.test(words));
+  // PgBouncer has the same code for a connection that it turns away.
+  const isMiscounted = code === "08P01" && words.startsWith("bind message supplies");
+  const isLost = !isMiscounted && (LOST.test(code) || (code === "" && LOST_WORDS.test(words)));
   const isSafe =
+    isMiscounted ||
     ABOUT_THE_STATEMENT.test(code) ||
     SAFE_WORDS.test(words) ||
     // For whoever starts the product: what a step says with RAISE, and what SQLite and the system say.

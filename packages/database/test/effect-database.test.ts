@@ -114,6 +114,10 @@ test("What a caller can act on has a type, and no error repeats what was sent", 
     [true, "QueryFailed", "22P02"],
   );
   assert.match(wrong.error.message, /SELECT \$1::text::int/);
+  // Not a lost connection, although the class of the code says so.
+  const tooMany = await failed(use((db) => db.all("SELECT 1", ["secret"])));
+  assert.deepEqual([tooMany.isDefect, tooMany.error.code], [true, "08P01"]);
+  assert.match(tooMany.error.message, /supplies 1 parameters.* in: SELECT 1/);
   const missing = await failed(use((db) => db.all("SELECT * FROM nowhere")));
   assert.match(
     missing.error.message,
