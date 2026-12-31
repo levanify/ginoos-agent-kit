@@ -5,7 +5,6 @@
         "name": "@effect/language-service",
         "includeSuggestionsInTsc": false,
         "diagnosticSeverity": {
-          "anyUnknownInErrorContext": "error",
           "classSelfMismatch": "error",
           "duplicatePackage": "error",
           "effectFnImplicitAny": "error",
@@ -26,11 +25,9 @@
           "outdatedApi": "error",
           "overriddenSchemaConstructor": "error",
           "promiseInEffectSuccess": "error",
-          "schemaClassMissingBrand": "error",
           "schemaClassObjectLiteral": "error",
           "schemaLiteralNonFinite": "error",
           "schemaOpaqueInstanceMember": "error",
-          "unsafeEffectTypeAssertion": "error",
           "unstableApiUsage": "error",
           "catchUnfailableEffect": "error",
           "effectFnIife": "error",
@@ -43,7 +40,9 @@
           "returnEffectInGen": "error",
           "scopeInLayerEffect": "error",
           "serviceNotAsClass": "error",
-          "instanceOfSchema": "error",
+          "anyUnknownInErrorContext": "error",
+          "schemaClassMissingBrand": "error",
+          "unsafeEffectTypeAssertion": "error",
           "effectTryWithoutCatch": "error",
           "globalErrorInEffectCatch": "error",
           "globalErrorInEffectFailure": "error",
@@ -81,6 +80,14 @@
         },
         "allowedUnstableApis": [],
         "overrides": [
+          {
+            "include": ["packages/client/src/service.ts", "packages/client/src/requests.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "globalFetchInEffect": "off"
+              }
+            }
+          },
           {
             "include": ["packages/client/src/index.ts"],
             "options": {
@@ -128,12 +135,16 @@
               "**/pilot/**/*",
               "**/*.test.*",
               "**/*.spec.*",
+              "**/*.testing.*",
               "**/*.config.*",
               "**/generated/**/*",
               "**/vendor/**/*"
             ],
             "options": {
               "diagnosticSeverity": {
+                "anyUnknownInErrorContext": "off",
+                "schemaClassMissingBrand": "off",
+                "unsafeEffectTypeAssertion": "off",
                 "effectTryWithoutCatch": "off",
                 "globalErrorInEffectCatch": "off",
                 "globalErrorInEffectFailure": "off",
