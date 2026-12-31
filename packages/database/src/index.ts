@@ -2,6 +2,7 @@ export {
   type As,
   type Database,
   type DatabaseOptions,
+  type Extensions,
   openDatabase,
   type Row,
   roleStep,

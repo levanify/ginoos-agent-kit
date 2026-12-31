@@ -1,9 +1,11 @@
 /** Two ways to run Postgres, a server or built into this process, that answer the same. */
-import { PGlite, type Transaction } from "@electric-sql/pglite";
+import { PGlite, type PGliteOptions, type Transaction } from "@electric-sql/pglite";
 import pg from "pg";
 import { hold } from "./hold.ts";
 
 export type Value = string | number | bigint | boolean | null | Date | Uint8Array | string[];
+/** For the built-in database. On a server, a migration makes them. */
+export type Extensions = NonNullable<PGliteOptions["extensions"]>;
 export type Row = Record<string, unknown>;
 export interface Answer {
   rows: Row[];
@@ -14,7 +16,15 @@ export interface Connection {
   /** Several statements at once, without values. */
   script(text: string): Promise<void>;
 }
+/** A transaction that has begun. The first of its three ends counts, and the others then do nothing. */
+export interface Open extends Connection {
+  /** Fails if Postgres took back what was done, because a statement had failed and somebody went on. */
+  commit(): Promise<void>;
+  /** Never fails. A connection that does not answer within a few seconds is thrown away, which takes back the same. */
+  rollback(): Promise<void>;
+}
 export interface Driver extends Connection {
+  begin(): Promise<Open>;
   transaction<T>(work: (connection: Connection) => Promise<T>): Promise<T>;
   /** A copy of all files of the built-in database. */
   copy(): Promise<Blob>;
@@ -39,6 +49,10 @@ const allowed = (value: Value): Value =>
       ? value.map(withoutZero)
       : value;
 
+const LONGEST_ROLLBACK = 3000;
+export const GIVEN_UP =
+  "Nothing was saved. A statement in this transaction failed before, and Postgres then takes back all of it.";
+
 export function server(url: string, max: number): Driver {
   // Limits on time are set inside each transaction. As settings of a connection, a pooler such as PgBouncer refuses them.
   const pool = new pg.Pool({
@@ -61,36 +75,83 @@ export function server(url: string, max: number): Driver {
       await client.query(text);
     },
   });
+  const begin = async (): Promise<Open> => {
+    const client = await pool.connect();
+    let isOpen = true;
+    const release = (broken?: Error) => {
+      if (isOpen) client.release(broken);
+      isOpen = false;
+    };
+    const rollback = async () => {
+      if (!isOpen) return;
+      const late = setTimeout(() => release(new Error("ROLLBACK took too long")), LONGEST_ROLLBACK);
+      try {
+        await client.query("ROLLBACK");
+        release();
+      } catch (error) {
+        release(error as Error);
+      } finally {
+        clearTimeout(late);
+      }
+    };
+    try {
+      await client.query("BEGIN");
+    } catch (error) {
+      await rollback();
+      throw error;
+    }
+    return {
+      ...over(client),
+      rollback,
+      async commit() {
+        if (!isOpen) return;
+        try {
+          // What a server answers when a statement had failed. It is no error to it.
+          if ((await client.query("COMMIT")).command === "ROLLBACK") throw new Error(GIVEN_UP);
+        } catch (error) {
+          await rollback();
+          throw error;
+        }
+        release();
+      },
+    };
+  };
   return {
     ...over(pool),
+    begin,
     async transaction(work) {
-      const client = await pool.connect();
-      let broken: Error | undefined;
+      const open = await begin();
+      let result: Awaited<ReturnType<typeof work>>;
       try {
-        await client.query("BEGIN");
-        const result = await work(over(client));
-        await client.query("COMMIT");
-        return result;
+        result = await work(open);
       } catch (error) {
-        await client.query("ROLLBACK").catch((failure: Error) => {
-          broken = failure;
-        });
+        await open.rollback();
         throw error;
-      } finally {
-        client.release(broken);
       }
+      await open.commit();
+      return result;
     },
     copy: () => Promise.reject(new Error("Use pg_dump to copy a database that is on a server.")),
     close: () => pool.end(),
   };
 }
 
+export interface BuiltInOptions {
+  start?: Blob | undefined;
+  extensions?: Extensions | undefined;
+  /** Keeps other processes out of the folder, and gives what lets go of it. */
+  hold?: ((folder: string) => Promise<() => void | Promise<void>>) | undefined;
+}
 /** `folder` is undefined for a database that ends with the process. */
-export async function builtIn(folder: string | undefined, start?: Blob): Promise<Driver> {
-  const release = folder === undefined ? () => {} : await hold(folder);
+export async function builtIn(
+  folder: string | undefined,
+  { start, extensions, hold: own = hold }: BuiltInOptions = {},
+): Promise<Driver> {
+  const release = folder === undefined ? () => {} : await own(folder);
   const db = await PGlite.create({
     ...(folder !== undefined && { dataDir: folder }),
     ...(start && { loadDataDir: start }),
+    ...(extensions && { extensions }),
     parsers: {
       [INT8]: Number,
       [NUMERIC]: Number,
@@ -103,8 +164,8 @@ export async function builtIn(folder: string | undefined, start?: Blob): Promise
           ? bytes
           : `\\x${Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("hex")}`,
     },
-  }).catch((error: unknown) => {
-    release();
+  }).catch(async (error: unknown) => {
+    await release();
     throw error;
   });
   const over = (client: Pick<Transaction, "query" | "exec">): Connection => ({
@@ -119,6 +180,27 @@ export async function builtIn(folder: string | undefined, start?: Blob): Promise
   });
   return {
     ...over(db),
+    begin: () =>
+      new Promise((resolve, reject) => {
+        let end = (_: "commit" | "rollback") => {};
+        const ended = new Promise<"commit" | "rollback">((resolve) => {
+          end = resolve;
+        });
+        // PGlite only has transactions around a function. This one waits until somebody says how it ends.
+        const all = db.transaction(async (client) => {
+          const finish = (how: "commit" | "rollback") => {
+            end(how);
+            return all;
+          };
+          resolve({
+            ...over(client),
+            commit: () => finish("commit"),
+            rollback: () => finish("rollback").catch(() => {}),
+          });
+          if ((await ended) === "rollback") await client.rollback();
+        });
+        all.catch(reject);
+      }),
     transaction: (work) => db.transaction((client) => work(over(client))),
     copy: () => db.dumpDataDir("none"),
     close: () => db.close().finally(release),

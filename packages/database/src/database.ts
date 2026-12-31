@@ -1,10 +1,19 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
-import { builtIn, type Connection, type Driver, type Row, server, type Value } from "./driver.ts";
+import {
+  type BuiltInOptions,
+  builtIn,
+  type Connection,
+  type Driver,
+  type Extensions,
+  type Row,
+  server,
+  type Value,
+} from "./driver.ts";
 import { isSqlite, moveFrom, type SqliteSource } from "./sqlite.ts";
 
-export type { Row, Value };
+export type { Extensions, Row, Value };
 
 /** Values stand in the text as `$1`, `$2`. */
 export interface Sql {
@@ -53,6 +62,15 @@ export interface DatabaseOptions {
   start?: Blob | undefined;
   /** How to take over the SQLite file of an earlier version. `file` is one to fill a new database on a server from. */
   sqlite?: (SqliteSource & { file?: string | undefined }) | undefined;
+  /** What the built-in database needs besides Postgres, such as `{ vector }` from `@electric-sql/pglite-pgvector`. */
+  extensions?: Extensions | undefined;
+  /**
+   * For a product that counted its steps in a table of its own before it used this package: that table, with the columns
+   * `version` and `at`, and the number of the lock that it took. Older versions of the product then still understand it.
+   */
+  versions?: { table: string; lock: number } | undefined;
+  /** Such a product may also have its own way to keep other processes out of the folder. */
+  hold?: BuiltInOptions["hold"];
 }
 
 export async function openDatabase(options: DatabaseOptions): Promise<Database> {
@@ -61,35 +79,37 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
     return open(server(url, options.pool ?? 5), options, sqlite?.file);
   if (url === "memory:" || url === ":memory:") return inMemory(options);
   const folder = `${url}.postgres`;
+  const { start, ...how } = options;
   // The old file may be thrown away once its data has moved.
-  if (!existsSync(url) && existsSync(folder)) return open(await builtIn(folder), options);
-  if (!(await isSqlite(url))) return open(await builtIn(url, options.start), options);
+  if (!existsSync(url) && existsSync(folder)) return open(await builtIn(folder, how), options);
+  if (!(await isSqlite(url))) return open(await builtIn(url, { ...how, start }), options);
   if (!sqlite) throw new Error(`${url} is a SQLite file, and ${options.name} cannot take it over.`);
   if (!existsSync(folder)) {
     // Made under another name first, so that one that was interrupted is never taken for a complete one.
     const unfinished = `${folder}.unfinished`;
     await rm(unfinished, { recursive: true, force: true });
-    await (await open(await builtIn(unfinished), options, url)).close();
+    await (await open(await builtIn(unfinished, how), options, url)).close();
     await rename(unfinished, folder);
   }
-  return open(await builtIn(folder), options);
+  return open(await builtIn(folder, how), options);
 }
 
 /** Making a new built-in database takes five times as long as copying one, and tests open many. */
 const made = new Map<string, Promise<Blob>>();
 async function inMemory(options: DatabaseOptions): Promise<Database> {
-  if (options.start) return open(await builtIn(undefined, options.start), options);
-  const key = JSON.stringify([options.name, options.migrations]);
+  const { start, extensions, name, migrations } = options;
+  if (start) return open(await builtIn(undefined, { start, extensions }), options);
+  const key = JSON.stringify([name, migrations, Object.keys(extensions ?? {})]);
   let copy = made.get(key);
   if (!copy) {
     copy = (async () => {
-      const first = await open(await builtIn(undefined), options);
+      const first = await open(await builtIn(undefined, { extensions }), options);
       return first.copy().finally(() => first.close());
     })();
     made.set(key, copy);
     copy.catch(() => made.delete(key));
   }
-  return open(await builtIn(undefined, await copy), options);
+  return open(await builtIn(undefined, { start: await copy, extensions }), options);
 }
 
 async function open(driver: Driver, options: DatabaseOptions, file?: string): Promise<Database> {
@@ -100,13 +120,28 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
     throw error;
   }
   const inside = new AsyncLocalStorage<{ over: boolean }>();
+  const handle: Handle = {
+    driver,
+    isInside: () => false,
+    async lend(connection, as, work) {
+      const sql: Transaction = { ...sqlOver(connection), lock: (name) => lockOn(connection, name) };
+      const state = { over: false };
+      lent.set(sql, { connection, as });
+      try {
+        return await inside.run(state, () => work(sql));
+      } finally {
+        state.over = true;
+        lent.delete(sql);
+      }
+    },
+  };
   const guard = () => {
     // The built-in database has one connection, so this would wait for itself. On a server it would not see what the
     // transaction wrote.
-    if (inside.getStore()?.over === false)
+    if (inside.getStore()?.over === false || handle.isInside())
       throw new Error("Inside a transaction, use the `sql` that it was given.");
   };
-  return {
+  const db: Database = {
     ...sqlOver({
       query: (text, values) => {
         guard();
@@ -115,31 +150,52 @@ async function open(driver: Driver, options: DatabaseOptions, file?: string): Pr
     }),
     transaction: async (work, { lock, as } = {}) => {
       guard();
-      const state = { over: false };
-      try {
-        return await driver.transaction(async (connection) => {
-          const lockOn = async (name: string) => {
-            await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [name]);
-          };
-          const settings = Object.entries({
-            statement_timeout: "30s",
-            lock_timeout: "20s",
-            ...as?.settings,
-            ...(as && { role: roleName(as.role) }),
-          });
-          // In one statement, because each one is a trip to the server.
-          const each = settings.map((_, i) => `set_config($${2 * i + 1}, $${2 * i + 2}, true)`);
-          await connection.query(`SELECT ${each.join(", ")}`, settings.flat());
-          if (lock !== undefined) await lockOn(lock);
-          return inside.run(state, () => work({ ...sqlOver(connection), lock: lockOn }));
-        });
-      } finally {
-        state.over = true;
-      }
+      return driver.transaction(async (connection) => {
+        const [text, values] = settingsOf(as);
+        await connection.query(text, values);
+        if (lock !== undefined) await lockOn(connection, lock);
+        return handle.lend(connection, as, work);
+      });
     },
     copy: () => driver.copy(),
     close: () => driver.close(),
   };
+  handles.set(db, handle);
+  return db;
+}
+
+/** What the Effect entry needs to use the same open database. It is not public. */
+export interface Handle {
+  driver: Driver;
+  /** Whether the code that runs now is in a transaction of the Effect entry. That entry sets it. */
+  isInside: () => boolean;
+  /** Lets promise code use a transaction that is open, and nothing else until it is done. */
+  lend<T>(
+    connection: Connection,
+    as: As | undefined,
+    work: (sql: Transaction) => Promise<T>,
+  ): Promise<T>;
+}
+const handles = new WeakMap<Database, Handle>();
+export const handleOf = (db: Database) => handles.get(db);
+/** Transactions that promise code uses now, and what they run on. */
+const lent = new WeakMap<Transaction, { connection: Connection; as: As | undefined }>();
+export const lentTo = (sql: Transaction) => lent.get(sql);
+
+const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
+export const lockOn = async (connection: Pick<Connection, "query">, name: string) => {
+  await connection.query(LOCK, [name]);
+};
+/** Limits on time, and whose rows a transaction may see. In one statement, because each one is a trip to the server. */
+export function settingsOf(as: As | undefined): [text: string, values: string[]] {
+  const settings = Object.entries({
+    statement_timeout: "30s",
+    lock_timeout: "20s",
+    ...as?.settings,
+    ...(as && { role: roleName(as.role) }),
+  });
+  const each = settings.map((_, i) => `set_config($${2 * i + 1}, $${2 * i + 2}, true)`);
+  return [`SELECT ${each.join(", ")}`, settings.flat()];
 }
 
 const sqlOver = (connection: Pick<Connection, "query">): Sql => ({
@@ -153,26 +209,14 @@ const sqlOver = (connection: Pick<Connection, "query">): Sql => ({
 /** In one transaction with what is taken over, so a database is never half made. */
 async function migrate(
   driver: Driver,
-  { name, migrations, sqlite }: DatabaseOptions,
+  { name, migrations, sqlite, versions }: DatabaseOptions,
   file: string | undefined,
 ): Promise<void> {
   await driver.transaction(async (connection) => {
     // Several servers may start at once: the first one migrates, and the others wait here.
-    await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-      `migrate:${name}`,
-    ]);
-    await connection.script(
-      "CREATE TABLE IF NOT EXISTS schema_version (product text NOT NULL, version integer NOT NULL, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (product, version))",
-    );
-    const { rows } = await connection.query(
-      "SELECT product, max(version) AS version FROM schema_version GROUP BY product",
-    );
-    const other = rows.find((row) => row.product !== name);
-    if (other)
-      throw new Error(
-        `This is the database of ${String(other.product)}. Give ${name} one of its own.`,
-      );
-    const done = Number(rows[0]?.version ?? 0);
+    const { done, note } = await (versions
+      ? stepsIn(connection, versions)
+      : stepsOf(connection, name));
     if (done > migrations.length)
       throw new Error(
         `The database is at version ${done}, and this ${name} knows ${migrations.length}. Install the newer version again.`,
@@ -180,10 +224,7 @@ async function migrate(
     for (const [index, step] of migrations.entries()) {
       if (index < done) continue;
       await connection.script(step);
-      await connection.query("INSERT INTO schema_version (product, version) VALUES ($1, $2)", [
-        name,
-        index + 1,
-      ]);
+      await note(index + 1);
     }
     if (done > 0 || file === undefined) return;
     if (!sqlite) throw new Error(`${name} cannot take over a SQLite file.`);
@@ -195,6 +236,43 @@ async function migrate(
         `Postgres refuses the character 0 in text. It was replaced in ${moved.replaced} places.`,
       );
   });
+}
+
+/** The first statement takes the lock: several servers may start at once, and all but one wait there. */
+async function stepsOf(connection: Connection, name: string) {
+  await lockOn(connection, `migrate:${name}`);
+  await connection.script(
+    "CREATE TABLE IF NOT EXISTS schema_version (product text NOT NULL, version integer NOT NULL, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (product, version))",
+  );
+  const { rows } = await connection.query(
+    "SELECT product, max(version) AS version FROM schema_version GROUP BY product",
+  );
+  const other = rows.find((row) => row.product !== name);
+  if (other)
+    throw new Error(
+      `This is the database of ${String(other.product)}. Give ${name} one of its own.`,
+    );
+  return {
+    done: Number(rows[0]?.version ?? 0),
+    note: (version: number) =>
+      connection.query("INSERT INTO schema_version (product, version) VALUES ($1, $2)", [
+        name,
+        version,
+      ]),
+  };
+}
+async function stepsIn(connection: Connection, { table, lock }: { table: string; lock: number }) {
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(table)) throw new Error(`Not the name of a table: ${table}`);
+  await connection.query("SELECT pg_advisory_xact_lock($1)", [lock]);
+  await connection.script(
+    `CREATE TABLE IF NOT EXISTS ${table} (version int PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`,
+  );
+  const { rows } = await connection.query(`SELECT max(version) AS version FROM ${table}`);
+  return {
+    done: Number(rows[0]?.version ?? 0),
+    note: (version: number) =>
+      connection.query(`INSERT INTO ${table} (version) VALUES ($1)`, [version]),
+  };
 }
 
 const roleName = (role: string) => {
