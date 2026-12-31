@@ -12,6 +12,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./effect": {
+      "types": "./dist/effect.d.ts",
+      "import": "./dist/effect.js"
     }
   },
   "files": [
@@ -40,18 +44,18 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
+    "@effect/platform-node": "4.2.3",
     "@electric-sql/pglite": "0.6.4",
-    "@hono/node-server": "^2.2.0",
-    "@modelcontextprotocol/sdk": "1.32.3",
-    "hono": "^5.0.6",
-    "pg": "8.23.1",
-    "zod": "^4.6.7"
+    "effect": "4.2.3",
+    "pg": "8.23.1"
   },
   "devDependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
-    "@agent-kit/database": "file:vendor/agent-kit-database-0.1.0.tgz",
-    "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.5.0.tgz",
+    "@agent-kit/database": "file:vendor/agent-kit-database-0.2.0.tgz",
+    "@agent-kit/product": "file:vendor/agent-kit-product-0.2.0.tgz",
     "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
+    "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
