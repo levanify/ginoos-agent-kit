@@ -38,7 +38,8 @@ export const EXAMPLES = new Map(
     ),
   ].map(([, path = "", code = ""]) => [path, code]),
 );
-const VERSIONS = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).devDependencies;
+const root = JSON.parse(readFileSync(join(here, "package.json"), "utf8"));
+const VERSIONS = { ...root.dependencies, ...root.devDependencies };
 const uses = (...names: string[]) =>
   Object.fromEntries(names.map((name) => [name, VERSIONS[name]]));
 

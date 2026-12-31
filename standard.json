@@ -163,12 +163,22 @@
     {
       "path": "src/main.ts",
       "kind": "start",
-      "holds": "the process"
+      "holds": "the process: how Kit starts and stops"
+    },
+    {
+      "path": "src/live.ts",
+      "kind": "start",
+      "holds": "which services Kit has"
     },
     {
       "path": "src/server.ts",
       "kind": "edge",
-      "holds": "the MCP server: admission, messages to the model, logs"
+      "holds": "who may come in, and how many at once"
+    },
+    {
+      "path": "src/calls.ts",
+      "kind": "actions",
+      "holds": "what an agent can do through Kit, what a model reads when something fails, and what the operator reads"
     },
     {
       "path": "src/session.ts",
@@ -191,14 +201,29 @@
       "holds": "links between products"
     },
     {
+      "path": "src/home.ts",
+      "kind": "services",
+      "holds": "the home view"
+    },
+    {
       "path": "src/tools.ts",
       "kind": "rules",
       "holds": "names and addresses of tools and panels through Kit"
     },
     {
-      "path": "src/home.ts",
-      "kind": "views",
-      "holds": "the home view"
+      "path": "src/address.ts",
+      "kind": "data",
+      "holds": "which address of a product Kit takes"
+    },
+    {
+      "path": "src/model.ts",
+      "kind": "data",
+      "holds": "what Kit takes of the answer of a product, its errors, and the entries of its log"
+    },
+    {
+      "path": "src/settings.ts",
+      "kind": "settings",
+      "holds": "the settings of Kit"
     },
     {
       "path": "scripts/",
@@ -212,7 +237,6 @@
     }
   ],
   "old": [
-    "src/",
     "packages/product/src/contract.ts",
     "packages/product/src/check.ts",
     "packages/product/src/panel.ts",
@@ -234,12 +258,6 @@
     "packages/database/src/effect/database.ts -> packages/database/src/driver.ts",
     "packages/database/src/effect/errors.ts -> packages/database/src/driver.ts",
     "packages/database/src/effect/files.ts -> packages/database/src/files.ts",
-    "packages/database/src/effect/settings.ts -> packages/database/src/files.ts",
-    "src/home.ts -> src/session.ts",
-    "src/server.ts -> src/memory.ts",
-    "src/server.ts -> src/references.ts",
-    "src/server.ts -> src/rpc.ts",
-    "src/server.ts -> src/session.ts",
-    "src/server.ts -> src/tools.ts"
+    "packages/database/src/effect/settings.ts -> packages/database/src/files.ts"
   ]
 }

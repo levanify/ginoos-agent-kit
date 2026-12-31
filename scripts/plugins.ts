@@ -1,10 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { Result } from "effect";
 import manifestOfKit from "../package.json" with { type: "json" };
-import { endpoint } from "../src/rpc.ts";
+import { endpoint } from "../src/address.ts";
 
 const url = process.argv[2];
-if (!url || new URL(endpoint(url)).pathname !== "/mcp")
+if (!url || Result.isFailure(endpoint(url)) || new URL(url).pathname !== "/mcp")
   throw Error("Usage: pnpm plugins https://kit.example.com/mcp");
 const dir = resolve(process.argv[3] ?? "dist/agent-kit");
 function write(path: string, content: unknown) {
