@@ -57,10 +57,9 @@ export const readSettings = Effect.fn("readSettings")(function* (
     return yield* wrong(missing, `Set ${missing.join(" and ")} too, or none of the three.`);
 
   const { port, host, origin, limit, accessUrl, accessId, ...secrets } = yield* read(env);
-  const url = accessUrl.replace(/\/+$/, "");
   const isOrigin = (address: string) =>
     URL.canParse(address) && new URL(address).origin === address;
-  if (!isOrigin(origin) || !isOrigin(url))
+  if (!isOrigin(origin) || !isOrigin(accessUrl))
     return yield* wrong(
       ["KIT_ORIGIN", "AGENT_ACCESS_URL"],
       "KIT_ORIGIN and AGENT_ACCESS_URL are origins without paths, such as https://kit.example.com",
@@ -69,7 +68,7 @@ export const readSettings = Effect.fn("readSettings")(function* (
     Effect.fromResult(
       Result.mapError(endpoint(address), (why) => wrong([name], `${name}: ${why}`)),
     );
-  yield* addressOf("AGENT_ACCESS_URL", `${url}/`);
+  yield* addressOf("AGENT_ACCESS_URL", `${accessUrl}/`);
   const resource = yield* addressOf("KIT_ORIGIN", `${origin}/mcp`);
   if (!Number.isSafeInteger(limit) || limit < 1)
     return yield* wrong(["KIT_MAX_IN_FLIGHT"], "Invalid KIT_MAX_IN_FLIGHT");
@@ -85,6 +84,6 @@ export const readSettings = Effect.fn("readSettings")(function* (
   const accessSecret = Option.getOrElse(secrets.accessSecret, () => Redacted.make(""));
   return {
     ...{ port, host, origin, resource, limit, keys: keys.map((key) => Redacted.make(key)) },
-    access: { url, id: accessId, secret: accessSecret },
+    access: { url: accessUrl, id: accessId, secret: accessSecret },
   };
 });

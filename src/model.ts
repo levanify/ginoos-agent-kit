@@ -3,6 +3,9 @@ import type { AgentIdentity, Outcome } from "@agent-access/client/effect";
 import { isoDateTimeOffset, refusal } from "@agent-kit/product/effect";
 import { Context, Effect, type Redacted, Schema } from "effect";
 
+/** Of what is asked and of what is answered. Sites takes this much, the most of all products. */
+export const MOST_BYTES = 32 * 1024 * 1024;
+
 /**
  * Why a product did not answer. `refused` and `denied` mean that it did nothing. After `unconfirmed` nobody
  * knows. `reason` is for the log of the operator, so it never quotes the product.

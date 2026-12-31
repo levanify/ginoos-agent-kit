@@ -1,10 +1,8 @@
 /** One request to a product, over MCP. */
 import { Clock, Effect, Result, Schema } from "effect";
 import { createParser } from "eventsource-parser";
-import { reasonOf, type Unanswered, unanswered } from "./model.ts";
+import { MOST_BYTES, reasonOf, type Unanswered, unanswered } from "./model.ts";
 
-/** What Sites takes, the most of all products. The same goes for answers. */
-export const MOST_BYTES = 32 * 1024 * 1024;
 /** Invalid request, unknown method and invalid parameters: found before anything was done. */
 const REJECTED = [-32600, -32601, -32602];
 

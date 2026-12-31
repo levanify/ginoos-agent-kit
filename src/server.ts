@@ -8,11 +8,12 @@ import {
   product,
   respond,
   route,
+  TooLarge,
 } from "@agent-kit/product/effect";
 import { Clock, Context, Effect, Redacted } from "effect";
 import manifest from "../package.json" with { type: "json" };
 import { callTool, listResources, listTools, readResource } from "./calls.ts";
-import { type Entry, Journal, reasonOf, Visit } from "./model.ts";
+import { type Entry, Journal, MOST_BYTES, reasonOf, Visit } from "./model.ts";
 import type { Settings } from "./settings.ts";
 
 /** Everything that Kit answers. The rest is 404. */
@@ -28,8 +29,6 @@ const [HEALTH, METADATA, MCP] = [
 ] as const;
 const ANY = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
 
-/** What Sites takes, the most of all products. */
-const MOST_BYTES = 32 * 1024 * 1024;
 /** Of the whole request. Clients wait for thirty seconds. */
 const REQUEST_MS = 26_000;
 
@@ -140,5 +139,13 @@ export function appOf({ origin, limit }: Pick<Settings, "origin" | "limit">) {
       route(ANY, MCP, (ask) => Effect.interruptible(mcp(ask)), { maxBytes: MOST_BYTES }),
     ],
     missing: () => respond(empty(404)),
+    refusals: {
+      ...kit.refusals,
+      tooLarge: new TooLarge({
+        message: `Payload Too Large: Request body must not exceed ${MOST_BYTES} bytes`,
+      }),
+      // Whoever asks speaks MCP.
+      json: ({ message }) => ({ jsonrpc: "2.0", id: null, error: { code: -32000, message } }),
+    },
   });
 }

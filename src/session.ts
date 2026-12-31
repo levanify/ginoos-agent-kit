@@ -6,6 +6,7 @@ import { endpoint } from "./address.ts";
 import { Memory } from "./memory.ts";
 import {
   type Contents,
+  MOST_BYTES,
   Read,
   type Resource,
   ResourcePage,
@@ -17,7 +18,7 @@ import {
   unanswered,
   type VisitShape,
 } from "./model.ts";
-import { ask, MOST_BYTES } from "./rpc.ts";
+import { ask } from "./rpc.ts";
 import { about, publicView, withPrefix } from "./tools.ts";
 
 /** For looking around, where one slow product must not hold up the others. */

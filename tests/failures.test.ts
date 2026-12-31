@@ -223,3 +223,22 @@ test("The pass of a product follows no redirect", async (t) => {
   assert.equal((await call("office_open")).result.isError, true);
   assert.deepEqual([visited, elsewhere.calls.length], [1, 0]);
 });
+
+test("A question that is too long is refused, whether it says how long it is or not", async (t) => {
+  const { raw, logs } = await kit(t, { tables: () => assert.fail() });
+  const long = "x".repeat(32 * 1024 * 1024 + 1);
+  const refused = {
+    jsonrpc: "2.0",
+    id: null,
+    error: {
+      code: -32000,
+      message: "Payload Too Large: Request body must not exceed 33554432 bytes",
+    },
+  };
+  const said = await raw("/mcp", { body: long, headers: { "content-length": `${long.length}` } });
+  assert.deepEqual([said.status, await said.json()], [413, refused]);
+  const inParts = { body: new Blob([long]).stream(), duplex: "half" };
+  const streamed = await raw("/mcp", inParts);
+  assert.deepEqual([streamed.status, await streamed.json()], [413, refused]);
+  assert.deepEqual(logs, []);
+});
