@@ -7,6 +7,7 @@ import { Database, UniqueViolation } from "../src/effect/index.ts";
 import { openDatabase, type Database as Promised, type Transaction } from "../src/index.ts";
 import {
   ADD,
+  atEnd,
   CARDS,
   Card,
   isServer,
@@ -380,7 +381,7 @@ async function both(t: Parameters<typeof newUrl>[0]) {
     migrations: [CARDS],
     pool: 2,
   });
-  t.after(() => old.close());
+  atEnd(t, () => old.close());
   return { old, app: await runtimeOf(t, Database.layerFrom(old)) };
 }
 

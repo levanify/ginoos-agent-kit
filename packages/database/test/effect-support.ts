@@ -14,15 +14,26 @@ export const ADD = "INSERT INTO cards (org, title) VALUES ('a', $1)";
 export const Card = Schema.Struct({ id: Schema.Number, title: Schema.String });
 export const isServer = process.env.TEST_DATABASE_URL !== undefined;
 
+const closers = new WeakMap<TestContext, (() => Promise<unknown>)[]>();
+/** Closes what the test opened, the last one first: node goes through them in the order of the test. */
+export function atEnd(t: TestContext, close: () => Promise<unknown>) {
+  const all = closers.get(t) ?? [];
+  if (all.length === 0)
+    t.after(async () => {
+      for (const each of all.reverse()) await each();
+    });
+  all.push(close);
+  closers.set(t, all);
+}
 /** The address of a new database that is gone after the test. */
 export async function newUrl(t: TestContext): Promise<string> {
   const scope = Effect.runSync(Scope.make());
-  t.after(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+  atEnd(t, () => Effect.runPromise(Scope.close(scope, Exit.void)));
   return Effect.runPromise(Scope.provide(testUrl, scope));
 }
 export async function runtimeOf<R, E>(t: TestContext, layer: Layer.Layer<R, E>) {
   const runtime = ManagedRuntime.make(layer);
-  t.after(() => runtime.dispose());
+  atEnd(t, () => runtime.dispose());
   await runtime.runPromise(Effect.void);
   return runtime;
 }

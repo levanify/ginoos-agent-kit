@@ -6,6 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { vector } from "@electric-sql/pglite-pgvector";
 import { type DatabaseOptions, openDatabase, roleStep } from "../src/index.ts";
 import { testDatabase } from "../src/testing.ts";
 
@@ -235,4 +236,76 @@ test("The character 0 in what somebody sends finds nothing, and is stored as an 
   assert.deepEqual(await db.all("SELECT * FROM cards WHERE title = ANY($1)", [["x\0"]]), []);
   await db.run("INSERT INTO cards (org, title) VALUES ('a', $1)", ["x\0y"]);
   assert.deepEqual(await db.one("SELECT title FROM cards"), { title: "x\uFFFDy" });
+});
+
+test("A transaction in which a statement failed is not said to be saved", async (t) => {
+  const db = await (await empty(t))({
+    migrations: [`${CARDS}; ALTER TABLE cards ADD UNIQUE (title)`],
+  });
+  const add = "INSERT INTO cards (org, title) VALUES ('a', $1)";
+  await db.run(add, ["same"]);
+  // Postgres gives up the transaction at the error, and answers the COMMIT with a ROLLBACK and no error.
+  await assert.rejects(
+    db.transaction(async (sql) => {
+      await sql.run(add, ["lost"]);
+      await sql.run(add, ["same"]).catch(() => undefined);
+    }),
+  );
+  assert.deepEqual(await db.all("SELECT title FROM cards"), [{ title: "same" }]);
+});
+
+test("A product that opened its database itself until now keeps its table of steps and its lock", async (t) => {
+  const { url, remove } = await testDatabase();
+  const folder = await mkdtemp(join(tmpdir(), "database-"));
+  t.after(async () => {
+    await remove();
+    await rm(folder, { recursive: true });
+  });
+  const place = url === "memory:" ? join(folder, "data") : url;
+  const FIRST = "CREATE TABLE notes (title text)";
+  // What an older version of the product has left.
+  const old = await openDatabase({
+    ...{ url: place, name: "x", migrations: [], versions: { table: "unused", lock: 1 } },
+  });
+  for (const each of [
+    "CREATE TABLE brain_schema_version (version integer PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())",
+    "INSERT INTO brain_schema_version (version) VALUES (1)",
+    FIRST,
+    "INSERT INTO notes VALUES ('old')",
+  ])
+    await old.run(each);
+  await old.close();
+  const held: string[] = [];
+  const db = await openDatabase({
+    url: place,
+    name: "brain",
+    migrations: [FIRST, "ALTER TABLE notes ADD COLUMN colour text"],
+    versions: { table: "brain_schema_version", lock: 727275 },
+    hold: async (path) => {
+      held.push(`holds ${path}`);
+      return () => void held.push("lets go");
+    },
+  });
+  assert.deepEqual(await db.all("SELECT title, colour FROM notes"), [
+    { title: "old", colour: null },
+  ]);
+  assert.deepEqual(await db.all("SELECT version FROM brain_schema_version ORDER BY 1"), [
+    { version: 1 },
+    { version: 2 },
+  ]);
+  await db.close();
+  assert.deepEqual(held, place === url ? [] : [`holds ${place}`, "lets go"]);
+});
+
+test("The built-in database can have extensions", async () => {
+  const step = "CREATE EXTENSION vector; CREATE TABLE notes (title text, about vector(2))";
+  const start = () =>
+    openDatabase({ url: "memory:", name: "brain", migrations: [step], extensions: { vector } });
+  // The second one starts from a copy of the first.
+  for (const db of [await start(), await start()]) {
+    await db.run("INSERT INTO notes VALUES ('far', $1), ('near', $2)", ["[1,0]", "[0,1]"]);
+    const nearest = "SELECT title FROM notes ORDER BY about <-> $1 LIMIT 1";
+    assert.deepEqual(await db.one(nearest, ["[0,2]"]), { title: "near" });
+    await db.close();
+  }
 });

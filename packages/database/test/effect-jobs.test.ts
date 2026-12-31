@@ -11,7 +11,7 @@ import {
   job,
   type WorkerOptions,
 } from "../src/effect/index.ts";
-import { ADD, CARDS, newUrl, titles, use } from "./effect-support.ts";
+import { ADD, atEnd, CARDS, newUrl, titles, use } from "./effect-support.ts";
 
 const Cut = Schema.Struct({ video: Schema.String, revision: Schema.Number });
 type Cut = typeof Cut.Type;
@@ -46,7 +46,7 @@ async function place(t: TestContext) {
     const layer = Jobs.worker(about, handler, options);
     await one.run(Layer.buildWithScope(layer, scope));
     const stop = () => one.run(Scope.close(scope, Exit.void));
-    t.after(stop);
+    atEnd(t, stop);
     return stop;
   };
   return { ...one, work, logs, url };
@@ -54,7 +54,7 @@ async function place(t: TestContext) {
 async function start<R, E>(t: TestContext, layer: Layer.Layer<R, E>) {
   const scope = Effect.runSync(Scope.make());
   const context = await Effect.runPromise(Layer.buildWithScope(layer, scope));
-  t.after(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+  atEnd(t, () => Effect.runPromise(Scope.close(scope, Exit.void)));
   return {
     run: <A, E, N extends R>(work: Effect.Effect<A, E, N>) =>
       Effect.runPromise(Effect.provideContext(work, context as never) as Effect.Effect<A, E>),
