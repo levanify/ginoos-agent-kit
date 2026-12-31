@@ -58,6 +58,9 @@ const move = Effect.fn("Cards.move")(
   done, and give the ID of the job to other systems as their idempotency key. Mail and turns of agents are never jobs.
   A worker that dies loses its job after half a minute, and that uses up a try. A stop gives the job back and does not.
 - **A dead job** is in the log, in `jobs.dead()`, and `onDead` can note it in the product. `jobs.revive` starts it again.
+- **Waiting for jobs does not keep a process alive**, only a job that is at work does, until its end is saved. A server
+  stays up because it listens. A process that has nothing but workers needs `Layer.launch` with `NodeRuntime.runMain`.
+  A job that waits for its next try runs after the next start.
 - **The payload of a job stays for 30 days** after it is done, so put only IDs into it, and use `jobs.forget` when
   what it was about is erased.
 
