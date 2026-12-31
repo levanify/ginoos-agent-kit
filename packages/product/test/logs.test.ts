@@ -137,9 +137,7 @@ test("an action that is cut off, as when the server stops, is no mistake in the 
   const logger = Logger.layer([Logger.make(({ message }) => void lines.push(message))]);
   const routes = actionRoutes(cut, { path: "/v1", ...door });
   const handle = await Effect.runPromise(Effect.provide(webHandler(httpApp({ routes })), logger));
-  const { status } = await handle(
-    new Request("http://x/v1/stopped", { method: "POST", body: "{}" }),
-  );
+  const { status } = await handle(new Request("http://x/v1/stopped"));
   assert.equal(status, 500);
   assert.deepEqual(lines, []);
 });
