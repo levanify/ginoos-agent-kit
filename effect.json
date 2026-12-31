@@ -270,7 +270,9 @@
                 "effect/testing",
                 "@effect/vitest",
                 "@effect/platform-node",
-                "@effect/platform-bun"
+                "@effect/platform-bun",
+                "effect/reactivity",
+                "@effect/atom-react"
               ]
             }
           },
@@ -304,7 +306,8 @@
                 "effect/testing",
                 "@effect/vitest",
                 "@effect/platform-node",
-                "@effect/platform-bun"
+                "@effect/platform-bun",
+                "@effect/atom-react"
               ]
             }
           },
@@ -345,7 +348,9 @@
                 "@effect/platform-node",
                 "effect/testing",
                 "@effect/vitest",
-                "@effect/platform-bun"
+                "@effect/platform-bun",
+                "effect/reactivity",
+                "@effect/atom-react"
               ]
             }
           }

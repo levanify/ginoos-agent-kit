@@ -259,6 +259,14 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     assert.match(says, /proof\s+src\n\s+`pnpm run typecheck` does not notice an Effect that never/);
     assert.match(says, /does not notice a timer here/);
   });
+  test("lets the test of a page make what the page uses", async () => {
+    await using product = copyOf(main);
+    const code =
+      'import * as AtomRegistry from "effect/reactivity/AtomRegistry";\nexport const page = AtomRegistry.make();\n';
+    product.write("public/state.test.ts", code);
+    product.write("tests/page.test.ts", code);
+    assert.deepEqual(await product.typecheck(), []);
+  });
   test("does not plant an import that old code may have", async () => {
     await using product = copyOf(main);
     product.write("src/main.ts", "export const started = 1;\n");

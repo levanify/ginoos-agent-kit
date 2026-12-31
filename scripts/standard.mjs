@@ -572,7 +572,7 @@ if (settings.ownEdge !== undefined) {
   if (!ownEdge || !known.has(ownEdge) || kindOf(ownEdge) !== "edge") report("map", "standard.json", "`ownEdge` is the path of one file of kind `edge`. A second file is not allowed: let the first one serve all routes.");
   if (manifests.some(([, manifest]) => Object.hasOwn(usesOf(manifest), "@agent-kit/product"))) report("map", "standard.json", "Remove `ownEdge`. This repository has @agent-kit/product, which has the edges for MCP and HTTP.");
 }
-const IN_TESTS = ["effect/testing", "@effect/vitest", "@effect/platform-node", "@effect/platform-bun"];
+const IN_TESTS = ["effect/testing", "@effect/vitest", "@effect/platform-node", "@effect/platform-bun", ...ON_PAGES];
 const UNSTABLE = /^effect\/(ai|chat|cli|cluster|crypto|devtools|eventlog|graphql|http|http-api|jose|net|observability|persistence|process|protobuf|reactivity|rpc|schema|socket|sql|testing|ui|workers|workflow)(\/|$)/;
 const OUTSIDE = /^(node:)?(fs|child_process|cluster|dgram|dns|http|http2|https|net|readline|sqlite|timers|tls|worker_threads)(\/|$)|^(pg|postgres|@electric-sql\/pglite)(\/|$)|^bun:sqlite$/;
 const DATABASE = /^@agent-kit\/database(\/|$)/;
