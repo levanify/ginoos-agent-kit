@@ -32,6 +32,7 @@ export class NoteTooLong extends refusal<NoteTooLong>()("NoteTooLong", { status:
 ## Calculations (`rules`)
 
 Plain functions without Effect. What can go wrong is a `Result`. The time and random values come in as arguments.
+Nothing here is async. An engine that runs in a process or on a page that cannot load Effect may be, if `plain` in `standard.json` says why.
 
 ```ts
 // src/rules.ts

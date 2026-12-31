@@ -78,10 +78,17 @@ imports do. New code does not call old services. Once `main` has a map, it stays
 cannot change to a kind with fewer rules. When `old` is empty, zod, hono and the
 MCP library have to be gone from the dependencies. Only `views` may keep hono, to draw pages.
 
-**Without Effect on purpose.** Some code cannot carry Effect, such as a hook that starts at every prompt of an agent. `plain` lists it with
-the reason, and `AGENTS.md` shows both: `"plain": { "src/hook.ts": "starts at every prompt, and Effect takes too long to load" }`. Only
-files of kind `client` and `start` can be there. They may not load Effect, also not through another file. Types and `await import()` of a
-file of ours are fine. The rules about imports hold. Once `main` has a map, `plain` only takes what was in `old`.
+**Without Effect on purpose.** `plain` lists code that cannot use Effect, with the reason, and `AGENTS.md` shows both:
+`"plain": { "src/hook.ts": "starts at every prompt, and Effect takes too long to load" }`. There are only three good reasons: it runs in a
+process that must not load Effect, it runs on a page without Effect, or it is a published function that gives a promise.
+
+- Only `client`, `start` and `rules` can be there. A folder can have `data`, `index` and tests too.
+- A `client` or `start` file there may not load Effect, also not through another file. Types and `await import()` of a file of ours are fine.
+  So for a process that must not load Effect, put its start file into `plain`. Then the check follows everything that it loads.
+- In `client` and `start` the rules about Effect do not hold. A rule may have `async`, promises, `JSON.parse` and error classes of its own,
+  and nothing else changes for it: `Schema` and `Result`, but no `Effect`, fetch, clock, random value, environment or timer, and imports only from `rules` and `data`.
+- Services and start files may import such a rule. Around its promise they write `Effect.tryPromise` with an error of their own.
+- Once `main` has a map, `plain` only takes what was in `old`.
 
 ## The catalogue
 
