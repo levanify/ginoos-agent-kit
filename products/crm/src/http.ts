@@ -13,13 +13,21 @@ export function application(db: Database, origin: string, people?: People) {
   const services = people
     ? together(origin).pipe(Layer.provide(layerFrom(people)))
     : alone;
+  let answer: ((request: Request) => Promise<Response>) | undefined;
   // The services hold nothing that has to be closed. The database is whoever's who opened it.
   const handler = db.run(
-    Effect.scoped(Effect.provide(webHandler(app), services)),
+    Effect.map(
+      Effect.scoped(Effect.provide(webHandler(app), services)),
+      (made) => {
+        answer = made;
+        return made;
+      },
+    ),
   );
   return {
+    // At once when it can, so that closing the database waits for a request from the moment it is given.
     fetch: (request: Request): Promise<Response> =>
-      handler.then((answer) => answer(request)),
+      answer?.(request) ?? handler.then((made) => made(request)),
     routes: app.routes.flatMap(({ methods, path }) =>
       methods.map((method) => ({ method, path })),
     ),
