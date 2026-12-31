@@ -125,6 +125,41 @@ describe("Code that stays without Effect", () => {
       /\| `src\/hook\.ts` \| Effect takes too long to load \|/,
     );
   });
+  test("follows the lines inside each other, whatever comes first in the list", async () => {
+    await using product = copyOf(without);
+    const inside: [string, string][] = [
+      ["src/engine/", "rules"],
+      ["src/engine/define/", "data"],
+      ["src/engine/define/kept/", "rules"],
+      ["src/hooks/", "client"],
+      ["src/hooks/words/", "rules"],
+      ["src/hooks/start.ts", "start"],
+    ];
+    for (const [path, kind] of inside) {
+      line(product, { path, kind, holds: "stands inside another line" });
+      product.write(
+        path.endsWith(".ts") ? path : `${path}slow.ts`,
+        "export const slow = async () => 1;\nexport const wait = () => setTimeout(() => {}, 1);\n",
+      );
+    }
+    const why = "runs in a process without Effect";
+    settings(product, (now) => ({
+      ...now,
+      plain: { "src/hooks/words/": why, "src/hooks/": why, "src/engine/": why },
+    }));
+    // The patterns find the timers in the rules as well. This is about the type check.
+    await product.standard("--write");
+    const found = (await product.typecheck()).map((each) => each.replace(/\(.*\((\w+)\)$/, " $1"));
+    assert.deepEqual(found.sort(), [
+      "src/engine/define/kept/slow.ts globalTimers",
+      "src/engine/define/slow.ts asyncFunction",
+      "src/engine/define/slow.ts globalTimers",
+      "src/engine/slow.ts globalTimers",
+      "src/hooks/start.ts asyncFunction",
+      "src/hooks/start.ts globalTimers",
+      "src/hooks/words/slow.ts globalTimers",
+    ]);
+  });
   describe("in an engine", () => {
     const refused = (code: string, expected: RegExp): [RegExp, Change] => [expected, engine(code)];
     cases(
