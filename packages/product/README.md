@@ -163,6 +163,9 @@ SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was ask
 code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, lastAnswers: "20 seconds" })` and
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
 
+Give the services to `runProduct`, or say `Effect.provide(Effect.scoped(main), services)`. `Effect.provide(main, services)` around `serve` closes the
+database while the server still answers its last calls. Services that need the settings: `Layer.unwrap(Effect.map(readSettings(), (settings) => …))`.
+
 **The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
 `runProduct` `Layer.succeed(Logs, "whole")` among the layers. A start that fails says everything, such as which settings are wrong.
