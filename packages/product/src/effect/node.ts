@@ -1,5 +1,7 @@
 /** What only a program on Node needs: a server, standard input, and an orderly end. */
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { stripTypeScriptTypes } from "node:module";
 import { createInterface } from "node:readline";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import {
@@ -16,10 +18,9 @@ import {
 import type { ServeError } from "effect/http/HttpServerError";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { type App, handlerOf, Stopping } from "./http.ts";
+import { type App, handlerOf, type Route, route, Stopping } from "./http.ts";
 import { answerLine } from "./mcp.ts";
 import type { Entered, Product } from "./product.ts";
-import { SettingsWrong } from "./settings.ts";
 
 /** Hosts kill a program ten seconds after they asked it to stop. */
 const LONGEST_STOP = 8_000;
@@ -98,9 +99,33 @@ export const serveStdio = <R, S, E, RBy>(
     ),
   );
 
+const TYPES: Readonly<Record<string, string>> = {
+  ...{ css: "text/css", js: "text/javascript", html: "text/html; charset=utf-8" },
+  ...{ json: "application/json", svg: "image/svg+xml", txt: "text/plain; charset=utf-8" },
+  ...{ png: "image/png", jpg: "image/jpeg", webp: "image/webp", ico: "image/x-icon" },
+  ...{ woff2: "font/woff2", wasm: "application/wasm" },
+};
+/** A text file of the product, read when the program starts. What a page gets of TypeScript is JavaScript. */
+export function textFile(address: URL | string): string {
+  const text = readFileSync(new URL(address), "utf8");
+  if (!String(address).endsWith(".ts")) return text;
+  return stripTypeScriptTypes(text).replace(/(from\s*"\.[^"]+)\.ts"/g, '$1.js"');
+}
+/** Files of a page: `files({ "/page.js": new URL("../public/page.ts", import.meta.url) })`. For `open` of an app. */
+export const files = (all: Readonly<Record<`/${string}`, URL | string>>): Route[] =>
+  Object.entries(all).map(([path, address]) => {
+    const isText = /\.(ts|js|css|html|json|svg|txt)$/.test(String(address));
+    const body = isText ? textFile(address) : new Uint8Array(readFileSync(new URL(address)));
+    const type = TYPES[path.slice(path.lastIndexOf(".") + 1)] ?? "application/octet-stream";
+    return route("GET", path as `/${string}`, () =>
+      Effect.succeed(new Response(body, { headers: { "content-type": type } })),
+    );
+  });
+
+/** What failed as expected says itself what to do. Of a mistake of ours the whole cause helps. */
 const why = (cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
-  return error instanceof SettingsWrong ? error.message : Cause.pretty(cause);
+  return error instanceof Error && error.message ? error.message : Cause.pretty(cause);
 };
 /**
  * The whole program. `main` starts it, such as with `serve`, and may end by itself with `ends`. When the host asks it to

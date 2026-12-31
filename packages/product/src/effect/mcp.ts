@@ -6,15 +6,7 @@
 import { type Cause, Effect, Exit, Schema } from "effect";
 import type { Action, Reply } from "./action.ts";
 import type { Refusal } from "./errors.ts";
-import {
-  type Entered,
-  outside,
-  type Product,
-  perform,
-  type Told,
-  type ToolResult,
-  told,
-} from "./product.ts";
+import { type Entered, outside, type Product, perform, type ToolResult, told } from "./product.ts";
 
 type Json = Readonly<Record<string, unknown>>;
 type Id = string | number;
@@ -90,20 +82,28 @@ function resultOf<R>(product: Product<R>, action: Action<R>, reply: Reply<unknow
   const { data, extras } = reply;
   const { items, writable, meta, content, structured = data } = extras;
   const { kit, ...others } = meta ?? {};
+  const forKit = {
+    ...(items && { items }),
+    ...(writable !== undefined && { writable }),
+    ...(isRecord(kit) && kit),
+  };
+  const _meta = { ...(Object.keys(forKit).length && { kit: forKit }), ...others };
   const made: ToolResult = {
     ...(isRecord(structured) && { structuredContent: { ...structured } }),
     content: content ?? [{ type: "text", text: JSON.stringify(data) }],
-    _meta: {
-      kit: {
-        ...(items && { items }),
-        ...(writable !== undefined && { writable }),
-        ...(isRecord(kit) && kit),
-      },
-      ...others,
-    },
+    ...(Object.keys(_meta).length && { _meta }),
   };
   return product.result?.(made, reply, action) ?? made;
 }
+
+/** The tools that this caller finds. */
+const offeredTo = <R, S>({
+  product,
+  entered: { scopes },
+}: Pick<Asked<R, S>, "product" | "entered">) =>
+  Effect.filter(product.tools, ({ action }) =>
+    told<boolean, R>(product.offers?.(action, scopes) ?? scopes.includes(action.scope)),
+  );
 
 /** What a method answers. Lists of a server do not change while it runs, and belong to who asked. */
 const answerTo = Effect.fnUntraced(function* <R, S>(
@@ -139,9 +139,7 @@ const answerTo = Effect.fnUntraced(function* <R, S>(
       if (isNewest) break;
       return {};
     case "tools/list": {
-      const offers: (action: Action<R>) => Told<boolean, R> = (action) =>
-        product.offers?.(action, entered.scopes) ?? entered.scopes.includes(action.scope);
-      const offered = yield* Effect.filter(tools, ({ action }) => told(offers(action)));
+      const offered = yield* offeredTo({ product, entered });
       return { tools: offered.map(({ tool }) => tool), ...kept };
     }
     case "tools/call": {
@@ -164,7 +162,9 @@ const answerTo = Effect.fnUntraced(function* <R, S>(
     case "resources/list": {
       if (!panel && !resources) break;
       const more = resources ? yield* told(resources.list) : [];
-      return { resources: [...(panel ? [panel.resource] : []), ...more], ...kept };
+      const isOpened =
+        panel && (yield* offeredTo({ product, entered })).some(({ action }) => action.opensPanel);
+      return { resources: [...(isOpened ? [panel.resource] : []), ...more], ...kept };
     }
     case "resources/templates/list": {
       if (!panel && !resources) break;

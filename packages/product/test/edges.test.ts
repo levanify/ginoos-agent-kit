@@ -1,13 +1,28 @@
 /** The doors of a product, tried by clients that are not ours. */
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Client as OldClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as OldTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Context, Effect, Exit, Ref, Scope } from "effect";
-import { webHandler } from "../src/effect/index.ts";
-import { serve, serveStdio } from "../src/effect/node.ts";
+import { Context, Effect, Exit, Ref, Schema, Scope } from "effect";
+import {
+  action,
+  httpApp,
+  int,
+  NotAllowed,
+  type Respond,
+  recorded,
+  respond,
+  typedQuery,
+  undescribed,
+  webHandler,
+} from "../src/effect/index.ts";
+import { files, serve, serveStdio } from "../src/effect/node.ts";
 import { contractCases } from "../src/effect/testing.ts";
 import { app, by, heard, Notes, notes, stored } from "./notes.ts";
 
@@ -214,6 +229,50 @@ test("standard input works for clients of every age", async () => {
   assert.equal(of("b").result.structuredContent.text, "One");
   assert.equal(of(null).error.code, -32700);
   assert.equal(answers.length, 3);
+});
+
+test("a route that is no action is reported as well, in the words that the product chose", async () => {
+  const entered = await Effect.runPromise(by(new Request("http://x", { headers: signedIn })));
+  const strict = {
+    ...notes,
+    outcomeOf: (status: number) => (status === 403 ? "denied" : "failed"),
+  } as const;
+  const after = async (work: Effect.Effect<Response, NotAllowed | Respond>) => {
+    heard.length = 0;
+    const named = { action: "upload", trace: null, item: "n_1" };
+    await Effect.runPromiseExit(recorded(strict, entered, named, work));
+    return heard;
+  };
+  const report = { action: "upload", trace: null, item: "n_1", ms: "number" };
+  const no = new NotAllowed({ message: "No." });
+  assert.deepEqual(await after(Effect.succeed(new Response())), [{ ...report, outcome: "ok" }]);
+  assert.deepEqual(await after(Effect.fail(no)), [{ ...report, outcome: "denied" }]);
+  assert.deepEqual(await after(Effect.die("bug")), [{ ...report, outcome: "failed" }]);
+  const gone = new Response(null, { status: 410 });
+  assert.deepEqual(await after(respond(gone)), [{ ...report, outcome: "failed" }]);
+});
+
+test("a query is read as the input of the action says", () => {
+  const { inputSchema } = action({
+    ...{ name: "find", description: "Find.", scope: "read" },
+    input: { text: Schema.String, limit: int, tags: Schema.Array(Schema.String) },
+    ...{ answer: undescribed, errors: [], run: () => Effect.succeed({}) },
+  });
+  const query = { text: "12", limit: "12", tags: '["a"]', other: "[" };
+  const read = { text: "12", limit: 12, tags: ["a"], other: "[" };
+  assert.deepEqual(typedQuery(query, { inputSchema }), read);
+});
+
+test("the files of a page are served, and TypeScript arrives as JavaScript", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "files-"));
+  const at = (name: string) => pathToFileURL(join(folder, name));
+  writeFileSync(at("page.ts"), 'import { a } from "./state.ts";\nconst b: number = a;\n');
+  const open = files({ "/page.js": at("page.ts") });
+  rmSync(folder, { recursive: true });
+  const page = await Effect.runPromise(webHandler(httpApp({ open, routes: [] })));
+  const answer = await page(new Request("http://x/page.js"));
+  assert.equal(answer.headers.get("content-type"), "text/javascript");
+  assert.match(await answer.text(), /^import \{ a \} from "\.\/state\.js";\nconst b\s+= a;\n$/);
 });
 
 for (const { name, run } of contractCases(

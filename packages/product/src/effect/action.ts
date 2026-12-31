@@ -72,6 +72,8 @@ export interface About<Name extends string = string> {
   readonly path?: `/${string}`;
   /** Left out: GET for `read`, else POST. */
   readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Of the body over HTTP. Left out: as much as the app takes. */
+  readonly maxBytes?: number;
   /** `false`: only programs have it, over HTTP. */
   readonly tool?: false;
   /** It replaces or removes something that people made. */

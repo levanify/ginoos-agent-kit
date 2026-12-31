@@ -76,7 +76,7 @@ export const within = <S, RBy, const Routes extends readonly Route<unknown>[]>(
 
 const TRACE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 /** Agent Kit gives each call a trace, so that what both say about it can be joined. */
-const traceOf = ({ headers }: Request) => {
+export const traceOf = ({ headers }: Request) => {
   const trace = headers.get("x-kit-trace");
   return trace && TRACE.test(trace) ? trace.toLowerCase() : null;
 };
@@ -107,11 +107,11 @@ export const actionRoutes = <R, S, RBy>(
   {
     path: prefix,
     by,
-    query = (texts) => texts,
+    given = (ask, { method }) => (method === "GET" ? Effect.succeed(ask.query) : ask.json),
   }: Door<S, RBy> & {
     readonly path: `/${string}` | "";
-    /** What the texts of a query mean. Left out: they are texts. See `typedQuery`. */
-    readonly query?: (texts: Readonly<Record<string, string>>, action: Action<unknown>) => object;
+    /** What was asked, without the fields of the path, which come from there. Left out: the query of a GET, else the body. */
+    readonly given?: (ask: Ask, action: Action<unknown>) => Effect.Effect<object, No>;
   },
 ): Route<RBy | Exclude<R, S>>[] =>
   product.actions.flatMap((action) => {
@@ -123,18 +123,22 @@ export const actionRoutes = <R, S, RBy>(
       `${prefix}${path}` as `/${string}`,
       Effect.fnUntraced(function* (ask) {
         const entered = yield* by(ask);
-        const given = method === "GET" ? query(ask.query, action) : yield* ask.json;
+        const asked = yield* given(ask, action);
         const inPath = Object.fromEntries(named.map((name) => [name, ask.params[name]]));
-        const input = { ...given, ...inPath };
+        const input = { ...asked, ...inPath };
         const trace = traceOf(ask.request);
         const { data, extras } = yield* perform(product, action, entered, input, trace);
         if (!extras.file) return Response.json(data);
         const { type, bytes, headers } = extras.file;
         return new Response(bytes, { headers: { "content-type": type, ...headers } });
       }),
+      action.maxBytes === undefined ? {} : { maxBytes: action.maxBytes },
     );
   });
-/** Reads numbers, booleans, lists and objects of a query as JSON, where the input of the action is no text. */
+/**
+ * Reads numbers, booleans, lists and objects of a query as JSON, where the input of the action is no text:
+ * `given: (ask, action) => action.method === "GET" ? Effect.succeed(typedQuery(ask.query, action)) : ask.json`.
+ */
 export function typedQuery(
   texts: Readonly<Record<string, string>>,
   { inputSchema }: Pick<Action<unknown>, "inputSchema">,

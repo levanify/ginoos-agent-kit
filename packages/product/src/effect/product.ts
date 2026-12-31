@@ -1,7 +1,6 @@
 /** A product: its actions, and how it speaks. Every door is made from it. */
 import { Cause, Clock, type Context, Effect, Exit, Result } from "effect";
 import type { KitTool } from "../contract.ts";
-import type { PanelPage } from "../page.ts";
 import type { About, Action, Part, Reply, WrongInput } from "./action.ts";
 import {
   Invalid,
@@ -15,10 +14,11 @@ import {
 import { type Problem, problemText } from "./explain.ts";
 import { inputJsonSchema } from "./json-schema.ts";
 
+export type Outcome = "ok" | "denied" | "refused" | "failed";
 /** What Agent Access hears of one call. */
 export interface Done {
   readonly action: string;
-  readonly outcome: "ok" | "refused" | "failed";
+  readonly outcome: Outcome;
   readonly trace: string | null;
   readonly item: string | undefined;
   readonly ms: number;
@@ -53,6 +53,12 @@ export interface Resource {
   readonly name: string;
   readonly mimeType?: string;
   readonly [key: string]: unknown;
+}
+
+/** A page that a chat app shows, as `resources/list` and `resources/read` give it. */
+export interface Panel {
+  readonly resource: Resource;
+  readonly contents: { readonly uri: string; readonly [key: string]: unknown };
 }
 
 /** How a product says no. Each one keeps the form that its callers know. */
@@ -122,8 +128,8 @@ export interface ProductAbout<
   readonly version: string;
   readonly instructions?: Told<string, RInstructions>;
   readonly actions: Actions;
-  /** From `panelPage`. Actions with `opensPanel` open it. */
-  readonly panel?: PanelPage;
+  /** From `panelPage`, or a page of your own. Actions with `opensPanel` open it. Who has none of them does not find it. */
+  readonly panel?: Panel;
   /** More than the panel. `read` gets every address that is not the panel's. */
   readonly resources?: {
     readonly list: Told<readonly Resource[], RResources>;
@@ -148,6 +154,8 @@ export interface ProductAbout<
   readonly allows?: (action: AnyAction, scopes: readonly string[]) => boolean;
   /** The ID of what a call was about, from what was asked and answered. Never what somebody wrote. */
   readonly item?: (given: unknown, data: unknown) => string | undefined;
+  /** What Agent Access hears of a refusal with this status. Left out: `failed` for 500, else `refused`. */
+  readonly outcomeOf?: (status: number) => Outcome;
   /** The last word on how a tool looks: a prefix, or fields that only this product has. */
   readonly tool?: (made: Tool, action: AnyAction) => Tool;
   /** The last word on the result of a tool. */
@@ -204,7 +212,7 @@ export function product<
   };
 }
 
-function toolOf(action: Action<unknown>, panel: PanelPage | undefined): Tool {
+function toolOf(action: Action<unknown>, panel: Panel | undefined): Tool {
   const { name, title, description, scope, kit, answer } = action;
   const ui = {
     ...(action.opensPanel && panel && { resourceUri: panel.resource.uri }),
@@ -236,12 +244,13 @@ function toolOf(action: Action<unknown>, panel: PanelPage | undefined): Tool {
  * calls this. A failure is a refusal that can be said as it is.
  */
 export const perform = Effect.fnUntraced(function* <R, S>(
-  { refusals, allows, item }: Product<R>,
+  product: Product<R>,
   action: Action<R>,
   entered: Entered<S>,
   given: unknown,
   trace: string | null,
 ): Effect.fn.Return<Reply<unknown>, Refusal, Exclude<R, S>> {
+  const { refusals, allows, item } = product;
   const started = yield* Clock.currentTimeNanos;
   const work: Effect.Effect<Reply<unknown>, Refusal | WrongInput, R> = allows(
     action,
@@ -250,16 +259,47 @@ export const perform = Effect.fnUntraced(function* <R, S>(
     ? action.run(given)
     : Effect.fail(refusals.scope(action));
   const exit = yield* Effect.exit(Effect.provideContext(work, entered.services));
-  const ms = Number((yield* Clock.currentTimeNanos) - started) / 1e6;
   const result = yield* resultOf(exit, refusals, action.name);
   // The panel looks for news by itself. That is nothing that the agent did.
-  if (entered.record && !(action.hidden && action.scope === "read")) {
+  if (!(action.hidden && action.scope === "read")) {
     const reply = Result.isSuccess(result) ? result.success : undefined;
-    const outcome = reply ? "ok" : failureOf(exit) ? "refused" : "failed";
     const about = reply?.extras.item ?? item?.(given, reply?.data);
-    yield* entered.record({ action: action.name, outcome, trace, item: about, ms });
+    const status = Result.isFailure(result) ? result.failure.status : 200;
+    yield* report(product, entered, started, status, { action: action.name, trace, item: about });
   }
   return yield* Effect.fromResult(result);
+});
+type Named = Pick<Done, "action" | "trace" | "item">;
+const report = Effect.fnUntraced(function* (
+  { outcomeOf = usualOutcome }: Pick<Product<never>, "outcomeOf">,
+  { record }: Pick<Entered<never>, "record">,
+  started: bigint,
+  status: number,
+  named: Named,
+) {
+  if (!record) return;
+  const ms = Number((yield* Clock.currentTimeNanos) - started) / 1e6;
+  yield* record({ ...named, outcome: status < 400 ? "ok" : outcomeOf(status), ms });
+});
+const usualOutcome = (status: number): Outcome => (status === 500 ? "failed" : "refused");
+/** For a route that is no action, such as an upload: Agent Access hears of it in the same way. */
+export const recorded = Effect.fnUntraced(function* <R, S, E extends Refusal | Respond, RWork>(
+  product: Product<R>,
+  entered: Entered<S>,
+  named: Named,
+  work: Effect.Effect<Response, E, RWork>,
+): Effect.fn.Return<Response, E, Exclude<RWork, S>> {
+  const started = yield* Clock.currentTimeNanos;
+  const exit = yield* Effect.exit(Effect.provideContext(work, entered.services));
+  const error = failureOf(exit);
+  const response = Exit.isSuccess(exit)
+    ? exit.value
+    : isRespond(error)
+      ? error.response
+      : undefined;
+  const status = response?.status ?? (isRefusal(error) ? error.status : 500);
+  yield* report(product, entered, started, status, named);
+  return yield* exit;
 });
 
 const failureOf = <E>(exit: Exit.Exit<unknown, E>): E | undefined => {
