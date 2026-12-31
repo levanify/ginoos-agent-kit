@@ -41,11 +41,12 @@ for (const p of ['gmail', 'outlook'] as const) {
   })
 }
 test('a provider that wants to be left alone says for how long in seconds or with a date', async () => {
-  const at = Date.now() + 300000
+  // A date in a header has whole seconds. It is that moment, however long everything before it took.
+  const at = Math.ceil(Date.now() / 1000) * 1000 + 3600000
   for (const [said, wait] of [
     ['30', 30000],
-    [new Date(at).toUTCString(), 300000],
-    [new Date(at - 900000).toUTCString(), 60000],
+    [new Date(at).toUTCString(), undefined],
+    [new Date(at - 7200000).toUTCString(), 60000],
     ['soon', 60000],
   ] as const) {
     const { a, api, db } = await fake('gmail', () =>
@@ -53,8 +54,10 @@ test('a provider that wants to be left alone says for how long in seconds or wit
     )
     const before = Date.now()
     await assert.rejects(api.metadata('id'), /limit/)
-    const waits = must((await db.account(whoOf(a), a.id)).backoff) - before
-    assert.ok(waits > wait - 2000 && waits < wait + 30000, said + ' gave ' + waits)
+    const after = Date.now(),
+      until = must((await db.account(whoOf(a), a.id)).backoff)
+    if (wait === undefined) assert.ok(Math.abs(until - at) < 2, said + ' gave ' + until)
+    else assert.ok(until >= before + wait && until <= after + wait, said + ' gave ' + (until - before))
   }
 })
 test('rotated refresh grant saved, origin checks, authorization failures and quota backoff', async () => {
