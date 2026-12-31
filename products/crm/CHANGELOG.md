@@ -1,3 +1,18 @@
+# Unreleased · Written with Effect
+
+- Tools, endpoints, commands, pages and stored data are the same. Update and start, nothing else has to be done.
+- When the server is told to stop, a write that is running is saved, answered and reported to Agent Access first.
+- An import shows and saves the file that was chosen last, also when an earlier and larger one is read later.
+- **The log no longer holds what an unexpected error says, because that can be what people wrote.** It holds the kind of error and its place in the code.
+- Wrong settings are named in one sentence. `CRM_ORIGIN`, `CRM_NAME` or `CRM_TOKEN` without a value count as not set.
+- A group of more than 100 MCP messages in one request is refused.
+- The page loads 210 kB instead of 107 kB, compressed.
+
+For programs that import the package:
+
+- `schemas`, `changes` and `filters` throw a `CrmError` with the code `invalid` and the list `issues`, and no longer a `ZodError`. `parse` and `safeParse` are what is left of Zod.
+- New: `agent-crm-sdk/effect`, one call with typed refusals for programs on Effect. They need exactly `effect` 4.2.3.
+
 # v0.4.0 · Postgres
 
 - CRM keeps its data in Postgres: on a server that `DATABASE_URL` names, or built in, without anything to install. Several CRM servers can share one database.
