@@ -12,13 +12,19 @@ export interface Gateway {
   /** When Agent Access has what agents did. */
   recorded(): Promise<void>;
 }
-/** Throws when a setting is wrong. */
-export function gateway(env: Env, log?: (entry: Entry) => void): Gateway {
+/** Throws when a setting is wrong. `more` can bring a clock that stands still. */
+export function gateway(
+  env: Env,
+  log?: (entry: Entry) => void,
+  more: Layer.Layer<never> = Layer.empty,
+): Gateway {
   const settings = Effect.runSync(readSettings(env));
   const journal = log
     ? Layer.succeed(Journal, { write: (entry) => Effect.sync(() => log(entry)) })
     : standardOutput;
-  const runtime = ManagedRuntime.make(Layer.merge(live(settings), journal));
+  const runtime = ManagedRuntime.make(
+    Layer.provideMerge(Layer.merge(live(settings), journal), more),
+  );
   const handle = handlerOf(appOf(settings));
   return {
     fetch: (request) => runtime.runPromise(handle(request), { signal: request.signal }),

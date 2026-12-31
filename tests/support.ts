@@ -126,7 +126,7 @@ export async function kit(
   };
   return { env, logs, raw, send, ask, call, reported };
 }
-const AGENT = {
+export const AGENT = {
   authorization: "Bearer private-token",
   "content-type": "application/json",
   accept: "application/json, text/event-stream",
