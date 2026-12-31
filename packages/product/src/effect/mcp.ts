@@ -31,7 +31,7 @@ const HEADERS_DISAGREE = -32020;
 const UNSUPPORTED = -32022;
 
 /** An error of the protocol, and not an answer of a tool. */
-class Wrong extends Schema.TaggedError<Wrong>()("Wrong", {
+class Wrong extends Schema.TaggedError<Wrong, { readonly brand: unique symbol }>()("Wrong", {
   code: Schema.Number,
   message: Schema.String,
   data: Schema.optionalKey(Schema.Unknown),
