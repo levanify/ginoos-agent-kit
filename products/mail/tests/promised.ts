@@ -213,9 +213,9 @@ type Services = Layer.Success<ReturnType<typeof partsOf>>
 export class Authorization {
   config: Config
   runtime: ManagedRuntime.ManagedRuntime<Services, unknown>
-  constructor(db: Store, config: Config) {
+  constructor(db: Store, config: Config, watching: Layer.Layer<never> = Layer.empty) {
     this.config = config
-    this.runtime = ManagedRuntime.make(partsOf(db, config))
+    this.runtime = ManagedRuntime.make(Layer.provideMerge(partsOf(db, config), watching))
   }
   run<A, E>(work: Effect.Effect<A, E, Services>) {
     return this.runtime.runPromise(work)
@@ -242,9 +242,10 @@ export class Service {
   auth: Authorization
   /** What runs here without a request. */
   backgrounds: Background['Service'][] = []
-  constructor(db: Store, config: Config) {
+  /** `watching` hears what the server logs and traces. */
+  constructor(db: Store, config: Config, watching?: Layer.Layer<never>) {
     this.db = db
-    this.auth = new Authorization(db, config)
+    this.auth = new Authorization(db, config, watching)
   }
   work<A, E>(work: Effect.Effect<A, E, Services>) {
     return this.auth.run(work)
