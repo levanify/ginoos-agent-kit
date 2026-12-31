@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import * as fc from "fast-check";
 import {
-  type Command,
   empty,
   isNewer,
   type Me,
@@ -13,6 +12,7 @@ import {
   shown,
   update,
   type View,
+  type Wanted,
 } from "../public/state.ts";
 import { type Content, NoteId } from "../src/model.ts";
 import { must, runs } from "./support.ts";
@@ -38,35 +38,35 @@ function open() {
     return { id, revision, ...must(notes.get(id)?.at(-1)), updated, history: [], writable: true };
   };
   /** What the page asked for and has no answer to. */
-  const waiting: Command[] = [];
+  const waiting: Wanted[] = [];
   let model: Model = empty("");
   function tell(message: Message) {
-    const [next, commands] = update(model, message);
+    const [next, allWanted] = update(model, message);
     model = next;
-    waiting.push(...commands.filter((command) => !["address", "select title"].includes(command.do)));
-    return commands;
+    waiting.push(...allWanted.filter((wanted) => !["address", "select title"].includes(wanted.do)));
+    return allWanted;
   }
-  function answerTo(command: Command): Message {
+  function answerTo(wanted: Wanted): Message {
     const problem = { message: "The note was changed since.", code: "changed_since" };
-    switch (command.do) {
+    switch (wanted.do) {
       case "view":
-        return { is: "viewed", view: view(command.id === plan ? plan : other), isNew: false };
+        return { is: "viewed", view: view(wanted.id === plan ? plan : other), isNew: false };
       case "write": {
-        const id = command.id === plan ? plan : other;
-        const { revision, from, ...content } = command.input;
+        const id = wanted.id === plan ? plan : other;
+        const { revision, from, ...content } = wanted.input;
         const all = must(notes.get(id));
-        if (revision !== all.length) return { is: "failed", command, problem };
+        if (revision !== all.length) return { is: "failed", wanted, problem };
         all.push(from === undefined ? { ...must(all.at(-1)), ...content } : must(all[from - 1]));
-        return { is: "written", command, saved: view(id) };
+        return { is: "written", wanted, saved: view(id) };
       }
       default:
-        return { is: "listed", command, found: { notes: [], next: null } };
+        return { is: "listed", wanted, found: { notes: [], next: null } };
     }
   }
   /** Answers one of the requests that wait. */
   function answer(at = 0) {
-    const [command] = waiting.splice(at % (waiting.length || 1), 1);
-    if (command) tell(answerTo(command));
+    const [wanted] = waiting.splice(at % (waiting.length || 1), 1);
+    if (wanted) tell(answerTo(wanted));
   }
   function settle() {
     while (waiting.length) answer();
@@ -82,10 +82,10 @@ test("a second click on Save asks once, and a new note that did not work is trie
   tell({ is: "typed", ...mine });
   tell({ is: "save" });
   tell({ is: "save" });
-  assert.equal(waiting.filter((command) => command.do === "write").length, 1);
-  const [command] = tell({ is: "create", changeId: "one" });
-  tell({ is: "failed", command: must(command), problem: { message: "Away" } });
-  assert.deepEqual(tell({ is: "create", changeId: "two" }), [command]);
+  assert.equal(waiting.filter((wanted) => wanted.do === "write").length, 1);
+  const [wanted] = tell({ is: "create", changeId: "one" });
+  tell({ is: "failed", wanted: must(wanted), problem: { message: "Away" } });
+  assert.deepEqual(tell({ is: "create", changeId: "two" }), [wanted]);
   tell({ is: "created", id: other });
   assert.deepEqual(tell({ is: "create", changeId: "three" }), [{ do: "create", changeId: "three" }]);
 });
@@ -99,15 +99,15 @@ test("an answer that comes too late changes nothing", () => {
   assert.equal(model().open, before.open);
   const [old] = tell({ is: "searched", text: "a" });
   tell({ is: "searched", text: "ab" });
-  tell({ is: "listed", command: must(old), found: { notes: [], next: "old" } });
+  tell({ is: "listed", wanted: must(old), found: { notes: [], next: "old" } });
   assert.equal(model().found.next, null);
 });
 
 test("a note that cannot be opened leaves the one before", () => {
   const { tell, model, waiting } = open();
   tell({ is: "chosen", id: other });
-  const command = must(waiting.pop());
-  tell({ is: "failed", command, problem: { message: "Away" } });
+  const wanted = must(waiting.pop());
+  tell({ is: "failed", wanted, problem: { message: "Away" } });
   assert.deepEqual([model().chosen, model().open?.id, model().status], [plan, plan, { message: "Away" }]);
 });
 

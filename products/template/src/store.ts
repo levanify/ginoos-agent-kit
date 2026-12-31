@@ -18,7 +18,7 @@ import {
 import { append, fold } from "./rules.ts";
 
 const ShareRow = Schema.Struct({ principal: Principal, role: Role });
-const Receipt = Schema.Struct({ print: Schema.String, id: NoteId, revision: Revision });
+const Receipt = Schema.Struct({ input: Schema.String, id: NoteId, revision: Revision });
 /** A note that the actor may open in this role. Only `access` makes one. */
 type Opened = { readonly id: NoteId; readonly role: typeof Role.Type; readonly rows: NoteRows };
 type Refused = NoteNotFound | NotAllowed | DatabaseError;
@@ -123,18 +123,18 @@ const make = Effect.gen(function* () {
       find: Effect.fnUntraced(function* () {
         const first = yield* rowsOf.of(organization).one(
           Receipt,
-          `SELECT print, note AS id, revision FROM receipts
+          `SELECT input, note AS id, revision FROM receipts
            WHERE organization=$1 AND person=$2 AND connection=$3 AND change=$4`,
           ...call,
         );
         if (!first) return undefined;
         const answer = yield* past(yield* access(first.id, "viewer"), first.revision);
-        return { print: first.print, answer };
+        return { print: first.input, answer };
       }),
       keep: (_, { print, answer }) =>
         Effect.asVoid(
           rowsOf.about(organization, answer.id).run(
-            `INSERT INTO receipts(organization, note, revision, person, connection, change, print)
+            `INSERT INTO receipts(organization, note, revision, person, connection, change, input)
              VALUES($1, $2, $3, $4, $5, $6, $7)`,
             ...[answer.revision, ...call, print],
           ),
@@ -167,7 +167,7 @@ const make = Effect.gen(function* () {
         `SELECT DISTINCT note AS id, revision, title, updated
          FROM shares JOIN notes USING(organization, note) JOIN versions USING(organization, note, revision)
          WHERE organization=$1 AND principal = ANY($2::text[])
-           AND position($3 IN folded) > 0 AND ($4 = '' OR updated || note < $4 COLLATE "C")
+           AND strpos(folded, $3) > 0 AND ($4 = '' OR updated || note < $4 COLLATE "C")
          ORDER BY updated DESC, id DESC LIMIT 31`,
         ...[[...principals], fold(text), after],
       );

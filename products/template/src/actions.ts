@@ -1,6 +1,6 @@
 /** Everything that people and agents can do. AGENTS.md says what a new action needs besides its entry. */
 import type { KitItem } from "@agent-kit/product";
-import { action, Invalid, NotAllowed, reply, trimmed, withDefault } from "@agent-kit/product/effect";
+import * as Kit from "@agent-kit/product/effect";
 import { Effect, Schema } from "effect";
 import { Actor, Site } from "./actor.ts";
 import {
@@ -25,7 +25,7 @@ const changeId = Schema.optional(
   Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(128)),
 ).annotate({ description: "Choose one for each change. Send the same again if the answer got lost." });
 /** What everything about one note can refuse. */
-const aboutNote = [NoteNotFound, NotAllowed] as const;
+const aboutNote = [NoteNotFound, Kit.NotAllowed] as const;
 
 /** A note with the page where a person opens it. */
 const Linked = Schema.Struct({ ...Note.fields, url: Schema.String });
@@ -41,16 +41,16 @@ const mayWrite = Effect.fnUntraced(function* (note: NoteId) {
 });
 
 export const actions = [
-  action({
+  Kit.action({
     name: "list_notes",
     path: "/notes",
     description:
       "Find notes by title, 30 at once. Without a text, the ones changed last. `next` is there if there are more.",
     scope: "read",
     input: {
-      text: trimmed.check(Schema.isMaxCodePoints(200)).pipe(withDefault("")),
+      text: Kit.trimmed.check(Schema.isMaxCodePoints(200)).pipe(Kit.withDefault("")),
       after: Schema.String.check(Schema.isMaxCodePoints(100))
-        .pipe(withDefault(""))
+        .pipe(Kit.withDefault(""))
         .annotate({ description: "The `next` of the answer before, to get what follows." }),
     },
     kit: { home: { search: "text" } },
@@ -64,23 +64,23 @@ export const actions = [
           open: { tool: "read_note", arguments: { note: id } },
         }),
       );
-      return reply(found, { items });
+      return Kit.reply(found, { items });
     }),
   }),
-  action({
+  Kit.action({
     name: "create_note",
     path: "/notes",
     description: "Start a note. Only its owner sees it until they share it on its page.",
     scope: "write",
-    input: { title: Title.pipe(withDefault("Untitled")), body: Body.pipe(withDefault("")), changeId },
+    input: { title: Title.pipe(Kit.withDefault("Untitled")), body: Body.pipe(Kit.withDefault("")), changeId },
     kit: { start: "New note", retry: "key" },
     answer: Linked,
-    errors: [...aboutNote, Invalid],
+    errors: [...aboutNote, Kit.Invalid],
     run: Effect.fnUntraced(function* ({ changeId, ...content }) {
       return yield* linked(yield* (yield* Store).create(content, changeId));
     }),
   }),
-  action({
+  Kit.action({
     name: "read_note",
     path: "/notes/:note",
     description: "Read a note and its current revision, and show it beside the chat.",
@@ -92,10 +92,10 @@ export const actions = [
     errors: aboutNote,
     run: Effect.fnUntraced(function* ({ note }) {
       const found = yield* linked(yield* (yield* Store).read(note));
-      return reply(found, { writable: yield* mayWrite(note) });
+      return Kit.reply(found, { writable: yield* mayWrite(note) });
     }),
   }),
-  action({
+  Kit.action({
     name: "view_note",
     path: "/notes/:note/view",
     description: "What the panel and the page show, and ask for again to notice changes.",
@@ -112,10 +112,10 @@ export const actions = [
       const store = yield* Store;
       const writable = yield* mayWrite(note);
       const history = yield* store.history(note);
-      return reply({ ...(yield* linked(yield* store.read(note))), history, writable }, { writable });
+      return Kit.reply({ ...(yield* linked(yield* store.read(note))), history, writable }, { writable });
     }),
   }),
-  action({
+  Kit.action({
     name: "edit_note",
     path: "/notes/:note/edits",
     description: "Replace the title or the text of the revision that you read. What you leave out stays.",
@@ -128,7 +128,7 @@ export const actions = [
       return yield* linked(yield* (yield* Store).edit(note, revision, edits));
     }),
   }),
-  action({
+  Kit.action({
     name: "add_to_note",
     path: "/notes/:note/additions",
     description: "Add text at the end of a note. Needs no revision, because it replaces nothing.",
@@ -136,12 +136,12 @@ export const actions = [
     input: { ...id, text: Body.check(Schema.isMinCodePoints(1)), changeId },
     kit: { retry: "key" },
     answer: Linked,
-    errors: [...aboutNote, Invalid],
+    errors: [...aboutNote, Kit.Invalid],
     run: Effect.fnUntraced(function* ({ note, text, changeId }) {
       return yield* linked(yield* (yield* Store).add(note, text, changeId));
     }),
   }),
-  action({
+  Kit.action({
     name: "note_history",
     path: "/notes/:note/history",
     description: "The last 100 revisions: who made them, through which agent, and when.",
@@ -153,7 +153,7 @@ export const actions = [
       return { history: yield* (yield* Store).history(note) };
     }),
   }),
-  action({
+  Kit.action({
     name: "restore_note",
     path: "/notes/:note/restore",
     description: "Undo: save an earlier revision as the newest one. The history stays complete.",
@@ -161,7 +161,7 @@ export const actions = [
     destructive: true,
     input: { ...target, from: Revision },
     answer: Linked,
-    errors: [...aboutNote, ChangedSince, Invalid],
+    errors: [...aboutNote, ChangedSince, Kit.Invalid],
     run: Effect.fnUntraced(function* ({ note, revision, from }) {
       return yield* linked(yield* (yield* Store).restore(note, revision, from));
     }),

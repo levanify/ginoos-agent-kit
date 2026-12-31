@@ -11,7 +11,7 @@ const name = `agent-${product.handle}`;
 const asked = Schema.decodeUnknownOption(Schema.Struct({ note: NoteId }));
 const answered = Schema.decodeUnknownOption(Schema.Struct({ id: NoteId }));
 
-export const notes = define({
+export const notesProduct = define({
   name,
   title: product.title,
   version: product.version,

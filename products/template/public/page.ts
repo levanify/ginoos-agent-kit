@@ -1,7 +1,6 @@
 /** Draws the state, tells it what happened, and does what it asks for. The decisions are in `state.ts`. */
 import type { Note } from "../src/model.ts";
 import {
-  type Command,
   empty,
   isNewer,
   type Me,
@@ -11,6 +10,7 @@ import {
   shown,
   update,
   type View,
+  type Wanted,
 } from "./state.ts";
 
 function element<Kind extends HTMLElement>(id: string, kind: new () => Kind): Kind {
@@ -34,10 +34,10 @@ const address = new URLSearchParams(location.search);
 let model = empty(address.get("organization") ?? "");
 function tell(message: Message) {
   const before = model;
-  const [next, commands] = update(model, message);
+  const [next, allWanted] = update(model, message);
   model = next;
   draw(model, before);
-  for (const command of commands) void perform(command);
+  for (const wanted of allWanted) void perform(wanted);
 }
 
 async function call<Answer>(path: string, input?: object): Promise<Answer> {
@@ -53,35 +53,35 @@ const within = (path: string) => `${encodeURIComponent(model.organization)}/${pa
 const problemOf = (error: unknown): Problem =>
   error instanceof Error ? { message: error.message, code: error.cause } : { message: String(error) };
 
-async function perform(command: Command) {
+async function perform(wanted: Wanted) {
   try {
-    await done(command);
+    await done(wanted);
   } catch (error) {
-    tell({ is: "failed", command, problem: problemOf(error) });
+    tell({ is: "failed", wanted, problem: problemOf(error) });
   }
 }
-async function done(command: Command) {
-  switch (command.do) {
+async function done(wanted: Wanted) {
+  switch (wanted.do) {
     case "list": {
-      const { text, after } = command;
+      const { text, after } = wanted;
       const found = await call<Model["found"]>(within(`notes?${new URLSearchParams({ text, after })}`));
-      return tell({ is: "listed", command, found });
+      return tell({ is: "listed", wanted, found });
     }
     case "view": {
-      const view = await call<View>(within(`notes/${command.id}/view`));
-      return tell({ is: "viewed", view, isNew: command.isNew ?? false });
+      const view = await call<View>(within(`notes/${wanted.id}/view`));
+      return tell({ is: "viewed", view, isNew: wanted.isNew ?? false });
     }
     case "create": {
-      const { id } = await call<Note>(within("notes"), { changeId: command.changeId });
+      const { id } = await call<Note>(within("notes"), { changeId: wanted.changeId });
       return tell({ is: "created", id });
     }
     case "write": {
-      const { id, what, input } = command;
-      return tell({ is: "written", command, saved: await call<Note>(within(`notes/${id}/${what}`), input) });
+      const { id, what, input } = wanted;
+      return tell({ is: "written", wanted, saved: await call<Note>(within(`notes/${id}/${what}`), input) });
     }
     case "address": {
       const { organization } = model;
-      return history.replaceState(null, "", `?${new URLSearchParams({ organization, note: command.id })}`);
+      return history.replaceState(null, "", `?${new URLSearchParams({ organization, note: wanted.id })}`);
     }
     case "select title":
       return title.select();

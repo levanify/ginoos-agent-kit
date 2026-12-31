@@ -14,9 +14,9 @@ import {
 import { files, textFile } from "@agent-kit/product/effect/node";
 import { Context, Effect } from "effect";
 import { Actor } from "./actor.ts";
-import { notes } from "./mcp.ts";
+import { notesProduct } from "./mcp.ts";
 import { product } from "./product.ts";
-import { isHealthy, shareNote } from "./sharing.ts";
+import { isHealthy, shareNote, sharingPath } from "./sharing.ts";
 
 const file = (name: string) => new URL(`../public/${name}`, import.meta.url);
 const shareElement = import.meta.resolve("@agent-access/client/share-element");
@@ -62,7 +62,7 @@ export function appAt(origin: string) {
       route("GET", "/healthz", () =>
         Effect.as(isHealthy, Response.json({ ok: true, version: product.version })),
       ),
-      openApiRoute(notes, {
+      openApiRoute(notesProduct, {
         ...{ path: "/v1/openapi.json", title: product.title, version: product.version },
         server: `${origin}/v1`,
         refused: { also: ["unauthorized", "forbidden", "upstream"] },
@@ -96,18 +96,16 @@ export function appAt(origin: string) {
           return Response.json({ name: person.name, organizations, connecting });
         }),
       ),
-      mcpRoute(notes, { by: agent }),
-      ...actionRoutes(notes, { path: "/v1", by: agent }),
-      ...actionRoutes(notes, { path: organization, by: person }),
+      mcpRoute(notesProduct, { by: agent }),
+      ...actionRoutes(notesProduct, { path: "/v1", by: agent }),
+      ...actionRoutes(notesProduct, { path: organization, by: person }),
       ...within(organization, (ask) => Effect.map(person(ask), ({ services }) => services), [
-        route(["GET", "POST", "DELETE"], "/notes/:note/sharing", ({ params, request }) =>
-          shareNote(params.note ?? "", request),
-        ),
+        route(["GET", "POST", "DELETE"], sharingPath, shareNote),
       ]),
     ],
     headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
     /** Enough for the longest note in every alphabet. */
     maxBytes: 256 * 1024,
-    refusals: notes.refusals,
+    refusals: notesProduct.refusals,
   });
 }

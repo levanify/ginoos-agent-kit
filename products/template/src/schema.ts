@@ -20,7 +20,7 @@ export const STEPS: readonly string[] = [
    CREATE INDEX shared_with ON shares(organization, principal);
    CREATE TABLE receipts(
      organization text NOT NULL, note text NOT NULL, revision integer NOT NULL,
-     person text NOT NULL, connection text NOT NULL, change text NOT NULL, print text NOT NULL,
+     person text NOT NULL, connection text NOT NULL, change text NOT NULL, input text NOT NULL,
      PRIMARY KEY(organization, person, connection, change),
      FOREIGN KEY(organization, note) REFERENCES notes);`,
 ];

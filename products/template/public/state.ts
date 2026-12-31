@@ -36,7 +36,7 @@ type Write = {
   readonly draft?: Draft | undefined;
 };
 /** What the server is asked, or the browser is told. */
-export type Command =
+export type Wanted =
   | { readonly do: "list"; readonly text: string; readonly after: string }
   | { readonly do: "view"; readonly id: string; readonly isNew?: boolean }
   | { readonly do: "create"; readonly changeId: string }
@@ -52,18 +52,18 @@ export type Message =
   | { readonly is: "create"; readonly changeId: string }
   | { readonly is: "searched"; readonly text: string }
   | { readonly is: "moved"; readonly after: string }
-  | { readonly is: "listed"; readonly command: Command; readonly found: Model["found"] }
+  | { readonly is: "listed"; readonly wanted: Wanted; readonly found: Model["found"] }
   | { readonly is: "viewed"; readonly view: View; readonly isNew: boolean }
   | { readonly is: "created"; readonly id: string }
-  | { readonly is: "written"; readonly command: Write; readonly saved: Note }
-  | { readonly is: "failed"; readonly command: Command; readonly problem: Problem };
-type Next = readonly [Model, readonly Command[]];
+  | { readonly is: "written"; readonly wanted: Write; readonly saved: Note }
+  | { readonly is: "failed"; readonly wanted: Wanted; readonly problem: Problem };
+type Next = readonly [Model, readonly Wanted[]];
 
 export const empty = (organization: string): Model => ({
   ...{ organization, drafts: new Map(), text: "", after: "", saving: false, status: "" },
   found: { notes: [], next: null },
 });
-const list = ({ text, after }: Model): Command => ({ do: "list", text, after });
+const list = ({ text, after }: Model): Wanted => ({ do: "list", text, after });
 /** What the fields hold. */
 export const shown = ({ drafts, open }: Model): Content | undefined => open && (drafts.get(open.id) ?? open);
 /** Whether somebody else saved it since something was typed into it. */
@@ -81,33 +81,33 @@ function withDraft({ drafts }: Model, id: string, draft: Draft | undefined): Mod
   else next.delete(id);
   return next;
 }
-function write(model: Model, command: Write): Next {
+function write(model: Model, wanted: Write): Next {
   // A second click while the first is on its way asks for the same.
   if (model.saving) return [model, []];
-  return [{ ...model, saving: true, status: "" }, [command]];
+  return [{ ...model, saving: true, status: "" }, [wanted]];
 }
 function written(model: Model, { what, id, draft }: Write, saved: Note): Next {
   const { open, chosen } = model;
   const now = model.drafts.get(id);
   // What was typed while it was on its way is not saved yet, and is for the new revision.
-  const rest = now === draft ? undefined : now && { ...now, revision: saved.revision };
+  const stays = now === draft ? undefined : now && { ...now, revision: saved.revision };
   const next: Model = {
     ...{ ...model, saving: false, status: "Saved" },
-    ...(what === "edits" && { drafts: withDraft(model, id, rest) }),
+    ...(what === "edits" && { drafts: withDraft(model, id, stays) }),
     ...(open?.id === id && { open: { ...open, ...saved } }),
   };
   return [next, [chosen === id ? { do: "view", id } : list(next)]];
 }
-function failed(before: Model, command: Command, problem: Problem): Next {
+function failed(before: Model, wanted: Wanted, problem: Problem): Next {
   const model: Model = { ...before, status: problem };
-  if (command.do === "view" && model.chosen === command.id) {
+  if (wanted.do === "view" && model.chosen === wanted.id) {
     // The one before is still there.
-    const { chosen: _, ...rest } = model;
-    return [rest.open ? { ...rest, chosen: rest.open.id } : rest, []];
+    const { chosen: _, ...others } = model;
+    return [others.open ? { ...others, chosen: others.open.id } : others, []];
   }
-  if (command.do !== "write") return [model, []];
-  const isOld = problem.code === "changed_since" && model.chosen === command.id;
-  return [{ ...model, saving: false }, isOld ? [{ do: "view", id: command.id }] : []];
+  if (wanted.do !== "write") return [model, []];
+  const isOld = problem.code === "changed_since" && model.chosen === wanted.id;
+  return [{ ...model, saving: false }, isOld ? [{ do: "view", id: wanted.id }] : []];
 }
 
 export function update(before: Model, message: Message): Next {
@@ -156,8 +156,8 @@ export function update(before: Model, message: Message): Next {
       return [next, [list(next)]];
     }
     case "listed": {
-      const { command, found } = message;
-      const isLate = command.do !== "list" || command.text !== before.text || command.after !== before.after;
+      const { wanted, found } = message;
+      const isLate = wanted.do !== "list" || wanted.text !== before.text || wanted.after !== before.after;
       return [isLate ? before : { ...before, found }, []];
     }
     case "viewed": {
@@ -165,7 +165,7 @@ export function update(before: Model, message: Message): Next {
       // Another one was chosen since.
       if (before.chosen !== view.id) return [before, []];
       const next = { ...before, open: view };
-      const select: Command[] = isNew ? [{ do: "select title" }] : [];
+      const select: Wanted[] = isNew ? [{ do: "select title" }] : [];
       return [next, [{ do: "address", id: view.id }, ...select, list(next)]];
     }
     case "created": {
@@ -173,8 +173,8 @@ export function update(before: Model, message: Message): Next {
       return choose(next, message.id, true);
     }
     case "written":
-      return written(before, message.command, message.saved);
+      return written(before, message.wanted, message.saved);
     case "failed":
-      return failed(before, message.command, message.problem);
+      return failed(before, message.wanted, message.problem);
   }
 }

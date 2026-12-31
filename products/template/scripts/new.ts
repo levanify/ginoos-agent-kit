@@ -37,18 +37,36 @@ for (const word of [name, item]) {
   } catch {
     throw Error(`"${word}" is a word of JavaScript or SQL. Choose another name or --item.`);
   }
-  if (
-    run("git", "ls-files", "src", "public")
-      .split("\n")
-      .some((path) => path && has(path, word))
-  )
+  if (clashes(word === item ? "note" : "notes", word))
     throw Error(
       `The code uses the word "${word}" for something else already. Choose another name or --item.`,
     );
 }
 await database.close();
-function has(path: string, word: string) {
-  return new RegExp(`\\b${word}\\b`, "i").test(readFileSync(path, "utf8"));
+/** The type of one of them. A product of sites has a class `Site` already, for example. */
+const type = capital(item) + (clashes("Note", capital(item)) ? "Item" : "");
+
+/** Whether a file has both, so that nobody could tell them apart when `was` is called `word`. */
+function clashes(was: string, word: string) {
+  return run("git", "ls-files", "src", "public")
+    .split("\n")
+    .some((path) => {
+      if (!path) return false;
+      const words = new Set(ownWords(path).match(/\w+/g));
+      return words.has(was) && words.has(word);
+    });
+}
+/** Options of the shared packages. They stand where no name of ours does. */
+const OPTIONS = /\b(errors|lock|print)\b/g;
+/** Without comments, names of files, and what is reached through something else, as `reply` in `Kit.reply`. */
+function ownWords(path: string) {
+  const all = readFileSync(path, "utf8");
+  if (!path.endsWith("s") || path.endsWith(".css")) return all;
+  return all
+    .replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, "")
+    .replace(/ from "[^"]*"/g, "")
+    .replace(OPTIONS, "")
+    .replace(/(?<!\.)\.\w+|static readonly \w+/g, "");
 }
 
 rmSync("tests/new", { recursive: true });
@@ -71,6 +89,7 @@ for (const path of run("git", "ls-files").split("\n")) {
     .replace(/(?<![a-z])notes(?![a-z])/g, name)
     .replace(/(?<![a-z])note(?![a-z])/g, item)
     .replace(/Notes(?![a-z])/g, capital(name))
+    .replace(/\bNote\b/g, path.endsWith(".ts") ? type : capital(item))
     .replace(/Note(?![a-z])/g, capital(item))
     .replace(/\b4700\b/g, port);
   if (after !== before) writeFileSync(path, after);
