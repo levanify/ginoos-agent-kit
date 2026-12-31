@@ -61,7 +61,7 @@ try {
     },
     { ...peopleOf(origin), fetch: (url, init) => world.fetch(url.toString(), init) },
   );
-  const { app, close } = createVideo({ origin, people, database: ":memory:" });
+  const { app, close } = await createVideo({ origin, people, database: "memory:" });
   try {
     const challenge = await app.request(origin + "/mcp", { method: "POST" });
     assert.equal(challenge.status, 401);
@@ -83,7 +83,7 @@ try {
     await assert.rejects(viewer.create(), { status: 403 });
     console.log("Agent Access identity, OAuth resource discovery, consent and read-only access passed.");
   } finally {
-    close();
+    await close();
   }
 } finally {
   await rm(temp, { recursive: true, force: true });

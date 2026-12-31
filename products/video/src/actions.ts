@@ -26,8 +26,8 @@ const target = { ...id, revision };
 export function actions(store: Store, render: Renderer, origin: string) {
   const link = (video: string, revision: number) => `${origin}/v1/videos/${video}/exports/${revision}`;
   const studio = (video: string) => origin + "/studio#" + video;
-  function source(actor: Actor, p: { video: string; asset: string }) {
-    const media = store.assets(actor, p.video).find((m) => m.id === p.asset);
+  async function source(actor: Actor, p: { video: string; asset: string }) {
+    const media = (await store.assets(actor, p.video)).find((m) => m.id === p.asset);
     if (!media) invalid("Choose a media file from this project.");
     return media;
   }
@@ -40,8 +40,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
       scope: "read",
       input: z.strictObject({ text: z.string().trim().max(200).default("") }),
       kit: { home: { search: "text" } },
-      run(actor, { text }) {
-        const videos = store.list(actor, text);
+      async run(actor, { text }) {
+        const videos = await store.list(actor, text);
         const items = videos.map(({ id, title, updated }) => ({
           id,
           title,
@@ -65,7 +65,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
         scenes: tracks.scenes.optional(),
       }),
       kit: { start: "New video", actionVersion: 1, retry: "key" },
-      run(actor, { operationKey, ...given }) {
+      async run(actor, { operationKey, ...given }) {
         const opening = {
           text: "Opening scene",
           transition: "cut" as const,
@@ -73,7 +73,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
           background: "#13283b",
           color: "#ffffff",
         };
-        return { data: store.create(actor, { ...given, scenes: given.scenes ?? [opening] }, operationKey) };
+        const cut = { ...given, scenes: given.scenes ?? [opening] };
+        return { data: await store.create(actor, cut, operationKey) };
       },
     }),
     action({
@@ -82,7 +83,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
       description: "Read the complete cut and current revision. Times are in seconds.",
       scope: "read",
       input: z.strictObject(id),
-      run: (actor, { video }) => ({ data: store.read(actor, video) }),
+      run: async (actor, { video }) => ({ data: await store.read(actor, video) }),
     }),
     action({
       name: "open_video",
@@ -92,12 +93,12 @@ export function actions(store: Store, render: Renderer, origin: string) {
       panel: true,
       opensPanel: true,
       input: z.strictObject(id),
-      run: (actor, { video }) => ({
+      run: async (actor, { video }) => ({
         data: {
-          project: store.read(actor, video),
-          role: actor.scopes.includes("write") ? store.access(actor, video).role : "viewer",
-          media: store.assets(actor, video),
-          comments: store.notes(actor, video),
+          project: await store.read(actor, video),
+          role: actor.scopes.includes("write") ? (await store.access(actor, video)).role : "viewer",
+          media: await store.assets(actor, video),
+          comments: await store.notes(actor, video),
           url: studio(video),
         },
       }),
@@ -109,7 +110,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
         "List imported asset IDs, types and durations. Import from the editor or POST file bytes to /v1/videos/{video}/media.",
       scope: "read",
       input: z.strictObject(id),
-      run: (actor, { video }) => ({ data: { media: store.assets(actor, video) } }),
+      run: async (actor, { video }) => ({ data: { media: await store.assets(actor, video) } }),
     }),
     action({
       name: "import_media",
@@ -124,11 +125,11 @@ export function actions(store: Store, render: Renderer, origin: string) {
         base64: z.string().min(4).max(5592408),
       }),
       async run(actor, { video, name, type, base64 }) {
-        store.access(actor, video, "editor"); // Before the work of reading the file.
+        await store.access(actor, video, "editor"); // Before the work of reading the file.
         const bytes = Buffer.from(base64, "base64");
         if (bytes.length > 4 * 1024 * 1024 || bytes.toString("base64") !== base64)
           invalid("Supply valid base64 for at most 4 MiB.");
-        return { data: store.add(actor, video, await probe(bytes, name, type), bytes) };
+        return { data: await store.add(actor, video, await probe(bytes, name, type), bytes) };
       },
     }),
     action({
@@ -138,8 +139,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
         "Mix an imported spoken track with the existing audio. Start is timeline time, trim is source time, both in seconds.",
       scope: "write",
       input: z.strictObject({ ...target, ...soundtrack.omit({ kind: true }).shape }),
-      run: (actor, { video, revision, ...clip }) => ({
-        data: store.edit(actor, video, revision, (now) => ({
+      run: async (actor, { video, revision, ...clip }) => ({
+        data: await store.edit(actor, video, revision, (now) => ({
           ...now,
           audio: [...now.audio, { ...clip, kind: "voiceover" }],
         })),
@@ -153,8 +154,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
       scope: "write",
       destructive: true,
       input: z.strictObject({ ...target, text: z.string().max(48000) }),
-      run: (actor, { video, revision, text }) => ({
-        data: store.edit(actor, video, revision, (now) => ({ ...now, subtitles: parseCaptions(text) })),
+      run: async (actor, { video, revision, text }) => ({
+        data: await store.edit(actor, video, revision, (now) => ({ ...now, subtitles: parseCaptions(text) })),
       }),
     }),
     action({
@@ -163,8 +164,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
       description: "Export current subtitles in SRT or WebVTT format.",
       scope: "read",
       input: z.strictObject({ ...id, format: z.enum(["srt", "vtt"]).default("srt") }),
-      run(actor, { video, format }) {
-        const { revision, subtitles } = store.read(actor, video);
+      async run(actor, { video, format }) {
+        const { revision, subtitles } = await store.read(actor, video);
         return { data: { revision, text: serializeCaptions(subtitles, format) } };
       },
     }),
@@ -176,9 +177,9 @@ export function actions(store: Store, render: Renderer, origin: string) {
       method: "POST",
       input: z.strictObject({ ...id, asset: videoId, at: z.number().min(0).max(3600) }),
       async run(actor, p) {
-        const media = source(actor, p);
+        const media = await source(actor, p);
         if (media.type !== "video/mp4" || p.at >= media.duration) invalid("Pick a time inside an MP4.");
-        return { data: { ...p }, image: await frame(store.asset(actor, p.video, p.asset), p.at) };
+        return { data: { ...p }, image: await frame(await store.asset(actor, p.video, p.asset), p.at) };
       },
     }),
     action({
@@ -197,8 +198,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
         offset: z.number().min(0).max(3600).default(0),
       }),
       async run(actor, { video, asset, ...settings }) {
-        const media = source(actor, { video, asset });
-        return { data: await analyze(store.asset(actor, video, asset), media, settings) };
+        const media = await source(actor, { video, asset });
+        return { data: await analyze(await store.asset(actor, video, asset), media, settings) };
       },
     }),
     action({
@@ -216,9 +217,9 @@ export function actions(store: Store, render: Renderer, origin: string) {
         audio: tracks.audio.unwrap().exactOptional(),
         overlays: tracks.overlays.unwrap().exactOptional(),
       }),
-      run(actor, { video, revision, ...edits }) {
+      async run(actor, { video, revision, ...edits }) {
         if (!Object.keys(edits).length) invalid("Supply at least one edit.");
-        return { data: store.edit(actor, video, revision, (now) => ({ ...now, ...edits })) };
+        return { data: await store.edit(actor, video, revision, (now) => ({ ...now, ...edits })) };
       },
     }),
     action({
@@ -230,9 +231,9 @@ export function actions(store: Store, render: Renderer, origin: string) {
       panel: true,
       destructive: true,
       input: z.strictObject({ ...target, operations: z.array(operation).min(1).max(100) }),
-      run(actor, { video, revision, operations }) {
+      async run(actor, { video, revision, operations }) {
         let left: ReturnType<typeof misplaced> = [];
-        const data = store.edit(actor, video, revision, (now) => {
+        const data = await store.edit(actor, video, revision, (now) => {
           left = misplaced(now, operations);
           return applyOperations(now, operations);
         });
@@ -245,7 +246,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
       description: "Read recent review notes with original times and revisions.",
       scope: "read",
       input: z.strictObject(id),
-      run: (actor, { video }) => ({ data: { comments: store.notes(actor, video) } }),
+      run: async (actor, { video }) => ({ data: { comments: await store.notes(actor, video) } }),
     }),
     action({
       name: "comment_video",
@@ -260,8 +261,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
         body: z.string().trim().min(1).max(2000),
       }),
       kit: { actionVersion: 1, retry: "key" },
-      run: (actor, { video, revision, at, body, operationKey }) => ({
-        data: store.comment(actor, video, revision, at, body, operationKey),
+      run: async (actor, { video, revision, at, body, operationKey }) => ({
+        data: await store.comment(actor, video, revision, at, body, operationKey),
       }),
     }),
     action({
@@ -270,8 +271,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
       description: "Resolve or reopen a review note.",
       scope: "write",
       input: z.strictObject({ ...id, comment: z.uuid(), resolved: z.boolean() }),
-      run: (actor, { video, comment, resolved }) => ({
-        data: store.resolve(actor, video, comment, resolved),
+      run: async (actor, { video, comment, resolved }) => ({
+        data: await store.resolve(actor, video, comment, resolved),
       }),
     }),
     action({
@@ -280,7 +281,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
       description: "List the most recent 100 revisions with people, agent names and timestamps.",
       scope: "read",
       input: z.strictObject(id),
-      run: (actor, { video }) => ({ data: { versions: store.history(actor, video) } }),
+      run: async (actor, { video }) => ({ data: { versions: await store.history(actor, video) } }),
     }),
     action({
       name: "read_revision",
@@ -300,7 +301,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
         ]),
       }),
       kit: { actionVersion: 1, reference: ["video", "revision"] },
-      run: (actor, { video, revision }) => ({ data: store.past(actor, video, revision) }),
+      run: async (actor, { video, revision }) => ({ data: await store.past(actor, video, revision) }),
     }),
     action({
       name: "restore_video",
@@ -309,8 +310,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
       scope: "write",
       destructive: true,
       input: z.strictObject({ ...target, from: revision }),
-      run: (actor, { video, revision, from }) => ({
-        data: store.edit(actor, video, revision, () => store.past(actor, video, from)),
+      run: async (actor, { video, revision, from }) => ({
+        data: await store.edit(actor, video, revision, (_now, before) => before(from)),
       }),
     }),
     action({
@@ -321,7 +322,7 @@ export function actions(store: Store, render: Renderer, origin: string) {
       scope: "write",
       input: z.strictObject(target),
       async run(actor, { video, revision }) {
-        const bytes = await encode(store, render, store.begin(actor, video, revision));
+        const bytes = await encode(store, render, await store.begin(actor, video, revision));
         return { data: { video, revision, url: link(video, revision), type: "video/mp4", bytes } };
       },
     }),
@@ -334,8 +335,8 @@ export function actions(store: Store, render: Renderer, origin: string) {
       panel: true,
       input: z.strictObject(target),
       kit: { actionVersion: 1, retry: "job" },
-      run(actor, { video, revision }) {
-        const lease = store.begin(actor, video, revision);
+      async run(actor, { video, revision }) {
+        const lease = await store.begin(actor, video, revision);
         // `encode` records the failure on the job, which render_status shows.
         encode(store, render, lease).catch(() => {});
         return { data: { status: "rendering", revision, job: lease.job } };
@@ -349,10 +350,10 @@ export function actions(store: Store, render: Renderer, origin: string) {
       scope: "read",
       panel: true,
       input: z.strictObject(id),
-      run(actor, { video }) {
-        const { revision } = store.read(actor, video);
-        const job = store.job(actor, video, revision);
-        const ready = store.rendered(actor, video);
+      async run(actor, { video }) {
+        const { revision } = await store.read(actor, video);
+        const job = await store.job(actor, video, revision);
+        const ready = await store.rendered(actor, video, revision);
         let status = ready ? "ready" : "unrendered";
         if (job?.status === "rendering" || (job?.status === "failed" && !ready)) status = job.status;
         const url = ready ? link(video, revision) : null;
@@ -368,8 +369,9 @@ export function actions(store: Store, render: Renderer, origin: string) {
       panel: true,
       input: z.strictObject({ ...target, at: z.number().min(0).max(180) }),
       async run(actor, p) {
-        const film = store.video(actor, p.video, p.revision);
-        if (p.at >= duration(store.past(actor, p.video, p.revision))) invalid("Pick a time inside the film.");
+        const film = await store.video(actor, p.video, p.revision);
+        if (p.at >= duration(await store.past(actor, p.video, p.revision)))
+          invalid("Pick a time inside the film.");
         return { data: { ...p }, image: await frame(film, p.at) };
       },
     }),

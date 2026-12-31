@@ -4,13 +4,13 @@ import { test } from "node:test";
 import { readPeople } from "@agent-access/client";
 import { z } from "zod";
 import { createVideo } from "../src/server.ts";
-import { bearer, must, options, origin, setup } from "./support.ts";
+import { atEnd, bearer, database, must, options, origin, setup } from "./support.ts";
 
 test("owner login and agent authorization use separate credentials", async (t) => {
   const owner = "example-owner-key-for-tests";
   const people = readPeople({ OWNER_KEY: owner }, options);
-  const { app, close } = createVideo({ origin, people, database: ":memory:" });
-  t.after(close);
+  const { app, close } = await createVideo({ origin, people, database: await database(t) });
+  atEnd(t, close);
   const login = await app.request(origin + "/access/signin", {
     method: "POST",
     headers: { origin },
@@ -31,7 +31,7 @@ test("owner login and agent authorization use separate credentials", async (t) =
 });
 
 test("read scopes, organization and person boundaries, revocation", async (t) => {
-  const { app, people, org, other, alice, bob, sdk, key, read, client } = setup(t, {
+  const { app, people, org, other, alice, bob, sdk, key, read, client } = await setup(t, {
     render: async () => Uint8Array.of(1),
   });
   const video = await sdk.create();
@@ -62,7 +62,7 @@ test("read scopes, organization and person boundaries, revocation", async (t) =>
 });
 
 test("human grants project roles, another agent comments, edits and loses access on revocation", async (t) => {
-  const { bob, people, org, sdk, client, share } = setup(t);
+  const { bob, people, org, sdk, client, share } = await setup(t);
   const { id } = await sdk.create({ title: "Documentary", scenes: [{ text: "Opening", seconds: 4 }] });
   const codex = client(people.allow(bob.id, { organization: org, name: "Codex" }));
   const split = { op: "split", index: 0, at: 1 } as const;
@@ -102,7 +102,7 @@ test("human grants project roles, another agent comments, edits and loses access
 });
 
 test("a film from before somebody joined an organization stays theirs, and only theirs", async (t) => {
-  const { app, people, org, alice, client } = setup(t);
+  const { app, people, org, alice, client } = await setup(t);
   const cara = people.person("Cara");
   const browse = async (cookie: string, path: string, body?: object) => {
     const init = body && { method: "POST", body: JSON.stringify(body) };

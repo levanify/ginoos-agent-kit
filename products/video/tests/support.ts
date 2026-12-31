@@ -3,13 +3,15 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestContext } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
+import { openDatabase } from "@agent-kit/database";
+import { testDatabase } from "@agent-kit/database/testing";
 import { z } from "zod";
 import type { Action } from "../src/action.ts";
 import { createClient } from "../src/client.ts";
+import { MIGRATIONS } from "../src/schema.ts";
 import { createVideo, peopleOf } from "../src/server.ts";
-import type { Actor } from "../src/store.ts";
+import { type Actor, createStore } from "../src/store.ts";
 import type { Renderer } from "../src/worker.ts";
 
 export const origin = "http://localhost:4800";
@@ -25,6 +27,64 @@ export function must<T>(value: T, what = "a value"): NonNullable<T> {
   return value;
 }
 
+type Test = { after(end: () => unknown): void };
+const ends = new WeakMap<Test, (() => unknown)[]>();
+/** Like `t.after`, and what began last ends first: a server before its database, and that before its folder. */
+export function atEnd(t: Test, end: () => unknown) {
+  const list = ends.get(t) ?? [];
+  if (!list.length) {
+    ends.set(t, list);
+    t.after(async () => {
+      for (const end of list.reverse()) await end();
+    });
+  }
+  list.push(end);
+}
+
+/** An empty database: built in, or a new one on the server in TEST_DATABASE_URL. */
+export async function database(t: Test) {
+  const { url, remove } = await testDatabase();
+  atEnd(t, remove);
+  return url;
+}
+/** One that is still there when it is opened again. */
+export async function lasting(t: Test) {
+  const url = await database(t);
+  return url === "memory:" ? join(folder(t), "video") : url;
+}
+
+/**
+ * The rows about projects and their renders, which a test can take out and put back, and new stores over them. A store
+ * remembers nothing, so a new one is what a restart gives.
+ */
+export async function rows(t: Test) {
+  const db = await openDatabase({ url: await database(t), name: "video", migrations: MIGRATIONS });
+  atEnd(t, () => db.close());
+  const tables = ["projects", "shares", "versions", "jobs", "files"];
+  return {
+    db,
+    store: () => createStore(db),
+    async take() {
+      const each = tables.map((table) => `'${table}',(SELECT json_agg(t) FROM ${table} t)`);
+      const row = await db.one(`SELECT json_build_object(${each})::text AS taken`);
+      return z.record(z.string(), z.unknown()).parse(JSON.parse(String(row?.taken)));
+    },
+    /** Two statements, as it is done thousands of times. References are checked at the end of each. */
+    async putBack(taken: Record<string, unknown>) {
+      const all = (each: (table: string, i: number) => string) =>
+        `WITH ${tables.map((table, i) => `new_${table} AS (${each(table, i)})`)} SELECT`;
+      await db.all(all((table) => `DELETE FROM ${table}`));
+      await db.all(
+        all(
+          (table, i) =>
+            `INSERT INTO ${table} SELECT * FROM json_populate_recordset(NULL::${table},$${i + 1})`,
+        ),
+        tables.map((table) => JSON.stringify(taken[table] ?? [])),
+      );
+    },
+  };
+}
+
 /** Two organizations. Alice is in both and Bob is in Studio. */
 export function invite() {
   const people = pretendPeople(options);
@@ -32,18 +92,18 @@ export function invite() {
   const other = people.organization("Other");
   return { people, org, other, alice: people.person("Alice", org, other), bob: people.person("Bob", org) };
 }
-type Setup = { render: Renderer; database: string; cast: ReturnType<typeof invite> };
+type Setup = { render: Renderer; url: string; cast: ReturnType<typeof invite> };
 
 /** A server for these people. `key` is an agent of Alice in Studio, and `read` one that may only read. */
-export function setup(
-  t: { after(end: () => void): void },
-  { render, database = ":memory:", cast = invite() }: Partial<Setup> = {},
-) {
+export async function setup(t: Test, { render, url, cast = invite() }: Partial<Setup> = {}) {
   const { people, org, alice, bob } = cast;
   const key = people.allow(alice.id, { organization: org });
   const read = people.allow(alice.id, { organization: org, scopes: ["read"] });
-  const { app, close } = createVideo({ origin, people, database, ...(render && { render }) });
-  t.after(close);
+  const { app, close } = await createVideo({
+    ...{ origin, people, database: url ?? (await database(t)) },
+    ...(render && { render }),
+  });
+  atEnd(t, close);
   const client = (token: string) =>
     createClient({ origin, token, fetch: async (url, init) => app.request(url.toString(), init) });
   /** Sends JSON below `/v1` as an agent. */
@@ -149,9 +209,9 @@ export function actor(name: string, organization: string | null = "studio", conn
 }
 
 /** A folder that is gone after the test. */
-export function folder(t: TestContext) {
+export function folder(t: Test) {
   const path = mkdtempSync(join(tmpdir(), "video-test-"));
-  t.after(() => rmSync(path, { recursive: true, force: true }));
+  atEnd(t, () => rmSync(path, { recursive: true, force: true }));
   return path;
 }
 

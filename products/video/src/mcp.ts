@@ -10,7 +10,7 @@ import { panelPage } from "./browser.ts";
 import { Refusal } from "./engine.ts";
 import type { Actor } from "./store.ts";
 
-export const version = "0.3.0";
+export const version = "0.4.0";
 export const maxRequestBodySize = 6 * 1024 * 1024;
 
 const panel = panelPage();

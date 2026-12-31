@@ -61,5 +61,5 @@ try {
   await writeFile("demo.zip", await sdk.source(cut.id));
   console.log("Wrote demo.mp4 and demo.zip");
 } finally {
-  close();
+  await close();
 }

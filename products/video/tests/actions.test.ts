@@ -5,13 +5,11 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { ROLES } from "@agent-access/client";
 import { z } from "zod";
 import type { ActionName } from "../src/actions.ts";
-import { bearer, blackThenWhite, folder, has, invite, must, origin, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
 
 type Prepared = { video: string; revision: number; clip: string; sound: string; comment: string };
 type Example = {
@@ -173,12 +171,13 @@ const examples: Record<ActionName, Example> = {
 
 const clip = blackThenWhite();
 const sound = tone(1);
+const toolName = z.custom<ActionName>((name) => typeof name === "string" && Object.hasOwn(examples, name));
 const openApi = z.object({
   paths: z.record(z.string(), z.record(z.string(), z.object({ operationId: z.string() }))),
 });
 
 /** A project of Alice at revision 2 that has everything the examples use, rendered by a stand-in for the encoder. */
-async function fill({ sdk }: ReturnType<typeof setup>): Promise<Prepared> {
+async function fill({ sdk }: Awaited<ReturnType<typeof setup>>): Promise<Prepared> {
   const { id: video } = await sdk.create({ title: "Prepared", scenes: [opening] });
   const [footage, voice] = [
     await sdk.upload(video, "two.mp4", "video/mp4", clip),
@@ -195,21 +194,9 @@ async function fill({ sdk }: ReturnType<typeof setup>): Promise<Prepared> {
   await sdk.render(video, revision);
   return { video, revision, clip: footage.id, sound: voice.id, comment: comment.id };
 }
-/** It is made once. Each test gets a copy of the database, so none sees what another did. */
-const cast = invite();
-let filled: Promise<{ database: Uint8Array; project: Prepared }> | undefined;
 async function prepare(t: TestContext) {
-  const database = join(folder(t), "video.sqlite");
-  const render = async () => clip;
-  filled ??= (async () => {
-    const ends: (() => void)[] = [];
-    const project = await fill(setup({ after: (end) => ends.push(end) }, { cast, database, render }));
-    for (const end of ends) end();
-    return { database: readFileSync(database), project };
-  })();
-  const { project, database: made } = await filled;
-  writeFileSync(database, made);
-  const world = setup(t, { cast, database, render });
+  const world = await setup(t, { render: async () => clip });
+  const project = await fill(world);
   const { sdk, app, alice } = world;
 
   const { paths } = openApi.parse(await (await app.request("/v1/openapi.json")).json());
@@ -331,3 +318,93 @@ for (const [name, { input, gives, white, least, repeats }] of Object.entries(exa
       assert.deepEqual(await everything(), before);
     });
 }
+
+test("another organization sees nothing and changes nothing, at any address and with any tool", async (t) => {
+  const world = await prepare(t);
+  const { app, people, other, org, project, everything, tools, call, sdk, client } = world;
+  const film = await sdk.download(project.video, project.revision);
+  const mallory = people.person("Mallory", other);
+  const agent = people.allow(mallory.id, { organization: other });
+  const personal = people.allow(mallory.id, {});
+  const before = await everything();
+
+  for (const token of [agent, personal]) {
+    assert.deepEqual(await client(token).list(), []);
+    for (const { name } of await tools(token)) {
+      const input = { ...examples[toolName.parse(name)].input(project) };
+      if (!("video" in input)) continue;
+      const { isError, content, structuredContent, _meta } = await call(token, name, input);
+      assert.deepEqual(
+        { isError, content, structuredContent, _meta },
+        {
+          ...{ isError: true, structuredContent: undefined, _meta: undefined },
+          content: [{ type: "text", text: "Refused (not_found): Video or asset unavailable." }],
+        },
+        name,
+      );
+    }
+  }
+
+  /** What to send to the addresses that are no actions. A new one fails here until somebody says what to send. */
+  const bytes: Record<string, () => { path?: string; body?: BodyInit; type?: string }> = {
+    "GET /videos/:video/exports/:revision": () => ({ path: "/exports/2" }),
+    "POST /videos/:video/media": () => ({
+      path: "/media?name=a.wav",
+      body: new Uint8Array(sound),
+      type: "audio/wav",
+    }),
+    "GET /videos/:video/source": () => ({}),
+    "GET /videos/:video/files/:file": () => ({ path: `/files/${project.clip}.mp4` }),
+    "GET /videos/:video/preview": () => ({}),
+    "GET /videos/:video/sharing": () => ({}),
+    ...Object.fromEntries(
+      ["POST", "DELETE"].map((method) => [
+        method + " /videos/:video/sharing",
+        () => ({
+          type: "application/json",
+          body: JSON.stringify({
+            principal: mallory.in(other),
+            ...(method === "POST" && { role: "editor" }),
+          }),
+        }),
+      ]),
+    ),
+  };
+  const spec = openApi.parse(await (await app.request("/v1/openapi.json")).json());
+  let asked = 0;
+  for (const { method, path } of app.routes) {
+    const [, prefix, rest] = /^(\/v1|\/api)(\/videos\/:video.*)$/.exec(path) ?? [];
+    if (!prefix || !rest || method === "ALL") continue;
+    const operation = spec.paths[rest.replace(/:(\w+)/g, "{$1}")]?.[method.toLowerCase()]?.operationId;
+    const known = toolName.safeParse(operation);
+    const { video: _, ...input } = known.success ? examples[known.data].input(project) : {};
+    const query = new URLSearchParams(Object.entries(input).map(([k, v]) => [k, String(v)]));
+    const given = known.success
+      ? {
+          path: rest.replace("/videos/:video", "") + (method === "GET" ? "?" + query : ""),
+          ...(method === "POST" && { body: JSON.stringify(input) }),
+        }
+      : must(bytes[method + " " + rest], "what to send to " + method + " " + rest)();
+    const { path: end = rest.replace("/videos/:video", ""), body, type } = { type: undefined, ...given };
+    const callers: Record<string, string>[] =
+      prefix === "/v1"
+        ? [bearer(agent), bearer(personal)]
+        : [
+            { cookie: mallory.cookie, origin },
+            // Naming the other organization does not make somebody a member of it.
+            { cookie: mallory.cookie, origin, "x-organization": org },
+          ];
+    for (const caller of callers) {
+      const response = await app.request(`${prefix}/videos/${project.video}${end}`, {
+        ...{ method, body: body ?? null },
+        headers: { ...caller, ...(type && { "content-type": type }) },
+      });
+      assert.equal(response.status, caller["x-organization"] ? 403 : 404, method + " " + path);
+      assert.doesNotMatch(await response.text(), /Prepared|Opening|Too long/);
+      asked++;
+    }
+  }
+  assert.ok(asked > 100, String(asked));
+  assert.deepEqual(await everything(), before);
+  sameFile(await sdk.download(project.video, project.revision), film);
+});

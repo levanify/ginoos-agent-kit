@@ -16,7 +16,23 @@ pnpm start
 
 Keep `OWNER_KEY` private and stable. Open [Studio](http://localhost:4800/studio), sign in with that value and choose **Try a 3D sequence** or **New project**. The owner key signs a person into the browser. **Connect agent** gives you a separate bearer token for the MCP and HTTP APIs.
 
-For Docker Compose, put `OWNER_KEY` in a private `.env` and run `docker compose up --build`. The default port binds to loopback. A named volume holds the SQLite database. Use one service instance per database.
+For Docker Compose, put `OWNER_KEY` in a private `.env` and run `docker compose up --build`. The default port binds to loopback. A named volume holds the database.
+
+## Where the data is
+
+Video keeps its data in Postgres. Without settings, Postgres runs inside the service and writes to the folder `data/video`. One process can use that folder at a time. To use a server, set `DATABASE_URL=postgres://…` with a database of its own for Video. Several copies of the service can share that.
+
+| Setting | |
+| --- | --- |
+| `DATABASE_URL` | A Postgres server. Tested with version 18 |
+| `DATABASE` | Without a server: another folder, or the SQLite file of an earlier version |
+| `DATABASE_POOL` | Most connections to the server. 5 if not set |
+| `SQLITE_FILE` | Fills a new, empty database on a server from the SQLite file of an earlier version |
+| `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Keeps media and films in a bucket that speaks S3, such as Cloudflare R2. Without these they are in the database |
+
+**From 0.3.0 or before:** stop the service, copy `data/video.sqlite`, and start the new version. It moves the data once into `data/video.sqlite.postgres` and leaves the old file as it was. For a server, set `DATABASE_URL` and `SQLITE_FILE` for the first start. You can delete the old file later, and `DATABASE` can go on naming it.
+
+Large files need memory. [API and operations](docs/api.md#files-and-memory) says how much.
 
 ## Edit and review
 

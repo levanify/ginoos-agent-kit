@@ -4,14 +4,12 @@
  * published was made by the worker that held the lease, for the revision that people see.
  */
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import * as fc from "fast-check";
 import { cut } from "../src/engine.ts";
 import { type Lease, openStore, type Store } from "../src/store.ts";
 import { encode } from "../src/worker.ts";
-import { actor, folder, NIGHT } from "./support.ts";
+import { actor, atEnd, lasting, NIGHT, rows, sameFile } from "./support.ts";
 
 const MINUTE = 60_000;
 const alice = actor("Alice");
@@ -41,13 +39,13 @@ type World = {
   published: Uint8Array | null;
   begun: number;
 };
-const start = (store: Store): World => ({
+const start = async (store: Store): Promise<World> => ({
   ...{ now: 1e12, revision: 1, workers: [], published: null, begun: 0 },
-  video: store.create(alice, input).id,
+  video: (await store.create(alice, input)).id,
 });
 
 /** Does one thing to the store, and checks that it answers as it must. */
-function step(store: Store, before: World, event: Event): World {
+async function step(store: Store, before: World, event: Event): Promise<World> {
   const world = { ...before, workers: before.workers.map((worker) => ({ ...worker })) };
   const { now, video, revision } = world;
   const holds = ({ status, until }: World["workers"][number]) => status === "rendering" && until > now;
@@ -59,11 +57,11 @@ function step(store: Store, before: World, event: Event): World {
   switch (event.what) {
     case "begin": {
       if (world.workers.some(holds)) {
-        assert.throws(() => store.begin(alice, video, revision, now), { status: 503 });
+        await assert.rejects(store.begin(alice, video, revision, now), { status: 503 });
         break;
       }
       end();
-      const lease = store.begin(alice, video, revision, now);
+      const lease = await store.begin(alice, video, revision, now);
       world.workers.push({ lease, until: now + 5 * MINUTE, status: "rendering" });
       world.workers = world.workers.slice(-WORKERS);
       world.begun++;
@@ -76,139 +74,136 @@ function step(store: Store, before: World, event: Event): World {
       world.now += 5 * MINUTE;
       break;
     case "edit":
-      world.revision = store.edit(alice, video, revision, (now) => now).revision;
+      world.revision = (await store.edit(alice, video, revision, (now) => now)).revision;
       world.published = null;
       break;
     case "look": {
       end();
       const last = world.workers.findLast(({ lease }) => lease.revision === revision);
-      const job = store.job(alice, video, revision, now);
+      const job = await store.job(alice, video, revision, now);
       assert.deepEqual(job && { ...job }, last && { job: last.lease.job, status: last.status });
       break;
     }
     case "heartbeat":
       if (!worker) break;
-      store.renew(worker.lease, now);
+      await store.renew(worker.lease, now);
       if (holds(worker)) worker.until = now + 5 * MINUTE;
       break;
     case "finish": {
       if (!worker) break;
       const file = Uint8Array.of(world.begun, event.worker, 1);
       if (holds(worker) && worker.lease.revision === revision) {
-        store.save(worker.lease, file, now);
+        await store.save(worker.lease, file, now);
         worker.status = "ready";
         world.published = file;
       } else {
-        assert.throws(() => store.save(worker.lease, file, now), { status: 409 });
-        store.fail(worker.lease, now); // As `encode` does.
+        await assert.rejects(store.save(worker.lease, file, now), { status: 409 });
+        await store.fail(worker.lease, now); // As `encode` does.
         if (worker.status === "rendering") worker.status = "failed";
       }
       break;
     }
     case "fail":
       if (!worker) break;
-      store.fail(worker.lease, now);
+      await store.fail(worker.lease, now);
       if (worker.status === "rendering") worker.status = "failed";
       break;
     case "restart":
       break;
   }
   assert.ok(world.workers.filter(holds).length <= 1, "Two workers render at the same time");
-  assert.equal(store.rendered(alice, video), world.published !== null);
-  if (world.published) assert.deepEqual(store.video(alice, video, world.revision), world.published);
-  else assert.throws(() => store.video(alice, video, world.revision), { status: 404 });
+  assert.equal(await store.rendered(alice, video, world.revision), world.published !== null);
+  if (world.published) sameFile(await store.video(alice, video, world.revision), world.published);
+  else await assert.rejects(store.video(alice, video, world.revision), { status: 404 });
   return world;
 }
 
-test("one worker renders at a time and none publishes late, in every order of events", (t) => {
-  const path = join(folder(t), "video.sqlite");
-  const first = openStore(path);
-  const world = start(first);
-  first.close();
+test("one worker renders at a time and none publishes late, in every order of events", async (t) => {
+  const { store, take, putBack } = await rows(t);
+  const first = await start(store());
   /** What makes a difference for what can happen next. Everything reachable is tried once from each. */
   const essence = ({ workers, now, revision, published }: World) =>
     JSON.stringify([
       published !== null,
       workers.map((w) => [w.status, Math.max(0, w.until - now), w.lease.revision === revision]),
     ]);
-  const states = [{ world, database: readFileSync(path) }];
-  const known = new Set([essence(world)]);
-  for (const { world, database } of states)
+  const states = [{ world: first, taken: await take() }];
+  const known = new Set([essence(first)]);
+  for (const { world, taken } of states)
     for (const event of events) {
-      // The database is opened again for each event, so there is a restart between any two.
-      writeFileSync(path, database);
-      const store = openStore(path);
-      const next = step(store, world, event);
-      const isKnown = known.has(essence(next));
-      // The store has to know the same, and not only what one step showed.
-      if (isKnown) step(store, step(store, next, { what: "look" }), { what: "begin" });
-      store.close();
-      if (isKnown) continue;
+      // The store is another one for each event, so there is a restart between any two.
+      await putBack(taken);
+      const next = await step(store(), world, event);
+      if (known.has(essence(next))) {
+        // The store has to know the same, and not only what one step showed.
+        await step(store(), await step(store(), next, { what: "look" }), { what: "begin" });
+        continue;
+      }
       known.add(essence(next));
-      states.push({ world: next, database: readFileSync(path) });
+      states.push({ world: next, taken: await take() });
     }
   t.diagnostic(`${states.length} states, ${states.length * events.length} steps`);
   assert.ok(states.length > 50);
 });
 
 test("the same holds in long random orders, with and without restarts", async (t) => {
-  const path = join(folder(t), "video.sqlite");
+  const { store: open } = await rows(t);
   await fc.assert(
-    fc.property(fc.array(fc.constantFrom(...events), { maxLength: 60, size: "max" }), (order) => {
-      let store = openStore(path);
-      try {
-        let world = start(store);
-        for (const event of order) {
-          if (event.what === "restart") {
-            store.close();
-            store = openStore(path);
-          }
-          world = step(store, world, event);
-        }
-        // Frees the encoder for the next order.
-        for (const { lease } of world.workers) store.fail(lease);
-      } finally {
-        store.close();
+    fc.asyncProperty(fc.array(fc.constantFrom(...events), { maxLength: 60, size: "max" }), async (order) => {
+      let store = open();
+      let world = await start(store);
+      for (const event of order) {
+        if (event.what === "restart") store = open();
+        world = await step(store, world, event);
       }
+      // Frees the encoder for the next order.
+      for (const { lease } of world.workers) await store.fail(lease);
     }),
     { numRuns: NIGHT ? 5000 : 100 },
   );
 });
 
 test("a render of an hour keeps its lease, and gives it back at the end", async (t: TestContext) => {
+  const store = (await rows(t)).store();
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
-  const store = openStore(":memory:");
-  t.after(() => store.close());
-  const { id } = store.create(alice, input);
+  const { id } = await store.create(alice, input);
   const output = Promise.withResolvers<Uint8Array>();
-  const encoding = encode(store, () => output.promise, store.begin(alice, id, 1));
-  for (let minute = 0; minute < 60; minute++) t.mock.timers.tick(MINUTE);
-  assert.throws(() => store.begin(alice, id, 1), { status: 503 });
+  const encoding = encode(store, () => output.promise, await store.begin(alice, id, 1));
+  for (let minute = 0; minute < 60; minute++) {
+    t.mock.timers.tick(MINUTE);
+    await assert.rejects(store.begin(alice, id, 1), { status: 503 });
+  }
   output.resolve(Uint8Array.of(7));
   assert.equal(await encoding, 1);
-  assert.deepEqual(store.video(alice, id, 1), Uint8Array.of(7));
+  sameFile(await store.video(alice, id, 1), Uint8Array.of(7));
 
-  const broken = encode(store, () => Promise.reject(Error("No space left")), store.begin(alice, id, 1));
+  const broken = encode(store, () => Promise.reject(Error("No space left")), await store.begin(alice, id, 1));
   await assert.rejects(broken, /No space left/);
-  assert.equal(store.job(alice, id, 1)?.status, "failed");
-  store.begin(alice, id, 1);
+  assert.equal((await store.job(alice, id, 1))?.status, "failed");
+  await store.begin(alice, id, 1);
 });
 
 test("a heartbeat that fails ends nothing but the lease", async (t: TestContext) => {
+  const url = await lasting(t);
+  const store = await openStore({ database: url });
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
-  const path = join(folder(t), "video.sqlite");
-  const store = openStore(path);
-  const { id } = store.create(alice, input);
+  const { id } = await store.create(alice, input);
   const output = Promise.withResolvers<Uint8Array>();
-  const encoding = encode(store, () => output.promise, store.begin(alice, id, 1));
-  store.close();
+  const started = Promise.withResolvers<void>();
+  const render = () => {
+    started.resolve();
+    return output.promise;
+  };
+  const encoding = encode(store, render, await store.begin(alice, id, 1));
+  await started.promise;
+  await store.close();
   t.mock.timers.tick(MINUTE); // Four heartbeats, and the database does not answer.
   output.resolve(Uint8Array.of(7));
   await assert.rejects(encoding);
 
-  const next = openStore(path);
-  t.after(() => next.close());
-  assert.throws(() => next.begin(alice, id, 1), { status: 503 });
+  const next = await openStore({ database: url });
+  atEnd(t, () => next.close());
+  await assert.rejects(next.begin(alice, id, 1), { status: 503 });
   t.mock.timers.tick(5 * MINUTE);
-  next.begin(alice, id, 1);
+  await next.begin(alice, id, 1);
 });

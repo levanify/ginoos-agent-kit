@@ -17,7 +17,7 @@ const same = (kind: keyof typeof catalogue, found: string[]) =>
   );
 
 test("every tool, panel and address is in the catalogue", async (t) => {
-  const { app, tools } = setup(t);
+  const { app, tools } = await setup(t);
   const offered = await tools();
   same(
     "tools",

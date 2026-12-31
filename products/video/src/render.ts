@@ -79,7 +79,7 @@ export async function probe(bytes: Uint8Array, name: string, type: string) {
 export async function renderVideo(
   v: Video,
   media: Media[] = [],
-  asset: (id: string) => Uint8Array = () => invalid("Missing asset."),
+  asset: (id: string) => Promise<Uint8Array> = async () => invalid("Missing asset."),
 ) {
   const cwd = await mkdtemp(join(tmpdir(), "agent-video-"));
   try {

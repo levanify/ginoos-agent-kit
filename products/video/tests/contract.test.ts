@@ -11,7 +11,7 @@ import { bearer, has, must, options, setup } from "./support.ts";
 const root = new URL("../", import.meta.url);
 
 test("HTTP, OpenAPI and MCP offer the same actions with the same scope", async (t) => {
-  const { app, tools } = setup(t);
+  const { app, tools } = await setup(t);
   const spec = z
     .object({
       paths: z.record(
@@ -49,7 +49,7 @@ test("HTTP, OpenAPI and MCP offer the same actions with the same scope", async (
 });
 
 test("Kit can work with every tool, and a released one stays as it is or gets a higher actionVersion", async (t) => {
-  const { tools, resources, call, key } = setup(t);
+  const { tools, resources, call, key } = await setup(t);
   const offered = { tools: await tools(), resources: await resources() };
   checkContract(fileURLToPath(new URL("kit-contract.json", import.meta.url)), offered);
 
@@ -66,7 +66,7 @@ test("Kit can work with every tool, and a released one stays as it is or gets a 
 });
 
 test("the panel calls exactly the tools that Kit offers to panels", async (t) => {
-  const { tools, panel } = setup(t);
+  const { tools, panel } = await setup(t);
   const source = readFileSync(new URL("public/panel.ts", root), "utf8");
   const called = (await tools()).filter(({ name }) => source.includes(`"${name}"`)).map(({ name }) => name);
   const offered = (await tools()).filter(({ _meta }) => _meta.kit.panel).map(({ name }) => name);
@@ -85,14 +85,14 @@ test("the guide for agents names only files that exist", () => {
 });
 
 test("the documentation names every tool", async (t) => {
-  const { tools } = setup(t);
+  const { tools } = await setup(t);
   const guide = readFileSync(new URL("docs/api.md", root), "utf8");
   const missing = (await tools()).filter(({ name }) => !guide.includes("`" + name + "`"));
   assert.deepEqual(missing, [], "Add it to the table in docs/api.md");
 });
 
 test("an MCP client finds the tools it may use and shares its work with REST", async (t) => {
-  const { app, key, read, sdk } = setup(t);
+  const { app, key, read, sdk } = await setup(t);
   for (const token of [read, key]) {
     const client = new Client({ name: "test-agent", version: "1" });
     await client.connect(
@@ -120,7 +120,7 @@ test("an MCP client finds the tools it may use and shares its work with REST", a
 });
 
 test("Kit can start, find and open a video, and learns that a stale request is not lost access", async (t) => {
-  const { key, read, call } = setup(t);
+  const { key, read, call } = await setup(t);
   await call(key, "create_video", {});
   const found = await call(key, "list_videos", { text: "Untitled" });
   const { items } = z
@@ -147,7 +147,7 @@ test("Kit can start, find and open a video, and learns that a stale request is n
 });
 
 test("a wrong input is a mistake of the caller, over MCP as over HTTP", async (t) => {
-  const { key, call, send, sdk } = setup(t);
+  const { key, call, send, sdk } = await setup(t);
   const { id: video } = await sdk.create();
   const wrong = { revision: 1, operations: [{ op: "remove" }] };
   const answer = await call(key, "cut_video", { video, ...wrong });

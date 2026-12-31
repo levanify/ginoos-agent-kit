@@ -1,6 +1,6 @@
 {
   "name": "@agent-video/sdk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Collaborative video timelines, review and rendering for agents and people with HyperFrames, MCP and Agent Access.",
   "license": "Apache-2.0",
   "private": true,
@@ -37,6 +37,7 @@
   ],
   "bundleDependencies": [
     "@agent-access/client",
+    "@agent-kit/database",
     "@agent-kit/product"
   ],
   "scripts": {
@@ -59,6 +60,7 @@
   },
   "dependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
+    "@agent-kit/database": "file:vendor/agent-kit-database-0.1.0.tgz",
     "@agent-kit/product": "file:vendor/agent-kit-product-0.1.0.tgz",
     "@hono/node-server": "2.1.13",
     "@hyperframes/core": "0.10.82",
