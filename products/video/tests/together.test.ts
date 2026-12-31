@@ -82,7 +82,7 @@ test("a key that is sent for many projects at once is used for one", async (t) =
 test("of many renders one begins, for whichever project", async (t) => {
   const { together } = await open(t);
   const { done: projects } = await together((store) => store.create(alice, input));
-  for (const now of [Date.now(), Date.now() + 13 * 3_600_000]) {
+  for (const now of [Date.now(), Date.now() + 3_600_000]) {
     // The second time all of them find a lease that is over.
     const { done, refused } = await together((store, i) => store.begin(alice, must(projects[i]).id, 1, now));
     assert.equal(done.length, 1);

@@ -79,6 +79,7 @@ function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
     begin: (who: Who, id: string, revision: number, now?: number) =>
       renders(now, (r) => r.begin(who, id, revision)),
     save: (task: Task, bytes: Uint8Array, now?: number) => renders(now, (r) => r.finish(task, bytes)),
+    keep: (task: Task, now?: number) => renders(now, (r) => r.keep(task)),
     fail: (task: Task, now?: number) => renders(now, (r) => r.fail(task, "It failed")),
     job: (who: Who, id: string, revision: number, now?: number) =>
       renders(now, (r) => r.last(who, id, revision)),
@@ -95,8 +96,8 @@ export async function openStore(options: StoreOptions): Promise<Store> {
   return store;
 }
 /** Over a database that the test opened and closes. */
-export const createStore = (db: OpenDatabase): Store =>
-  promisesOf(storageOver().pipe(Layer.provide(Database.layerFrom(db))));
+const servicesOver = (db: OpenDatabase) => storageOver().pipe(Layer.provide(Database.layerFrom(db)));
+export const createStore = (db: OpenDatabase): Store => promisesOf(servicesOver(db));
 
 const Taken = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 /** Set by the checks that run at night, which try many more cases. */
@@ -147,6 +148,7 @@ export async function rows(t: Test) {
   const tables = ["projects", "shares", "versions", "jobs", "files", "agent_jobs"];
   return {
     db,
+    services: servicesOver(db),
     async store() {
       await open?.close();
       open = createStore(db);

@@ -5,14 +5,18 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Deferred, Effect, Fiber, Layer } from "effect";
+import { TestClock } from "effect/testing";
 import * as fc from "fast-check";
+import { Renderer } from "../src/film.ts";
+import { Renders } from "../src/renders.ts";
+import { Store as Projects } from "../src/store.ts";
+import { handle } from "../src/worker.ts";
 import { actor, cutOf, NIGHT, rows, type Store, sameFile } from "./services.ts";
 
 type Lease = Awaited<ReturnType<Store["begin"]>>;
 
-const HOUR = 3_600_000;
-/** How long somebody has the encoder who is never heard of again. */
-const LEASE = 12 * HOUR + 60_000;
+const MINUTE = 60_000;
 const alice = actor("Alice");
 const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 
@@ -21,10 +25,12 @@ const WORKERS = NIGHT ? 3 : 2;
 const workers = Array.from({ length: WORKERS }, (_, i) => i);
 type Event =
   | { what: "begin" | "wait" | "expire" | "edit" | "look" | "restart" }
-  | { what: "finish" | "fail"; worker: number };
+  | { what: "heartbeat" | "finish" | "fail"; worker: number };
 const events: Event[] = [
   ...(["begin", "wait", "expire", "edit", "look", "restart"] as const).map((what) => ({ what })),
-  ...(["finish", "fail"] as const).flatMap((what) => workers.map((worker) => ({ what, worker }))),
+  ...(["heartbeat", "finish", "fail"] as const).flatMap((what) =>
+    workers.map((worker) => ({ what, worker })),
+  ),
 ];
 
 /** What has to be true, without looking at how the store does it. Times are in milliseconds. */
@@ -61,16 +67,16 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
       }
       end();
       const lease = await store.begin(alice, video, revision, now);
-      world.workers.push({ lease, until: now + LEASE, status: "rendering" });
+      world.workers.push({ lease, until: now + 5 * MINUTE, status: "rendering" });
       world.workers = world.workers.slice(-WORKERS);
       world.begun++;
       break;
     }
     case "wait":
-      world.now += 7 * HOUR;
+      world.now += 3 * MINUTE;
       break;
     case "expire":
-      world.now += 13 * HOUR;
+      world.now += 5 * MINUTE;
       break;
     case "edit":
       world.revision = (await store.edit(alice, video, revision, (now) => now)).revision;
@@ -83,6 +89,11 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
       assert.deepEqual(job && { ...job }, last && { job: last.lease.job, status: last.status });
       break;
     }
+    case "heartbeat":
+      if (!worker) break;
+      assert.equal(await store.keep(worker.lease, now), holds(worker));
+      if (holds(worker)) worker.until = now + 5 * MINUTE;
+      break;
     case "finish": {
       if (!worker) break;
       const file = Uint8Array.of(world.begun, event.worker, 1);
@@ -156,4 +167,29 @@ test("the same holds in long random orders, with and without restarts", async (t
     }),
     { numRuns: NIGHT ? 5000 : 100 },
   );
+});
+
+test("a render of ten minutes keeps the encoder, and gives it back at the end", async (t) => {
+  const { services } = await rows(t);
+  const film = Uint8Array.of(7);
+  const work = Effect.gen(function* () {
+    const renders = yield* Renders;
+    const { id } = yield* (yield* Projects).create(alice, input);
+    const task = yield* renders.begin(alice, id, 1);
+    const output = yield* Deferred.make<Uint8Array>();
+    const renderer = Renderer.of({ render: () => Deferred.await(output) });
+    const making = yield* Effect.forkChild(handle(task).pipe(Effect.provideService(Renderer, renderer)));
+    for (let quarter = 0; quarter < 40; quarter++) {
+      yield* TestClock.adjust("15 seconds");
+      // The clock is pretended and the database is real, so the worker gets a moment to ask it.
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 10)));
+      assert.equal((yield* Effect.flip(renders.begin(alice, id, 1)))._tag, "EncoderBusy");
+    }
+    yield* Deferred.succeed(output, film);
+    yield* Fiber.join(making);
+    sameFile(yield* renders.film(alice, id, 1), film);
+    yield* renders.begin(alice, id, 1);
+  });
+  const all = Layer.merge(services, TestClock.layer());
+  await Effect.runPromise(Effect.scoped(Effect.provide(work, all)));
 });

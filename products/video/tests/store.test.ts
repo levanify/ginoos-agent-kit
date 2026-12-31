@@ -7,8 +7,6 @@ import { actor, atEnd, cutOf, database, lasting, openStore, type Store, sameFile
 type Actor = Parameters<Store["read"]>[0];
 
 const HOUR = 3_600_000;
-/** After this, nobody believes that a render still runs. */
-const OVER = 13 * HOUR;
 const media = { id: "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f", name: "cue.wav", type: "audio/wav" } as const;
 const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 
@@ -31,11 +29,11 @@ async function open(t: TestContext, url?: string) {
 }
 
 /**
- * The least role for each method about one project. A new method does not compile until it is here. `fail` needs the
- * task that only `begin` gives.
+ * The least role for each method about one project. A new method does not compile until it is here. `keep` and `fail`
+ * need the task that only `begin` gives.
  */
 const methods: Record<
-  Exclude<keyof Store, "ready" | "close" | "sweep" | "list" | "create" | "fail">,
+  Exclude<keyof Store, "ready" | "close" | "sweep" | "list" | "create" | "keep" | "fail">,
   [Role, (store: Store, who: Actor, id: string) => Promise<unknown>]
 > = {
   access: ["viewer", (store, who, id) => store.access(who, id)],
@@ -96,7 +94,7 @@ for (const [name, [least, call]] of Object.entries(methods))
         await assert.rejects(attempt, { status: 403 }, role);
       else await attempt;
       // The encoder is free for the next role when the lease of this one is over.
-      await store.job(alice, id, 1, Date.now() + OVER);
+      await store.job(alice, id, 1, Date.now() + HOUR);
     }
   });
 
@@ -177,17 +175,19 @@ test("an edit that is refused changes nothing", async (t) => {
   assert.equal((await store.history(alice, v.id)).length, 1);
 });
 
-test("one render at a time, and one that nobody heard of again frees the encoder", async (t) => {
+test("one render at a time, and a crashed worker frees the encoder when its lease ends", async (t) => {
   const { store: before, restart } = await open(t, await lasting(t));
   const { id } = await before.create(alice, input);
   const now = Date.now();
   const lost = await before.begin(alice, id, 1, now);
   await assert.rejects(before.begin(alice, id, 1, now + 1), { status: 503 });
+  assert.equal(await before.keep(lost, now + 60_000), true);
 
   const store = await restart();
-  await assert.rejects(store.begin(alice, id, 1, now + 12 * HOUR), { status: 503 }, "It may still work");
-  assert.equal((await store.job(alice, id, 1, now + OVER))?.status, "failed");
-  const next = await store.begin(alice, id, 1, now + OVER);
+  await assert.rejects(store.begin(alice, id, 1, now + 5 * 60_000 + 1), { status: 503 }, "It was renewed");
+  assert.equal(await store.keep(lost, now + HOUR), false, "It is too late to renew it");
+  assert.equal((await store.job(alice, id, 1, now + HOUR))?.status, "failed");
+  const next = await store.begin(alice, id, 1, now + HOUR);
   await assert.rejects(store.save(lost, Uint8Array.of(1)), { status: 409 }, "The late result of the old one");
   await store.fail(lost);
   assert.equal((await store.job(alice, id, 1))?.status, "rendering", "The old worker cannot end the new job");

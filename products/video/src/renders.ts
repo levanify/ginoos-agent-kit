@@ -18,10 +18,10 @@ import { exportKey } from "./schema.ts";
 /** No film of three minutes takes as long. */
 const LONGEST = Duration.hours(12);
 /**
- * How long a render keeps the encoder if nobody ever says that it ended. The queue says so within a minute, also after
- * a crash. Versions up to 0.4.0 took five minutes and renewed them, and a render of theirs ends by the same rule.
+ * How long a render has the encoder. Its worker renews that while it works. The queue finds out sooner that a server is
+ * gone, but versions up to 0.4.0 know only this rule, and one of them can use the same database.
  */
-const LEASE = Duration.toMillis(LONGEST) + 60_000;
+const LEASE = Duration.toMillis("5 minutes");
 
 /** The right to render one revision, for whoever began it. Only `begin` makes one. */
 export const Task = Schema.Struct({ job: videoId, video: videoId, revision, who: Reach });
@@ -45,8 +45,8 @@ export class Renders extends Context.Service<
   {
     /** Takes the encoder and stores the job. `finish` or `fail` gives it back. */
     readonly begin: (who: Reach, id: string, revision: number) => Effect.Effect<Task, Stale | EncoderBusy>;
-    /** Whether the encoder still belongs to this one. */
-    readonly isWanted: (task: Pick<Task, "job">) => Effect.Effect<boolean, DatabaseError>;
+    /** Keeps the encoder for five more minutes. False if it no longer belongs to this one. */
+    readonly keep: (task: Pick<Task, "job">) => Effect.Effect<boolean, DatabaseError>;
     /** Refuses a render that ended already, whose cut changed or whose person may no longer edit. */
     readonly finish: (
       task: Task,
@@ -123,8 +123,14 @@ export class Renders extends Context.Service<
             }),
           ),
         ),
-        isWanted: ({ job }) =>
-          Effect.map(db.one("SELECT 1 FROM jobs WHERE job=$1 AND status='rendering'", [job]), Boolean),
+        keep: Effect.fnUntraced(function* ({ job }) {
+          const now = yield* Clock.currentTimeMillis;
+          const kept = yield* db.run(
+            "UPDATE jobs SET lease=greatest(lease,$1) WHERE job=$2 AND status='rendering' AND lease>$3",
+            [now + LEASE, job, now],
+          );
+          return kept > 0;
+        }),
         finish: Effect.fn("Renders.finish")(function* (task, bytes) {
           const { job, video, revision, who } = task;
           const upload = yield* files.upload(bytes).pipe(
