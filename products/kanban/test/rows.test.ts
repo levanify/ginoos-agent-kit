@@ -1,13 +1,10 @@
 /** The second lock: the rules on rows hold even for a query that forgets the organization. */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { openDatabase, type Transaction } from "@agent-kit/database";
-import { testDatabase } from "@agent-kit/database/testing";
 import { Kanban, type Session } from "../dist/index.js";
 import { MIGRATIONS, ROLE } from "../dist/schema.js";
+import { lastingPlace } from "./support.ts";
 
 const [ana, ben] = [
   { id: "a", name: "Ana" },
@@ -30,13 +27,7 @@ const change = (name: string) => ({
 
 /** A place that the product and the test can open one after the other. */
 async function place(t: TestContext) {
-  const { url, remove } = await testDatabase();
-  const folder = mkdtempSync(join(tmpdir(), "kanban-"));
-  t.after(async () => {
-    await remove();
-    rmSync(folder, { recursive: true });
-  });
-  const where = url === "memory:" ? join(folder, "boards") : url;
+  const where = await lastingPlace(t);
   return {
     async kanban<T>(work: (db: Kanban) => Promise<T>) {
       const db = await Kanban.open(where);

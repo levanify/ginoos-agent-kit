@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Kanban } from "../dist/index.js";
 import { toolNames } from "../dist/tools.js";
-import { create, origin, project, setup } from "./support.ts";
+import { create, lastingPlace, origin, project, setup } from "./support.ts";
 
 test("everybody gets the files of the page, and only who is signed in the page", async (t) => {
   const { app, a } = await setup(t);
@@ -156,4 +157,47 @@ test("whoever watches the server learns whether the database answers", async (t)
   const ill = await health();
   assert.equal(ill.status, 503);
   assert.deepEqual(await ill.json(), { ok: false });
+});
+
+test("the end of the boards waits for the saves that began", async (t) => {
+  const place = await lastingPlace(t);
+  const first = await Kanban.open(place);
+  t.after(() => first.close());
+  const { post, a } = await setup(t, first);
+  const save = (key: string) =>
+    post(
+      "/api/commit",
+      { ...create(null), project: key },
+      { cookie: a.cookie },
+    );
+  const saves = ["ONE", "TWO", "THREE"].map(save);
+  const end = first.close();
+  // It comes too late, so it starts nothing.
+  const late = await save("LATE");
+  assert.equal(late.status, 500);
+  const statuses = (await Promise.all(saves)).map(({ status }) => status);
+  assert.deepEqual(statuses, [200, 200, 200]);
+  await end;
+
+  const second = await Kanban.open(place);
+  t.after(() => second.close());
+  const again = await setup(t, second);
+  const { projects: kept } = await (
+    await again.post("/api/projects", {}, { cookie: again.a.cookie })
+  ).json();
+  assert.deepEqual(kept.map(({ key }: { key: string }) => key).sort(), [
+    "ONE",
+    "THREE",
+    "TWO",
+  ]);
+  await second.close();
+});
+
+test("a request that never ends does not hold up the end for ever, and gets an answer", async (t) => {
+  const { app, db, people } = await setup(t);
+  people.who = () => new Promise(() => undefined);
+  const answer = app.request(origin + "/");
+  await db.close();
+  const { status } = await answer;
+  assert.equal(status, 500);
 });
