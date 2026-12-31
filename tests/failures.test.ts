@@ -1,12 +1,10 @@
 /** Real failures, over real connections: products that break off, never end or say too much, and callers that leave. */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createInterface } from "node:readline";
 import { type TestContext, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { editBase, kit, listBases, product, reply, text, tool, work } from "./support.ts";
+import { editBase, kit, listBases, product, program, reply, text, tool, work } from "./support.ts";
 
 type Answer = (request: IncomingMessage, response: ServerResponse) => void;
 /** A product that lists its tools as it should, and answers a call with bare hands. */
@@ -36,25 +34,11 @@ async function rough(t: TestContext, tools: object[], answer: Answer) {
   return { origin: `http://127.0.0.1:${address.port}`, calls };
 }
 
-/** Kit as a program of its own, as people run it. */
-async function program(t: TestContext, env: NodeJS.ProcessEnv) {
-  const port = 5_600 + Math.floor(Math.random() * 3_000);
-  const child = spawn(process.execPath, ["src/main.ts"], {
-    env: { ...process.env, ...env, PORT: String(port) },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  t.after(() => child.kill("SIGKILL"));
-  const logs: Record<string, unknown>[] = [];
-  createInterface({ input: child.stdout }).on("line", (line) => {
-    if (line.startsWith("{")) logs.push(JSON.parse(line));
-  });
-  const origin = `http://127.0.0.1:${port}`;
-  await until(() =>
-    fetch(`${origin}/healthz`).then(
-      ({ ok }) => ok,
-      () => false,
-    ),
-  );
+/** The program, with its log and a way to call a tool. */
+async function started(t: TestContext, env: NodeJS.ProcessEnv) {
+  const { child, origin, lines } = await program(t, env);
+  const logs = (): Record<string, unknown>[] =>
+    lines.filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
   const call = (name: string, signal?: AbortSignal) =>
     fetch(`${origin}/mcp`, {
       method: "POST",
@@ -154,15 +138,15 @@ test("When the caller leaves, the product is let go, its place is free, and the 
     { tables: () => assert.fail() },
     { address: () => `${origin}/mcp`, env: { KIT_MAX_IN_FLIGHT: "1" } },
   );
-  const { call, logs } = await program(t, env);
+  const { call, logs } = await started(t, env);
   const leaving = new AbortController();
   const left = assert.rejects(call("tables_edit_base", leaving.signal));
   await until(() => calls.length === 1);
   assert.equal((await call("tables_edit_base")).status, 429);
   leaving.abort();
   await left;
-  await until(() => calls[0]?.closed === true && logs.some(({ event }) => event === "tool"));
-  const entry = logs.find(({ event }) => event === "tool");
+  await until(() => calls[0]?.closed === true && logs().some(({ event }) => event === "tool"));
+  const entry = logs().find(({ event }) => event === "tool");
   assert.deepEqual(
     [entry?.outcome, entry?.dispatched, entry?.tool],
     ["unconfirmed", true, "edit_base"],
@@ -254,7 +238,7 @@ test("Kit that is told to stop finishes the calls under way, reports them and en
     { tables: () => assert.fail() },
     { address: () => `${origin}/mcp` },
   );
-  const { call, child } = await program(t, env);
+  const { call, child } = await started(t, env);
   const ended = once(child, "exit");
   const answer = call("tables_edit_base");
   await until(() => calls.length === 1);

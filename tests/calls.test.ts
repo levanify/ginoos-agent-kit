@@ -1,6 +1,5 @@
 /** What agents and panels may call, and what is said about it. */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { test } from "node:test";
 import {
@@ -9,6 +8,7 @@ import {
   kit,
   names,
   product,
+  program,
   reply,
   tables,
   text,
@@ -162,24 +162,8 @@ test("A stopping server finishes the edit it has started", async (t) => {
       return reply(text("saved"));
     }),
   });
-  const port = 4600 + Math.floor(Math.random() * 900) + 100;
-  const child = spawn(process.execPath, ["src/main.ts"], {
-    env: { ...process.env, ...env, PORT: String(port) },
-    stdio: "ignore",
-  });
-  t.after(() => child.kill("SIGKILL"));
+  const { child, origin } = await program(t, env);
   const exited = once(child, "exit");
-  const origin = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
-    if (
-      await fetch(`${origin}/healthz`).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      break;
-    await new Promise((done) => setTimeout(done, 50));
-  }
   const edit = fetch(`${origin}/mcp`, {
     method: "POST",
     headers: {

@@ -1,7 +1,11 @@
 /** Kit as clients reach it, with stand-ins for Agent Access and the products. */
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { createServer } from "node:net";
+import { createInterface } from "node:readline";
 import type { TestContext } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import type { ActionRecord } from "@agent-access/client";
 import type { KitTool } from "@agent-kit/product";
 import { serve } from "@hono/node-server";
@@ -171,3 +175,34 @@ export const tables = product([listBases, editBase], async (request) =>
     : work("read_base", [{ id: "b_1" }]),
 );
 export { work };
+
+/** Kit as a program of its own, as people run it. It is ready when it says so, however busy the computer is. */
+export async function program(t: TestContext, env: NodeJS.ProcessEnv) {
+  const free = createServer().listen(0, "127.0.0.1");
+  await once(free, "listening");
+  const address = free.address();
+  assert.ok(address && typeof address === "object");
+  const { port } = address;
+  free.close();
+  await once(free, "close");
+  const child = spawn(process.execPath, ["src/main.ts"], {
+    env: { ...process.env, ...env, PORT: String(port) },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  t.after(() => child.kill("SIGKILL"));
+  const lines: string[] = [];
+  createInterface({ input: child.stdout }).on("line", (line) => lines.push(line));
+  const origin = `http://127.0.0.1:${port}`;
+  const isReady = () =>
+    fetch(`${origin}/healthz`).then(
+      ({ ok }) => ok,
+      () => false,
+    );
+  const latest = Date.now() + 60_000;
+  while (!(await isReady())) {
+    assert.equal(child.exitCode, null, `It ended before it was ready:\n${lines.join("\n")}`);
+    assert.ok(Date.now() < latest, "It was not ready after a minute.");
+    await pause(50);
+  }
+  return { child, origin, lines };
+}
