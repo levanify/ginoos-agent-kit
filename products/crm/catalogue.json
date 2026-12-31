@@ -113,7 +113,7 @@
       "tests/browser/forms.ts: what somebody wrote is saved as theirs, whoever signs in meanwhile",
       "tests/browser/forms.ts: an edit shows only what somebody typed once their session ended"
     ],
-    "GET /assets/:file{[\\w-]+\\.(?:css|js)}": [
+    "GET /assets/:file": [
       "tests/browser/page.ts: a local member works with every kind of record"
     ],
     "GET /health": [
