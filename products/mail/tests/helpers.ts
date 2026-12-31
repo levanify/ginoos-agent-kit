@@ -63,6 +63,12 @@ after(async () => {
     await remove()
   }
 })
+/** What 30 seconds do after a server ended in the middle of its work: its mailboxes are free again. */
+export async function unclaimed(url: string) {
+  const db = await Store.open({ url, key })
+  await db.db.run('UPDATE accounts SET busy_until = now()')
+  await db.close()
+}
 export const signedIn = () => pretendPeople({ origin, resource: origin + '/mcp', scopes: [] })
 /** A request of the page. */
 export const post = (body: unknown, headers: Record<string, string> = {}) => ({
