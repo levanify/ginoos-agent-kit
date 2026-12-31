@@ -27,38 +27,44 @@ const {
   options: { organization: { type: "string" } },
 });
 const local = organization === LOCAL;
-/** What to do, chosen before the database opens. It says itself what there is to show. */
+/** What to do, chosen before the database opens. It gives what to print once that is saved. */
 const choose = Effect.suspend(() => {
   if (command === "list")
     return Effect.succeed((members: Members) =>
-      Effect.flatMap(members.list, Console.table),
+      Effect.map(members.list, (all) => Console.table(all)),
     );
   if (command === "role" && subject && role)
-    return Effect.succeed((members: Members) => members.setRole(subject, role));
+    return Effect.succeed((members: Members) =>
+      Effect.as(members.setRole(subject, role), Effect.void),
+    );
   if (command === "add" && subject && local)
     return Effect.succeed((members: Members) =>
-      Effect.flatMap(members.add(subject, role), ({ id, token }) =>
+      Effect.map(members.add(subject, role), ({ id, token }) =>
         Console.log({ id, token: Redacted.value(token) }),
       ),
     );
   if (command === "rotate" && subject && local)
     return Effect.succeed((members: Members) =>
-      Effect.flatMap(members.rotate(subject), (token) =>
+      Effect.map(members.rotate(subject), (token) =>
         Console.log(Redacted.value(token)),
       ),
     );
   if (command === "revoke" && subject && local)
-    return Effect.succeed((members: Members) => members.revoke(subject));
+    return Effect.succeed((members: Members) =>
+      Effect.as(members.revoke(subject), Effect.void),
+    );
   return Effect.fail(usage);
 });
 const start = Effect.gen(function* () {
   const work = yield* choose;
   // Only the first member of all may make a new database.
   const database = databaseHere({ create: command === "add" });
-  yield* Effect.flatMap(Stored, (stored) =>
+  const print = yield* Effect.flatMap(Stored, (stored) =>
     stored
       .of(OrganizationId.make(organization))
       .write((rows) => work(membersIn(rows))),
   ).pipe(Effect.provide(Stored.layer.pipe(Layer.provide(database))));
+  // After the commit, so that nobody is given a token that was not saved.
+  yield* print;
 });
 runProduct(start, Layer.empty, { ends: true });

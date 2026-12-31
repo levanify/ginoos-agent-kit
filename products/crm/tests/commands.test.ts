@@ -4,6 +4,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { Database as Open } from "@agent-kit/database/effect";
+import { Effect } from "effect";
 import { Database } from "../src/database.ts";
 import { LOCAL } from "../src/session.ts";
 import {
@@ -244,6 +246,40 @@ test("a restricted task is hidden with its history, once, and only in its own or
     assert.ok(!text.includes(`"id":"${made.open}"`), text);
     assert.ok(text.includes("null"));
   });
+});
+
+test("a token is shown only when it is saved", async (t) => {
+  const { env, use } = await place(t);
+  const member = (...args: string[]) => run("member", args, env);
+  const old = tokenIn(member("add", "Alex").stdout);
+  const ofToken = (token: string) =>
+    use((db) => membersOf(db, LOCAL, (members) => members.ofToken(token)));
+  const id = (await ofToken(old)) ?? "";
+  assert.ok(id);
+  // Every statement works, and the commit does not.
+  const refuse = [
+    `CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql
+     AS $$ BEGIN RAISE EXCEPTION 'The commit fails'; END $$`,
+    `CREATE CONSTRAINT TRIGGER refuse AFTER INSERT OR UPDATE ON members
+     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse()`,
+  ];
+  await use((db) =>
+    db.run(
+      Effect.flatMap(Open, ({ run }) =>
+        Effect.forEach(refuse, (sql) => run(sql), { concurrency: 1 }),
+      ),
+    ),
+  );
+  for (const args of [
+    ["rotate", id],
+    ["add", "Pat"],
+  ]) {
+    const { status, stdout } = member(...args);
+    assert.notEqual(status, 0);
+    assert.equal(stdout, "");
+  }
+  assert.equal(await ofToken(old), id);
+  assert.doesNotMatch(member("list").stdout, /Pat/);
 });
 
 test("a backup keeps every record, its history and receipts, and only its owner can read the file", async (t) => {
