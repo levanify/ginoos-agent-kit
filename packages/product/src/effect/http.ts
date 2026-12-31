@@ -341,6 +341,13 @@ export function handlerOf<R>(
         response = Response.json(refusals.json(no), init);
       }
     }
+    if (given.method === "HEAD" && response.body) {
+      // Nobody reads it, so what makes it would go on for ever.
+      const unread = response.body;
+      yield* Effect.promise(() => unread.cancel().catch(() => undefined));
+      const { status, statusText, headers } = response;
+      response = new Response(null, { status, statusText, headers });
+    }
     if (!free && headers) response = withHeaders(response, headers);
     return after ? after(response, ask) : response;
   });

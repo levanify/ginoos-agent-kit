@@ -83,6 +83,23 @@ test("a route that is open has the limit of a body too", async () => {
   assert.equal((await post(new Blob(["x".repeat(1_001)]).stream())).status, 413);
 });
 
+test("who asks only for the headers leaves nothing running", async () => {
+  let running = 0;
+  const ticks = Stream.tick("5 millis").pipe(
+    Stream.onStart(Effect.sync(() => (running += 1))),
+    Stream.ensuring(Effect.sync(() => (running -= 1))),
+    Stream.map(() => ({ data: "x" })),
+  );
+  const live = await Effect.runPromise(
+    webHandler(httpApp({ routes: [route("GET", "/live", () => events(ticks))] })),
+  );
+  const answer = await live(new Request("http://x/live", { method: "HEAD" }));
+  assert.equal(answer.headers.get("content-type"), "text/event-stream");
+  assert.equal(answer.body, null);
+  await setTimeout(50);
+  assert.equal(running, 0);
+});
+
 test("a header and an event hold only what they are given", async () => {
   const who = (header: string) =>
     handle(new Request("http://x/who", { headers: { cookie: header } })).then((a) => a.text());
