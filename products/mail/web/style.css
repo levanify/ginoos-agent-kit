@@ -808,6 +808,7 @@ dialog.wide {
   color: #616374;
 }
 .manage input:not([type='checkbox']),
+.manage select,
 .manage textarea {
   display: block;
   width: 100%;
