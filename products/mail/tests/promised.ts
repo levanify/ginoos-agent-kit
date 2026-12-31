@@ -261,13 +261,11 @@ export class Service {
   sync(a: Local) {
     return this.work(on(a, (real) => Mailboxes.use((all) => all.sync(real))))
   }
-  serial<T>(id: string, work: () => Promise<T>) {
-    const known = this.db.real.known(AccountId.make(id))
+  /** Joins the queue of this account at once. To ask for anything first could let the next caller go ahead. */
+  serial<T>({ id, owner, organization }: Local, work: () => Promise<T>) {
+    const who = { owner, organizations: organization ? [organization] : [] }
     return this.work(
-      Effect.flatMap(known, (a) => {
-        const who = { owner: a?.owner ?? '', organizations: a?.organization ? [a.organization] : [] }
-        return Mailboxes.use((all) => all.alone(who, AccountId.make(id), () => Effect.promise(() => work())))
-      }),
+      Mailboxes.use((all) => all.alone(who, AccountId.make(id), () => Effect.promise(() => work()))),
     )
   }
   isBusy(id: string) {
