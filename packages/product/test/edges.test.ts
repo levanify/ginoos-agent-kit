@@ -1,0 +1,241 @@
+/** The doors of a product, tried by clients that are not ours. */
+import assert from "node:assert/strict";
+import { PassThrough } from "node:stream";
+import { test } from "node:test";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client as OldClient } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport as OldTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Context, Effect, Exit, Ref, Scope } from "effect";
+import { webHandler } from "../src/effect/index.ts";
+import { serve, serveStdio } from "../src/effect/node.ts";
+import { contractCases } from "../src/effect/testing.ts";
+import { app, by, heard, Notes, notes, stored } from "./notes.ts";
+
+const context = Context.make(Notes, stored);
+const handle = await Effect.runPromiseWith(context)(webHandler(app));
+const signedIn = { authorization: "Bearer write", "content-type": "application/json" };
+const ask = (path: string, init: RequestInit = {}) =>
+  handle(new Request(`http://x${path}`, { headers: signedIn, ...init }));
+const send = (path: string, body: object, headers: object = {}) =>
+  ask(path, {
+    method: "POST",
+    headers: { ...signedIn, ...headers },
+    body: JSON.stringify(body),
+  });
+
+const revisionOf = (id: string) => Effect.runSync(Ref.get(stored)).get(id)?.revision ?? 0;
+const asked = { name: "read_note", arguments: { note: "n_1" } };
+const clients = {
+  "the client of today": async (mode: "auto" | "legacy") => {
+    const client = new Client({ name: "test", version: "1" }, {
+      versionNegotiation: { mode },
+    } as never);
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("http://x/mcp"), {
+        fetch: (url, init) => handle(new Request(url, init)),
+        requestInit: { headers: { authorization: "Bearer write" } },
+      }),
+    );
+    return client;
+  },
+};
+for (const mode of ["auto", "legacy"] as const)
+  test(`the client of today works, ${mode}`, async () => {
+    const client = await clients["the client of today"](mode);
+    assert.equal(client.getServerVersion()?.name, "agent-notes");
+    assert.equal(client.getServerVersion()?.title, "Notes");
+    assert.equal(client.getInstructions(), "You work for write.");
+    const { tools } = await client.listTools();
+    assert.deepEqual(
+      tools.map(({ name }) => name),
+      ["read_note", "edit_note", "view_note", "picture", "break"],
+    );
+    assert.deepEqual(tools[0]?._meta, {
+      kit: { v: 1, scope: "read", reference: ["note"] },
+      ui: { resourceUri: notes.panel?.resource.uri },
+    });
+    const result = await client.callTool(asked);
+    assert.deepEqual(result.structuredContent, { id: "n_1", text: "One", revision: 1 });
+    assert.deepEqual((result._meta as { kit: object }).kit, { writable: true });
+    const { resources } = await client.listResources();
+    const uri = resources[0]?.uri ?? "";
+    const { contents } = await client.readResource({ uri });
+    assert.equal(contents[0]?.mimeType, "text/html;profile=mcp-app");
+    await assert.rejects(client.callTool({ name: "nope" }), /There is no such tool/);
+    const picture = await client.callTool({ name: "picture" });
+    assert.deepEqual(picture.content, [{ type: "image", data: "AAAA", mimeType: "image/png" }]);
+    await client.close();
+  });
+
+test("the client that most people still have works", async () => {
+  const client = new OldClient({ name: "test", version: "1" });
+  await client.connect(
+    new OldTransport(new URL("http://x/mcp"), {
+      fetch: (url, init) => handle(new Request(url, init)),
+      requestInit: { headers: { authorization: "Bearer write" } },
+    }),
+  );
+  assert.equal((await client.listTools()).tools.length, 5);
+  assert.equal((await client.callTool(asked)).isError, undefined);
+  await client.close();
+});
+
+test("each refusal has its status over HTTP and its words over MCP", async () => {
+  const both = async (name: string, path: string, given: object, key = "write") => {
+    heard.length = 0;
+    const { note, ...rest } = given as { note?: string };
+    const headers = { authorization: `Bearer ${key}` };
+    const http = path.endsWith("edits")
+      ? await send(path, rest, headers)
+      : await ask(`${path}?${new URLSearchParams(rest as Record<string, string>)}`, { headers });
+    const call = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: given },
+    };
+    const accept = "application/json, text/event-stream";
+    const { result } = await (await send("/mcp", call, { accept, ...headers })).json();
+    return [http.status, (await http.json()).error, result.content[0].text, result._meta];
+  };
+  const refused = { kit: { refused: "request" } };
+  const edit = { note: "n_1", revision: 7, text: "x" };
+  const outcome = (action: string, outcome: string, item?: string) => {
+    const done = { action, outcome, trace: null, item, ms: "number" };
+    assert.deepEqual(heard, [done, done]);
+  };
+  assert.deepEqual(await both("read_note", "/v1/notes/n_2", { note: "n_2" }), [
+    ...[404, { code: "not_found", message: "There is no such note. List them." }],
+    ...["Refused (not_found): There is no such note. List them.", undefined],
+  ]);
+  outcome("read_note", "refused", "n_2");
+  assert.deepEqual(await both("edit_note", "/v1/notes/n_1/edits", edit), [
+    ...[409, { code: "changed_since", message: "Somebody changed it. Read it again." }],
+    ...["Refused (changed_since): Somebody changed it. Read it again.", refused],
+  ]);
+  const [status, error, , meta] = await both("read_note", "/v1/notes/n_1", {
+    note: "n_1",
+    odd: "1",
+  });
+  assert.equal(status, 400);
+  assert.match(error.message, /Unrecognized key: "odd"/);
+  assert.deepEqual(meta, refused);
+  assert.deepEqual((await both("edit_note", "/v1/notes/n_1/edits", edit, "read"))[0], 403);
+  const broken = await both("break", "/v1/break", {});
+  assert.equal(broken[0], 500);
+  assert.doesNotMatch(JSON.stringify(broken), /secret/);
+  outcome("break", "failed");
+});
+
+test("the panel's own look for news is not reported", async () => {
+  heard.length = 0;
+  const call = { jsonrpc: "2.0", id: 1, method: "tools/call" };
+  const params = { name: "view_note", arguments: { note: "n_1" } };
+  const accept = "application/json, text/event-stream";
+  const answer = await send("/mcp", { ...call, params }, { accept });
+  assert.equal((await answer.json()).result.structuredContent.text, "One");
+  assert.deepEqual(heard, []);
+});
+
+test("HTTP: headers, files, limits, methods and who is not signed in", async () => {
+  const missing = await handle(new Request("http://x/v1/notes/n_1"));
+  assert.equal(missing.status, 401);
+  assert.equal(missing.headers.get("www-authenticate"), 'Bearer resource_metadata="x"');
+  assert.equal(missing.headers.get("cache-control"), "private, no-store");
+  assert.equal((await ask("/healthz")).headers.get("cache-control"), null);
+  assert.equal((await ask("/v1/picture")).headers.get("content-type"), "image/png");
+  assert.equal(await (await ask("/files/a/b")).text(), "a/b");
+  assert.equal((await ask("/nothing")).status, 404);
+  assert.equal((await ask("/v1/notes/")).status, 404);
+  const long = "x".repeat(1_001);
+  assert.equal((await ask("/echo", { method: "POST", body: long })).status, 413);
+  const stream = new Blob([long]).stream();
+  assert.equal(
+    (await ask("/echo", { method: "POST", body: stream, duplex: "half" } as RequestInit)).status,
+    413,
+  );
+  assert.equal((await ask("/v1/notes/n_1/edits", { method: "POST", body: "[1]" })).status, 400);
+  const { paths } = await (await ask("/v1/openapi.json")).json();
+  assert.deepEqual(Object.keys(paths), [
+    "/notes/{note}",
+    "/notes/{note}/edits",
+    "/picture",
+    "/break",
+  ]);
+});
+
+test("a server on Node answers, streams until it stops, and then ends", async () => {
+  const scope = Scope.makeUnsafe();
+  const { port } = await Effect.runPromiseWith(context)(
+    Scope.provide(serve(app, { port: 0 }), scope),
+  );
+  const url = `http://127.0.0.1:${port}`;
+  assert.deepEqual(await (await fetch(`${url}/healthz`)).json(), { ok: true });
+  const echo = await fetch(`${url}/echo`, { method: "POST", headers: signedIn, body: "héé" });
+  assert.equal(await echo.text(), "héé");
+  const live = await fetch(`${url}/live`);
+  assert.equal(live.headers.get("content-type"), "text/event-stream");
+  let text = "";
+  const began = performance.now();
+  const reading = (async () => {
+    for await (const part of live.body ?? []) text += new TextDecoder().decode(part);
+  })();
+  while (!text) await new Promise((resolve) => setTimeout(resolve, 5));
+  await Effect.runPromise(Scope.close(scope, Exit.void));
+  await reading;
+  assert.match(text, /^data: a\ndata: b\n\n/);
+  assert.ok(performance.now() - began < 2_000);
+  await assert.rejects(fetch(`${url}/healthz`));
+});
+
+test("standard input works for clients of every age", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const context = Context.make(Notes, stored);
+  const done = Effect.runPromiseWith(context)(
+    serveStdio(notes, { by: by(new Request("http://x", { headers: signedIn })), input, output }),
+  );
+  const line = (message: object) =>
+    input.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  line({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
+  line({ method: "notifications/initialized" });
+  line({ id: "b", method: "tools/call", params: asked });
+  input.write("{broken\n");
+  input.end();
+  await done;
+  output.end();
+  const answers = (await output.toArray())
+    .join("")
+    .trim()
+    .split("\n")
+    .map((each) => JSON.parse(each));
+  const of = (id: unknown) => answers.find((each) => each.id === id);
+  assert.equal(of(1).result.protocolVersion, "2025-06-18");
+  assert.equal(of("b").result.structuredContent.text, "One");
+  assert.equal(of(null).error.code, -32700);
+  assert.equal(answers.length, 3);
+});
+
+for (const { name, run } of contractCases(
+  notes,
+  { handle, headers: { authorization: "Bearer write" } },
+  {
+    read_note: {
+      input: { note: "n_1" },
+      gives: { text: "One" },
+      refused: { NotFound: { note: "n_2" } },
+    },
+    edit_note: {
+      input: () => ({ note: "n_3", revision: revisionOf("n_3"), text: "Two" }),
+      gives: { text: "Two" },
+      refused: {
+        NotFound: { note: "n_2", revision: 1, text: "" },
+        Changed: { note: "n_3", revision: 99, text: "" },
+      },
+    },
+    view_note: { input: { note: "n_1" }, refused: { NotFound: { note: "n_2" } } },
+    picture: { input: {} },
+    break: "It is a bug, for the test of refusals above.",
+  },
+))
+  test(name, run);

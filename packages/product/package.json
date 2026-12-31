@@ -1,6 +1,6 @@
 {
   "name": "@agent-kit/product",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
   "description": "What a product needs to work in Agent Kit: the contract of its tools, a check for its CI, and its panel's connection to the chat.",
@@ -10,7 +10,10 @@
     "./check": "./src/check.ts",
     "./panel": "./src/panel.ts",
     "./page": "./src/page.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./effect": "./src/effect/index.ts",
+    "./effect/node": "./src/effect/node.ts",
+    "./effect/testing": "./src/effect/testing.ts"
   },
   "files": [
     "dist",
@@ -38,11 +41,43 @@
       "./testing": {
         "types": "./dist/testing.d.ts",
         "default": "./dist/testing.js"
+      },
+      "./effect": {
+        "types": "./dist/effect/index.d.ts",
+        "default": "./dist/effect/index.js"
+      },
+      "./effect/node": {
+        "types": "./dist/effect/node.d.ts",
+        "default": "./dist/effect/node.js"
+      },
+      "./effect/testing": {
+        "types": "./dist/effect/testing.d.ts",
+        "default": "./dist/effect/testing.js"
       }
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "@effect/platform-node": "4.2.3",
+    "effect": "4.2.3"
+  },
+  "peerDependenciesMeta": {
+    "@effect/platform-node": {
+      "optional": true
+    },
+    "effect": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.3",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "effect": "4.2.3",
+    "fast-check": "4.8.0",
+    "zod": "4.6.7"
   }
 }

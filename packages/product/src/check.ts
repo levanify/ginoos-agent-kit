@@ -109,3 +109,37 @@ export function checkContract(file: string, offered: Offered): void {
     throw new Error(`The tools changed. Run the test with UPDATE_CONTRACT=1 and commit ${file}.`);
   writeFileSync(file, text);
 }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+function unlike(before: unknown, now: unknown, at: string): string[] {
+  if (JSON.stringify(before) === JSON.stringify(now)) return [];
+  if (!isObject(before) || !isObject(now) || Array.isArray(before) !== Array.isArray(now))
+    return [`${at}: was ${JSON.stringify(before)}, is ${JSON.stringify(now)}`];
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(now)])];
+  return keys.flatMap((key) => unlike(before[key], now[key], `${at}.${key}`));
+}
+/** Where two lists of tools differ in what the released hash sees: input, answer and `_meta.kit`. For whoever repairs it. */
+export function toolDifferences(before: readonly ToolLike[], now: readonly ToolLike[]): string[] {
+  const shape = ({ inputSchema, outputSchema, _meta }: ToolLike) =>
+    structural({ input: inputSchema, output: outputSchema, kit: _meta?.kit });
+  const names = new Set([...before, ...now].map(({ name }) => name));
+  return [...names].flatMap((name) => {
+    const [old, current] = [before, now].map((tools) => tools.find((tool) => tool.name === name));
+    if (!old) return [`${name} is new`];
+    if (!current) return [`${name} is gone`];
+    return unlike(shape(old), shape(current), name);
+  });
+}
+/**
+ * For a test while a product moves: `file` holds the whole `tools/list` of the old code. `UPDATE_CONTRACT=1` writes it.
+ * Throws with every difference.
+ */
+export function checkTools(file: string, tools: readonly ToolLike[]): void {
+  if (process.env.UPDATE_CONTRACT === "1") {
+    writeFileSync(file, `${JSON.stringify(tools, null, 2)}\n`);
+    return;
+  }
+  const found = toolDifferences(JSON.parse(readFileSync(file, "utf8")) as ToolLike[], tools);
+  if (found.length) throw new Error(`The tools are not as they were:\n- ${found.join("\n- ")}`);
+}
