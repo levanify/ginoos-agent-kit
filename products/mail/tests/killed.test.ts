@@ -51,13 +51,14 @@ after(() => {
 })
 const raw = await mime(input)
 
-/** Gmail or Outlook with the draft `d`, over HTTP. `arrives` hears of every request before it is answered. */
+const refuse = Symbol()
+/** Gmail or Outlook with the draft `d`, over HTTP. `arrives` hears of every request before it is answered, and can `refuse` it. */
 async function standIn(provider: Provider) {
   const box = {
     sends: 0,
     deliveries: 0,
     visible: false,
-    arrives: undefined as ((what: 'draft' | 'send' | 'sent' | 'other') => 'refuse' | void) | undefined,
+    arrives: undefined as ((what: 'draft' | 'send' | 'sent' | 'other') => unknown) | undefined,
     delivered: undefined as (() => void) | undefined,
     /** Holds the answer to a send back until this is over. */
     slow: undefined as Promise<void> | undefined,
@@ -87,7 +88,7 @@ async function standIn(provider: Provider) {
     const own = path.replace(/^\/[^/]+\/(gmail\/v1\/users|v1\.0)\/me/, '')
     if (own === '/drafts/send' || own === '/messages/d/send') {
       box.sends++
-      if (box.arrives?.('send') === 'refuse') return undefined
+      if (box.arrives?.('send') === refuse) return undefined
       box.deliveries++
       box.delivered?.()
       await box.slow
@@ -182,14 +183,14 @@ async function story(provider: Provider, moment: Moment) {
   cpSync(must(connected[provider]), cwd, { recursive: true })
   const first = await start(cwd, url, moment)
   const id = must((await first.mail.overview()).accounts[0]).id
-  if (moment === 'while it looks at the draft') box.arrives = (what) => void (what === 'draft' && first.end())
+  if (moment === 'while it looks at the draft') box.arrives = (what) => what === 'draft' && first.end()
   if (moment === 'when the request is there and nothing is done yet')
-    box.arrives = (what) => (what === 'send' && first.end() ? 'refuse' : undefined)
+    box.arrives = (what) => what === 'send' && first.end() && refuse
   if (moment === 'when the message is on its way') {
     box.delivered = first.end
     box.slow = first.ended
   }
-  if (moment === 'while it looks in Sent') box.arrives = (what) => void (what === 'sent' && first.end())
+  if (moment === 'while it looks in Sent') box.arrives = (what) => what === 'sent' && first.end()
   const asked = first.mail.account(id).send('d', 'v1', 'first')
   if (moment === 'after it answered') {
     assert.equal((await asked).state, 'submitted')
