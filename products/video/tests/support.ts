@@ -168,7 +168,7 @@ const toolList = z.object({
         properties: z.record(z.string(), z.unknown()).default({}),
         required: z.array(z.string()).default([]),
       }),
-      annotations: z.object({ readOnlyHint: z.boolean(), destructiveHint: z.boolean() }),
+      annotations: z.looseObject({ readOnlyHint: z.boolean(), destructiveHint: z.boolean() }),
       _meta: z.looseObject({
         kit: z.custom<Action["kit"]>((kit) => typeof kit === "object"),
         ui: z.object({ resourceUri: z.string() }).optional(),
