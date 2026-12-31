@@ -1,6 +1,7 @@
 /** `@agent-video/sdk/server`: Video for a program that brings its own people and calls it with requests. */
 import type { People as PeopleOfPromises } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
+import type { Bucket } from "@agent-kit/database/effect";
 import { bridge, webHandler } from "@agent-kit/product/effect";
 import { Effect, Layer } from "effect";
 import { projectOf } from "./address.ts";
@@ -20,14 +21,6 @@ export type Render = (
   asset: (id: string) => Promise<Uint8Array>,
   signal: AbortSignal,
 ) => Promise<Uint8Array>;
-/** An S3 bucket such as Cloudflare R2. Written out here, because the types of the database need those of PGlite. */
-export interface Bucket {
-  /** With the bucket: `https://<account>.r2.cloudflarestorage.com/<bucket>`. */
-  url: string;
-  region: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-}
 export interface VideoOptions {
   origin: string;
   people: PeopleOfPromises;
