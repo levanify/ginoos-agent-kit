@@ -16,7 +16,12 @@ export interface Wait {
   /** Hears when the wait begins and ends, because it does not count in the time that a statement may take. */
   readonly isWaiting?: ((is: boolean) => void) | undefined;
 }
+/** The words of `pg`, which products know. */
+export const waitedTooLong = () => new Error("timeout exceeded when trying to connect");
+
 interface Waiting {
+  /** When it asked. */
+  readonly since: number;
   readonly go: () => void;
   readonly fail: (error: unknown) => void;
 }
@@ -48,6 +53,7 @@ export class Places {
         isWaiting?.(false);
       };
       const me: Waiting = {
+        since: performance.now(),
         go: () => {
           leave();
           resolve();
@@ -58,8 +64,7 @@ export class Places {
         },
       };
       const stop = () => me.fail(signal?.reason);
-      // The words of `pg`, which products know.
-      const late = () => me.fail(new Error("timeout exceeded when trying to connect"));
+      const late = () => me.fail(waitedTooLong());
       const ring = this.#patience > LONGEST_CLOCK ? () => {} : after(this.#patience, late);
       signal?.addEventListener("abort", stop);
       this.#line.add(me);
@@ -72,8 +77,8 @@ export class Places {
     if (next) next.go();
     else this.#free++;
   }
-  /** Tells all who wait that they wait for nothing. */
-  refuse(error: unknown): void {
-    for (const each of [...this.#line]) each.fail(error);
+  /** Tells those who asked before this moment that they wait for nothing. All of them, if not given. */
+  refuse(error: Error, before = Number.POSITIVE_INFINITY): void {
+    for (const each of [...this.#line]) if (each.since < before) each.fail(error);
   }
 }

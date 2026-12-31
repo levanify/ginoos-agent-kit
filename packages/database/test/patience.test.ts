@@ -40,7 +40,11 @@ test("A server that refuses or does not answer fails soon, however long one may 
   const deaf = server(url, 1, 60_000, Number.POSITIVE_INFINITY);
   atEnd(t, () => deaf.close());
   const later = await ends([deaf.begin(), deaf.query("SELECT 1"), deaf.begin()]);
-  for (const each of later.said) assert.match(each, /connection timeout/);
+  for (const each of later.said)
+    assert.match(
+      each,
+      /^(Connection terminated due to connection timeout|timeout exceeded when trying to connect)$/,
+    );
   // Once for all of them, and not one after the other.
   assert(later.took < 19_000, `${later.took}`);
 });

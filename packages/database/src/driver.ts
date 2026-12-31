@@ -3,7 +3,7 @@ import { PGlite, type Transaction } from "@electric-sql/pglite";
 import pg from "pg";
 import { hold } from "./hold.ts";
 import { keep } from "./keep.ts";
-import { LONGEST_CLOCK, Places, type Wait } from "./waiting.ts";
+import { LONGEST_CLOCK, Places, type Wait, waitedTooLong } from "./waiting.ts";
 
 export type Value =
   string | number | bigint | boolean | null | Date | Uint8Array | string[] | number[];
@@ -105,10 +105,18 @@ export class Turns {
 export const GIVEN_UP =
   "Nothing was saved. A statement in this transaction failed before, and Postgres then takes back all of it.";
 
+/** Errors from before there was a connection. Nothing was sent, whatever they say. */
+export const unsent = new WeakSet<object>();
+
 /** The words of `pg`. */
 const CLOSED = "Cannot use a pool after calling end on the pool";
 /** Milliseconds that `pg` waits for a server that does not answer. */
 const LONGEST_CONNECT = 10_000;
+/** Then those who wait know enough. A little less than one attempt takes, because they asked a little after it began. */
+const LONGEST_SILENCE = LONGEST_CONNECT - 1000;
+/** The server said nothing. Everything else is an answer, also a refusal. */
+const SILENT =
+  /^(ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|timeout exceeded|Connection terminated due to connection timeout)/;
 
 /** `patience` is how long somebody waits for a connection while all of them are in use. */
 export function server(
@@ -135,19 +143,29 @@ export function server(
   const places = new Places(pool.options.max, patience);
   let isClosed = false;
   let inUse = 0;
+  /** When the server last gave an answer of any kind. */
+  let heard = Number.NEGATIVE_INFINITY;
+  const failed = (error: Error & { code?: unknown }) => {
+    unsent.add(error);
+    const now = performance.now();
+    if (!SILENT.test(typeof error.code === "string" ? error.code : error.message)) heard = now;
+    // After a refusal the next one tries: it can go well. After a long silence, each would only wait as long again.
+    const isSilent = inUse === 0 && pool.idleCount === 0 && now - heard > LONGEST_SILENCE;
+    if (isSilent) places.refuse(waitedTooLong(), now - LONGEST_SILENCE);
+  };
   /** `release` once. With an error, the connection is thrown away. */
   const connect = async (wait?: Wait) => {
     if (isClosed) throw new Error(CLOSED);
     await places.take(wait);
-    const client = await pool.connect().catch((error: unknown) => {
-      // With no other connection that works, all who wait would only find out the same, one after the other.
-      if (inUse === 0 && pool.idleCount === 0) places.refuse(error);
+    const client = await pool.connect().catch((error: Error) => {
+      failed(error);
       places.give();
       throw error;
     });
     inUse++;
     const release = (broken?: Error) => {
       inUse--;
+      heard = performance.now();
       client.release(broken);
       places.give();
     };

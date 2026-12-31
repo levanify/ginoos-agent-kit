@@ -5,7 +5,7 @@
  */
 import { Schema } from "effect";
 import { SqlError } from "effect/sql";
-import { GIVEN_UP } from "../driver.ts";
+import { GIVEN_UP, unsent } from "../driver.ts";
 
 type Brand = { readonly brand: unique symbol };
 const TRY_AGAIN = "Try again in a moment.";
@@ -202,9 +202,10 @@ export function sqlErrorOf(thrown: unknown, operation: Operation, text = ""): Sq
     (operation === "open" && !isLost && (code === "P0001" || !SQLSTATE.test(code)));
   const said = isSafe ? words : isLost ? "The connection was lost" : "Postgres refused it";
   const message = `${said}${code && ` [${code}]`}${text && ` in: ${short(text)}`}`;
+  const isSent = !unsent.has(raw) && !NOT_SENT.test(code || words);
   const maybeSaved =
     operation === "commit" || (operation === "statement" && !/^\s*select\b/i.test(text));
-  const cause = new Failure(code, raw, maybeSaved && !NOT_SENT.test(code || words));
+  const cause = new Failure(code, raw, maybeSaved && isSent);
   const about = { cause, message, operation };
   const reason = () => {
     if (isLost) return new SqlError.ConnectionError(about);
