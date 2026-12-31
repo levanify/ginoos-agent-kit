@@ -21,6 +21,11 @@
       "holds": "a page of a product that is served whole"
     },
     {
+      "path": "packages/product/src/html/",
+      "kind": "rules",
+      "holds": "draws pages on the server, and escapes every text in them"
+    },
+    {
       "path": "packages/product/src/testing.ts",
       "kind": "script",
       "holds": "the checks of the contract, for the tests of a product"
@@ -59,6 +64,11 @@
       "path": "packages/product/src/effect/settings.ts",
       "kind": "settings",
       "holds": "reads settings and names all that are wrong"
+    },
+    {
+      "path": "packages/product/src/effect/length.ts",
+      "kind": "edge",
+      "holds": "how long an answer is, where that is known without waiting"
     },
     {
       "path": "packages/product/src/effect/lanes.ts",

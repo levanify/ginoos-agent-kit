@@ -143,6 +143,7 @@
               "packages/product/src/contract.ts",
               "packages/product/src/check.ts",
               "packages/product/src/panel.ts",
+              "packages/product/src/html/**/*",
               "packages/product/src/effect/explain.ts",
               "packages/product/src/effect/json-schema.ts",
               "src/tools.ts"
