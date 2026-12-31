@@ -26,7 +26,7 @@ async function notified(
     t.mock.timers.tick(1000)
     // The sync asks Agent Access first, and both answer without a timer.
     await new Promise(setImmediate)
-    await Promise.allSettled(f.mail.locks.values())
+    await f.mail.idle()
     return syncs(f.calls)
   }
   return { ...f, later }
@@ -138,9 +138,45 @@ test('the notifications do not exist until push is set up', async () => {
     assert.equal((await app.request(origin + path, post({}, { cookie: one.cookie }))).status, 404, path)
 })
 
+test('no other spelling of an address leads past the check of who asks', async () => {
+  const { app, a, one } = await setup()
+  const known = (path: string) => path.replace(':id', a.id).replace(':op', 'sync')
+  for (const { method, path } of app.routes.filter((r) => r.path.startsWith('/api/'))) {
+    const real = known(path),
+      rest = real.slice('/api'.length)
+    const others = [
+      '/API' + rest,
+      '/Api' + rest,
+      '//api' + rest,
+      '/api/' + rest,
+      real + '/',
+      real + '//',
+      '/api/.' + rest + '/',
+    ]
+    const same = ['/%61pi' + rest, '/%61%70%69' + rest, '/api/x/..' + rest, real]
+    const ask = async (url: string, headers: Record<string, string>) =>
+      (
+        await app.request(origin + url, {
+          method,
+          headers: { cookie: one.cookie, ...headers },
+          ...(method === 'POST' && { body: '{}' }),
+        })
+      ).status
+    for (const url of others) {
+      assert.ok([403, 404].includes(await ask(url, {})), url)
+      assert.equal(await ask(url, { 'x-mail-client': '1' }), 404, url)
+    }
+    // The same address for a browser, so the check has to know it too.
+    for (const url of same) {
+      assert.equal(await ask(url, {}), 403, url)
+      assert.equal(await ask(url, { 'x-mail-client': '1', origin: 'https://elsewhere.example' }), 403, url)
+    }
+  }
+})
+
 test('every address under /api refuses another site, whoever is signed in', async () => {
   const { app, a, one } = await setup()
-  const routes = app.routes.filter((r) => r.method !== 'ALL' && r.path.startsWith('/api/'))
+  const routes = app.routes.filter((r) => r.path.startsWith('/api/'))
   assert.ok(routes.length >= 5)
   for (const { method, path } of routes) {
     const url = origin + path.replace(':id', a.id).replace(':op', 'disconnect')

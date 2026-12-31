@@ -11,6 +11,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
@@ -177,4 +178,21 @@ await accounts.catch((e) => console.log(e instanceof MailError, e.code, e.status
   execFileSync(resolve('node_modules/.bin/tsc'), [...flags, 'use.mts'], { cwd, stdio: 'pipe' })
   const said = execFileSync(process.execPath, ['use.mts'], { cwd, encoding: 'utf8' })
   assert.equal(said, 'true c 418 http://x/api/overview\n')
+  // A project that has Effect already.
+  symlinkSync(resolve('node_modules/effect'), join(cwd, 'node_modules/effect'))
+  writeFileSync(
+    join(cwd, 'effect.mts'),
+    `import { Effect } from 'effect'
+import { createMail, MailRefused, type Account } from 'agent-mail-sdk/effect'
+const mail = createMail({ baseUrl: 'http://x', fetch: async (url) => Response.json({ code: 'c', message: String(url) }, { status: 418 }) })
+const accounts: Effect.Effect<Account[], unknown> = Effect.map(mail.overview(), (o) => o.accounts)
+Effect.runPromise(Effect.flip(accounts)).then((e) => console.log(e instanceof MailRefused && [e.code, e.status, e.message].join(' ')))
+`,
+  )
+  execFileSync(resolve('node_modules/.bin/tsc'), [...flags, '--skipLibCheck', 'effect.mts'], {
+    cwd,
+    stdio: 'pipe',
+  })
+  const told = execFileSync(process.execPath, ['effect.mts'], { cwd, encoding: 'utf8' })
+  assert.equal(told, 'c 418 http://x/api/overview\n')
 })

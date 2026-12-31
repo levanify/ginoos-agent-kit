@@ -10,12 +10,12 @@
   },
   "scripts": {
     "dev": "pnpm build && pnpm start",
-    "build": "node build.mjs && tsc -p tsconfig.sdk.json",
+    "build": "node build.mjs && effect-tsgo tsc -p tsconfig.sdk.json",
     "start": "node src/main.ts",
     "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts",
     "format": "prettier --write .",
     "lint": "biome lint --error-on-warnings . && prettier --check .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "effect-tsgo tsc -p .",
     "test": "pnpm build && node --test --test-timeout=300000 \"tests/*.test.ts\"",
     "bench": "node scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
     "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
@@ -25,13 +25,18 @@
     ".": {
       "types": "./dist/sdk.d.ts",
       "default": "./dist/sdk.js"
+    },
+    "./effect": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
     }
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.3.0.tgz",
-    "@agent-kit/database": "file:vendor/agent-kit-database-0.1.0.tgz",
-    "@hono/node-server": "^2.2.0",
-    "hono": "^5.0.6",
+    "@agent-access/client": "file:vendor/agent-access-client-0.5.0.tgz",
+    "@agent-kit/database": "file:vendor/agent-kit-database-0.2.0.tgz",
+    "@effect/atom-react": "4.2.3",
+    "@effect/platform-node": "4.2.3",
+    "effect": "4.2.3",
     "jose": "^6.3.1",
     "lucide-react": "^1.97.0",
     "mailparser": "^3.15.17",
@@ -39,11 +44,11 @@
     "oauth4webapi": "^3.8.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sanitize-html": "^2.19.0",
-    "zod": "^4.6.7"
+    "sanitize-html": "^2.19.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
     "@types/mailparser": "^3.9.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",

@@ -1,29 +1,18 @@
-import { useState } from 'react'
 import { ArrowUpRight, ChevronDown, X } from 'lucide-react'
-import type { Overview, Provider } from '../src/sdk.ts'
-import { Icon, Modal, ProviderIcon, mail, missingText } from './common.tsx'
+import type { Provider } from '../src/types.ts'
+import { Icon, Modal, ProviderIcon } from './common.tsx'
+import { useModel, useSend } from './page.ts'
+import { missingText } from './words.ts'
+
 const providerNames = { gmail: 'Gmail', outlook: 'Outlook' }
-export function Accounts({
-  info,
-  close,
-  refresh,
-}: {
-  info: Overview
-  close: () => void
-  refresh: () => void
-}) {
-  const [error, setError] = useState('')
+export function Accounts() {
+  const { info, accounts } = useModel(),
+    send = useSend()
   const organizations = info.organizations ?? [],
     several = organizations.length > 1
-  const [chosen, choose] = useState<string>()
-  const organization = chosen ?? organizations[0]?.id
-  async function connect(p: Provider, id?: string) {
-    try {
-      location.assign((await mail.connect(p, id, id || !several ? undefined : organization)).url)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
+  const close = () => send({ is: 'dialogShown', dialog: '' }),
+    connect = (provider: Provider, accountId?: string) =>
+      send({ is: 'connectWanted', provider, ...(accountId && { accountId }) })
   return (
     <Modal title="Accounts" close={close}>
       <div className="modalhead">
@@ -54,16 +43,12 @@ export function Accounts({
             {!!a.missing && <p>{missingText(a.missing)}</p>}
             {a.pushError && <p>Notifications unavailable. Polling for mail.</p>}
             <form
-              onSubmit={async (e) => {
+              onSubmit={(e) => {
                 e.preventDefault()
                 const data = new FormData(e.currentTarget)
-                try {
-                  await mail.account(a.id).settings(String(data.get('name')), String(data.get('signature')))
-                  refresh()
-                  close()
-                } catch (e) {
-                  setError((e as Error).message)
-                }
+                const name = String(data.get('name')),
+                  signature = String(data.get('signature'))
+                send({ is: 'settingsWanted', accountId: a.id, name, signature })
               }}
             >
               <label>
@@ -86,22 +71,12 @@ export function Accounts({
             <button
               type="button"
               className="danger"
-              onClick={async () => {
-                if (
-                  confirm(
-                    'Disconnect ' +
-                      a.email +
-                      ' and remove its local mail? Revoke app access in your provider settings as well.',
-                  )
-                ) {
-                  try {
-                    await mail.account(a.id).disconnect()
-                    refresh()
-                    close()
-                  } catch (e) {
-                    setError((e as Error).message)
-                  }
-                }
+              onClick={() => {
+                const question =
+                  'Disconnect ' +
+                  a.email +
+                  ' and remove its local mail? Revoke app access in your provider settings as well.'
+                if (confirm(question)) send({ is: 'disconnectWanted', accountId: a.id })
               }}
             >
               Disconnect
@@ -111,7 +86,10 @@ export function Accounts({
         {several && (
           <label>
             Connect a mailbox for
-            <select value={organization} onChange={(e) => choose(e.target.value)}>
+            <select
+              value={accounts.organization ?? organizations[0]?.id}
+              onChange={(e) => send({ is: 'organizationChosen', organization: e.target.value })}
+            >
               {organizations.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name}
@@ -134,7 +112,7 @@ export function Accounts({
               <ArrowUpRight />
             </button>
           ))}
-        {error && <p role="alert">{error}</p>}
+        {accounts.error && <p role="alert">{accounts.error}</p>}
         {!info.demo && (
           <form method="post" action="/access/signout">
             <button type="submit">Sign out</button>

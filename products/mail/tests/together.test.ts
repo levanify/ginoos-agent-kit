@@ -6,11 +6,11 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { testDatabase } from '@agent-kit/database/testing'
-import { backgroundSync } from '../src/background.ts'
-import { appFor } from '../src/server.ts'
-import { Service } from '../src/service.ts'
-import { mime } from '../src/content.ts'
-import { Store } from '../src/store.ts'
+import { backgroundSync } from './promised.ts'
+import { appFor } from './promised.ts'
+import { Service } from './promised.ts'
+import { mime } from './promised.ts'
+import { Store } from './promised.ts'
 import type { MailError } from '../src/sdk.ts'
 import { browserOf, client, fake, grant, header, input, key, must, origin, person, post } from './helpers.ts'
 
@@ -72,6 +72,24 @@ test('requests of one sync whose token ends in the middle share one renewal', as
   assert.equal((await m.db.list(m.a)).length, 4)
 })
 
+test('requests that need a new token at the same moment share a renewal that fails too', async () => {
+  let asked = 0
+  const m = await fake('gmail', async (path) => {
+    if (path !== '/token') return absent()
+    asked++
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    return new Response(null, { status: 503 })
+  })
+  await m.db.change(m.a, { grant: { ...grant, expires: 0 } })
+  const a = await m.db.account(m.who, m.a.id)
+  const tokens = () => Promise.allSettled(times(4, () => m.mail.auth.token(a)))
+  assert.deepEqual(new Set((await tokens()).map((r) => r.status)), new Set(['rejected']))
+  assert.equal(asked, 1)
+  // It is not kept: the next one asks again.
+  await tokens()
+  assert.equal(asked, 2)
+})
+
 test('a renewal that ends after the mailbox was connected again keeps the newer access', async () => {
   const m = await strict(0)
   const newer = { ...grant, access: 'newer', refresh: 'newer-refresh' }
@@ -111,7 +129,9 @@ test('the background syncs of two servers sync a mailbox once', async () => {
     return json({ historyId: '1' })
   })
   const other = await another(m)
-  await Promise.all([m.mail, other.mail].map((mail) => backgroundSync(mail, m.people).poll()))
+  await Promise.all(
+    [m.mail, other.mail].map((mail) => backgroundSync(mail, m.people).then(({ poll }) => poll())),
+  )
   assert.equal(m.calls.filter((c) => c.path === '/profile').length, 1)
 })
 
@@ -140,7 +160,7 @@ test('a sign-in at a provider that began on one server ends on another, and only
   const connected = answers.filter((r) => r.headers.get('location')?.includes('connected=1'))
   assert.equal(connected.length, 1)
   assert.equal(m.calls.filter((c) => c.path === '/token').length, 1)
-  await Promise.allSettled(other.mail.locks.values())
+  await other.mail.idle()
 })
 
 test('changes of different fields at the same moment all stay', async () => {
@@ -204,7 +224,7 @@ test('one mailbox in two organizations is two accounts, and leaving one closes o
   m.calls.length = 0
   const before = (await m.db.account(m.who, m.inRed.id)).synced
   await m.db.change(m.a, { synced: Date.now() })
-  await backgroundSync(m.mail, m.people).poll()
+  await (await backgroundSync(m.mail, m.people)).poll()
   assert.equal(m.calls.length, 0)
   assert.equal((await m.db.account(m.who, m.inRed.id)).synced, before)
 })

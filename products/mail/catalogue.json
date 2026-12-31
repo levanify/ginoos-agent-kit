@@ -42,7 +42,9 @@
       "tests/operations.test.ts: gives and changes nothing for anybody else",
       "tests/requests.test.ts: is asked exactly what ",
       "tests/sending.test.ts: delivers a message at most once, whatever the answer and the next two events",
-      "tests/sending.test.ts: a message is delivered at most once in any longer story"
+      "tests/sending.test.ts: a message is delivered at most once in any longer story",
+      "tests/killed.test.ts: the program ends at any moment around a send",
+      "tests/effects.test.ts: a provider that says nothing for 20 seconds"
     ],
     "POST /api/:id/settings": [
       "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
@@ -159,6 +161,18 @@
     "agent-mail-sdk searchProvider": [
       "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
       "tests/operations.test.ts: gives and changes nothing for anybody else"
+    ],
+    "agent-mail-sdk/effect MailRefused": [
+      "tests/effects.test.ts: the SDK for Effect gives the same answers, and says whether there was one",
+      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile"
+    ],
+    "agent-mail-sdk/effect MailUnreachable": [
+      "tests/effects.test.ts: the SDK for Effect gives the same answers, and says whether there was one",
+      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile"
+    ],
+    "agent-mail-sdk/effect createMail": [
+      "tests/effects.test.ts: the SDK for Effect gives the same answers, and says whether there was one",
+      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile"
     ]
   },
   "commands": {

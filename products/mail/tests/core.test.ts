@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { fake, input, key, setup, grant, must, person } from './helpers.ts'
-import { Store, newAccount } from '../src/store.ts'
-import { safe, mime, readMime } from '../src/content.ts'
+import { Store, newAccount } from './promised.ts'
+import { safe } from '../src/content.ts'
+import { mime, readMime } from './promised.ts'
 import type { Action } from '../src/sdk.ts'
 import { resolve } from 'node:path'
 import { testDatabase } from '@agent-kit/database/testing'
@@ -68,7 +69,7 @@ test('thread, star, read, archive, trash, restore and bulk partial results prese
   assert.ok(row.unread)
   assert.ok(!row.starred)
   assert.deepEqual(row.tags, ['Team', 'Finance'])
-  assert.ok(row.files[0]?.data)
+  assert.ok(row.files?.[0]?.data)
   await update({ type: 'trash' })
   await update({ type: 'restore' })
   assert.equal((await db.get(a, m.id)).folder, 'inbox')
@@ -173,7 +174,7 @@ test('account operation queue keeps edits serialized and other accounts responsi
   release()
   await Promise.all([one, two])
   assert.deepEqual(log, ['first', 'other', 'released', 'second'])
-  assert.equal(mail.locks.size, 0)
+  assert.equal(await mail.isBusy(a.id), false)
 })
 for (const provider of ['gmail', 'outlook'] as const)
   test(provider + ': a mailbox that got a new address sends from it, in capitals or not', async () => {

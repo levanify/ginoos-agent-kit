@@ -1,8 +1,8 @@
+import { Redacted } from 'effect'
 import test from 'node:test'
 import { strict as assert } from 'node:assert'
-import { justMe } from '@agent-access/client'
-import { appFor } from '../src/server.ts'
-import { Service } from '../src/service.ts'
+import { appFor, justMe } from './promised.ts'
+import { Service } from './promised.ts'
 import type { Overview } from '../src/sdk.ts'
 import { browserOf, must, origin, store } from './helpers.ts'
 const cookieOf = (res: Response) => must(must(res.headers.get('set-cookie')).split(';')[0])
@@ -30,10 +30,10 @@ test('SDK through HTTP uses cookie isolation, origin checks and redacts account 
 })
 test('private mode requires sign-in and never seeds demo data', async () => {
   const db = await store()
-  const people = justMe({
+  const people = await justMe({
     origin,
     project: 'mail',
-    ownerKey: 'long-test-key-not-real',
+    ownerKey: Redacted.make('long-test-key-not-real'),
     scopes: [],
     resource: origin + '/mcp',
   })
@@ -59,10 +59,10 @@ test('private mode requires sign-in and never seeds demo data', async () => {
 })
 test('private OAuth callback binds only the signed-in session and starts a real adapter sync with a simulated Gmail API', async () => {
   const db = await store()
-  const people = justMe({
+  const people = await justMe({
     origin,
     project: 'mail',
-    ownerKey: 'private-owner-example',
+    ownerKey: Redacted.make('private-owner-example'),
     scopes: [],
     resource: origin + '/mcp',
   })
@@ -108,7 +108,7 @@ test('private OAuth callback binds only the signed-in session and starts a real 
   const callback = origin + '/oauth/gmail?code=test&state=' + url.searchParams.get('state')
   const result = await app.request(callback, { headers: { cookie } })
   assert.match(result.headers.get('location') ?? '', /connected=1/)
-  await Promise.all(service.locks.values())
+  await service.idle()
   const overview = await app.request(origin + '/api/overview', { headers })
   const body = await overview.text()
   assert.match(body, /first@example.org/)

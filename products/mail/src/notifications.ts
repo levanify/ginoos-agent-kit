@@ -1,44 +1,40 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { z } from 'zod'
+// How the providers say that there is new mail, and how we know that it was them.
 import { randomBytes } from 'node:crypto'
-import type { Local } from './store.ts'
-import type { Remote } from './auth.ts'
-import { MailError } from './sdk.ts'
-export type PushConfig = {
-  google?: { topic: string; subscription: string; serviceAccount: string }
-  microsoft?: boolean
-}
+import { Clock, DateTime, Effect, Redacted, Schema } from 'effect'
+import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { numeric } from './outside.ts'
+import type { Remote } from './remote.ts'
+import { Setup } from './setup.ts'
+
 const graphUrl = 'https://graph.microsoft.com/v1.0/subscriptions'
-const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 const day = 86400000
-const lease = z.object({ id: z.string(), expirationDateTime: z.string() })
-export async function renew(remote: Remote) {
-  const { a, auth, db } = remote,
-    { push, origin } = auth.config
-  if (!push || a.demo || (a.watch && a.watch.renew > Date.now())) return
+const Expiration = Schema.Struct({ expiration: numeric })
+const Lease = Schema.Struct({ id: Schema.String, expirationDateTime: Schema.String })
+/** Asks the provider to tell us of new mail, a day before it would stop to. A stop waits for the note of what it said. */
+export const renewWatch = Effect.fn('Notifications.renewWatch')(function* ({ a, store, read }: Remote) {
+  const { push, origin } = yield* Setup,
+    now = yield* Clock.currentTimeMillis
+  if (!push || a.demo || (a.watch && a.watch.renew > now)) return
   if (a.provider === 'gmail' && push.google) {
-    const { expiration } = await remote.read(z.object({ expiration: z.coerce.number() }), '/watch', {
-      method: 'POST',
-      body: { topicName: push.google.topic },
-    })
-    await db.change(a, { watch: { id: a.email, renew: Math.min(expiration - 3600000, Date.now() + day) } })
+    const body = { topicName: push.google.topic }
+    const { expiration } = yield* read(Expiration, '/watch', { method: 'POST', body })
+    yield* store.change(a, { watch: { id: a.email, renew: Math.min(expiration - 3600000, now + day) } })
   }
   if (a.provider === 'outlook' && push.microsoft) {
-    const expirationDateTime = new Date(Date.now() + 5 * day).toISOString()
-    if (a.watch) {
-      try {
-        const r = await remote.read(lease, graphUrl + '/' + encodeURIComponent(a.watch.id), {
-          method: 'PATCH',
-          body: { expirationDateTime },
-        })
-        await db.change(a, { watch: { ...a.watch, renew: Date.parse(r.expirationDateTime) - day } })
+    const expirationDateTime = DateTime.formatIso(DateTime.makeUnsafe(now + 5 * day))
+    const { watch } = a
+    if (watch) {
+      const path = graphUrl + '/' + encodeURIComponent(watch.id)
+      const longer = yield* read(Lease, path, { method: 'PATCH', body: { expirationDateTime } }).pipe(
+        Effect.catchTag('Missing', () => Effect.undefined),
+      )
+      if (longer) {
+        yield* store.change(a, { watch: { ...watch, renew: Date.parse(longer.expirationDateTime) - day } })
         return
-      } catch (e) {
-        if (!(e instanceof MailError && [404, 410].includes(e.status))) throw e
       }
     }
-    const secret = randomBytes(32).toString('hex')
-    const r = await remote.read(lease, graphUrl, {
+    const secret = yield* Effect.sync(() => randomBytes(32).toString('hex'))
+    const r = yield* read(Lease, graphUrl, {
       method: 'POST',
       body: {
         changeType: 'created,updated,deleted',
@@ -49,36 +45,38 @@ export async function renew(remote: Remote) {
         clientState: secret,
       },
     })
-    await db.change(a, { watch: { id: r.id, secret, renew: Date.parse(r.expirationDateTime) - day } })
+    const renew = Date.parse(r.expirationDateTime) - day
+    yield* store.change(a, { watch: { id: r.id, secret: Redacted.make(secret), renew } })
   }
-}
-export async function unsubscribe(remote: Remote) {
-  const { a } = remote
+}, Effect.uninterruptible)
+export const unsubscribe = Effect.fn('Notifications.unsubscribe')(function* ({ a, request }: Remote) {
   if (!a.watch) return
-  if (a.provider === 'gmail') await remote.request('/stop', { method: 'POST' })
-  else await remote.request(graphUrl + '/' + encodeURIComponent(a.watch.id), { method: 'DELETE' })
-}
-export async function verifyPubSub(header: string, origin: string, serviceAccount: string) {
+  if (a.provider === 'gmail') yield* request('/stop', { method: 'POST' })
+  else yield* request(graphUrl + '/' + encodeURIComponent(a.watch.id), { method: 'DELETE' })
+})
+
+const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
+/** Whether Google signed this, for us and as the account that we told it to use. */
+export const isFromGoogle = Effect.fn('Notifications.isFromGoogle')(function* (
+  header: string,
+  origin: string,
+  serviceAccount: string,
+) {
   const token = header.match(/^Bearer (\S+)$/)?.[1]
   if (!token) return false
-  try {
-    const { payload } = await jwtVerify(token, googleKeys, {
-      algorithms: ['RS256'],
-      issuer: ['https://accounts.google.com', 'accounts.google.com'],
-      audience: origin + '/hooks/gmail',
-      requiredClaims: ['exp', 'iat'],
-    })
-    return payload.email === serviceAccount && payload.email_verified === true
-  } catch {
-    return false
-  }
-}
-export function graphWake(accounts: Local[], event: { subscriptionId: string; clientState: string }) {
-  return accounts.filter(
-    (a) =>
-      a.provider === 'outlook' &&
-      a.watch?.secret &&
-      a.watch.id === event.subscriptionId &&
-      a.watch.secret === event.clientState,
+  const verified = yield* Effect.result(
+    Effect.tryPromise({
+      try: () =>
+        jwtVerify(token, googleKeys, {
+          algorithms: ['RS256'],
+          issuer: ['https://accounts.google.com', 'accounts.google.com'],
+          audience: origin + '/hooks/gmail',
+          requiredClaims: ['exp', 'iat'],
+        }),
+      catch: () => 'refused' as const,
+    }),
   )
-}
+  if (verified._tag === 'Failure') return false
+  const { email, email_verified } = verified.success.payload
+  return email === serviceAccount && email_verified === true
+})

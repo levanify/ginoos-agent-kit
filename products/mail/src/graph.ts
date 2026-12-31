@@ -1,240 +1,262 @@
-import { z } from 'zod'
-import { Remote } from './auth.ts'
-import {
-  MailError,
-  type Address,
-  type Message,
-  type Detail,
-  type Action,
-  type Draft,
-  type FilePart,
-} from './sdk.ts'
-import { safe, plain, escapeText, nameOf, typeOf } from './content.ts'
-import { conflict, type Local } from './store.ts'
+import { Clock, DateTime, Effect, Option, Schema } from 'effect'
+import { escapeText, nameOf, plain, safe, typeOf } from './content.ts'
+import { draftChanged, editInOutlook, forwardInOutlook, uploadCut, wrongUpload } from './failures.ts'
+import { type Action, type Draft, DraftId, MessageId } from './inputs.ts'
+import { type Mailbox, type Remote, takeWith } from './remote.ts'
+import type { Local, Summary } from './stored.ts'
+import type { Address, FilePart } from './types.ts'
+
 const fields =
   'id,conversationId,receivedDateTime,lastModifiedDateTime,subject,bodyPreview,from,toRecipients,ccRecipients,bccRecipients,replyTo,isRead,flag,categories,parentFolderId,hasAttachments,isDraft,changeKey,internetMessageId'
 const enc = encodeURIComponent
-const folders = {
-  inbox: 'inbox',
-  sentitems: 'sent',
-  drafts: 'drafts',
-  archive: 'archive',
-  deleteditems: 'trash',
-  junkemail: 'junk',
-} as const
-const text = z.string().nullish()
-const flag = z.boolean().nullish()
-const person = z.object({ emailAddress: z.object({ address: text, name: text }).nullish() }).nullish()
-const people = z.array(person).nullish()
-const message = z.object({
-  id: z.string(),
+const folders = [
+  ['inbox', 'inbox'],
+  ['sentitems', 'sent'],
+  ['drafts', 'drafts'],
+  ['archive', 'archive'],
+  ['deleteditems', 'trash'],
+  ['junkemail', 'junk'],
+] as const
+/** Outlook says null as often as it leaves something out. */
+const maybe = <S extends Schema.Constraint>(of: S) => Schema.optional(Schema.NullOr(of))
+const text = maybe(Schema.String),
+  flag = maybe(Schema.Boolean)
+const Person = Schema.Struct({ emailAddress: maybe(Schema.Struct({ address: text, name: text })) })
+type Person = typeof Person.Type
+const people = maybe(Schema.Array(Schema.NullOr(Person)))
+const Raw = Schema.Struct({
+  id: MessageId,
   conversationId: text,
   receivedDateTime: text,
   lastModifiedDateTime: text,
   subject: text,
   bodyPreview: text,
-  from: person,
+  from: maybe(Person),
   toRecipients: people,
   ccRecipients: people,
   bccRecipients: people,
   replyTo: people,
   isRead: flag,
-  flag: z.object({ flagStatus: text }).nullish(),
-  categories: z.array(z.string()).nullish(),
+  flag: maybe(Schema.Struct({ flagStatus: text })),
+  categories: maybe(Schema.Array(Schema.String)),
   parentFolderId: text,
   hasAttachments: flag,
   isDraft: flag,
   changeKey: text,
   internetMessageId: text,
 })
-type Raw = z.infer<typeof message>
-const full = message.extend({ body: z.object({ contentType: text, content: text }).nullish() })
-const attachment = z.object({
+type Raw = typeof Raw.Type
+const Full = Schema.Struct({
+  ...Raw.fields,
+  body: maybe(Schema.Struct({ contentType: text, content: text })),
+})
+const Attachment = Schema.Struct({
   '@odata.type': text,
-  id: z.string(),
+  id: Schema.String,
   name: text,
   contentType: text,
   contentBytes: text,
   isInline: flag,
   contentId: text,
 })
-const mailFolder = z.object({ id: z.string(), displayName: text, childFolderCount: z.number().nullish() })
-const created = z.object({ id: z.string() })
-const change = z.union([
-  z.object({ id: z.string(), '@removed': z.unknown().nonoptional() }),
-  message.extend({ '@odata.etag': text }),
-])
-const pageOf = <T>(row: z.ZodType<T>) =>
-  z.object({
-    value: z.array(row),
-    '@odata.nextLink': z.string().optional(),
-    '@odata.deltaLink': z.string().optional(),
+const MailFolder = Schema.Struct({
+  id: Schema.String,
+  displayName: text,
+  childFolderCount: maybe(Schema.Finite),
+})
+const Created = Schema.Struct({ id: DraftId })
+const Named = Schema.Struct({ id: Schema.String })
+const Session = Schema.Struct({ uploadUrl: Schema.String })
+const Removed = Schema.Struct({ id: MessageId, '@removed': Schema.Unknown })
+const Changed = Schema.Struct({ ...Raw.fields, '@odata.etag': text })
+const pageOf = <S extends Schema.Constraint>(row: S) =>
+  Schema.Struct({
+    value: Schema.Array(row),
+    '@odata.nextLink': Schema.optional(Schema.String),
+    '@odata.deltaLink': Schema.optional(Schema.String),
   })
-const address = (p: z.infer<typeof person>): Address => ({
+const Changes = pageOf(Schema.Union([Removed, Changed])),
+  Messages = pageOf(Raw)
+
+const address = (p: Person | null): Address => ({
   email: p?.emailAddress?.address ?? '',
   name: p?.emailAddress?.name ?? undefined,
 })
-const list = (all: z.infer<typeof people>) => (all ?? []).map(address)
+const list = (all: Raw['toRecipients']) => (all ?? []).map(address)
 const personOf = ({ email, name }: Address) => ({ emailAddress: { address: email, name } })
 /** A stored message as Outlook would say it, so that what a change does not name can come from here. */
-const stored = (m: Message): Required<Raw> => ({
-  id: m.id,
-  conversationId: m.thread,
-  receivedDateTime: new Date(m.date).toISOString(),
-  lastModifiedDateTime: new Date(m.date).toISOString(),
-  subject: m.subject,
-  bodyPreview: m.preview,
-  from: personOf(m.from),
-  toRecipients: m.to.map(personOf),
-  ccRecipients: m.cc.map(personOf),
-  bccRecipients: m.bcc.map(personOf),
-  replyTo: m.replyTo.map(personOf),
-  isRead: !m.unread,
-  flag: { flagStatus: m.starred ? 'flagged' : 'notFlagged' },
-  categories: m.tags.filter((t) => t.startsWith('cat:')).map((t) => t.slice(4)),
-  parentFolderId: m.tags.find((t) => !t.startsWith('cat:')),
-  hasAttachments: m.hasFiles,
-  isDraft: !!m.draftId,
-  changeKey: m.revision,
-  internetMessageId: m.internetId,
-})
+function stored(m: Summary): Required<Raw> {
+  const date = DateTime.make(m.date).pipe(Option.match({ onNone: () => null, onSome: DateTime.formatIso }))
+  return {
+    id: m.id,
+    conversationId: m.thread,
+    receivedDateTime: date,
+    lastModifiedDateTime: date,
+    subject: m.subject,
+    bodyPreview: m.preview,
+    from: personOf(m.from),
+    toRecipients: m.to.map(personOf),
+    ccRecipients: m.cc.map(personOf),
+    bccRecipients: m.bcc.map(personOf),
+    replyTo: m.replyTo.map(personOf),
+    isRead: !m.unread,
+    flag: { flagStatus: m.starred ? 'flagged' : 'notFlagged' },
+    categories: m.tags.filter((t) => t.startsWith('cat:')).map((t) => t.slice(4)),
+    parentFolderId: m.tags.find((t) => !t.startsWith('cat:')),
+    hasAttachments: m.hasFiles,
+    isDraft: !!m.draftId,
+    changeKey: m.revision,
+    internetMessageId: m.internetId,
+  }
+}
 /** Outlook names these for every message. A change without one of them names only what changed. */
 const whole = (m: Raw) =>
   ![m.conversationId, m.receivedDateTime, m.parentFolderId, m.isDraft].includes(undefined)
-const recipients = (values: string[]) => values.map((address) => ({ emailAddress: { address } }))
-export class Graph extends Remote {
-  summary(m: Raw): Message {
-    const folder = m.parentFolderId ? this.a.folders[m.parentFolderId] : undefined
-    return {
-      accountId: this.a.id,
-      id: m.id,
-      thread: m.conversationId ?? m.id,
-      date: Date.parse((m.isDraft ? m.lastModifiedDateTime : m.receivedDateTime) ?? '') || 0,
-      revision: m.changeKey ?? '',
-      folder: folder ?? (m.isDraft ? 'drafts' : 'other'),
-      unread: !m.isRead,
-      starred: m.flag?.flagStatus === 'flagged',
-      tags: [...(m.parentFolderId ? [m.parentFolderId] : []), ...(m.categories ?? []).map((c) => 'cat:' + c)],
-      subject: m.subject ?? '',
-      preview: m.bodyPreview ?? '',
-      from: m.from ? address(m.from) : { email: this.a.email },
-      to: list(m.toRecipients),
-      cc: list(m.ccRecipients),
-      bcc: list(m.bccRecipients),
-      replyTo: list(m.replyTo),
-      draftId: m.isDraft ? m.id : undefined,
-      internetId: m.internetMessageId ?? undefined,
-      hasFiles: !!m.hasAttachments,
-    }
+const recipients = (values: readonly string[]) =>
+  values.map((value) => ({ emailAddress: { address: value } }))
+function summary(a: Local, m: Raw): Summary {
+  const folder = m.parentFolderId ? a.folders[m.parentFolderId] : undefined
+  return {
+    accountId: a.id,
+    id: m.id,
+    thread: m.conversationId ?? m.id,
+    date: Date.parse((m.isDraft ? m.lastModifiedDateTime : m.receivedDateTime) ?? '') || 0,
+    revision: m.changeKey ?? '',
+    folder: folder ?? (m.isDraft ? 'drafts' : 'other'),
+    unread: !m.isRead,
+    starred: m.flag?.flagStatus === 'flagged',
+    tags: [...(m.parentFolderId ? [m.parentFolderId] : []), ...(m.categories ?? []).map((c) => 'cat:' + c)],
+    subject: m.subject ?? '',
+    preview: m.bodyPreview ?? '',
+    from: m.from ? address(m.from) : { email: a.email },
+    to: list(m.toRecipients),
+    cc: list(m.ccRecipients),
+    bcc: list(m.bccRecipients),
+    replyTo: list(m.replyTo),
+    draftId: m.isDraft ? DraftId.make(m.id) : undefined,
+    internetId: m.internetMessageId ?? undefined,
+    hasFiles: !!m.hasAttachments,
   }
-  async pages<T>(row: z.ZodType<T>, path: string) {
-    const rows: T[] = []
+}
+const ifMatch = (revision: string) => ({ 'If-Match': 'W/"' + revision + '"' })
+/** Where Outlook takes the parts of a big file. The address has a key in it, so it goes nowhere else. */
+function uploadTo(address: string) {
+  const url = URL.parse(address)
+  const theirs =
+    /(^|\.)(outlook\.office\.com|outlook\.office365\.com|outlook\.live\.com|graph\.microsoft\.com)$/
+  return url?.protocol === 'https:' && theirs.test(url.hostname) ? url : undefined
+}
+const CHUNK = 3276800
+/** What an action changes in a message that stays where it is. */
+function patchFor(x: Action, m: Summary) {
+  if (x.type === 'read') return { isRead: x.value }
+  if (x.type !== 'tag') return { flag: { flagStatus: 'value' in x && x.value ? 'flagged' : 'notFlagged' } }
+  const categories = m.tags.filter((t) => t.startsWith('cat:'))
+  const wanted = x.value ? [...new Set([...categories, x.id])] : categories.filter((t) => t !== x.id)
+  return { categories: wanted.map((t) => t.slice(4)) }
+}
+/** Where an action moves a message to, if it does. */
+function destinationOf(x: Action) {
+  switch (x.type) {
+    case 'move':
+      return x.id
+    case 'archive':
+      return 'archive'
+    case 'trash':
+      return 'deleteditems'
+    case 'restore':
+      return 'inbox'
+    default:
+      return undefined
+  }
+}
+
+export function graph(remote: Remote) {
+  const { a, store, read, request, ask } = remote
+  const pages = Effect.fn('Graph.pages')(function* <A>(row: Schema.ConstraintDecoder<A>, path: string) {
+    const rows: A[] = [],
+      page = pageOf(row)
     for (let next: string | undefined = path; next;) {
-      const page: z.infer<ReturnType<typeof pageOf<T>>> = await this.read(pageOf(row), next)
-      rows.push(...page.value)
-      next = page['@odata.nextLink']
+      const found: typeof page.Type = yield* read(page, next)
+      rows.push(...found.value)
+      next = found['@odata.nextLink']
     }
     return rows
-  }
-  async metadata(id: string) {
-    return this.summary(await this.read(message, '/messages/' + enc(id) + '?$select=' + fields))
-  }
-  async open(id: string): Promise<Detail> {
+  })
+  const metadata: Mailbox['metadata'] = Effect.fn('Graph.metadata')(function* (id) {
+    return summary(a, yield* read(Raw, '/messages/' + enc(id) + '?$select=' + fields))
+  })
+  const take = takeWith(remote, metadata)
+  const open: Mailbox['open'] = Effect.fn('Graph.open')(function* (id) {
     const path = '/messages/' + enc(id)
-    const m = await this.read(full, path + '?$select=' + fields + ',body')
-    const body = m.body?.content ?? ''
-    const isHtml = m.body?.contentType?.toLowerCase() === 'html',
+    const m = yield* read(Full, path + '?$select=' + fields + ',body')
+    const body = m.body?.content ?? '',
+      isHtml = m.body?.contentType?.toLowerCase() === 'html',
       html = isHtml ? safe(body) : ''
     const files: FilePart[] = [],
       omitted: string[] = []
-    if (m.hasAttachments || /cid:/i.test(html)) {
-      for (const f of await this.pages(attachment, path + '/attachments')) {
-        if (f['@odata.type'] !== '#microsoft.graph.fileAttachment' || typeof f.contentBytes !== 'string') {
-          if (m.isDraft)
-            throw new MailError(
-              'unsupported',
-              'This draft has an embedded item or a cloud reference. Edit it in Outlook.',
-            )
-          omitted.push(nameOf(f.name))
-          continue
-        }
-        files.push({
-          remoteId: f.id,
-          data: f.contentBytes,
-          size: Buffer.from(f.contentBytes, 'base64').length,
-          name: nameOf(f.name),
-          type: typeOf(f.contentType),
-          cid: (f.isInline && f.contentId) || undefined,
-        })
+    const attachments =
+      m.hasAttachments || /cid:/i.test(html) ? yield* pages(Attachment, path + '/attachments') : []
+    for (const f of attachments) {
+      if (f['@odata.type'] !== '#microsoft.graph.fileAttachment' || typeof f.contentBytes !== 'string') {
+        if (m.isDraft) return yield* editInOutlook()
+        omitted.push(nameOf(f.name))
+        continue
       }
-    }
-    const text = isHtml ? plain(html) : body
-    return { ...this.summary(m), files, html, text, omitted: omitted.length ? omitted : undefined }
-  }
-  async draft(id: string) {
-    const m = await this.open(id)
-    if (!m.draftId) throw conflict()
-    return m
-  }
-  async upload(path: string, file: FilePart) {
-    if (file.size < 3000000) {
-      await this.request(path + '/attachments', {
-        method: 'POST',
-        body: {
-          '@odata.type': '#microsoft.graph.fileAttachment',
-          name: file.name,
-          contentType: file.type,
-          contentBytes: file.data,
-          isInline: !!file.cid,
-          contentId: file.cid,
-        },
+      files.push({
+        remoteId: f.id,
+        data: f.contentBytes,
+        size: Buffer.from(f.contentBytes, 'base64').length,
+        name: nameOf(f.name),
+        type: typeOf(f.contentType),
+        cid: (f.isInline && f.contentId) || undefined,
       })
+    }
+    const words = isHtml ? plain(html) : body
+    return { ...summary(a, m), files, html, text: words, omitted: omitted.length ? omitted : undefined }
+  })
+  const draft: Mailbox['draft'] = Effect.fn('Graph.draft')(function* (id) {
+    const m = yield* open(MessageId.make(id))
+    return m.draftId ? m : yield* draftChanged()
+  })
+  const upload = Effect.fn('Graph.upload')(function* (path: string, file: Draft['files'][number]) {
+    const { name, type: contentType, size, cid: contentId } = file
+    const isInline = !!contentId
+    if (size < 3000000) {
+      const kind = { '@odata.type': '#microsoft.graph.fileAttachment' }
+      const body = { ...kind, name, contentType, contentBytes: file.data, isInline, contentId }
+      yield* request(path + '/attachments', { method: 'POST', body })
       return
     }
-    const session = await this.read(
-      z.object({ uploadUrl: z.string() }),
-      path + '/attachments/createUploadSession',
-      {
-        method: 'POST',
-        body: {
-          AttachmentItem: {
-            attachmentType: 'file',
-            name: file.name,
-            size: file.size,
-            contentType: file.type,
-            isInline: !!file.cid,
-            contentId: file.cid,
-          },
-        },
-      },
-    )
-    const url = new URL(session.uploadUrl)
-    if (
-      url.protocol !== 'https:' ||
-      !/(^|\.)(outlook\.office\.com|outlook\.office365\.com|outlook\.live\.com|graph\.microsoft\.com)$/.test(
-        url.hostname,
-      )
-    )
-      throw new MailError('upload', 'Unrecognized upload destination.')
+    const AttachmentItem = { attachmentType: 'file', name, size, contentType, isInline, contentId }
+    const session = yield* read(Session, path + '/attachments/createUploadSession', {
+      method: 'POST',
+      body: { AttachmentItem },
+    })
+    const url = uploadTo(session.uploadUrl)
+    if (!url) return yield* wrongUpload()
     const data = Buffer.from(file.data, 'base64')
-    for (let offset = 0; offset < data.length; offset += 3276800) {
-      const chunk = data.subarray(offset, offset + 3276800)
+    for (let offset = 0; offset < data.length; offset += CHUNK) {
+      const body = data.subarray(offset, offset + CHUNK)
       const headers = {
         'Content-Type': 'application/octet-stream',
-        'Content-Range': 'bytes ' + offset + '-' + (offset + chunk.length - 1) + '/' + data.length,
+        'Content-Range': 'bytes ' + offset + '-' + (offset + body.length - 1) + '/' + data.length,
       }
-      const res = await this.auth.fetch(url, { method: 'PUT', headers, body: chunk }, 30000)
-      if (!res.ok)
-        throw new MailError('upload', 'Upload interrupted. Reopen the provider draft before continuing.')
+      const res = yield* ask(url, { method: 'PUT', headers, body, seconds: 30 })
+      if (!res.ok) return yield* uploadCut()
     }
-  }
+  })
+  const thread: Mailbox['thread'] = Effect.fn('Graph.thread')(function* (id) {
+    const filter = enc("conversationId eq '" + id.replaceAll("'", "''") + "'")
+    const all = yield* pages(Raw, '/messages?$select=' + fields + '&$filter=' + filter)
+    return all.map((m) => summary(a, m))
+  })
   /** The message that a copy of a draft answers, because Outlook takes a conversation only from a message. */
-  private async lastOf({ id, thread }: NonNullable<Draft['copyOf']>) {
-    const others = (await this.thread(thread)).filter((m) => !m.draftId && m.id !== id)
+  const lastOf = Effect.fn('Graph.lastOf')(function* (copied: NonNullable<Draft['copyOf']>) {
+    const others = (yield* thread(copied.thread)).filter((m) => !m.draftId && m.id !== copied.id)
     return others.sort((x, y) => x.date - y.date).at(-1)?.id
-  }
-  async save(d: Draft, parent?: Detail, prior?: Detail) {
-    let id = d.draftId
+  })
+  const save: Mailbox['save'] = Effect.fn('Graph.save')(function* (d, parent, prior) {
     const body = {
       subject: d.subject,
       body: { contentType: 'HTML', content: d.html ? safe(d.html) : escapeText(d.text) },
@@ -242,178 +264,127 @@ export class Graph extends Remote {
       ccRecipients: recipients(d.cc),
       bccRecipients: recipients(d.bcc),
     }
-    if (!id && d.kind === 'forward' && parent?.omitted)
-      throw new MailError(
-        'unsupported',
-        'This message has an attached item or a cloud file. Forward it in Outlook.',
-      )
-    const from = id ? undefined : (parent?.id ?? (d.copyOf && (await this.lastOf(d.copyOf))))
+    let id = d.draftId,
+      existing = prior
+    if (!id && d.kind === 'forward' && parent?.omitted) return yield* forwardInOutlook()
+    const from = id ? undefined : (parent?.id ?? (d.copyOf && (yield* lastOf(d.copyOf))))
     if (from) {
       const op =
         d.kind === 'replyAll' ? 'createReplyAll' : d.kind === 'forward' ? 'createForward' : 'createReply'
-      id = (await this.read(created, '/messages/' + enc(from) + '/' + op, { method: 'POST', body: {} })).id
-      prior = await this.draft(id)
+      id = (yield* read(Created, '/messages/' + enc(from) + '/' + op, { method: 'POST', body: {} })).id
+      existing = yield* draft(id)
     }
-    if (!id) id = (await this.read(created, '/messages', { method: 'POST', body })).id
-    else
-      await this.request('/messages/' + enc(id), {
+    if (id)
+      yield* request('/messages/' + enc(id), {
         method: 'PATCH',
         body,
-        headers: prior ? { 'If-Match': 'W/"' + prior.revision + '"' } : {},
+        headers: existing ? ifMatch(existing.revision) : {},
       })
-    const path = '/messages/' + enc(id)
-    const existing = prior?.files ?? []
+    else id = (yield* read(Created, '/messages', { method: 'POST', body })).id
+    const path = '/messages/' + enc(id),
+      before = existing?.files ?? []
     for (const f of d.files)
-      if (!f.remoteId || !existing.some((o) => o.remoteId === f.remoteId)) await this.upload(path, f)
-    for (const { remoteId } of existing)
+      if (!f.remoteId || !before.some((o) => o.remoteId === f.remoteId)) yield* upload(path, f)
+    for (const { remoteId } of before)
       if (remoteId && !d.files.some((o) => o.remoteId === remoteId))
-        await this.request(path + '/attachments/' + enc(remoteId), { method: 'DELETE' })
-    return this.draft(id)
-  }
-  async discard(id: string) {
-    await this.request('/messages/' + enc(id), { method: 'DELETE' })
-  }
-  async send(id: string) {
-    await this.request('/messages/' + enc(id) + '/send', { method: 'POST' })
-    return id
-  }
-  async update(m: Message, x: Action) {
-    const path = '/messages/' + enc(m.id)
-    if (x.type === 'move' || x.type === 'archive' || x.type === 'trash' || x.type === 'restore') {
-      const destinationId =
-        x.type === 'move'
-          ? x.id
-          : x.type === 'archive'
-            ? 'archive'
-            : x.type === 'trash'
-              ? 'deleteditems'
-              : 'inbox'
-      return this.summary(
-        await this.read(message, path + '/move', { method: 'POST', body: { destinationId } }),
-      )
-    }
-    const categories = m.tags.filter((t) => t.startsWith('cat:'))
-    const patch =
-      x.type === 'tag'
-        ? {
-            categories: (x.value
-              ? [...new Set([...categories, x.id])]
-              : categories.filter((t) => t !== x.id)
-            ).map((t) => t.slice(4)),
-          }
-        : x.type === 'read'
-          ? { isRead: x.value }
-          : { flag: { flagStatus: 'value' in x && x.value ? 'flagged' : 'notFlagged' } }
-    return this.summary(
-      await this.read(message, path, {
-        method: 'PATCH',
-        body: patch,
-        headers: { 'If-Match': 'W/"' + m.revision + '"' },
-      }),
-    )
-  }
-  async find(term: string) {
-    const page = await this.read(
-      pageOf(message),
-      '/messages?$top=35&$select=' + fields + '&$search=' + enc(JSON.stringify(term)),
-    )
-    return {
-      items: page.value.map((m) => this.summary(m)),
-      partial: !!page['@odata.nextLink'] || page.value.length >= 35,
-    }
-  }
-  async thread(id: string) {
-    return (
-      await this.pages(
-        message,
-        '/messages?$select=' +
-          fields +
-          '&$filter=' +
-          enc("conversationId eq '" + id.replaceAll("'", "''") + "'"),
-      )
-    ).map((m) => this.summary(m))
-  }
-  async sync() {
-    const { a, db } = this,
+        yield* request(path + '/attachments/' + enc(remoteId), { method: 'DELETE' })
+    return yield* draft(id)
+  })
+  const update: Mailbox['update'] = Effect.fn('Graph.update')(function* (m, x) {
+    const path = '/messages/' + enc(m.id),
+      destinationId = destinationOf(x)
+    const changed = destinationId
+      ? yield* read(Raw, path + '/move', { method: 'POST', body: { destinationId } })
+      : yield* read(Raw, path, { method: 'PATCH', body: patchFor(x, m), headers: ifMatch(m.revision) })
+    return summary(a, changed)
+  })
+  /** The folders and what they are for. What was in one that is gone leaves the list. */
+  const settings = Effect.fn('Graph.settings')(function* () {
+    const lookup: Local['folders'] = {},
       c = a.checkpoints
-    if (!c.settings || Number(c.settings) < Date.now() - 3600000) {
-      const lookup: Local['folders'] = {}
-      for (const [name, folder] of Object.entries(folders)) {
-        try {
-          lookup[(await this.read(created, '/mailFolders/' + name + '?$select=id')).id] = folder
-        } catch (e) {
-          if (!(e instanceof MailError && e.status === 404)) throw e
-        }
-      }
-      const all = await this.pages(
-        mailFolder,
-        '/mailFolders?$top=100&$select=id,displayName,childFolderCount',
+    for (const [name, folder] of folders) {
+      const found = yield* read(Named, '/mailFolders/' + name + '?$select=id').pipe(
+        Effect.catchTag('Missing', (e) => (e.status === 404 ? Effect.undefined : Effect.fail(e))),
       )
-      for (const f of all)
-        if (f.childFolderCount)
-          all.push(
-            ...(await this.pages(
-              mailFolder,
-              '/mailFolders/' + enc(f.id) + '/childFolders?$top=100&$select=id,displayName,childFolderCount',
-            )),
-          )
-      a.collections = all
-        .filter((f) => !lookup[f.id])
-        .map((f) => ({ id: f.id, name: f.displayName ?? '', kind: 'folder' }))
-      for (const f of all) lookup[f.id] ??= 'other'
-      for (const id of Object.keys(a.folders))
-        if (!lookup[id]) {
-          delete c[id]
-          for (const m of await db.list(a)) if (m.tags.includes(id)) await db.drop(a, m.id)
-        }
-      a.folders = lookup
-      a.aliases = [a.email]
-      c.settings = String(Date.now())
+      if (found) lookup[found.id] = folder
     }
-    const cats = new Set<string>()
-    for (const folder of Object.keys(a.folders)) {
-      const path = c[folder] || '/mailFolders/' + enc(folder) + '/messages/delta?$select=' + fields
-      let page: z.infer<ReturnType<typeof pageOf<z.infer<typeof change>>>>
-      try {
-        page = await this.read(pageOf(change), path, {
-          headers: { Prefer: 'IdType="ImmutableId", odata.maxpagesize=50' },
-        })
-      } catch (e) {
-        if (!(e instanceof MailError && [404, 410].includes(e.status))) throw e
-        delete c[folder]
-        delete c.settings
-        await db.doubt(
-          a,
-          (await db.list(a)).filter((m) => m.tags.includes(folder)),
-        )
+    const select = '$top=100&$select=id,displayName,childFolderCount'
+    const all = yield* pages(MailFolder, '/mailFolders?' + select)
+    for (const f of all)
+      if (f.childFolderCount)
+        all.push(...(yield* pages(MailFolder, '/mailFolders/' + enc(f.id) + '/childFolders?' + select)))
+    a.collections = all
+      .filter((f) => !lookup[f.id])
+      .map((f) => ({ id: f.id, name: f.displayName ?? '', kind: 'folder' }))
+    for (const f of all) lookup[f.id] ??= 'other'
+    for (const id of Object.keys(a.folders))
+      if (!lookup[id]) {
+        delete c[id]
+        for (const m of yield* store.list(a)) if (m.tags.includes(id)) yield* store.drop(a, m.id)
+      }
+    a.folders = lookup
+    a.aliases = [a.email]
+    c.settings = String(yield* Clock.currentTimeMillis)
+  })
+  /** One page of what changed in a folder. Adds the categories that it saw to `cats`. */
+  const syncFolder = Effect.fn('Graph.syncFolder')(function* (folder: string, cats: Set<string>) {
+    const c = a.checkpoints
+    const path = c[folder] || '/mailFolders/' + enc(folder) + '/messages/delta?$select=' + fields
+    const headers = { Prefer: 'IdType="ImmutableId", odata.maxpagesize=50' }
+    const page = yield* Effect.catchTag(read(Changes, path, { headers }), 'Missing', () => Effect.undefined)
+    if (!page) {
+      // Outlook no longer knows what changed since the last sync.
+      delete c[folder]
+      delete c.settings
+      const inside = (yield* store.list(a)).filter((m) => m.tags.includes(folder))
+      yield* store.doubt(a, inside)
+      return
+    }
+    const unknown: MessageId[] = []
+    for (const row of page.value) {
+      const known = yield* store.find(a, row.id)
+      if ('@removed' in row) {
+        if (known?.tags.includes(folder)) yield* store.drop(a, row.id)
         continue
       }
-      const unknown: string[] = []
-      for (const row of page.value) {
-        if ('@removed' in row) {
-          if ((await db.find(a, row.id))?.tags.includes(folder)) await db.drop(a, row.id)
-        } else {
-          for (const cat of row.categories ?? []) cats.add(cat)
-          const known = await db.find(a, row.id)
-          // Without the new version every later change of the message would be refused.
-          const changeKey = row.changeKey ?? /^(?:W\/)?"(.+)"$/.exec(row['@odata.etag'] ?? '')?.[1]
-          if (changeKey && known) await db.put(a, this.summary({ ...stored(known), ...row, changeKey }))
-          else if (changeKey && whole(row)) await db.put(a, this.summary({ ...row, changeKey }))
-          else unknown.push(row.id)
-        }
-      }
-      await this.take(unknown)
-      if (page['@odata.deltaLink'])
-        for (const m of await db.doubted(a)) if (m.tags.includes(folder)) await db.drop(a, m.id)
-      const next = page['@odata.nextLink'] || page['@odata.deltaLink']
-      if (next) c[folder] = next
-      else delete c[folder]
+      for (const cat of row.categories ?? []) cats.add(cat)
+      // Without the new version every later change of the message would be refused.
+      const changeKey = row.changeKey ?? /^(?:W\/)?"(.+)"$/.exec(row['@odata.etag'] ?? '')?.[1]
+      if (changeKey && known) yield* store.put(a, summary(a, { ...stored(known), ...row, changeKey }))
+      else if (changeKey && whole(row)) yield* store.put(a, summary(a, { ...row, changeKey }))
+      else unknown.push(row.id)
     }
-    await this.take(a.missed ?? [])
-    for (const m of await db.list(a)) for (const t of m.tags) if (t.startsWith('cat:')) cats.add(t.slice(4))
+    yield* take(unknown)
+    if (page['@odata.deltaLink'])
+      for (const m of yield* store.doubted(a)) if (m.tags.includes(folder)) yield* store.drop(a, m.id)
+    const next = page['@odata.nextLink'] || page['@odata.deltaLink']
+    if (next) c[folder] = next
+    else delete c[folder]
+  })
+  const sync: Mailbox['sync'] = Effect.gen(function* () {
+    const c = a.checkpoints,
+      now = yield* Clock.currentTimeMillis
+    if (!c.settings || Number(c.settings) < now - 3600000) yield* settings()
+    const cats = new Set<string>()
+    for (const folder of Object.keys(a.folders)) yield* syncFolder(folder, cats)
+    yield* take(a.missed ?? [])
+    for (const m of yield* store.list(a))
+      for (const t of m.tags) if (t.startsWith('cat:')) cats.add(t.slice(4))
     for (const name of cats)
       if (!a.collections.some((x) => x.id === 'cat:' + name))
         a.collections.push({ kind: 'category', name, id: 'cat:' + name })
     a.partial = Object.keys(a.folders).some((id) => !/deltatoken/i.test(c[id] ?? ''))
-  }
+  }).pipe(Effect.withSpan('Graph.sync'))
+  return {
+    ...{ remote, metadata, open, draft, save, update, sync, thread, upload },
+    discard: (id) => Effect.asVoid(request('/messages/' + enc(id), { method: 'DELETE' })),
+    send: (id) =>
+      Effect.as(request('/messages/' + enc(id) + '/send', { method: 'POST' }), MessageId.make(id)),
+    find: Effect.fn('Graph.find')(function* (term) {
+      const search = '&$search=' + enc(JSON.stringify(term))
+      const page = yield* read(Messages, '/messages?$top=35&$select=' + fields + search)
+      const items = page.value.map((m) => summary(a, m))
+      return { items, partial: !!page['@odata.nextLink'] || page.value.length >= 35 }
+    }),
+  } satisfies Mailbox
 }

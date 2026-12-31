@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Authorization } from '../src/auth.ts'
+import { Effect } from 'effect'
+import { isFromGoogle } from '../src/notifications.ts'
+import { Authorization, uploadToGraph, watchedBy } from './promised.ts'
 import { client, origin, grant, input, fake, header, must, store, whoOf } from './helpers.ts'
-import { mime, readMime } from '../src/content.ts'
-import { Graph } from '../src/graph.ts'
+import { mime, readMime } from './promised.ts'
 import type { MailError } from '../src/sdk.ts'
 const json = Response.json.bind(Response)
 const status = (n: number) => new Response(null, { status: n })
@@ -39,6 +40,26 @@ for (const p of ['gmail', 'outlook'] as const) {
     await assert.rejects(auth.finish('one', p, 'browser', denied))
   })
 }
+test('a provider that wants to be left alone says for how long in seconds or with a date', async () => {
+  // A date in a header has whole seconds. It is that moment, however long everything before it took.
+  const at = Math.ceil(Date.now() / 1000) * 1000 + 3600000
+  for (const [said, wait] of [
+    ['30', 30000],
+    [new Date(at).toUTCString(), undefined],
+    [new Date(at - 7200000).toUTCString(), 60000],
+    ['soon', 60000],
+  ] as const) {
+    const { a, api, db } = await fake('gmail', () =>
+      json({}, { status: 429, headers: { 'retry-after': said } }),
+    )
+    const before = Date.now()
+    await assert.rejects(api.metadata('id'), /limit/)
+    const after = Date.now(),
+      until = must((await db.account(whoOf(a), a.id)).backoff)
+    if (wait === undefined) assert.ok(Math.abs(until - at) < 2, said + ' gave ' + until)
+    else assert.ok(until >= before + wait && until <= after + wait, said + ' gave ' + (until - before))
+  }
+})
 test('rotated refresh grant saved, origin checks, authorization failures and quota backoff', async () => {
   const { a, api, db, calls, mail } = await fake('gmail', (path, init) => {
     if (path === '/token') return json({ access_token: 'new', refresh_token: 'rotated', expires_in: 3600 })
@@ -268,13 +289,13 @@ test('Graph delta resumes paging, handles moves in either order and recovers exp
   assert.ok(a.partial)
 })
 test('Graph upload uses bounded ranges with no access token forwarded to upload URLs', async () => {
-  const { db, mail, a, calls } = await fake('outlook', (path, init) => {
+  const { mail, a, calls } = await fake('outlook', (path, init) => {
     if (path.includes('createUploadSession')) return json({ uploadUrl: 'https://outlook.office.com/upload' })
     assert.equal(header(init, 'Authorization'), null)
     return status(201)
   })
   const data = Buffer.alloc(3300000)
-  await new Graph(a, db, mail.auth).upload('/messages/fixed', {
+  await uploadToGraph(mail, a, '/messages/fixed', {
     name: 'sample',
     type: 'text/plain',
     size: data.length,
@@ -300,8 +321,7 @@ test('search-provider queries remote body text with account-specific syntax', as
   }
 })
 test('push leases renew, use per-subscription state, and stop on disconnect', async () => {
-  const { renew, unsubscribe, graphWake, verifyPubSub } = await import('../src/notifications.ts')
-  assert.equal(await verifyPubSub('', 'https://example.org', 'push@example.org'), false)
+  assert.equal(await Effect.runPromise(isFromGoogle('', 'https://example.org', 'push@example.org')), false)
   for (const p of ['gmail', 'outlook'] as const) {
     const expires = Date.now() + 5 * 86400000
     const { mail, api, a, calls } = await fake(p, (path, init) => {
@@ -316,18 +336,18 @@ test('push leases renew, use per-subscription state, and stop on disconnect', as
       google: { topic: 't', subscription: 's', serviceAccount: 'sa' },
       microsoft: true,
     }
-    await renew(api)
-    await renew(api)
+    await api.renewWatch()
+    await api.renewWatch()
     assert.equal(calls.length, 1)
     assert.ok(a.watch)
     if (p === 'outlook') {
-      assert.deepEqual(graphWake([a], { subscriptionId: 'sub1', clientState: 'bad' }), [])
-      assert.deepEqual(graphWake([a], { subscriptionId: 'sub1', clientState: must(a.watch.secret) }), [a])
+      assert.deepEqual(watchedBy([a], { subscriptionId: 'sub1', clientState: 'bad' }), [])
+      assert.deepEqual(watchedBy([a], { subscriptionId: 'sub1', clientState: must(a.watch.secret) }), [a])
     }
     a.watch.renew = 0
-    await renew(api)
+    await api.renewWatch()
     assert.equal(calls[1]?.init.method, p === 'gmail' ? 'POST' : 'PATCH')
-    await unsubscribe(api)
+    await api.unsubscribe()
     assert.equal(calls[2]?.init.method, p === 'gmail' ? 'POST' : 'DELETE')
   }
 })

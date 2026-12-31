@@ -11,7 +11,7 @@ import {
   type Submission,
 } from '../src/sdk.ts'
 import type { createMail } from '../src/sdk.ts'
-import { operation } from '../src/service.ts'
+import { operation } from './promised.ts'
 import { browserOf, client, input, must, setup, whoOf } from './helpers.ts'
 
 type Mail = ReturnType<typeof createMail>

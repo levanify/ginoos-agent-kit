@@ -10,57 +10,32 @@ import {
   Star,
   Trash2,
 } from 'lucide-react'
-import type { Action, Message, Overview, Page, Query } from '../src/sdk.ts'
-import { Icon, addresses, key, missingText, stamp } from './common.tsx'
-export function List({
-  title,
-  info,
-  q,
-  page,
-  remote,
-  selected,
-  checked,
-  before,
-  setChecked,
-  navigate,
-  searchBodies,
-  checkAgain,
-  change,
-  pick,
-  manage,
-  previous,
-  next,
-}: {
-  title: string
-  info: Overview
-  q: Query
-  /** Undefined while it loads. */
-  page: Page | undefined
-  /** Whether the providers searched the bodies, instead of the server its summaries. */
-  remote: boolean
-  selected: string
-  checked: string[]
-  /** How many pages come before this one. */
-  before: number
-  setChecked: (keys: string[]) => void
-  navigate: (query: Query) => void
-  searchBodies: (remote: boolean) => void
-  checkAgain: (accountId: string, submission: string) => void
-  change: (action: Action, items?: Message[]) => void
-  pick: (m: Message) => void
-  manage: () => void
-  previous: () => void
-  next: () => void
-}) {
+import type { Action, Message, Query } from '../src/types.ts'
+import { Icon } from './common.tsx'
+import { useModel, useSend } from './page.ts'
+import { titleOf } from './sidebar.tsx'
+import { key, viewOf } from './state.ts'
+import { addresses, missingText, stamp } from './words.ts'
+export function List() {
+  const model = useModel(),
+    send = useSend()
+  const { info, q, page, remote, selected, checked, back } = model,
+    before = back.length
+  const navigate = (query: Query) => send({ is: 'navigated', q: query }),
+    setChecked = (keys: readonly string[]) => send({ is: 'checked', keys }),
+    searchBodies = (wanted: boolean) => send({ is: 'bodiesWanted', remote: wanted }),
+    change = (action: Action, items?: Message[]) =>
+      send({ is: 'changeWanted', action, ...(items && { items }) }),
+    manage = () => send({ is: 'dialogShown', dialog: 'accounts' })
   const { accounts } = info,
-    rows = page?.items ?? [],
+    { rows } = viewOf(model),
     missing = accounts
       .filter((a) => !q.accountId || a.id === q.accountId)
       .reduce((sum, a) => sum + (a.missing ?? 0), 0)
   return (
     <section className="list">
       <div className="listtitle">
-        <h1>{title}</h1>
+        <h1>{titleOf(q, info)}</h1>
         <span>{page?.total ?? ''}</span>
         <button
           type="button"
@@ -124,7 +99,7 @@ export function List({
                 type="button"
                 key={s.id}
                 className="warning pending"
-                onClick={() => checkAgain(s.accountId, s.id)}
+                onClick={() => send({ is: 'statusWanted', accountId: s.accountId, submission: s.id })}
               >
                 <b>{s.subject || '(No subject)'}</b>
                 {s.state === 'checking' ? 'Send uncertain' : 'Submitted'} · Check again
@@ -152,7 +127,7 @@ export function List({
                   setChecked(e.target.checked ? [...checked, key(m)] : checked.filter((k) => k !== key(m)))
                 }
               />
-              <button type="button" className="hit" onClick={() => pick(m)}>
+              <button type="button" className="hit" onClick={() => send({ is: 'picked', message: m })}>
                 <span className="rowtop">
                   <span className="cut">{author}</span>
                   <time>{stamp(m.date)}</time>
@@ -186,11 +161,11 @@ export function List({
       </div>
       {(before > 0 || page?.next) && (
         <div className="pagination">
-          <Icon disabled={!before} title="Previous page" click={previous}>
+          <Icon disabled={!before} title="Previous page" click={() => send({ is: 'turned', to: 'previous' })}>
             <ChevronLeft />
           </Icon>
           Page {before + 1}
-          <Icon disabled={!page?.next} title="Next page" click={next}>
+          <Icon disabled={!page?.next} title="Next page" click={() => send({ is: 'turned', to: 'next' })}>
             <ChevronRight />
           </Icon>
         </div>

@@ -39,11 +39,11 @@ Read [AGENTS.md](AGENTS.md) before a change. It says where things go and which c
 
 | Code | Responsibility |
 | --- | --- |
-| [src/sdk.ts](src/sdk.ts) | Public types and same-origin HTTP client |
-| [src/service.ts](src/service.ts) | Account serialization, draft conflicts, submission records and reconciliation |
+| [src/sdk.ts](src/sdk.ts), [src/client.ts](src/client.ts) | The client with promises, and the one for Effect |
+| [src/actions.ts](src/actions.ts), [src/mailbox.ts](src/mailbox.ts) | What can be asked for. Account serialization, draft conflicts, submission records and reconciliation |
 | [src/gmail.ts](src/gmail.ts), [src/graph.ts](src/graph.ts) | Provider adapters and incremental change tracking |
-| [src/store.ts](src/store.ts), [src/auth.ts](src/auth.ts) | Storage and mailbox authorization |
-| [src/server.ts](src/server.ts), [src/background.ts](src/background.ts), [src/notifications.ts](src/notifications.ts) | Web service, application sessions, background syncs and optional hooks |
+| [src/store.ts](src/store.ts), [src/oauth.ts](src/oauth.ts) | Storage and mailbox authorization |
+| [src/server.ts](src/server.ts), [src/http.ts](src/http.ts), [src/background.ts](src/background.ts), [src/notifications.ts](src/notifications.ts) | Web service, application sessions, background syncs and optional hooks |
 | [web](web) | React inbox, reader and composer |
 | [tests](tests) | Browser, SDK, storage and provider scenarios |
 

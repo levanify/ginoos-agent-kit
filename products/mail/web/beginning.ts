@@ -1,5 +1,5 @@
-import type { Account, Address, Detail, Draft } from '../src/sdk.ts'
-import { addresses } from './common.tsx'
+import type { Account, Address, Detail, Draft } from '../src/types.ts'
+import { addresses } from './words.ts'
 export type ComposeState = { account: Account; kind: Draft['kind']; original?: Detail }
 function recipients(a: Account, m: Detail, all: boolean) {
   const own = new Set(a.aliases.map((s) => s.toLowerCase()))
