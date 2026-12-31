@@ -68,6 +68,16 @@ for (const [name, item, ...options] of [
       );
   });
 
+/** Words that the packages, Effect or SQL use too, beside those of the code. */
+for (const name of ["commands", "layers", "locks", "positions", "prints", "sites"])
+  test(`pnpm new ${name} is not mixed up with what is called so already`, (t) => {
+    const { run } = copy(t);
+    run("pnpm", "new", name);
+    run("pnpm", "typecheck");
+    const tests = ["actions", "contract", "state", "store"].map((each) => `tests/${each}.test.ts`);
+    assert.match(run("node", "--test", ...tests), /pass \d{2,}[\s\S]*fail 0/);
+  });
+
 test("pnpm new refuses a name that Agent Kit or the code could not use", (t) => {
   const { run } = copy(t);
   for (const name of ["Client-Invoices", "", "pages", "version", "cases", "groups"])
