@@ -137,7 +137,7 @@ export const app = httpApp({
 - An `Ask` has `request url params query header() cookie() peer`, and the effects `text json bytes form`. `params["*"]` is the rest of a path.
 - `cookie(name, value, options)` is safe by default. `streamed(stream, init)` answers with bytes. `events(stream, { beat: "20 seconds" })` answers with
   server-sent events; they stop when who listens leaves or the server stops.
-- The body is held to `maxBytes`. One that does not say how long it is, is counted while it is read, so after `before` and `by`. For an upload as a stream give the route `{ maxBytes: Infinity }` and
+- The body is held to `maxBytes`, also of a route in `open`. One that does not say how long it is, is counted while it is read, so after `before` and `by`. For an upload as a stream give the route `{ maxBytes: Infinity }` and
   read `ask.request.body`.
 
 **Agent Access** gives `Entered<S> = { scopes, services: Context<S>, record?(done): Effect<void> }`. Every agent call is recorded once: action, outcome (`ok`,
@@ -205,5 +205,6 @@ anything (`UPDATE_CONTRACT=1`), and keep `checkContract` as it is. Same shape: n
   2024-10-07 to 2025-11-25 and 2026-07-28, HTTP and standard input. It is tried with `@modelcontextprotocol/client` 2.6.0 and `sdk` 1.32.3. It answers
   in JSON, never as an event stream; clients must accept both.
 - **No WebSocket.** Only Office has them, on Bun: keep `Bun.serve` there, and give it `webHandler(app)` for the rest.
+- A handler goes on when who asked leaves, so a write is never half done. What only reads for long can stop then: `Effect.interruptible(work)`.
 - A path is only itself: `/Healthz`, `/healthz/` and `/healthz;x` are other paths. Parameters arrive decoded.
 - `404` for an unknown path is the text `404 Not Found`; `missing` in `httpApp` changes it.

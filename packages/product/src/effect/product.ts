@@ -338,13 +338,14 @@ const resultOf = Effect.fnUntraced(function* <A>(
 ): Effect.fn.Return<Result.Result<A, Refusal>> {
   if (Exit.isSuccess(exit)) return Result.succeed(exit.value);
   const error = failureOf(exit);
-  if (error && "problems" in error) return Result.fail(refusals.invalid(error.problems));
-  if (error) return Result.fail(error);
+  // A refusal may have a field `problems` of its own.
+  if (error && isRefusal(error)) return Result.fail(error);
+  if (error) return Result.fail(refusals.invalid(error.problems));
   yield* Effect.logError(`${name} failed`, exit.cause);
   return Result.fail(refusals.broken);
 });
 
-const isRespond = (error: unknown): error is Respond =>
+export const isRespond = (error: unknown): error is Respond =>
   typeof error === "object" && error !== null && "_tag" in error && error._tag === "Respond";
 /** Turns whatever a handler ended with into what the outside may know. */
 export const outside = (
@@ -355,5 +356,7 @@ export const outside = (
   const error = Cause.findErrorOption(cause);
   if (error._tag === "Some" && (isRespond(error.value) || isRefusal(error.value)))
     return Effect.succeed(error.value);
+  // Who asked went away. That is no mistake of ours, and nobody reads the answer.
+  if (Cause.hasInterruptsOnly(cause)) return Effect.succeed(broken);
   return Effect.as(Effect.logError(`${where} failed`, cause), broken);
 };

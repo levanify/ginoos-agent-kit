@@ -92,13 +92,13 @@
     ],
     "@agent-kit/product/effect SettingsWrong": [
       "packages/product/test/parts.test.ts: settings name everything that is wrong at once, and no value",
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect SignedOut": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
     ],
     "@agent-kit/product/effect Stopping": [
-      "packages/product/test/edges.test.ts: a server on Node answers, streams until it stops, and then ends"
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends"
     ],
     "@agent-kit/product/effect TooLarge": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
@@ -139,7 +139,7 @@
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
     ],
     "@agent-kit/product/effect events": [
-      "packages/product/test/edges.test.ts: a server on Node answers, streams until it stops, and then ends"
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends"
     ],
     "@agent-kit/product/effect explain": [
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
@@ -237,7 +237,7 @@
     ],
     "@agent-kit/product/effect settings": [
       "packages/product/test/parts.test.ts: settings name everything that is wrong at once, and no value",
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect shapeIn": [
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
@@ -289,11 +289,11 @@
       "packages/product/test/edges.test.ts: the files of a page are served, and TypeScript arrives as JavaScript"
     ],
     "@agent-kit/product/effect/node runProduct": [
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect/node serve": [
-      "packages/product/test/edges.test.ts: a server on Node answers, streams until it stops, and then ends",
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends",
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect/node serveStdio": [
       "packages/product/test/edges.test.ts: standard input works for clients of every age"

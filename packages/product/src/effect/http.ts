@@ -7,6 +7,7 @@ import { answerMcp } from "./mcp.ts";
 import { describe } from "./openapi.ts";
 import {
   type Entered,
+  isRespond,
   outside,
   type Product,
   perform,
@@ -145,7 +146,7 @@ export function typedQuery(
 ): object {
   const fields = (inputSchema.properties ?? {}) as Record<string, { type?: unknown }>;
   const read = (name: string, text: string): unknown => {
-    if ([fields[name]?.type].flat().includes("string") || !(name in fields)) return text;
+    if ([fields[name]?.type].flat().includes("string") || !Object.hasOwn(fields, name)) return text;
     try {
       return JSON.parse(text);
     } catch {
@@ -220,7 +221,7 @@ function finder<R>(routes: readonly Route<R>[]) {
 const cookieOf = (header: string | null, name: string) => {
   for (const pair of header?.split(";") ?? []) {
     const at = pair.indexOf("=");
-    if (pair.slice(0, at).trim() !== name) continue;
+    if (at < 0 || pair.slice(0, at).trim() !== name) continue;
     const value = pair.slice(at + 1).trim();
     try {
       return decodeURIComponent(value);
@@ -275,7 +276,7 @@ function bounded(given: Request, most: number) {
   if (given.body === null || most === Number.POSITIVE_INFINITY) return { request: given, isOver };
   const length = given.headers.get("content-length");
   if (length !== null) {
-    isTooLarge = Number(length) > most;
+    isTooLarge = !(Number(length) <= most);
     return { request: given, isOver };
   }
   let size = 0;
@@ -322,14 +323,11 @@ export function handlerOf<R>(
     const found = free ?? others(given.method, url);
     let ask = askOf(given, url, found?.params ?? {}, peer, refusals);
     const work = Effect.gen(function* () {
-      if (!free) {
-        const most = found?.route.options.maxBytes ?? maxBytes;
-        const { request, isOver } = bounded(given, most);
-        if (isOver()) return yield* Effect.fail(refusals.tooLarge);
-        ask = askOf(request, url, found?.params ?? {}, peer, refusals, isOver);
-        const done = before && (yield* before(ask));
-        if (done) return done;
-      }
+      const { request, isOver } = bounded(given, found?.route.options.maxBytes ?? maxBytes);
+      if (isOver()) return yield* Effect.fail(refusals.tooLarge);
+      ask = askOf(request, url, found?.params ?? {}, peer, refusals, isOver);
+      const done = !free && before && (yield* before(ask));
+      if (done) return done;
       return yield* (found?.route.handler ?? missing)(ask);
     });
     const exit = yield* Effect.exit(work);
@@ -337,7 +335,7 @@ export function handlerOf<R>(
     if (Exit.isSuccess(exit)) response = exit.value;
     else {
       const no = yield* outside(exit.cause, refusals, `${given.method} ${found?.route.path ?? ""}`);
-      if ("response" in no) response = no.response;
+      if (isRespond(no)) response = no.response;
       else {
         const init = { status: no.status, ...(no.headers && { headers: { ...no.headers } }) };
         response = Response.json(refusals.json(no), init);
@@ -381,11 +379,12 @@ export interface ServerEvent {
   readonly id?: string;
   readonly data: string;
 }
+const oneLine = (text: string) => text.replace(/[\r\n]+/g, " ");
 const eventText = ({ event, id, data }: ServerEvent) =>
   [
-    ...(event === undefined ? [] : [`event: ${event}`]),
+    ...(event === undefined ? [] : [`event: ${oneLine(event)}`]),
     ...data.split(/\r\n|\r|\n/).map((line) => `data: ${line}`),
-    ...(id === undefined ? [] : [`id: ${id}`]),
+    ...(id === undefined ? [] : [`id: ${oneLine(id)}`]),
   ].join("\n");
 /** Server-sent events. They end when who listens goes away, or the server stops. */
 export const events = <R>(
@@ -426,7 +425,8 @@ export const cookie = (name: string, value: string, options: CookieOptions = {})
     `${name}=${encodeURIComponent(value)}`,
     ...(options.maxAge === undefined ? [] : [`Max-Age=${options.maxAge}`]),
     ...(options.domain === undefined ? [] : [`Domain=${options.domain}`]),
-    `Path=${options.path ?? "/"}`,
+    // A path can hold what somebody chose, and must not add to the header.
+    `Path=${(options.path ?? "/").replace(/[;\s]/g, encodeURIComponent)}`,
     ...(options.httpOnly === false ? [] : ["HttpOnly"]),
     ...(options.secure === false ? [] : ["Secure"]),
     `SameSite=${options.sameSite ?? "Lax"}`,

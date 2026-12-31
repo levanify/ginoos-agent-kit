@@ -2,8 +2,9 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
-import { createInterface } from "node:readline";
-import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+// Not from the index, which also starts Redis, workers and more: that takes twice as long.
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import {
   Cause,
   Deferred,
@@ -77,6 +78,7 @@ export const serve = <R>(
     return { host, port: typeof address === "object" && address ? address.port : port };
   });
 
+const encoder = new TextEncoder();
 /** MCP over standard input and output. It ends with the input, when everything asked is answered. */
 export const serveStdio = <R, S, E, RBy>(
   product: Product<R>,
@@ -91,8 +93,12 @@ export const serveStdio = <R, S, E, RBy>(
     readonly output?: NodeJS.WritableStream;
   },
 ): Effect.Effect<void, E, RBy | Exclude<R, S>> =>
-  Stream.fromAsyncIterable(createInterface({ input }), (error) => error).pipe(
+  // Not with `node:readline`: it loses what comes before somebody reads, and ends lines at signs that JSON leaves in texts.
+  Stream.fromAsyncIterable(input, (error) => error).pipe(
     Stream.orDie,
+    Stream.map((part) => (typeof part === "string" ? encoder.encode(part) : part)),
+    Stream.decodeText,
+    Stream.splitLines,
     Stream.filter((line) => line.trim() !== ""),
     Stream.mapEffect(
       (line) =>
