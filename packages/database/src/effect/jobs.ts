@@ -1,6 +1,7 @@
 /** Slow work that survives a restart, on Effect's stored queue. */
 import {
   Cause,
+  Clock,
   Context,
   type Duration,
   Effect,
@@ -14,6 +15,7 @@ import { PersistedQueue } from "effect/persistence";
 import { type SqlClient, SqlError } from "effect/sql";
 import { Database } from "./database.ts";
 import { type DatabaseError, errorOf, QueryFailed } from "./errors.ts";
+import { holdProcess, quietClock, quietly } from "./quiet.ts";
 
 /**
  * A step for the list of a product that has jobs. It is the table of `effect/persistence` with times that know their
@@ -249,21 +251,24 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
     ).pipe(
       Layer.provideMerge(PersistedQueue.layer),
       Layer.provide(
-        PersistedQueue.layerCleanup({ timeToLive: keepDone, failedTimeToLive: keepDead }).pipe(
-          Layer.provideMerge(
-            PersistedQueue.layerStorageSql({
-              tableName: "agent_jobs",
-              pollInterval: "1 second",
-              lockRefreshInterval: RENEWED,
-              lockExpiration: `${LEASE_SECONDS} seconds`,
-            }),
+        quietly(
+          PersistedQueue.layerCleanup({ timeToLive: keepDone, failedTimeToLive: keepDead }).pipe(
+            Layer.provideMerge(
+              PersistedQueue.layerStorageSql({
+                tableName: "agent_jobs",
+                pollInterval: "1 second",
+                lockRefreshInterval: RENEWED,
+                lockExpiration: `${LEASE_SECONDS} seconds`,
+              }),
+            ),
           ),
         ),
       ),
     );
 
   /**
-   * Works on one kind of job as long as the layer lives. Every process that has this layer takes a part of them. When it
+   * Works on one kind of job as long as the layer lives. That alone does not keep a process alive, but a job that is at
+   * work does, until its end is saved. Every process that has this layer takes a part of them. When it
    * closes, the jobs that run are interrupted, and run again elsewhere or after the next start.
    */
   static readonly worker = <Payload, E, R, E2 = never, R2 = never>(
@@ -321,7 +326,18 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
         );
         // Also those whose worker died in their last try.
         const teller = Effect.forever(Effect.andThen(tellAll, Effect.sleep(RENEWED)));
-        const worker = queue.take(attempt).pipe(
+        // From the moment that there is a job until its end is saved.
+        const take = Effect.suspend(() => {
+          let letGo = () => {};
+          return queue
+            .take((payload, about) => {
+              letGo();
+              letGo = holdProcess();
+              return attempt(payload, about);
+            })
+            .pipe(Effect.ensuring(Effect.sync(() => letGo())));
+        });
+        const worker = take.pipe(
           Effect.catchCause((cause) => {
             if (Cause.hasInterruptsOnly(cause)) return Effect.sleep("1 second");
             if (cause.reasons.some((each) => Cause.isFailReason(each) && isTryFailed(each.error)))
@@ -333,9 +349,10 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
           }),
           Effect.forever,
         );
+        const clock = yield* quietClock;
         const all = yield* Effect.forEach(
           [teller, ...Array.from({ length: atOnce }, () => worker)],
-          (each) => Effect.forkDetach(each),
+          (each) => Effect.forkDetach(Effect.provideService(each, Clock.Clock, clock)),
           { concurrency: 1 },
         );
         yield* Effect.addFinalizer(() =>

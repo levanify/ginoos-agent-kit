@@ -61,6 +61,9 @@ const move = Effect.fn("Cards.move")(
   done, and give the ID of the job to other systems as their idempotency key. Mail and turns of agents are never jobs.
   A worker that dies loses its job after half a minute, and that uses up a try. A stop gives the job back and does not.
 - **A dead job** is in the log, in `jobs.dead()`, and `onDead` can note it in the product. `jobs.revive` starts it again.
+- **Waiting for jobs does not keep a process alive**, only a job that is at work does, until its end is saved. A server
+  stays up because it listens. A process that has nothing but workers needs `Layer.launch` with `NodeRuntime.runMain`.
+  A job that waits for its next try runs after the next start.
 - **The payload of a job stays for 30 days** after it is done, so put only IDs into it, and use `jobs.forget` when
   what it was about is erased.
 
@@ -102,6 +105,11 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
 - **One statement may take a minute**, also in a migration, and 30 seconds in a transaction. `longest` changes the first
   (milliseconds, with Effect a duration such as `"10 minutes"`), and `statement_timeout` in the settings of `as` the
   second.
+- **With all connections in use, a request waits ten seconds** and then ends with `DatabaseUnavailable` (503), before
+  anything was sent. `patience` changes that (milliseconds, with Effect a duration): `"Infinity"` waits as long as it
+  takes, for a product whose large work holds all of them. Whoever is interrupted waits no longer. This is only about
+  connections that are in use: a server that does not answer fails after ten seconds in any case. Before you choose
+  `"Infinity"`, look that nothing in a transaction waits for work outside of it, because then both would wait for ever.
 - **Numbers** of type `bigint` and `numeric` come back as JavaScript numbers, which are exact up to 2^53.
 - **Large files** go through `openFiles`: `upload` before the transaction, `save` in it. Without a bucket a file can have
   at most 200 MB. Call `sweep` now and then.

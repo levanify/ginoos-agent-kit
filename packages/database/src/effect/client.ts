@@ -7,13 +7,14 @@ import { SqlClient, type SqlConnection, type SqlError, Statement } from "effect/
 import { type As, type Handle, settingsOf } from "../database.ts";
 import {
   type Answer,
-  after,
+  allowed,
   BUSY,
   type Connection,
   type Open,
   Turns,
   type Value,
 } from "../driver.ts";
+import { after, type Wait } from "../waiting.ts";
 import { type Operation, sqlErrorOf } from "./errors.ts";
 
 export type Isolation = "read committed" | "repeatable read" | "serializable";
@@ -39,15 +40,22 @@ export const Outside = Context.Reference<Waits | undefined>("@agent-kit/database
   defaultValue: () => undefined,
 });
 
-/** What a driver promises, as an Effect. If it is interrupted, nobody waits for the answer any more. */
+/**
+ * What a driver promises, as an Effect. If it is interrupted, nobody waits for the answer any more. The time that it may
+ * take begins when there is a connection.
+ */
 const asking =
   (longest: number) =>
-  <A>(ask: () => Promise<A>, operation: Operation, text?: string) =>
-    Effect.callback<A, SqlError.SqlError>((resume) => {
-      const stop = after(longest, () =>
-        resume(Effect.fail(sqlErrorOf(new Error(BUSY), operation, text))),
-      );
-      ask().then(
+  <A>(ask: (wait: Wait) => Promise<A>, operation: Operation, text?: string) =>
+    Effect.callback<A, SqlError.SqlError>((resume, signal) => {
+      const start = () =>
+        after(longest, () => resume(Effect.fail(sqlErrorOf(new Error(BUSY), operation, text))));
+      let stop = start();
+      const isWaiting = (is: boolean) => {
+        stop();
+        if (!is) stop = start();
+      };
+      ask({ signal, isWaiting }).then(
         (answer) => {
           stop();
           resume(Effect.succeed(answer));
@@ -57,7 +65,7 @@ const asking =
           resume(Effect.fail(sqlErrorOf(error, operation, text)));
         },
       );
-      return Effect.sync(stop);
+      return Effect.sync(() => stop());
     });
 
 /** How a transaction ends. */
@@ -91,11 +99,16 @@ class Lease implements SqlConnection.Connection {
   readonly executeRaw = (text: string, values: ReadonlyArray<unknown>): Raw =>
     Effect.withFiber((fiber) => {
       const level = Context.getOrUndefined(fiber.context, this.shared.level);
+      // The only place where values without a type arrive: from the statements of Effect itself.
+      let given = values as readonly Value[];
       const ask = this.shared.asked<Answer | undefined>(
-        () =>
-          this.turns.wait(level?.[1] ?? 0)?.then(() => undefined) ??
-          // The only place where values without a type arrive: from the statements of Effect itself.
-          this.connection.query(text, values as readonly Value[]),
+        (wait) => {
+          const turn = this.turns.wait(level?.[1] ?? 0);
+          if (!turn) return this.connection.query(text, given, wait);
+          // As they are now, because the caller may change them before its turn.
+          if (given === values) given = given.map(allowed);
+          return turn.then(() => undefined);
+        },
         this.ends ? "inside" : "statement",
         text,
       );
@@ -125,9 +138,10 @@ class Lease implements SqlConnection.Connection {
       text,
     );
     const rows = Effect.map(say, (answer) => answer.rows);
-    return what === "SAVEPOINT"
-      ? Effect.tapError(rows, () => Effect.sync(() => this.turns.set(depth - 1)))
-      : rows;
+    // If the part could not be opened or taken back, nothing closes it any more. Nobody may wait for that.
+    return what === "RELEASE SAVEPOINT"
+      ? rows
+      : Effect.tapError(rows, () => Effect.sync(() => this.turns.set(depth - 1)));
   };
   readonly executeValues = (text: string, values: ReadonlyArray<unknown>) =>
     Effect.map(this.executeRaw(text, values), ({ rows }) => rows.map((row) => Object.values(row)));
@@ -157,8 +171,8 @@ const begun = (
       }),
     );
     const mine = yield* shared.asked(
-      () =>
-        handle.driver.begin().then((mine) => {
+      (wait) =>
+        handle.driver.begin(wait).then((mine) => {
           open = mine;
           return isOver ? mine.rollback().then(() => mine) : mine;
         }),
