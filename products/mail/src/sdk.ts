@@ -16,15 +16,23 @@ interface Promised extends Way {
   readonly Given: Promise<this['Answer']>
 }
 export function createMail(options: Options = {}) {
-  /** Whatever goes wrong rejects, also what goes wrong before there is a request. */
+  /**
+   * Asks at once, so what the caller changes after the call is not in the request. Whatever goes wrong rejects, also
+   * what goes wrong before there is a request.
+   */
+  const ask = (path: string, body: unknown) => {
+    try {
+      return Promise.resolve((options.fetch ?? globalThis.fetch)(...requestOf(path, body, options)))
+    } catch (cause) {
+      return Promise.reject(cause)
+    }
+  }
   return callsOf<Promised>((path, body) =>
-    Promise.resolve()
-      .then(() => (options.fetch ?? globalThis.fetch)(...requestOf(path, body, options)))
-      .then((res) =>
-        res.json().then((data) => {
-          if (!res.ok) throw new MailError(data.code, data.message, res.status)
-          return data
-        }),
-      ),
+    ask(path, body).then((res) =>
+      res.json().then((data) => {
+        if (!res.ok) throw new MailError(data.code, data.message, res.status)
+        return data
+      }),
+    ),
   )
 }
