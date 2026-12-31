@@ -54,7 +54,10 @@ export async function askMcp(
   { handle, headers, origin = "http://localhost", mcp = "/mcp" }: Doors,
   method: string,
   params: object = {},
-): Promise<{ readonly result?: unknown; readonly error?: { readonly message: string } }> {
+): Promise<{
+  readonly result?: unknown;
+  readonly error?: { readonly code: number; readonly message: string };
+}> {
   const answer = await handle(
     new Request(`${origin}${mcp}`, {
       method: "POST",
@@ -66,7 +69,7 @@ export async function askMcp(
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     }),
   );
-  return (await answer.json()) as { result?: unknown; error?: { message: string } };
+  return (await answer.json()) as { result?: unknown; error?: { code: number; message: string } };
 }
 export async function listTools(doors: Doors): Promise<readonly Tool[]> {
   const { result, error } = await askMcp(doors, "tools/list");

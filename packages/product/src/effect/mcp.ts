@@ -153,7 +153,7 @@ const answerTo = Effect.fnUntraced(function* <R, S>(
       return yield* perform(product, action, entered, params.arguments ?? {}, trace).pipe(
         Effect.match({
           onSuccess: (reply): Json => ({ ...resultOf(product, action, reply) }),
-          onFailure: (refusal): Json => ({ ...refusals.tool(refusal) }),
+          onFailure: (refusal): Json => ({ ...refusals.tool(refusal, action) }),
         }),
         // `perform` gave it who calls already.
         (work) => work as Effect.Effect<Json, never, R>,

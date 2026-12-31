@@ -120,12 +120,14 @@ export const app = httpApp({
 - `offers(action, scopes)` says who sees a tool; `allows(action, scopes)` who may call it. Left out: the scope decides.
 - `tool(made, action)` and `result(made, reply, action)` have the last word on a tool and on a result: a prefix, `$schema`, `execution`.
 - `refusals` has your released words, all optional: `invalid(problems)`, `scope(action)`, `tooLarge`, `notJson`, `broken`, `unknownTool(name)`,
-  `json(refusal)` for the body over HTTP, `tool(refusal)` for the result over MCP. Left out: `{ error: { code, message } }` and
+  `json(refusal)` for the body over HTTP, `tool(refusal, action)` for the result over MCP. Left out: `{ error: { code, message } }` and
   `Refused (code): message` with `_meta.kit.refused = "request"` at 400 and 409.
 - `actionRoutes({ given: (ask, action) => … })` chooses what was asked, without the fields of the path. Left out: the query of a GET, else the
   body. For a query with numbers and lists as JSON: `action.method === "GET" ? Effect.succeed(typedQuery(ask.query, action)) : ask.json`.
 - A route that is no action (an upload, a download) is reported with `recorded(notes, entered, { action: "upload", item, trace: traceOf(ask.request) }, work)`.
-- `outcomeOf(status)` in `product` says what Agent Access hears of a refusal: left out, `failed` from 500 on, else `refused`. Some products say `denied` for 403.
+- `outcomeOf(status, action)` in `product` says what Agent Access hears of a refusal: left out, `failed` from 500 on, else `refused`. Some products say
+  `denied` for 403, or `unconfirmed` for a write that broke off. `yield* isAbout(id)` in `run` names the item as soon as it is known, so the report has it also when
+  the call then fails.
 - `panel` can be a page of your own: `{ resource, contents }`. It is listed for those who find a tool that opens it.
 - `openApiRoute(notes, { path, title, version, server, operation?, document? })`; `describe(notes, …)` gives the document itself.
 - An `Ask` has `request url params query header() cookie() peer`, and the effects `text json bytes form`. `params["*"]` is the rest of a path.

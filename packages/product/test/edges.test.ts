@@ -1,5 +1,7 @@
 /** The doors of a product, tried by clients that are not ours. */
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,21 +11,33 @@ import { pathToFileURL } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Client as OldClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as OldTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Context, Effect, Exit, Ref, Schema, Scope } from "effect";
+import { Context, Effect, Exit, Ref, Schema, Scope, Stream } from "effect";
 import {
   action,
+  actionRoutes,
+  cookie,
+  type Done,
   httpApp,
+  Invalid,
   int,
+  isAbout,
+  mcpRoute,
   NotAllowed,
+  product,
   type Respond,
   recorded,
+  refusedTool,
   respond,
+  route,
+  sameOrigin,
+  streamed,
   typedQuery,
   undescribed,
   webHandler,
+  within,
 } from "../src/effect/index.ts";
 import { files, serve, serveStdio } from "../src/effect/node.ts";
-import { contractCases } from "../src/effect/testing.ts";
+import { askMcp, callRoute, callTool, contractCases, listTools } from "../src/effect/testing.ts";
 import { app, by, heard, Notes, notes, stored } from "./notes.ts";
 
 const context = Context.make(Notes, stored);
@@ -250,6 +264,96 @@ test("a route that is no action is reported as well, in the words that the produ
   assert.deepEqual(await after(Effect.die("bug")), [{ ...report, outcome: "failed" }]);
   const gone = new Response(null, { status: 410 });
   assert.deepEqual(await after(respond(gone)), [{ ...report, outcome: "failed" }]);
+});
+
+test("a write that broke off says so, with the item that it was about", async () => {
+  const save = action({
+    ...{ name: "save", path: "/save", description: "Save.", scope: "write" },
+    input: { id: Schema.String },
+    ...{ answer: undescribed, errors: [] },
+    run: ({ id }) => Effect.andThen(isAbout(id), Effect.die("bug")),
+  });
+  const heard: unknown[] = [];
+  const saves = product({
+    ...{ name: "agent-saves", version: "1", actions: [save] },
+    outcomeOf: (status, action) =>
+      status === 500 && action?.scope === "write" ? "unconfirmed" : "refused",
+    refusals: {
+      tool: ({ code }, action) => refusedTool(new Invalid({ message: `${action?.name} ${code}` })),
+    },
+  });
+  const entered = {
+    ...{ scopes: ["write"], services: Context.empty() },
+    record: ({ item, outcome }: Done) => Effect.sync(() => heard.push([item, outcome])),
+  };
+  const door = { by: () => Effect.succeed(entered) };
+  const http = httpApp({ routes: [mcpRoute(saves, door)] });
+  const handle = await Effect.runPromise(webHandler(http));
+  const said = await Promise.all(
+    ["a", "b"].map((id) => callTool({ handle, headers: {} }, "save", { id })),
+  );
+  for (const { content } of said) assert.match(JSON.stringify(content), /save internal/);
+  assert.deepEqual(heard.sort(), [
+    ["a", "unconfirmed"],
+    ["b", "unconfirmed"],
+  ]);
+});
+
+test("a cookie is safe unless told otherwise, another site is turned away, and a stream is passed on", async () => {
+  assert.equal(
+    cookie("a", "b c", { maxAge: 9 }),
+    "a=b%20c; Max-Age=9; Path=/; HttpOnly; Secure; SameSite=Lax",
+  );
+  const before = sameOrigin("http://x", new NotAllowed({ message: "Open http://x." }));
+  const parts = Stream.fromIterable(["one", "two"].map((text) => new TextEncoder().encode(text)));
+  const stream = route("GET", "/parts", () =>
+    streamed(Stream.unwrap(Effect.map(Notes, () => parts))),
+  );
+  const routes = within("/:who", () => Effect.succeed(context), [stream]);
+  const handle = await Effect.runPromise(webHandler(httpApp({ before, routes })));
+  const from = (origin?: string) =>
+    handle(new Request("http://x/me/parts", { headers: origin ? { origin } : {} }));
+  assert.equal((await from("http://y")).status, 403);
+  assert.equal((await from("http://x")).status, 200);
+  assert.equal(await (await from()).text(), "onetwo");
+});
+
+test("a program says what is wrong with its settings, or answers until it is stopped", async (t) => {
+  const start = (env: Record<string, string>) => {
+    const program = spawn(process.execPath, [join(import.meta.dirname, "program.ts")], { env });
+    t.after(() => program.kill("SIGKILL"));
+    return program;
+  };
+  const wrong = start({ PORT: "none" });
+  const said = (await wrong.stderr.toArray()).join("");
+  assert.match(said, /Correct these settings:/);
+  assert.equal(wrong.exitCode ?? (await once(wrong, "exit"))[0], 1);
+  const right = start({ PORT: "0" });
+  const [line] = await once(right.stdout, "data");
+  assert.equal(await (await fetch(String(line).trim())).text(), "yes");
+  right.kill("SIGTERM");
+  assert.deepEqual(await once(right, "exit"), [0, null]);
+});
+
+test("the cases of a contract fail for an answer that is not as described", async () => {
+  const wrong = action({
+    ...{ name: "count", path: "/count", description: "Count.", scope: "read" },
+    ...{ input: {}, answer: Schema.Struct({ count: int }), errors: [] },
+    run: () => Effect.succeed({ count: 0.5 }),
+  });
+  const counts = product({ name: "agent-counts", version: "1", actions: [wrong] });
+  const doors = { by: () => Effect.succeed({ scopes: ["read"], services: Context.empty() }) };
+  const routes = [mcpRoute(counts, doors), ...actionRoutes(counts, { path: "/v1", ...doors })];
+  const handle = await Effect.runPromise(webHandler(httpApp({ routes })));
+  const server = { handle, headers: {} };
+  assert.deepEqual(
+    (await listTools(server)).map(({ name }) => name),
+    ["count"],
+  );
+  assert.equal((await askMcp(server, "tools/call", { name: "none" })).error?.code, -32602);
+  assert.deepEqual(await (await callRoute(server, wrong, {})).json(), { count: 0.5 });
+  const [works] = contractCases(counts, server, { count: { input: {} } });
+  await assert.rejects(async () => works?.run(), /count/);
 });
 
 test("a query is read as the input of the action says", () => {
