@@ -117,11 +117,6 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
       if (!row) return yield* missing()
       return yield* accountIn(row)
     })
-    /** Whoever it belongs to. Ask first whether they may still use it. */
-    const known = Effect.fn('Store.known')(function* (id: AccountId) {
-      const row = yield* rows.one('SELECT body, organization FROM accounts WHERE id = $1', [id])
-      return row && (yield* accountIn(row))
-    })
     const account = Effect.fn('Store.account')((who: Who, id: AccountId) => one(who, id))
     const insert = Effect.fn('Store.insert')(function* (a: Local) {
       const values = [a.id, a.owner, a.organization, yield* sure(seal.local.encode(a))]
@@ -358,7 +353,7 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
     const probe = yield* bodies.one("SELECT body FROM meta WHERE id = 'key'")
     yield* Effect.fromResult(seal.probe.decode(probe?.body ?? ''))
     return {
-      ...{ accounts, everyAccount, known, account, insert, connect, claim, change, remove },
+      ...{ accounts, everyAccount, account, insert, connect, claim, change, remove },
       ...{ put, drop, doubt, keep, doubted, find, get, whole, all, list },
       ...{ pending, submission, reserve, record, begin, finish, search },
       /** All of it or nothing. Never wait for a provider inside. */

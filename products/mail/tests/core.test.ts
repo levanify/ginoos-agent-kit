@@ -160,15 +160,19 @@ test('account operation queue keeps edits serialized and other accounts responsi
   const { a, b, mail } = await setup()
   const log: string[] = []
   const { promise: gate, resolve: release } = Promise.withResolvers<void>()
-  const one = mail.serial(a.id, async () => {
+  const { promise: started, resolve: start } = Promise.withResolvers<void>()
+  const one = mail.serial(a, async () => {
     log.push('first')
+    start()
     await gate
     log.push('released')
   })
-  const two = mail.serial(a.id, async () => {
+  const two = mail.serial(a, async () => {
     log.push('second')
   })
-  await mail.serial(b.id, async () => {
+  // No queue orders two accounts, so the other one asks when the first already works.
+  await started
+  await mail.serial(b, async () => {
     log.push('other')
   })
   release()
