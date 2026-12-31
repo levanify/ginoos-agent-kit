@@ -11,6 +11,7 @@
   },
   "exports": {
     ".": "./dist/src/client.js",
+    "./effect": "./dist/src/effect.js",
     "./react": "./dist/src/views.js",
     "./schema": "./dist/src/schema.js"
   },

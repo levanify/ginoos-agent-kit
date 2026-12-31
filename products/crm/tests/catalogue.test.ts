@@ -5,6 +5,7 @@ import { test } from "node:test";
 import * as client from "../src/client.ts";
 import { application } from "../src/http.ts";
 import { kinds } from "../src/model.ts";
+import * as effect from "../src/effect.ts";
 import * as schema from "../src/schema.ts";
 import { database, organizations } from "./crew.ts";
 import { run } from "./shell.ts";
@@ -55,6 +56,7 @@ test("the catalogue has everything that the package exports", () => {
   );
   const modules: Record<string, string[]> = {
     ".": Object.keys(client),
+    "./effect": Object.keys(effect),
     "./schema": Object.keys(schema),
     "./react": [...views].map(([, name = ""]) => name),
   };

@@ -315,6 +315,36 @@
     "agent-crm-sdk/schema templates": [
       "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
       "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
+    ],
+    "agent-crm-sdk/effect ContextOf": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect Everything": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect History": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect Imported": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect ListOf": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect Myself": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect RowOf": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect NoAnswer": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect Refused": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
+    ],
+    "agent-crm-sdk/effect call": [
+      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
     ]
   },
   "commands": {
