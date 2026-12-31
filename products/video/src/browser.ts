@@ -8,17 +8,22 @@ export const page = (name: string) => readFileSync(new URL(name, folder), "utf8"
 /** A script of `public` without its types, which is how Node runs the server as well. */
 const script = (name: string) => stripTypeScriptTypes(page(name));
 /**
- * The compact editor in one file, because its sandbox loads nothing else. So the modules that it uses come along in
- * the place of their imports. They may not import others: tests/contract.test.ts looks at that.
+ * The compact editor in one file, because its sandbox loads nothing else. The modules that it uses come along in the
+ * place of the first import, each once. They share one scope, so two may not use the same name at their top.
  */
 export function panelPage() {
-  const code = script("panel.ts").replaceAll(/^import \{[^}]+\} from "([^"]+)";$/gm, (_, from: string) => {
-    const module = from.startsWith("./")
-      ? script(from.slice(2))
-      : readFileSync(new URL(import.meta.resolve(from)), "utf8");
-    return module.replaceAll(/^export /gm, "");
-  });
-  return page("panel.html").replace("/* panel.ts */", () => code);
+  const seen = new Set<string>();
+  const inline = (code: string, base: URL): string =>
+    code.replaceAll(/^import \{[^}]+\} from "([^"]+)";$/gm, (_, from: string) => {
+      const address = from.startsWith(".") ? new URL(from, base) : new URL(import.meta.resolve(from));
+      if (seen.has(address.href)) return "";
+      seen.add(address.href);
+      const text = readFileSync(address, "utf8");
+      const module = address.pathname.endsWith(".ts") ? stripTypeScriptTypes(text) : text;
+      return inline(module, address).replaceAll(/^export /gm, "");
+    });
+  const panel = new URL("panel.ts", folder);
+  return page("panel.html").replace("/* panel.ts */", () => inline(script("panel.ts"), panel));
 }
 
 const share = import.meta.resolve("@agent-access/client/share-element");
