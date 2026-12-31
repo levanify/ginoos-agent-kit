@@ -1,0 +1,263 @@
+{
+  "map": [
+    {
+      "path": "packages/product/src/contract.ts",
+      "kind": "rules",
+      "holds": "what a product says about its tools"
+    },
+    {
+      "path": "packages/product/src/check.ts",
+      "kind": "rules",
+      "holds": "what breaks the users of a product, as its own CI sees it"
+    },
+    {
+      "path": "packages/product/src/panel.ts",
+      "kind": "rules",
+      "holds": "what a panel needs to run in any chat"
+    },
+    {
+      "path": "packages/product/src/page.ts",
+      "kind": "edge",
+      "holds": "a page of a product that is served whole"
+    },
+    {
+      "path": "packages/product/src/testing.ts",
+      "kind": "script",
+      "holds": "the checks of the contract, for the tests of a product"
+    },
+    {
+      "path": "packages/product/assets/",
+      "kind": "pages",
+      "holds": "the bridge between a panel and the chat"
+    },
+    {
+      "path": "packages/product/src/effect/errors.ts",
+      "kind": "data",
+      "holds": "the refusals that a caller can act on"
+    },
+    {
+      "path": "packages/product/src/effect/fields.ts",
+      "kind": "data",
+      "holds": "schemas that take and refuse the same as before"
+    },
+    {
+      "path": "packages/product/src/effect/ids.ts",
+      "kind": "data",
+      "holds": "new IDs, which a test can choose"
+    },
+    {
+      "path": "packages/product/src/effect/explain.ts",
+      "kind": "rules",
+      "holds": "what is wrong with an input, in words"
+    },
+    {
+      "path": "packages/product/src/effect/json-schema.ts",
+      "kind": "rules",
+      "holds": "a schema as JSON Schema"
+    },
+    {
+      "path": "packages/product/src/effect/settings.ts",
+      "kind": "settings",
+      "holds": "reads settings and names all that are wrong"
+    },
+    {
+      "path": "packages/product/src/effect/lanes.ts",
+      "kind": "services",
+      "holds": "one change at a time for one item"
+    },
+    {
+      "path": "packages/product/src/effect/logs.ts",
+      "kind": "actions",
+      "holds": "what the log says of a mistake of ours, without the words of a person"
+    },
+    {
+      "path": "packages/product/src/effect/action.ts",
+      "kind": "actions",
+      "holds": "what an action is"
+    },
+    {
+      "path": "packages/product/src/effect/product.ts",
+      "kind": "actions",
+      "holds": "a product, and the one place where every call of an action passes"
+    },
+    {
+      "path": "packages/product/src/effect/openapi.ts",
+      "kind": "actions",
+      "holds": "OpenAPI made from the actions"
+    },
+    {
+      "path": "packages/product/src/effect/http.ts",
+      "kind": "edge",
+      "holds": "routes, limits and answers for web requests"
+    },
+    {
+      "path": "packages/product/src/effect/mcp.ts",
+      "kind": "edge",
+      "holds": "MCP without sessions"
+    },
+    {
+      "path": "packages/product/src/effect/node.ts",
+      "kind": "edge",
+      "holds": "server, standard input, start and stop on Node"
+    },
+    {
+      "path": "packages/product/src/effect/bridge.ts",
+      "kind": "runtime",
+      "holds": "from Effect to promises"
+    },
+    {
+      "path": "packages/product/src/effect/index.ts",
+      "kind": "index",
+      "holds": "what a product on Effect imports"
+    },
+    {
+      "path": "packages/product/src/effect/schema.ts",
+      "kind": "index",
+      "holds": "only the schemas"
+    },
+    {
+      "path": "packages/product/src/effect/testing.ts",
+      "kind": "script",
+      "holds": "what every product tries on its own actions"
+    },
+    {
+      "path": "packages/database/src/",
+      "kind": "services",
+      "holds": "the database with promises: Postgres, migrations, large files, the move from SQLite"
+    },
+    {
+      "path": "packages/database/src/index.ts",
+      "kind": "index",
+      "holds": "what a product with promises imports"
+    },
+    {
+      "path": "packages/database/src/testing.ts",
+      "kind": "script",
+      "holds": "databases for tests, with promises"
+    },
+    {
+      "path": "packages/database/src/effect/",
+      "kind": "services",
+      "holds": "the database, jobs, files and changes that happen once, as services"
+    },
+    {
+      "path": "packages/database/src/effect/errors.ts",
+      "kind": "data",
+      "holds": "what can go wrong with a database that a caller can act on"
+    },
+    {
+      "path": "packages/database/src/effect/settings.ts",
+      "kind": "settings",
+      "holds": "the settings that every product has for its database"
+    },
+    {
+      "path": "packages/database/src/effect/index.ts",
+      "kind": "index",
+      "holds": "what a product on Effect imports"
+    },
+    {
+      "path": "packages/database/src/effect/testing.ts",
+      "kind": "script",
+      "holds": "databases for tests"
+    },
+    {
+      "path": "src/main.ts",
+      "kind": "start",
+      "holds": "the process: how Kit starts and stops"
+    },
+    {
+      "path": "src/live.ts",
+      "kind": "start",
+      "holds": "which services Kit has"
+    },
+    {
+      "path": "src/server.ts",
+      "kind": "edge",
+      "holds": "who may come in, and how many at once"
+    },
+    {
+      "path": "src/calls.ts",
+      "kind": "actions",
+      "holds": "what an agent can do through Kit, what a model reads when something fails, and what the operator reads"
+    },
+    {
+      "path": "src/session.ts",
+      "kind": "services",
+      "holds": "which products one request may use, and what happens when one is down"
+    },
+    {
+      "path": "src/rpc.ts",
+      "kind": "services",
+      "holds": "requests to products: limits, time, streams"
+    },
+    {
+      "path": "src/memory.ts",
+      "kind": "services",
+      "holds": "tool lists that are kept for when a product is down"
+    },
+    {
+      "path": "src/references.ts",
+      "kind": "services",
+      "holds": "links between products"
+    },
+    {
+      "path": "src/home.ts",
+      "kind": "services",
+      "holds": "the home view"
+    },
+    {
+      "path": "src/tools.ts",
+      "kind": "rules",
+      "holds": "names and addresses of tools and panels through Kit"
+    },
+    {
+      "path": "src/address.ts",
+      "kind": "data",
+      "holds": "which address of a product Kit takes"
+    },
+    {
+      "path": "src/model.ts",
+      "kind": "data",
+      "holds": "what Kit takes of the answer of a product, its errors, and the entries of its log"
+    },
+    {
+      "path": "src/settings.ts",
+      "kind": "settings",
+      "holds": "the settings of Kit"
+    },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "the plugins for Claude and Codex, the fleet, and what agents run"
+    },
+    {
+      "path": "standard/",
+      "kind": "script",
+      "holds": "what all repositories must have"
+    }
+  ],
+  "old": [
+    "packages/product/src/contract.ts",
+    "packages/product/src/check.ts",
+    "packages/product/src/panel.ts",
+    "packages/product/src/page.ts",
+    "packages/product/src/testing.ts",
+    "packages/product/assets/",
+    "packages/database/src/database.ts",
+    "packages/database/src/driver.ts",
+    "packages/database/src/files.ts",
+    "packages/database/src/hold.ts",
+    "packages/database/src/index.ts",
+    "packages/database/src/sqlite.ts",
+    "packages/database/src/testing.ts"
+  ],
+  "wrongImports": [
+    "packages/database/src/effect/client.ts -> packages/database/src/database.ts",
+    "packages/database/src/effect/client.ts -> packages/database/src/driver.ts",
+    "packages/database/src/effect/database.ts -> packages/database/src/database.ts",
+    "packages/database/src/effect/database.ts -> packages/database/src/driver.ts",
+    "packages/database/src/effect/errors.ts -> packages/database/src/driver.ts",
+    "packages/database/src/effect/files.ts -> packages/database/src/files.ts",
+    "packages/database/src/effect/settings.ts -> packages/database/src/files.ts"
+  ]
+}

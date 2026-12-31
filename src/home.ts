@@ -1,7 +1,7 @@
 /** The home view: recent work of all products together, and the page that shows it. */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { itemsOf, type KitItem } from "@agent-kit/product";
-import { textFile } from "@agent-kit/product/effect/node";
 import { Clock, Effect, Exit, Predicate } from "effect";
 import { type Contents, type Tool, unanswered, type VisitShape } from "./model.ts";
 import type { Session } from "./session.ts";
@@ -23,7 +23,7 @@ export function panel<C extends Contents>(content: C) {
     },
   };
 }
-const html = textFile(new URL("./workspace.html", import.meta.url));
+const html = readFileSync(new URL("./workspace.html", import.meta.url), "utf8");
 const digest = createHash("sha256").update(html).digest("hex").slice(0, 12);
 export const home = {
   uri: `ui://kit/home-${digest}.html`,

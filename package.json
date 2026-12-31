@@ -22,7 +22,7 @@
     "standard": "node scripts/standard.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "fleet": "node scripts/fleet.mjs",
     "siblings": "node scripts/siblings.mjs"
   },
