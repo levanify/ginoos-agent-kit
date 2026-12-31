@@ -31,7 +31,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm plugins http://127.0.0.1:19674/mcp
           mkdir files
-          pnpm -C packages/product pack --pack-destination "$PWD/files"
+          for name in product database; do pnpm -C packages/$name pack --pack-destination "$PWD/files"; done
           git archive --format=tar.gz --prefix="agent-kit-$TAG/" -o "files/agent-kit-$TAG.tar.gz" HEAD
           (cd dist && zip -qr "../files/agent-kit-local-demo-$TAG.zip" agent-kit)
           cd files

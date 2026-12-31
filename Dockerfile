@@ -5,7 +5,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY vendor ./vendor
 COPY packages ./packages
-RUN pnpm install --prod --frozen-lockfile --ignore-scripts
+# Only what the server needs: packages/database is for the products.
+RUN pnpm install --prod --frozen-lockfile --ignore-scripts --filter "@agent-kit/server..."
 COPY src ./src
 ENV KIT_BIND=0.0.0.0 PORT=4600
 USER node

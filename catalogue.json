@@ -51,6 +51,29 @@
     ],
     "@agent-kit/product/testing showPanel": [
       "packages/product/test/panel.test.ts: sends a change whose answer was lost as the same change again"
+    ],
+    "@agent-kit/database openDatabase": [
+      "packages/database/test/database.test.ts: Each migration runs once, and a database is never opened by the wrong program",
+      "packages/database/test/database.test.ts: What depends on what was read stays right when many ask at once",
+      "packages/database/test/sqlite.test.ts: The file of an earlier version is taken over once and stays as it was"
+    ],
+    "@agent-kit/database roleStep": [
+      "packages/database/test/database.test.ts: With rules on rows, a query that forgets the organisation finds only its own"
+    ],
+    "@agent-kit/database isSqlite": [
+      "packages/database/test/sqlite.test.ts: Only a SQLite file is taken for one"
+    ],
+    "@agent-kit/database FILES_STEP": [
+      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    ],
+    "@agent-kit/database openFiles": [
+      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    ],
+    "@agent-kit/database bucketFrom": [
+      "packages/database/test/files.test.ts: Half the settings of a bucket are a mistake, and none keep files in the database"
+    ],
+    "@agent-kit/database/testing testDatabase": [
+      "packages/database/test/database.test.ts: Both kinds of Postgres give the same values"
     ]
   },
   "commands": {
