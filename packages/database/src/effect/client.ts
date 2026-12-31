@@ -5,7 +5,15 @@
 import { Context, Effect, Fiber, type Scope } from "effect";
 import { SqlClient, type SqlConnection, type SqlError, Statement } from "effect/sql";
 import { type As, type Handle, settingsOf } from "../database.ts";
-import { type Answer, BUSY, type Connection, type Open, Turns, type Value } from "../driver.ts";
+import {
+  type Answer,
+  allowed,
+  BUSY,
+  type Connection,
+  type Open,
+  Turns,
+  type Value,
+} from "../driver.ts";
 import { after, type Wait } from "../waiting.ts";
 import { type Operation, sqlErrorOf } from "./errors.ts";
 
@@ -91,11 +99,16 @@ class Lease implements SqlConnection.Connection {
   readonly executeRaw = (text: string, values: ReadonlyArray<unknown>): Raw =>
     Effect.withFiber((fiber) => {
       const level = Context.getOrUndefined(fiber.context, this.shared.level);
+      // The only place where values without a type arrive: from the statements of Effect itself.
+      let given = values as readonly Value[];
       const ask = this.shared.asked<Answer | undefined>(
-        (wait) =>
-          this.turns.wait(level?.[1] ?? 0)?.then(() => undefined) ??
-          // The only place where values without a type arrive: from the statements of Effect itself.
-          this.connection.query(text, values as readonly Value[], wait),
+        (wait) => {
+          const turn = this.turns.wait(level?.[1] ?? 0);
+          if (!turn) return this.connection.query(text, given, wait);
+          // As they are now, because the caller may change them before its turn.
+          if (given === values) given = given.map(allowed);
+          return turn.then(() => undefined);
+        },
         this.ends ? "inside" : "statement",
         text,
       );

@@ -1,10 +1,10 @@
 /** What a caller gives is read during the call. It may change it afterwards, also before the answer comes. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { Effect, Layer } from "effect";
+import { Effect, Fiber, Layer } from "effect";
 import { Database, Files as EffectFiles, FILES_STEP as STEP } from "../src/effect/index.ts";
 import { bucketFrom, openDatabase, openFiles } from "../src/index.ts";
-import { atEnd, newUrl, runtimeOf } from "./effect-support.ts";
+import { atEnd, newUrl, opened, runtimeOf, use } from "./effect-support.ts";
 import { storage } from "./storage.ts";
 
 const TABLE =
@@ -59,6 +59,33 @@ test("Values of a statement are read at once, inside and outside of a transactio
   );
   assert.deepEqual(rows, [{ id: "sent", hex: "0102", at: true, word: "one", number: 1 }]);
   assert.deepEqual(await db.one("SELECT count(*) AS n FROM given"), { n: 12 });
+});
+
+test("A statement that waits beside an open part of its transaction was read at once, too", async (t) => {
+  const app = await opened(t, await about(t));
+  const now = { startImmediately: true };
+  for (const form of forms) {
+    const [bytes, change] = form();
+    const work = use((db) =>
+      db.transaction(
+        Effect.gen(function* () {
+          const part = Effect.andThen(db.run("SELECT 1"), Effect.sleep("300 millis"));
+          const open = yield* Effect.forkChild(db.transaction(part), now);
+          yield* Effect.sleep("100 millis");
+          const values = ["sent", bytes, null, ["one"], null];
+          const beside = yield* Effect.forkChild(db.run(ADD, values), now);
+          change();
+          values[0] = "changed";
+          yield* Fiber.join(beside);
+          yield* Fiber.join(open);
+        }),
+      ),
+    );
+    await app.runPromise(work);
+  }
+  const all = use((db) => db.all("SELECT id, encode(bytes, 'hex') AS hex, words FROM given"));
+  const kept = { id: "sent", hex: "0102", words: ["one"] };
+  assert.deepEqual(await app.runPromise(all), [kept, kept, kept]);
 });
 
 test("A file is read at once, in the database and in a bucket", async (t) => {
