@@ -26,7 +26,7 @@ await writeFile("launch.mp4", await video.download(cut.id, cut.revision));
 
 This example needs a source at least four seconds long. For long exports call `startRender`, poll `status` and download only when the returned revision matches. The client never forwards a bearer to a returned download URL.
 
-Programs that use [Effect](https://effect.website) take the same client as a service from `src/effect.ts`. Each method has its failures in the type: `VideoRefused` with the status of HTTP, `VideoUnreachable` if there was no answer, and `WrongAddress` if nothing was sent.
+Programs that use [Effect](https://effect.website) take the same client as a service from `src/effect.ts`. Each method has its failures in the type: `VideoRefused` with the status of HTTP, `VideoUnreachable` if there was no answer, and `WrongAddress` if nothing was sent. Such a program needs `effect` 4.2.3 in its own `package.json`, the version that Video uses.
 
 ```ts
 import { VideoClient } from "@agent-video/sdk/effect";
@@ -89,7 +89,7 @@ The example continues the five-second sequence above. Keep all cues inside that 
 - The browser checks for saved revisions every three seconds and preserves unapplied inspector changes. Collaboration is optimistic and revision-based. The current release has no live cursors or simultaneous merging of individual fields.
 - Maximum project length is 180 seconds, with 48 shots, 32 overlays, 150 subtitle cues and 12 audio clips. Individual clips require at least 0.125 seconds. Uploads are limited to 32 MiB per file and 256 MiB per project. Input files can run up to one hour. Standard REST JSON requests are limited to 64 KiB. MCP and the inline import endpoint allow 6 MiB requests for up to 4 MiB of base64-encoded source media before encoding. The recent project list shows up to 30 matches. The discussion and history lists show the latest 200 notes and 100 revisions.
 - The renderer generates controlled HTML from validated fields. It accepts no arbitrary agent scripts or remote source URLs. Keep native decoders and Chromium updated. For a public service accepting untrusted uploads, isolate rendering and media probing in restricted workers, set tenant quotas, add rate limiting and monitor file growth. This release is intended for a trusted team.
-- `vendor` holds the client of [Agent Access 0.3.0](https://github.com/levanify/agent-access-sdk/tree/v0.3.0/packages/client), the [database package of Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/database.md) and the [product contract of Agent Kit 0.1.0](https://github.com/levanify/agent-kit/tree/v0.1.0/packages/product). Refresh an archive and the lockfile together.
+- `vendor` holds the client of [Agent Access](https://github.com/levanify/agent-access-sdk/tree/main/packages/client), and the [database](https://github.com/levanify/agent-kit/blob/main/docs/database.md) and [product](https://github.com/levanify/agent-kit/tree/main/packages/product) packages of Agent Kit. `package.json` has their versions. Refresh an archive and the lockfile together.
 - A new version upgrades the database when it starts, in steps that either finish or change nothing. Servers that start together wait for the first one. An older version refuses a database that a newer one has upgraded, so make a backup before an upgrade.
 
 ## Files and memory

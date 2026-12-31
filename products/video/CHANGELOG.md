@@ -11,6 +11,8 @@ nothing to do for an upgrade. A version before this one cannot open a database t
   schemas of a cut. Everything in `@agent-video/sdk` and `@agent-video/sdk/server` keeps its name and gives the same promises.
 - `@agent-video/sdk/engine`: the parts of a cut keep `parse` and `safeParse`, but they are no longer Zod schemas. What does
   not fit is a `Refusal` with the code `invalid`. It was a `ZodError`.
+- `@agent-video/sdk/server`: `app` of `createVideo` has `fetch`, `request` and `routes`. It is no longer a Hono app, so what
+  else Hono has, such as `app.route`, is gone. Send it requests with `app.fetch(request)`.
 - An address has to be written as documented: `/%761/videos` was read as `/v1/videos`, and is 404 now.
 - Video itself no longer needs Zod, Hono and the MCP server package.
 

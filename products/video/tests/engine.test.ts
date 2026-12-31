@@ -226,7 +226,7 @@ const video = fc
 type Operation = typeof model.operation.Type;
 
 /** What takes one operation back, for somebody who knows the shots from before it. */
-function undo(before: engine.Video["scenes"], operation: Operation): Operation[] {
+function undo(before: Readonly<engine.Video["scenes"]>, operation: Operation): Operation[] {
   const { index } = operation;
   const old = before[index];
   if (operation.op === "insert") return [{ op: "remove", index }];
