@@ -59,6 +59,7 @@ export {
 } from "./http.ts";
 export { Ids, newId } from "./ids.ts";
 export { type Lanes, makeLanes } from "./lanes.ts";
+export { Logs } from "./logs.ts";
 export { answerLine, answerMcp } from "./mcp.ts";
 export { type ApiOptions, describe } from "./openapi.ts";
 export {

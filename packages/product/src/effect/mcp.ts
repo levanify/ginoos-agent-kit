@@ -209,13 +209,14 @@ const whyNot = Effect.fnUntraced(function* (
   cause: Cause.Cause<Wrong | Refusal>,
   { refusals }: Product<never>,
   { id = null, method }: { readonly id?: Id | null | undefined; readonly method: string },
+  trace: string | null,
 ): Effect.fn.Return<Answered> {
   const error = Exit.findErrorOption(Exit.failCause(cause));
   if (error._tag === "Some" && error.value instanceof Wrong) {
     const { code, message, data } = error.value;
     return { status: code === NO_METHOD ? 404 : 200, body: failed(id, code, message, data) };
   }
-  const refusal = yield* outside(cause, refusals, method);
+  const refusal = yield* outside(cause, refusals, method, trace);
   if (isRespond(refusal)) return { status: 200, body: failed(id, INTERNAL, "Internal error") };
   const code = refusal.status < 500 ? INVALID_PARAMS : INTERNAL;
   return { status: 200, body: failed(id, code, refusal.message) };
@@ -246,7 +247,7 @@ const respond = Effect.fnUntraced(function* <R, S>(
   const exit = yield* Effect.provideContext(work, entered.services);
   if (Exit.isSuccess(exit))
     return { status: 200, body: { jsonrpc: "2.0", id, result: exit.value } };
-  return yield* whyNot(exit.cause, product as unknown as Product<never>, message);
+  return yield* whyNot(exit.cause, product as unknown as Product<never>, message, asked.trace);
 });
 
 const NAMED: Readonly<Record<string, string>> = {

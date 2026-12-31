@@ -6,12 +6,28 @@ import { checksOf, notesOf } from "./json-schema.ts";
 export interface Problem {
   readonly path: readonly PropertyKey[];
   readonly message: string;
+  /** It stands for this many that are not in the list. It comes last. */
+  readonly more?: number;
 }
 interface Found extends Problem {
   /** The input is of the right kind, and only one of its limits does not hold. */
   readonly isLimit: boolean;
 }
 type Issue = SchemaIssue.Issue;
+
+/** Nobody corrects more at once, and somebody could send a million wrong things to keep the server busy. */
+const MOST = 100;
+/** Of a name that somebody else chose. */
+const LONGEST_NAME = 200;
+const cut = (name: string) =>
+  name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME)}…` : name;
+const counted = (count: number) => count.toLocaleString("en");
+/** What was found with the first of these, and how many were left out. */
+function first<T>(all: readonly T[], find: (one: T) => readonly Found[]): readonly Found[] {
+  const some = all.slice(0, MOST).flatMap(find);
+  const more = all.length - MOST;
+  return more > 0 ? [...some, { path: [], message: "", isLimit: false, more }] : some;
+}
 
 const badName = "Invalid key in record";
 const quoted = (value: unknown) => (typeof value === "string" ? `"${value}"` : String(value));
@@ -253,11 +269,13 @@ function measuredIn(ast: SchemaAST.AST): SchemaAST.AST | undefined {
 const limits = (issue: Issue, path: readonly PropertyKey[]) =>
   found(issue, path).map((problem) => ({ ...problem, isLimit: true }));
 const names = (issue: Issue, path: readonly PropertyKey[]): readonly Found[] =>
-  (issue._tag === "Composite" ? issue.issues : [issue]).map((one) => ({
-    path: [...path, ...(one._tag === "Pointer" ? one.path : [])],
-    message: badName,
-    isLimit: false,
-  }));
+  first(issue._tag === "Composite" ? issue.issues : [issue], (one) => [
+    {
+      path: [...path, ...(one._tag === "Pointer" ? one.path : [])],
+      message: badName,
+      isLimit: false,
+    },
+  ]);
 
 /** Limits of the whole list or object. Effect stops before them when something inside is wrong. */
 function outerLimits(ast: SchemaAST.AST, input: unknown): readonly Issue[] {
@@ -300,7 +318,7 @@ function composite(issue: SchemaIssue.Composite, path: readonly PropertyKey[]): 
     );
     return [
       ...(isLonger ? size(false) : []),
-      ...known.flatMap((one) => found(one, path, inside(ast, one))),
+      ...first(known, (one) => found(one, path, inside(ast, one))),
     ];
   }
   if (SchemaAST.isObjects(ast)) return ofObject(ast, issues, input, path);
@@ -315,17 +333,22 @@ function ofObject(
   input: unknown,
   path: readonly PropertyKey[],
 ): readonly Found[] {
-  const all = issues.flatMap((issue) => found(issue, path, inside(ast, issue)));
+  const findIn = (some: readonly Issue[]) =>
+    first(some, (issue) => found(issue, path, inside(ast, issue)));
   if (isRecord(ast)) {
+    const all = findIn(issues);
     // What stands under a name that does not fit does not matter. Everything else comes in the order of the input.
-    const order = typeof input === "object" && input !== null ? Object.keys(input) : [],
+    const names = typeof input === "object" && input !== null ? Object.keys(input) : [],
+      order = new Map(names.map((name, at) => [name, at])),
+      placeOf = (problem: Found) =>
+        order.get(nameOf(problem)) ?? (problem.more ? names.length : -1),
       nameOf = (problem: Found) => String(problem.path[path.length] ?? ""),
       isMisnamed = (problem: Found) =>
         problem.message === badName && problem.path.length === path.length + 1,
       misnamed = new Set(all.filter(isMisnamed).map(nameOf));
     return all
       .filter((problem) => isMisnamed(problem) || !misnamed.has(nameOf(problem)))
-      .toSorted((a, b) => order.indexOf(nameOf(a)) - order.indexOf(nameOf(b)));
+      .toSorted((a, b) => placeOf(a) - placeOf(b));
   }
   const isUnknown = (issue: Issue) =>
     issue._tag === "Pointer" &&
@@ -333,11 +356,11 @@ function ofObject(
   const unknown = issues.flatMap((issue) =>
     issue._tag === "Pointer" && isUnknown(issue) ? [issue.path[0]] : [],
   );
-  if (unknown.length === 0) return all;
-  const message = `Unrecognized key${unknown.length > 1 ? "s" : ""}: ${unknown.map(quoted).join(", ")}`;
-  const known = issues
-    .filter((issue) => !isUnknown(issue))
-    .flatMap((issue) => found(issue, path, inside(ast, issue)));
+  if (unknown.length === 0) return findIn(issues);
+  const some = unknown.slice(0, MOST).map((name) => quoted(cut(String(name))));
+  const others = unknown.length > MOST ? ` and ${counted(unknown.length - MOST)} more` : "";
+  const message = `Unrecognized key${unknown.length > 1 ? "s" : ""}: ${some.join(", ")}${others}`;
+  const known = findIn(issues.filter((issue) => !isUnknown(issue)));
   const unread = { path, message, isLimit: true };
   return known.length > 0 ? [...known, unread] : [unread, ...ownChecks(ast, input, path)];
 }
@@ -416,29 +439,37 @@ function tagsOf(ast: SchemaAST.AST, tag: string): readonly unknown[] {
     : [];
 }
 
-/** Everything that is wrong. Decode with `reading`, so that all problems are there and say what they got. */
-export const explain = (error: Schema.SchemaError | Issue): readonly Problem[] =>
-  found(Schema.isSchemaError(error) ? error.issue : error, []).map(({ path, message }) => ({
-    path,
-    message,
-  }));
+/**
+ * What is wrong: everything, but of very many problems only the first. Decode with `reading`, so that all of them are there
+ * and say what they got.
+ */
+export function explain(error: Schema.SchemaError | Issue): readonly Problem[] {
+  const all = found(Schema.isSchemaError(error) ? error.issue : error, []);
+  const real = all.filter(({ more }) => more === undefined);
+  const some = real.slice(0, MOST).map(({ path, message }) => ({ path, message }));
+  const left = all.reduce((sum, { more = 0 }) => sum + more, real.length - some.length);
+  if (left === 0) return some;
+  return [...some, { path: [], message: `And ${counted(left)} more problems`, more: left }];
+}
 
 /** The problems as one text, those about the whole first. */
 export const problemText = (problems: readonly Problem[]): string =>
   problems
-    .toSorted((a, b) => a.path.length - b.path.length)
+    .toSorted((a, b) => Number(!!a.more) - Number(!!b.more) || a.path.length - b.path.length)
     .map(({ path, message }) =>
       path.length === 0 ? `✖ ${message}` : `✖ ${message}\n  → at ${placeText(path)}`,
     )
     .join("\n");
 function placeText(path: readonly PropertyKey[]): string {
   let text = "";
-  for (const part of path)
+  for (const each of path) {
+    const part = typeof each === "string" ? cut(each) : each;
     text +=
       typeof part === "number"
         ? `[${part}]`
         : typeof part === "symbol" || /[^\w$]/.test(part)
           ? `[${JSON.stringify(String(part))}]`
           : `${text === "" ? "" : "."}${part}`;
+  }
   return text;
 }

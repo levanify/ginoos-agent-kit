@@ -334,7 +334,8 @@ export function handlerOf<R>(
     let response: Response;
     if (Exit.isSuccess(exit)) response = exit.value;
     else {
-      const no = yield* outside(exit.cause, refusals, `${given.method} ${found?.route.path ?? ""}`);
+      const where = `${given.method} ${found?.route.path ?? ""}`;
+      const no = yield* outside(exit.cause, refusals, where, traceOf(given));
       if (isRespond(no)) response = no.response;
       else {
         const init = { status: no.status, ...(no.headers && { headers: { ...no.headers } }) };

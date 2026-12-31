@@ -13,6 +13,7 @@ import {
 } from "./errors.ts";
 import { type Problem, problemText } from "./explain.ts";
 import { inputJsonSchema } from "./json-schema.ts";
+import { logDefect } from "./logs.ts";
 
 /** `unconfirmed`: a write broke off, and part of it may be saved. */
 export type Outcome = "ok" | "denied" | "refused" | "failed" | "unconfirmed";
@@ -281,7 +282,7 @@ export const perform = Effect.fnUntraced(function* <R, S>(
   const exit = yield* Effect.exit(
     Effect.provideContext(work, entered.services).pipe(Effect.provideService(Subject, subject)),
   );
-  const result = yield* resultOf(exit, refusals, action.name);
+  const result = yield* resultOf(exit, refusals, action.name, trace);
   // The panel looks for news by itself. That is nothing that the agent did.
   if (!(action.hidden && action.scope === "read")) {
     const reply = Result.isSuccess(result) ? result.success : undefined;
@@ -335,13 +336,14 @@ const resultOf = Effect.fnUntraced(function* <A>(
   exit: Exit.Exit<A, Refusal | WrongInput>,
   refusals: Refusals,
   name: string,
+  trace: string | null,
 ): Effect.fn.Return<Result.Result<A, Refusal>> {
   if (Exit.isSuccess(exit)) return Result.succeed(exit.value);
   const error = failureOf(exit);
   // A refusal may have a field `problems` of its own.
   if (error && isRefusal(error)) return Result.fail(error);
   if (error) return Result.fail(refusals.invalid(error.problems));
-  yield* Effect.logError(`${name} failed`, exit.cause);
+  yield* logDefect(name, exit.cause, trace);
   return Result.fail(refusals.broken);
 });
 
@@ -352,11 +354,12 @@ export const outside = (
   cause: Cause.Cause<unknown>,
   { broken }: Refusals,
   where: string,
+  trace: string | null,
 ): Effect.Effect<Refusal | Respond> => {
   const error = Cause.findErrorOption(cause);
   if (error._tag === "Some" && (isRespond(error.value) || isRefusal(error.value)))
     return Effect.succeed(error.value);
   // Who asked went away. That is no mistake of ours, and nobody reads the answer.
   if (Cause.hasInterruptsOnly(cause)) return Effect.succeed(broken);
-  return Effect.as(Effect.logError(`${where} failed`, cause), broken);
+  return Effect.as(logDefect(where, cause, trace), broken);
 };

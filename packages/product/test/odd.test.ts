@@ -5,14 +5,18 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { Context, Effect, Schema, Stream } from "effect";
+import { Context, Effect, Result, Schema, Stream } from "effect";
 import {
   action,
   cookie,
   events,
+  explain,
   httpApp,
   mcpRoute,
+  problemText,
   product,
+  reading,
+  record,
   refusal,
   route,
   webHandler,
@@ -98,6 +102,50 @@ test("who asks only for the headers leaves nothing running", async () => {
   assert.equal(answer.body, null);
   await setTimeout(50);
   assert.equal(running, 0);
+});
+
+test("a body that breaks off is not taken for a whole one", async () => {
+  const half = (text: string) =>
+    new ReadableStream({
+      async start(out) {
+        out.enqueue(new TextEncoder().encode(text));
+        await setTimeout(10);
+        out.error(new Error("gone"));
+      },
+    });
+  for (const text of ["half of it", ""]) {
+    const init = { method: "POST", body: half(text), ...{ duplex: "half" } };
+    assert.equal((await handle(new Request("http://x/hook", init))).status, 400);
+  }
+});
+
+test("very many mistakes in one input are found fast and told in short", () => {
+  const many = Object.fromEntries(Array.from({ length: 100_000 }, (_, at) => [`k${at}`, 1]));
+  const texts = Schema.Array(Schema.String);
+  const cases: [Schema.Decoder<unknown>, unknown, RegExp][] = [
+    [
+      Schema.Struct({ a: Schema.optional(Schema.String) }),
+      many,
+      /^✖ Unrecognized keys: "k0", .*, "k99" and 99,900 more$/,
+    ],
+    [record(Schema.String, Schema.String), many, /^✖ .*\n {2}→ at k0\n(.*\n)*✖ And 99,900 more/],
+    [texts, Object.values(many), /\n {2}→ at \[99\]\n✖ And 99,900 more problems$/],
+    [
+      Schema.Struct({ a: Schema.optional(Schema.String) }),
+      { ["x".repeat(100_000)]: 1 },
+      /^✖ Unrecognized key: "x{200}…"$/,
+    ],
+  ];
+  for (const [schema, input, said] of cases) {
+    const read = Schema.decodeUnknownResult(schema, reading)(input);
+    assert.ok(Result.isFailure(read));
+    const began = performance.now();
+    const text = problemText(explain(read.failure));
+    assert.match(text, said);
+    assert.ok(text.length < 10_000, `${text.length} signs`);
+    // It took minutes for a record. This computer can be busy.
+    assert.ok(performance.now() - began < 5_000);
+  }
 });
 
 test("a header and an event hold only what they are given", async () => {

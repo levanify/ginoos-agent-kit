@@ -31,7 +31,7 @@ export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged
 ```
 
 Every one has `_tag`, `status`, `code`, `message`, `next?` and is an `Error`. An edge says `message` and then `next`. Everything
-else that fails is a defect: it is logged with its cause, and outside gets `refusals.broken` (500).
+else that fails is a defect: it is logged, and outside gets `refusals.broken` (500).
 `yield* respond(Response.redirect(url, 303))` ends a request with any answer.
 
 ## Actions
@@ -162,6 +162,10 @@ files({ "/page.js": new URL("../public/page.ts", import.meta.url) });  // routes
 SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was asked (5 s), then closes the layers (reports, database), at most 8 s, exit
 code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, lastAnswers: "20 seconds" })` and
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
+
+**The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
+in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
+`runProduct` `Layer.succeed(Logs, "whole")` among the layers. A start that fails says everything, such as which settings are wrong.
 
 ## Settings, lanes, bridge
 

@@ -77,6 +77,9 @@
     "@agent-kit/product/effect Invalid": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
     ],
+    "@agent-kit/product/effect Logs": [
+      "packages/product/test/logs.test.ts: a product can ask for the whole error"
+    ],
     "@agent-kit/product/effect NotAllowed": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
     ],
