@@ -154,7 +154,7 @@ export interface ProductAbout<
   readonly allows?: (action: AnyAction, scopes: readonly string[]) => boolean;
   /** The ID of what a call was about, from what was asked and answered. Never what somebody wrote. */
   readonly item?: (given: unknown, data: unknown) => string | undefined;
-  /** What Agent Access hears of a refusal with this status. Left out: `failed` for 500, else `refused`. */
+  /** What Agent Access hears of a refusal with this status. Left out: `failed` from 500 on, else `refused`. */
   readonly outcomeOf?: (status: number) => Outcome;
   /** The last word on how a tool looks: a prefix, or fields that only this product has. */
   readonly tool?: (made: Tool, action: AnyAction) => Tool;
@@ -281,7 +281,7 @@ const report = Effect.fnUntraced(function* (
   const ms = Number((yield* Clock.currentTimeNanos) - started) / 1e6;
   yield* record({ ...named, outcome: status < 400 ? "ok" : outcomeOf(status), ms });
 });
-const usualOutcome = (status: number): Outcome => (status === 500 ? "failed" : "refused");
+const usualOutcome = (status: number): Outcome => (status >= 500 ? "failed" : "refused");
 /** For a route that is no action, such as an upload: Agent Access hears of it in the same way. */
 export const recorded = Effect.fnUntraced(function* <R, S, E extends Refusal | Respond, RWork>(
   product: Product<R>,
