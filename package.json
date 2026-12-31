@@ -36,7 +36,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
     "@types/node": "^26.6.12",
+    "effect": "4.2.3",
     "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "7.1.2"
