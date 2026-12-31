@@ -139,6 +139,7 @@
                       "*mcp*",
                       "**/*mcp*",
                       "@agent-kit/**",
+                      "!@agent-kit/database",
                       "agent-kit*",
                       "openai",
                       "@openai/**",
@@ -222,6 +223,47 @@
         "rules": {
           "style": {
             "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@modelcontextprotocol/**",
+                      "*mcp*",
+                      "**/*mcp*",
+                      "@agent-kit/**",
+                      "!@agent-kit/database/testing",
+                      "agent-kit*",
+                      "openai",
+                      "@openai/**",
+                      "@anthropic-ai/**",
+                      "@google/genai",
+                      "ai",
+                      "@ai-sdk/**"
+                    ],
+                    "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+                  },
+                  {
+                    "group": ["node:sqlite"],
+                    "message": "Only src/store.ts reads and writes the database. Add a method to Store."
+                  },
+                  {
+                    "group": ["**/web/**"],
+                    "message": "The server does not know the page."
+                  }
+                ]
+              }
+            }
           }
         }
       }
