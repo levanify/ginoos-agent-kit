@@ -23,7 +23,12 @@ import {
   type Workspace as WorkspaceOfEffects,
 } from "./boards.js";
 import * as model from "./model.js";
-import { Forbidden, type Refused } from "./refusals.js";
+import {
+  Forbidden,
+  type Problem,
+  type Refused,
+  sayProblems,
+} from "./refusals.js";
 import { MIGRATIONS, OLD } from "./schema.js";
 import * as rules from "./select.js";
 
@@ -55,10 +60,6 @@ function now<T>(result: Result.Result<T, Refused>): T {
   return result.success;
 }
 
-interface Problem {
-  readonly path: readonly PropertyKey[];
-  readonly message: string;
-}
 /** A schema for hosts that check something before they send it. */
 export interface Checker<T> {
   /** Throws a `KanbanError` with the code `invalid`. */
@@ -76,9 +77,7 @@ function checker<T>(schema: Schema.Codec<T, unknown>): Checker<T> {
     if (Result.isSuccess(result))
       return { success: true, data: result.success };
     const problems = explain(result.failure);
-    const message = problems
-      .map((each) => `${each.path.join(".")} ${each.message}`.trim())
-      .join(", ");
+    const message = sayProblems(problems).trim();
     return {
       success: false,
       problems,

@@ -110,7 +110,12 @@ const CHANGED: Record<string, (released: Told, said: Told) => Told> = {
   "no message": () => noMessage,
   "an agent POST /mcp": () => noMessage,
   // The same form as every other refusal. It was the text "Payload Too Large".
-  "nobody sends too much": () => tooLong,
+  // Nobody reads what somebody sends who is not signed in. If the length is said, it is 413.
+  "nobody sends too much": () => ({
+    status: 401,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+    body: "Sign in",
+  }),
   "a person sends too much": () => tooLong,
   "an agent sends too much": () => tooLong,
 };

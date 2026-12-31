@@ -22,7 +22,13 @@ import { files, textFile } from "@agent-kit/product/effect/node";
 import { Context, Effect, Result, Schema } from "effect";
 import type { Me } from "./calls.js";
 import { key } from "./model.js";
-import { accessFailures, Forbidden, Invalid, Missing } from "./refusals.js";
+import {
+  accessFailures,
+  Forbidden,
+  Invalid,
+  Missing,
+  sayProblems,
+} from "./refusals.js";
 import { isWell, tools } from "./tools.js";
 import { Visitor } from "./visitor.js";
 
@@ -92,9 +98,7 @@ export const kanban = product({
   refusals: {
     invalid: (problems) =>
       new Invalid({
-        message: problems
-          .map(({ path, message }) => path.join(".") + " " + message)
-          .join(", "),
+        message: sayProblems(problems),
       }),
     unknownTool: () => new Missing({ message: "Unknown tool" }),
     broken: {
