@@ -21,8 +21,29 @@
     ]
   },
   "functions": {
-    "@agent-kit/product readContract": [
-      "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
+    "@agent-kit/database FILES_STEP": [
+      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    ],
+    "@agent-kit/database bucketFrom": [
+      "packages/database/test/files.test.ts: Half the settings of a bucket are a mistake, and none keep files in the database"
+    ],
+    "@agent-kit/database isSqlite": [
+      "packages/database/test/sqlite.test.ts: Only a SQLite file is taken for one"
+    ],
+    "@agent-kit/database openDatabase": [
+      "packages/database/test/database.test.ts: Each migration runs once, and a database is never opened by the wrong program",
+      "packages/database/test/database.test.ts: What depends on what was read stays right when many ask at once",
+      "packages/database/test/sqlite.test.ts: The file of an earlier version is taken over once and stays as it was",
+      "packages/database/test/database.test.ts: A transaction in which a statement failed is not said to be saved"
+    ],
+    "@agent-kit/database openFiles": [
+      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    ],
+    "@agent-kit/database roleStep": [
+      "packages/database/test/database.test.ts: With rules on rows, a query that forgets the organisation finds only its own"
+    ],
+    "@agent-kit/database/testing testDatabase": [
+      "packages/database/test/database.test.ts: Both kinds of Postgres give the same values"
     ],
     "@agent-kit/product contractOf": [
       "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
@@ -30,30 +51,20 @@
     "@agent-kit/product itemsOf": [
       "packages/product/test/check.test.ts: Work for the home view has to be complete"
     ],
-    "@agent-kit/product/check inspect": [
-      "packages/product/test/check.test.ts: Everything that Kit cannot work with is named at once"
-    ],
-    "@agent-kit/product/check differences": [
-      "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
+    "@agent-kit/product readContract": [
+      "packages/product/test/check.test.ts: A tool says what it needs, and what is not known yet is ignored"
     ],
     "@agent-kit/product/check checkContract": [
       "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
     ],
-    "@agent-kit/product/panel PREFIX_META": [
-      "tests/gateway.test.ts: A panel learns what its tools are called, and stays in standards mode"
-    ],
-    "@agent-kit/product/panel toolName": [
-      "packages/product/test/check.test.ts: A panel uses the names of where it is shown"
-    ],
-    "@agent-kit/product/page panelPage": [
-      "packages/product/test/panel.test.ts: shows and saves, with the names that tools have where it is",
-      "packages/product/test/panel.test.ts: empties itself when access is gone, and hands back what was typed"
-    ],
-    "@agent-kit/product/testing showPanel": [
-      "packages/product/test/panel.test.ts: sends a change whose answer was lost as the same change again"
-    ],
     "@agent-kit/product/check checkTools": [
       "packages/product/test/check.test.ts: A changed definition is noticed, also when it is called `title`"
+    ],
+    "@agent-kit/product/check differences": [
+      "packages/product/test/check.test.ts: A change that breaks panels and links fails until its version goes up"
+    ],
+    "@agent-kit/product/check inspect": [
+      "packages/product/test/check.test.ts: Everything that Kit cannot work with is named at once"
     ],
     "@agent-kit/product/check toolDifferences": [
       "packages/product/test/check.test.ts: A changed definition is noticed, also when it is called `title`"
@@ -66,6 +77,9 @@
     ],
     "@agent-kit/product/effect Invalid": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
+    ],
+    "@agent-kit/product/effect Logs": [
+      "packages/product/test/logs.test.ts: a product can ask for the whole error"
     ],
     "@agent-kit/product/effect NotAllowed": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
@@ -82,13 +96,13 @@
     ],
     "@agent-kit/product/effect SettingsWrong": [
       "packages/product/test/parts.test.ts: settings name everything that is wrong at once, and no value",
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect SignedOut": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
     ],
     "@agent-kit/product/effect Stopping": [
-      "packages/product/test/edges.test.ts: a server on Node answers, streams until it stops, and then ends"
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends"
     ],
     "@agent-kit/product/effect TooLarge": [
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
@@ -129,7 +143,7 @@
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
     ],
     "@agent-kit/product/effect events": [
-      "packages/product/test/edges.test.ts: a server on Node answers, streams until it stops, and then ends"
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends"
     ],
     "@agent-kit/product/effect explain": [
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
@@ -227,9 +241,12 @@
     ],
     "@agent-kit/product/effect settings": [
       "packages/product/test/parts.test.ts: settings name everything that is wrong at once, and no value",
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect shapeIn": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
+    "@agent-kit/product/effect startsWith": [
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
     ],
     "@agent-kit/product/effect streamed": [
@@ -276,11 +293,11 @@
       "packages/product/test/edges.test.ts: the files of a page are served, and TypeScript arrives as JavaScript"
     ],
     "@agent-kit/product/effect/node runProduct": [
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect/node serve": [
-      "packages/product/test/edges.test.ts: a server on Node answers, streams until it stops, and then ends",
-      "packages/product/test/edges.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
+      "packages/product/test/node.test.ts: a server on Node answers, streams until it stops, and then ends",
+      "packages/product/test/node.test.ts: a program says what is wrong with its settings, or answers until it is stopped"
     ],
     "@agent-kit/product/effect/node serveStdio": [
       "packages/product/test/edges.test.ts: standard input works for clients of every age"
@@ -333,6 +350,9 @@
     "@agent-kit/product/effect/schema shapeIn": [
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
     ],
+    "@agent-kit/product/effect/schema startsWith": [
+      "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
+    ],
     "@agent-kit/product/effect/schema telling": [
       "packages/product/test/schema.test.ts: takes, fills in and refuses the same, in the same words"
     ],
@@ -366,29 +386,18 @@
     "@agent-kit/product/effect/testing listTools": [
       "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
     ],
-    "@agent-kit/database openDatabase": [
-      "packages/database/test/database.test.ts: Each migration runs once, and a database is never opened by the wrong program",
-      "packages/database/test/database.test.ts: What depends on what was read stays right when many ask at once",
-      "packages/database/test/sqlite.test.ts: The file of an earlier version is taken over once and stays as it was",
-      "packages/database/test/database.test.ts: A transaction in which a statement failed is not said to be saved"
+    "@agent-kit/product/page panelPage": [
+      "packages/product/test/panel.test.ts: shows and saves, with the names that tools have where it is",
+      "packages/product/test/panel.test.ts: empties itself when access is gone, and hands back what was typed"
     ],
-    "@agent-kit/database roleStep": [
-      "packages/database/test/database.test.ts: With rules on rows, a query that forgets the organisation finds only its own"
+    "@agent-kit/product/panel PREFIX_META": [
+      "tests/gateway.test.ts: A panel learns what its tools are called, and stays in standards mode"
     ],
-    "@agent-kit/database isSqlite": [
-      "packages/database/test/sqlite.test.ts: Only a SQLite file is taken for one"
+    "@agent-kit/product/panel toolName": [
+      "packages/product/test/check.test.ts: A panel uses the names of where it is shown"
     ],
-    "@agent-kit/database FILES_STEP": [
-      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
-    ],
-    "@agent-kit/database openFiles": [
-      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
-    ],
-    "@agent-kit/database bucketFrom": [
-      "packages/database/test/files.test.ts: Half the settings of a bucket are a mistake, and none keep files in the database"
-    ],
-    "@agent-kit/database/testing testDatabase": [
-      "packages/database/test/database.test.ts: Both kinds of Postgres give the same values"
+    "@agent-kit/product/testing showPanel": [
+      "packages/product/test/panel.test.ts: sends a change whose answer was lost as the same change again"
     ],
     "@agent-kit/database/effect Database": [
       "packages/database/test/effect-database.test.ts: A transaction happens whole or not at all, however it ends",

@@ -31,7 +31,7 @@ export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged
 ```
 
 Every one has `_tag`, `status`, `code`, `message`, `next?` and is an `Error`. An edge says `message` and then `next`. Everything
-else that fails is a defect: it is logged with its cause, and outside gets `refusals.broken` (500).
+else that fails is a defect: it is logged, and outside gets `refusals.broken` (500).
 `yield* respond(Response.redirect(url, 303))` ends a request with any answer.
 
 ## Actions
@@ -76,6 +76,7 @@ Use these, because tool shapes are released and people read the refusals. All ar
 | `z.string().min(1).max(9)` | `Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(9))` |
 | `z.string().trim()` | `trimmed` |
 | `z.number()`, `z.int()` | `Schema.Finite` (never `Schema.Number`), `int` |
+| `z.string().startsWith("/")` | `Schema.String.check(startsWith("/"))` |
 | `z.uuid() z.email() z.url() z.iso.date() z.iso.datetime()` | `uuid email url isoDate isoDateTime` (`isoDateTimeOffset`, `urlOf(/^https$/)`) |
 | `.default(5)` | `int.pipe(withDefault(5))` |
 | `.optional()`, `.nullable()` | `Schema.optional(x)`, `Schema.NullOr(x)` |
@@ -117,7 +118,8 @@ export const app = httpApp({
 
 - `title` and `instructions` can be effects that ask who calls (Brain). `resources: { list, read, templates }`, `prompts: { list, get }`, `methods` and
   `capabilities` add to MCP.
-- `offers(action, scopes)` says who sees a tool; `allows(action, scopes)` who may call it. Left out: the scope decides.
+- `offers(action, scopes)` says who sees a tool; `allows(action, scopes)` who may call it. Left out: the scope decides. `offers` may fail with a refusal: then
+  the whole list is that error.
 - `tool(made, action)` and `result(made, reply, action)` have the last word on a tool and on a result: a prefix, `$schema`, `execution`.
 - `refusals` has your released words, all optional: `invalid(problems)`, `scope(action)`, `tooLarge`, `notJson`, `broken`, `unknownTool(name)`,
   `json(refusal)` for the body over HTTP, `tool(refusal, action)` for the result over MCP. Left out: `{ error: { code, message } }` and
@@ -130,10 +132,12 @@ export const app = httpApp({
   the call then fails.
 - `panel` can be a page of your own: `{ resource, contents }`. It is listed for those who find a tool that opens it.
 - `openApiRoute(notes, { path, title, version, server, operation?, document? })`; `describe(notes, …)` gives the document itself.
+- `refused: {}` in `openApiRoute` says in the document what a refusal looks like, with the codes of each action. `also: ["signed_out"]` adds those that come
+  before an action, `body: (codes) => schema` is for a product with its own `refusals.json`. Left out, the document is as before. New products say it.
 - An `Ask` has `request url params query header() cookie() peer`, and the effects `text json bytes form`. `params["*"]` is the rest of a path.
 - `cookie(name, value, options)` is safe by default. `streamed(stream, init)` answers with bytes. `events(stream, { beat: "20 seconds" })` answers with
   server-sent events; they stop when who listens leaves or the server stops.
-- The body is held to `maxBytes`, also when it does not say how long it is. For an upload as a stream give the route `{ maxBytes: Infinity }` and
+- The body is held to `maxBytes`, also of a route in `open`. One that does not say how long it is, is counted while it is read, so after `before` and `by`. For an upload as a stream give the route `{ maxBytes: Infinity }` and
   read `ask.request.body`.
 
 **Agent Access** gives `Entered<S> = { scopes, services: Context<S>, record?(done): Effect<void> }`. Every agent call is recorded once: action, outcome (`ok`,
@@ -156,7 +160,12 @@ files({ "/page.js": new URL("../public/page.ts", import.meta.url) });  // routes
 ```
 
 SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was asked (5 s), then closes the layers (reports, database), at most 8 s, exit
-code 0. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
+code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, lastAnswers: "20 seconds" })` and
+`runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
+
+**The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
+in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
+`runProduct` `Layer.succeed(Logs, "whole")` among the layers. A start that fails says everything, such as which settings are wrong.
 
 ## Settings, lanes, bridge
 
@@ -200,4 +209,6 @@ anything (`UPDATE_CONTRACT=1`), and keep `checkContract` as it is. Same shape: n
   2024-10-07 to 2025-11-25 and 2026-07-28, HTTP and standard input. It is tried with `@modelcontextprotocol/client` 2.6.0 and `sdk` 1.32.3. It answers
   in JSON, never as an event stream; clients must accept both.
 - **No WebSocket.** Only Office has them, on Bun: keep `Bun.serve` there, and give it `webHandler(app)` for the rest.
+- A handler goes on when who asked leaves, so a write is never half done. What only reads for long can stop then: `Effect.interruptible(work)`.
+- A path is only itself: `/Healthz`, `/healthz/` and `/healthz;x` are other paths. Parameters arrive decoded.
 - `404` for an unknown path is the text `404 Not Found`; `missing` in `httpApp` changes it.

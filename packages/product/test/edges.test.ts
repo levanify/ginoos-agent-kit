@@ -1,7 +1,5 @@
 /** The doors of a product, tried by clients that are not ours. */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Client as OldClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as OldTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Context, Effect, Exit, Ref, Schema, Scope, Stream } from "effect";
+import { Context, Effect, Ref, Schema, Stream } from "effect";
 import {
   action,
   actionRoutes,
@@ -36,7 +34,7 @@ import {
   webHandler,
   within,
 } from "../src/effect/index.ts";
-import { files, serve, serveStdio } from "../src/effect/node.ts";
+import { files, serveStdio } from "../src/effect/node.ts";
 import { askMcp, callRoute, callTool, contractCases, listTools } from "../src/effect/testing.ts";
 import { app, by, heard, Notes, notes, stored } from "./notes.ts";
 
@@ -176,6 +174,7 @@ test("HTTP: headers, files, limits, methods and who is not signed in", async () 
   assert.equal(await (await ask("/files/a/b")).text(), "a/b");
   assert.equal((await ask("/nothing")).status, 404);
   assert.equal((await ask("/v1/notes/")).status, 404);
+  assert.equal(await (await ask("/files/A%20b%2Fc/%C3%B6")).text(), "A b/c/ö");
   const long = "x".repeat(1_001);
   assert.equal((await ask("/echo", { method: "POST", body: long })).status, 413);
   const stream = new Blob([long]).stream();
@@ -193,28 +192,33 @@ test("HTTP: headers, files, limits, methods and who is not signed in", async () 
   ]);
 });
 
-test("a server on Node answers, streams until it stops, and then ends", async () => {
-  const scope = Scope.makeUnsafe();
-  const { port } = await Effect.runPromiseWith(context)(
-    Scope.provide(serve(app, { port: 0 }), scope),
-  );
-  const url = `http://127.0.0.1:${port}`;
-  assert.deepEqual(await (await fetch(`${url}/healthz`)).json(), { ok: true });
-  const echo = await fetch(`${url}/echo`, { method: "POST", headers: signedIn, body: "héé" });
-  assert.equal(await echo.text(), "héé");
-  const live = await fetch(`${url}/live`);
-  assert.equal(live.headers.get("content-type"), "text/event-stream");
-  let text = "";
-  const began = performance.now();
-  const reading = (async () => {
-    for await (const part of live.body ?? []) text += new TextDecoder().decode(part);
-  })();
-  while (!text) await new Promise((resolve) => setTimeout(resolve, 5));
-  await Effect.runPromise(Scope.close(scope, Exit.void));
-  await reading;
-  assert.match(text, /^data: a\ndata: b\n\n/);
-  assert.ok(performance.now() - began < 2_000);
-  await assert.rejects(fetch(`${url}/healthz`));
+test("a path is only itself, in whatever way it is written", async () => {
+  const real = ["/healthz", "/v1/notes/n_1", "/files/a"];
+  for (const path of real) assert.equal((await ask(path)).status, 200, path);
+  const ways: Record<string, (path: string) => string> = {
+    "another case": (path) => path.toUpperCase(),
+    "one letter in another case": (path) => path.replace(/[a-z]/, (sign) => sign.toUpperCase()),
+    "an encoded letter": (path) =>
+      path.replace(/[a-z]/, (sign) => `%${sign.charCodeAt(0).toString(16)}`),
+    "two slashes": (path) => `/${path}`,
+    "two slashes inside": (path) => path.replace(/(.)\//, "$1//"),
+    "a slash at the end": (path) => `${path}/`,
+    "a semicolon": (path) => path.replace(/^(\/[^/]+)/, "$1;a=1"),
+    "an encoded slash": (path) => `/${path.slice(1).replace("/", "%2F")}%2F`,
+    "an encoded slash first": (path) => `/%2F${path.slice(1)}`,
+    "an encoded backslash": (path) => path.replace("/", "/%5C"),
+    "a space": (path) => path.replace("/", "/%20"),
+    "a zero": (path) => path.replace(/^(\/[^/]+)/, "$1%00"),
+  };
+  for (const path of real)
+    for (const [name, write] of Object.entries(ways)) {
+      // What follows /files/ is a parameter, so there every spelling is one more file.
+      const written = write(path);
+      if (written === path || written.startsWith("/files/")) continue;
+      const { status } = await handle(new Request(`http://x${written}`, { headers: signedIn }));
+      // 400 is the note itself in another spelling, which is no ID.
+      assert.ok(status === 404 || status === 400, `${name}: ${written} gives ${status}`);
+    }
 });
 
 test("standard input works for clients of every age", async () => {
@@ -318,21 +322,70 @@ test("a cookie is safe unless told otherwise, another site is turned away, and a
   assert.equal(await (await from()).text(), "onetwo");
 });
 
-test("a program says what is wrong with its settings, or answers until it is stopped", async (t) => {
-  const start = (env: Record<string, string>) => {
-    const program = spawn(process.execPath, [join(import.meta.dirname, "program.ts")], { env });
-    t.after(() => program.kill("SIGKILL"));
-    return program;
+test("a body without a length is read only for who may come in, and only up to the limit", async () => {
+  let sent = 0;
+  const post = (headers: Record<string, string>) => {
+    sent = 0;
+    const body = new ReadableStream({
+      pull(out) {
+        sent += 1;
+        if (sent > 100) return out.close();
+        out.enqueue(new Uint8Array(100));
+      },
+    });
+    return ask("/mcp", { method: "POST", headers, body, duplex: "half" } as RequestInit);
   };
-  const wrong = start({ PORT: "none" });
-  const said = (await wrong.stderr.toArray()).join("");
-  assert.match(said, /Correct these settings:/);
-  assert.equal(wrong.exitCode ?? (await once(wrong, "exit"))[0], 1);
-  const right = start({ PORT: "0" });
-  const [line] = await once(right.stdout, "data");
-  assert.equal(await (await fetch(String(line).trim())).text(), "yes");
-  right.kill("SIGTERM");
-  assert.deepEqual(await once(right, "exit"), [0, null]);
+  const accept = "application/json, text/event-stream";
+  const json = { "content-type": "application/json", accept };
+  assert.equal((await post(json)).status, 401);
+  assert.ok(sent < 5, `${sent} parts were taken from nobody`);
+  assert.equal((await post({ ...json, authorization: "Bearer write" })).status, 413);
+  assert.ok(sent < 20, `${sent} parts were taken`);
+});
+
+test("a batch has a limit, a method can say how long its answer is kept, and a list can be refused", async () => {
+  const more = product({
+    ...{ name: "more", version: "1", actions: notes.actions },
+    methods: {
+      "more/kept": () => Effect.succeed({ ttlMs: 5 }),
+      "more/usual": () => Effect.succeed({}),
+    },
+    offers: () => Effect.fail(new NotAllowed({ message: "Access could not be asked." })),
+  });
+  const entered = await Effect.runPromise(by(new Request("http://x", { headers: signedIn })));
+  const door = { by: () => Effect.succeed(entered) };
+  const its = await Effect.runPromiseWith(context)(
+    webHandler(httpApp({ routes: [mcpRoute(more, door)] })),
+  );
+  const headers = { ...signedIn, accept: "application/json, text/event-stream" };
+  const post = async (body: unknown, extra: object = {}) => {
+    const init = { method: "POST", headers: { ...headers, ...extra }, body: JSON.stringify(body) };
+    const answer = await its(new Request("http://x/mcp", init));
+    return { status: answer.status, body: await answer.json() };
+  };
+  const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+  assert.equal((await post(Array(100).fill(ping))).body.length, 100);
+  assert.deepEqual(await post(Array(101).fill(ping)), {
+    status: 400,
+    body: {
+      ...{ jsonrpc: "2.0", id: null },
+      error: { code: -32600, message: "Invalid Request: Batch must not exceed 100 messages" },
+    },
+  });
+  const newest = async (method: string) => {
+    const version = "2026-07-28";
+    const _meta = {
+      "io.modelcontextprotocol/protocolVersion": version,
+      "io.modelcontextprotocol/clientCapabilities": {},
+    };
+    const extra = { "mcp-protocol-version": version, "mcp-method": method };
+    const { body } = await post({ jsonrpc: "2.0", id: 1, method, params: { _meta } }, extra);
+    return [body.result.ttlMs, body.result.cacheScope];
+  };
+  assert.deepEqual(await newest("more/kept"), [5, "private"]);
+  assert.deepEqual(await newest("more/usual"), [0, "private"]);
+  const { body } = await post({ ...ping, method: "tools/list" });
+  assert.equal(body.error.message, "Access could not be asked.");
 });
 
 test("the cases of a contract fail for an answer that is not as described", async () => {

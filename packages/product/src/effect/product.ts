@@ -13,6 +13,7 @@ import {
 } from "./errors.ts";
 import { type Problem, problemText } from "./explain.ts";
 import { inputJsonSchema } from "./json-schema.ts";
+import { logDefect } from "./logs.ts";
 
 /** `unconfirmed`: a write broke off, and part of it may be saved. */
 export type Outcome = "ok" | "denied" | "refused" | "failed" | "unconfirmed";
@@ -107,8 +108,8 @@ export const usualRefusals: Refusals = {
 };
 
 /** A value, or an effect that works it out from who calls. */
-export type Told<A, R> = A | Effect.Effect<A, never, R>;
-export const told = <A, R>(value: Told<A, R>): Effect.Effect<A, never, R> =>
+export type Told<A, R, E = never> = A | Effect.Effect<A, E, R>;
+export const told = <A, R, E = never>(value: Told<A, R, E>): Effect.Effect<A, E, R> =>
   Effect.isEffect(value) ? value : Effect.succeed(value);
 
 type Params = Readonly<Record<string, unknown>>;
@@ -149,8 +150,14 @@ export interface ProductAbout<
   >;
   readonly capabilities?: Params;
   readonly refusals?: Partial<Refusals>;
-  /** Whether this caller finds the tool in the list. Left out: whether the connection has the scope. */
-  readonly offers?: (action: AnyAction, scopes: readonly string[]) => Told<boolean, ROffers>;
+  /**
+   * Whether this caller finds the tool in the list. Left out: whether the connection has the scope. If it cannot be
+   * found out, the refusal is the answer to the whole list.
+   */
+  readonly offers?: (
+    action: AnyAction,
+    scopes: readonly string[],
+  ) => Told<boolean, ROffers, Refusal>;
   /** Whether this caller may call it at all. Left out: whether the connection has the scope. */
   readonly allows?: (action: AnyAction, scopes: readonly string[]) => boolean;
   /** The ID of what a call was about, from what was asked and answered. Never what somebody wrote. */
@@ -275,7 +282,7 @@ export const perform = Effect.fnUntraced(function* <R, S>(
   const exit = yield* Effect.exit(
     Effect.provideContext(work, entered.services).pipe(Effect.provideService(Subject, subject)),
   );
-  const result = yield* resultOf(exit, refusals, action.name);
+  const result = yield* resultOf(exit, refusals, action.name, trace);
   // The panel looks for news by itself. That is nothing that the agent did.
   if (!(action.hidden && action.scope === "read")) {
     const reply = Result.isSuccess(result) ? result.success : undefined;
@@ -329,25 +336,30 @@ const resultOf = Effect.fnUntraced(function* <A>(
   exit: Exit.Exit<A, Refusal | WrongInput>,
   refusals: Refusals,
   name: string,
+  trace: string | null,
 ): Effect.fn.Return<Result.Result<A, Refusal>> {
   if (Exit.isSuccess(exit)) return Result.succeed(exit.value);
   const error = failureOf(exit);
-  if (error && "problems" in error) return Result.fail(refusals.invalid(error.problems));
-  if (error) return Result.fail(error);
-  yield* Effect.logError(`${name} failed`, exit.cause);
+  // A refusal may have a field `problems` of its own.
+  if (error && isRefusal(error)) return Result.fail(error);
+  if (error) return Result.fail(refusals.invalid(error.problems));
+  yield* logDefect(name, exit.cause, trace);
   return Result.fail(refusals.broken);
 });
 
-const isRespond = (error: unknown): error is Respond =>
+export const isRespond = (error: unknown): error is Respond =>
   typeof error === "object" && error !== null && "_tag" in error && error._tag === "Respond";
 /** Turns whatever a handler ended with into what the outside may know. */
 export const outside = (
   cause: Cause.Cause<unknown>,
   { broken }: Refusals,
   where: string,
+  trace: string | null,
 ): Effect.Effect<Refusal | Respond> => {
   const error = Cause.findErrorOption(cause);
   if (error._tag === "Some" && (isRespond(error.value) || isRefusal(error.value)))
     return Effect.succeed(error.value);
-  return Effect.as(Effect.logError(`${where} failed`, cause), broken);
+  // Who asked went away. That is no mistake of ours, and nobody reads the answer.
+  if (Cause.hasInterruptsOnly(cause)) return Effect.succeed(broken);
+  return Effect.as(logDefect(where, cause, trace), broken);
 };

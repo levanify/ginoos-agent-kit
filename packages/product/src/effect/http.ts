@@ -7,6 +7,7 @@ import { answerMcp } from "./mcp.ts";
 import { describe } from "./openapi.ts";
 import {
   type Entered,
+  isRespond,
   outside,
   type Product,
   perform,
@@ -145,7 +146,7 @@ export function typedQuery(
 ): object {
   const fields = (inputSchema.properties ?? {}) as Record<string, { type?: unknown }>;
   const read = (name: string, text: string): unknown => {
-    if ([fields[name]?.type].flat().includes("string") || !(name in fields)) return text;
+    if ([fields[name]?.type].flat().includes("string") || !Object.hasOwn(fields, name)) return text;
     try {
       return JSON.parse(text);
     } catch {
@@ -201,7 +202,8 @@ export const httpApp = <
 
 type Found<R> = { readonly route: Route<R>; readonly params: Record<string, string> };
 function finder<R>(routes: readonly Route<R>[]) {
-  const ways = FindMyWay.make<Route<R>>({ ignoreTrailingSlash: false, maxParamLength: 4_096 });
+  // A path is only itself. Another spelling that also got here would pass a check that looks at the path.
+  const ways = FindMyWay.make<Route<R>>({ ...FindMyWay.strictConfig, maxParamLength: 4_096 });
   for (const each of routes) ways.on(each.methods, each.path, each);
   return (method: string, url: URL): Found<R> | undefined => {
     const found = ways.find(method === "HEAD" ? "GET" : method, url.pathname);
@@ -219,7 +221,7 @@ function finder<R>(routes: readonly Route<R>[]) {
 const cookieOf = (header: string | null, name: string) => {
   for (const pair of header?.split(";") ?? []) {
     const at = pair.indexOf("=");
-    if (pair.slice(0, at).trim() !== name) continue;
+    if (at < 0 || pair.slice(0, at).trim() !== name) continue;
     const value = pair.slice(at + 1).trim();
     try {
       return decodeURIComponent(value);
@@ -234,11 +236,12 @@ function askOf(
   url: URL,
   params: Readonly<Record<string, string>>,
   peer: string | undefined,
-  { notJson }: Refusals,
+  { notJson, tooLarge }: Refusals,
+  isOver: () => boolean = () => false,
 ): Ask {
   // Who asked went away, or sent half of it. There is nobody to tell.
   const read = <A>(work: () => Promise<A>) =>
-    Effect.tryPromise({ try: work, catch: () => notJson });
+    Effect.tryPromise({ try: work, catch: () => (isOver() ? tooLarge : notJson) });
   const text = read(() => request.text());
   return {
     ...{ request, url, params, peer, text },
@@ -263,33 +266,34 @@ function askOf(
   };
 }
 
-/** Reads what does not say how long it is, up to the limit. Of the rest the header is enough: servers hold it to that. */
-const bounded = Effect.fnUntraced(function* (
-  request: Request,
-  most: number,
-  tooLarge: Refusal,
-): Effect.fn.Return<Request, Refusal> {
-  if (request.body === null || most === Number.POSITIVE_INFINITY) return request;
-  const length = request.headers.get("content-length");
-  if (length !== null) return Number(length) > most ? yield* Effect.fail(tooLarge) : request;
-  const reader = request.body.getReader();
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = yield* Effect.promise(() =>
-      reader.read().catch(() => ({ done: true, value: undefined })),
-    );
-    if (done || value === undefined) break;
-    size += value.byteLength;
-    if (size > most) {
-      yield* Effect.promise(() => reader.cancel().catch(() => undefined));
-      return yield* Effect.fail(tooLarge);
-    }
-    parts.push(value as Uint8Array<ArrayBuffer>);
+/**
+ * Holds a body to its limit. One that says how long it is, is refused at once: servers hold it to that. The rest is
+ * counted while somebody reads it, so nobody who may not come in makes the server keep it.
+ */
+function bounded(given: Request, most: number) {
+  let isTooLarge = false;
+  const isOver = () => isTooLarge;
+  if (given.body === null || most === Number.POSITIVE_INFINITY) return { request: given, isOver };
+  const length = given.headers.get("content-length");
+  if (length !== null) {
+    isTooLarge = !(Number(length) <= most);
+    return { request: given, isOver };
   }
-  const { method, headers, signal } = request;
-  return new Request(request.url, { method, headers, signal, body: new Blob(parts) });
-});
+  let size = 0;
+  const counted = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(part, out) {
+      size += part.byteLength;
+      if (size <= most) return out.enqueue(part);
+      isTooLarge = true;
+      out.error(new Error("The body is too large."));
+    },
+  });
+  const { method, headers, signal } = given;
+  const body = given.body.pipeThrough(counted);
+  // Fetch wants to hear that a stream is sent while the answer is not here yet.
+  const init = { ...{ method, headers, signal, body }, duplex: "half" };
+  return { request: new Request(given.url, init), isOver };
+}
 
 const withHeaders = (response: Response, headers: Readonly<Record<string, string>>): Response => {
   const missing = Object.entries(headers).filter(([name]) => !response.headers.has(name));
@@ -319,25 +323,31 @@ export function handlerOf<R>(
     const found = free ?? others(given.method, url);
     let ask = askOf(given, url, found?.params ?? {}, peer, refusals);
     const work = Effect.gen(function* () {
-      if (!free) {
-        const most = found?.route.options.maxBytes ?? maxBytes;
-        const request = yield* bounded(given, most, refusals.tooLarge);
-        ask = askOf(request, url, found?.params ?? {}, peer, refusals);
-        const done = before && (yield* before(ask));
-        if (done) return done;
-      }
+      const { request, isOver } = bounded(given, found?.route.options.maxBytes ?? maxBytes);
+      if (isOver()) return yield* Effect.fail(refusals.tooLarge);
+      ask = askOf(request, url, found?.params ?? {}, peer, refusals, isOver);
+      const done = !free && before && (yield* before(ask));
+      if (done) return done;
       return yield* (found?.route.handler ?? missing)(ask);
     });
     const exit = yield* Effect.exit(work);
     let response: Response;
     if (Exit.isSuccess(exit)) response = exit.value;
     else {
-      const no = yield* outside(exit.cause, refusals, `${given.method} ${found?.route.path ?? ""}`);
-      if ("response" in no) response = no.response;
+      const where = `${given.method} ${found?.route.path ?? ""}`;
+      const no = yield* outside(exit.cause, refusals, where, traceOf(given));
+      if (isRespond(no)) response = no.response;
       else {
         const init = { status: no.status, ...(no.headers && { headers: { ...no.headers } }) };
         response = Response.json(refusals.json(no), init);
       }
+    }
+    if (given.method === "HEAD" && response.body) {
+      // Nobody reads it, so what makes it would go on for ever.
+      const unread = response.body;
+      yield* Effect.promise(() => unread.cancel().catch(() => undefined));
+      const { status, statusText, headers } = response;
+      response = new Response(null, { status, statusText, headers });
     }
     if (!free && headers) response = withHeaders(response, headers);
     return after ? after(response, ask) : response;
@@ -377,11 +387,12 @@ export interface ServerEvent {
   readonly id?: string;
   readonly data: string;
 }
+const oneLine = (text: string) => text.replace(/[\r\n]+/g, " ");
 const eventText = ({ event, id, data }: ServerEvent) =>
   [
-    ...(event === undefined ? [] : [`event: ${event}`]),
+    ...(event === undefined ? [] : [`event: ${oneLine(event)}`]),
     ...data.split(/\r\n|\r|\n/).map((line) => `data: ${line}`),
-    ...(id === undefined ? [] : [`id: ${id}`]),
+    ...(id === undefined ? [] : [`id: ${oneLine(id)}`]),
   ].join("\n");
 /** Server-sent events. They end when who listens goes away, or the server stops. */
 export const events = <R>(
@@ -422,7 +433,8 @@ export const cookie = (name: string, value: string, options: CookieOptions = {})
     `${name}=${encodeURIComponent(value)}`,
     ...(options.maxAge === undefined ? [] : [`Max-Age=${options.maxAge}`]),
     ...(options.domain === undefined ? [] : [`Domain=${options.domain}`]),
-    `Path=${options.path ?? "/"}`,
+    // A path can hold what somebody chose, and must not add to the header.
+    `Path=${(options.path ?? "/").replace(/[;\s]/g, encodeURIComponent)}`,
     ...(options.httpOnly === false ? [] : ["HttpOnly"]),
     ...(options.secure === false ? [] : ["Secure"]),
     `SameSite=${options.sameSite ?? "Lax"}`,

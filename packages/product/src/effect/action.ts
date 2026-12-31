@@ -5,6 +5,7 @@ import type { Refusal, RefusalClass } from "./errors.ts";
 import { explain, type Problem, problemText } from "./explain.ts";
 import { nothing, reading } from "./fields.ts";
 import { inputJsonSchema } from "./json-schema.ts";
+import { Logs } from "./logs.ts";
 
 /** A part of an answer that a model reads. `data` of a picture is base64. */
 export type Part =
@@ -126,6 +127,16 @@ export interface Action<out R = never, out Name extends string = string> extends
 
 const isSchema = (input: Input): input is Schema.Constraint => Schema.isSchema(input);
 
+/** Names in an answer can come from a person, so the log usually has only how many places are wrong. */
+const notAsDescribed = Effect.fnUntraced(function* (name: string, problems: readonly Problem[]) {
+  const what = `The answer of ${name} is not as described`;
+  if ((yield* Logs) === "whole")
+    return yield* Effect.logWarning(`${what}: ${problemText(problems)}`);
+  const count = problems.reduce((sum, { more = 1 }) => sum + more, 0);
+  return yield* Effect.logWarning(
+    `${what} in ${count} places. contractCases in a test says which.`,
+  );
+});
 /** One thing that a person or an agent can do. */
 export function action<
   const Name extends string,
@@ -161,14 +172,7 @@ export function action<
       const { data, extras } = said instanceof Reply ? said : new Reply(said, {});
       const sent = yield* encode(data).pipe(
         // Nobody is refused what is theirs because we described it wrongly. The contract test fails instead.
-        Effect.catch((error) =>
-          Effect.as(
-            Effect.logWarning(
-              `The answer of ${given.name} is not as described: ${problemText(explain(error))}`,
-            ),
-            data,
-          ),
-        ),
+        Effect.catch((error) => Effect.as(notAsDescribed(given.name, explain(error)), data)),
       );
       return new Reply<unknown>(sent, extras);
     }),
