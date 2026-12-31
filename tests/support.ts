@@ -32,6 +32,8 @@ interface Options {
   connection?: () => string;
   organization?: () => string;
   env?: NodeJS.ProcessEnv;
+  /** Of a product that does not run here. */
+  address?: (handle: string) => string;
 }
 interface Answer {
   // biome-ignore lint/suspicious/noExplicitAny: tests look into answers of many shapes, and fail when one is not there
@@ -48,12 +50,13 @@ export async function kit(
     connection = () => "con_1",
     organization = () => "org_1",
     env: more,
+    address,
   }: Options = {},
 ) {
   const actions: ActionRecord[] = [];
   const resources = new Map<string, string>();
   for (const [handle, handler] of Object.entries(services))
-    resources.set(handle, `${await listen(t, handler)}/mcp`);
+    resources.set(handle, address?.(handle) ?? `${await listen(t, handler)}/mcp`);
 
   const products = (handle?: string) => {
     const all: object[] = [];
@@ -98,19 +101,20 @@ export async function kit(
   };
   const logs: Called[] = [];
   const { fetch: handle, recorded } = gateway(env, (entry) => logs.push(entry));
-  const send = (method: string, params: object = {}) =>
+  /** A request as it is, with the headers of an agent unless it brings others. */
+  const raw = (path: string, init: RequestInit = {}) =>
     handle(
-      new Request(`${origin}/mcp`, {
+      new Request(origin + path, {
         method: "POST",
-        headers: {
-          authorization: "Bearer private-token",
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "mcp-protocol-version": "2025-11-25",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }),
+        ...init,
+        headers: { ...AGENT, ...init.headers },
       }),
     );
+  const send = (method: string, params: object = {}, signal?: AbortSignal) =>
+    raw("/mcp", {
+      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }),
+      ...(signal && { signal }),
+    });
   const ask = async (method: string, params?: object) =>
     (await (await send(method, params)).json()) as Answer;
   const call = (name: string, args: object = {}) => ask("tools/call", { name, arguments: args });
@@ -119,8 +123,14 @@ export async function kit(
     await recorded();
     return actions;
   };
-  return { env, logs, send, ask, call, reported };
+  return { env, logs, raw, send, ask, call, reported };
 }
+const AGENT = {
+  authorization: "Bearer private-token",
+  "content-type": "application/json",
+  accept: "application/json, text/event-stream",
+  "mcp-protocol-version": "2025-11-25",
+};
 
 export const reply = (result: object) => Response.json({ jsonrpc: "2.0", id: 1, result });
 export const text = (value: string) => ({ content: [{ type: "text", text: value }] });
