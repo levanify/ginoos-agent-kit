@@ -1,7 +1,7 @@
 /** The commands of package.json, run as somebody runs them on the server. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Crm } from "../src/crm.ts";
@@ -145,4 +145,184 @@ test("old linked tasks are found and restricted on the server", async (t) => {
   assert.equal(await isPrivate(), true);
   assert.doesNotMatch(privacy("review").stdout, new RegExp(followUpId));
   assert.notEqual(privacy().status, 0);
+});
+
+test("a restricted task is hidden with its history, once, and only in its own organization", async (t) => {
+  const { env, use } = await place(t);
+  const day = { occurredAt: "2026-05-01T09:00:00Z", channel: "Call" };
+  const followUp = { name: "Send deck", due: "2026-05-03" };
+  const made = await use(async (db) => {
+    const add = (name: string) =>
+      membersOf(db, LOCAL, async (members) => (await members.add(name)).id);
+    const [alex, pat] = [await add("Alex"), await add("Pat")];
+    const as = (member: string) =>
+      new Crm(
+        db,
+        { organization: LOCAL, member, write: true, via: "api" },
+        localDirectory,
+      );
+    const crm = as(alex);
+    const { followUpId: open = "" } = await crm.create(
+      "interactions",
+      { name: "Open", ...day, followUp },
+      "first",
+    );
+    const { followUpId: closed = "" } = await crm.create("interactions", {
+      ...{ name: "Closed", ...day, private: true, followUp },
+    });
+    const { id: alone } = await crm.create("tasks", followUp);
+    // Pat has it now, and would go on seeing it.
+    await crm.update(
+      "tasks",
+      open,
+      { version: 1, changes: { ownerId: pat } },
+      "second",
+    );
+    const other = await crm.create("companies", { name: "Lumen" }, "third");
+    return { alex, pat, open, closed, alone, other };
+  });
+  const privacy = (...args: string[]) => run("privacy", args, env);
+  const { stdout } = privacy("review");
+  assert.ok(stdout.includes(made.open));
+  assert.ok(!stdout.includes(made.closed) && !stdout.includes(made.alone));
+  assert.ok(!stdout.includes("Send deck"), "It tells no text of a person");
+  for (const [args, says] of [
+    [["restrict", "none", "1"], "Unknown task"],
+    [["restrict", made.alone, "1"], "Expected a non-private linked task"],
+    [["restrict", made.closed, "1"], "Expected a non-private linked task"],
+    [["restrict", made.open], "Version changed. Review the task again."],
+    [["restrict", made.open, "1"], "Version changed. Review the task again."],
+    [
+      ["--organization", "org_team", "restrict", made.open, "2"],
+      "Unknown task",
+    ],
+    [["restrict"], "Expected one of\n  review\n  restrict TASK_ID VERSION"],
+    [["forget", made.open], "With --organization ID for an organization of"],
+  ] as const) {
+    const refused = privacy(...args);
+    assert.equal(refused.status, 1, args.join(" "));
+    assert.ok(refused.stderr.includes(says), refused.stderr);
+  }
+  const done = privacy("restrict", made.open, "2");
+  assert.equal(
+    done.stdout,
+    `Restricted linked task to its creator: ${made.open}\n`,
+  );
+  assert.match(privacy("restrict", made.open, "3").stderr, /non-private/);
+
+  await use(async (db) => {
+    const as = (member: string) =>
+      new Crm(
+        db,
+        { organization: LOCAL, member, write: true, via: "api" },
+        localDirectory,
+      );
+    const [alex, pat] = [as(made.alex), as(made.pat)];
+    const hidden = { code: "not_found" };
+    await assert.rejects(pat.get("tasks", made.open), hidden);
+    await assert.rejects(pat.history("tasks", made.open), hidden);
+    await assert.rejects(pat.context("tasks", made.open), hidden);
+    assert.equal((await pat.list("tasks", {})).items.length, 1);
+    const task = await alex.get("tasks", made.open);
+    assert.deepEqual(
+      [task.private, task.ownerId, task.version],
+      [true, made.alex, 3],
+    );
+    // The answer that held the task is gone, and its key stays taken. Others stay, also the one that only names it.
+    const withdrawn = { code: "key_withdrawn", status: 409 };
+    const edit = { version: 1, changes: { ownerId: made.pat } };
+    await assert.rejects(
+      alex.update("tasks", made.open, edit, "second"),
+      withdrawn,
+    );
+    await assert.rejects(
+      alex.create("companies", { name: "Something else" }, "second"),
+      withdrawn,
+    );
+    const first = await alex.create(
+      "interactions",
+      { name: "Open", ...day, followUp },
+      "first",
+    );
+    assert.equal(first.followUpId, made.open);
+    assert.deepEqual(
+      await alex.create("companies", { name: "Lumen" }, "third"),
+      made.other,
+    );
+    const text = JSON.stringify(
+      await db
+        .of(LOCAL)
+        .read((rows) =>
+          rows.all("SELECT result FROM receipts WHERE organization=$1"),
+        ),
+    );
+    assert.ok(!text.includes(`"id":"${made.open}"`), text);
+    assert.ok(text.includes("null"));
+  });
+});
+
+test("a backup keeps every record, its history and receipts, and only its owner can read the file", async (t) => {
+  const folder = temporary(t);
+  const env = { CRM_DB: join(folder, "crm") };
+  const copy = join(folder, "copy.tar");
+  const { stdout } = run("member", ["add", "Alex"], env);
+  const read = async (path: string) => {
+    const db = await Database.open(path);
+    try {
+      const token = tokenIn(stdout);
+      const found = await membersOf(db, LOCAL, (all) => all.ofToken(token));
+      assert.ok(found);
+      const crm = new Crm(
+        db,
+        { organization: LOCAL, member: found, write: true, via: "api" },
+        localDirectory,
+      );
+      const made = await crm.create("companies", { name: "Lumen" }, "once");
+      await crm.update(
+        "companies",
+        made.id,
+        { version: 1, changes: { sector: "Energy" } },
+        "twice",
+      );
+      return {
+        made,
+        rows: await db.of(LOCAL).read(async (rows) => ({
+          members: await rows.all(
+            "SELECT * FROM members WHERE organization=$1 ORDER BY id",
+          ),
+          records: await rows.all(
+            "SELECT * FROM records WHERE organization=$1 ORDER BY id",
+          ),
+          history: await rows.all(
+            "SELECT * FROM history WHERE organization=$1 ORDER BY id, version",
+          ),
+          receipts: await rows.all(
+            "SELECT * FROM receipts WHERE organization=$1 ORDER BY key",
+          ),
+        })),
+      };
+    } finally {
+      await db.close();
+    }
+  };
+  const before = await read(env.CRM_DB);
+  assert.deepEqual(
+    Object.values(before.rows).map((rows) => rows.length),
+    [1, 1, 2, 2],
+  );
+  assert.equal(run("backup", [copy], env).status, 0);
+  assert.equal(statSync(copy).mode & 0o777, 0o600);
+  const bytes = readFileSync(copy);
+  const again = run("backup", [copy], env);
+  assert.equal(again.status, 1);
+  assert.ok(readFileSync(copy).equals(bytes), "The first copy stays as it is");
+  assert.match(run("backup", [], env).stderr, /Pass a new file path/);
+  const lost = run("backup", [join(folder, "x.tar")], {
+    CRM_DB: join(folder, "none"),
+  });
+  assert.match(lost.stderr, /There is no database at /);
+  const restored = join(folder, "restored");
+  mkdirSync(restored);
+  execFileSync("tar", ["-xf", copy, "-C", restored]);
+  assert.deepEqual(await read(restored), before);
 });

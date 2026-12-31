@@ -1,0 +1,550 @@
+[
+ {
+  "ask": "GET /",
+  "status": 303,
+  "headers": {
+   "location": "/access/signin?return=%2F"
+  },
+  "body": ""
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 401,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Sign in again.",
+   "code": "signed_out"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Noor\"}",
+  "status": 401,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Sign in again.",
+   "code": "signed_out"
+  }
+ },
+ {
+  "ask": "GET /nothing",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Connect this agent again in Agent Access.",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/me | cookie",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "org_0001",
+   "organizations": [
+    {
+     "id": "org_0001",
+     "name": "Team"
+    },
+    {
+     "id": "org_0002",
+     "name": "Rival"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/me | cookie| x-organization: org_0002",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "org_0002",
+   "organizations": [
+    {
+     "id": "org_0001",
+     "name": "Team"
+    },
+    {
+     "id": "org_0002",
+     "name": "Rival"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/me | cookie| x-organization: org_other",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me | cookie| x-organization: ",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "POST /v1/people | cookie| {\"name\":\"Noor\"}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Cross-origin request refused",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "POST /v1/people | cookie| origin: http://crm | {\"name\":\"Noor\"}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Noor",
+   "id": "id-1",
+   "createdAt": "<now>",
+   "createdBy": "id-2",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-2"
+  }
+ },
+ {
+  "ask": "DELETE /v1/people/x | cookie",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Cross-origin request refused",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "DELETE /v1/people/x | cookie| origin: http://crm",
+  "status": 405,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unsupported operation",
+   "code": "unsupported"
+  }
+ },
+ {
+  "ask": "GET /v1/me | cookie",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "org_0001",
+   "organizations": [
+    {
+     "id": "org_0001",
+     "name": "Team"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "me": {
+    "id": "id-2",
+    "name": "Alex",
+    "role": "viewer"
+   },
+   "members": [
+    {
+     "id": "id-2",
+     "name": "Alex",
+     "role": "editor"
+    }
+   ],
+   "pipelines": {
+    "Sales": [
+     "Discovery",
+     "Qualified",
+     "Proposal",
+     "Negotiation",
+     "Won",
+     "Lost"
+    ],
+    "Investment": [
+     "Sourced",
+     "Screening",
+     "Diligence",
+     "Committee",
+     "Invested",
+     "Passed"
+    ],
+    "Fundraising": [
+     "Target",
+     "Contacted",
+     "Meeting",
+     "Diligence",
+     "Soft circle",
+     "Signed",
+     "Declined"
+    ]
+   },
+   "companies": [],
+   "people": [
+    {
+     "name": "Noor",
+     "id": "id-1",
+     "createdAt": "<now>",
+     "createdBy": "id-2",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-2"
+    }
+   ],
+   "deals": [],
+   "interactions": [],
+   "tasks": []
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Bo\"}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Viewer access only",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-organization: org_0002",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Allow this agent to read CRM in Agent Access.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Allow this agent to read CRM in Agent Access.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Bo\"}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Allow this agent to read CRM in Agent Access.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-organization: org_0002",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Allow this agent to read CRM in Agent Access.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Allow this agent to read CRM in Agent Access.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Bo\"}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Allow this agent to read CRM in Agent Access.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-organization: org_0002",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Bo\"}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-organization: org_0002",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "org_0001",
+   "organizations": [
+    {
+     "id": "org_0001",
+     "name": "Team"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "me": {
+    "id": "id-2",
+    "name": "Alex",
+    "role": "editor"
+   },
+   "members": [
+    {
+     "id": "id-2",
+     "name": "Alex",
+     "role": "editor"
+    }
+   ],
+   "pipelines": {
+    "Sales": [
+     "Discovery",
+     "Qualified",
+     "Proposal",
+     "Negotiation",
+     "Won",
+     "Lost"
+    ],
+    "Investment": [
+     "Sourced",
+     "Screening",
+     "Diligence",
+     "Committee",
+     "Invested",
+     "Passed"
+    ],
+    "Fundraising": [
+     "Target",
+     "Contacted",
+     "Meeting",
+     "Diligence",
+     "Soft circle",
+     "Signed",
+     "Declined"
+    ]
+   },
+   "companies": [],
+   "people": [
+    {
+     "name": "Noor",
+     "id": "id-1",
+     "createdAt": "<now>",
+     "createdBy": "id-2",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-2"
+    }
+   ],
+   "deals": [],
+   "interactions": [],
+   "tasks": []
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Bo\"}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Bo",
+   "id": "id-3",
+   "createdAt": "<now>",
+   "createdBy": "id-2",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-2"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-organization: org_0002",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Choose an organization in Agent Access that you belong to.",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 502,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Agent Access does not answer. Try again soon.",
+   "code": "unavailable"
+  }
+ },
+ {
+  "ask": "GET /v1/me | cookie",
+  "status": 502,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Agent Access does not answer. Try again soon.",
+   "code": "unavailable"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Connect this agent again in Agent Access.",
+   "code": "unauthorized"
+  }
+ }
+]
