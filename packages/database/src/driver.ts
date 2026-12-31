@@ -125,6 +125,8 @@ export function server(
     types,
     connectionTimeoutMillis: LONGEST_CONNECT,
     query_timeout: longest,
+    // Only a connection that somebody uses keeps the process alive.
+    allowExitOnIdle: true,
   });
   // A connection that drops while idle is replaced on the next query. Unhandled, its error would end the process.
   pool.on("error", (error) => console.error(`Postgres connection lost: ${error.message}`));
