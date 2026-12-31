@@ -42,7 +42,9 @@ export const filmActions = [
     errors: [...opens, RevisionChanged, EncoderBusy, RenderFailed],
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, revision }) {
-      const bytes = yield* finished(yield* (yield* Renders).begin(yield* Actor, video, revision));
+      const task = yield* (yield* Renders).begin(yield* Actor, video, revision);
+      // A server that stops waits for what it was asked, and the film ends only after the server.
+      const bytes = yield* Effect.interruptible(finished(task));
       const url = Address.film(yield* Address, video, revision);
       return { video, revision, url, type: "video/mp4", bytes };
     }),
