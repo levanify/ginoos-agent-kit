@@ -238,10 +238,10 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       ),
   ],
   "a beta release": [
-    /Release 0\.1\.0 instead/,
+    /Release \d+\.\d+\.\d+ instead/,
     ({ edit }) =>
       edit("package.json", (text) =>
-        text.replace('"version": "0.1.0"', '"version": "0.1.0-beta.6"'),
+        text.replace(/"version": "([\d.]+)"/, '"version": "$1-beta.6"'),
       ),
   ],
   "a slow job": [

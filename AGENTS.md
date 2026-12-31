@@ -25,6 +25,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | What a product says about its tools | `packages/product/src/contract.ts`, then `docs/product-contract.md` |
 | What breaks a product's users, as its own CI sees it | `packages/product/src/check.ts` |
 | What a panel needs to run in any chat | `packages/product/src/panel.ts` |
+| The database of the products: Postgres, migrations, large files, the move from SQLite | `packages/database/src/`, then `docs/database.md` |
 | Names and addresses of tools and panels through Kit | `src/tools.ts` |
 | Which products one request may use, and what happens when one is down | `src/session.ts` |
 | Requests to products: limits, time, streams | `src/rpc.ts` |

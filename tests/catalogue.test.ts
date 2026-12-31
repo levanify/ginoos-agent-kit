@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import catalogue from "../catalogue.json" with { type: "json" };
+import database from "../packages/database/package.json" with { type: "json" };
 import product from "../packages/product/package.json" with { type: "json" };
 import { ENDPOINTS, gateway } from "../src/server.ts";
 import { kit, names } from "./support.ts";
@@ -17,10 +18,13 @@ test("Every tool, address and function is in the catalogue", async (t) => {
   assert.deepEqual(keys(catalogue.tools), names(await ask("tools/list")).sort());
   assert.deepEqual(keys(catalogue.endpoints), [...ENDPOINTS].sort());
   const functions: string[] = [];
-  for (const path of Object.keys(product.exports)) {
-    const from = product.name + path.slice(1);
-    functions.push(...Object.keys(await import(from)).map((name) => `${from} ${name}`));
-  }
+  for (const { name, exports } of [product, database])
+    for (const [path, file] of Object.entries(exports)) {
+      const from = name + path.slice(1);
+      const folder = `../packages/${name.split("/")[1]}/`;
+      const all = await import(new URL(file, new URL(folder, import.meta.url)).href);
+      functions.push(...Object.keys(all).map((each) => `${from} ${each}`));
+    }
   assert.deepEqual(keys(catalogue.functions), functions.sort());
 });
 
