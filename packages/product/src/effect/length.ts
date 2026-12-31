@@ -66,8 +66,7 @@ export async function untilRead(
     leave();
     return response;
   }
-  const isStream = headers.has("content-length") || isLive(headers);
-  const { parts, ended, read, cancel } = await lookInto(body, isStream ? 0 : 2);
+  const { parts, ended, read, cancel } = await lookInto(body, isLive(headers) ? 0 : 2);
   if (ended) {
     leave();
     return new Response(new Blob(parts), { status, statusText, headers });

@@ -142,6 +142,9 @@ test("an answer is done when all of it is read, and one that nobody reads is cut
       route("GET", "/parts", () => streamed(parts)),
       route("GET", "/live", () => events(live)),
       route("GET", "/text", () => Effect.succeed(new Response("whole", { status: 201 }))),
+      route("GET", "/long", () =>
+        Effect.succeed(new Response("whole", { headers: { "content-length": "5" } })),
+      ),
       route("GET", "/breaks", () =>
         Effect.succeed(new Response(new ReadableStream({ pull: () => Promise.reject("no") }))),
       ),
@@ -155,6 +158,13 @@ test("an answer is done when all of it is read, and one that nobody reads is cut
     [201, "text/plain;charset=UTF-8", "whole"],
   );
   await assert.rejects((await ask("/breaks")).text());
+  // A small answer is done at once, whether its length is said or not.
+  const other = bridge(Layer.empty);
+  const answers = await other.run(webHandler(app).pipe(Effect.provide(storeWith([]))));
+  for (const path of ["/text", "/long"]) await answers(new Request(`http://a.test${path}`));
+  const quick = performance.now();
+  await other.close();
+  assert.ok(performance.now() - quick < 1_000);
   await (await ask("/live")).body?.cancel();
   const [read, listens, unread] = [await ask("/parts"), await ask("/live"), await ask("/parts")];
   const [all, heard] = [read.text(), listens.text()];
