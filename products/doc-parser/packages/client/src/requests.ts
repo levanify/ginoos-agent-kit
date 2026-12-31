@@ -120,7 +120,7 @@ const askOnce = Effect.fnUntraced(function* <A>(
 });
 
 /** Whatever goes wrong on the way, the service did not answer. */
-const noAnswer = (why: unknown) =>
+export const noAnswer = (why: unknown) =>
   new NoAnswer({ why: why instanceof Error ? why.message : String(why), wish: Duration.zero });
 
 /** The whole answer to one request. Whoever stops waiting for it closes the connection. */
@@ -132,7 +132,10 @@ const answerOf = (request: (signal: AbortSignal) => Promise<Response>) =>
     }),
     ({ reader }) =>
       reader
-        ? Effect.tryPromise(() => reader.cancel()).pipe(Effect.timeout("1 second"), Effect.ignore)
+        ? Effect.tryPromise({ try: () => reader.cancel(), catch: noAnswer }).pipe(
+            Effect.timeout("1 second"),
+            Effect.ignore,
+          )
         : Effect.void,
     { interruptible: true },
   ).pipe(

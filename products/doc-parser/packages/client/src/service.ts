@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Ref, Semaphore } from "effect";
 import type { Parsed } from "./answers.ts";
 import { endingOf } from "./endings.ts";
 import { type DocParserFailure, FileUnreadable, ParserUnavailable } from "./failures.ts";
-import { convert, TIME_IS_UP, tooLate } from "./requests.ts";
+import { convert, noAnswer, TIME_IS_UP, tooLate } from "./requests.ts";
 import { type Checked, checked, type DocParserSettings } from "./settings.ts";
 
 export class DocParser extends Context.Service<
@@ -36,9 +36,10 @@ export class DocParser extends Context.Service<
       );
     });
 
-    const ready = Effect.tryPromise((signal) =>
-      send(`${settings.url}/ready`, { signal, redirect: "manual" }),
-    ).pipe(
+    const ready = Effect.tryPromise({
+      try: (signal) => send(`${settings.url}/ready`, { signal, redirect: "manual" }),
+      catch: noAnswer,
+    }).pipe(
       Effect.timeout("5 seconds"),
       Effect.match({ onFailure: () => false, onSuccess: (res) => res.ok }),
       Effect.withSpan("DocParser.ready"),

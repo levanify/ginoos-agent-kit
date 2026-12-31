@@ -1,3 +1,12 @@
+# v0.4.0 · An entry for Effect
+
+For products that use the client:
+
+- Install `effect` 4.2.3 beside the client. It is the only thing that the client needs, and it was not needed before.
+- `docParser`, its options, results, errors and times are as before.
+- New: `@agent-doc-parser/client/effect` with `DocParser` as a service, and `FileUnreadable`, `ParserUnavailable` and
+  `ParserRefused` as typed failures.
+
 # v0.3.0 · Wrong settings and hostile files
 
 For products that use the client:

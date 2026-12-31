@@ -50,7 +50,29 @@ if (parser.reads('quote.pdf')) {
 | `unavailable` | the service | Keep the file and try later. |
 | `refused` | the settings | A person has to fix the key or the address. |
 
-The client has no dependencies and uses web APIs only. It is not on npm yet: `pnpm --filter @agent-doc-parser/client pack` makes a file you can install.
+Products on [Effect](https://effect.website) take the same client as a service. Its failures are typed, and an interruption stops the request:
+
+```ts
+import { DocParser } from '@agent-doc-parser/client/effect';
+
+const program = Effect.gen(function* () {
+  const parser = yield* DocParser;
+  return yield* parser.parse('quote.pdf', bytes);
+}).pipe(
+  Effect.catchTag('FileUnreadable', ({ message, next }) => noteWhy(message, next)),
+  Effect.provide(DocParser.layer({ url: 'http://localhost:5001', key: Redacted.make(key) })),
+);
+```
+
+| Failure | `code` | Status |
+|---|---|---|
+| `FileUnreadable` | `unreadable` | 422 |
+| `ParserUnavailable` | `unavailable` | 503 |
+| `ParserRefused` | `refused` | 500 |
+
+Each has a `message` and a `next` that says what to do. Make the layer once, because the limits count for each.
+
+The client needs `effect` 4.2.3 beside it, uses web APIs only and has no other dependency. It is not on npm yet: `pnpm --filter @agent-doc-parser/client pack` makes a file you can install.
 
 It does not read the old Office formats `.doc`, `.xls`, `.ppt` and `.rtf`: Docling needs LibreOffice for them, which its image does not have. `reads` says no to them.
 

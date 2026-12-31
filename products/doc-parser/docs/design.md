@@ -10,6 +10,8 @@ Several products need text out of files. Reading simple formats takes a few line
 
 **A client in between.** Products use `@agent-doc-parser/client` and see `parse(name, bytes)`. Retries, polling, options and the meaning of errors are in one place. If Docling is replaced, products do not notice.
 
+**One client in two forms.** The work is written once, with Effect, in `service.ts`. `@agent-doc-parser/client` gives it out as promises with a `DocParserError`, and `@agent-doc-parser/client/effect` as a service with typed failures. `index.ts` only translates: it runs the effect, turns a failure into the error, and hands an `AbortSignal` on as an interruption.
+
 **The queue engine, not the simple one.** `docling-serve` has three engines:
 
 | Engine | How it works | Why, or why not |

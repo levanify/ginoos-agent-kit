@@ -11,10 +11,17 @@ service. It has no server, no sign-in and no MCP tools of its own.
 
 | What you change | Where |
 | --- | --- |
-| What products call, retries, errors, the queue in the client | `packages/client/src/index.ts` |
+| What products on Effect call, the queue and the deadline | `packages/client/src/service.ts`, exported by `effect.ts` |
+| The same as promises. It only translates | `packages/client/src/index.ts` |
+| Requests, retries and pauses | `packages/client/src/requests.ts` |
+| What an answer or a status means | `packages/client/src/answers.ts`, plain functions |
+| Options and their limits | `packages/client/src/settings.ts` |
+| The kinds of failure, their status and advice | `packages/client/src/failures.ts` |
 | Which files are worth sending, and which have pages | `packages/client/src/endings.ts`, and an example in `live.test.ts` |
 | Limits, versions and networks of the service | `compose.yaml` and `deploy/kubernetes/`, always both |
 | A test of what a product gets | `packages/client/test/client.test.ts`, over HTTP with `stand-in.ts` |
+| A test of the words, requests and pauses | `words.test.ts` |
+| A test of the Effect entry | `effect.test.ts`, with `TestClock` |
 | A test of what the service may answer, or of time | `answers.test.ts` and `queue.test.ts`, with a clock that the test moves |
 | A file that could harm the service | `packages/client/test/hostile.ts`, one entry for each |
 | A small file of some kind for a test | a builder in `packages/client/test/documents.ts` |
@@ -24,7 +31,7 @@ service. It has no server, no sign-in and no MCP tools of its own.
 | Rule | Enforced by |
 | --- | --- |
 | `packages/client` uses web APIs only: no `node:` imports, `Buffer` or `process` | lint, and `types: []` in its build |
-| The package has no dependencies and works alone | `test/package.test.ts` |
+| The package needs `effect` in one exact version, and nothing else | `test/package.test.ts` |
 | Everything that a product can call is in `catalogue.json` with its tests | `catalogue.test.ts`, `scripts/standard.mjs` |
 | Parsing ends in time with a result or one of the three refusals, whatever the service says | `answers.test.ts` |
 | Compose and Kubernetes have the same versions, limits and rights. Images have exact versions | `test/deploy.test.ts` |
@@ -40,6 +47,7 @@ Nothing fails when you skip these, so read them.
 
 - An error says whose fault it is: `unreadable` the file's, `unavailable` the service's, `refused` the settings'. A caller
   throws a file away on the first and keeps it on the others, so a wrong code loses documents.
+- A new failure of the service gets one of the three kinds, or stays inside like `FileLost` and `NoAnswer`.
 - Nothing of Docling shows in what the client exports. Its names may change, ours may not.
 - Files are untrusted, and so is what a worker answers. Do not open a way out of a worker.
 - When you raise a version, read its release notes and let CI run the real service.
