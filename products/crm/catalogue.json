@@ -356,7 +356,7 @@
     ],
     "pnpm privacy restrict": [
       "tests/commands.test.ts: old linked tasks are found and restricted on the server",
-      "tests/crm.test.ts: offline privacy recovery protects history and retires cached write responses"
+      "tests/privacy.test.ts: offline privacy recovery protects history and retires cached write responses"
     ]
   },
   "panels": {

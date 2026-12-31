@@ -41,7 +41,7 @@ pnpm member rotate MEMBER_ID
 pnpm member revoke MEMBER_ID
 ```
 
-Give each agent its own member. The built-in database is for one process at a time, so stop CRM before you run a command. In containers that is `docker compose stop`, `docker compose run --rm crm node dist/src/member.js list` and `docker compose start`. With a Postgres server, commands run at any time.
+Give each agent its own member. With the built-in database, stop CRM before you run a command. In containers that is `docker compose stop`, `docker compose run --rm crm node dist/src/member.js list` and `docker compose start`. With a Postgres server, commands run at any time.
 
 These tokens open nothing once Agent Access is set. Its organizations start empty, and a workspace that was started without Agent Access cannot be moved into one yet.
 
@@ -55,6 +55,8 @@ CRM keeps everything in Postgres. Without settings, Postgres runs inside CRM and
 | `DATABASE_POOL` | The most connections of each CRM server. 5 if not set                                                                               |
 | `SQLITE_FILE`   | Fills a new, empty database on a server from the file of v0.3 or earlier. Later starts ignore it                                    |
 | `CRM_DB`        | Without a server: another folder, or the SQLite file of v0.3 or earlier                                                             |
+
+The built-in database is for one process at a time. A second one on the same computer is refused. A second container with the same volume is not, and can damage the data, so never run two.
 
 All organizations are in one database. Every query names its organization, and Postgres itself refuses to show or change the rows of any other.
 
