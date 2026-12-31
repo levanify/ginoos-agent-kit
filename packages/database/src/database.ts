@@ -352,7 +352,8 @@ const roleName = (role: string) => {
  */
 export const roleStep = (role: string) => `
 DO $$ BEGIN
-  -- Other databases may make the same role right now. Then this waits for them, fails, and finds it there.
+  -- Other databases may make the same role right now. Then this waits for them, fails, and finds it there. For a moment
+  -- it may also find the role without the right to it, because Postgres shows the one before the other.
   FOR attempt IN 1..20 LOOP
     BEGIN
       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${roleName(role)}') THEN
@@ -365,6 +366,7 @@ DO $$ BEGIN
     EXCEPTION
       WHEN duplicate_object OR unique_violation OR internal_error THEN PERFORM pg_sleep(0.05);
       WHEN insufficient_privilege THEN
+        IF attempt < 20 THEN PERFORM pg_sleep(0.05); CONTINUE; END IF;
         RAISE EXCEPTION 'This login may not make or use the role ${role}. It needs CREATEROLE, and all databases of one product on a server need the same login.';
     END;
   END LOOP;
