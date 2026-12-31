@@ -107,8 +107,8 @@ export const usualRefusals: Refusals = {
 };
 
 /** A value, or an effect that works it out from who calls. */
-export type Told<A, R> = A | Effect.Effect<A, never, R>;
-export const told = <A, R>(value: Told<A, R>): Effect.Effect<A, never, R> =>
+export type Told<A, R, E = never> = A | Effect.Effect<A, E, R>;
+export const told = <A, R, E = never>(value: Told<A, R, E>): Effect.Effect<A, E, R> =>
   Effect.isEffect(value) ? value : Effect.succeed(value);
 
 type Params = Readonly<Record<string, unknown>>;
@@ -149,8 +149,14 @@ export interface ProductAbout<
   >;
   readonly capabilities?: Params;
   readonly refusals?: Partial<Refusals>;
-  /** Whether this caller finds the tool in the list. Left out: whether the connection has the scope. */
-  readonly offers?: (action: AnyAction, scopes: readonly string[]) => Told<boolean, ROffers>;
+  /**
+   * Whether this caller finds the tool in the list. Left out: whether the connection has the scope. If it cannot be
+   * found out, the refusal is the answer to the whole list.
+   */
+  readonly offers?: (
+    action: AnyAction,
+    scopes: readonly string[],
+  ) => Told<boolean, ROffers, Refusal>;
   /** Whether this caller may call it at all. Left out: whether the connection has the scope. */
   readonly allows?: (action: AnyAction, scopes: readonly string[]) => boolean;
   /** The ID of what a call was about, from what was asked and answered. Never what somebody wrote. */

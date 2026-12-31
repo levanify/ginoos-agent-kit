@@ -13,5 +13,7 @@ runProduct(
     yield* Console.log(`http://127.0.0.1:${port}/`);
     return yield* Effect.never;
   }),
-  Layer.empty,
+  // With SLOW, something in it never closes.
+  Layer.effectDiscard(Effect.addFinalizer(() => (process.env.SLOW ? Effect.never : Effect.void))),
+  { longestStop: process.env.SLOW ? "300 millis" : "8 seconds" },
 );

@@ -55,6 +55,17 @@ const formatted = (name: string, says: string, pattern: RegExp) =>
     Schema.isPattern(pattern, shape({ format: { name, says, pattern: pattern.source } })),
   );
 
+/** Text that begins so, such as `Schema.String.check(startsWith("/"))`. */
+export const startsWith = (prefix: string) => {
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^${escaped}.*`);
+  const says = `string: must start with ${JSON.stringify(prefix)}`;
+  return Schema.isPattern(
+    pattern,
+    shape({ format: { name: "starts_with", says, pattern: pattern.source } }),
+  );
+};
+
 export const uuid = formatted(
   "uuid",
   "UUID",
