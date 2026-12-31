@@ -37,22 +37,26 @@ export function must<T>(value: T | undefined | null): T {
 /** Somebody in these organizations. */
 export const person = (owner: string, ...organizations: string[]): Who => ({ owner, organizations })
 export const whoOf = (a: Local) => person(a.owner, ...(a.organization ? [a.organization] : []))
-const opened: { db: Store; remove: () => Promise<void> }[] = [],
+const opened: { db: Store; remove: () => Promise<void>; again: boolean }[] = [],
   idle: Store[] = []
-/** An empty store. After the test, or `finished`, another one gets it, because a new database takes long to make. */
-export async function store() {
-  const used = idle.pop()
+/**
+ * An empty store. After the test, or `finished`, another one gets it, because a new database takes long to make.
+ * Not `again` for a test that moves the clock: a connection keeps timers, and the clock of the next test would
+ * take one of its own away in their place.
+ */
+export async function store(again = true) {
+  const used = again && idle.pop()
   if (used) {
     for (const table of ['accounts', 'sends', 'connecting']) await used.db.run('DELETE FROM ' + table)
     return used
   }
   const { url, remove } = await testDatabase()
   const db = await Store.open({ url, key })
-  opened.push({ db, remove })
+  opened.push({ db, remove, again })
   return db
 }
 export const finished = (db: Store) => void idle.push(db)
-afterEach(() => void idle.splice(0, idle.length, ...opened.map((o) => o.db)))
+afterEach(() => void idle.splice(0, idle.length, ...opened.filter((o) => o.again).map((o) => o.db)))
 after(async () => {
   for (const { db, remove } of opened) {
     await db.close()
@@ -132,10 +136,11 @@ export async function fake(
   provider: Provider,
   handler: (path: string, init: RequestInit) => Response | Promise<Response>,
   push: Config['push'] = {},
+  kept?: Store,
 ) {
   const people = signedIn(),
     one = people.person('One')
-  const db = await store()
+  const db = kept ?? (await store())
   const calls: { path: string; init: RequestInit }[] = []
   const mail = new Service(db, {
     origin,

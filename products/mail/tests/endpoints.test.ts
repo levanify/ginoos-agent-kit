@@ -3,7 +3,7 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose'
 import type { Provider } from '../src/sdk.ts'
-import { fake, must, origin, post, setup, whoOf } from './helpers.ts'
+import { fake, must, origin, post, setup, store, whoOf } from './helpers.ts'
 
 const push = {
   google: { topic: 't', subscription: 'sub', serviceAccount: 'push@example.com' },
@@ -19,7 +19,7 @@ async function notified(
   answer: (path: string) => Response | Promise<Response> = () => new Response(null, { status: 503 }),
 ) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const f = await fake(provider, answer, push)
+  const f = await fake(provider, answer, push, await store(false))
   await f.db.change(f.a, { watch: { id: 'lease', secret: 'lease-secret', renew: Date.now() + 1e9 } })
   /** How many syncs have started one second later. */
   const later = async () => {
