@@ -308,6 +308,15 @@ const withHeaders = (response: Response, headers: Readonly<Record<string, string
   return made;
 };
 
+const sayNo = (no: Refusal, refusals: Refusals): Response =>
+  Response.json(refusals.json(no), {
+    status: no.status,
+    ...(no.headers && { headers: { ...no.headers } }),
+  });
+/** The answer to what is not even a request that a route could get. */
+export const turnAway = <R>({ refusals = usualRefusals, headers = {} }: App<R>, no: Refusal) =>
+  withHeaders(sayNo(no, refusals), headers);
+
 /** Answers one request. It never fails: what goes wrong is logged, and answered as `broken`. */
 export function handlerOf<R>(
   app: App<R>,
@@ -336,11 +345,7 @@ export function handlerOf<R>(
     else {
       const where = `${given.method} ${found?.route.path ?? ""}`;
       const no = yield* outside(exit.cause, refusals, where, traceOf(given));
-      if (isRespond(no)) response = no.response;
-      else {
-        const init = { status: no.status, ...(no.headers && { headers: { ...no.headers } }) };
-        response = Response.json(refusals.json(no), init);
-      }
+      response = isRespond(no) ? no.response : sayNo(no, refusals);
     }
     if (given.method === "HEAD" && response.body) {
       // Nobody reads it, so what makes it would go on for ever.
