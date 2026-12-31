@@ -6,7 +6,15 @@
 import { type Cause, Effect, Exit, Schema } from "effect";
 import type { Action, Reply } from "./action.ts";
 import type { Refusal } from "./errors.ts";
-import { type Entered, outside, type Product, perform, type ToolResult, told } from "./product.ts";
+import {
+  type Entered,
+  isRespond,
+  outside,
+  type Product,
+  perform,
+  type ToolResult,
+  told,
+} from "./product.ts";
 
 type Json = Readonly<Record<string, unknown>>;
 type Id = string | number;
@@ -121,7 +129,8 @@ const answerTo = Effect.fnUntraced(function* <R, S>(
     });
   };
   const kept = isNewest ? { ttlMs: 0, cacheScope: "private" } : {};
-  const own = product.methods?.[method];
+  // Every object has things such as `toString`, and those are no methods.
+  const own = Object.hasOwn(product.methods ?? {}, method) && product.methods?.[method];
   if (own) return { ...kept, ...(yield* own(params)) };
   switch (method) {
     case "initialize": {
@@ -200,14 +209,15 @@ const whyNot = Effect.fnUntraced(function* (
   cause: Cause.Cause<Wrong | Refusal>,
   { refusals }: Product<never>,
   { id = null, method }: { readonly id?: Id | null | undefined; readonly method: string },
+  trace: string | null,
 ): Effect.fn.Return<Answered> {
   const error = Exit.findErrorOption(Exit.failCause(cause));
   if (error._tag === "Some" && error.value instanceof Wrong) {
     const { code, message, data } = error.value;
     return { status: code === NO_METHOD ? 404 : 200, body: failed(id, code, message, data) };
   }
-  const refusal = yield* outside(cause, refusals, method);
-  if ("response" in refusal) return { status: 200, body: failed(id, INTERNAL, "Internal error") };
+  const refusal = yield* outside(cause, refusals, method, trace);
+  if (isRespond(refusal)) return { status: 200, body: failed(id, INTERNAL, "Internal error") };
   const code = refusal.status < 500 ? INVALID_PARAMS : INTERNAL;
   return { status: 200, body: failed(id, code, refusal.message) };
 });
@@ -237,7 +247,7 @@ const respond = Effect.fnUntraced(function* <R, S>(
   const exit = yield* Effect.provideContext(work, entered.services);
   if (Exit.isSuccess(exit))
     return { status: 200, body: { jsonrpc: "2.0", id, result: exit.value } };
-  return yield* whyNot(exit.cause, product as unknown as Product<never>, message);
+  return yield* whyNot(exit.cause, product as unknown as Product<never>, message, asked.trace);
 });
 
 const NAMED: Readonly<Record<string, string>> = {
@@ -282,7 +292,7 @@ function disagreement(headers: Headers, message: Message): Answered | undefined 
   if (id !== null && !isRecord(meta[CAPABILITIES]))
     return wrong(INVALID_PARAMS, `Invalid _meta envelope: ${CAPABILITIES}: missing`);
   if (headers.get("mcp-method") !== method) return disagree("the Mcp-Method header");
-  const field = NAMED[method];
+  const field = Object.hasOwn(NAMED, method) ? NAMED[method] : undefined;
   if (field !== undefined && fromHeader(headers.get("mcp-name")) !== params[field])
     return disagree("the Mcp-Name header");
   return undefined;

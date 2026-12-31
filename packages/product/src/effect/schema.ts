@@ -14,6 +14,7 @@ export {
   record,
   type Shape,
   shapeIn,
+  startsWith,
   telling,
   trimmed,
   url,
