@@ -46,7 +46,7 @@ Use the returned revision and task key for the next write. Repeating the same re
 
 ## Edits
 
-See [the runtime schemas](../src/model.ts) for exact keys and limits. The root export exposes `change`, `edit` and `filters` as Zod schemas.
+See [the runtime schemas](../src/model.ts) for exact keys and limits. The root export exposes `change`, `edit` and `filters`. `parse(value)` gives the checked value or throws a `KanbanError`, and `safeParse(value)` says which without throwing. `agent-kanban-sdk/effect` has them as Effect schemas.
 
 - `createProject` takes a name and optional description. Project keys start with a capital letter and have up to 12 uppercase letters or digits. Initial column IDs are backlog, todo, doing, review and done.
 - `configure` accepts name, description, archived or a complete ordered columns array. Each entry has id, name, stage and limit. Stages are backlog, todo, active, done or canceled. A null limit is unlimited. Move every task including archived tasks out before removing a column. Only the creator or an organization admin can configure a project.
@@ -62,5 +62,7 @@ See [the runtime schemas](../src/model.ts) for exact keys and limits. The root e
 The Node SDK trusts the calling process. Construct a fresh session for every request from verified identity and directory data. A session is a snapshot of permissions. Never accept it from a client or reuse one after membership changes. The bundled server handles this for you. In a large organization `members` can be short: open a workspace with the actor alone, ask your directory about the actor and the IDs that `workspace.concerns(change)` gives, and commit in a session with those who are still members, and with everybody whom you asked about in `asked`. If a task got another assignee meanwhile, the commit is refused with `conflict`: ask again. See [the runnable example](../examples/team.mjs).
 
 `await Kanban.open(url, { pool, sqliteFile })` takes `postgres://...`, a folder for the built-in Postgres, or `memory:`, which is also what it opens without a URL. The SQLite file of a version before 0.4.0 moves by itself into `<file>.postgres`. For a server name it in `sqliteFile`. Everything of a workspace gives a promise. `db.ping()` fails when the database does not answer.
+
+A program with [Effect](https://effect.website) imports `agent-kanban-sdk/effect`: `Boards` is the same as a service, `boardsIn(url)` its layer, and each refusal is an error with a tag. `effect` 4.2.3 is a dependency of this package. Use the same version.
 
 The SDK stores one JSON snapshot per project plus append-only history and a private inbox. Changes to one project happen one after the other, also when several servers share the database. Every row has its organization, and rules in the database keep a query from the rows of others. A folder is for one process: a second one is refused. The folder has to be on a local disk. Stop the server before you copy it. The browser polls for changes every 15 seconds while idle. Large boards and high write concurrency need separate benchmarking.

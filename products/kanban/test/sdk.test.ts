@@ -1,6 +1,8 @@
 /** What a host that embeds the SDK builds on, beyond the edits and filters of edits.test.ts. */
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { Effect } from "effect";
+import * as effects from "../dist/effect.js";
 import {
   change,
   defaults,
@@ -227,4 +229,32 @@ test("a closed database is not used again", async () => {
   await db.close();
   await assert.rejects(() => w.list(), /closed/);
   await assert.rejects(() => db.ping(), /closed/);
+});
+
+test("a program with Effect has the same boards, and refusals with a tag", async () => {
+  const boards = Effect.flatMap(effects.Boards, ({ in: open }) =>
+    open({
+      ...{ organization: "red", actor: ana, members: [ana] },
+      ...{ admin: false, write: true },
+    }),
+  );
+  const program = Effect.gen(function* () {
+    const w = yield* boards;
+    const none = yield* w
+      .get(project)
+      .pipe(Effect.catchTag("Missing", ({ code }) => Effect.succeed(code)));
+    const edits: Edit[] = [{ type: "createProject", name: "Web" }];
+    const { revision } = yield* w.commit({ project, edits });
+    const twice = yield* w
+      .commit({ project, edits, expectedRevision: 0 })
+      .pipe(
+        Effect.catchTag("Conflict", ({ status }) => Effect.succeed(status)),
+      );
+    const { name } = yield* w.get(project);
+    return [none, revision, twice, name];
+  });
+  const said = await Effect.runPromise(
+    program.pipe(Effect.provide(effects.boardsIn("memory:"))),
+  );
+  assert.deepEqual(said, ["missing", 1, 409, "Web"]);
 });

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { edit, filters } from "../dist/effect.js";
+import * as effects from "../dist/effect.js";
 import * as sdk from "../dist/index.js";
 import { toolNames } from "../dist/tools.js";
 import { actions } from "../web/actions.ts";
@@ -33,8 +33,11 @@ test("every tool, address, function, command and panel is in the catalogue", asy
       ...Object.keys(sdk),
       ...["open", "for", "ping", "close"].map((name) => "Kanban." + name),
       ...Object.keys(workspace).map((name) => "workspace." + name),
-      ...edit.members.map(({ fields }) => "edit " + fields.type.literal),
-      ...Object.keys(filters.fields).map((name) => "filter " + name),
+      ...Object.keys(effects).map((name) => "effect " + name),
+      ...effects.edit.members.map(
+        ({ fields }) => "edit " + fields.type.literal,
+      ),
+      ...Object.keys(effects.filters.fields).map((name) => "filter " + name),
     ],
     commands: [...Object.keys(json("package.json").bin), "agent-kanban --demo"],
     panels: [
