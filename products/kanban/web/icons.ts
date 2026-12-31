@@ -35,7 +35,7 @@ import {
   UserRoundCheck,
   SquareKanban,
 } from "lucide";
-import { html } from "./html.js";
+import { html } from "./html.ts";
 
 const icons = {
   Plus,

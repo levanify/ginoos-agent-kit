@@ -1,6 +1,6 @@
-import type { Action } from "./actions.js";
-import { type Html, html } from "./html.js";
-import { type Icon, icon } from "./icons.js";
+import type { Action } from "./actions.ts";
+import { type Html, html } from "./html.ts";
+import { type Icon, icon } from "./icons.ts";
 
 /** A button with its name on it. A click goes to the handler of its action in app.ts. */
 export const btn = (

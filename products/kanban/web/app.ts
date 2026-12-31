@@ -1,11 +1,11 @@
-import { select } from "../src/engine.js";
+import { select } from "../src/select.js";
 import type { Project } from "../src/model.js";
-import type { Action } from "./actions.js";
-import { api, whoAmI } from "./api.js";
-import { btn, taskButton } from "./controls.js";
-import { close, modal, open, opened, root, warn } from "./dialog.js";
-import { click } from "./editing.js";
+import type { Action } from "./actions.ts";
+import { whoAmI } from "./api.ts";
+import { btn, taskButton } from "./controls.ts";
+import { close, modal, open } from "./dialog.ts";
 import {
+  click,
   colForm,
   cycleForm,
   filterForm,
@@ -14,28 +14,34 @@ import {
   step,
   taskForm,
   viewForm,
-} from "./forms.js";
-import { $, append, html } from "./html.js";
-import { draw } from "./icons.js";
-import { state, type Tab, tabs } from "./state.js";
-import { card } from "./views.js";
-import { generation, load, render, switchTo } from "./workspace.js";
+} from "./forms.ts";
+import { $, append, type Html, html } from "./html.ts";
+import { draw } from "./icons.ts";
+import { tabs } from "./model.ts";
+import { apiIn, react } from "./perform.ts";
+import { dispatch, now, onChange, warn } from "./store.ts";
+import { card, today } from "./views.ts";
 
 const orElse = <T>(list: T[], none: string) =>
   list.length ? list : html`<p>${none}</p>`;
+const list = (title: string, content: Html) => open({ title, content });
+const api = () => apiIn(now().organization);
 const isIn = <T extends object>(
   list: T,
   name: string,
 ): name is string & keyof T => Object.hasOwn(list, name);
 
+/** On a phone, the menu is over the board. */
+const showBoard = () => document.body.classList.remove("show");
+
 /** What works without a project. The value is that of the button that was clicked. */
 const anywhere = {
   menu: () => document.body.classList.toggle("show"),
   close: () => modal.close(),
-  refresh: () => load(),
+  refresh: () => dispatch({ type: "load" }),
   agents() {
-    const { address, key, page } = state.me.connecting;
-    open(
+    const { address, key, page } = now().me.connecting;
+    list(
       "Connect agent",
       html`<p>Use this Streamable HTTP MCP address in your agent.</p>
         <code>${address}</code>${
@@ -48,13 +54,17 @@ const anywhere = {
   new: projectForm,
   project(key: string) {
     modal.close();
-    return switchTo(key);
+    showBoard();
+    dispatch({ type: "project", key });
   },
   async inbox(before: string) {
-    const notes = await api("inbox", before ? { before: Number(before) } : {});
+    const notes = await api()(
+      "inbox",
+      before ? { before: Number(before) } : {},
+    );
     const [latest] = notes,
       oldest = notes.at(-1);
-    open(
+    list(
       "Inbox",
       html`${latest && notes.some((n) => !n.seen) && btn("seen", "Mark all read", "SquareCheckBig", String(latest.id))}${orElse(
         notes.map((n) =>
@@ -71,42 +81,35 @@ const anywhere = {
     );
   },
   async seen(through: string) {
-    const form = opened();
-    await api("markRead", { through: Number(through) });
-    close(form);
-    await load();
+    const { dialog } = now();
+    await api()("markRead", { through: Number(through) });
+    if (dialog) close(dialog.id);
+    dispatch({ type: "load" });
   },
   async mine() {
-    const tasks = await api("search", {
-      filter: { assignee: state.space.actor.id, closed: false },
+    const tasks = await api()("search", {
+      filter: { assignee: now().space.actor.id, closed: false },
     });
-    open(
+    list(
       "My open tasks",
       html`${orElse(tasks.map(card), "No open tasks assigned to you.")}`,
     );
   },
   archive() {
-    const { project, space } = state;
-    open(
+    const { project, space } = now();
+    list(
       "Archive",
       html`<h3>Projects</h3>
         ${space.projects
           .filter((x) => x.archived)
           .map((x) => btn("project", x.name, "Folder", x.key))}
         <h3>Tasks in this project</h3>
-        ${project && select(project, { archived: true }).map(card)}`,
+        ${project && select(project, { archived: true }, today()).map(card)}`,
     );
   },
-  async task(id: string) {
-    const [key = ""] = id.split("-");
-    document.body.classList.remove("show");
-    if (key !== state.current) await switchTo(key);
-    const { project } = state;
-    if (project)
-      taskForm(
-        project,
-        project.tasks.find((t) => t.id === id),
-      );
+  task(id: string) {
+    showBoard();
+    dispatch({ type: "task", id });
   },
 } satisfies Partial<Record<Action, (value: string) => unknown>>;
 
@@ -115,7 +118,7 @@ const inProject: Record<
   (p: Project, value: string, button: HTMLElement) => unknown
 > = {
   tab(_, name) {
-    if (isIn(tabs, name)) goTo(name);
+    if (isIn(tabs, name)) dispatch({ type: "tab", tab: name });
   },
   add: (p, column) => taskForm(p, undefined, column),
   hideTask: (_, task) => click({ type: "archive", task, archived: true }),
@@ -145,11 +148,11 @@ const inProject: Record<
   hideProject: () => click({ type: "configure", archived: true }),
   restoreProject: () => click({ type: "configure", archived: false }),
   async activity(p) {
-    const events = await api("history", {
+    const events = await api()("history", {
       project: p.key,
       after: Math.max(0, p.revision - 100),
     });
-    open(
+    list(
       p.name + " · Activity",
       html`${events
         .reverse()
@@ -165,25 +168,21 @@ const inProject: Record<
   cycle: cycleForm,
   saveView: viewForm,
   view(p, name) {
-    state.filter = { ...p.views.find((x) => x.name === name)?.filter };
-    document.body.classList.remove("show");
-    goTo("List");
+    const filter = { ...p.views.find((x) => x.name === name)?.filter };
+    showBoard();
+    dispatch({ type: "filter", filter, tab: "List" });
   },
-  reset() {
-    state.filter = {};
-    render();
-  },
+  reset: () => dispatch({ type: "filter", filter: {} }),
   filters: filterForm,
 };
-function goTo(tab: Tab) {
-  state.tab = tab;
-  render();
-}
 async function handle(action: string, value: string, button: HTMLElement) {
   if (isIn(anywhere, action)) await anywhere[action](value);
   else if (!isIn(inProject, action)) throw Error("Unknown action " + action);
-  else if (!state.project) warn("Create a project first");
-  else await inProject[action](state.project, value, button);
+  else {
+    const { project } = now();
+    if (project) await inProject[action](project, value, button);
+    else warn("Create a project first");
+  }
 }
 
 const closest = (e: Event, query: string) =>
@@ -229,38 +228,34 @@ document.ondrop = (e) => {
       task: drag,
       column,
       ...(before ? { before } : {}),
-    }).catch(warn);
+    });
+};
+document.oninput = (e) => {
+  const { target } = e;
+  if (target instanceof HTMLInputElement && target.id === "search")
+    dispatch({ type: "search", text: target.value });
+};
+document.onchange = (e) => {
+  const { target } = e;
+  if (target instanceof HTMLSelectElement && target.id === "org")
+    dispatch({ type: "organization", id: target.value });
 };
 
 /** Shows what others changed, unless that would disturb what somebody is doing. */
 async function refresh() {
-  const busy = () =>
-    modal.open ||
+  const { dialog, run } = now();
+  if (
+    dialog ||
     drag ||
     document.hidden ||
-    document.activeElement?.tagName === "INPUT";
-  if (busy()) return;
-  const run = generation();
-  const next = await api("workspace", {});
-  if (
-    run === generation() &&
-    !modal.open &&
-    JSON.stringify(next) !== JSON.stringify(state.space)
+    document.activeElement?.tagName === "INPUT"
   )
-    await load();
-}
-async function start() {
-  state.me = await whoAmI();
-  const [first] = state.me.organizations;
-  if (!first) {
-    root.textContent = "Join an organization in Agent Access to start.";
     return;
-  }
-  state.organization = first.id;
-  await load();
-  setInterval(() => refresh().catch(warn), 15000);
+  const space = await api()("workspace", {});
+  dispatch({ type: "looked", run, space });
 }
-start().catch((e) => {
-  root.textContent = "Could not open this workspace.";
-  warn(e);
-});
+onChange(react);
+whoAmI().then((me) => {
+  dispatch({ type: "started", me });
+  if (now().organization) setInterval(() => refresh().catch(warn), 15000);
+}, warn);
