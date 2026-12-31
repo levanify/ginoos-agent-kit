@@ -1,4 +1,5 @@
 /** The product in docs/effect.md as a repository of its own: the smallest one that meets the standard. */
+import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import {
   chmodSync,
@@ -13,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { test } from "node:test";
 import { promisify } from "node:util";
 
 const here = resolve(import.meta.dirname, "..");
@@ -187,4 +189,47 @@ export function copyOf(product: Folder) {
   const folder = mkdtempSync(join(tmpdir(), "kit-notes-"));
   cpSync(product.folder, folder, { recursive: true, verbatimSymlinks: true });
   return at(folder);
+}
+
+export type Change = (product: Folder) => void;
+export type Settings = {
+  map?: Line[];
+  old?: string[];
+  wrongImports?: string[];
+  places?: string;
+  ownEdge?: string | string[];
+};
+export const settings = (product: Folder, by: (now: Settings) => Settings) =>
+  product.edit("standard.json", (text) => JSON.stringify(by(JSON.parse(text))));
+export const line = (product: Folder, one: Line) =>
+  settings(product, (now) => ({ ...now, map: [...(now.map ?? []), one] }));
+export const add =
+  (path: string, code: string): Change =>
+  ({ edit }) =>
+    edit(path, (text) => `${text}\n${code}\n`);
+export const notes = "src/notes.ts";
+export const work = "const work = Effect.fail('no' as const);\n";
+/** What the standard says about a copy with one change. */
+export async function judged(product: Folder, change: Change, ...more: string[]) {
+  await using copy = copyOf(product);
+  change(copy);
+  return await copy.standard(...more);
+}
+/** One test for each mistake, and one for each good change. */
+export function cases(
+  product: () => Folder,
+  mistakes: Record<string, [RegExp, Change]>,
+  good: Record<string, Change> = {},
+) {
+  for (const [name, [expected, change]] of Object.entries(mistakes))
+    test(`refuses ${name}`, async () => {
+      const { passed, says } = await judged(product(), change);
+      assert.match(says, expected);
+      assert.equal(passed, false);
+    });
+  for (const [name, change] of Object.entries(good))
+    test(`accepts ${name}`, async () => {
+      const { passed, says } = await judged(product(), change, "--write");
+      assert.ok(passed, says);
+    });
 }

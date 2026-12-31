@@ -11,6 +11,13 @@ test("every example of the guide compiles, and meets the standard", async () => 
   assert.ok(passed, says);
   assert.deepEqual(await product.typecheck(), []);
 });
+test("standard/effect.json is what the standard writes for the example", async () => {
+  await using product = await smallProduct();
+  const [kept, made] = ["standard/effect.json", `${product.folder}/effect.json`].map((path) =>
+    readFileSync(path, "utf8"),
+  );
+  assert.equal(kept, made);
+});
 test("the type check sees a mistake in an example", async () => {
   await using product = await smallProduct();
   product.edit("src/notes.ts", (text) => text.replace("yield* db.run(", "db.run("));

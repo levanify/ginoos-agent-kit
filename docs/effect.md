@@ -13,6 +13,7 @@ The examples are one small product, and `tests/effect-guide.test.ts` compiles an
 
 IDs are branded, so an ID of one thing cannot be used for another. Data from outside is decoded once, at the edge. Inside, trust the type.
 An error that the caller can act on is a `refusal`: a status, a code for programs, and `next`, which says what to do.
+The product package has common ones ready: `NotFound`, `Conflict`, `Invalid`, `NotAllowed`, `Unavailable`. Make one of your own when code has to tell it apart.
 
 ```ts
 // src/note.ts
@@ -126,7 +127,8 @@ export const appendToNote = action({
 
 ## Settings, start and promises (`settings`, `start`, `runtime`)
 
-All settings are in one file. Secrets are `Config.Redacted`. The start file builds the layers once and runs the program.
+All settings are in one file. Secrets are `Config.Redacted`. The start file builds the layers once and runs the program with `runProduct`.
+How the edge puts actions behind HTTP and MCP (`product`, `httpApp`, `mcpRoute`) is in `packages/product/README.md` of agent-kit.
 
 ```ts
 // src/settings.ts

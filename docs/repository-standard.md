@@ -131,7 +131,7 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
   With Effect it adds one mistake of each kind, such as an effect that never runs, in every part that has moved.
   Run it yourself with `node scripts/standard.mjs --prove`.
 
-`tests/standard.test.ts` and `tests/effect-standard.test.ts` try each known way around. This is made for an agent that is stuck and
+`tests/standard.test.ts`, `tests/effect-standard.test.ts` and `tests/effect-patterns.test.ts` try each known way around. This is made for an agent that is stuck and
 takes a shortcut, not for somebody who attacks. What stays open: whoever has the rights of an administrator on GitHub can
 switch the protection of `main` off, and a test can still check too little. For the second, break the code on purpose.
 

@@ -51,7 +51,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
 | `packages/product` has no dependencies and runs in a browser, but for `check.ts` | `packages/product/test/check.test.ts` |
 | All repositories have the same standard | the guard on each pull request, and `pnpm fleet` every night |
-| No known way around the standard works | `tests/standard.test.ts`, `tests/effect-standard.test.ts` |
+| No known way around the standard works | `tests/standard.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
 | The examples of `docs/effect.md` compile and meet the standard | `tests/effect-guide.test.ts` |
 | Folders that have moved to Effect stay moved, and imports go only where the map allows | the standard, from `standard.json` |
 
