@@ -28,25 +28,6 @@ export {
   TooMany,
   Unavailable,
 } from "./errors.ts";
-export { explain, type Problem, problemText } from "./explain.ts";
-export {
-  dropping,
-  email,
-  int,
-  isoDate,
-  isoDateTime,
-  isoDateTimeOffset,
-  keeping,
-  nothing,
-  oneOf,
-  reading,
-  record,
-  trimmed,
-  url,
-  urlOf,
-  uuid,
-  withDefault,
-} from "./fields.ts";
 export {
   type App,
   type Ask,
@@ -75,7 +56,6 @@ export {
   within,
 } from "./http.ts";
 export { Ids, newId } from "./ids.ts";
-export { inputJsonSchema } from "./json-schema.ts";
 export { type Lanes, makeLanes } from "./lanes.ts";
 export { answerLine, answerMcp } from "./mcp.ts";
 export { type ApiOptions, describe } from "./openapi.ts";
@@ -96,4 +76,5 @@ export {
   type ToolResult,
   usualRefusals,
 } from "./product.ts";
+export * from "./schema.ts";
 export { SettingsWrong, settings } from "./settings.ts";

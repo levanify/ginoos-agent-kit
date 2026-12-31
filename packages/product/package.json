@@ -13,6 +13,7 @@
     "./testing": "./src/testing.ts",
     "./effect": "./src/effect/index.ts",
     "./effect/node": "./src/effect/node.ts",
+    "./effect/schema": "./src/effect/schema.ts",
     "./effect/testing": "./src/effect/testing.ts"
   },
   "files": [
@@ -49,6 +50,10 @@
       "./effect/node": {
         "types": "./dist/effect/node.d.ts",
         "default": "./dist/effect/node.js"
+      },
+      "./effect/schema": {
+        "types": "./dist/effect/schema.d.ts",
+        "default": "./dist/effect/schema.js"
       },
       "./effect/testing": {
         "types": "./dist/effect/testing.d.ts",

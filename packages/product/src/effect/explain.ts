@@ -1,5 +1,5 @@
 /** Says what is wrong with some input, in the words that agents and people know from before. */
-import { Schema, SchemaAST, SchemaIssue } from "effect";
+import { Result, Schema, SchemaAST, SchemaIssue } from "effect";
 import { reading, shapeIn } from "./fields.ts";
 import { checksOf, notesOf } from "./json-schema.ts";
 
@@ -34,7 +34,7 @@ const messageOf = (ast: SchemaAST.AST): string | undefined => {
 
 /** What the input should have been, for an input of another kind. */
 function mismatch(ast: SchemaAST.AST, input: unknown): string {
-  const own = messageOf(ast);
+  const own = shapeIn(notesOf(ast), "tell")?.(input) ?? messageOf(ast);
   if (own !== undefined) return own;
   const expected = (kind: string) => `Invalid input: expected ${kind}, received ${kindOf(input)}`;
   const notes = notesOf(ast),
@@ -106,7 +106,10 @@ function limit(
     format = shapeIn(annotations, "format"),
     many = Array.isArray(input),
     size = many ? (input as readonly unknown[]).length : lengthOf(String(input));
-  const say = (message: string) => ({ message: annotations?.message ?? message, isLimit: true });
+  const say = (message: string) => ({
+    message: annotations?.message ?? message,
+    isLimit: !filter.aborted,
+  });
   if (format !== undefined) return say(`Invalid ${format.says}`);
   if (shapeIn(annotations, "whole") === true)
     return {
@@ -317,9 +320,11 @@ function ofObject(
     // What stands under a name that does not fit does not matter. Everything else comes in the order of the input.
     const order = typeof input === "object" && input !== null ? Object.keys(input) : [],
       nameOf = (problem: Found) => String(problem.path[path.length] ?? ""),
-      misnamed = new Set(all.filter(({ message }) => message === badName).map(nameOf));
+      isMisnamed = (problem: Found) =>
+        problem.message === badName && problem.path.length === path.length + 1,
+      misnamed = new Set(all.filter(isMisnamed).map(nameOf));
     return all
-      .filter((problem) => problem.message === badName || !misnamed.has(nameOf(problem)))
+      .filter((problem) => isMisnamed(problem) || !misnamed.has(nameOf(problem)))
       .toSorted((a, b) => order.indexOf(nameOf(a)) - order.indexOf(nameOf(b)));
   }
   const isUnknown = (issue: Issue) =>
@@ -333,7 +338,21 @@ function ofObject(
   const known = issues
     .filter((issue) => !isUnknown(issue))
     .flatMap((issue) => found(issue, path, inside(ast, issue)));
-  return [...known, { path, message, isLimit: true }];
+  const unread = { path, message, isLimit: true };
+  return known.length > 0 ? [...known, unread] : [unread, ...ownChecks(ast, input, path)];
+}
+/** Checks of an object that Effect did not come to, because the object has fields that are not known. */
+function ownChecks(
+  ast: SchemaAST.Objects,
+  input: unknown,
+  path: readonly PropertyKey[],
+): readonly Found[] {
+  if (ast.checks === undefined) return [];
+  const read = Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(ast), {
+    ...reading,
+    onExcessProperty: "ignore",
+  })(input);
+  return Result.isSuccess(read) ? [] : found(read.failure.issue, path);
 }
 /** The schema of the place that a problem is about. */
 function inside(ast: SchemaAST.AST, issue: Issue): SchemaAST.AST | undefined {
@@ -351,7 +370,7 @@ function union(issue: SchemaIssue.AnyOf, path: readonly PropertyKey[]): readonly
     input = inputOf(issue),
     one = (message: string, at = path): readonly Found[] => [{ path: at, message, isLimit: false }],
     wanted = present(ast),
-    own = messageOf(ast),
+    own = shapeIn(notesOf(ast), "tell")?.(input) ?? messageOf(ast),
     tag = shapeIn(notesOf(ast), "tag");
   if (wanted.length === 1 && wanted[0] !== undefined)
     return issues.length === 0
@@ -362,26 +381,39 @@ function union(issue: SchemaIssue.AnyOf, path: readonly PropertyKey[]): readonly
   if (tag !== undefined) {
     if (typeof input !== "object" || input === null || Array.isArray(input))
       return one(mismatch(ast, input));
-    const tags = wanted.map((type) => tagOf(type, tag)),
-      at = tags.indexOf(Reflect.get(input, tag));
-    if (at < 0)
+    const tags = wanted.map((type) => tagsOf(type, tag)),
+      given = Reflect.get(input, tag),
+      // Effect tries every member whose tag can be several things, besides the one that was meant.
+      tried = tags.filter((all) => all.length > 1 || all.includes(given));
+    if (!tags.some((all) => all.includes(given)))
       return one(
         own ??
-          `Invalid discriminator value. Expected ${tags.map((value) => `'${value}'`).join(" | ")}`,
+          `Invalid discriminator value. Expected ${tags
+            .flat()
+            .map((value) => `'${value}'`)
+            .join(" | ")}`,
         [...path, tag],
       );
-    return issues.flatMap((inner) => found(inner, path));
+    return issues.flatMap((inner, index) =>
+      tried[index]?.includes(given) === true ? found(inner, path) : [],
+    );
   }
   const each = issues.map((inner) => found(inner, path)),
     near = each.filter((problems) => problems.every(({ isLimit }) => isLimit)),
     [only] = near;
   return near.length === 1 && only !== undefined ? only : one(own ?? "Invalid input");
 }
-function tagOf(ast: SchemaAST.AST, tag: string): unknown {
-  const field = SchemaAST.toEncoded(ast);
-  if (!SchemaAST.isObjects(field)) return undefined;
-  const type = field.propertySignatures.find(({ name }) => name === tag)?.type;
-  return type !== undefined && SchemaAST.isLiteral(type) ? type.literal : undefined;
+/** What the field that tells a member apart can be. */
+function tagsOf(ast: SchemaAST.AST, tag: string): readonly unknown[] {
+  const encoded = SchemaAST.toEncoded(ast);
+  if (SchemaAST.isUnion(encoded)) return encoded.types.flatMap((type) => tagsOf(type, tag));
+  if (!SchemaAST.isObjects(encoded)) return [];
+  const type = encoded.propertySignatures.find(({ name }) => name === tag)?.type;
+  if (type === undefined) return [];
+  if (SchemaAST.isLiteral(type)) return [type.literal];
+  return SchemaAST.isUnion(type)
+    ? type.types.flatMap((one) => (SchemaAST.isLiteral(one) ? [one.literal] : []))
+    : [];
 }
 
 /** Everything that is wrong. Decode with `reading`, so that all problems are there and say what they got. */
