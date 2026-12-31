@@ -12,7 +12,7 @@ Use a small, controlled pilot with test accounts. The mail service can read, cha
 
 ### The database
 
-The data is in Postgres. Without more settings that is the folder `data/mail.postgres`, and nothing has to be installed. Only one server can use a folder.
+The data is in Postgres. Without more settings that is the folder `data/mail.postgres`, and nothing has to be installed. Only one process can use a folder at a time, so stop Agent Mail before another program opens it.
 
 | Setting | |
 | --- | --- |

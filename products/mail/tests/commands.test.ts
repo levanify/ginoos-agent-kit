@@ -51,7 +51,9 @@ async function started(cwd: string, env: Record<string, string>) {
   const PORT = await freePort()
   const child = spawn(process.execPath, [main], { cwd, env: { ...path, PORT, ...env } })
   running.push(child)
-  let said = ''
+  let said = '',
+    moved = ''
+  child.stderr.on('data', (some) => (moved += String(some)))
   const listens = new Promise<void>((resolve) =>
     child.stdout.on('data', (some) => {
       said += String(some)
@@ -63,7 +65,7 @@ async function started(cwd: string, env: Record<string, string>) {
   stopped.catch(() => {})
   const url = 'http://127.0.0.1:' + PORT
   const api = (cookie = '') => fetch(url + '/api/overview', { headers: { 'x-mail-client': '1', cookie } })
-  return { said, url, api, child }
+  return { said, moved, url, api, child }
 }
 
 const live = { OWNER_KEY: 'owner-key-of-a-test', MAIL_KEY: Buffer.alloc(32, 1).toString('base64') }
@@ -112,12 +114,12 @@ test('start moves the file of 0.1.0 once, keeps it, and later does without it', 
   const settings = { ...live, MAIL_KEY: key.toString('base64') }
   const env = url === 'memory:' ? settings : { ...settings, DATABASE_URL: url, SQLITE_FILE: file }
   const once = await started(cwd, env)
-  assert.match(once.said, /^Moved \d+ rows from .*mail\.sqlite to Postgres/)
+  assert.match(once.moved, /^Moved \d+ rows from .*mail\.sqlite to Postgres/)
   assert.equal(await stop(once.child), 0)
   assert.ok(readFileSync(file).equals(readFileSync(first)))
   rmSync(file)
   const again = await started(cwd, env)
-  assert.doesNotMatch(again.said, /Moved/)
+  assert.equal(again.moved, '')
   assert.equal((await again.api()).status, 401)
   assert.equal(await stop(again.child), 0)
   assert.equal(existsSync(file + '.postgres'), url === 'memory:')
