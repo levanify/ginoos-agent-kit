@@ -30,10 +30,14 @@ const parameter = (name: string, schema: object, place = "path", required = true
 const text = { type: "string" };
 const video = parameter("video", { type: "string", format: "uuid" });
 
-const own = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(bytes);
+/** With the length, which the server does not add itself: a browser shows how much of a download is still to come. */
+function sent(bytes: Uint8Array, headers: Headers, status = 200) {
+  headers.set("content-length", String(bytes.length));
+  return new Response(new Uint8Array(bytes), { headers, status });
+}
 function binary(bytes: Uint8Array, type: string, range: string | undefined) {
   const headers = new Headers({ "content-type": type, "accept-ranges": "bytes" });
-  if (!range) return new Response(own(bytes), { headers });
+  if (!range) return sent(bytes, headers);
   const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
   // `bytes=-10` asks for the last 10.
   const from = first ? Number(first) : last ? Math.max(0, bytes.length - Number(last)) : bytes.length;
@@ -41,7 +45,7 @@ function binary(bytes: Uint8Array, type: string, range: string | undefined) {
   if (from > to)
     return new Response(null, { status: 416, headers: { "content-range": `bytes */${bytes.length}` } });
   headers.set("content-range", `bytes ${from}-${to}/${bytes.length}`);
-  return new Response(own(bytes.subarray(from, to + 1)), { headers, status: 206 });
+  return sent(bytes.subarray(from, to + 1), headers, 206);
 }
 /** A part of the address or the query that has to be right. */
 const known = <S extends Schema.ConstraintDecoder<unknown>>(schema: S, given: unknown, message: string) =>
@@ -104,12 +108,11 @@ export const fileRoutes: readonly FileRoute[] = [
     },
     answer: Effect.fnUntraced(function* ({ params }) {
       const { revision, files } = yield* downloadSource(params.video ?? "");
-      return new Response(own(zipSync(files, { level: 0 })), {
-        headers: {
-          "content-type": "application/zip",
-          "content-disposition": `attachment; filename=video-r${revision}.zip`,
-        },
+      const headers = new Headers({
+        "content-type": "application/zip",
+        "content-disposition": `attachment; filename=video-r${revision}.zip`,
       });
+      return sent(zipSync(files, { level: 0 }), headers);
     }),
   },
   {

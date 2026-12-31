@@ -65,6 +65,7 @@ test("a player can ask for a part of a file", async (t) => {
     const part = await get(range);
     assert.equal(part.status, 206);
     assert.equal(part.headers.get("content-range"), content);
+    assert.equal(part.headers.get("content-length"), String(expected.length), "A browser shows the progress");
     assert.deepEqual([...new Uint8Array(await part.arrayBuffer())], expected);
   }
   assert.equal((await get("")).status, 200, "An empty one asks for no part");
