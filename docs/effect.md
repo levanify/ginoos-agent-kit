@@ -12,7 +12,7 @@ The examples are one small product, and `tests/effect-guide.test.ts` compiles an
 ## Data and errors (`data`)
 
 IDs are branded, so an ID of one thing cannot be used for another. Data from outside is decoded once, at the edge. Inside, trust the type.
-An error that the caller can act on is a `refusal`: a status, a code for programs, and `next`, which says what to do.
+An error that the caller can act on is a `refusal`: a status, a code for programs, and `next`, which says what to do. No secret in it: logs show it.
 The product package has common ones ready: `NotFound`, `Conflict`, `Invalid`, `NotAllowed`, `Unavailable`. Make one of your own when code has to tell it apart.
 
 ```ts
@@ -31,7 +31,7 @@ export class NoteTooLong extends refusal<NoteTooLong>()("NoteTooLong", { status:
 
 ## Calculations (`rules`)
 
-Plain functions without Effect. What can go wrong is a `Result`. The time and random values come in as arguments.
+Plain functions, nothing async. What can go wrong is a `Result`. Time and random values come in as arguments. `plain` in `standard.json` has exceptions.
 
 ```ts
 // src/rules.ts
@@ -97,6 +97,7 @@ export class Notes extends Context.Service<
 - **Something that must be closed.** `Effect.acquireRelease` in the layer. Shared and costly: `RcMap`, with all that decides about rights in the key.
 - **One at a time for one item.** `lock` of a transaction across servers, `makeLanes()` of the product package inside one process.
 - **A change that may be sent twice.** `once` of the database package, with the `changeId` of the caller.
+- **What must stay after a refusal**, such as a count of tries, is written outside of the transaction. A refusal undoes all of it.
 - **Slow work that must survive a restart.** `Jobs.offer` in the same transaction as the change. A handler may run twice.
   Sending mail and turns of an agent are never jobs.
 - **Many at once.** Always say how many: `Effect.forEach(ids, read, { concurrency: 4 })`.
@@ -128,6 +129,8 @@ export const appendToNote = action({
 ## Settings, start and promises (`settings`, `start`, `runtime`)
 
 All settings are in one file. Secrets are `Config.Redacted`. The start file builds the layers once and runs the program with `runProduct`.
+It closes them after the server has given its last answer. If you provide them yourself around `serve`, close the server first:
+`Effect.provide(Effect.scoped(answers), services)`. Without `Effect.scoped`, a request that still runs loses its database.
 How the edge puts actions behind HTTP and MCP (`product`, `httpApp`, `mcpRoute`) is in `packages/product/README.md` of agent-kit.
 
 ```ts
@@ -182,7 +185,7 @@ export const update = (model: Model, message: Message): readonly [Model, readonl
 
 ## Tests
 
-Give a service the layers that the test needs. Move time with `TestClock` and never wait. `testLayer` of the database package makes a fresh database.
+Return the promise of `Effect.runPromise`, or the test always passes. Move time with `TestClock`. `testLayer` of the database makes a fresh one.
 
 ```ts
 // tests/time.test.ts

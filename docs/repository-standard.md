@@ -78,6 +78,19 @@ imports do. New code does not call old services. Once `main` has a map, it stays
 cannot change to a kind with fewer rules. When `old` is empty, zod, hono and the
 MCP library have to be gone from the dependencies. Only `views` may keep hono, to draw pages.
 
+**Without Effect on purpose.** `plain` lists code that cannot use Effect, with the reason, and `AGENTS.md` shows both:
+`"plain": { "src/hook.ts": "starts at every prompt, and Effect takes too long to load" }`. There are only three good reasons: it runs in a
+process that must not load Effect, it runs on a page without Effect, or it is a published function that gives a promise.
+
+- Only `client`, `start` and `rules` can be there, as a line of the map or a part of one. A file or folder below it with a line of its own and
+  another kind keeps its rules.
+- A `client` or `start` file there may not load Effect, also not through another file. Types and `await import()` of a file of ours are fine.
+  So for a process that must not load Effect, put its start file into `plain`. Then the check follows everything that it loads.
+- In `client` and `start` the rules about Effect do not hold. A rule may have `async`, promises, `JSON.parse` and error classes of its own,
+  and nothing else changes for it: `Schema` and `Result`, but no `Effect`, fetch, clock, random value, environment or timer, and imports only from `rules` and `data`.
+- Services and start files may import such a rule. Around its promise they write `Effect.tryPromise` with an error of their own.
+- Once `main` has a map, `plain` only takes what was in `old`.
+
 ## The catalogue
 
 `catalogue.json` lists everything that others can call, by kind, with the tests that fail when it breaks:
@@ -123,7 +136,8 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
 
 - **The guard.** `.github/workflows/guard.yml` calls `judge.yml` of this repository at `main`. That takes the standard from `main` of
   the product and runs it over the files of the pull request. A changed `scripts/standard.mjs` fails, unless it is the one that this
-  repository has now.
+  repository has now. Then that one judges the pull request. In agent-kit itself the original comes first, and its copy in `scripts/`
+  with `effect.json` in a second pull request.
 - **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
   new exceptions. If a rule is wrong, change it here, for every repository.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard

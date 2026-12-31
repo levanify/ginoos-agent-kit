@@ -132,7 +132,7 @@ function at(folder: string): Folder & AsyncDisposable {
         (ended) => ended.stdout,
         (error: { stdout: string }) => error.stdout,
       );
-      return stdout.split("\n").filter((line) => /^(src|public|tests)\//.test(line));
+      return stdout.split("\n").filter((line) => /^(src|public|tests|scripts)\//.test(line));
     },
     [Symbol.asyncDispose]: async () => rmSync(folder, { recursive: true, force: true }),
   };
@@ -196,6 +196,7 @@ export type Change = (product: Folder) => void;
 export type Settings = {
   map?: Line[];
   old?: string[];
+  plain?: Record<string, string>;
   wrongImports?: string[];
   places?: string;
   ownEdge?: string | string[];
