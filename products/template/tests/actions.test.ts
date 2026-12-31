@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { ROLES } from "@agent-access/client";
-import { z } from "zod";
+import { Schema } from "effect";
 import type { ActionName } from "../src/actions.ts";
 import { must, setup } from "./support.ts";
 
@@ -68,20 +68,25 @@ const examples: Record<ActionName, Example> = {
   },
 };
 
-const json = z.record(z.string(), z.unknown());
-const openApi = z.object({
-  servers: z.tuple([z.object({ url: z.string() })]),
-  paths: z.record(z.string(), z.record(z.string(), z.object({ operationId: z.string() }))),
+const json = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown));
+const made = Schema.Struct({ id: Schema.String });
+const list = Schema.Struct({ notes: Schema.Array(made) });
+const operation = Schema.Struct({ operationId: Schema.String });
+const openApi = Schema.Struct({
+  servers: Schema.Tuple([Schema.Struct({ url: Schema.String })]),
+  paths: Schema.Record(Schema.String, Schema.Record(Schema.String, operation)),
 });
 
 async function prepare(t: TestContext) {
-  const world = setup(t);
+  const world = await setup(t);
   const { app, send, key } = world;
-  const made = await send(key, "POST", "/v1/notes", { title: "Draft", body: "One" });
-  const { id: note } = z.object({ id: z.string() }).parse(await made.json());
+  const answer = await send(key, "POST", "/v1/notes", { title: "Draft", body: "One" });
+  const { id: note } = Schema.decodeUnknownSync(made)(await answer.json());
   await send(key, "POST", `/v1/notes/${note}/edits`, { revision: 1, title: "Plan" });
 
-  const { paths, servers } = openApi.parse(await (await app.request("/v1/openapi.json")).json());
+  const { paths, servers } = Schema.decodeUnknownSync(openApi)(
+    await (await app.request("/v1/openapi.json")).json(),
+  );
   /** The request for an action, at the address that OpenAPI gives for it. */
   function requestFor(name: string, { note, ...input }: Record<string, unknown>) {
     for (const [path, methods] of Object.entries(paths))
@@ -105,9 +110,7 @@ async function prepare(t: TestContext) {
   }
   /** Everything that a write of Alice could change. */
   async function everything() {
-    const { notes } = z
-      .object({ notes: z.array(z.object({ id: z.string() })) })
-      .parse(await (await send(key, "GET", "/v1/notes")).json());
+    const { notes } = Schema.decodeUnknownSync(list)(await (await send(key, "GET", "/v1/notes")).json());
     return Promise.all(notes.map(async ({ id }) => (await send(key, "GET", `/v1/notes/${id}/view`)).json()));
   }
   return { ...world, note, http, onPage, everything };
@@ -122,7 +125,7 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
     const trace = "11111111-2222-4333-8444-555555555555";
     const client = await mcp.connect(mcp.key, { "x-kit-trace": trace });
     const answer = await client.callTool({ name, arguments: input(mcp.note) });
-    const data = json.parse(answer.structuredContent);
+    const data = json(answer.structuredContent);
     assert.partialDeepStrictEqual(data, gives(mcp.note));
     assert.deepEqual(JSON.parse(must(answer.content.find((part) => part.type === "text")).text), data);
     const [report, ...more] = mcp.people.actions.slice(before);
@@ -140,7 +143,7 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
       const { http, onPage, key, note, people } = await prepare(t);
       const before = people.actions.length;
       const response = await (way === "http" ? http(key, name, input(note)) : onPage(name, input(note)));
-      const same = json.parse(await response.json());
+      const same = json(await response.json());
       assert.equal(response.status, 200, JSON.stringify(same));
       assert.partialDeepStrictEqual(same, gives(note));
       assert.deepEqual(Object.keys(same).sort(), Object.keys(data).sort());

@@ -11,7 +11,7 @@ import { openTab, showTool } from "./support.ts";
 
 /** `before` can answer a call in place of the server. "lost" is an answer that did not arrive. */
 async function open(t: TestContext, { canWrite = true, before = (_: ToolCall): unknown => undefined } = {}) {
-  const { connect, send, key, read } = setup(t);
+  const { connect, send, key, read } = await setup(t);
   const { id } = await (await send(key, "POST", "/v1/notes", { title: "<b>Plan</b>", body: "One" })).json();
   const client = await connect(canWrite ? key : read);
   const { tools } = await client.listTools();

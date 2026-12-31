@@ -10,6 +10,8 @@
  * `--as` is owner, editor, viewer or stranger, who is in another organization.
  */
 import { parseArgs } from "node:util";
+import { route } from "@agent-kit/product/effect";
+import { Effect } from "effect";
 import { pageOf } from "../src/product.ts";
 import { listen, openTab, showTool } from "../tests/browser/support.ts";
 import { must } from "../tests/support.ts";
@@ -21,7 +23,13 @@ const { as = "owner", picture } = values;
 
 const ends: (() => unknown)[] = [];
 const t = { after: (work: () => unknown) => ends.push(work) };
-const { origin, app, people, studio, other, alice, send, share, connect } = await listen(t);
+/** Signs somebody in, and leads to the page. */
+const signIn = route("GET", "/as/:role", ({ params }) => {
+  const [, { cookie }] = must(Object.entries(who).find(([role]) => role === params.role));
+  const headers = { "set-cookie": `${cookie}; Path=/; HttpOnly; SameSite=Lax`, location: page };
+  return Effect.succeed(new Response(null, { status: 302, headers }));
+});
+const { origin, people, studio, other, alice, send, share, connect } = await listen(t, [signIn]);
 
 const who = {
   owner: alice,
@@ -29,11 +37,6 @@ const who = {
   viewer: people.person("Vic Viewer", studio),
   stranger: people.person("Sam Stranger", other),
 };
-app.get("/as/:role", (c) => {
-  const [, person] = must(Object.entries(who).find(([role]) => role === c.req.param("role")));
-  c.header("set-cookie", `${person.cookie}; Path=/; HttpOnly; SameSite=Lax`);
-  return c.redirect(page);
-});
 const agents = Object.entries(who).map(([role, { id }]) => {
   return [role, people.allow(id, { organization: role === "stranger" ? other : studio })] as const;
 });

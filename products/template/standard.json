@@ -1,0 +1,44 @@
+{
+  "map": [
+    { "path": "src/product.ts", "kind": "data", "holds": "the name, the title and the port" },
+    {
+      "path": "src/model.ts",
+      "kind": "data",
+      "holds": "what a note can hold, its limits, and how it is refused"
+    },
+    { "path": "src/actor.ts", "kind": "data", "holds": "who asks, and in which organization" },
+    {
+      "path": "src/schema.ts",
+      "kind": "data",
+      "holds": "the steps of the database. A table, column or index is a new step at the end"
+    },
+    { "path": "src/rules.ts", "kind": "rules", "holds": "calculations about a note" },
+    {
+      "path": "src/settings.ts",
+      "kind": "settings",
+      "holds": "everything that the server is told from outside"
+    },
+    { "path": "src/database.ts", "kind": "services", "holds": "what a query must name" },
+    { "path": "src/store.ts", "kind": "services", "holds": "what is saved, and who may do it" },
+    {
+      "path": "src/actions.ts",
+      "kind": "actions",
+      "holds": "something that people or agents can do. MCP, HTTP and OpenAPI are made from it"
+    },
+    { "path": "src/sharing.ts", "kind": "actions", "holds": "what only a person can do, on the page" },
+    {
+      "path": "src/mcp.ts",
+      "kind": "edge",
+      "holds": "what Kit and chat apps see: the instructions, the panel and the reports"
+    },
+    { "path": "src/server.ts", "kind": "edge", "holds": "signing in, addresses and the page" },
+    { "path": "src/live.ts", "kind": "start", "holds": "which services belong together" },
+    { "path": "src/main.ts", "kind": "start", "holds": "the start of the server" },
+    {
+      "path": "public/",
+      "kind": "pages",
+      "holds": "the page: decisions in `state.ts`, drawing in `page.ts`. The panel beside a chat: `panel.js`"
+    },
+    { "path": "scripts/", "kind": "script", "holds": "commands for who works on this" }
+  ]
+}

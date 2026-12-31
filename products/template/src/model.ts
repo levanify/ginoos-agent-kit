@@ -1,48 +1,38 @@
-/** What a note is, and its rules. Nothing here knows the database, the network or who asks. */
-import { z } from "zod";
+/** What a note is, and how something about it is refused. Nothing here knows the database, the network or who asks. */
+import { int, isoDateTime, refusal, trimmed, uuid } from "@agent-kit/product/effect";
+import { Schema } from "effect";
 
-export const noteId = z.uuid();
-export const revision = z.int().positive();
-export const title = z.string().trim().min(1).max(200);
-export const body = z.string().max(20_000);
+export const NoteId = uuid.pipe(Schema.brand("NoteId"));
+export type NoteId = typeof NoteId.Type;
+export const Revision = int.check(Schema.isGreaterThan(0));
+export const Title = trimmed.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(200));
+export const Body = Schema.String.check(Schema.isMaxCodePoints(20_000));
 
 /** What people and agents can change. */
-export const content = z.object({ title, body });
-export type Content = z.output<typeof content>;
-
-export const note = content.extend({ id: noteId, revision, updated: z.iso.datetime() });
-export type Note = z.output<typeof note>;
-export const summary = note.omit({ body: true });
-export type Summary = z.output<typeof summary>;
+export interface Content {
+  readonly title: string;
+  readonly body: string;
+}
+const summary = { id: NoteId, revision: Revision, title: Title, updated: isoDateTime };
+export const Summary = Schema.Struct(summary);
+export type Summary = typeof Summary.Type;
+export const Note = Schema.Struct({ ...summary, body: Body });
+export type Note = typeof Note.Type;
 /** One line of the history. */
-export const version = summary.omit({ id: true }).extend({ author: z.string() });
-export type Version = z.output<typeof version>;
+export const Version = Schema.Struct({
+  revision: Revision,
+  title: Title,
+  author: Schema.String,
+  updated: isoDateTime,
+});
+export type Version = typeof Version.Type;
 
-/** The same for every way to write a word: capitals and accents make no difference. */
-export const fold = (text: string) =>
-  text.normalize("NFKD").replace(/\p{M}/gu, "").toUpperCase().toLowerCase();
-
-/** Adds lines at the end, whatever was written there since. */
-export function append(now: Content, text: string): Content {
-  const next = body.safeParse(now.body ? `${now.body}\n${text}` : text);
-  if (!next.success) throw new Refusal("invalid", "The note would be too long. Start another one.");
-  return { ...now, body: next.data };
-}
-
-const STATUS = {
-  invalid: 400,
-  signed_out: 401,
-  not_allowed: 403,
-  not_found: 404,
-  changed_since: 409,
-} as const;
-/** A no that the person or agent can act on. Its message says what to do. */
-export class Refusal extends Error {
-  readonly code: keyof typeof STATUS;
-  readonly status: (typeof STATUS)[keyof typeof STATUS];
-  constructor(code: keyof typeof STATUS, message: string) {
-    super(message);
-    this.code = code;
-    this.status = STATUS[code];
-  }
-}
+/** Says the same about a note that is not there and one that is not shared. */
+export class NoteNotFound extends refusal<NoteNotFound>()("NoteNotFound", {
+  status: 404,
+  code: "not_found",
+}) {}
+export class ChangedSince extends refusal<ChangedSince>()("ChangedSince", {
+  status: 409,
+  code: "changed_since",
+}) {}

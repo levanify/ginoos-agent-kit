@@ -3,22 +3,24 @@
  * changes: add a new one at the end. Every table begins with the organization that its rows belong to.
  */
 export const STEPS: readonly string[] = [
+  // `folded` is the title without capitals and accents, for the search.
   `CREATE TABLE notes(
-     organization TEXT NOT NULL, note TEXT NOT NULL, revision INTEGER NOT NULL,
-     PRIMARY KEY(organization, note)) STRICT;
+     organization text NOT NULL, note text NOT NULL, revision integer NOT NULL,
+     PRIMARY KEY(organization, note));
    CREATE TABLE versions(
-     organization TEXT NOT NULL, note TEXT NOT NULL, revision INTEGER NOT NULL,
-     title TEXT NOT NULL, body TEXT NOT NULL, author TEXT NOT NULL, updated TEXT NOT NULL,
+     organization text NOT NULL, note text NOT NULL, revision integer NOT NULL,
+     title text NOT NULL, folded text NOT NULL, body text NOT NULL, author text NOT NULL,
+     updated text COLLATE "C" NOT NULL,
      PRIMARY KEY(organization, note, revision),
-     FOREIGN KEY(organization, note) REFERENCES notes) STRICT;
+     FOREIGN KEY(organization, note) REFERENCES notes);
    CREATE TABLE shares(
-     organization TEXT NOT NULL, note TEXT NOT NULL, principal TEXT NOT NULL, role TEXT NOT NULL,
+     organization text NOT NULL, note text NOT NULL, principal text NOT NULL, role text NOT NULL,
      PRIMARY KEY(organization, note, principal),
-     FOREIGN KEY(organization, note) REFERENCES notes) STRICT;
+     FOREIGN KEY(organization, note) REFERENCES notes);
    CREATE INDEX shared_with ON shares(organization, principal);
    CREATE TABLE receipts(
-     organization TEXT NOT NULL, note TEXT NOT NULL, revision INTEGER NOT NULL,
-     person TEXT NOT NULL, connection TEXT NOT NULL, change TEXT NOT NULL, digest TEXT NOT NULL,
+     organization text NOT NULL, note text NOT NULL, revision integer NOT NULL,
+     person text NOT NULL, connection text NOT NULL, change text NOT NULL, print text NOT NULL,
      PRIMARY KEY(organization, person, connection, change),
-     FOREIGN KEY(organization, note) REFERENCES notes) STRICT;`,
+     FOREIGN KEY(organization, note) REFERENCES notes);`,
 ];

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import type { AddressInfo } from "node:net";
+import type { Route } from "@agent-kit/product/effect";
+import { serve } from "@agent-kit/product/effect/node";
 import { showPanel, type ToolCall } from "@agent-kit/product/testing";
-import { serve } from "@hono/node-server";
 import type { Client } from "@modelcontextprotocol/client";
+import { Effect, Exit, Scope } from "effect";
 import { chromium, type Page } from "playwright";
-import { type Ending, must, setup } from "../support.ts";
+import { type Ending, freePort, must, setup } from "../support.ts";
 
 /** A tab in the browser at `CHROMIUM`, or in the one that Playwright installs. A mistake on the page fails the test. */
 export async function openTab(t: Ending) {
@@ -20,15 +20,16 @@ export async function openTab(t: Ending) {
   return tab;
 }
 
-/** The world of `setup` at an address of its own. */
-export async function listen(t: Ending) {
-  let answer: (request: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });
-  const server = serve({ hostname: "127.0.0.1", port: 0, fetch: (request) => answer(request) });
-  await once(server, "listening");
-  t.after(() => server.close());
-  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const world = setup(t, origin);
-  answer = world.app.fetch;
+/** The world of `setup` at an address of its own. `more` are routes that only this needs. */
+export async function listen(t: Ending, more: readonly Route[] = []) {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const { routes, app, ...world } = await setup(t, origin);
+  const scope = Scope.makeUnsafe();
+  t.after(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+  const open = [...more, ...(routes.open ?? [])];
+  const served = serve({ ...routes, open }, { port, host: "127.0.0.1" });
+  await app.runtime.runPromise(Scope.provide(served, scope));
   return { ...world, origin };
 }
 

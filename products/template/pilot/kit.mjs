@@ -3,18 +3,19 @@
  * agent-access-sdk next to this folder, both installed. Not a part of `check`.
  */
 import assert from "node:assert/strict";
+import { layerFrom } from "@agent-access/client/effect";
 import { panel } from "../../agent-kit/pilot/editor.ts";
 import { withSuite } from "../../agent-kit/pilot/suite.mjs";
+import { openProduct } from "../scripts/open.ts";
 import { product } from "../src/product.ts";
-import { createServer } from "../src/server.ts";
 
 const through = (tool) => `${product.handle}_${tool}`;
 
 await withSuite(19870, async (suite) => {
   const { add, connect, actions, world, products, owner, bob, org } = suite;
-  await add(product.handle, ({ origin, people }) => {
-    const { app, close } = createServer({ origin, people, database: ":memory:" });
-    return { app, stop: close };
+  await add(product.handle, async ({ origin, people }) => {
+    const { handle, close } = await openProduct(origin, layerFrom(people));
+    return { app: { fetch: handle }, stop: close };
   });
   const writer = await connect(["*"]);
   const reader = await connect(["*"], ["read"]);

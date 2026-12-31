@@ -4,14 +4,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { itemsOf } from "@agent-kit/product";
 import { checkContract } from "@agent-kit/product/check";
-import { z } from "zod";
+import { Schema } from "effect";
 import catalogue from "../catalogue.json" with { type: "json" };
 import { must, setup } from "./support.ts";
 
 const root = new URL("../", import.meta.url);
+const hasPanel = Schema.is(Schema.Struct({ resourceUri: Schema.String }));
+const hasStart = Schema.is(Schema.Struct({ start: Schema.String }));
 
 test("Kit can use every tool, and released ones stay as they are", async (t) => {
-  const { connect, key } = setup(t);
+  const { connect, key } = await setup(t);
   const client = await connect(key);
   const { tools } = await client.listTools();
   const { resources } = await client.listResources();
@@ -19,28 +21,28 @@ test("Kit can use every tool, and released ones stay as they are", async (t) => 
 });
 
 test("everything that others can call is in the catalogue", async (t) => {
-  const { app, connect, key } = setup(t);
+  const { routes, connect, key } = await setup(t);
   const { tools } = await (await connect(key)).listTools();
-  const routes = app.routes.filter(({ method, path }) => method !== "ALL" || !path.endsWith("*"));
-  const opensPanel = tools.filter(
-    ({ _meta }) => z.object({ resourceUri: z.string() }).safeParse(_meta?.ui).success,
+  const all = [...(routes.open ?? []), ...routes.routes].flatMap(({ methods, path }) =>
+    (methods.length > 5 ? ["ALL"] : methods).map((method) => `${method} ${path}`),
   );
+  const opensPanel = tools.filter(({ _meta }) => hasPanel(_meta?.ui));
   const names = (found: string[]) => [...new Set(found)].sort();
   const listed = Object.fromEntries(
     Object.entries(catalogue).map(([kind, all]) => [kind, Object.keys(all).sort()]),
   );
   assert.deepEqual(listed, {
     tools: names(tools.map(({ name }) => name)),
-    endpoints: names(routes.map(({ method, path }) => `${method} ${path}`)),
+    endpoints: names(all),
     panels: names(opensPanel.map(({ name }) => name)),
   });
 });
 
 test("Kit can start, find and open a note, and only the panel sees what is meant for it", async (t) => {
-  const { connect, key, read } = setup(t);
+  const { connect, key, read } = await setup(t);
   const client = await connect(key);
   const { tools } = await client.listTools();
-  const start = tools.find(({ _meta }) => z.object({ start: z.string() }).safeParse(_meta?.kit).success);
+  const start = tools.find(({ _meta }) => hasStart(_meta?.kit));
   await client.callTool({ name: must(start).name, arguments: {} });
   const found = await client.callTool({ name: "list_notes", arguments: { text: "untitled" } });
   const [item] = itemsOf(found._meta);
@@ -57,7 +59,7 @@ test("Kit can start, find and open a note, and only the panel sees what is meant
 });
 
 test("an unknown tool or panel, and a call that makes no sense, are refused", async (t) => {
-  const { connect, key, people } = setup(t);
+  const { connect, key, people } = await setup(t);
   const client = await connect(key);
   await assert.rejects(client.callTool({ name: "delete_note", arguments: {} }), /no such tool/);
   await assert.rejects(client.readResource({ uri: "ui://agent-notes/old.html" }), /no such resource/);

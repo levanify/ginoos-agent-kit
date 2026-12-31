@@ -8,7 +8,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 4700
-      DATABASE: /data/notes.sqlite
+      DATABASE_URL: /data/notes
     volumes: ["data:/data"]
     # Longer than it takes to report the last actions while Agent Access is away.
     stop_grace_period: 30s

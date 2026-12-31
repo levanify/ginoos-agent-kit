@@ -85,13 +85,12 @@
       "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once if an agent chose it"
     ],
     "GET /api/me": ["tests/server.test.ts: a person learns who they are and how to connect an agent"],
-    "GET /healthz": [
-      "tests/server.test.ts: it is healthy only while it can read, and closes after everything was reported"
-    ],
+    "GET /healthz": ["tests/server.test.ts: it is healthy only while it can read"],
     "ALL /mcp": [
       "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once if an agent chose it"
     ],
     "GET /page.js": ["tests/server.test.ts: the page gets its scripts and styles"],
+    "GET /state.js": ["tests/server.test.ts: the page gets its scripts and styles"],
     "GET /share-element.js": ["tests/server.test.ts: the page gets its scripts and styles"],
     "GET /share-words.js": ["tests/server.test.ts: the page gets its scripts and styles"],
     "GET /style.css": ["tests/server.test.ts: the page gets its scripts and styles"],

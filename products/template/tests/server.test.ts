@@ -4,14 +4,14 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer as createHttpServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
 import { test } from "node:test";
-import { pretendPeople } from "@agent-access/client/testing";
-import { product, projectAt } from "../src/product.ts";
-import { createServer } from "../src/server.ts";
+import { setTimeout } from "node:timers/promises";
+import { product } from "../src/product.ts";
 import { actor, freePort, must, setup } from "./support.ts";
 
 test("whoever is not signed in gets no further than signing in", async (t) => {
-  const { app, alice } = setup(t);
+  const { app, alice } = await setup(t);
   const page = await app.request("/?note=1");
   assert.equal(page.headers.get("location"), "/access/signin?return=%2F%3Fnote%3D1");
   for (const path of ["/api/me", "/api/org_0001/notes", "/v1/notes", "/mcp"])
@@ -22,9 +22,10 @@ test("whoever is not signed in gets no further than signing in", async (t) => {
 });
 
 test("the page gets its scripts and styles", async (t) => {
-  const { app } = setup(t);
+  const { app } = await setup(t);
   for (const [path, type] of [
     ["/page.js", "text/javascript"],
+    ["/state.js", "text/javascript"],
     ["/share-element.js", "text/javascript"],
     ["/share-words.js", "text/javascript"],
     ["/style.css", "text/css"],
@@ -35,7 +36,7 @@ test("the page gets its scripts and styles", async (t) => {
 });
 
 test("a person learns who they are and how to connect an agent", async (t) => {
-  const { browse, alice, studio, other } = setup(t);
+  const { browse, alice, studio, other } = await setup(t);
   const me = await (await browse(alice.cookie, "GET", "/api/me")).json();
   assert.deepEqual(
     [me.name, me.organizations.map(({ id }: { id: string }) => id), me.connecting.address],
@@ -44,7 +45,7 @@ test("a person learns who they are and how to connect an agent", async (t) => {
 });
 
 test("a person and their agent work on the same notes, and only the agent is reported", async (t) => {
-  const { browse, send, alice, bob, key, studio, other, people } = setup(t);
+  const { browse, send, alice, bob, key, studio, other, people } = await setup(t);
   const made = await (await browse(alice.cookie, "POST", `/api/${studio}/notes`, { title: "Mine" })).json();
   assert.deepEqual(people.actions, []);
   assert.equal((await (await send(key, "GET", `/v1/notes/${made.id}`)).json()).title, "Mine");
@@ -56,7 +57,7 @@ test("a person and their agent work on the same notes, and only the agent is rep
 });
 
 test("the owner shares on the page, an agent cannot, and others cannot either", async (t) => {
-  const { app, browse, send, share, alice, bob, key, studio } = setup(t);
+  const { app, browse, send, share, alice, bob, key, studio } = await setup(t);
   const { id } = await (await send(key, "POST", "/v1/notes", {})).json();
   const path = `/api/${studio}/notes/${id}/sharing`;
   assert.equal((await share(id, bob.in(studio), "editor")).status, 200);
@@ -75,7 +76,7 @@ test("the owner shares on the page, an agent cannot, and others cannot either", 
 });
 
 test("another site cannot use somebody's session or agent", async (t) => {
-  const { app, browse, alice, key, studio } = setup(t);
+  const { app, browse, alice, key, studio } = await setup(t);
   const path = `/api/${studio}/notes`;
   assert.equal((await browse(alice.cookie, "POST", path, {}, "https://elsewhere.example")).status, 403);
   assert.equal((await app.request(path, { method: "POST", headers: { cookie: alice.cookie } })).status, 403);
@@ -85,7 +86,7 @@ test("another site cannot use somebody's session or agent", async (t) => {
 });
 
 test("what is no JSON object or too long is refused, and nothing is made", async (t) => {
-  const { app, send, key } = setup(t);
+  const { app, send, key } = await setup(t);
   const headers = { authorization: `Bearer ${key}` };
   for (const body of ["{", "[]", '"text"', "null", "x".repeat(300_000)])
     assert.equal(
@@ -97,43 +98,44 @@ test("what is no JSON object or too long is refused, and nothing is made", async
 });
 
 test("nothing is shown while Agent Access is away", async (t) => {
-  const { send, key, people } = setup(t);
+  const { send, key, people } = await setup(t);
   people.away = true;
   assert.equal((await send(key, "GET", "/v1/notes")).status, 502);
 });
 
-test("it is healthy only while it can read, and closes after everything was reported", async (t) => {
+test("it is healthy only while it can read", async (t) => {
   t.mock.method(console, "error", () => {});
-  const { origin } = projectAt("http://localhost:4700");
-  const people = pretendPeople(projectAt(origin));
-  const { promise, resolve } = Promise.withResolvers<void>();
-  const { app, close } = createServer({
-    origin,
-    database: ":memory:",
-    people: { ...people, recorded: () => promise },
-  });
-  const closing = close();
+  const { app } = await setup(t);
   assert.equal((await app.request("/healthz")).status, 200);
-  resolve();
-  await closing;
+  await app.close();
   assert.equal((await app.request("/healthz")).status, 500);
 });
 
-test("reports that wait are sent before the server ends", async (t) => {
-  const agent = {
-    ...{ ...actor("Alice"), organization: "studio" },
-    organizations: [{ id: "studio", name: "Studio", role: "member", rules: {} }],
-  };
+test("the last call is answered, and reports that wait are sent, before the server ends", async (t) => {
+  const { identity, agent: claude, scopes } = actor("Alice");
+  const rules = { shareOutside: false, sharePublicly: false };
+  const organizations = [{ id: "studio", name: "Studio", role: "member", rules }];
+  const agent = { ...identity, organizations, agent: claude, scopes, organization: "studio" };
   const reports: ServerResponse[] = [];
-  const access = createHttpServer((request, response) => {
-    if (request.url === "/v1/agent") response.end(JSON.stringify(agent));
-    else reports.push(response);
+  const reported: string[] = [];
+  /** Who asks for the last time, which takes a while to find out. */
+  let last: (() => void) | undefined;
+  const access = createHttpServer(async (request, response) => {
+    const said = await text(request);
+    const known = () => response.end(JSON.stringify(agent));
+    if (request.url === "/v1/agent") {
+      if (said.includes('"last"')) last = known;
+      else known();
+    } else {
+      reported.push(said);
+      reports.push(response);
+    }
   }).listen(0, "127.0.0.1");
   t.after(() => access.close());
   await once(access, "listening");
   const port = await freePort();
   const env = {
-    ...{ PATH: process.env.PATH, PORT: `${port}`, DATABASE: ":memory:" },
+    ...{ PATH: process.env.PATH, PORT: `${port}`, DATABASE_URL: "memory:" },
     AGENT_ACCESS_URL: `http://127.0.0.1:${(access.address() as AddressInfo).port}`,
     ...{ AGENT_ACCESS_ID: "notes", AGENT_ACCESS_SECRET: "a long secret" },
   };
@@ -143,13 +145,23 @@ test("reports that wait are sent before the server ends", async (t) => {
   const list = () => fetch(`http://127.0.0.1:${port}/v1/notes`, { headers: { authorization: "Bearer key" } });
   assert.equal((await list()).status, 200);
   assert.equal((await list()).status, 200);
+  const created = fetch(`http://127.0.0.1:${port}/v1/notes`, {
+    ...{ method: "POST", body: JSON.stringify({ title: "Last" }) },
+    headers: { authorization: "Bearer last" },
+  });
+  while (!last) await setTimeout(5);
   const ended = once(child, "exit");
   child.kill("SIGTERM");
-  // The second report waits until the first one is taken.
+  await setTimeout(300);
+  // It needs the database now.
+  last();
+  assert.equal((await created).status, 200);
+  // The second report waits until the first one is taken, and has all that came since.
   for (const count of [1, 2]) {
-    if (reports.length < count) await Promise.race([once(access, "request"), ended]);
+    while (reports.length < count && child.exitCode === null) await setTimeout(5);
     assert.equal(child.exitCode, null, "It ended before it was done");
     must(reports[count - 1]).end("{}");
   }
   assert.deepEqual(await ended, [0, null]);
+  assert.match(reported.join(), /list_notes.*list_notes.*create_note/);
 });
