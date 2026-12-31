@@ -82,6 +82,41 @@ test("a refusal reaches an app with its message, code and status, also a code fr
   await assert.rejects(wrong.workspace(), { code: "internal", status: 418 });
 });
 
+test("an answer that is none of CRM is an error that programs can catch and read", async (t) => {
+  const { url, a } = await local(t);
+  const crm = new CrmClient(url, a.token);
+  const page = "<html><body><h1>502 Bad Gateway</h1></body></html>";
+  const none = (status: number) =>
+    `This is no answer of CRM (status ${status}). Check the address, or try again soon.`;
+  const silent = (status: number) =>
+    `CRM refused this and gave no reason (status ${status}).`;
+  for (const [body, status, code, as, message] of [
+    [page, 502, "internal", 502, none(502)],
+    ["Internal Server Error", 500, "internal", 500, none(500)],
+    ["", 504, "internal", 504, none(504)],
+    ["null", 500, "internal", 500, none(500)],
+    ["<html>Sign in to the network</html>", 200, "internal", 500, none(200)],
+    ["{}", 500, "internal", 500, silent(500)],
+    ['{"code":"stale"}', 409, "stale", 409, silent(409)],
+    ['{"error":{"why":"x"}}', 400, "internal", 400, silent(400)],
+  ] as const) {
+    const answer = async () => new Response(body, { status });
+    const fake = t.mock.method(globalThis, "fetch", answer);
+    await assert.rejects(crm.workspace(), (error) => {
+      assert.ok(error instanceof CrmError, body);
+      assert.deepEqual(
+        [error.code, error.status, error.message],
+        [code, as, message],
+      );
+      return true;
+    });
+    fake.mock.restore();
+  }
+  // Nobody answered at all: what the network says stays as it is.
+  const nobody = new CrmClient("http://127.0.0.1:1", a.token);
+  await assert.rejects(nobody.workspace(), TypeError);
+});
+
 test("a program on Effect gets records, typed refusals and lost connections", async (t) => {
   const { url, a } = await local(t);
   const crm = { url, token: a.token };
@@ -121,7 +156,17 @@ test("a program on Effect gets records, typed refusals and lost connections", as
   assert.deepEqual([refused.code, refused.status], ["unauthorized", 401]);
   // Nothing listens on port 1.
   const lost = await failed({ ...crm, url: "http://127.0.0.1:1" });
-  assert.equal(lost._tag, "NoAnswer");
+  assert.ok(lost._tag === "NoAnswer");
+  assert.equal(lost.status, undefined);
+  // Whether something behind a proxy was saved is not known, so that is no refusal.
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("<html>", { status: 502 }),
+  );
+  const hidden = await failed(crm);
+  assert.ok(hidden._tag === "NoAnswer");
+  assert.equal(hidden.status, 502);
 });
 
 test("a day is the date in a time zone, some days from now", (t) => {

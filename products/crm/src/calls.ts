@@ -37,12 +37,22 @@ export class NoAnswer extends Schema.TaggedError<
 >()("NoAnswer", {
   message: Schema.String,
   cause: Schema.Defect(),
+  /** Of an answer that came and is none of CRM, such as the page of a proxy. */
+  status: Schema.optional(Schema.Number),
 }) {}
 export const noAnswer = (cause: unknown) =>
   new NoAnswer({
     message: cause instanceof Error ? cause.message : String(cause),
     cause,
   });
+/** Something answered, and not as CRM does. What it said is no help to anybody, so only the status is told. */
+const unreadable = (status: number) => (cause: unknown) =>
+  new NoAnswer({
+    message: `This is no answer of CRM (status ${status}). Check the address, or try again soon.`,
+    cause,
+    status,
+  });
+const Json = Schema.fromJsonString(Schema.Unknown);
 const Said = Schema.Struct({
   code: Schema.optional(Schema.Unknown),
   error: Schema.optional(Schema.Unknown),
@@ -74,23 +84,22 @@ export const call = Effect.fn("crm.call")(function* <
       }),
     catch: noAnswer,
   });
-  const value: unknown = yield* Effect.tryPromise({
-    try: () => response.json(),
+  const text = yield* Effect.tryPromise({
+    try: () => response.text(),
     catch: noAnswer,
   });
-  if (response.ok)
-    return yield* Effect.mapError(
-      Schema.decodeUnknownEffect(answer)(value),
-      noAnswer,
-    );
-  const { code, error } = yield* Effect.mapError(
-    Schema.decodeUnknownEffect(Said)(value),
-    noAnswer,
-  );
+  const { ok, status } = response;
+  const read = Effect.mapError(unreadable(status));
+  const value = yield* read(Schema.decodeUnknownEffect(Json)(text));
+  if (ok) return yield* read(Schema.decodeUnknownEffect(answer)(value));
+  const { code, error } = yield* read(Schema.decodeUnknownEffect(Said)(value));
   return yield* new Refused({
     // A newer server may give a code that this client does not know.
     code: isCode(code) ? code : "internal",
-    message: String(error),
-    status: response.status,
+    message:
+      typeof error === "string" && error
+        ? error
+        : `CRM refused this and gave no reason (status ${status}).`,
+    status,
   });
 });

@@ -11,7 +11,8 @@
 
 For programs that import the package:
 
-- `schemas`, `changes` and `filters` throw a `CrmError` with the code `invalid` and the list `issues`, and no longer a `ZodError`. `parse` and `safeParse` are what is left of Zod.
+- `schemas`, `changes` and `filters` throw a `CrmError` with the code `invalid` and the list `issues`, and no longer a `ZodError`. They are objects with only `parse` and `safeParse` now, so `extend`, `shape` and the rest of Zod are gone.
+- An answer that is none of CRM, such as the 502 page of a proxy, is a `CrmError` with the code `internal`, its status and a sentence that people can read. Before, it was a `SyntaxError`. A refusal without a text says so.
 - New: `agent-crm-sdk/effect`, one call with typed refusals for programs on Effect. They need exactly `effect` 4.2.3.
 
 # v0.4.0 · Postgres
