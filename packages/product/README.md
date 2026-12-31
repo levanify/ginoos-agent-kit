@@ -163,9 +163,21 @@ SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was ask
 code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, lastAnswers: "20 seconds" })` and
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
 
+Give the services to `runProduct`, or say `Effect.provide(Effect.scoped(main), services)`. `Effect.provide(main, services)` around `serve` closes the
+database while the server still answers its last calls. Services that need the settings: `Layer.unwrap(Effect.map(readSettings(), (settings) => …))`.
+
 **The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
 `runProduct` `Layer.succeed(Logs, "whole")` among the layers. A start that fails says everything, such as which settings are wrong.
+
+## Pages that the server draws
+
+With `"jsx": "react-jsx", "jsxImportSource": "@agent-kit/product/html"` in tsconfig.json, `<p title={title}>{text}</p>` is markup right away, and
+`String(page)` is what to send. Every text and attribute is escaped. A promise, a function or an unknown object in a page is an error. Only `raw`
+puts in markup, styles and scripts, so never give it anything from outside. An address with `javascript:` is left out, and `onclick` and the like and
+`srcdoc` are errors: `import { type Child, raw } from "@agent-kit/product/html/jsx-runtime"`. The names are
+those of HTML (`class`, `for`). It needs no Effect, and the DOM lib for its types. vitest keeps translated files: after changing `jsxImportSource`, run
+`npx vitest --clearCache` once.
 
 ## Settings, lanes, bridge
 

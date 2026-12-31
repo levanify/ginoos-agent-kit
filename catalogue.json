@@ -386,6 +386,36 @@
     "@agent-kit/product/effect/testing listTools": [
       "packages/product/test/edges.test.ts: the cases of a contract fail for an answer that is not as described"
     ],
+    "@agent-kit/product/html/jsx-dev-runtime Fragment": [
+      "packages/product/test/html.tsx: tags without one around them are drawn one after the other"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime jsx": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime jsxDEV": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime jsxs": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-dev-runtime raw": [
+      "packages/product/test/html.tsx: nothing that comes as data can pass for markup"
+    ],
+    "@agent-kit/product/html/jsx-runtime Fragment": [
+      "packages/product/test/html.tsx: tags without one around them are drawn one after the other"
+    ],
+    "@agent-kit/product/html/jsx-runtime jsx": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-runtime jsxDEV": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-runtime jsxs": [
+      "packages/product/test/html.tsx: tags are written as HTML wants them"
+    ],
+    "@agent-kit/product/html/jsx-runtime raw": [
+      "packages/product/test/html.tsx: nothing that comes as data can pass for markup"
+    ],
     "@agent-kit/product/page panelPage": [
       "packages/product/test/panel.test.ts: shows and saves, with the names that tools have where it is",
       "packages/product/test/panel.test.ts: empties itself when access is gone, and hands back what was typed"

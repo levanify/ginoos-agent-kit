@@ -74,6 +74,77 @@ test("when who asked leaves, a write goes on, and what may stop is no error in t
   assert.deepEqual(said, []);
 });
 
+test("an answer says how long it is, and a stream goes out as it comes", async () => {
+  const film = new Uint8Array(520_605).fill(7);
+  let left = false;
+  const parts = (
+    last: (to: ReadableStreamDefaultController<Uint8Array>) => void | Promise<void>,
+  ) => {
+    let at = 0;
+    const pull = async (to: ReadableStreamDefaultController<Uint8Array>) => {
+      at += 1;
+      if (at > 1) await new Promise((resolve) => setTimeout(resolve, 30));
+      if (at < 5) to.enqueue(new Uint8Array(3).fill(at));
+      else await last(to);
+    };
+    const cancel = () => {
+      left = true;
+    };
+    return new Response(new ReadableStream({ pull, cancel }));
+  };
+  const answers = {
+    json: () => Response.json({ a: "é" }),
+    film: () => new Response(film, { headers: { "content-type": "video/mp4" } }),
+    empty: () => new Response(""),
+    nothing: () => new Response(null, { status: 204 }),
+    cookies: () =>
+      new Response("a", {
+        headers: [
+          ["set-cookie", "a=1"],
+          ["set-cookie", "b=2"],
+        ],
+      }),
+    stream: () => parts((to) => to.close()),
+    broken: () => parts((to) => to.error(new Error("broken"))),
+    endless: () => parts(() => new Promise(() => {})),
+  };
+  const routes = Object.entries(answers).map(([path, answer]) =>
+    route("GET", `/${path}`, () => Effect.sync(answer)),
+  );
+  const look = async (port: number) => {
+    const ask = (path: string, init = {}) => fetch(`http://127.0.0.1:${port}${path}`, init);
+    const lengths: Record<string, string | null> = {};
+    for (const path of ["/json", "/film", "/empty", "/nothing", "/cookies", "/stream"] as const) {
+      const answer = await ask(path);
+      lengths[path] = answer.headers.get("content-length");
+      if (path === "/cookies") assert.deepEqual(answer.headers.getSetCookie(), ["a=1", "b=2"]);
+      const bytes = Buffer.from(await answer.arrayBuffer());
+      if (path === "/film") assert.ok(bytes.equals(film));
+      if (path === "/stream") assert.deepEqual([...bytes], [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
+    }
+    assert.deepEqual(lengths, {
+      ...{ "/json": "10", "/film": "520605", "/empty": "0", "/nothing": null, "/cookies": "1" },
+      "/stream": null,
+    });
+    const broken = await ask("/broken");
+    assert.equal(broken.status, 200);
+    await assert.rejects(broken.arrayBuffer());
+    const caller = new AbortController();
+    const endless = await ask("/endless", { signal: caller.signal });
+    await endless.body?.getReader().read();
+    caller.abort();
+    while (!left) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { port } = yield* serve(httpApp({ routes }), { port: 0 });
+        yield* Effect.promise(() => look(port));
+      }),
+    ),
+  );
+});
+
 test("a program says what is wrong with its settings, or answers until it is stopped", async (t) => {
   const start = (env: Record<string, string>) => {
     const program = spawn(process.execPath, [join(import.meta.dirname, "program.ts")], { env });

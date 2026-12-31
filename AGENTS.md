@@ -28,6 +28,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/product/src/check.ts` | rules | what breaks the users of a product, as its own CI sees it |
 | `packages/product/src/panel.ts` | rules | what a panel needs to run in any chat |
 | `packages/product/src/page.ts` | edge | a page of a product that is served whole |
+| `packages/product/src/html/` | rules | draws pages on the server, and escapes every text in them |
 | `packages/product/src/testing.ts` | script | the checks of the contract, for the tests of a product |
 | `packages/product/assets/` | pages | the bridge between a panel and the chat |
 | `packages/product/src/effect/errors.ts` | data | the refusals that a caller can act on |
@@ -36,6 +37,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/product/src/effect/explain.ts` | rules | what is wrong with an input, in words |
 | `packages/product/src/effect/json-schema.ts` | rules | a schema as JSON Schema |
 | `packages/product/src/effect/settings.ts` | settings | reads settings and names all that are wrong |
+| `packages/product/src/effect/length.ts` | edge | how long an answer is, where that is known without waiting |
 | `packages/product/src/effect/lanes.ts` | services | one change at a time for one item |
 | `packages/product/src/effect/logs.ts` | actions | what the log says of a mistake of ours, without the words of a person |
 | `packages/product/src/effect/action.ts` | actions | what an action is |

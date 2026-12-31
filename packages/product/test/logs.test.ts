@@ -126,3 +126,18 @@ test("a program says all about a start that fails, and later nothing that a pers
     assert.match(await run({ BREAKS: how, LOGS: "whole" }), new RegExp(secret));
   }
 });
+
+test("an action that is cut off, as when the server stops, is no mistake in the log", async () => {
+  const stopped = action({
+    ...{ name: "stopped", path: "/stopped", description: "x", scope: "read", input: {} },
+    ...{ answer: Schema.Struct({}), errors: [], run: () => Effect.interrupt },
+  });
+  const cut = product({ name: "cut", version: "1", instructions: "", actions: [stopped] });
+  const lines: unknown[] = [];
+  const logger = Logger.layer([Logger.make(({ message }) => void lines.push(message))]);
+  const routes = actionRoutes(cut, { path: "/v1", ...door });
+  const handle = await Effect.runPromise(Effect.provide(webHandler(httpApp({ routes })), logger));
+  const { status } = await handle(new Request("http://x/v1/stopped"));
+  assert.equal(status, 500);
+  assert.deepEqual(lines, []);
+});
