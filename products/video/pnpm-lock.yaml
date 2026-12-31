@@ -86,7 +86,7 @@ packages:
         optional: true
 
   '@agent-kit/product@file:vendor/agent-kit-product-0.2.0.tgz':
-    resolution: {integrity: sha512-rMp7iTHeY6/gfLu1nZ+8QR3PK1WXWvGGI5B1lmc75hQUaO77xiCYD2DeNyCMFVzMxM2rrrzivyKClN8skD/f6w==, tarball: file:vendor/agent-kit-product-0.2.0.tgz}
+    resolution: {integrity: sha512-nfw5NiKzlcGyCZCRA3KaDbEMGHCW89P+3ovvCa/3cthMhARf4upkr7Fu+uHpqGc0Tdf1gasCV9s2EYlyz2pO4A==, tarball: file:vendor/agent-kit-product-0.2.0.tgz}
     version: 0.2.0
     peerDependencies:
       '@effect/platform-node': 4.2.3
