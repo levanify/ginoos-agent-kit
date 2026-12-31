@@ -104,3 +104,33 @@ test("Half the settings of a bucket are a mistake, and none keep files in the da
   assert.equal(bucketFrom({}), undefined);
   assert.throws(() => bucketFrom({ S3_BUCKET: "files" }), /S3_ENDPOINT/);
 });
+
+test("Every byte comes back, also of a part of a larger buffer", async (t) => {
+  const db = await database(t);
+  const files = openFiles(db);
+  const large = new Uint8Array(3_000_000).map((_, i) => (i * 7) % 256);
+  const part = large.subarray(5, 2_999_990);
+  await (await files.upload(part)).save(db, "part");
+  await (await files.upload(new Uint8Array())).save(db, "empty");
+  assert.equal(Buffer.compare((await files.read(db, "part")) ?? large, part), 0);
+  assert.equal((await files.read(db, "empty"))?.length, 0);
+});
+
+test("A file that could be saved and never read again is refused", async (t) => {
+  const files = openFiles(await database(t));
+  await assert.rejects(files.upload(new Uint8Array(200 * 1024 * 1024 + 1)), /Set S3_BUCKET/);
+});
+
+test("Files under a key are found without reading all others", async (t) => {
+  const db = await database(t);
+  await db.run(
+    "INSERT INTO files (key, size, object) SELECT 'org/' || n, 1, 'o' || n FROM generate_series(1, 20000) n",
+  );
+  await db.run("ANALYZE files");
+  const plan = await db.all<{ "QUERY PLAN": string }>(
+    "EXPLAIN SELECT 1 FROM files WHERE key = 'org/7' OR starts_with(key, 'org/7' || '/')",
+  );
+  const text = plan.map((line) => line["QUERY PLAN"]).join("\n");
+  assert.match(text, /files_pkey/);
+  assert.doesNotMatch(text, /Seq Scan/);
+});

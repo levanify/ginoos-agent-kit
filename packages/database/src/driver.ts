@@ -22,13 +22,22 @@ export interface Driver extends Connection {
 }
 
 // COUNT gives a bigint, and SUM of those a numeric. Both drivers would give text or a BigInt for some.
-const { INT8, NUMERIC } = pg.types.builtins;
+const { BYTEA, INT8, NUMERIC } = pg.types.builtins;
 const types: pg.CustomTypesConfig = {
   getTypeParser: ((oid: number, format?: "text" | "binary") =>
     oid === INT8 || oid === NUMERIC
       ? Number
       : pg.types.getTypeParser(oid, format)) as pg.CustomTypesConfig["getTypeParser"],
 };
+
+/** Postgres refuses the character 0 in text, and people can send it. What it takes instead stands for a character that is unknown. */
+export const withoutZero = (text: string) => text.replaceAll("\0", "\uFFFD");
+const allowed = (value: Value): Value =>
+  typeof value === "string"
+    ? withoutZero(value)
+    : Array.isArray(value)
+      ? value.map(withoutZero)
+      : value;
 
 export function server(url: string, max: number): Driver {
   // Limits on time are set inside each transaction. As settings of a connection, a pooler such as PgBouncer refuses them.
@@ -45,7 +54,7 @@ export function server(url: string, max: number): Driver {
   pool.on("connect", (client) => client.on("error", () => {}));
   const over = (client: pg.Pool | pg.PoolClient): Connection => ({
     async query(text, values) {
-      const { rows, rowCount } = await client.query<Row>(text, values as unknown[] | undefined);
+      const { rows, rowCount } = await client.query<Row>(text, values?.map(allowed));
       return { rows, count: rowCount ?? 0 };
     },
     async script(text) {
@@ -82,14 +91,25 @@ export async function builtIn(folder: string | undefined, start?: Blob): Promise
   const db = await PGlite.create({
     ...(folder !== undefined && { dataDir: folder }),
     ...(start && { loadDataDir: start }),
-    parsers: { [INT8]: Number, [NUMERIC]: Number },
+    parsers: {
+      [INT8]: Number,
+      [NUMERIC]: Number,
+      [BYTEA]: (hex: string) => new Uint8Array(Buffer.from(hex.slice(2), "hex")),
+    },
+    // Its own way makes a string for each byte. A file of 128 MB then takes all memory of the process.
+    serializers: {
+      [BYTEA]: (bytes: Uint8Array | string) =>
+        typeof bytes === "string"
+          ? bytes
+          : `\\x${Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("hex")}`,
+    },
   }).catch(async (error: unknown) => {
     await release();
     throw error;
   });
   const over = (client: Pick<Transaction, "query" | "exec">): Connection => ({
     async query(text, values) {
-      const { rows, affectedRows } = await client.query<Row>(text, values as unknown[] | undefined);
+      const { rows, affectedRows } = await client.query<Row>(text, values?.map(allowed));
       // Unlike a server, it says that a SELECT affected no rows.
       return { rows, count: Math.max(affectedRows ?? 0, rows.length) };
     },

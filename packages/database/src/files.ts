@@ -5,7 +5,7 @@ import type { Database, Sql } from "./database.ts";
 /** A migration of each product that keeps files. `files_unused` has objects that no file refers to (any more). */
 export const FILES_STEP = `
 CREATE TABLE files (
-  key text PRIMARY KEY,
+  key text COLLATE "C" PRIMARY KEY,
   size bigint NOT NULL,
   bytes bytea,
   object text UNIQUE,
@@ -14,6 +14,9 @@ CREATE TABLE files (
 ALTER TABLE files ALTER COLUMN bytes SET STORAGE EXTERNAL;
 CREATE TABLE files_unused (object text PRIMARY KEY, since timestamptz NOT NULL DEFAULT now());
 `;
+
+/** Postgres hands out bytes as text with two letters for each, and the longest text in Node has 2^29 letters. */
+const MOST_IN_DATABASE = 200 * 1024 * 1024;
 
 export interface Bucket {
   /** With the bucket: `https://<account>.r2.cloudflarestorage.com/<bucket>`. */
@@ -65,6 +68,10 @@ export function openFiles(db: Database, bucket?: Bucket): Files {
   };
   return {
     async upload(bytes) {
+      if (!send && bytes.length > MOST_IN_DATABASE)
+        throw new Error(
+          "Without a bucket, a file can have at most 200 MB. Set S3_BUCKET for larger ones.",
+        );
       const object = send && crypto.randomUUID();
       if (object) {
         // Noted first, so that an object is never there without anything that knows of it.

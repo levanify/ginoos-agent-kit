@@ -3,7 +3,7 @@ import { open as openFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { backup, DatabaseSync, type SQLOutputValue } from "node:sqlite";
-import type { Connection, Row, Value } from "./driver.ts";
+import { type Connection, type Row, type Value, withoutZero } from "./driver.ts";
 
 type Old = Record<string, SQLOutputValue>;
 export interface SqliteSource {
@@ -98,7 +98,7 @@ async function moveTable(
     for (const [column, value] of Object.entries(row)) {
       if (typeof value === "string" && value.includes("\0")) {
         moved.replaced += value.split("\0").length - 1;
-        row[column] = value.replaceAll("\0", "\uFFFD");
+        row[column] = withoutZero(value);
       }
       bytes += typeof value === "string" || value instanceof Uint8Array ? value.length : 8;
     }

@@ -194,3 +194,11 @@ test("A transaction can take a second lock later", async (t) => {
   assert.equal(order[0], order[1]);
   assert.equal(order[2], order[3]);
 });
+
+test("The character 0 in what somebody sends finds nothing, and is stored as an unknown character", async (t) => {
+  const db = await (await empty(t))();
+  assert.deepEqual(await db.all("SELECT * FROM cards WHERE title = $1", ["x\0"]), []);
+  assert.deepEqual(await db.all("SELECT * FROM cards WHERE title = ANY($1)", [["x\0"]]), []);
+  await db.run("INSERT INTO cards (org, title) VALUES ('a', $1)", ["x\0y"]);
+  assert.deepEqual(await db.one("SELECT title FROM cards"), { title: "x\uFFFDy" });
+});

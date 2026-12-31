@@ -44,7 +44,8 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
 - **Say the order.** Postgres gives rows without `ORDER BY` in any order. For the order of letters that SQLite had,
   write `COLLATE "C"`.
 - **Numbers** of type `bigint` and `numeric` come back as JavaScript numbers, which are exact up to 2^53.
-- **Large files** go through `openFiles`: `upload` before the transaction, `save` in it. Call `sweep` now and then.
+- **Large files** go through `openFiles`: `upload` before the transaction, `save` in it. Without a bucket a file can have
+  at most 200 MB. Call `sweep` now and then.
 
 Test on both: `testDatabase()` from `@agent-kit/database/testing` gives `memory:`, or a new database on the server in
 `TEST_DATABASE_URL` with a login that has no special rights.
