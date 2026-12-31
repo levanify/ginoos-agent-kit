@@ -1,12 +1,31 @@
 /** Two ways to run Postgres, a server or built into this process, that answer the same. */
-import { PGlite, type PGliteOptions, type Transaction } from "@electric-sql/pglite";
+import { PGlite, type Transaction } from "@electric-sql/pglite";
 import pg from "pg";
 import { hold } from "./hold.ts";
 
 export type Value =
   string | number | bigint | boolean | null | Date | Uint8Array | string[] | number[];
-/** For the built-in database. On a server, a migration makes them. */
-export type Extensions = NonNullable<PGliteOptions["extensions"]>;
+/**
+ * Extensions of the built-in database, such as `{ vector }`. On a server, a migration makes them. Not the type of
+ * PGlite: its declarations have errors in a program without `skipLibCheck`, and those of every product lead to ours.
+ */
+export interface Extensions {
+  readonly [name: string]:
+    | URL
+    | {
+        readonly name: string;
+        // A method, so that an extension may ask for the exact type of the database.
+        setup(database: object, options: unknown, clientOnly?: boolean): Promise<ExtensionParts>;
+      };
+}
+interface ExtensionParts {
+  emscriptenOpts?: unknown;
+  namespaceObj?: unknown;
+  bundlePath?: URL;
+  sharedPreloadLibraries?: string[];
+  init?: () => Promise<void>;
+  close?: () => Promise<void>;
+}
 export type Row = Record<string, unknown>;
 export interface Answer {
   rows: Row[];
