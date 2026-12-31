@@ -76,6 +76,11 @@
       "holds": "one change at a time for one item"
     },
     {
+      "path": "packages/product/src/effect/underway.ts",
+      "kind": "edge",
+      "holds": "what is at work, for an end that waits for it"
+    },
+    {
       "path": "packages/product/src/effect/logs.ts",
       "kind": "actions",
       "holds": "what the log says of a mistake of ours, without the words of a person"

@@ -372,6 +372,13 @@ test("a batch has a limit, a method can say how long its answer is kept, and a l
       error: { code: -32600, message: "Invalid Request: Batch must not exceed 100 messages" },
     },
   });
+  for (const [wrong, id] of [
+    [{ ...ping, params: [] }, 1],
+    [{ ...ping, jsonrpc: "1.0", id: "a" }, "a"],
+    [{ ...ping, id: {} }, null],
+    ["ping", null],
+  ])
+    assert.equal((await post(wrong)).body.id, id, "Who asked finds the question by its ID");
   const newest = async (method: string) => {
     const version = "2026-07-28";
     const _meta = {

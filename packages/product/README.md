@@ -159,15 +159,18 @@ runProduct(serveStdio(notes, { by }), MainLive, { ends: true });   // MCP over s
 files({ "/page.js": new URL("../public/page.ts", import.meta.url) });  // routes for `open`; textFile(url) is one text
 ```
 
-SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was asked (5 s), then closes the layers (reports, database), at most 8 s, exit
+SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was asked (5 s, then `503`), then closes the layers (reports, database), at most 8 s, exit
 code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, lastAnswers: "20 seconds" })` and
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
 
 `serve` refuses what cannot be a web `Request`, before a route or a hook sees it: `CONNECT` and `TRACE` with 405, and a path or a `Host` that is no
-address with 400, in the form of `refusals`. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as an ordinary request.
+address with 400, in the form of `refusals`. An address with `\`, `#`, `/./` or `/../` is none either: a proxy in front would see another path. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as an ordinary request.
 
 Give the services to `runProduct`, or say `Effect.provide(Effect.scoped(main), services)`. `Effect.provide(main, services)` around `serve` closes the
 database while the server still answers its last calls. Services that need the settings: `Layer.unwrap(Effect.map(readSettings(), (settings) => …))`.
+
+When a body breaks off, the error of Effect holds the whole address, in `request.url` and in `stack`. If an address of yours has a secret in it, such as an
+invitation or a webhook, do not log that error yourself.
 
 **The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
@@ -199,6 +202,11 @@ export const readNote = (id: string) => run(notes.read(id));   // rejects with t
 ```
 
 One bridge for a program, never one for a request. `rejects(error)` turns an error into the class that callers know, if that is another one.
+`close()` takes nothing new, waits for every `run` and every request of a `webHandler` that began, until its answer is read, and then closes the layer. A
+`run` after it rejects with an `Error`. What takes longer than `longestClose` (8 s) is stopped and rejects too, and the layer has what is left of that time, at
+least 2 s. What cannot be stopped is left behind, and the log says so. **One change belongs into one `run`**: `close` can come between two of them. What was
+started with `runtime.runFork` is not waited for: end it before. A program that never calls `close()` ends when it is done: the timers of loops that the layer
+started do not keep it alive, and every `run` does until it ends. A loop that has work in its hands must keep the program alive itself.
 
 ## Tests
 

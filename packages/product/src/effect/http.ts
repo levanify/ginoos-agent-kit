@@ -3,6 +3,7 @@ import { Context, Deferred, type Duration, Effect, Exit, Stream } from "effect";
 import * as FindMyWay from "effect/http/FindMyWay";
 import type { Action } from "./action.ts";
 import { type Refusal, Respond } from "./errors.ts";
+import { untilRead } from "./length.ts";
 import { answerMcp } from "./mcp.ts";
 import { describe } from "./openapi.ts";
 import {
@@ -14,6 +15,7 @@ import {
   type Refusals,
   usualRefusals,
 } from "./product.ts";
+import { Underway } from "./underway.ts";
 
 /** One request, and what was read from it. */
 export interface Ask {
@@ -358,14 +360,36 @@ export function handlerOf<R>(
     return after ? after(response, ask) : response;
   });
 }
-/** For Cloudflare Workers, Bun, tests and code with promises. */
+const CLOSED = {
+  ...{ _tag: "Closed", status: 503, code: "closed" },
+  message: "This server is stopping. Try again soon.",
+};
+/** For Cloudflare Workers, Bun, tests and code with promises. The end of a `bridge` waits for the answers that began. */
 export const webHandler = <R>(
   app: App<R>,
 ): Effect.Effect<(request: Request, peer?: string) => Promise<Response>, never, R> =>
-  Effect.map(Effect.context<R>(), (context) => {
+  Effect.map(Effect.zip(Effect.context<R>(), Underway), ([context, atWork]) => {
     const handle = handlerOf(app);
     const run = Effect.runPromiseWith(context);
-    return (request, peer) => run(handle(request, peer));
+    if (!atWork) return (request, peer) => run(handle(request, peer));
+    return async (request, peer) => {
+      const { promise, resolve, reject } = Promise.withResolvers<Response>();
+      const closed = () => resolve(turnAway(app, CLOSED));
+      const entry = atWork.enter(closed);
+      if (!entry) {
+        closed();
+        return promise;
+      }
+      const { cut, leave } = entry;
+      run(handle(request, peer), { signal: cut })
+        .then((answer) => untilRead(answer, entry))
+        .then(resolve, (error: unknown) => {
+          leave();
+          if (cut.aborted) closed();
+          else reject(error);
+        });
+      return promise;
+    };
   });
 
 /** Refuses pages of other places. Browsers say where a request comes from, and programs do not. */
