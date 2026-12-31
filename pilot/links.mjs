@@ -15,13 +15,13 @@ await withSuite(19870, async (suite) => {
   await add("kanban", async ({ origin, people }) => {
     const { application } = await import("../../agent-kanban-sdk/dist/http.js");
     const { Kanban } = await import("../../agent-kanban-sdk/dist/index.js");
-    const board = new Kanban();
+    const board = await Kanban.open("memory:");
     return { app: application(board, people, origin), stop: () => board.close() };
   });
   await add("crm", async ({ origin, people }) => {
     const { application } = await import("../../agent-crm-sdk/dist/src/http.js");
     const { Database } = await import("../../agent-crm-sdk/dist/src/database.js");
-    const db = new Database(":memory:");
+    const db = await Database.open("memory:");
     return { app: application(db, origin, people), stop: () => db.close() };
   });
 

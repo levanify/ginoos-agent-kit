@@ -141,7 +141,7 @@ try {
         ...env(files),
         ORIGIN: video,
         PORT: "19675",
-        DATABASE: join(dir, "video.sqlite"),
+        DATABASE: join(dir, "video"),
         PRODUCER_HEADLESS_SHELL_PATH:
           process.env.PRODUCER_HEADLESS_SHELL_PATH ?? process.env.CHROMIUM,
       },
