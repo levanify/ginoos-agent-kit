@@ -155,7 +155,10 @@ test("an edit during a render makes its film worthless, and the next revision ha
   await sdk.startRender(id, 1);
   await began.promise;
   await sdk.edit(id, { revision: 1, title: "Changed", scenes });
-  assert.deepEqual(await sdk.status(id).then(({ revision, status }) => [revision, status]), [2, "unrendered"]);
+  assert.deepEqual(await sdk.status(id).then(({ revision, status }) => [revision, status]), [
+    2,
+    "unrendered",
+  ]);
   await assert.rejects(sdk.startRender(id, 2), { status: 503 }, "The encoder still works on the old one");
   output.resolve(film);
   await assert.rejects(sdk.download(id, 1), { status: 404 });

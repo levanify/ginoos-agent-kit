@@ -4,8 +4,8 @@ import { newId } from "@agent-kit/product/effect";
 import { Effect, Schema } from "effect";
 import { type Media, media } from "./cut.ts";
 import { AnalysisFailed, Invalid } from "./errors.ts";
-import { folder, read, run, write } from "./programs.ts";
 import { type Listening, listen } from "./listen.ts";
+import { folder, read, run, write } from "./programs.ts";
 
 const FORMATS = new Map([
   ["video/mp4", "mov"],

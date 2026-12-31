@@ -32,7 +32,9 @@ const handle = Effect.fnUntraced(function* (task: Task) {
   );
   const making = yield* Effect.forkScoped(work);
   // Noted before the programs have ended, which can take longer than a server has.
-  yield* Fiber.join(making).pipe(Effect.onInterrupt(() => Effect.ignore(renders.fail(task, STOPPED), { log: "Warn" })));
+  yield* Fiber.join(making).pipe(
+    Effect.onInterrupt(() => Effect.ignore(renders.fail(task, STOPPED), { log: "Warn" })),
+  );
 }, Effect.scoped);
 
 /** `onDead`: a mistake of ours, or a server that was gone in the middle. */

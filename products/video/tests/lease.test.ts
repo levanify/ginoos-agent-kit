@@ -24,9 +24,7 @@ type Event =
   | { what: "finish" | "fail"; worker: number };
 const events: Event[] = [
   ...(["begin", "wait", "expire", "edit", "look", "restart"] as const).map((what) => ({ what })),
-  ...(["finish", "fail"] as const).flatMap((what) =>
-    workers.map((worker) => ({ what, worker })),
-  ),
+  ...(["finish", "fail"] as const).flatMap((what) => workers.map((worker) => ({ what, worker }))),
 ];
 
 /** What has to be true, without looking at how the store does it. Times are in milliseconds. */

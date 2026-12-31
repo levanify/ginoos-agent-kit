@@ -20,9 +20,6 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.3
         version: 4.2.3(effect@4.2.3)(redis@6.4.0(@opentelemetry/api@1.9.1))
-      '@hono/node-server':
-        specifier: 2.1.13
-        version: 2.1.13(hono@5.0.5)
       '@hyperframes/core':
         specifier: 0.10.82
         version: 0.10.82(@types/node@26.6.12)
@@ -35,24 +32,15 @@ importers:
       '@hyperframes/sdk':
         specifier: 0.10.82
         version: 0.10.82
-      '@modelcontextprotocol/server':
-        specifier: 2.6.0
-        version: 2.6.0
       effect:
         specifier: 4.2.3
         version: 4.2.3
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
-      hono:
-        specifier: 5.0.5
-        version: 5.0.5
       three:
         specifier: ^0.188.0
         version: 0.188.0
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.12
@@ -75,6 +63,9 @@ importers:
       typescript:
         specifier: 7.1.2
         version: 7.1.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
 packages:
 
@@ -95,7 +86,7 @@ packages:
         optional: true
 
   '@agent-kit/product@file:vendor/agent-kit-product-0.2.0.tgz':
-    resolution: {integrity: sha512-B87NO5eNgh3vU2yzbM8BMNfono9OePKJ8kOxxyhYbr9SRUMrr86rKVRcU4r76rC2aRi1vy95E0sL9y9oXKPz7Q==, tarball: file:vendor/agent-kit-product-0.2.0.tgz}
+    resolution: {integrity: sha512-WWSwQqouQlAlGNeKK5IkRryxH6NEzZ0m5cxpU914yAEur59253+6J78CKKjluc0at3zMM6kLkTUuYKhS8niYlQ==, tarball: file:vendor/agent-kit-product-0.2.0.tgz}
     version: 0.2.0
     peerDependencies:
       '@effect/platform-node': 4.2.3
@@ -602,10 +593,6 @@ packages:
     resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/server@2.6.0':
-    resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
-    engines: {node: '>=20'}
-
   '@opentelemetry/api@1.9.1':
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
     engines: {node: '>=8.0.0'}
@@ -943,10 +930,6 @@ packages:
   hono@4.13.28:
     resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
-
-  hono@5.0.5:
-    resolution: {integrity: sha512-mvf36xYOsOlniL5LK7y1wyFKoF3YjoMDn82/IXNgTsYy9XXkpgr3/sfasrgo+ezNMwFjdS9uTOIjiHvtSztumw==}
-    engines: {node: '>=22.12.0'}
 
   html-escaper@3.0.3:
     resolution: {integrity: sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==}
@@ -1452,10 +1435,6 @@ snapshots:
     dependencies:
       hono: 4.13.28
 
-  '@hono/node-server@2.1.13(hono@5.0.5)':
-    dependencies:
-      hono: 5.0.5
-
   '@hyperframes/core@0.10.82(@types/node@26.6.12)':
     dependencies:
       '@chenglou/pretext': 0.0.5
@@ -1703,12 +1682,6 @@ snapshots:
 
   '@modelcontextprotocol/core@2.6.0':
     dependencies:
-      zod: 4.6.7
-
-  '@modelcontextprotocol/server@2.6.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.6.0
-      '@opentelemetry/api': 1.9.1
       zod: 4.6.7
 
   '@opentelemetry/api@1.9.1': {}
@@ -1961,8 +1934,6 @@ snapshots:
   get-east-asian-width@1.7.0: {}
 
   hono@4.13.28: {}
-
-  hono@5.0.5: {}
 
   html-escaper@3.0.3: {}
 

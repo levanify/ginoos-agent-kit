@@ -74,8 +74,7 @@ const methods: Record<
   begin: ["editor", (store, who, id) => store.begin(who, id, 1)],
   save: [
     "editor",
-    async (store, who, id) =>
-      store.save({ ...(await store.begin(alice, id, 1)), who }, Uint8Array.of(2)),
+    async (store, who, id) => store.save({ ...(await store.begin(alice, id, 1)), who }, Uint8Array.of(2)),
   ],
   job: ["viewer", (store, who, id) => store.job(who, id, 1)],
   rendered: ["viewer", (store, who, id) => store.rendered(who, id, 1)],

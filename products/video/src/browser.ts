@@ -32,14 +32,16 @@ const PLAYER =
   /^(?:hyperframes-player|chunk-[A-Z0-9]+|parent-audio-[A-Z0-9]+|hyperframe\.runtime\.iife)\.js$/;
 const javascript = (code: string) => new Response(code, { headers: { "content-type": "text/javascript" } });
 
-/** What is below `/static/`, or nothing if there is no such file. */
-export function staticFile(name: string): Response | undefined {
-  if (name === "studio.css") return new Response(page(name), { headers: { "content-type": "text/css" } });
-  const [, module] = /^studio\/([a-z]+\.ts)$/.exec(name) ?? [];
-  if (module !== undefined)
-    return existsSync(new URL(`studio/${module}`, folder)) ? javascript(script(`studio/${module}`)) : undefined;
+/** A module of Studio, or nothing if there is none of this name. */
+export const studioModule = (name: string): Response | undefined =>
+  /^[a-z]+\.ts$/.test(name) && existsSync(new URL(`studio/${name}`, folder))
+    ? javascript(script(`studio/${name}`))
+    : undefined;
+/** A script of a package. Only names that we know become the name of a file. */
+export function packageFile(name: string): Response | undefined {
   const file =
     packages.get(name) ??
     (PLAYER.test(name) ? new URL(name, import.meta.resolve("@hyperframes/player")) : undefined);
   return file && existsSync(file) ? javascript(readFileSync(file, "utf8")) : undefined;
 }
+export const styles = () => new Response(page("studio.css"), { headers: { "content-type": "text/css" } });

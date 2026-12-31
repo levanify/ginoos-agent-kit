@@ -1,8 +1,11 @@
 /** The services of Video with promises, for tests that ask one thing after the other, and what such a test needs. */
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buffer } from "node:stream/consumers";
 import type { Principal, Scope } from "@agent-access/client";
 import { type Database as OpenDatabase, openDatabase } from "@agent-kit/database";
 import { Database, Files } from "@agent-kit/database/effect";
@@ -31,14 +34,18 @@ const at = (now: number | undefined) => (clock: Clock.Clock) =>
         ...{ monotonicTimeNanos: clock.monotonicTimeNanos, sleep: clock.sleep.bind(clock) },
       };
 const then = <A, E, R>(now: number | undefined, work: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Effect.service(Clock.Clock), (clock) => Effect.provideService(work, Clock.Clock, at(now)(clock)));
+  Effect.flatMap(Effect.service(Clock.Clock), (clock) =>
+    Effect.provideService(work, Clock.Clock, at(now)(clock)),
+  );
 
 function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
   const { run, close, runtime } = bridge(layer);
   const projects = <A, E>(work: (store: (typeof Projects)["Service"]) => Effect.Effect<A, E>) =>
     run(Effect.flatMap(Projects, work));
-  const renders = <A, E>(now: number | undefined, work: (renders: (typeof Renders)["Service"]) => Effect.Effect<A, E>) =>
-    run(then(now, Effect.flatMap(Renders, work)));
+  const renders = <A, E>(
+    now: number | undefined,
+    work: (renders: (typeof Renders)["Service"]) => Effect.Effect<A, E>,
+  ) => run(then(now, Effect.flatMap(Renders, work)));
   type Who = ActorShape;
   return {
     ready: () => runtime.context(),
@@ -49,7 +56,9 @@ function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
     create: (who: Who, input: Cut, key?: string) => projects((s) => s.create(who, input, key)),
     read: (who: Who, id: string) => projects((s) => s.read(who, id)),
     edit: (who: Who, id: string, revision: number, make: (now: Video) => Cut) =>
-      projects((s) => s.edit(who, id, revision, (now) => Effect.try({ try: () => make(now), catch: (refusal) => refusal }))),
+      projects((s) =>
+        s.edit(who, id, revision, (now) => Effect.try({ try: () => make(now), catch: (refusal) => refusal })),
+      ),
     restore: (who: Who, id: string, revision: number, from: number) =>
       projects((s) => s.edit(who, id, revision, (_now, before) => before(from))),
     history: (who: Who, id: string) => projects((s) => s.history(who, id)),
@@ -71,8 +80,10 @@ function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
       renders(now, (r) => r.begin(who, id, revision)),
     save: (task: Task, bytes: Uint8Array, now?: number) => renders(now, (r) => r.finish(task, bytes)),
     fail: (task: Task, now?: number) => renders(now, (r) => r.fail(task, "It failed")),
-    job: (who: Who, id: string, revision: number, now?: number) => renders(now, (r) => r.last(who, id, revision)),
-    rendered: (who: Who, id: string, revision: number) => renders(undefined, (r) => r.isReady(who, id, revision)),
+    job: (who: Who, id: string, revision: number, now?: number) =>
+      renders(now, (r) => r.last(who, id, revision)),
+    rendered: (who: Who, id: string, revision: number) =>
+      renders(undefined, (r) => r.isReady(who, id, revision)),
     video: (who: Who, id: string, revision: number) => renders(undefined, (r) => r.film(who, id, revision)),
   };
 }
@@ -197,3 +208,26 @@ export const made = <S extends Schema.ConstraintDecoder<unknown>>(schema: S, val
   Schema.decodeUnknownSync(schema)(value, reading);
 export const takes = (schema: Schema.ConstraintDecoder<unknown>, value: unknown) =>
   Result.isSuccess(Schema.decodeUnknownResult(schema)(value, reading));
+
+/** A server on a free port, for what looks at Video from outside or is asked by it. Gives its address. */
+export async function listening(t: Test, answer: (request: Request) => Response | Promise<Response>) {
+  const server = createServer(async (asked, response) => {
+    const { method = "GET", url = "/", headers } = asked;
+    const request = new Request(`http://${headers.host}${url}`, {
+      method,
+      headers: Object.entries(headers).map(([name, value]) => [name, String(value)]),
+      body: method === "GET" ? null : new Uint8Array(await buffer(asked)),
+    });
+    const given = await answer(request);
+    response.setHeaders(given.headers);
+    response.writeHead(given.status).end(await given.bytes());
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  atEnd(t, () => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const address = must(server.address());
+  if (typeof address === "string") throw Error("No port");
+  return `http://127.0.0.1:${address.port}`;
+}

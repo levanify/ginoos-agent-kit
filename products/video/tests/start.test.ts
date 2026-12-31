@@ -8,8 +8,9 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { serve } from "@hono/node-server";
+import { z } from "zod";
 import { createClient } from "../src/client.ts";
+import { listening } from "./services.ts";
 import { actor, atEnd, database, folder, has } from "./support.ts";
 
 const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
@@ -54,24 +55,17 @@ async function start(t: TestContext, settings: Record<string, string>, cwd = fol
 async function agentAccess(t: TestContext) {
   const heard: unknown[] = [];
   const agent = actor("Alice");
-  const server = serve({
-    ...{ hostname: "127.0.0.1", port: 0 },
-    async fetch(request) {
-      const { pathname } = new URL(request.url);
-      if (pathname === "/v1/agent") return Response.json(agent);
-      if (pathname !== "/v1/record") return new Response(null, { status: 404 });
-      // Slower than the server needs to close, which shows that the command waits for it.
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      heard.push(...(await request.json()).actions);
-      return Response.json({});
-    },
+  const url = await listening(t, async (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/v1/agent") return Response.json(agent);
+    if (pathname !== "/v1/record") return new Response(null, { status: 404 });
+    // Slower than the server needs to close, which shows that the command waits for it.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    heard.push(...z.object({ actions: z.array(z.unknown()) }).parse(await request.json()).actions);
+    return Response.json({});
   });
-  await once(server, "listening");
-  atEnd(t, () => server.close());
-  const address = server.address();
-  if (!address || typeof address === "string") throw Error("No port");
   const access = {
-    AGENT_ACCESS_URL: "http://127.0.0.1:" + address.port,
+    AGENT_ACCESS_URL: url,
     ...{ AGENT_ACCESS_ID: "video", AGENT_ACCESS_SECRET: "secret" },
   };
   return { heard, access };

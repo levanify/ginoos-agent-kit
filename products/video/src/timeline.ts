@@ -44,8 +44,7 @@ function operate(shots: Shots, op: Operation): Checked<Shots> {
       const { scene, was, from } = old;
       const seconds = scene.seconds - op.at;
       if (seconds < 0.125) return invalid("Each piece needs at least 0.125 seconds.");
-      const rest =
-        "asset" in scene ? { ...scene, seconds, trim: scene.trim + op.at } : { ...scene, seconds };
+      const rest = "asset" in scene ? { ...scene, seconds, trim: scene.trim + op.at } : { ...scene, seconds };
       const first = { ...old, scene: { ...scene, seconds: op.at } };
       return Result.succeed(shots.toSpliced(index, 1, first, { scene: rest, was, from: from + op.at }));
     }
@@ -127,8 +126,7 @@ export function fits(v: Cut, assets: readonly Media[]): Checked<void> {
       if (!source.hasAudio || clip.fadeIn + clip.fadeOut > clip.seconds)
         return invalid("Check the audio track and fades.");
     } else if (source.type !== "video/mp4") return invalid("A picture clip needs MP4 video.");
-    if (clip.trim + clip.seconds > source.duration + 0.001)
-      return invalid("Clip extends past its source.");
+    if (clip.trim + clip.seconds > source.duration + 0.001) return invalid("Clip extends past its source.");
   }
   return Result.void;
 }

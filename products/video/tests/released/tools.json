@@ -72,11 +72,7 @@
                 "pattern": "^[^\\p{Cc}]+$"
               }
             },
-            "required": [
-              "start",
-              "seconds",
-              "text"
-            ],
+            "required": ["start", "seconds", "text"],
             "additionalProperties": false
           }
         },
@@ -97,11 +93,7 @@
                   "transition": {
                     "default": "cut",
                     "type": "string",
-                    "enum": [
-                      "cut",
-                      "fade",
-                      "zoom"
-                    ]
+                    "enum": ["cut", "fade", "zoom"]
                   },
                   "background": {
                     "default": "#13283b",
@@ -120,10 +112,7 @@
                     "pattern": "^[^\\p{Cc}]+$"
                   }
                 },
-                "required": [
-                  "seconds",
-                  "text"
-                ],
+                "required": ["seconds", "text"],
                 "additionalProperties": false
               },
               {
@@ -137,11 +126,7 @@
                   "transition": {
                     "default": "cut",
                     "type": "string",
-                    "enum": [
-                      "cut",
-                      "fade",
-                      "zoom"
-                    ]
+                    "enum": ["cut", "fade", "zoom"]
                   },
                   "background": {
                     "default": "#13283b",
@@ -155,11 +140,7 @@
                   },
                   "shape": {
                     "type": "string",
-                    "enum": [
-                      "knot",
-                      "icosahedron",
-                      "torus"
-                    ]
+                    "enum": ["knot", "icosahedron", "torus"]
                   },
                   "turns": {
                     "default": 1,
@@ -168,10 +149,7 @@
                     "maximum": 8
                   }
                 },
-                "required": [
-                  "seconds",
-                  "shape"
-                ],
+                "required": ["seconds", "shape"],
                 "additionalProperties": false
               },
               {
@@ -185,11 +163,7 @@
                   "transition": {
                     "default": "cut",
                     "type": "string",
-                    "enum": [
-                      "cut",
-                      "fade",
-                      "zoom"
-                    ]
+                    "enum": ["cut", "fade", "zoom"]
                   },
                   "asset": {
                     "type": "string",
@@ -211,21 +185,12 @@
                   "fit": {
                     "default": "contain",
                     "type": "string",
-                    "enum": [
-                      "contain",
-                      "cover"
-                    ]
+                    "enum": ["contain", "cover"]
                   },
                   "effect": {
                     "default": "none",
                     "type": "string",
-                    "enum": [
-                      "none",
-                      "noir",
-                      "sepia",
-                      "vivid",
-                      "soft"
-                    ]
+                    "enum": ["none", "noir", "sepia", "vivid", "soft"]
                   },
                   "brightness": {
                     "default": 1,
@@ -234,10 +199,7 @@
                     "maximum": 2
                   }
                 },
-                "required": [
-                  "seconds",
-                  "asset"
-                ],
+                "required": ["seconds", "asset"],
                 "additionalProperties": false
               }
             ]
@@ -253,11 +215,7 @@
               "kind": {
                 "default": "music",
                 "type": "string",
-                "enum": [
-                  "music",
-                  "voiceover",
-                  "effects"
-                ]
+                "enum": ["music", "voiceover", "effects"]
               },
               "asset": {
                 "type": "string",
@@ -299,11 +257,7 @@
                 "maximum": 3600
               }
             },
-            "required": [
-              "asset",
-              "start",
-              "seconds"
-            ],
+            "required": ["asset", "start", "seconds"],
             "additionalProperties": false
           }
         },
@@ -340,11 +294,7 @@
                   "position": {
                     "default": "bottom",
                     "type": "string",
-                    "enum": [
-                      "top",
-                      "center",
-                      "bottom"
-                    ]
+                    "enum": ["top", "center", "bottom"]
                   },
                   "size": {
                     "default": 52,
@@ -353,11 +303,7 @@
                     "maximum": 112
                   }
                 },
-                "required": [
-                  "text",
-                  "start",
-                  "seconds"
-                ],
+                "required": ["text", "start", "seconds"],
                 "additionalProperties": false
               },
               {
@@ -409,11 +355,7 @@
                     "maximum": 1
                   }
                 },
-                "required": [
-                  "asset",
-                  "start",
-                  "seconds"
-                ],
+                "required": ["asset", "start", "seconds"],
                 "additionalProperties": false,
                 "description": "Muted 16:9 video over the picture. x, y and width are percentages of the frame."
               }
@@ -454,9 +396,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
-      "required": [
-        "video"
-      ],
+      "required": ["video"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -486,9 +426,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
-      "required": [
-        "video"
-      ],
+      "required": ["video"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -518,9 +456,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
-      "required": [
-        "video"
-      ],
+      "required": ["video"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -556,11 +492,7 @@
         },
         "type": {
           "type": "string",
-          "enum": [
-            "audio/mpeg",
-            "audio/wav",
-            "video/mp4"
-          ]
+          "enum": ["audio/mpeg", "audio/wav", "video/mp4"]
         },
         "base64": {
           "type": "string",
@@ -568,12 +500,7 @@
           "maxLength": 5592408
         }
       },
-      "required": [
-        "video",
-        "name",
-        "type",
-        "base64"
-      ],
+      "required": ["video", "name", "type", "base64"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -647,13 +574,7 @@
           "maximum": 3600
         }
       },
-      "required": [
-        "video",
-        "revision",
-        "asset",
-        "start",
-        "seconds"
-      ],
+      "required": ["video", "revision", "asset", "start", "seconds"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -692,11 +613,7 @@
           "maxLength": 48000
         }
       },
-      "required": [
-        "video",
-        "revision",
-        "text"
-      ],
+      "required": ["video", "revision", "text"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -728,15 +645,10 @@
         "format": {
           "default": "srt",
           "type": "string",
-          "enum": [
-            "srt",
-            "vtt"
-          ]
+          "enum": ["srt", "vtt"]
         }
       },
-      "required": [
-        "video"
-      ],
+      "required": ["video"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -776,11 +688,7 @@
           "maximum": 3600
         }
       },
-      "required": [
-        "video",
-        "asset",
-        "at"
-      ],
+      "required": ["video", "asset", "at"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -839,10 +747,7 @@
           "maximum": 3600
         }
       },
-      "required": [
-        "video",
-        "asset"
-      ],
+      "required": ["video", "asset"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -904,11 +809,7 @@
                 "pattern": "^[^\\p{Cc}]+$"
               }
             },
-            "required": [
-              "start",
-              "seconds",
-              "text"
-            ],
+            "required": ["start", "seconds", "text"],
             "additionalProperties": false
           }
         },
@@ -929,11 +830,7 @@
                   "transition": {
                     "default": "cut",
                     "type": "string",
-                    "enum": [
-                      "cut",
-                      "fade",
-                      "zoom"
-                    ]
+                    "enum": ["cut", "fade", "zoom"]
                   },
                   "background": {
                     "default": "#13283b",
@@ -952,10 +849,7 @@
                     "pattern": "^[^\\p{Cc}]+$"
                   }
                 },
-                "required": [
-                  "seconds",
-                  "text"
-                ],
+                "required": ["seconds", "text"],
                 "additionalProperties": false
               },
               {
@@ -969,11 +863,7 @@
                   "transition": {
                     "default": "cut",
                     "type": "string",
-                    "enum": [
-                      "cut",
-                      "fade",
-                      "zoom"
-                    ]
+                    "enum": ["cut", "fade", "zoom"]
                   },
                   "background": {
                     "default": "#13283b",
@@ -987,11 +877,7 @@
                   },
                   "shape": {
                     "type": "string",
-                    "enum": [
-                      "knot",
-                      "icosahedron",
-                      "torus"
-                    ]
+                    "enum": ["knot", "icosahedron", "torus"]
                   },
                   "turns": {
                     "default": 1,
@@ -1000,10 +886,7 @@
                     "maximum": 8
                   }
                 },
-                "required": [
-                  "seconds",
-                  "shape"
-                ],
+                "required": ["seconds", "shape"],
                 "additionalProperties": false
               },
               {
@@ -1017,11 +900,7 @@
                   "transition": {
                     "default": "cut",
                     "type": "string",
-                    "enum": [
-                      "cut",
-                      "fade",
-                      "zoom"
-                    ]
+                    "enum": ["cut", "fade", "zoom"]
                   },
                   "asset": {
                     "type": "string",
@@ -1043,21 +922,12 @@
                   "fit": {
                     "default": "contain",
                     "type": "string",
-                    "enum": [
-                      "contain",
-                      "cover"
-                    ]
+                    "enum": ["contain", "cover"]
                   },
                   "effect": {
                     "default": "none",
                     "type": "string",
-                    "enum": [
-                      "none",
-                      "noir",
-                      "sepia",
-                      "vivid",
-                      "soft"
-                    ]
+                    "enum": ["none", "noir", "sepia", "vivid", "soft"]
                   },
                   "brightness": {
                     "default": 1,
@@ -1066,10 +936,7 @@
                     "maximum": 2
                   }
                 },
-                "required": [
-                  "seconds",
-                  "asset"
-                ],
+                "required": ["seconds", "asset"],
                 "additionalProperties": false
               }
             ]
@@ -1084,11 +951,7 @@
               "kind": {
                 "default": "music",
                 "type": "string",
-                "enum": [
-                  "music",
-                  "voiceover",
-                  "effects"
-                ]
+                "enum": ["music", "voiceover", "effects"]
               },
               "asset": {
                 "type": "string",
@@ -1130,11 +993,7 @@
                 "maximum": 3600
               }
             },
-            "required": [
-              "asset",
-              "start",
-              "seconds"
-            ],
+            "required": ["asset", "start", "seconds"],
             "additionalProperties": false
           }
         },
@@ -1170,11 +1029,7 @@
                   "position": {
                     "default": "bottom",
                     "type": "string",
-                    "enum": [
-                      "top",
-                      "center",
-                      "bottom"
-                    ]
+                    "enum": ["top", "center", "bottom"]
                   },
                   "size": {
                     "default": 52,
@@ -1183,11 +1038,7 @@
                     "maximum": 112
                   }
                 },
-                "required": [
-                  "text",
-                  "start",
-                  "seconds"
-                ],
+                "required": ["text", "start", "seconds"],
                 "additionalProperties": false
               },
               {
@@ -1239,11 +1090,7 @@
                     "maximum": 1
                   }
                 },
-                "required": [
-                  "asset",
-                  "start",
-                  "seconds"
-                ],
+                "required": ["asset", "start", "seconds"],
                 "additionalProperties": false,
                 "description": "Muted 16:9 video over the picture. x, y and width are percentages of the frame."
               }
@@ -1251,10 +1098,7 @@
           }
         }
       },
-      "required": [
-        "video",
-        "revision"
-      ],
+      "required": ["video", "revision"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1319,11 +1163,7 @@
                           "transition": {
                             "default": "cut",
                             "type": "string",
-                            "enum": [
-                              "cut",
-                              "fade",
-                              "zoom"
-                            ]
+                            "enum": ["cut", "fade", "zoom"]
                           },
                           "background": {
                             "default": "#13283b",
@@ -1342,10 +1182,7 @@
                             "pattern": "^[^\\p{Cc}]+$"
                           }
                         },
-                        "required": [
-                          "seconds",
-                          "text"
-                        ],
+                        "required": ["seconds", "text"],
                         "additionalProperties": false
                       },
                       {
@@ -1359,11 +1196,7 @@
                           "transition": {
                             "default": "cut",
                             "type": "string",
-                            "enum": [
-                              "cut",
-                              "fade",
-                              "zoom"
-                            ]
+                            "enum": ["cut", "fade", "zoom"]
                           },
                           "background": {
                             "default": "#13283b",
@@ -1377,11 +1210,7 @@
                           },
                           "shape": {
                             "type": "string",
-                            "enum": [
-                              "knot",
-                              "icosahedron",
-                              "torus"
-                            ]
+                            "enum": ["knot", "icosahedron", "torus"]
                           },
                           "turns": {
                             "default": 1,
@@ -1390,10 +1219,7 @@
                             "maximum": 8
                           }
                         },
-                        "required": [
-                          "seconds",
-                          "shape"
-                        ],
+                        "required": ["seconds", "shape"],
                         "additionalProperties": false
                       },
                       {
@@ -1407,11 +1233,7 @@
                           "transition": {
                             "default": "cut",
                             "type": "string",
-                            "enum": [
-                              "cut",
-                              "fade",
-                              "zoom"
-                            ]
+                            "enum": ["cut", "fade", "zoom"]
                           },
                           "asset": {
                             "type": "string",
@@ -1433,21 +1255,12 @@
                           "fit": {
                             "default": "contain",
                             "type": "string",
-                            "enum": [
-                              "contain",
-                              "cover"
-                            ]
+                            "enum": ["contain", "cover"]
                           },
                           "effect": {
                             "default": "none",
                             "type": "string",
-                            "enum": [
-                              "none",
-                              "noir",
-                              "sepia",
-                              "vivid",
-                              "soft"
-                            ]
+                            "enum": ["none", "noir", "sepia", "vivid", "soft"]
                           },
                           "brightness": {
                             "default": 1,
@@ -1456,20 +1269,13 @@
                             "maximum": 2
                           }
                         },
-                        "required": [
-                          "seconds",
-                          "asset"
-                        ],
+                        "required": ["seconds", "asset"],
                         "additionalProperties": false
                       }
                     ]
                   }
                 },
-                "required": [
-                  "op",
-                  "index",
-                  "scene"
-                ],
+                "required": ["op", "index", "scene"],
                 "additionalProperties": false
               },
               {
@@ -1497,11 +1303,7 @@
                           "transition": {
                             "default": "cut",
                             "type": "string",
-                            "enum": [
-                              "cut",
-                              "fade",
-                              "zoom"
-                            ]
+                            "enum": ["cut", "fade", "zoom"]
                           },
                           "background": {
                             "default": "#13283b",
@@ -1520,10 +1322,7 @@
                             "pattern": "^[^\\p{Cc}]+$"
                           }
                         },
-                        "required": [
-                          "seconds",
-                          "text"
-                        ],
+                        "required": ["seconds", "text"],
                         "additionalProperties": false
                       },
                       {
@@ -1537,11 +1336,7 @@
                           "transition": {
                             "default": "cut",
                             "type": "string",
-                            "enum": [
-                              "cut",
-                              "fade",
-                              "zoom"
-                            ]
+                            "enum": ["cut", "fade", "zoom"]
                           },
                           "background": {
                             "default": "#13283b",
@@ -1555,11 +1350,7 @@
                           },
                           "shape": {
                             "type": "string",
-                            "enum": [
-                              "knot",
-                              "icosahedron",
-                              "torus"
-                            ]
+                            "enum": ["knot", "icosahedron", "torus"]
                           },
                           "turns": {
                             "default": 1,
@@ -1568,10 +1359,7 @@
                             "maximum": 8
                           }
                         },
-                        "required": [
-                          "seconds",
-                          "shape"
-                        ],
+                        "required": ["seconds", "shape"],
                         "additionalProperties": false
                       },
                       {
@@ -1585,11 +1373,7 @@
                           "transition": {
                             "default": "cut",
                             "type": "string",
-                            "enum": [
-                              "cut",
-                              "fade",
-                              "zoom"
-                            ]
+                            "enum": ["cut", "fade", "zoom"]
                           },
                           "asset": {
                             "type": "string",
@@ -1611,21 +1395,12 @@
                           "fit": {
                             "default": "contain",
                             "type": "string",
-                            "enum": [
-                              "contain",
-                              "cover"
-                            ]
+                            "enum": ["contain", "cover"]
                           },
                           "effect": {
                             "default": "none",
                             "type": "string",
-                            "enum": [
-                              "none",
-                              "noir",
-                              "sepia",
-                              "vivid",
-                              "soft"
-                            ]
+                            "enum": ["none", "noir", "sepia", "vivid", "soft"]
                           },
                           "brightness": {
                             "default": 1,
@@ -1634,20 +1409,13 @@
                             "maximum": 2
                           }
                         },
-                        "required": [
-                          "seconds",
-                          "asset"
-                        ],
+                        "required": ["seconds", "asset"],
                         "additionalProperties": false
                       }
                     ]
                   }
                 },
-                "required": [
-                  "op",
-                  "index",
-                  "scene"
-                ],
+                "required": ["op", "index", "scene"],
                 "additionalProperties": false
               },
               {
@@ -1663,10 +1431,7 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": [
-                  "op",
-                  "index"
-                ],
+                "required": ["op", "index"],
                 "additionalProperties": false
               },
               {
@@ -1687,11 +1452,7 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "required": [
-                  "op",
-                  "index",
-                  "to"
-                ],
+                "required": ["op", "index", "to"],
                 "additionalProperties": false
               },
               {
@@ -1712,22 +1473,14 @@
                     "maximum": 180
                   }
                 },
-                "required": [
-                  "op",
-                  "index",
-                  "at"
-                ],
+                "required": ["op", "index", "at"],
                 "additionalProperties": false
               }
             ]
           }
         }
       },
-      "required": [
-        "video",
-        "revision",
-        "operations"
-      ],
+      "required": ["video", "revision", "operations"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1757,9 +1510,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
-      "required": [
-        "video"
-      ],
+      "required": ["video"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1808,12 +1559,7 @@
           "maxLength": 2000
         }
       },
-      "required": [
-        "video",
-        "revision",
-        "at",
-        "body"
-      ],
+      "required": ["video", "revision", "at", "body"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1853,11 +1599,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "video",
-        "comment",
-        "resolved"
-      ],
+      "required": ["video", "comment", "resolved"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1887,9 +1629,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
-      "required": [
-        "video"
-      ],
+      "required": ["video"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1932,10 +1672,7 @@
           ]
         }
       },
-      "required": [
-        "video",
-        "revision"
-      ],
+      "required": ["video", "revision"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1951,10 +1688,7 @@
         "scope": "read",
         "panel": false,
         "actionVersion": 1,
-        "reference": [
-          "video",
-          "revision"
-        ]
+        "reference": ["video", "revision"]
       },
       "opensPanel": false
     }
@@ -1980,11 +1714,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "video",
-        "revision",
-        "from"
-      ],
+      "required": ["video", "revision", "from"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2019,10 +1749,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "video",
-        "revision"
-      ],
+      "required": ["video", "revision"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2057,10 +1784,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "video",
-        "revision"
-      ],
+      "required": ["video", "revision"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2092,9 +1816,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
-      "required": [
-        "video"
-      ],
+      "required": ["video"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2134,11 +1856,7 @@
           "maximum": 180
         }
       },
-      "required": [
-        "video",
-        "revision",
-        "at"
-      ],
+      "required": ["video", "revision", "at"],
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false

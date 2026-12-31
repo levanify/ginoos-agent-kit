@@ -1,8 +1,14 @@
 /** Projects as people and agents work on them: cuts, versions, shares, notes and media. */
 import { createHash } from "node:crypto";
-import type { AccessRefused, Check } from "@agent-access/client/effect";
 import type { Principal, Role } from "@agent-access/client";
-import { Database, type DatabaseError, Files, once, type StorageUnavailable } from "@agent-kit/database/effect";
+import type { AccessRefused, Check } from "@agent-access/client/effect";
+import {
+  Database,
+  type DatabaseError,
+  Files,
+  once,
+  type StorageUnavailable,
+} from "@agent-kit/database/effect";
 import { newId } from "@agent-kit/product/effect";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import { type ActorShape, nameOf, type Reach, reachesOwn } from "./actor.ts";
@@ -11,8 +17,8 @@ import {
   comment,
   type Media,
   type Note,
-  type Summary,
   type SavedVersion,
+  type Summary,
   savedVersion,
   summary,
   type Video,
@@ -20,7 +26,7 @@ import {
   videoId,
 } from "./cut.ts";
 import { changed, Invalid, type RevisionChanged } from "./errors.ts";
-import { denied, missing, Projects, type Project, type Refused, type Share } from "./projects.ts";
+import { denied, missing, type Project, Projects, type Refused, type Share } from "./projects.ts";
 import { exportsOf, folded, mediaKey } from "./schema.ts";
 import { duration, fits } from "./timeline.ts";
 
@@ -153,13 +159,11 @@ export class Store extends Context.Service<
         );
         const receipts = {
           find: Effect.fnUntraced(function* () {
-            const prior = yield* db
-              .rows(Receipt)
-              .one(
-                `SELECT hash,project,result FROM receipts
+            const prior = yield* db.rows(Receipt).one(
+              `SELECT hash,project,result FROM receipts
      WHERE person=$1 AND organization=$2 AND connection=$3 AND action=$4 AND intent=$5`,
-                intent,
-              );
+              intent,
+            );
             if (!prior) return undefined;
             const { hash, project, result } = prior;
             // Access can have ended since.
@@ -337,11 +341,13 @@ export class Store extends Context.Service<
         ),
         add: Effect.fn("Store.add")(function* (who, id, meta, bytes, key) {
           yield* projects.open(who, id, "editor"); // Before its file goes anywhere.
-          const upload = yield* files.upload(bytes).pipe(
-            Effect.catchTag("FileTooLarge", () =>
-              Effect.fail(new Invalid({ message: "Project media limit is 256 MiB." })),
-            ),
-          );
+          const upload = yield* files
+            .upload(bytes)
+            .pipe(
+              Effect.catchTag("FileTooLarge", () =>
+                Effect.fail(new Invalid({ message: "Project media limit is 256 MiB." })),
+              ),
+            );
           const input = { id, name: meta.name, type: meta.type, file: digest(bytes) };
           const intent = { action: "upload", key, input, project: id, result: meta.id } as const;
           return yield* projects.change(who, id, "editor", (project) =>

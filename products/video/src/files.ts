@@ -2,19 +2,18 @@
 import { type Ask, type Handler, type No, type Refusal, recorded, traceOf } from "@agent-kit/product/effect";
 import { type Context, Effect, Schema } from "effect";
 import { zipSync } from "fflate";
-import { operationKey } from "./actions.ts";
-import { Actor } from "./actor.ts";
-import { mediaPath } from "./composition.ts";
+import type { Actor } from "./actor.ts";
 import { revision, title, videoId } from "./cut.ts";
-import { Invalid, NotAllowed, type ToolFailed } from "./errors.ts";
-import { projectFiles, shapeFile, threeFile } from "./film.ts";
-import { probe } from "./media.ts";
+import { Invalid } from "./errors.ts";
+import { operationKey } from "./parts.ts";
 import { videoProduct } from "./product.ts";
-import { read } from "./programs.ts";
-import { Renders } from "./renders.ts";
-import { Store } from "./store.ts";
+import { denied, downloadFilm, downloadSource, previewFile, uploadMedia } from "./transfer.ts";
 
-type Needs = Actor | Store | Renders;
+type Needs = Effect.Services<
+  ReturnType<
+    typeof downloadFilm | typeof downloadSource | typeof previewFile | typeof uploadMedia<never, never>
+  >
+>;
 export interface FileRoute {
   readonly method: "GET" | "POST";
   /** Below `/v1` and `/api`. */
@@ -25,10 +24,6 @@ export interface FileRoute {
   readonly spec: { readonly operationId: string } & Readonly<Record<string, unknown>>;
   readonly answer: Handler<Needs>;
 }
-export const denied = () => new NotAllowed({ message: "This connection cannot perform this action." });
-/** Our own files are missing or broken. That is nothing that a caller can do something about. */
-export const ours = (error: ToolFailed) => Effect.die(error);
-
 const parameter = (name: string, schema: object, place = "path", required = true) => ({
   ...{ name, in: place, required, schema },
 });
@@ -48,8 +43,6 @@ function binary(bytes: Uint8Array, type: string, range: string | undefined) {
   headers.set("content-range", `bytes ${from}-${to}/${bytes.length}`);
   return new Response(own(bytes.subarray(from, to + 1)), { headers, status: 206 });
 }
-const script = (bytes: Uint8Array) =>
-  new Response(own(bytes), { headers: { "content-type": "text/javascript" } });
 /** A part of the address or the query that has to be right. */
 const known = <S extends Schema.ConstraintDecoder<unknown>>(schema: S, given: unknown, message: string) =>
   Effect.mapError(Schema.decodeUnknownEffect(schema)(given), () => new Invalid({ message }));
@@ -68,7 +61,7 @@ export const fileRoutes: readonly FileRoute[] = [
       const wrong = "Invalid ID or revision.";
       const id = yield* known(videoId, params.video, wrong);
       const at = yield* known(revision, Number(params.revision), wrong);
-      return binary(yield* (yield* Renders).film(yield* Actor, id, at), "video/mp4", header("range"));
+      return binary(yield* downloadFilm(id, at), "video/mp4", header("range"));
     }),
   },
   {
@@ -87,19 +80,17 @@ export const fileRoutes: readonly FileRoute[] = [
       responses: { 200: { description: "Imported media metadata and asset ID" } },
     },
     answer: Effect.fnUntraced(function* (ask) {
-      const store = yield* Store;
-      const who = yield* Actor;
-      const { video = "" } = ask.params;
-      yield* store.access(who, video, "editor"); // Before the work of reading the file.
-      const name = yield* known(title, ask.query.name, "Supply a file name.");
-      const key = yield* known(
-        Schema.UndefinedOr(operationKey),
-        ask.query.operationKey,
-        "Use an operationKey of 1 to 128 characters.",
-      );
-      const bytes = yield* ask.bytes;
-      const media = yield* probe(bytes, name, ask.header("content-type") ?? "");
-      return Response.json(yield* store.add(who, video, media, bytes, key));
+      const file = Effect.gen(function* () {
+        const name = yield* known(title, ask.query.name, "Supply a file name.");
+        const key = yield* known(
+          Schema.UndefinedOr(operationKey),
+          ask.query.operationKey,
+          "Use an operationKey of 1 to 128 characters.",
+        );
+        const type = ask.header("content-type") ?? "";
+        return { name, type, operationKey: key, bytes: yield* ask.bytes };
+      });
+      return Response.json(yield* uploadMedia(ask.params.video ?? "", file));
     }),
   },
   {
@@ -112,19 +103,14 @@ export const fileRoutes: readonly FileRoute[] = [
       responses: { 200: { description: "HyperFrames project", content: { "application/zip": {} } } },
     },
     answer: Effect.fnUntraced(function* ({ params }) {
-      const store = yield* Store;
-      const who = yield* Actor;
-      const { video = "" } = params;
-      const cut = yield* store.read(who, video);
-      const media = yield* store.assets(who, video);
-      const files = yield* projectFiles(cut, media, (id) => store.asset(who, video, id));
+      const { revision, files } = yield* downloadSource(params.video ?? "");
       return new Response(own(zipSync(files, { level: 0 })), {
         headers: {
           "content-type": "application/zip",
-          "content-disposition": `attachment; filename=video-r${cut.revision}.zip`,
+          "content-disposition": `attachment; filename=video-r${revision}.zip`,
         },
       });
-    }, Effect.catchTag("ToolFailed", ours)),
+    }),
   },
   {
     method: "GET",
@@ -136,16 +122,11 @@ export const fileRoutes: readonly FileRoute[] = [
       responses: { 200: { description: "Source media" }, 206: { description: "Byte range" } },
     },
     answer: Effect.fnUntraced(function* ({ params, header }) {
-      const store = yield* Store;
-      const who = yield* Actor;
-      const { video = "", file } = params;
-      const media = yield* store.assets(who, video);
-      if (file === "shape.js") return script(yield* read(shapeFile));
-      if (file === "three.core.js") return script(yield* read(threeFile));
-      const found = media.find((item) => mediaPath(item) === file);
-      if (!found) return new Response("404 Not Found", { status: 404 });
-      return binary(yield* store.asset(who, video, found.id), found.type, header("range"));
-    }, Effect.catchTag("ToolFailed", ours)),
+      const file = yield* previewFile(params.video ?? "", params.file);
+      if (!file) return new Response("404 Not Found", { status: 404 });
+      // Our scripts are small, and are sent whole.
+      return binary(file.bytes, file.type, file.type === "text/javascript" ? undefined : header("range"));
+    }),
   },
 ];
 
@@ -157,9 +138,10 @@ export interface Entered {
 }
 /** Agent Access hears of it as of an action. */
 export const answerFile =
-  <R>({ scope, spec, answer }: FileRoute, by: (ask: Ask) => Effect.Effect<Entered, No, R>): Handler<
-    R | Exclude<Needs, Actor>
-  > =>
+  <R>(
+    { scope, spec, answer }: FileRoute,
+    by: (ask: Ask) => Effect.Effect<Entered, No, R>,
+  ): Handler<R | Exclude<Needs, Actor>> =>
   (ask) =>
     Effect.flatMap(by(ask), (entered) => {
       const about = {

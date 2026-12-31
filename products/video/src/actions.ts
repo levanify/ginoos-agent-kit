@@ -1,5 +1,5 @@
 /** Everything that people and agents can do. AGENTS.md says what a new action needs besides its entry here. */
-import { action, int, reply, trimmed, uuid, withDefault } from "@agent-kit/product/effect";
+import { action, reply, trimmed, uuid, withDefault } from "@agent-kit/product/effect";
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { Actor, type ActorShape } from "./actor.ts";
 import { Address } from "./address.ts";
@@ -19,74 +19,23 @@ import {
   video,
   videoId,
 } from "./cut.ts";
-import {
-  AnalysisFailed,
-  EncoderBusy,
-  Invalid,
-  NotAllowed,
-  NotFound,
-  RenderFailed,
-  RevisionChanged,
-} from "./errors.ts";
+import { AnalysisFailed, Invalid } from "./errors.ts";
+import { filmActions } from "./films.ts";
 import { analyze, frame, probe } from "./media.ts";
-import { Renders, type Task } from "./renders.ts";
+import { between, id, least, opens, picture, retried, saves, target } from "./parts.ts";
 import { Store } from "./store.ts";
 import { parseCaptions, serializeCaptions } from "./subtitles.ts";
-import { cutUp, duration } from "./timeline.ts";
+import { cutUp } from "./timeline.ts";
 
-const id = { video: videoId };
-/** A write names the revision it was made for. After any other edit it is refused, so a repeat cannot double it. */
-const target = { ...id, revision };
-/** Lets a connection send the same write again after a lost answer. */
-export const operationKey = Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(128));
-const retried = { operationKey: Schema.optionalKey(operationKey) };
 /** Clients that keep a reference as text send a number like this. */
 const numberAsText = Schema.String.check(Schema.isPattern(/^[1-9][0-9]*$/)).pipe(
   Schema.decodeTo(revision, SchemaTransformation.numberFromString),
 );
-const least = (n: number) => Schema.Finite.check(Schema.isGreaterThanOrEqualTo(n));
-const between = (from: number, to: number) => least(from).check(Schema.isLessThanOrEqualTo(to));
-
-/** What opening a project can end in, and what a change of it can. */
-const opens = [NotFound, NotAllowed] as const;
-const saves = [...opens, Invalid, RevisionChanged] as const;
-
 const source = Effect.fnUntraced(function* (who: ActorShape, video: string, asset: string) {
   const store = yield* Store;
   const found = (yield* store.assets(who, video)).find((m) => m.id === asset);
   return found ?? (yield* new Invalid({ message: "Choose a media file from this project." }));
 });
-/** The picture is a part of its own over MCP, and a field over HTTP. A model reads the rest as text. */
-const picture = <A extends object>(data: A, image: string) =>
-  reply(
-    { ...data, image },
-    {
-      structured: data,
-      content: [
-        { type: "text", text: JSON.stringify(data) },
-        { type: "image", mimeType: "image/jpeg", data: image },
-      ],
-    },
-  );
-
-/** Waits for a film that somebody began. A film of seconds is soon there, and one of minutes is asked for less often. */
-const finished = Effect.fnUntraced(function* (task: Task) {
-  const renders = yield* Renders;
-  let wait = 50;
-  while (true) {
-    const { status, bytes, problem } = yield* renders.outcome(task);
-    if (status === "ready") return bytes ?? 0;
-    if (status === "failed") {
-      // The cut or the access of the person can have changed meanwhile, and that is the better answer.
-      yield* renders.check(task);
-      if (problem === null) return yield* Effect.die(new Error("The render broke off. The log has the reason"));
-      return yield* new RenderFailed({ message: problem });
-    }
-    yield* Effect.sleep(wait);
-    wait = Math.min(500, wait * 1.5);
-  }
-});
-
 export const actions = [
   action({
     name: "list_videos",
@@ -446,87 +395,6 @@ export const actions = [
       return yield* (yield* Store).edit(yield* Actor, video, revision, (_now, before) => before(from));
     }),
   }),
-  action({
-    name: "render_video",
-    path: "/videos/:video/render",
-    description:
-      "Render a short cut synchronously and return the private MP4 URL. Prefer start_render for longer cuts.",
-    scope: "write",
-    input: target,
-    answer: Schema.Struct({ ...target, url: Schema.String, type: Schema.String, bytes: int }),
-    errors: [...opens, RevisionChanged, EncoderBusy, RenderFailed],
-    kit: { panel: false },
-    run: Effect.fnUntraced(function* ({ video, revision }) {
-      const bytes = yield* finished(yield* (yield* Renders).begin(yield* Actor, video, revision));
-      const url = Address.film(yield* Address, video, revision);
-      return { video, revision, url, type: "video/mp4", bytes };
-    }),
-  }),
-  action({
-    name: "start_render",
-    path: "/videos/:video/jobs",
-    description:
-      "Queue a HyperFrames MP4 render and return immediately. Check render_status before downloading.",
-    scope: "write",
-    input: target,
-    answer: Schema.Struct({ status: Schema.String, revision, job: Schema.String }),
-    errors: [...opens, RevisionChanged, EncoderBusy],
-    kit: { panel: true, actionVersion: 1, retry: "job" },
-    run: Effect.fnUntraced(function* ({ video, revision }) {
-      const { job } = yield* (yield* Renders).begin(yield* Actor, video, revision);
-      return { status: "rendering", revision, job };
-    }),
-  }),
-  action({
-    name: "render_status",
-    path: "/videos/:video/status",
-    description:
-      "Check the current revision's export. For Kit connections, open Studio to download. The API URL requires a direct Video read token.",
-    scope: "read",
-    input: id,
-    answer: Schema.Struct({
-      revision,
-      job: Schema.NullOr(Schema.String),
-      status: Schema.Literals(["unrendered", "rendering", "ready", "failed"]),
-      url: Schema.NullOr(Schema.String),
-      studio: Schema.String,
-    }),
-    errors: opens,
-    kit: { panel: true },
-    run: Effect.fnUntraced(function* ({ video }) {
-      const renders = yield* Renders;
-      const who = yield* Actor;
-      const address = yield* Address;
-      const { revision } = yield* (yield* Store).read(who, video);
-      const job = yield* renders.last(who, video, revision);
-      const isReady = yield* renders.isReady(who, video, revision);
-      const isOver = job?.status === "ready" || (job?.status === "failed" && isReady);
-      return {
-        revision,
-        job: job?.job ?? null,
-        status: job && !isOver ? job.status : isReady ? "ready" : "unrendered",
-        url: isReady ? Address.film(address, video, revision) : null,
-        studio: Address.studio(address, video),
-      } as const;
-    }),
-  }),
-  action({
-    name: "inspect_frame",
-    path: "/videos/:video/frame",
-    description: "Inspect an actual frame of the current MP4. Time in seconds, before the end.",
-    scope: "read",
-    method: "POST",
-    input: { ...target, at: between(0, 180) },
-    answer: Schema.Struct({ ...target, at: Schema.Finite, image: Schema.String }),
-    errors: [...opens, Invalid],
-    kit: { panel: true },
-    run: Effect.fnUntraced(function* ({ video, revision, at }) {
-      const who = yield* Actor;
-      const film = yield* (yield* Renders).film(who, video, revision);
-      if (at >= duration(yield* (yield* Store).past(who, video, revision)))
-        return yield* new Invalid({ message: "Pick a time inside the film." });
-      return picture({ video, revision, at }, yield* frame(film, at));
-    }),
-  }),
+  ...filmActions,
 ] as const;
 export type ActionName = (typeof actions)[number]["name"];

@@ -1,5 +1,12 @@
 /** The one encoder: who has it, for which revision, and what became of it. */
-import { Database, type DatabaseError, Files, Jobs, job, type StorageUnavailable } from "@agent-kit/database/effect";
+import {
+  Database,
+  type DatabaseError,
+  Files,
+  Jobs,
+  job,
+  type StorageUnavailable,
+} from "@agent-kit/database/effect";
 import { newId } from "@agent-kit/product/effect";
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect";
 import { Reach, reachOf } from "./actor.ts";
@@ -86,7 +93,9 @@ export class Renders extends Context.Service<
         );
       });
       /** Frees the encoder from workers that nobody heard of again. */
-      const expire = Effect.flatMap(Clock.currentTimeMillis, (now) => end("render.expired", "lease<=$3", now));
+      const expire = Effect.flatMap(Clock.currentTimeMillis, (now) =>
+        end("render.expired", "lease<=$3", now),
+      );
       const current = Effect.fnUntraced(function* ({ who, video, revision }: Omit<Task, "job">) {
         const project = yield* projects.open(who, video, "editor");
         if ((yield* projects.latest(project)).revision !== revision) return yield* changed();
@@ -120,7 +129,8 @@ export class Renders extends Context.Service<
           const { job, video, revision, who } = task;
           const upload = yield* files.upload(bytes).pipe(
             Effect.catchTag("FileTooLarge", () => {
-              const message = "The film is over 200 MB. Make it shorter, or keep files in a bucket (S3_BUCKET).";
+              const message =
+                "The film is over 200 MB. Make it shorter, or keep files in a bucket (S3_BUCKET).";
               // `render_status` only says that it failed.
               return Effect.andThen(Effect.logError(message), new RenderFailed({ message }));
             }),
@@ -155,9 +165,10 @@ export class Renders extends Context.Service<
           yield* expire;
           return yield* db
             .rows(Last)
-            .one("SELECT job,status FROM jobs WHERE project=$1 AND revision=$2 ORDER BY number DESC LIMIT 1", [
-              ...[id, revision],
-            ]);
+            .one(
+              "SELECT job,status FROM jobs WHERE project=$1 AND revision=$2 ORDER BY number DESC LIMIT 1",
+              [...[id, revision]],
+            );
         }),
         isReady: Effect.fn("Renders.isReady")(function* (who, id, revision) {
           yield* projects.open(who, id);

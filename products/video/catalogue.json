@@ -131,7 +131,7 @@
       "tests/actions.test.ts: is safe to send again",
       "tests/media.test.ts: a render that fails in the background shows as failed and can be tried again",
       "tests/store.test.ts: and a stranger does not learn that the project exists",
-      "tests/lease.test.ts: a heartbeat that fails ends nothing but the lease"
+      "tests/worker.test.ts: a server that is stopped ends its render at once, and the film can be made again"
     ],
     "render_status": [
       "tests/actions.test.ts: works the same over MCP, HTTP and in the browser",

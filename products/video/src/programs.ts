@@ -28,7 +28,9 @@ export const folder = (prefix: string) =>
 export const run = (program: "ffmpeg" | "ffprobe", args: readonly string[], longest: Duration.Input) =>
   Effect.callback<{ readonly stdout: string; readonly stderr: string }, ToolFailed>((resume) => {
     const child = execFile(program, args, { maxBuffer: 2 * 1024 * 1024 }, (cause, stdout, stderr) =>
-      resume(cause ? Effect.fail(new ToolFailed({ tool: program, cause })) : Effect.succeed({ stdout, stderr })),
+      resume(
+        cause ? Effect.fail(new ToolFailed({ tool: program, cause })) : Effect.succeed({ stdout, stderr }),
+      ),
     );
     return Effect.callback<void>((gone) => {
       if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null)
@@ -39,7 +41,7 @@ export const run = (program: "ffmpeg" | "ffprobe", args: readonly string[], long
   }).pipe(
     Effect.timeoutOrElse({
       duration: longest,
-      orElse: () => Effect.fail(new ToolFailed({ tool: program, cause: new Error("It took too long") })),
+      orElse: () => Effect.fail(new ToolFailed({ tool: program, cause: "It took too long" })),
     }),
     Effect.withSpan("Programs.run", { attributes: { program } }),
   );

@@ -1,8 +1,8 @@
 /** What a cut looks like, measured in the browser that renders it. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import * as fc from "fast-check";
 import { Effect } from "effect";
+import * as fc from "fast-check";
 import { video } from "../../src/engine.ts";
 import { compose } from "../../src/film.ts";
 import { made } from "../services.ts";
@@ -17,7 +17,9 @@ async function open(t: TestContext) {
     const scenes = [{ shape: "knot", seconds: 10 }];
     const id = { id: crypto.randomUUID(), revision: 1, updated: new Date().toISOString() };
     await page.setContent(
-      await Effect.runPromise(compose(made(video, { ...id, title: "Test", scenes, overlays, subtitles }), [])),
+      await Effect.runPromise(
+        compose(made(video, { ...id, title: "Test", scenes, overlays, subtitles }), []),
+      ),
     );
     const places: Record<string, { top: number; bottom: number }> = {};
     for (const { text } of [...overlays, ...subtitles]) {

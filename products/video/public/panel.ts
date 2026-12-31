@@ -1,10 +1,11 @@
 /** The compact editor beside a chat, as an MCP App. It runs in a sandbox and speaks only to its host. */
 import type { Role } from "@agent-access/client";
 import { toolName } from "@agent-kit/product/panel";
-import type { ActionName } from "../src/actions.ts";
 import type { comment, Media, operation, Video } from "../src/engine.ts";
 import { addOnce, follow } from "./studio/keep.ts";
 
+/** The tools that the panel calls. */
+type Tool = "cut_video" | "comment_video" | "inspect_frame" | "open_video" | "render_status" | "start_render";
 type Opened = {
   project: Video;
   media: Media[];
@@ -84,7 +85,7 @@ function unpack(answer: Answer) {
   if (answer.isError) throw Error(text);
   return JSON.parse(text);
 }
-async function call(name: ActionName, input: object = {}) {
+async function call(name: Tool, input: object = {}) {
   const video = opened().project.id;
   return (await rpc("tools/call", { name: toolName(name), arguments: { video, ...input } })) as Answer;
 }

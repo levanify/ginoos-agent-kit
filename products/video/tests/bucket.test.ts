@@ -1,31 +1,22 @@
 /** Media and films in a bucket instead of the database. */
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { test } from "node:test";
-import { serve } from "@hono/node-server";
-import { actor, atEnd, cutOf, database, must, openStore, sameFile } from "./services.ts";
+import { actor, atEnd, cutOf, database, listening, openStore, sameFile } from "./services.ts";
 
 test("films and media can be in a bucket, and an edit or a refused file leaves nothing there for long", async (t) => {
   const objects = new Map<string, Uint8Array>();
-  const server = serve({
-    ...{ hostname: "127.0.0.1", port: 0 },
-    async fetch(request) {
-      const { pathname } = new URL(request.url);
-      const found = objects.get(pathname);
-      if (request.method === "PUT") objects.set(pathname, await request.bytes());
-      if (request.method === "DELETE") objects.delete(pathname);
-      if (request.method !== "GET") return new Response(null);
-      return found ? new Response(new Uint8Array(found)) : new Response(null, { status: 404 });
-    },
+  const origin = await listening(t, async (request) => {
+    const { pathname } = new URL(request.url);
+    const found = objects.get(pathname);
+    if (request.method === "PUT") objects.set(pathname, await request.bytes());
+    if (request.method === "DELETE") objects.delete(pathname);
+    if (request.method !== "GET") return new Response(null);
+    return found ? new Response(new Uint8Array(found)) : new Response(null, { status: 404 });
   });
-  await once(server, "listening");
-  atEnd(t, () => server.close());
-  const address = must(server.address());
-  if (typeof address === "string") throw Error("No port");
   const store = await openStore({
     database: await database(t),
     bucket: {
-      url: `http://127.0.0.1:${address.port}/films`,
+      url: `${origin}/films`,
       ...{ region: "auto", accessKeyId: "id", secretAccessKey: "secret" },
     },
   });

@@ -13,7 +13,9 @@ const main = Effect.gen(function* () {
   const everything = live({ origin, ...storage }).pipe(Layer.provideMerge(peopleLayer(project)));
   // The server is closed before what it works with.
   const services = yield* Layer.build(everything);
-  yield* serve(videoApp(origin), { port, host }).pipe(Effect.provideContext(services));
+  yield* serve(videoApp(origin), { port, host, lastAnswers: "3 seconds" }).pipe(
+    Effect.provideContext(services),
+  );
   yield* Effect.sync(() => console.log(`Agent Video listening at ${origin}`));
 });
 runProduct(main, Layer.empty);

@@ -22,13 +22,12 @@ import {
 import { Context, Effect, Schema } from "effect";
 import { Actor } from "./actor.ts";
 import { Address } from "./address.ts";
-import { page, staticFile } from "./browser.ts";
+import { packageFile, page, studioModule, styles } from "./browser.ts";
 import { Invalid } from "./errors.ts";
-import { answerFile, denied, type Entered, fileRoutes, ours } from "./files.ts";
-import { compose } from "./film.ts";
+import { answerFile, type Entered, fileRoutes } from "./files.ts";
 import { openApiOptions } from "./openapi.ts";
 import { version, videoProduct } from "./product.ts";
-import { Store } from "./store.ts";
+import { denied, previewPage, sharedProject } from "./transfer.ts";
 
 /** Whoever came in, with the trace of Kit. */
 const entered = <E extends { readonly services: Context.Context<Caller> }>(who: E, { request }: Ask) => {
@@ -70,7 +69,6 @@ const given = Effect.fnUntraced(function* (ask: Ask, { method }: Action<unknown>
 const html = (text: string, headers: Record<string, string> = {}) =>
   new Response(text, { headers: { "content-type": "text/html; charset=UTF-8", ...headers } });
 const nothing = () => new Response("404 Not Found", { status: 404 });
-const file = (name: string) => Effect.sync(() => staticFile(name) ?? nothing());
 /** Everybody at a page has to be signed in. */
 const signedIn = Effect.fnUntraced(function* ({ request }: Ask) {
   const people = yield* People;
@@ -79,21 +77,16 @@ const signedIn = Effect.fnUntraced(function* ({ request }: Ask) {
 });
 
 const sharing = Effect.fnUntraced(function* (ask: Ask) {
-  const store = yield* Store;
   const who = yield* callerAtPage(ask);
-  const caller = Context.get(who.services, Caller);
-  const actor = Context.get(entered(who, ask).services, Actor);
-  const { video: id = "" } = ask.params;
-  const { title } = yield* store.read(actor, id);
-  const { role, organization } = yield* store.access(actor, id);
-  if (!organization) return yield* denied();
-  return yield* answerSharing(yield* People, ask.request, caller.identity, {
-    ...{ name: title, url: Address.studio(yield* Address, id), organization, publicly: false },
-    roles: role === "owner" ? ["viewer", "commenter", "editor"] : [],
-    list: store.shares(actor, id),
-    put: (share, check) => store.share(actor, id, share, check),
-    remove: (principal, check) => store.unshare(actor, id, principal, check),
-  });
+  const item = yield* Effect.provide(sharedProject(ask.params.video ?? ""), entered(who, ask).services);
+  const { identity } = Context.get(who.services, Caller);
+  return yield* answerSharing(yield* People, ask.request, identity, item);
+});
+const preview = Effect.fnUntraced(function* (ask: Ask) {
+  const { video = "" } = ask.params;
+  const made = previewPage(video, `/api/videos/${video}/files/`);
+  const page = yield* Effect.provide(made, (yield* person(ask)).services);
+  return html(page.replace("</head>", '<script src="/static/runtime.js"></script></head>'));
 });
 
 /** What an agent does below `/v1`, and a person at a page below `/api`. */
@@ -116,9 +109,13 @@ export const videoApp = (origin: string) =>
     open: [
       route("GET", "/healthz", () => Effect.succeed(Response.json({ ok: true, version }))),
       openApiRoute(videoProduct, { path: "/v1/openapi.json", ...openApiOptions(origin) }),
-      route("GET", "/static/studio.css", () => file("studio.css")),
-      route("GET", "/static/studio/:file", ({ params }) => file(`studio/${params.file}`)),
-      route("GET", "/static/:file", ({ params }) => file(params.file ?? "")),
+      route("GET", "/static/studio.css", () => Effect.sync(styles)),
+      route("GET", "/static/studio/:file", ({ params }) =>
+        Effect.sync(() => studioModule(params.file ?? "") ?? nothing()),
+      ),
+      route("GET", "/static/:file", ({ params }) =>
+        Effect.sync(() => packageFile(params.file ?? "") ?? nothing()),
+      ),
     ],
     headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
     before: Effect.fnUntraced(function* (ask: Ask) {
@@ -156,19 +153,7 @@ export const videoApp = (origin: string) =>
         }),
       ),
       route(["GET", "POST", "DELETE"], "/api/videos/:video/sharing", sharing),
-      route(
-        "GET",
-        "/api/videos/:video/preview",
-        Effect.fnUntraced(function* (ask) {
-          const store = yield* Store;
-          const actor = Context.get((yield* person(ask)).services, Actor);
-          const { video: id = "" } = ask.params;
-          const cut = yield* store.read(actor, id);
-          const base = `/api/videos/${id}/files/`;
-          const made = yield* compose(cut, yield* store.assets(actor, id), base);
-          return html(made.replace("</head>", '<script src="/static/runtime.js"></script></head>'));
-        }, Effect.catchTag("ToolFailed", ours)),
-      ),
+      route("GET", "/api/videos/:video/preview", preview),
       mcpRoute(videoProduct, { by: agent, maxBytes: 6 * 1024 * 1024 }),
       ...both("/v1", agent),
       ...both("/api", person),

@@ -18,6 +18,69 @@ Studio, and agents use the same actions over MCP and HTTP. New products are copi
 
 ## Where things go
 
+<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+
+| Path | Kind | Holds |
+| --- | --- | --- |
+| `src/cut.ts` | data | what a cut is made of: scenes, layers, sounds, subtitles, media and notes |
+| `src/errors.ts` | data | how something is refused, with its status |
+| `src/actor.ts` | data | who asks, in which organization, and what they reach |
+| `src/address.ts` | data | the address of this server, and of a film on it |
+| `src/schema.ts` | data | the steps of the database. A table, column or index is a new step at the end |
+| `src/timeline.ts` | rules | what an operation makes of a cut, and which cuts fit their media |
+| `src/composition.ts` | rules | the page that HyperFrames renders and the player shows |
+| `src/stack.ts` | rules | which layers and captions stand above each other |
+| `src/subtitles.ts` | rules | SRT and WebVTT |
+| `src/listen.ts` | rules | what FFmpeg says about cuts and silence |
+| `src/settings.ts` | settings | everything that the server is told from outside |
+| `src/projects.ts` | services | who may open or change a project, and its rows |
+| `src/store.ts` | services | what is saved of a project, and who may do it |
+| `src/renders.ts` | services | the one encoder: who has it, and what became of each film |
+| `src/worker.ts` | services | makes the films that wait, one at a time |
+| `src/film.ts` | services | the files of a cut, and its MP4 with HyperFrames |
+| `src/media.ts` | services | looks into media files with FFmpeg |
+| `src/programs.ts` | services | runs FFmpeg and other programs, and ends them |
+| `src/sqlite.ts` | services | takes over the SQLite file of versions up to 0.3.0 |
+| `src/storage.ts` | services | the database and the files, with everything that is kept in them |
+| `src/actions.ts` | actions | something that people or agents can do. MCP, HTTP and OpenAPI are made from it |
+| `src/films.ts` | actions | the same for the MP4 of a cut |
+| `src/transfer.ts` | actions | what pages and programs do that no tool does: files, the preview and sharing |
+| `src/parts.ts` | actions | what several actions take, answer or can end in |
+| `src/product.ts` | edge | what Kit and chat apps see: the instructions, the panel and the reports |
+| `src/files.ts` | edge | bytes that go in and out over HTTP |
+| `src/openapi.ts` | edge | OpenAPI as programs know it |
+| `src/browser.ts` | edge | the files of the pages |
+| `src/app.ts` | edge | signing in, addresses and pages |
+| `src/calls.ts` | client | Video for other programs, over HTTP |
+| `src/client.ts` | index | the entry for programs with promises |
+| `src/effect.ts` | index | the entry for programs on Effect |
+| `src/engine.ts` | index | the entry for the schemas and rules of a cut |
+| `src/promises.ts` | runtime | the public functions with promises, and their errors |
+| `src/live.ts` | start | which services belong together |
+| `src/server.ts` | start | the server inside another program |
+| `src/main.ts` | start | the start of the server |
+| `public/` | pages | the studio, and the panel beside a chat |
+| `scripts/` | script | commands for who works on this |
+| `examples/` | script | programs that use the client |
+| `evals/` | script | how well agents edit a film |
+
+| Kind | What it is | May import |
+| --- | --- | --- |
+| data | schemas, IDs and errors | data |
+| rules | product logic and calculations, as plain functions | rules, data |
+| settings | what the program is told from outside, read once with Config | settings, data |
+| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| client | what other programs import to call the product | client, rules, data |
+| index | what a package shows to others: only export lines | what it shows |
+| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
+| start | starts the program and puts all services together | everything |
+| pages | what runs in a browser | pages, client, rules, data |
+| script | tools for the people and agents who work here | everything |
+
+<!-- /map -->
+
 | To change | Start in |
 | --- | --- |
 | Something an agent or a person can do | `src/actions.ts`. HTTP, OpenAPI and MCP are made from that table |

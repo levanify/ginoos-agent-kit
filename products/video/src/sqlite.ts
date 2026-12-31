@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import type { DatabaseSync } from "node:sqlite";
 import type { SqliteSource } from "@agent-kit/database";
 import { folded } from "./schema.ts";
@@ -30,23 +31,23 @@ export const STEPS: readonly string[] = [
 ];
 
 /** Commits what `work` did, or nothing of it. */
-function transaction<T>(db: DatabaseSync, work: () => T): T {
+function transaction(db: DatabaseSync, work: () => void) {
   db.exec("BEGIN IMMEDIATE");
+  let isDone = false;
   try {
-    const result = work();
+    work();
     db.exec("COMMIT");
-    return result;
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
+    isDone = true;
+  } finally {
+    if (!isDone) db.exec("ROLLBACK");
   }
 }
 
 /** Takes a database to the last step. `user_version` counts the steps it has had. */
 export function migrate(db: DatabaseSync, steps = STEPS) {
   const done = () => Number(db.prepare("PRAGMA user_version").get()?.user_version);
-  if (done() > steps.length)
-    throw Error(`This database is at step ${done()} and this version of Agent Video knows ${steps.length}.`);
+  const newer = `This database is at step ${done()} and this version of Agent Video knows ${steps.length}.`;
+  assert.ok(done() <= steps.length, newer);
   // SQLite can only rebuild a table that others refer to while this is off. Each step is checked instead.
   db.exec("PRAGMA foreign_keys=OFF");
   try {
@@ -56,8 +57,8 @@ export function migrate(db: DatabaseSync, steps = STEPS) {
         const step = steps[at];
         if (step === undefined) return;
         db.exec(step);
-        if (db.prepare("PRAGMA foreign_key_check").get())
-          throw Error(`Step ${at + 1} leaves broken references.`);
+        const broken = db.prepare("PRAGMA foreign_key_check").get();
+        assert.equal(broken, undefined, `Step ${at + 1} leaves broken references.`);
         db.exec(`PRAGMA user_version=${at + 1}`);
       });
   } finally {

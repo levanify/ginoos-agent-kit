@@ -17,7 +17,7 @@ cd "$work/user"
 echo '{ "private": true, "type": "module" }' > package.json
 # Scripts of dependencies would fetch a browser. The renderer uses the one of the system.
 npm install --ignore-scripts --prefer-offline --no-audit --no-fund "$out"/agent-video-sdk-*.tgz
-node --eval 'for (const part of ["", "/server", "/engine"]) await import("@agent-video/sdk" + part)' --input-type=module
+node --eval 'for (const part of ["", "/effect", "/server", "/engine"]) await import("@agent-video/sdk" + part)' --input-type=module
 export PORT="${PORT:-4811}"
 export ORIGIN="http://localhost:$PORT" OWNER_KEY="$(openssl rand -hex 32)"
 DATABASE="$work/video" node node_modules/@agent-video/sdk/dist/main.js &

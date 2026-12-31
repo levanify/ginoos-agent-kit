@@ -72,11 +72,7 @@ export class Projects extends Context.Service<
         const { organization, owner } = row;
         const isOwn = reachesOwn(who) && who.person.id === owner;
         const role: Role | null =
-          organization === null
-            ? isOwn
-              ? "owner"
-              : null
-            : roleOf(yield* shares({ id }), who);
+          organization === null ? (isOwn ? "owner" : null) : roleOf(yield* shares({ id }), who);
         if (!role) return yield* missing();
         if (ROLES.indexOf(role) < ROLES.indexOf(least)) return yield* denied();
         return { id, organization, role };
