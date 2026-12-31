@@ -1,48 +1,59 @@
 // The shapes that are sealed and stored. Rows of every earlier version have them, and an older version can still read
-// what this one writes. So a new field has to be optional, and fields that nobody here knows are kept.
-import { Schema } from 'effect'
+// what this one writes. So a new field has to be optional, and fields that nobody here knows are kept. The first
+// versions stored what a provider said without a look at it, so a field can be missing, null or something else.
+import { Effect, Option, Redacted, Schema, SchemaTransformation } from 'effect'
 import { AccountId, DraftId, MessageId, Provider, SendKey } from './inputs.ts'
 import type * as Shown from './types.ts'
 
 const list = <S extends Schema.Constraint>(of: S) => Schema.mutable(Schema.Array(of))
-const maybe = <S extends Schema.Constraint>(of: S) => Schema.optional(of)
+/** What cannot be read is not there. */
+const maybe = <S extends Schema.Constraint>(of: S) =>
+  Schema.optional(Schema.catchDecoding<S>(() => Effect.succeedNone)(of))
+/** What cannot be read, or is not there, is this instead. One odd message must not close the whole mailbox. */
+const or = <S extends Schema.Constraint>(of: S, otherwise: () => S['Type']) => {
+  const read = Schema.catchDecoding<S>(() => Effect.sync(() => Option.some(otherwise())))(of)
+  return Schema.withDecodingDefaultTypeKey<typeof read>(Effect.sync(otherwise))(read)
+}
+const words = or(Schema.String, () => '')
+const number = or(Schema.Finite, () => 0)
+const yes = or(Schema.Boolean, () => false)
 const record = <S extends Schema.Constraint>(of: S) => Schema.Record(Schema.String, Schema.mutableKey(of))
 const more = [Schema.Record(Schema.String, Schema.Unknown)] as const
 
 export const Folder = Schema.Literals(['inbox', 'archive', 'sent', 'trash', 'drafts', 'junk', 'other'])
-const Address = Schema.Struct({ email: Schema.String, name: maybe(Schema.String) })
+const Address = Schema.Struct({ email: words, name: maybe(Schema.String) })
 const Collection = Schema.Struct({
   id: Schema.String,
-  name: Schema.String,
+  name: words,
   kind: Schema.Literals(['label', 'folder', 'category']),
 })
 const Secret = Schema.RedactedFromValue(Schema.String)
 /** The access that a provider gave. `subject` is its own name for the mailbox. */
 export const Grant = Schema.Struct({
-  access: Secret,
-  refresh: Secret,
-  expires: Schema.Finite,
-  subject: Schema.String,
+  access: or(Secret, () => Redacted.make('')),
+  refresh: or(Secret, () => Redacted.make('')),
+  expires: number,
+  subject: words,
 })
 export type Grant = typeof Grant.Type
 /** A subscription for notifications. */
-const Watch = Schema.Struct({ id: Schema.String, renew: Schema.Finite, secret: maybe(Secret) })
+const Watch = Schema.Struct({ id: Schema.String, renew: number, secret: maybe(Secret) })
 export const Local = Schema.StructWithRest(
   Schema.Struct({
     id: AccountId,
     owner: Schema.String,
     provider: Provider,
-    email: Schema.String,
-    name: Schema.String,
-    signature: Schema.String,
+    email: words,
+    name: words,
+    signature: words,
     demo: Schema.Boolean,
     grant: maybe(Grant),
     watch: maybe(Watch),
-    checkpoints: record(Schema.String),
-    folders: record(Folder),
-    collections: list(Collection),
-    aliases: list(Schema.String),
-    synced: Schema.Finite,
+    checkpoints: or(record(Schema.String), () => ({})),
+    folders: or(record(Folder), () => ({})),
+    collections: or(list(Collection), () => []),
+    aliases: or(list(Schema.String), () => []),
+    synced: number,
     error: maybe(Schema.String),
     partial: maybe(Schema.Boolean),
     missed: maybe(list(MessageId)),
@@ -79,27 +90,41 @@ export type Local = {
   backoff?: number | undefined
 }
 
-const addresses = list(Address)
+const addresses = or(list(Address), () => [])
+const isText = Schema.is(Schema.String)
+/** Without the empty places that the first version left where Outlook named no folder. */
+const tags = or(
+  list(Schema.Unknown).pipe(
+    Schema.decodeTo(
+      list(Schema.String),
+      SchemaTransformation.transform({
+        decode: (all: readonly unknown[]) => all.filter(isText),
+        encode: (all: readonly string[]): unknown[] => [...all],
+      }),
+    ),
+  ),
+  () => [],
+)
 /** A live account keeps only the summary of a message, and a sample account all of it. */
 export const Message = Schema.StructWithRest(
   Schema.Struct({
     accountId: AccountId,
     id: MessageId,
-    thread: Schema.String,
-    revision: Schema.String,
-    date: Schema.Finite,
-    from: Address,
+    thread: words,
+    revision: words,
+    date: number,
+    from: or(Address, () => ({ email: '' })),
     to: addresses,
     cc: addresses,
     bcc: addresses,
     replyTo: addresses,
-    subject: Schema.String,
-    preview: Schema.String,
-    folder: Folder,
-    unread: Schema.Boolean,
-    starred: Schema.Boolean,
-    tags: list(Schema.String),
-    hasFiles: Schema.Boolean,
+    subject: words,
+    preview: words,
+    folder: or(Folder, (): typeof Folder.Type => 'other'),
+    unread: yes,
+    starred: yes,
+    tags,
+    hasFiles: yes,
     draftId: maybe(DraftId),
     internetId: maybe(Schema.String),
     references: maybe(list(Schema.String)),

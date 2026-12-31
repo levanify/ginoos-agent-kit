@@ -11,6 +11,8 @@ export class Unreadable extends Schema.TaggedError<Unreadable, { readonly brand:
 ) {}
 export type Seal = ReturnType<typeof sealWith>
 
+const parse = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
+
 export const sealWith = (key: Key) => {
   const encrypt = (text: string) => {
     const nonce = randomBytes(12)
@@ -35,16 +37,18 @@ export const sealWith = (key: Key) => {
         )
     },
     decode: <T, E>(schema: Schema.Codec<T, E>) => {
-      const decode = Schema.decodeUnknownResult(Schema.fromJsonString(schema))
+      const right = Schema.is(schema),
+        decode = Schema.decodeUnknownResult(schema)
       return (sealed: string) =>
         Result.try({
           try: () => decrypt(sealed),
           catch: () => new Unreadable({ message: 'This was written with another MAIL_KEY.' }),
         }).pipe(
           Result.flatMap((text) =>
-            Result.mapError(
-              decode(text),
-              () => new Unreadable({ message: 'What is stored has an unknown shape.' }),
+            parse(text).pipe(
+              // A search reads every message. To look at the shape is fast, and only an odd one has to be repaired.
+              Result.flatMap((value) => (right(value) ? Result.succeed(value) : decode(value))),
+              Result.mapError(() => new Unreadable({ message: 'What is stored has an unknown shape.' })),
             ),
           ),
         )

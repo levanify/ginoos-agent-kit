@@ -29,7 +29,7 @@ const sealed = (seal: Seal) => {
      * disconnected and connected again. A fingerprint, because nothing about the mail may stay after that.
      */
     draft: (a: Local, id: string) =>
-      seal.fingerprint(JSON.stringify([a.provider, a.grant?.subject ?? a.id, id])),
+      seal.fingerprint(JSON.stringify([a.provider, a.grant?.subject || a.id, id])),
   }
 }
 type Sealed = ReturnType<typeof sealed>
@@ -89,7 +89,9 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
     const seal = sealed(sealWith(key))
     /** What was stored with our own key has our own shape. Anything else is a bug, or a database of somebody else. */
     const sure = <A>(read: Result.Result<A, Unreadable>) =>
-      Effect.catchTag(Effect.fromResult(read), 'Unreadable', (error) => Effect.die(error))
+      Effect.catchTag(Effect.fromResult(read), 'Unreadable', (error) =>
+        Effect.andThen(Effect.logError(error.message), Effect.die(error)),
+      )
     const rows = db.rows(Row),
       bodies = db.rows(Body)
     const read = ({ body, organization }: typeof Row.Type) =>

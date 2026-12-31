@@ -2,11 +2,11 @@
 // the tables of version 0.2.0. `SAVE_STORED=1` with the code of an older version writes them again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createDecipheriv } from 'node:crypto'
+import { createCipheriv, createDecipheriv } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { Detail, Submission } from '../src/sdk.ts'
 import { newAccount, type Store } from './promised.ts'
-import { grant, input, key, must, person, store } from './helpers.ts'
+import { client, grant, input, key, must, origin, person, setup, store } from './helpers.ts'
 
 type Row = Record<string, string | number | null>
 const file = 'tests/fixtures/stored.json'
@@ -20,6 +20,13 @@ function opened(body: unknown): Record<string, unknown> {
   const d = createDecipheriv('aes-256-gcm', key, b.subarray(0, 12))
   d.setAuthTag(b.subarray(12, 28))
   return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString())
+}
+/** Any body as an older version may have sealed it. */
+function sealed(body: object) {
+  const nonce = Buffer.alloc(12, 1)
+  const c = createCipheriv('aes-256-gcm', key, nonce)
+  const data = Buffer.concat([c.update(JSON.stringify(body)), c.final()])
+  return Buffer.concat([nonce, c.getAuthTag(), data]).toString('base64')
 }
 const all = async (db: Store, table: string) =>
   (await db.db.all<Row>('SELECT * FROM ' + table)).map(({ number: _, busy_until: __, ...row }) => row)
@@ -136,6 +143,57 @@ test('rows of the version before are read, and written again so that it could re
   await db.begin('new', must(started))
   assert.deepEqual(plain(await all(db, 'connecting')), plain(must(kept.rows.connecting)))
   assert.equal(await db.finish('unknown'), undefined)
+})
+
+test('a message or an account with odd fields closes no mailbox', async () => {
+  const { app, db, a, one } = await setup({ gmail: client })
+  const samples = (await db.list(a)).length,
+    good = message(a.id, 'good')
+  await db.put(a, good)
+  const put = (id: string, body: object) =>
+    db.db.run('INSERT INTO messages VALUES($1, $2, $3)', [a.id, id, sealed({ ...body, id })])
+  // What version 0.1.0-beta.1 kept when Outlook named only what changed, and a sender without an address.
+  const odd = { accountId: a.id, thread: 'm1', date: 0, folder: 'other', unread: false, starred: false }
+  await put('beta 1', { ...odd, tags: [null], subject: '', preview: '', from: { name: 'Printer' }, to: [] })
+  await put('beta 2', { ...odd, tags: ['inbox', null], hasFiles: null, from: { email: null, name: null } })
+  let rows = 3
+  const { accountId: _, id: __, ...fields } = good
+  for (const [name, value] of Object.entries(fields))
+    for (const other of [undefined, null, 5, 'odd', {}, [null]]) {
+      await put('odd ' + rows++, { ...good, [name]: other })
+      const inner = Array.isArray(value) ? value[0] : value
+      if (inner && typeof inner === 'object')
+        for (const deep of Object.keys(inner)) {
+          const changed = { ...inner, [deep]: other }
+          await put('odd ' + rows++, { ...good, [name]: Array.isArray(value) ? [changed] : changed })
+        }
+    }
+  const listed = await db.list(a)
+  assert.equal(listed.length, samples + rows)
+  assert.deepEqual(
+    listed.find((m) => m.id === 'beta 1'),
+    {
+      ...{ ...odd, id: 'beta 1', from: { email: '', name: 'Printer' }, to: [], cc: [], bcc: [], replyTo: [] },
+      ...{ tags: [], subject: '', preview: '', revision: '', hasFiles: false },
+    },
+  )
+  // Each of them can be written again.
+  for (const { id } of listed) await db.put(a, await db.get(a, id))
+
+  const before = must(await db.db.one<{ body: string }>('SELECT body FROM accounts WHERE id = $1', [a.id]))
+  const account = opened(before.body)
+  const watched = { ...account, watch: { id: 'lease', renew: 1, secret: 's' }, collections: [{ id: 'f' }] }
+  const kept = ['id', 'owner', 'provider', 'demo']
+  const ask = (path: string, init = {}) =>
+    app.request(origin + path, { ...init, headers: { 'x-mail-client': '1', cookie: one.cookie } })
+  for (const name of Object.keys(watched).filter((field) => !kept.includes(field)))
+    for (const other of [undefined, null, 5, {}]) {
+      const body = sealed({ ...watched, [name]: other })
+      await db.db.run('UPDATE accounts SET body = $1 WHERE id = $2', [body, a.id])
+      assert.equal((await ask('/api/overview')).status, 200, name + ' ' + JSON.stringify(other))
+    }
+  const found = await ask('/api/search', { method: 'POST', body: '{"folder":"all"}' })
+  assert.equal(found.status, 200)
 })
 
 /** The order of the fields means nothing. */
