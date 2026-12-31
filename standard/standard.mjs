@@ -689,8 +689,17 @@ const globs = (path) => (path.endsWith("/") ? `${path}**/*` : path);
 const effectSettings = () => {
   const overrides = [];
   const loosen = (include, rules, allowed) => include.length && overrides.push({ include, options: { ...(rules.length && { diagnosticSeverity: severities(rules, "off") }), ...(allowed && { allowedUnstableApis: allowed }) } });
-  const of = (...kinds) => map.filter((line) => kinds.includes(line.kind)).map((line) => globs(line.path));
-  for (const [kind, rules] of Object.entries(LOOSE)) if (!["script", "tests"].includes(kind)) loosen(of(kind), rules, { start: STARTS, runtime: STARTS, pages: ON_PAGES }[kind]);
+  const allowed = { start: STARTS, runtime: STARTS, pages: ON_PAGES, script: IN_TESTS, tests: IN_TESTS };
+  // The last entry counts, and the closest line has to. So a line inside one of another kind comes after it, and says what is different.
+  const around = (line) => byLength.find((each) => each !== line && each.path !== line.path && under(each.path, line.path));
+  const isInside = (line) => (around(line)?.kind ?? line.kind) !== line.kind;
+  for (const [kind, rules] of Object.entries(LOOSE)) loosen(map.filter((line) => line.kind === kind && !isInside(line)).map((line) => globs(line.path)), rules, allowed[kind]);
+  for (const line of byLength.filter(isInside).reverse()) {
+    const [here, there] = [line.kind, around(line).kind].map((kind) => ({ off: LOOSE[kind] ?? [], unstable: allowed[kind] ?? [] }));
+    const changes = { ...severities(there.off.filter((rule) => !here.off.includes(rule)), "error"), ...severities(here.off.filter((rule) => !there.off.includes(rule)), "off") };
+    const options = { ...(Object.keys(changes).length && { diagnosticSeverity: changes }), ...(here.unstable !== there.unstable && (here.unstable.length || there.unstable.length) && { allowedUnstableApis: here.unstable }) };
+    if (Object.keys(options).length) overrides.push({ include: [globs(line.path)], options });
+  }
   if (ownEdge) loosen([ownEdge], [], IN_OWN_EDGE);
   for (const [start, off] of Object.keys(plain).map((each) => [each, kindOfEntry(each) === "rules" ? PLAIN_RULE : HOLD.product])) {
     loosen([globs(start)], off);
@@ -700,7 +709,7 @@ const effectSettings = () => {
     }
   }
   const folders = ["test", "tests", "e2e", "evals", "checks", "pilot"].map((name) => `**/${name}/**/*`);
-  loosen([...of("script", "tests"), ...folders, "**/*.test.*", "**/*.spec.*", "**/*.testing.*", "**/*.config.*", "**/generated/**/*", "**/vendor/**/*", ...(settings.skip ?? []).map(globs), ...oldCode.map(globs)], HOLD.product, IN_TESTS);
+  loosen([...folders, "**/*.test.*", "**/*.spec.*", "**/*.testing.*", "**/*.config.*", "**/generated/**/*", "**/vendor/**/*", ...(settings.skip ?? []).map(globs), ...oldCode.map(globs)], HOLD.product, IN_TESTS);
   // After the line for tests, because the last list of unstable modules counts, and their tests use the same ones.
   for (const { name, folder } of packages) if (Object.hasOwn(SHARED, name ?? "")) loosen([`${folder}**/*`], WRAPPED, [...SHARED[name], ...IN_TESTS.filter((each) => !SHARED[name].includes(each))]);
   // The name of a folder with code of the product can look like one of tests.

@@ -265,6 +265,36 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     product.write("tests/page.test.ts", code);
     assert.deepEqual(await product.typecheck(), []);
   });
+  test("judges each file by the closest line of the map, whatever is around it", async () => {
+    await using product = copyOf(main);
+    const inside: [string, string][] = [
+      ["public/state/", "rules"],
+      ["public/state/page/", "pages"],
+      ["scripts/kept/", "services"],
+      ["src/wide/", "script"],
+      ["src/wide/page/", "pages"],
+    ];
+    for (const [path, kind] of inside) {
+      line(product, { path, kind, holds: "stands inside another line" });
+      product.write(`${path}slow.ts`, "export const slow = async () => 1;\n");
+      product.write(
+        `${path}atoms.ts`,
+        'import * as AtomRegistry from "effect/reactivity/AtomRegistry";\nexport const page = AtomRegistry.make();\n',
+      );
+    }
+    product.write("scripts/kept/slow.test.ts", "export const slow = async () => 1;\n");
+    product.edit("tsconfig.json", (text) =>
+      text.replace('"include":["src"', '"include":["scripts/kept","src"'),
+    );
+    await product.standard("--write");
+    const found = (await product.typecheck()).map((each) => each.replace(/\(.*\((\w+)\)$/, " $1"));
+    assert.deepEqual(found.sort(), [
+      "public/state/atoms.ts unstableApiUsage",
+      "public/state/slow.ts asyncFunction",
+      "scripts/kept/atoms.ts unstableApiUsage",
+      "scripts/kept/slow.ts asyncFunction",
+    ]);
+  });
   test("does not plant an import that old code may have", async () => {
     await using product = copyOf(main);
     product.write("src/main.ts", "export const started = 1;\n");
