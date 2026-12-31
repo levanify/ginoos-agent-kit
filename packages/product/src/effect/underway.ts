@@ -35,42 +35,71 @@ export const quietClock = Layer.effect(
   }),
 );
 
+export interface Entry {
+  /** It had its time. */
+  readonly cut: AbortSignal;
+  /** Still counted, but a program that is done does not live on for it, such as for a body that nobody reads. */
+  readonly rest: () => void;
+  readonly leave: () => void;
+}
 export interface AtWork {
-  /** Starts it, or gives undefined when nothing new is taken. `cut` says that it had its time. */
-  readonly start: <A>(work: (cut: AbortSignal) => Promise<A>) => Promise<A> | undefined;
+  /** Undefined when nothing new is taken. `leftBehind` is called when nobody waits for it any longer. */
+  readonly enter: (leftBehind: () => void) => Entry | undefined;
   readonly isEnding: () => boolean;
   /** Takes nothing new, and is done when all that began has ended or had this long. */
   readonly end: (longest: Duration.Input) => Promise<void>;
+  /** Gives up what goes on although it was cut, and says how much that is. */
+  readonly leaveBehind: () => number;
+}
+/** Whether it was done in time. */
+export function within(work: Promise<unknown>, longest: Duration.Input): Promise<boolean> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const time = new Promise<false>((resolve) => {
+    late = setTimeout(() => resolve(false), Duration.toMillis(longest));
+  });
+  return Promise.race([work.then(() => true), time]).finally(() => clearTimeout(late));
 }
 export function makeAtWork(): AtWork {
-  const all = new Set<Promise<unknown>>();
+  const all = new Map<Entry, () => void>();
+  const holding = new Set<Entry>();
   const cut = new AbortController();
+  const empty = Promise.withResolvers<void>();
   let isEnding = false;
   let letGo = () => {};
+  const rest = (entry: Entry) => {
+    if (holding.delete(entry) && !holding.size) letGo();
+  };
+  const leave = (entry: Entry) => {
+    rest(entry);
+    all.delete(entry);
+    if (isEnding && !all.size) empty.resolve();
+  };
   return {
-    start(work) {
+    enter(leftBehind) {
       if (isEnding) return undefined;
-      const done = work(cut.signal);
-      const leave = () => {
-        all.delete(done);
-        if (!all.size) letGo();
+      const entry: Entry = {
+        cut: cut.signal,
+        rest: () => rest(entry),
+        leave: () => leave(entry),
       };
-      if (!all.size) letGo = hold();
-      all.add(done);
-      done.then(leave, leave);
-      return done;
+      if (!holding.size) letGo = hold();
+      holding.add(entry);
+      all.set(entry, leftBehind);
+      return entry;
     },
     isEnding: () => isEnding,
     async end(longest) {
       isEnding = true;
-      if (!all.size) return;
-      let late: ReturnType<typeof setTimeout> | undefined;
-      const time = new Promise((resolve) => {
-        late = setTimeout(resolve, Duration.toMillis(longest));
-      });
-      await Promise.race([Promise.allSettled(all), time]);
-      clearTimeout(late);
+      if (!all.size || (await within(empty.promise, longest))) return;
       cut.abort();
+    },
+    leaveBehind() {
+      const left = [...all];
+      for (const [entry, leftBehind] of left) {
+        leave(entry);
+        leftBehind();
+      }
+      return left.length;
     },
   };
 }

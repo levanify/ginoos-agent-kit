@@ -1,6 +1,14 @@
 /** Whole programs with work under way, for the tests that stop them. */
-import { Console, Context, Effect, Layer, Schema } from "effect";
-import { action, bridge, httpApp, product, route } from "../src/effect/index.ts";
+import { Console, Context, Effect, Layer, Schema, Stream } from "effect";
+import {
+  action,
+  bridge,
+  httpApp,
+  product,
+  route,
+  streamed,
+  webHandler,
+} from "../src/effect/index.ts";
 import { runProduct, serve, serveStdio } from "../src/effect/node.ts";
 
 const kinds = {
@@ -53,6 +61,15 @@ const kinds = {
     const layer = Layer.effectDiscard(Effect.andThen(loop, Effect.sleep("200 millis")));
     const { run } = bridge(layer);
     void run(Effect.sleep("200 millis")).then(() => console.log("done"));
+  },
+  /** Nobody reads its answer, which has no end. */
+  unread() {
+    const parts = Stream.map(Stream.forever(Stream.make(1)), () => new Uint8Array(9));
+    const app = httpApp({ routes: [route("GET", "/", () => streamed(parts))] });
+    const { run } = bridge(Layer.empty);
+    void run(webHandler(app))
+      .then((handle) => handle(new Request("http://a.test/")))
+      .then(() => console.log("answered"));
   },
   /** What the layer closes only sleeps, and it closes to its end. */
   closing() {

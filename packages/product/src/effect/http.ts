@@ -3,6 +3,7 @@ import { Context, Deferred, type Duration, Effect, Exit, Stream } from "effect";
 import * as FindMyWay from "effect/http/FindMyWay";
 import type { Action } from "./action.ts";
 import { type Refusal, Respond } from "./errors.ts";
+import { untilRead } from "./length.ts";
 import { answerMcp } from "./mcp.ts";
 import { describe } from "./openapi.ts";
 import {
@@ -371,14 +372,24 @@ export const webHandler = <R>(
     const handle = handlerOf(app);
     const run = Effect.runPromiseWith(context);
     if (!atWork) return (request, peer) => run(handle(request, peer));
-    const closed = () => turnAway(app, CLOSED);
-    return (request, peer) =>
-      atWork.start((signal) =>
-        run(handle(request, peer), { signal }).catch((error: unknown) => {
-          if (signal.aborted) return closed();
-          throw error;
-        }),
-      ) ?? Promise.resolve(closed());
+    return async (request, peer) => {
+      const { promise, resolve, reject } = Promise.withResolvers<Response>();
+      const closed = () => resolve(turnAway(app, CLOSED));
+      const entry = atWork.enter(closed);
+      if (!entry) {
+        closed();
+        return promise;
+      }
+      const { cut, leave } = entry;
+      run(handle(request, peer), { signal: cut })
+        .then((answer) => untilRead(answer, entry))
+        .then(resolve, (error: unknown) => {
+          leave();
+          if (cut.aborted) closed();
+          else reject(error);
+        });
+      return promise;
+    };
   });
 
 /** Refuses pages of other places. Browsers say where a request comes from, and programs do not. */

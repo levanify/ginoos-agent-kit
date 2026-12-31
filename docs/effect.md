@@ -160,7 +160,7 @@ export const openNotes = (url: string) => {
 };
 ```
 
-`close` waits for every `run` that began, so give it no work of your own beside `run`. What is asked afterwards rejects with an `Error`.
+`close` waits for every `run` that began, so give it no work of your own beside `run`, and put one change into one `run`. What is asked afterwards rejects with an `Error`.
 
 ## Pages (`pages`)
 

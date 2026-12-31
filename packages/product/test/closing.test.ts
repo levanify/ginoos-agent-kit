@@ -4,8 +4,8 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Context, Effect, Layer, Semaphore } from "effect";
-import { bridge, httpApp, route, webHandler } from "../src/effect/index.ts";
+import { Context, Effect, Layer, Logger, Semaphore, Stream } from "effect";
+import { bridge, events, httpApp, route, streamed, webHandler } from "../src/effect/index.ts";
 
 /** Says what happens to it, and refuses work after it closed. */
 class Store extends Context.Service<
@@ -129,6 +129,60 @@ test("requests of a web handler are answered before it closes, and later ones he
   assert.deepEqual(saved, ["asked", "closed"]);
 });
 
+test("an answer is done when all of it is read, and one that nobody reads is cut", async () => {
+  const saved: string[] = [];
+  const { run, close } = bridge(storeWith(saved), { longestClose: "2 seconds" });
+  const parts = Stream.range(1, 6).pipe(
+    Stream.mapEffect((n) => save(`part ${n}`)),
+    Stream.map((name) => new TextEncoder().encode(name)),
+  );
+  const live = Stream.map(Stream.tick("10 millis"), () => ({ data: "a" }));
+  const app = httpApp({
+    routes: [
+      route("GET", "/parts", () => streamed(parts)),
+      route("GET", "/live", () => events(live)),
+      route("GET", "/text", () => Effect.succeed(new Response("whole", { status: 201 }))),
+      route("GET", "/breaks", () =>
+        Effect.succeed(new Response(new ReadableStream({ pull: () => Promise.reject("no") }))),
+      ),
+    ],
+  });
+  const handle = await run(webHandler(app));
+  const ask = (path: string) => handle(new Request(`http://a.test${path}`));
+  const text = await ask("/text");
+  assert.deepEqual(
+    [text.status, text.headers.get("content-type"), await text.text()],
+    [201, "text/plain;charset=UTF-8", "whole"],
+  );
+  await assert.rejects((await ask("/breaks")).text());
+  await (await ask("/live")).body?.cancel();
+  const [read, listens, unread] = [await ask("/parts"), await ask("/live"), await ask("/parts")];
+  const [all, heard] = [read.text(), listens.text()];
+  const began = performance.now();
+  await close();
+  assert.equal(await all, [1, 2, 3, 4, 5, 6].map((n) => `part ${n}`).join(""));
+  assert.match(await heard, /^data: a\n\n/);
+  await assert.rejects(unread.text(), /closed before/);
+  assert.ok(performance.now() - began >= 1_990);
+  assert.equal(saved.at(-1), "closed");
+});
+
+test("it closes in the end although something cannot be stopped, and the log says so", async () => {
+  const said: unknown[] = [];
+  const logger = Logger.layer([Logger.make(({ message }) => said.push(message))]);
+  const stuck = Effect.uninterruptible(Effect.never);
+  const working = bridge(logger, { longestClose: "50 millis" });
+  await working.run(Effect.void);
+  const work = assert.rejects(working.run(stuck), { message: /closed before it was done/ });
+  await working.close();
+  await work;
+  assert.match(String(said), /cannot be stopped.*left behind: 1\./);
+  const opening = bridge(Layer.effectDiscard(stuck), { longestClose: "50 millis" });
+  const asked = assert.rejects(opening.run(Effect.void), { message: /closed before it was done/ });
+  await opening.close();
+  await asked;
+});
+
 const program = (kind: string, env = {}) =>
   spawn(process.execPath, [join(import.meta.dirname, "stops.ts"), kind], { env });
 test("a stopped program answers what it can, leaves the rest behind, and ends in time", async (t) => {
@@ -171,6 +225,7 @@ test("a program that never closes ends by itself, and not before its work is don
   for (const [kind, last] of [
     ["open", "done"],
     ["closing", "closed"],
+    ["unread", "answered"],
   ] as const) {
     const own = program(kind);
     t.after(() => own.kill("SIGKILL"));

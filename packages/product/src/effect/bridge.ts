@@ -1,7 +1,10 @@
 /** Effects for code with promises: what has not moved yet, and public functions that must go on giving promises. */
-import { Cause, Deferred, type Duration, type Effect, Exit, Layer, ManagedRuntime } from "effect";
+import { Cause, Context, Deferred, Duration, Effect, Exit, Layer, ManagedRuntime } from "effect";
 import { Stopping } from "./http.ts";
-import { hold, LONGEST_STOP, makeAtWork, quietClock, Underway } from "./underway.ts";
+import { hold, LONGEST_STOP, makeAtWork, quietClock, Underway, within } from "./underway.ts";
+
+/** In milliseconds, also when the work before it took all the time. */
+const LEAST_FOR_LAYER = 2_000;
 
 export interface Bridge<R, E> {
   /**
@@ -39,14 +42,35 @@ export function bridge<R, E>(
   const ending = Layer.merge(Layer.succeed(Stopping, stopping), Layer.succeed(Underway, atWork));
   const runtime = ManagedRuntime.make(Layer.provide(Layer.provideMerge(layer, ending), quietClock));
   let end: Promise<void> | undefined;
+  const closeAll = async () => {
+    const letGo = hold();
+    const began = performance.now();
+    // With its own log. Afterwards it is gone.
+    const context = runtime.cachedContext ?? Context.empty();
+    try {
+      await atWork.end(longestClose);
+      const left = Duration.toMillis(longestClose) - (performance.now() - began);
+      const isClosed = await within(runtime.dispose(), Math.max(left, LEAST_FOR_LAYER));
+      if (isClosed) return;
+      const count = atWork.leaveBehind();
+      const said = `It is closed, but something cannot be stopped and goes on. Work left behind: ${count}.`;
+      Effect.runForkWith(context)(Effect.logWarning(said));
+    } finally {
+      letGo();
+    }
+  };
   return {
     runtime,
-    run: async (effect, options) => {
-      const exit = await atWork.start(() => runtime.runPromiseExit(effect, options));
-      if (!exit) throw rejects(new Error("This is closed already."));
-      if (Exit.isSuccess(exit)) return exit.value;
-      const wasCut = Cause.hasInterruptsOnly(exit.cause) && !options?.signal?.aborted;
-      if (wasCut && atWork.isEnding())
+    run: async <A, E2>(effect: Effect.Effect<A, E2, R>, options?: Effect.RunOptions) => {
+      const { promise, resolve } = Promise.withResolvers<Exit.Exit<A, E | E2> | undefined>();
+      const entry = atWork.enter(() => resolve(undefined));
+      if (!entry) throw rejects(new Error("This is closed already."));
+      runtime.runPromiseExit(effect, options).then(resolve);
+      const exit = await promise;
+      entry.leave();
+      if (exit && Exit.isSuccess(exit)) return exit.value;
+      const wasCut = !exit || (Cause.hasInterruptsOnly(exit.cause) && !options?.signal?.aborted);
+      if (!exit || (wasCut && atWork.isEnding()))
         throw rejects(new Error("This was closed before it was done."));
       throw rejects(Cause.squash(exit.cause));
     },
@@ -54,11 +78,7 @@ export function bridge<R, E>(
       if (!end) {
         // Answers without an end hear of it, and end.
         Deferred.doneUnsafe(stopping, Exit.void);
-        const letGo = hold();
-        end = atWork
-          .end(longestClose)
-          .then(() => runtime.dispose())
-          .finally(letGo);
+        end = closeAll();
       }
       return end;
     },
