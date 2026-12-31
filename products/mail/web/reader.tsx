@@ -15,43 +15,31 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react'
-import type { Account, Action, Detail, Draft, Message } from '../src/sdk.ts'
-import { Avatar, Icon, ProviderIcon, addresses, key, stamp } from './common.tsx'
+import type { Action, Detail, Draft } from '../src/types.ts'
+import { Avatar, Icon, ProviderIcon } from './common.tsx'
 import { Letter } from './letter.tsx'
-export function Reader({
-  current,
-  account,
-  detail,
-  thread,
-  index,
-  count,
-  change,
-  step,
-  open,
-  compose,
-  organize,
-  back,
-}: {
-  /** The selected row of the list, and the account it came to. */
-  current: Message | undefined
-  account: Account | undefined
-  /** The opened message: the selected one or another of its thread. Undefined while it loads. */
-  detail: Detail | undefined
-  thread: Message[]
-  index: number
-  count: number
-  change: (action: Action) => void
-  step: (by: number) => void
-  open: (m: Message) => void
-  /** `new` with a draft continues that draft. */
-  compose: (kind: Draft['kind'], draft?: Detail) => void
-  organize: () => void
-  back: () => void
-}) {
+import { useModel, useSend } from './page.ts'
+import { key, viewOf } from './state.ts'
+import { addresses, stamp } from './words.ts'
+export function Reader() {
+  const model = useModel(),
+    send = useSend()
+  const { detail, thread } = model,
+    { rows, index, current, account } = viewOf(model),
+    count = rows.length
+  const change = (action: Action) => send({ is: 'changeWanted', action }),
+    /** `new` with a draft continues that draft. */
+    compose = (kind: Draft['kind'], draft?: Detail) =>
+      send({ is: 'composeWanted', kind, ...(draft && { draft }) })
   return (
     <section className="reader">
       <div className="toolbar">
-        <button type="button" className="back" aria-label="Back to list" onClick={back}>
+        <button
+          type="button"
+          className="back"
+          aria-label="Back to list"
+          onClick={() => send({ is: 'listShown' })}
+        >
           <ArrowLeft />
         </button>
         {current && (
@@ -79,7 +67,7 @@ export function Reader({
                   </Icon>
                 )}
                 <div className="divider" />
-                <Icon title="Organize" click={organize}>
+                <Icon title="Organize" click={() => send({ is: 'dialogShown', dialog: 'organize' })}>
                   <Tag />
                 </Icon>
                 <Icon
@@ -94,10 +82,18 @@ export function Reader({
             <span>
               {index + 1} of {count}
             </span>
-            <Icon title="Previous message" click={() => step(-1)} disabled={index < 1}>
+            <Icon
+              title="Previous message"
+              click={() => send({ is: 'pressed', key: 'k' })}
+              disabled={index < 1}
+            >
               <ChevronLeft />
             </Icon>
-            <Icon title="Next message" click={() => step(1)} disabled={index === count - 1}>
+            <Icon
+              title="Next message"
+              click={() => send({ is: 'pressed', key: 'j' })}
+              disabled={index === count - 1}
+            >
               <ChevronRight />
             </Icon>
           </>
@@ -124,7 +120,12 @@ export function Reader({
           {thread
             .filter((m) => m.id !== detail.id)
             .map((m) => (
-              <button type="button" className="collapsed" key={m.id} onClick={() => open(m)}>
+              <button
+                type="button"
+                className="collapsed"
+                key={m.id}
+                onClick={() => send({ is: 'otherWanted', message: m })}
+              >
                 <Avatar name={m.from.name || m.from.email} />
                 <b>{m.from.name || m.from.email}</b>
                 <span className="cut">{m.preview}</span>

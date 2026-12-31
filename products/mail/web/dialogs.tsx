@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react'
 import { Check, Folder, Tag, X } from 'lucide-react'
-import type { Account, Action, Message, Query } from '../src/sdk.ts'
+import type { ReactNode } from 'react'
+import type { Action } from '../src/types.ts'
 import { Icon, Modal } from './common.tsx'
+import { useModel, useSend } from './page.ts'
+import { viewOf } from './state.ts'
+
 function Dialog({
   name,
   title,
@@ -25,7 +28,7 @@ function Dialog({
     </Modal>
   )
 }
-/** What can be done from the keyboard. App maps each key to what it does, here and in the page. */
+/** What can be done from the keyboard. `keys` in web/state.ts says what each key does, here and in the page. */
 const shortcuts = [
   ['J / K', 'j', 'Next / previous'],
   ['C', 'c', 'Compose'],
@@ -37,7 +40,13 @@ const shortcuts = [
   ['?', '?', 'Shortcuts'],
   ['Esc', 'Escape', 'Back'],
 ] as const
-export function Shortcuts({ press, close }: { press: (key: string) => void; close: () => void }) {
+const useClose = () => {
+  const send = useSend()
+  return () => send({ is: 'dialogShown', dialog: '' })
+}
+export function Shortcuts() {
+  const send = useSend(),
+    close = useClose()
   return (
     <Dialog name="keys" title="Keyboard shortcuts" close={close}>
       {shortcuts.map(([shown, key, does]) => (
@@ -48,7 +57,7 @@ export function Shortcuts({ press, close }: { press: (key: string) => void; clos
           onClick={() => {
             close()
             // The dialog gives the focus back when it is gone. Only then can the search field take it.
-            if (key !== '?') setTimeout(() => press(key), 0)
+            if (key !== '?') setTimeout(() => send({ is: 'pressed', key }), 0)
           }}
         >
           {does}
@@ -58,17 +67,10 @@ export function Shortcuts({ press, close }: { press: (key: string) => void; clos
     </Dialog>
   )
 }
-export function Filters({
-  q,
-  term,
-  navigate,
-  close,
-}: {
-  q: Query
-  term: string
-  navigate: (query: Query) => void
-  close: () => void
-}) {
+export function Filters() {
+  const { q, term } = useModel(),
+    send = useSend(),
+    close = useClose()
   return (
     <Dialog name="filters" title="Search mail" close={close}>
       <form
@@ -76,9 +78,9 @@ export function Filters({
           e.preventDefault()
           const f = new FormData(e.currentTarget),
             val = (k: string) => String(f.get(k) || '') || undefined
-          navigate({
+          const query = {
             accountId: q.accountId,
-            folder: 'all',
+            folder: 'all' as const,
             q: term,
             subject: val('subject'),
             from: val('from'),
@@ -87,7 +89,8 @@ export function Filters({
             before: val('before') ? new Date(val('before') + 'T00:00').valueOf() : undefined,
             files: !!val('files'),
             unread: !!val('unread'),
-          })
+          }
+          send({ is: 'navigated', q: query })
           close()
         }}
       >
@@ -117,17 +120,12 @@ export function Filters({
     </Dialog>
   )
 }
-export function Organize({
-  message,
-  account,
-  change,
-  close,
-}: {
-  message: Message
-  account: Account
-  change: (action: Action, items: Message[]) => void
-  close: () => void
-}) {
+export function Organize() {
+  const { current: message, account } = viewOf(useModel()),
+    send = useSend(),
+    close = useClose()
+  if (!message || !account) return null
+  const change = (action: Action) => send({ is: 'changeWanted', action, items: [message] })
   return (
     <Dialog name="organize" title="Organize mail" close={close}>
       {account.collections.map((c) => (
@@ -140,7 +138,6 @@ export function Organize({
               c.kind === 'folder'
                 ? { type: 'move', id: c.id }
                 : { type: 'tag', id: c.id, value: !message.tags.includes(c.id) },
-              [message],
             )
           }
         >

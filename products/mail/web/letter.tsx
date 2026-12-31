@@ -1,7 +1,8 @@
-import { useState } from 'react'
 import { Download, FileText } from 'lucide-react'
-import type { Detail } from '../src/sdk.ts'
-import { download, size } from './common.tsx'
+import { useState } from 'react'
+import type { Detail } from '../src/types.ts'
+import { download } from './common.tsx'
+import { size } from './words.ts'
 /** The body of a message. */
 export function Letter({ m }: { m: Detail }) {
   const [text, setText] = useState(false)

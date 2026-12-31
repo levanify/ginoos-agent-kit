@@ -14,8 +14,10 @@ import {
   Star,
   Trash2,
 } from 'lucide-react'
-import type { Overview, Query } from '../src/sdk.ts'
+import type { Overview, Query } from '../src/types.ts'
 import { Avatar, Icon, ProviderIcon } from './common.tsx'
+import { useModel, useSend } from './page.ts'
+
 const folders = [
   ['inbox', 'Inbox', Inbox],
   ['starred', 'Starred', Star],
@@ -34,19 +36,12 @@ export function titleOf(q: Query, info: Overview) {
     )
   return (!q.q && folders.find(([k]) => k === q.folder)?.[1]) || 'Search results'
 }
-export function Sidebar({
-  info,
-  q,
-  navigate,
-  compose,
-  manage,
-}: {
-  info: Overview
-  q: Query
-  navigate: (query: Query) => void
-  compose: () => void
-  manage: () => void
-}) {
+export function Sidebar() {
+  const { info, q } = useModel(),
+    send = useSend()
+  const navigate = (query: Query) => send({ is: 'navigated', q: query }),
+    compose = () => send({ is: 'composeWanted', kind: 'new' }),
+    manage = () => send({ is: 'dialogShown', dialog: 'accounts' })
   const { accounts } = info,
     collections = accounts.flatMap((a) => a.collections.map((c) => ({ ...c, a })))
   return (

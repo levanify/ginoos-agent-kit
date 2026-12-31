@@ -1,22 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react'
 import { Cloud, Mail } from 'lucide-react'
-import { createMail, type Address, type FilePart, type Message, type Provider } from '../src/sdk.ts'
-export const mail = createMail()
-/** Message ids are unique only within an account. */
-/** What a person is told about messages that the provider could not give. */
-export const missingText = (count: number) =>
-  (count === 1 ? '1 message is' : count + ' messages are') +
-  ' missing. The provider could not give ' +
-  (count === 1 ? 'it' : 'them') +
-  ' yet.'
-export const key = (m: Message) => m.accountId + ':' + m.id
-export const addresses = (a: Address[]) => a.map((x) => x.email).join(', ')
-export const size = (n: number) =>
-  n < 1024 ? n + ' B' : n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
-export const stamp = (n: number) =>
-  new Date(n).toLocaleDateString() === new Date().toLocaleDateString()
-    ? new Date(n).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    : new Date(n).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+import { type ReactNode, useEffect, useRef } from 'react'
+import type { FilePart, Provider } from '../src/types.ts'
 export function Avatar({ name }: { name: string }) {
   const colors = [
     ['#e1e7fc', '#435eaa'],
