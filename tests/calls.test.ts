@@ -170,8 +170,7 @@ test("A stopping server finishes the edit it has started", async (t) => {
   t.after(() => child.kill("SIGKILL"));
   const exited = once(child, "exit");
   const origin = `http://127.0.0.1:${port}`;
-  // Twenty seconds: on a busy computer the program takes that long to start.
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 100; i++) {
     if (
       await fetch(`${origin}/healthz`).then(
         (r) => r.ok,
