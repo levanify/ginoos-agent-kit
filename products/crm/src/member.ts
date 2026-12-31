@@ -30,7 +30,8 @@ function choose(): (members: Members) => Promise<unknown> {
     return (members) => members.rotate(subject);
   if (command === "revoke" && subject && local)
     return (members) => members.revoke(subject);
-  throw Error(usage);
+  console.error(usage);
+  return process.exit(1);
 }
 const work = choose();
 // Only the first member of all may make a new database.
