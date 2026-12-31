@@ -387,6 +387,37 @@ test("Statements about one organization give it themselves", async (t) => {
   );
 });
 
+test("One statement gives its rows and how many it changed", async (t) => {
+  const app = await opened(t);
+  const add =
+    "INSERT INTO cards (org, title) SELECT 'a', n FROM unnest($1::int[]) n RETURNING title";
+  assert.deepEqual(await app.runPromise(use((db) => db.query(add, [[7, 8]]))), {
+    rows: [{ title: "7" }, { title: "8" }],
+    count: 2,
+  });
+});
+
+test("How long a statement may take is a choice, and then nobody knows whether it was saved", async (t) => {
+  const url = await newUrl(t);
+  // The built-in database only waits here, for the transaction that has its connection.
+  const slow = isServer ? "WITH x AS (SELECT pg_sleep(1)) " : "";
+  const add = `${slow}INSERT INTO cards (org, title) SELECT 'a', 'x' ${slow && "FROM x"}`;
+  const work = use((db) =>
+    Effect.gen(function* () {
+      const holder = yield* Effect.forkChild(db.transaction(Effect.sleep("1 second")));
+      yield* Effect.sleep("50 millis");
+      const exit = yield* Effect.exit(db.run(add));
+      yield* Fiber.join(holder);
+      return exit;
+    }),
+  );
+  const short = await opened(t, { url, longest: "300 millis" });
+  const late = failureOf(await short.runPromise(work));
+  assert.deepEqual([late._tag, late.maybeSaved], ["DatabaseUnavailable", true]);
+  const long = await opened(t, { url, longest: "Infinity" });
+  assert.deepEqual(await long.runPromise(work), Exit.succeed(1));
+});
+
 test("A database that cannot be opened says why", async (t) => {
   const url = await newUrl(t);
   const open = (options: { url: string; name: string }) =>

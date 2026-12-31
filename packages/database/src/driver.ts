@@ -3,7 +3,8 @@ import { PGlite, type PGliteOptions, type Transaction } from "@electric-sql/pgli
 import pg from "pg";
 import { hold } from "./hold.ts";
 
-export type Value = string | number | bigint | boolean | null | Date | Uint8Array | string[];
+export type Value =
+  string | number | bigint | boolean | null | Date | Uint8Array | string[] | number[];
 /** For the built-in database. On a server, a migration makes them. */
 export type Extensions = NonNullable<PGliteOptions["extensions"]>;
 export type Row = Record<string, unknown>;
@@ -24,6 +25,8 @@ export interface Open extends Connection {
   rollback(): Promise<void>;
 }
 export interface Driver extends Connection {
+  /** Milliseconds that one statement may take. */
+  readonly longest: number;
   begin(): Promise<Open>;
   transaction<T>(work: (connection: Connection) => Promise<T>): Promise<T>;
   /** A copy of all files of the built-in database. */
@@ -42,31 +45,34 @@ const types: pg.CustomTypesConfig = {
 
 /** Postgres refuses the character 0 in text, and people can send it. What it takes instead stands for a character that is unknown. */
 export const withoutZero = (text: string) => text.replaceAll("\0", "\uFFFD");
-const allowed = (value: Value): Value =>
-  typeof value === "string"
-    ? withoutZero(value)
-    : Array.isArray(value)
-      ? value.map(withoutZero)
-      : value;
+const isTexts = (list: string[] | number[]): list is string[] => typeof list[0] === "string";
+const allowed = (value: Value): Value => {
+  if (typeof value === "string") return withoutZero(value);
+  return Array.isArray(value) && isTexts(value) ? value.map(withoutZero) : value;
+};
 
 const LONGEST_ROLLBACK = 3000;
-/** Longer than anything may take, so it only ends code that waits for itself. Gives what stops the clock. */
-export function afterAMinute(then: () => void): () => void {
-  const late = setTimeout(then, 60_000);
+const A_MINUTE = 60_000;
+/** A clock that is set to more than this rings at once. */
+const LONGEST_CLOCK = 2 ** 31 - 1;
+/** Gives what stops the clock. */
+export function after(milliseconds: number, then: () => void): () => void {
+  const late = setTimeout(then, milliseconds);
   late.unref();
   return () => clearTimeout(late);
 }
 export const GIVEN_UP =
   "Nothing was saved. A statement in this transaction failed before, and Postgres then takes back all of it.";
 
-export function server(url: string, max: number): Driver {
+export function server(url: string, max: number, limit = A_MINUTE): Driver {
+  const longest = Math.min(limit, LONGEST_CLOCK);
   // Limits on time are set inside each transaction. As settings of a connection, a pooler such as PgBouncer refuses them.
   const pool = new pg.Pool({
     connectionString: url,
     max,
     types,
     connectionTimeoutMillis: 10_000,
-    query_timeout: 60_000,
+    query_timeout: longest,
   });
   // A connection that drops while idle is replaced on the next query. Unhandled, its error would end the process.
   pool.on("error", (error) => console.error(`Postgres connection lost: ${error.message}`));
@@ -124,6 +130,7 @@ export function server(url: string, max: number): Driver {
   };
   return {
     ...over(pool),
+    longest,
     begin,
     async transaction(work) {
       const open = await begin();
@@ -147,11 +154,12 @@ export interface BuiltInOptions {
   extensions?: Extensions | undefined;
   /** Keeps other processes out of the folder, and gives what lets go of it. */
   hold?: ((folder: string) => Promise<() => void | Promise<void>>) | undefined;
+  longest?: number | undefined;
 }
 /** `folder` is undefined for a database that ends with the process. */
 export async function builtIn(
   folder: string | undefined,
-  { start, extensions, hold: own = hold }: BuiltInOptions = {},
+  { start, extensions, hold: own = hold, longest = A_MINUTE }: BuiltInOptions = {},
 ): Promise<Driver> {
   const release = folder === undefined ? () => {} : await own(folder);
   const db = await PGlite.create({
@@ -186,6 +194,7 @@ export async function builtIn(
   });
   return {
     ...over(db),
+    longest: Math.min(longest, LONGEST_CLOCK),
     begin: () =>
       new Promise((resolve, reject) => {
         let end = (_: "commit" | "rollback") => {};

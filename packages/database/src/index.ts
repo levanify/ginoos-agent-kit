@@ -5,6 +5,7 @@ export {
   type Extensions,
   openDatabase,
   type Row,
+  type Rows,
   roleStep,
   type Sql,
   type Transaction,

@@ -169,7 +169,7 @@ const LOST_WORDS =
   /^(Connection terminated|timeout exceeded when trying to connect|Query read timeout|Client has encountered a connection error|Client was closed|The database was busy)/;
 /** Then nothing was sent, so nothing can have been saved. */
 const NOT_SENT =
-  /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|53300|57P03|timeout exceeded|The database was busy)/;
+  /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|53300|57P03|timeout exceeded)/;
 /** About the statement itself, so they repeat only its own words. */
 const ABOUT_THE_STATEMENT = /^(42|0A|25|3[BDF]|55|57)/;
 /** Our own mistakes, without values. */

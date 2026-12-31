@@ -1,4 +1,14 @@
-import { Context, Effect, Layer, Redacted, Result, Schema, type Scope, Semaphore } from "effect";
+import {
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Redacted,
+  Result,
+  Schema,
+  type Scope,
+  Semaphore,
+} from "effect";
 import { Reactivity } from "effect/reactivity";
 import { SqlClient, SqlError } from "effect/sql";
 import {
@@ -10,6 +20,7 @@ import {
   openDatabase,
   type Database as PromiseDatabase,
   type Transaction as PromiseTransaction,
+  type Rows,
 } from "../database.ts";
 import type { Answer, Connection, Row, Value } from "../driver.ts";
 import { Beginning, clientOf, connectionOf, type Isolation, isOpen, Joining } from "./client.ts";
@@ -23,9 +34,14 @@ import {
   sqlErrorOf,
 } from "./errors.ts";
 
-export interface Options extends Omit<DatabaseOptions, "url"> {
+export interface Options extends Omit<DatabaseOptions, "url" | "longest"> {
   /** `postgres://...`, a folder for the built-in one, `memory:`, or the SQLite file of an earlier version. */
   readonly url: string | Redacted.Redacted;
+  /**
+   * How long one statement may take, also in a migration, such as "10 minutes" or "Infinity". A minute if not given. In
+   * a transaction, `statement_timeout` is 30 seconds, and the settings of `as` can change that.
+   */
+  readonly longest?: Duration.Input | undefined;
 }
 
 /** Statements with `$1`, `$2`. In `Database.transaction` they are in that transaction, wherever they are written. */
@@ -41,6 +57,11 @@ export interface Statements {
   ) => Effect.Effect<T | undefined, DatabaseError>;
   /** Gives how many rows changed. */
   readonly run: (text: string, values?: readonly Value[]) => Effect.Effect<number, DatabaseError>;
+  /** Both from one statement, such as `UPDATE … RETURNING`. */
+  readonly query: <T extends object = Row>(
+    text: string,
+    values?: readonly Value[],
+  ) => Effect.Effect<Rows<T>, DatabaseError>;
   /** The same with rows that a schema has read. One that does not fit is a defect: our own code wrote it. */
   readonly rows: <S extends Schema.ConstraintDecoder<unknown>>(schema: S) => Decoded<S["Type"]>;
 }
@@ -141,6 +162,8 @@ const statementsOf = (
   one: <T extends object>(text: string, values: readonly Value[] = []) =>
     Effect.map(ask(text, values), ({ rows }) => rows[0] as T | undefined),
   run: (text, values = []) => Effect.map(ask(text, values), ({ count }) => count),
+  query: <T extends object>(text: string, values: readonly Value[] = []) =>
+    Effect.map(ask(text, values), (answer) => answer as Rows<T>),
   rows: (schema) => {
     const read = decoder(schema);
     return {
@@ -265,11 +288,15 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
   return Context.make(Database, service).pipe(Context.add(SqlClient.SqlClient, client));
 });
 
-const open = ({ url, ...options }: Options) =>
+const open = ({ url, longest, ...options }: Options) =>
   Effect.acquireRelease(
     Effect.tryPromise({
       try: () =>
-        openDatabase({ ...options, url: Redacted.isRedacted(url) ? Redacted.value(url) : url }),
+        openDatabase({
+          ...options,
+          longest: longest === undefined ? undefined : Duration.toMillis(longest),
+          url: Redacted.isRedacted(url) ? Redacted.value(url) : url,
+        }),
       catch: (error) => {
         const known = errorOf(sqlErrorOf(error, "open"));
         if (known._tag === "DatabaseUnavailable") return known;

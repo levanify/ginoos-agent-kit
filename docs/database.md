@@ -34,7 +34,7 @@ const move = Effect.fn("Cards.move")(
 
 | | |
 | --- | --- |
-| `Database` | `all`, `one`, `run`, `rows(schema)`, `transaction`, `lock`, `afterCommit`, `copy` |
+| `Database` | `all`, `one`, `run`, `query`, `rows(schema)`, `transaction`, `lock`, `afterCommit`, `copy` |
 | `Database.about(organization)` | Statements that must name `organization` and `$1` |
 | `once` | A change that may be sent twice, with the table of `ONCE_STEP` or one of the product |
 | `Jobs` | Slow work that survives a restart. Needs `JOBS_STEP` |
@@ -93,6 +93,9 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
   need the same login.
 - **Say the order.** Postgres gives rows without `ORDER BY` in any order. For the order of letters that SQLite had,
   write `COLLATE "C"`.
+- **One statement may take a minute**, also in a migration, and 30 seconds in a transaction. `longest` changes the first
+  (milliseconds, with Effect a duration such as `"10 minutes"`), and `statement_timeout` in the settings of `as` the
+  second.
 - **Numbers** of type `bigint` and `numeric` come back as JavaScript numbers, which are exact up to 2^53.
 - **Large files** go through `openFiles`: `upload` before the transaction, `save` in it. Without a bucket a file can have
   at most 200 MB. Call `sweep` now and then.

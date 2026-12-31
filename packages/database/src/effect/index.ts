@@ -1,4 +1,4 @@
-export { type As, roleStep } from "../database.ts";
+export { type As, type Rows, roleStep } from "../database.ts";
 export type { Extensions, Row, Value } from "../driver.ts";
 export { type Bucket, FILES_STEP } from "../files.ts";
 export { isSqlite, type Moved, type SqliteSource } from "../sqlite.ts";

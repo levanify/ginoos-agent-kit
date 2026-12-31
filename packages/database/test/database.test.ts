@@ -309,3 +309,22 @@ test("The built-in database can have extensions", async () => {
     await db.close();
   }
 });
+
+test("One statement gives its rows and how many it changed, and takes a list of numbers", async (t) => {
+  const db = await (await empty(t))();
+  const add =
+    "INSERT INTO cards (org, title) SELECT 'a', n FROM unnest($1::int[]) n RETURNING id, title";
+  const added = await db.query<{ id: number }>(add, [[7, 8]]);
+  assert.deepEqual(added, {
+    rows: [
+      { id: 1, title: "7" },
+      { id: 2, title: "8" },
+    ],
+    count: 2,
+  });
+  await db.transaction(async (sql) => {
+    const { count, rows } = await sql.query("DELETE FROM cards WHERE id = ANY($1)", [[1]]);
+    assert.deepEqual([count, rows], [1, []]);
+    assert.equal((await sql.query("SELECT * FROM cards WHERE id = ANY($1)", [[]])).count, 0);
+  });
+});

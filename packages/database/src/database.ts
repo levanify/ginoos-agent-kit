@@ -15,12 +15,18 @@ import { isSqlite, moveFrom, type SqliteSource } from "./sqlite.ts";
 
 export type { Extensions, Row, Value };
 
+export interface Rows<T> {
+  rows: T[];
+  count: number;
+}
 /** Values stand in the text as `$1`, `$2`. */
 export interface Sql {
   all<T extends object = Row>(text: string, values?: readonly Value[]): Promise<T[]>;
   one<T extends object = Row>(text: string, values?: readonly Value[]): Promise<T | undefined>;
   /** Gives how many rows changed. */
   run(text: string, values?: readonly Value[]): Promise<number>;
+  /** Both from one statement, such as `UPDATE … RETURNING`. */
+  query<T extends object = Row>(text: string, values?: readonly Value[]): Promise<Rows<T>>;
 }
 
 export interface Transaction extends Sql {
@@ -58,6 +64,11 @@ export interface DatabaseOptions {
   migrations: readonly string[];
   /** Most connections to a server at once. */
   pool?: number | undefined;
+  /**
+   * Milliseconds that one statement may take, also in a migration. A minute if not given. In a transaction,
+   * `statement_timeout` is 30 seconds, and the settings of `as` can change that.
+   */
+  longest?: number | undefined;
   /** Start a built-in database from a copy. */
   start?: Blob | undefined;
   /** How to take over the SQLite file of an earlier version. `file` is one to fill a new database on a server from. */
@@ -76,7 +87,7 @@ export interface DatabaseOptions {
 export async function openDatabase(options: DatabaseOptions): Promise<Database> {
   const { url, sqlite } = options;
   if (/^postgres(ql)?:\/\//.test(url))
-    return open(server(url, options.pool ?? 5), options, sqlite?.file);
+    return open(server(url, options.pool ?? 5, options.longest), options, sqlite?.file);
   if (url === "memory:" || url === ":memory:") return inMemory(options);
   const folder = `${url}.postgres`;
   const { start, ...how } = options;
@@ -97,19 +108,19 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
 /** Making a new built-in database takes five times as long as copying one, and tests open many. */
 const made = new Map<string, Promise<Blob>>();
 async function inMemory(options: DatabaseOptions): Promise<Database> {
-  const { start, extensions, name, migrations } = options;
-  if (start) return open(await builtIn(undefined, { start, extensions }), options);
+  const { start, extensions, longest, name, migrations } = options;
+  if (start) return open(await builtIn(undefined, { start, extensions, longest }), options);
   const key = JSON.stringify([name, migrations, Object.keys(extensions ?? {})]);
   let copy = made.get(key);
   if (!copy) {
     copy = (async () => {
-      const first = await open(await builtIn(undefined, { extensions }), options);
+      const first = await open(await builtIn(undefined, { extensions, longest }), options);
       return first.copy().finally(() => first.close());
     })();
     made.set(key, copy);
     copy.catch(() => made.delete(key));
   }
-  return open(await builtIn(undefined, { start: await copy, extensions }), options);
+  return open(await builtIn(undefined, { start: await copy, extensions, longest }), options);
 }
 
 async function open(driver: Driver, options: DatabaseOptions, file?: string): Promise<Database> {
@@ -204,6 +215,8 @@ const sqlOver = (connection: Pick<Connection, "query">): Sql => ({
   one: async <T extends object>(text: string, values?: readonly Value[]) =>
     (await connection.query(text, values)).rows[0] as T | undefined,
   run: async (text, values) => (await connection.query(text, values)).count,
+  query: async <T extends object>(text: string, values?: readonly Value[]) =>
+    (await connection.query(text, values)) as Rows<T>,
 });
 
 /** In one transaction with what is taken over, so a database is never half made. */

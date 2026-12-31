@@ -5,7 +5,7 @@
 import { Context, Effect, Fiber, type Scope } from "effect";
 import { SqlClient, type SqlConnection, type SqlError, Statement } from "effect/sql";
 import { type As, type Handle, settingsOf } from "../database.ts";
-import { type Answer, afterAMinute, type Connection, type Open, type Value } from "../driver.ts";
+import { type Answer, after, type Connection, type Open, type Value } from "../driver.ts";
 import { type Operation, sqlErrorOf } from "./errors.ts";
 
 export type Isolation = "read committed" | "repeatable read" | "serializable";
@@ -22,26 +22,30 @@ export const Joining = Context.Reference<Connection | undefined>("@agent-kit/dat
   defaultValue: () => undefined,
 });
 
-const BUSY = "The database was busy for a minute. Code in a transaction may be waiting for itself.";
+const BUSY = "The database was busy for too long. Code in a transaction may be waiting for itself.";
 
 /** What a driver promises, as an Effect. If it is interrupted, nobody waits for the answer any more. */
-const asked = <A>(ask: () => Promise<A>, operation: Operation, text?: string) =>
-  Effect.callback<A, SqlError.SqlError>((resume) => {
-    const stop = afterAMinute(() =>
-      resume(Effect.fail(sqlErrorOf(new Error(BUSY), operation, text))),
-    );
-    ask().then(
-      (answer) => {
-        stop();
-        resume(Effect.succeed(answer));
-      },
-      (error: unknown) => {
-        stop();
-        resume(Effect.fail(sqlErrorOf(error, operation, text)));
-      },
-    );
-    return Effect.sync(stop);
-  });
+const asking =
+  (longest: number) =>
+  <A>(ask: () => Promise<A>, operation: Operation, text?: string) =>
+    Effect.callback<A, SqlError.SqlError>((resume) => {
+      const stop = after(longest, () =>
+        resume(Effect.fail(sqlErrorOf(new Error(BUSY), operation, text))),
+      );
+      ask().then(
+        (answer) => {
+          stop();
+          resume(Effect.succeed(answer));
+        },
+        (error: unknown) => {
+          stop();
+          resume(Effect.fail(sqlErrorOf(error, operation, text)));
+        },
+      );
+      return Effect.sync(stop);
+    });
+
+type Asked = ReturnType<typeof asking>;
 
 /** How a transaction ends. */
 interface Ends {
@@ -50,13 +54,15 @@ interface Ends {
 }
 class Lease implements SqlConnection.Connection {
   readonly connection: Connection;
+  readonly asked: Asked;
   readonly ends: Ends | undefined;
-  constructor(connection: Connection, ends?: Ends) {
+  constructor(connection: Connection, asked: Asked, ends?: Ends) {
     this.connection = connection;
+    this.asked = asked;
     this.ends = ends;
   }
   readonly executeRaw = (text: string, values: ReadonlyArray<unknown>): Raw =>
-    asked(
+    this.asked(
       // The only place where values without a type arrive: from the statements of Effect itself.
       () => this.connection.query(text, values as readonly Value[]),
       this.ends ? "inside" : "statement",
@@ -77,7 +83,10 @@ const leaseOf = (connection: SqlConnection.Connection) =>
   connection instanceof Lease ? connection : undefined;
 
 /** A transaction that ends with the scope at the latest. */
-const begun = (handle: Handle): Effect.Effect<Lease, SqlError.SqlError, Scope.Scope> =>
+const begun = (
+  handle: Handle,
+  asked: Asked,
+): Effect.Effect<Lease, SqlError.SqlError, Scope.Scope> =>
   Effect.gen(function* () {
     let isOver = false;
     let open: Open | undefined;
@@ -97,7 +106,7 @@ const begun = (handle: Handle): Effect.Effect<Lease, SqlError.SqlError, Scope.Sc
         }),
       "inside",
     );
-    return new Lease(mine, {
+    return new Lease(mine, asked, {
       commit: asked(() => mine.commit(), "commit", "COMMIT"),
       rollback: Effect.promise(() => mine.rollback()),
     });
@@ -105,12 +114,15 @@ const begun = (handle: Handle): Effect.Effect<Lease, SqlError.SqlError, Scope.Sc
 
 let saved = 0;
 /** A part of the transaction of promise code, which goes on after it. */
-const savepoint = (connection: Connection): Effect.Effect<Lease, SqlError.SqlError> => {
+const savepoint = (
+  connection: Connection,
+  asked: Asked,
+): Effect.Effect<Lease, SqlError.SqlError> => {
   const name = `agent_kit_${++saved}`;
   const say = (text: string) => asked(() => connection.script(text), "inside", text);
   return Effect.as(
     say(`SAVEPOINT ${name}`),
-    new Lease(connection, {
+    new Lease(connection, asked, {
       commit: say(`RELEASE SAVEPOINT ${name}`),
       // If this fails, the connection is lost, and with it all that the transaction did.
       rollback: Effect.ignore(say(`ROLLBACK TO SAVEPOINT ${name}`)),
@@ -135,13 +147,14 @@ const clients = new WeakMap<Handle, SqlClient.SqlClient>();
 export const clientOf = Effect.fnUntraced(function* (handle: Handle) {
   const known = clients.get(handle);
   if (known) return known;
+  const asked = asking(handle.driver.longest);
   const client = yield* SqlClient.make({
     driver: "agent-kit",
     compiler,
     spanAttributes: [["db.system.name", "postgresql"]],
-    acquirer: Effect.succeed(new Lease(handle.driver)),
+    acquirer: Effect.succeed(new Lease(handle.driver, asked)),
     transactionAcquirer: Effect.flatMap(Joining, (outer) =>
-      outer ? savepoint(outer) : begun(handle),
+      outer ? savepoint(outer, asked) : begun(handle, asked),
     ),
     // It has begun already. This is the first statement in it.
     begin: (connection) =>
