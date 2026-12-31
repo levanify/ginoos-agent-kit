@@ -12,9 +12,9 @@ await db.transaction(async (sql) => { … }, { lock: `board:${id}` });
 | `url` | What happens |
 | --- | --- |
 | `postgres://…` | That server. Each product has a database of its own, and all organisations share it |
-| a folder | The built-in one. One process at a time |
+| a folder | The built-in one. One process at a time: stop the product before a command that opens the same folder, or use a server |
 | `memory:`, or `:memory:` as in SQLite | The built-in one, gone when the process ends. For tests |
-| the SQLite file of an earlier version | Its data moves once into `<file>.postgres`, and that is used from then on. The file stays as it was |
+| the SQLite file of an earlier version | Its data moves once into `<file>.postgres`, and that is used from then on. The file stays as it was, and may be removed later |
 
 ## Settings that every product has
 

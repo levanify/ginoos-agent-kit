@@ -60,9 +60,11 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
   if (/^postgres(ql)?:\/\//.test(url))
     return open(server(url, options.pool ?? 5), options, sqlite?.file);
   if (url === "memory:" || url === ":memory:") return inMemory(options);
+  const folder = `${url}.postgres`;
+  // The old file may be thrown away once its data has moved.
+  if (!existsSync(url) && existsSync(folder)) return open(await builtIn(folder), options);
   if (!(await isSqlite(url))) return open(await builtIn(url, options.start), options);
   if (!sqlite) throw new Error(`${url} is a SQLite file, and ${options.name} cannot take it over.`);
-  const folder = `${url}.postgres`;
   if (!existsSync(folder)) {
     // Made under another name first, so that one that was interrupted is never taken for a complete one.
     const unfinished = `${folder}.unfinished`;
@@ -186,9 +188,10 @@ async function migrate(
     if (done > 0 || file === undefined) return;
     if (!sqlite) throw new Error(`${name} cannot take over a SQLite file.`);
     const moved = await moveFrom(file, sqlite, connection);
-    console.log(`Moved ${moved.rows} rows from ${file} to Postgres. The file stays as it was.`);
+    // Not to the standard output, which is the connection itself in an MCP server over stdio.
+    console.error(`Moved ${moved.rows} rows from ${file} to Postgres. The file stays as it was.`);
     if (moved.replaced)
-      console.log(
+      console.error(
         `Postgres refuses the character 0 in text. It was replaced in ${moved.replaced} places.`,
       );
   });

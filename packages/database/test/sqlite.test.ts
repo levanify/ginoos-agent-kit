@@ -99,6 +99,19 @@ test("A move that would lose something stops, and the next start tries again", a
   assert.equal(db.prepare("SELECT count(*) AS n FROM cards").get()?.n, 9_001);
 });
 
+test("What was moved is still found when the old file is gone", async (t) => {
+  const { file, db } = await old(t);
+  db.close();
+  const start = () =>
+    openDatabase({ url: file, name: "boards", migrations: [TABLES], sqlite: source });
+  await (await start()).close();
+  await rm(file);
+  const now = await start();
+  t.after(() => now.close());
+  assert.deepEqual(await now.one("SELECT count(*) AS n FROM cards"), { n: 9_001 });
+  assert.equal(existsSync(file), false);
+});
+
 test("Only a SQLite file is taken for one", async (t) => {
   const { file, db } = await old(t);
   db.close();
