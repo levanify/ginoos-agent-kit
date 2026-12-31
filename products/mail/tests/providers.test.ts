@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Authorization } from '../src/auth.ts'
-import { client, origin, grant, input, fake, header, must } from './helpers.ts'
+import { client, origin, grant, input, fake, header, must, store, whoOf } from './helpers.ts'
 import { mime, readMime } from '../src/content.ts'
 import { Graph } from '../src/graph.ts'
 import type { MailError } from '../src/sdk.ts'
@@ -9,7 +9,7 @@ const json = Response.json.bind(Response)
 const status = (n: number) => new Response(null, { status: n })
 for (const p of ['gmail', 'outlook'] as const) {
   test(p + ' OAuth binds state, provider, browser, PKCE, recipient identity and rejects replay', async () => {
-    const auth = new Authorization({
+    const auth = new Authorization(await store(), {
       origin,
       clients: { [p]: client },
       fetch: async (_url, init) => {
@@ -40,7 +40,7 @@ for (const p of ['gmail', 'outlook'] as const) {
   })
 }
 test('rotated refresh grant saved, origin checks, authorization failures and quota backoff', async () => {
-  const { a, api, db, calls, mail } = fake('gmail', (path, init) => {
+  const { a, api, db, calls, mail } = await fake('gmail', (path, init) => {
     if (path === '/token') return json({ access_token: 'new', refresh_token: 'rotated', expires_in: 3600 })
     assert.equal(header(init, 'Authorization'), 'Bearer new')
     return new Response(null, { status: 429, headers: { 'retry-after': '30' } })
@@ -49,15 +49,19 @@ test('rotated refresh grant saved, origin checks, authorization failures and quo
   await assert.rejects(api.request('https://elsewhere.example/messages'), /continuation/)
   assert.equal(calls.length, 0)
   await assert.rejects(api.metadata('id'), /limit/)
-  const after = db.account(a.owner, a.id)
+  const after = await db.account(whoOf(a), a.id)
   assert.equal(after.grant?.refresh, 'rotated')
   assert.ok(must(after.backoff) > Date.now() + 25000)
   await assert.rejects(mail.sync(after), /cooldown/)
   await assert.rejects(
-    mail.attach(a.owner, 'gmail', input.from, { ...grant, subject: 'different' }, a.id),
+    mail.attach(whoOf(a), 'gmail', {
+      email: input.from,
+      grant: { ...grant, subject: 'different' },
+      accountId: a.id,
+    }),
     /original mailbox/,
   )
-  const auth = new Authorization({
+  const auth = new Authorization(db, {
     origin,
     clients: { outlook: client },
     fetch: async () => json({ scope: 'User.Read Mail.ReadWrite', access_token: 'token' }),
@@ -80,7 +84,7 @@ const googleRow = (id: string, labels = ['INBOX', 'UNREAD', 'custom']) => ({
 })
 test('Gmail history page replay, removal, aliases, expired checkpoint and rebuild', async () => {
   let mode = 'start'
-  const { box, a, db } = fake('gmail', (path) => {
+  const { box, a, db } = await fake('gmail', (path) => {
     if (path === '/labels') return json({ labels: [{ id: 'custom', name: 'Projects', type: 'user' }] })
     if (path === '/profile') return json({ historyId: '100' })
     if (path === '/settings/sendAs')
@@ -108,19 +112,19 @@ test('Gmail history page replay, removal, aliases, expired checkpoint and rebuil
     throw Error(path)
   })
   await box.sync()
-  assert.equal(db.list(a)[0]?.from.email, 'maya@example.com')
-  assert.deepEqual(db.account(a.owner, a.id).aliases, [input.from, 'approved@example.com'])
+  assert.equal((await db.list(a))[0]?.from.email, 'maya@example.com')
+  assert.deepEqual((await db.account(whoOf(a), a.id)).aliases, [input.from, 'approved@example.com'])
   mode = 'change'
   await box.sync()
-  assert.equal(db.account(a.owner, a.id).checkpoints.history, '102')
+  assert.equal((await db.account(whoOf(a), a.id)).checkpoints.history, '102')
   assert.deepEqual(
-    db.list(a).map((x) => x.id),
+    (await db.list(a)).map((x) => x.id),
     ['2'],
   )
   mode = 'expired'
   await box.sync()
   assert.deepEqual(
-    db.list(a).map((x) => x.id),
+    (await db.list(a)).map((x) => x.id),
     ['1'],
   )
 })
@@ -129,7 +133,7 @@ test('Gmail creates native threaded drafts, updates contained message IDs and se
   let raw = '',
     version = 0,
     sends = 0
-  const { a, db, box } = fake('gmail', (path, init) => {
+  const { a, db, box } = await fake('gmail', (path, init) => {
     if (path === '/messages/p?format=raw') return json({ ...googleRow('p'), raw: parentRaw })
     if (path === '/drafts' || init.method === 'PUT') {
       const request = JSON.parse(String(init.body))
@@ -152,16 +156,16 @@ test('Gmail creates native threaded drafts, updates contained message IDs and se
   assert.equal((await readMime(raw)).references[0], (await readMime(parentRaw)).internetId)
   const next = await box.drafts.save({ ...input, draftId: 'd', revision: d.revision, text: 'Latest' })
   assert.equal(next.id, 'v2')
-  assert.throws(() => db.get(a, d.id))
+  await assert.rejects(db.get(a, d.id))
   await assert.rejects(box.send('d', 'v1', 'wrong'), /changed/)
   const send = () => box.send('d', next.revision, 'first')
   assert.equal((await send()).state, 'sent')
   await send()
   assert.equal(sends, 1)
-  assert.equal(db.get(a, 'sent').folder, 'sent')
+  assert.equal((await db.get(a, 'sent')).folder, 'sent')
 })
 test('Gmail archive is label removal and retains independent tags', async () => {
-  const { api } = fake('gmail', (path, init) => {
+  const { api } = await fake('gmail', (path, init) => {
     if (path.endsWith('modify')) {
       assert.deepEqual(JSON.parse(String(init.body)), { addLabelIds: [], removeLabelIds: ['INBOX'] })
       return json({})
@@ -188,7 +192,7 @@ const graphRow = (props: Record<string, unknown> = {}) => ({
 })
 test('Graph createReplyAll prepares a provider draft, preserves recipients and surfaces conflict on patch', async () => {
   let failed = false
-  const { box, calls } = fake('outlook', (path, init) => {
+  const { box, calls } = await fake('outlook', (path, init) => {
     assert.match(header(init, 'Prefer') ?? '', /ImmutableId/)
     if (path.startsWith('/messages/parent?')) return json(graphRow({ id: 'parent', isDraft: false }))
     if (path.endsWith('/createReplyAll')) return json({ id: 'fixed' })
@@ -210,7 +214,7 @@ for (const outcome of ['accepted', 'timeout', 'rejected']) {
   test('Graph ' + outcome + ' never repeats an ambiguous send and reconciles independently', async () => {
     let sends = 0,
       visible = false
-    const { box, a, db } = fake('outlook', (path) => {
+    const { box, a, db } = await fake('outlook', (path) => {
       if (path === '/messages/fixed/send') {
         sends++
         if (outcome === 'timeout') throw Error('socket lost')
@@ -222,7 +226,7 @@ for (const outcome of ['accepted', 'timeout', 'rejected']) {
       }
       throw Error(path)
     })
-    db.change(a, { folders: { s: 'sent' } })
+    await db.change(a, { folders: { s: 'sent' } })
     const send = () => box.send('fixed', 'rev', 'a')
     const [x, y] = await Promise.all([send(), send()])
     assert.equal(
@@ -240,7 +244,7 @@ test('Graph delta resumes paging, handles moves in either order and recovers exp
   let phase = 0
   const next = (name: string) =>
     'https://graph.microsoft.com/v1.0/me/mailFolders/' + name + '/messages/delta?$deltatoken=' + phase
-  const { a, db, api } = fake('outlook', (path, init) => {
+  const { a, db, api } = await fake('outlook', (path, init) => {
     const f = must(path.split('/')[2])
     assert.match(header(init, 'Prefer') ?? '', /ImmutableId/)
     if (phase === 3 && f === 'a') return status(410)
@@ -255,8 +259,8 @@ test('Graph delta resumes paging, handles moves in either order and recovers exp
   a.checkpoints.settings = String(Date.now())
   for (phase = 0; phase < 3; phase++) {
     await api.sync()
-    assert.equal(db.list(a).length, 1)
-    assert.equal(db.get(a, 'fixed').folder, phase === 1 ? 'archive' : 'inbox')
+    assert.equal((await db.list(a)).length, 1)
+    assert.equal((await db.get(a, 'fixed')).folder, phase === 1 ? 'archive' : 'inbox')
     assert.ok(a.collections.some((c) => c.name === 'Work'))
   }
   await api.sync()
@@ -264,7 +268,7 @@ test('Graph delta resumes paging, handles moves in either order and recovers exp
   assert.ok(a.partial)
 })
 test('Graph upload uses bounded ranges with no access token forwarded to upload URLs', async () => {
-  const { db, mail, a, calls } = fake('outlook', (path, init) => {
+  const { db, mail, a, calls } = await fake('outlook', (path, init) => {
     if (path.includes('createUploadSession')) return json({ uploadUrl: 'https://outlook.office.com/upload' })
     assert.equal(header(init, 'Authorization'), null)
     return status(201)
@@ -281,7 +285,7 @@ test('Graph upload uses bounded ranges with no access token forwarded to upload 
 })
 test('search-provider queries remote body text with account-specific syntax', async () => {
   for (const provider of ['gmail', 'outlook'] as const) {
-    const { sdk, a, calls } = fake(provider, (path) => {
+    const { sdk, a, calls } = await fake(provider, (path) => {
       if (path.startsWith('/messages?'))
         return provider === 'gmail'
           ? json({ messages: [{ id: 'found' }], nextPageToken: 'more' })
@@ -300,7 +304,7 @@ test('push leases renew, use per-subscription state, and stop on disconnect', as
   assert.equal(await verifyPubSub('', 'https://example.org', 'push@example.org'), false)
   for (const p of ['gmail', 'outlook'] as const) {
     const expires = Date.now() + 5 * 86400000
-    const { mail, api, a, calls } = fake(p, (path, init) => {
+    const { mail, api, a, calls } = await fake(p, (path, init) => {
       if (path.endsWith('stop') || init.method === 'DELETE') return status(204)
       return json({
         id: 'sub1',
@@ -333,7 +337,7 @@ for (const provider of ['gmail', 'outlook'] as const)
     /** Saves over the draft `d` when the write is answered with `write`, and the look at the result with `look`. */
     const saving = async (write: () => Response, look: () => Response, kind: 'new' | 'reply' = 'new') => {
       let written = false
-      const { box } = fake(provider, (path, init) => {
+      const { box } = await fake(provider, (path, init) => {
         if (path.endsWith('/createReply')) return json({ id: 'd' })
         if (path.startsWith('/messages/p?'))
           return json(
@@ -389,7 +393,9 @@ test('Outlook mail that is only a remote picture has no text, and never shows it
     ['text', 'Is 1 < 2?', /^Is 1 < 2\?$/],
   ]
   for (const [contentType, content, text] of bodies) {
-    const { box } = fake('outlook', () => json(graphRow({ isDraft: false, body: { contentType, content } })))
+    const { box } = await fake('outlook', () =>
+      json(graphRow({ isDraft: false, body: { contentType, content } })),
+    )
     const m = await box.open('fixed')
     assert.match(m.text, text)
     assert.doesNotMatch(m.html, /picture|style|t\.example/)

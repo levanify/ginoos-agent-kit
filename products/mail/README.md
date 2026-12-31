@@ -2,7 +2,7 @@
 
 A self-hostable email client and TypeScript SDK for Gmail and Outlook. Open a combined inbox, reply from the receiving account and pick up a saved draft in the provider’s own app.
 
-**0.1.0** is for private use on one server. It includes an isolated demo and server-side provider adapters. Automated verification uses generated mail and simulated provider responses. Live OAuth registrations, tenant approval, provider delivery tests and an external security review remain release gates for public use.
+**0.2.0** is for private use. It includes an isolated demo and server-side provider adapters. Automated verification uses generated mail and simulated provider responses. Live OAuth registrations, tenant approval, provider delivery tests and an external security review remain release gates for public use.
 
 ## Try it locally
 
@@ -22,7 +22,7 @@ Try opening the retreat message, choosing Reply, attaching a file and closing th
 - Multiple accounts, unified and per-account inboxes, thread and message views, native draft editing, rich text, signatures, To/Cc/Bcc, reply all, forward, file attachments and a final review.
 - Star or flag, read and unread, archive, trash, restore, bulk actions, inbox undo, Gmail labels, Outlook folders and existing categories.
 - Search cached summaries with typed filters or run a bounded body search against providers. Background polling uses Gmail history and Graph per-folder delta. Optional notification hooks wake sync workers.
-- Server-side account checks, encrypted SQLite records, OAuth code flow with PKCE, sanitization and remote image blocking. Duplicate suppression and a separate check for a missing Sent copy.
+- Server-side account checks, encrypted records in Postgres, on a server of yours or in a folder, OAuth code flow with PKCE, sanitization and remote image blocking. Duplicate suppression and a separate check for a missing Sent copy.
 - Keyboard navigation with J/K, C to compose, R to reply, A to reply all, F to forward, E to archive, / to search and ? for the command list.
 
 ## Develop and verify
@@ -57,4 +57,4 @@ These documents describe the broader product plan. The SDK guide and release not
 - [Proposed SDK and agent architecture](docs/design.md)
 - [Original delivery backlog and test plan](docs/delivery.md)
 
-Licensed under [Apache-2.0](LICENSE). Agent Access sign-in is optional. The vendored Apache-2.0 client includes its license. Mail has no tools for AI and stays outside Agent Kit, because of Google's rules on AI access to mail. Snooze, reminders, scheduling and collaboration remain future work.
+Licensed under [Apache-2.0](LICENSE). Agent Access sign-in is optional. The vendored Apache-2.0 client includes its license. Mail has no tools for AI and stays outside Agent Kit, because of Google's rules on AI access to mail. It takes only the storage package of Agent Kit, which has nothing to do with AI. Snooze, reminders, scheduling and collaboration remain future work.

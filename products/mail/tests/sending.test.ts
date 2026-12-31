@@ -7,7 +7,7 @@ import { mime } from '../src/content.ts'
 import { MailError, type Provider, type Submission } from '../src/sdk.ts'
 import { Service } from '../src/service.ts'
 import { appFor } from '../src/server.ts'
-import { browserOf, fake, grant, input, runs } from './helpers.ts'
+import { browserOf, fake, grant, input, runs, finished } from './helpers.ts'
 
 type State = Submission['state']
 /** How the provider takes the first request to send. `draft` tells if the draft can still be seen afterwards. */
@@ -69,7 +69,7 @@ const next: Record<State, State[]> = {
 
 const raw = await mime(input)
 /** One mailbox with the draft `d`, at a provider that takes the first request to send as `first` says. */
-function mailbox(provider: Provider, first: Outcome) {
+async function mailbox(provider: Provider, first: Outcome) {
   const json = Response.json.bind(Response),
     absent = () => new Response(null, { status: 404 })
   const seen = { requests: 0, deliveries: 0, visible: false }
@@ -102,7 +102,7 @@ function mailbox(provider: Provider, first: Outcome) {
     if (answer === 'nonsense') return new Response('accepted, but not JSON')
     return answer === 202 ? json({ id: 'sent' }) : new Response(null, { status: answer })
   }
-  const setup = fake(provider, (path, init) => {
+  const setup = await fake(provider, (path, init) => {
     if (path === '/drafts/send' || path === '/messages/d/send') return send()
     if (path === '/drafts/d' || (path === '/messages/d' && init.method === 'PATCH')) {
       if (!draft) return absent()
@@ -118,15 +118,15 @@ function mailbox(provider: Provider, first: Outcome) {
     if (path === '/profile' || path.startsWith('/history')) return json({ historyId: '1' })
     return json({ value: [] })
   })
-  const connected = (a: typeof setup.a) => {
-    setup.db.change(a, { folders: { sentitems: 'sent', drafts: 'drafts' } })
+  const connected = async (a: typeof setup.a) => {
+    await setup.db.change(a, { folders: { sentitems: 'sent', drafts: 'drafts' } })
     return a
   }
   return {
     ...setup,
-    a: connected(setup.a),
+    a: await connected(setup.a),
     async reconnect() {
-      this.a = connected(await setup.mail.attach(setup.one.id, provider, input.from, grant))
+      this.a = await connected(await setup.mail.attach(setup.who, provider, { email: input.from, grant }))
     },
     seen,
     revision: () => 'v' + version,
@@ -140,7 +140,7 @@ function mailbox(provider: Provider, first: Outcome) {
   }
 }
 const accepted: Outcome = { delivers: true, draft: 'gone', answer: 202 }
-type Mailbox = ReturnType<typeof mailbox>
+type Mailbox = Awaited<ReturnType<typeof mailbox>>
 type Box = Mailbox['box']
 
 /** What can happen after a first request to send. */
@@ -168,23 +168,24 @@ type Event = keyof typeof events
 const names = Object.keys(events) as Event[]
 
 async function follow(provider: Provider, first: Outcome, story: Event[], start?: State) {
-  const m = mailbox(provider, first)
+  const m = await mailbox(provider, first)
   await m.box.send('d', 'v1', 'first')
-  const state = () => m.db.submission(m.a, 'first')?.state
-  const began = state()
+  const state = async () => (await m.db.submission(m.a, 'first'))?.state
+  const began = await state()
   if (start) assert.equal(began, start)
   let before = began
   const reason = first.answer instanceof Error ? String(first.answer.cause) : first.answer
   const told = () => [provider, first.delivers, first.draft, reason, ...story].join(' > ')
   for (const [i, event] of story.entries()) {
     // Each event meets a server that has just started: nothing may depend on what was in memory.
-    const box = browserOf(appFor(new Service(m.db, m.mail.auth.config), m.people), m.one.cookie).account(
-      m.a.id,
-    )
+    const box = browserOf(
+      await appFor(new Service(m.db, m.mail.auth.config), m.people),
+      m.one.cookie,
+    ).account(m.a.id)
     await events[event](m, box).catch((e: unknown) => {
       if (!(e instanceof Error) || e instanceof assert.AssertionError) throw e
     })
-    const after = state()
+    const after = await state()
     // The note goes with the account, and a new try takes the place of one that was refused.
     const forgotten = began === 'rejected' || story.slice(0, i + 1).includes(reconnected)
     const right = after ? !before || next[before].includes(after) : forgotten
@@ -195,6 +196,7 @@ async function follow(provider: Provider, first: Outcome, story: Event[], start?
   if (began !== 'rejected') assert.equal(m.seen.requests, 1, told() + ': asked the provider again')
   if (before === 'sent') assert.ok(m.seen.visible, told() + ': says sent, and the provider does not')
   if (began === 'rejected') assert.ok(!first.delivers, told() + ': says rejected, and it was delivered')
+  finished(m.db)
   return { ...m, state: before }
 }
 
@@ -202,12 +204,19 @@ for (const provider of ['gmail', 'outlook'] as const)
   test(
     provider + ' delivers a message at most once, whatever the answer and the next two events',
     async () => {
+      const stories: (() => Promise<unknown>)[] = []
       for (const { state, ...first } of outcomes)
-        for (const one of names) await follow(provider, first, [one], state[provider])
+        for (const one of names) stories.push(() => follow(provider, first, [one], state[provider]))
       // One answer of each kind is enough for the pairs, because the server keeps only the kind.
       for (const { state, ...first } of outcomes.filter((o) => kinds.has(o.answer)))
         for (const one of names)
-          for (const two of names) await follow(provider, first, [one, two], state[provider])
+          for (const two of names) stories.push(() => follow(provider, first, [one, two], state[provider]))
+      // Each story has its own database. A server mostly waits for the disk, so several go on meanwhile.
+      const next = stories.values()
+      const several = Array.from({ length: process.env.TEST_DATABASE_URL ? 8 : 1 }, async () => {
+        for (const story of next) await story()
+      })
+      await Promise.all(several)
     },
   )
 
@@ -238,7 +247,7 @@ for (const provider of ['gmail', 'outlook'] as const) {
     },
   )
   test(provider + ': a send that cannot get a token never reached the provider', async () => {
-    const m = mailbox(provider, accepted)
+    const m = await mailbox(provider, accepted)
     const { token } = m.mail.auth
     let asked = 0
     // The first token is for the look at the draft. The next one is for the request to send.
@@ -254,8 +263,8 @@ for (const provider of ['gmail', 'outlook'] as const) {
   test(
     provider + ': a server that stopped between its note and the request never sends by itself',
     async () => {
-      const m = mailbox(provider, accepted)
-      m.db.reserve(m.a, { id: 'first', draftId: 'd', revision: 'v1', state: 'checking' })
+      const m = await mailbox(provider, accepted)
+      await m.db.reserve(m.a, { id: 'first', draftId: 'd', revision: 'v1', state: 'checking' })
       await m.box.sync()
       assert.equal((await m.box.status('first')).state, 'checking')
       assert.equal((await m.box.send('d', 'v1', 'first')).state, 'checking')

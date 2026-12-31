@@ -182,7 +182,7 @@ export class Gmail extends Remote {
     } else {
       // The first sync, or Gmail no longer knows what changed since the last one.
       const { historyId } = await this.read(z.object({ historyId: z.string() }), '/profile')
-      db.doubt(a, db.list(a))
+      await db.doubt(a, await db.list(a))
       a.checkpoints = c = { settings: c.settings ?? '', history: historyId }
     }
     const older: string[] = []
@@ -199,7 +199,7 @@ export class Gmail extends Remote {
     if (next) c.page = next
     else {
       c.complete = '1'
-      for (const m of db.doubted(a)) db.drop(a, m.id)
+      for (const m of await db.doubted(a)) await db.drop(a, m.id)
     }
     a.partial = !c.complete
   }

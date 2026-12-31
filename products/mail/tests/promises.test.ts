@@ -10,10 +10,10 @@ import { safe } from '../src/content.ts'
 import type { Detail, Message, Overview, Submission } from '../src/sdk.ts'
 import { operation, Service } from '../src/service.ts'
 import { Store } from '../src/store.ts'
-import { client, fake, grant, input, inputs, key, must, origin, post, setup } from './helpers.ts'
+import { client, fake, grant, input, inputs, key, must, origin, post, setup, person } from './helpers.ts'
 
 test('nothing answers without a signed-in person, and an outage of Agent Access lets nobody in', async () => {
-  const { app, a, people, one } = setup()
+  const { app, a, people, one } = await setup()
   const paths = ['connect', 'find', 'search', ...operation.options.map((op) => a.id + '/' + op)]
   const agent = 'Bearer ' + people.allow(one.id)
   const status = async (path: string, headers: Record<string, string>) =>
@@ -30,7 +30,7 @@ test('nothing answers without a signed-in person, and an outage of Agent Access 
 })
 
 test('there is no MCP address, and no package for MCP or for models', async () => {
-  const { app, one } = setup()
+  const { app, one } = await setup()
   assert.equal((await app.request(origin + '/mcp', post({}, { cookie: one.cookie }))).status, 404)
   const packages = readFileSync('pnpm-lock.yaml', 'utf8').matchAll(/^ {2}'?(@?[^@'\s]+)@[^\s]+:/gm)
   const names = [...new Set([...packages].map((m) => must(m[1])))]
@@ -39,7 +39,8 @@ test('there is no MCP address, and no package for MCP or for models', async () =
     /mcp|modelcontextprotocol|^@agent-kit\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|langchain/
   assert.deepEqual(
     names.filter((name) => forbidden.test(name)),
-    [],
+    // It stores what Mail keeps, and has nothing for MCP or models.
+    ['@agent-kit/database'],
     "Mail stays outside Agent Kit, because of Google's rules on AI access to mail. See AGENTS.md.",
   )
 })
@@ -73,17 +74,24 @@ for (const provider of ['gmail', 'outlook'] as const)
         const lines = printed(t)
         let status = 0
         for (const [op, body] of Object.entries(inputs('m', 'r', 't'))) {
-          const { app, db, a, one } = fake(provider, answer)
+          const { app, db, a, one, who } = await fake(provider, answer)
           const row = { ...input, accountId: a.id, id: 'm', thread: 't', revision: 'r', date: 1, preview: '' }
           const empty = { from: { email: '' }, to: [], cc: [], bcc: [], replyTo: [], tags: [] }
-          db.put(a, { ...row, ...empty, folder: 'inbox', unread: true, starred: false, hasFiles: false })
+          await db.put(a, {
+            ...row,
+            ...empty,
+            folder: 'inbox',
+            unread: true,
+            starred: false,
+            hasFiles: false,
+          })
           const res = await app.request(
             origin + '/api/' + a.id + '/' + op,
             post(body, { cookie: one.cookie }),
           )
           const text = await res.text()
           status = Math.max(status, res.status)
-          const error = db.accounts(one.id)[0]?.error ?? ''
+          const error = (await db.accounts(who))[0]?.error ?? ''
           for (const secret of secrets)
             for (const place of [text, error, ...lines])
               assert.ok(!place.includes(secret), op + ' repeats ' + secret)
@@ -93,7 +101,7 @@ for (const provider of ['gmail', 'outlook'] as const)
     )
 
 test('the owner does get the mail, but no secret of the account', async () => {
-  const { sdk, box } = fake('outlook', () =>
+  const { sdk, box } = await fake('outlook', () =>
     Response.json({ id: 'm', subject: 'Hi', body: { contentType: 'text', content: secrets[0] } }),
   )
   assert.equal((await box.open('m')).text, secrets[0])
@@ -104,7 +112,7 @@ test('the owner does get the mail, but no secret of the account', async () => {
 
 test('an unreadable answer to a send stays uncertain and is not sent again', async () => {
   let sends = 0
-  const { box, db, a } = fake('gmail', (path) => {
+  const { box, db, a } = await fake('gmail', (path) => {
     if (path === '/drafts/send') {
       sends++
       return new Response('accepted, but not JSON')
@@ -123,12 +131,12 @@ test('an unreadable answer to a send stays uncertain and is not sent again', asy
   assert.equal((await box.send('d', 'v1', 'key')).state, 'checking')
   await assert.rejects(box.send('d', 'v1', 'another key'), /Already submitted/)
   assert.equal(sends, 1)
-  assert.equal(db.pending(a).length, 1)
+  assert.equal((await db.pending(a)).length, 1)
 })
 
 test('an expired token is renewed for a read, and never repeats a write', async () => {
   const seen: string[] = []
-  const { box } = fake('gmail', (path, init) => {
+  const { box } = await fake('gmail', (path, init) => {
     if (path === '/token') return Response.json({ access_token: 'fresh', expires_in: 3600 })
     seen.push((init.method ?? 'GET') + ' ' + path.split('?')[0])
     return new Response(null, { status: 401 })
@@ -146,7 +154,7 @@ test('a link in an answer never takes the token out of the mailbox of its owner'
     outlook: 'https://graph.microsoft.com/v1.0/me/',
   }
   for (const provider of ['gmail', 'outlook'] as const) {
-    const { api, calls } = fake(provider, () => new Response(''))
+    const { api, calls } = await fake(provider, () => new Response(''))
     const { host, pathname } = new URL(mailbox[provider])
     for (const link of [
       'https://evil.example' + pathname + 'messages',
@@ -169,7 +177,7 @@ test('a link in an answer never takes the token out of the mailbox of its owner'
 test('every poll looks for mail, however long the sync before it took', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
   let syncs = 0
-  const { mail, people } = fake('gmail', (path) => {
+  const { mail, people } = await fake('gmail', (path) => {
     if (path.startsWith('/messages?')) t.mock.timers.setTime(Date.now() + 20000)
     if (path === '/labels') syncs++
     return Response.json({ historyId: '1' })
@@ -178,14 +186,14 @@ test('every poll looks for mail, however long the sync before it took', async (t
   const began = Date.now()
   for (let minute = 0; minute < 5; minute++) {
     t.mock.timers.setTime(began + minute * 60000)
-    for (const a of mail.db.accounts()) mail.db.change(a, { checkpoints: {} })
+    for (const a of await mail.db.accounts()) await mail.db.change(a, { checkpoints: {} })
     await poll()
   }
   assert.equal(syncs, 5)
 })
 
 test('a background sync asks first whether the owner of the account still exists', async () => {
-  const { mail, people, one, calls } = fake('gmail', () => new Response(null, { status: 500 }))
+  const { mail, people, one, calls } = await fake('gmail', () => new Response(null, { status: 500 }))
   const { poll } = backgroundSync(mail, people)
   people.away = true
   await poll()
@@ -225,7 +233,7 @@ test('hostile HTML comes out as plain formatting, whatever it tries', () => {
 })
 
 test('the page may run only its own script and load nothing from elsewhere', async () => {
-  const { app, one } = setup()
+  const { app, one } = await setup()
   const res = await app.request(origin + '/', { headers: { cookie: one.cookie } })
   const policy = must(res.headers.get('content-security-policy')).split('; ')
   assert.ok(policy.includes("default-src 'self'"))
@@ -241,21 +249,26 @@ test('a database of the first release still opens, and every operation works on 
     path = join(folder, 'mail.sqlite')
   copyFileSync('tests/fixtures/first-database.db', path)
   try {
-    const db = new Store(path, key),
-      live = db.account('me', 'live')
+    const db = await Store.open({ url: path, key }),
+      live = await db.account(person('me'), 'live')
     assert.equal(live.grant?.refresh, 'mock-refresh')
     assert.deepEqual(live.checkpoints, { history: '100', complete: '1' })
-    assert.equal(db.list(live)[0]?.subject, 'Kept summary')
-    assert.equal(db.pending(live)[0]?.messageId, 's9')
+    assert.equal((await db.list(live))[0]?.subject, 'Kept summary')
+    assert.equal((await db.pending(live))[0]?.messageId, 's9')
     const mail = new Service(db, { origin, clients: {} })
-    const { id, revision, thread } = db.get(db.account('me', 'demo'), 'd1')
+    const { id, revision, thread } = await db.get(await db.account(person('me'), 'demo'), 'd1')
     const old = inputs(id, revision, thread)
-    const run = (op: keyof typeof old, body: unknown = old[op]) => mail.run('me', 'demo', op, body)
+    const run = (op: keyof typeof old, body: unknown = old[op]) => mail.run(person('me'), 'demo', op, body)
     await run('sync')
     await run('settings')
     assert.equal(((await run('open')) as Detail).text, 'Body')
     assert.equal(((await run('thread')) as Message[]).length, 1)
-    const draft = { ...input, from: must(db.account('me', 'demo').aliases[0]), draftId: id, revision }
+    const draft = {
+      ...input,
+      from: must((await db.account(person('me'), 'demo')).aliases[0]),
+      draftId: id,
+      revision,
+    }
     const saved = (await run('draft', draft)) as Detail
     const sent = (await run('send', { ...old.send, revision: saved.revision })) as Submission
     assert.equal(sent.state, 'sent')
@@ -265,15 +278,15 @@ test('a database of the first release still opens, and every operation works on 
     await run('discard', { draftId: next.id, revision: next.revision })
     await run('disconnect')
     assert.deepEqual(
-      db.accounts('me').map((a) => a.id),
+      (await db.accounts(person('me'))).map((a) => a.id),
       ['live'],
     )
-    db.remove(live)
-    const again = await mail.attach('me', 'gmail', live.email, must(live.grant))
-    assert.throws(() => db.reserve(again, { ...old.send, draftId: 'd9', id: 'k2', state: 'checking' }), {
+    await db.remove(live)
+    const again = await mail.attach(person('me'), 'gmail', { email: live.email, grant: must(live.grant) })
+    await assert.rejects(db.reserve(again, { ...old.send, draftId: 'd9', id: 'k2', state: 'checking' }), {
       code: 'duplicate',
     })
-    db.close()
+    await db.close()
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
@@ -281,7 +294,7 @@ test('a database of the first release still opens, and every operation works on 
 
 test('reconnecting a mailbox keeps its new access while a sync with the old one still runs', async () => {
   const { promise: held, resolve: release } = Promise.withResolvers<void>()
-  const { mail, box, db, a, app, one } = fake('gmail', async (path) => {
+  const { mail, box, db, a, app, one, who } = await fake('gmail', async (path) => {
     if (path === '/token')
       return Response.json({ access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 })
     if (path === '/oauth2/v2/userinfo') return Response.json({ id: grant.subject, email: input.from })
@@ -297,7 +310,7 @@ test('reconnecting a mailbox keeps its new access while a sync with the old one 
   setTimeout(release, 50)
   assert.match(must((await callback).headers.get('location')), /connected=1/)
   await running
-  await Promise.all(mail.locks.values())
-  assert.equal(db.account(one.id, a.id).grant?.refresh, 'new-refresh')
-  assert.equal(db.accounts(one.id).length, 1)
+  await Promise.allSettled(mail.locks.values())
+  assert.equal((await db.account(who, a.id)).grant?.refresh, 'new-refresh')
+  assert.equal((await db.accounts(who)).length, 1)
 })

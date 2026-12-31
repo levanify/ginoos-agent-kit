@@ -13,9 +13,13 @@ export function Accounts({
   refresh: () => void
 }) {
   const [error, setError] = useState('')
+  const organizations = info.organizations ?? [],
+    several = organizations.length > 1
+  const [chosen, choose] = useState<string>()
+  const organization = chosen ?? organizations[0]?.id
   async function connect(p: Provider, id?: string) {
     try {
-      location.assign((await mail.connect(p, id)).url)
+      location.assign((await mail.connect(p, id, id || !several ? undefined : organization)).url)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -39,7 +43,9 @@ export function Accounts({
           <details key={a.id}>
             <summary>
               <ProviderIcon provider={a.provider} />
-              {a.email}
+              {[a.email, several && organizations.find((o) => o.id === a.organization)?.name]
+                .filter(Boolean)
+                .join(' · ')}
               <ChevronDown />
             </summary>
             <p>
@@ -102,6 +108,18 @@ export function Accounts({
             </button>
           </details>
         ))}
+        {several && (
+          <label>
+            Connect a mailbox for
+            <select value={organization} onChange={(e) => choose(e.target.value)}>
+              {organizations.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {!info.demo &&
           (['gmail', 'outlook'] as const).map((p) => (
             <button

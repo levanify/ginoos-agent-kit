@@ -1,6 +1,6 @@
-# 0.1.0 verification
+# 0.2.0 verification
 
-The target is private use on one server. Automated tests use synthetic fixtures. They do not contact live mail providers, deliver real messages, validate consent with a tenant administrator or establish service-level guarantees.
+The target is private use. Automated tests use synthetic fixtures. They do not contact live mail providers, deliver real messages, validate consent with a tenant administrator or establish service-level guarantees.
 
 ## Reproduce
 
@@ -22,11 +22,14 @@ pnpm pack:sdk
 | [Endpoints](../tests/endpoints.test.ts), [HTTP](../tests/server.test.ts) | Sign-in, callbacks, other sites, size limits, forged notifications |
 | [Promises](../tests/promises.test.ts) | No mail, address or token in errors and logs, background syncs, hostile HTML, and every operation on the first database |
 | [Random](../tests/random.test.ts) | Invented HTML, MIME, ids and searches. The nightly run tries more |
+| [Together](../tests/together.test.ts) | What has to happen once although requests and servers overlap: a send, a renewal of a token, a sync, a connected mailbox. Organizations, and the move from the file of 0.1.0 |
 | [Core](../tests/core.test.ts), [Providers](../tests/providers.test.ts) | Encryption, paging, conflicts, mocked OAuth, refresh, history resets, uploads and throttling |
-| [Commands](../tests/commands.test.ts) | Refused settings, a private start, the preview, and the packed SDK in another project |
+| [Commands](../tests/commands.test.ts) | Refused settings, a private start, the move from 0.1.0, the preview, and the packed SDK in another project |
 | [Chromium](../tests/browser.test.ts) | Review before sending, hostile mail, reply, forward, keyboard triage, attachments and autosave |
 
-[catalogue.json](../catalogue.json) names the tests of each endpoint, function and command. Publishing a GitHub release for a tag such as `v0.1.0` runs the check again and attaches the SDK package with its checksum.
+Set `TEST_DATABASE_URL` to a Postgres server to run the same tests there, each in its own database. CI runs both.
+
+[catalogue.json](../catalogue.json) names the tests of each endpoint, function and command. Publishing a GitHub release for a tag such as `v0.2.0` runs the check again and attaches the SDK package with its checksum.
 
 The Docker image was built as a separate non-root runtime. A client installed from the SDK tarball exercised a synthetic reply through Sent in both demo accounts over HTTP. The package uses browser sessions and contains no mail server or provider secrets.
 
@@ -51,4 +54,4 @@ Use controlled mailboxes and approved test recipients. Perform these checks for 
 - All outgoing attachments together are capped at 25 MB before encoding. Transport or tenant limits may be lower. Files are buffered in memory. The client supports regular file attachments. Reopen a partially saved provider draft before retrying a failed upload. The reader names embedded Outlook items and cloud references, which only Outlook can open and forward. Protected mail and antivirus scanning require separate handling.
 - Draft revision checks reduce conflicting updates. Another client can still modify a draft between the last read and a provider write. A failed multi-step Graph save may leave a partial native draft. Inspect Drafts before saving a copy. There is no durable offline editor.
 - Pending submissions appear in Sent for follow-up. An ambiguous Gmail send without a returned message ID may require manual reconciliation. No automatic resend occurs, and its draft cannot be sent again, even after an edit. The composer then says to look in Sent first and offers to save a copy, which can be sent. Provider acceptance does not guarantee delivery.
-- Single-process locking and in-process notification coalescing suit a small pilot. Polling handles missed notification work. There is no multi-server coordination, public registration, compliance certification or agent send endpoint.
+- Several servers can share one Postgres database. Tests ran them as two services over one database, and not on two machines. Notifications of one second are one sync only on the server that got them. A mailbox whose server stopped in the middle of its work waits for up to 30 seconds. There is no public registration, compliance certification or agent send endpoint.

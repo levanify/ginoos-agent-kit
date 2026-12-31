@@ -4,24 +4,25 @@ import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
 import { ZodError, z } from 'zod'
-import type { People } from '@agent-access/client'
-import { type Service, query } from './service.ts'
-import { MailError } from './sdk.ts'
-import { publicAccount } from './store.ts'
+import type { Membership, People } from '@agent-access/client'
+import { type Service, query, whoIs } from './service.ts'
+import { MailError, type Overview } from './sdk.ts'
+import { publicAccount, type Who } from './store.ts'
 import { backgroundSync } from './background.ts'
 import { verifyPubSub, graphWake } from './notifications.ts'
 import { seed } from './demo.ts'
+const provider = z.enum(['gmail', 'outlook'])
 /** What `pnpm build` made for the browser. */
 const page = [
   { path: '/', file: 'index.html', type: 'text/html' },
   { path: '/app.css', file: 'app.css', type: 'text/css' },
   { path: '/app.js', file: 'app.js', type: 'text/javascript' },
 ].map((p) => ({ ...p, body: readFileSync(new URL('../dist/' + p.file, import.meta.url), 'utf8') }))
-export function appFor(mail: Service, people?: People) {
-  const app = new Hono<{ Variables: { owner: string; browser: string } }>()
+export async function appFor(mail: Service, people?: People) {
+  const app = new Hono<{ Variables: { who: Who; organizations: Membership[]; browser: string } }>()
   const { db } = mail,
     { origin, clients } = mail.auth.config
-  if (!people && (Object.keys(clients).length || db.accounts().some((a) => !a.demo)))
+  if (!people && (Object.keys(clients).length || (await db.accounts()).some((a) => !a.demo)))
     throw Error('Authentication is required for live mail.')
   const sessions = new Set<string>()
   app.onError((err, c) => {
@@ -65,9 +66,9 @@ export function appFor(mail: Service, people?: People) {
             .max(500),
         })
         .parse(await c.req.json())
-      const accounts = db.accounts()
+      const accounts = await db.accounts()
       for (const event of events.value)
-        for (const a of graphWake(accounts, event)) background.wake(a, !!event.lifecycleEvent)
+        for (const a of graphWake(accounts, event)) await background.wake(a, !!event.lifecycleEvent)
       return c.body(null, 202)
     })
   const cfg = push?.google
@@ -82,8 +83,8 @@ export function appFor(mail: Service, people?: People) {
       const { emailAddress } = z
         .object({ emailAddress: z.string() })
         .parse(JSON.parse(Buffer.from(payload.message.data, 'base64').toString()))
-      for (const a of db.accounts())
-        if (a.provider === 'gmail' && a.watch && a.email === emailAddress) background.wake(a)
+      for (const a of await db.accounts())
+        if (a.provider === 'gmail' && a.watch && a.email === emailAddress) await background.wake(a)
       return c.body(null, 204)
     })
   app.use('*', async (c, next) => {
@@ -116,10 +117,11 @@ export function appFor(mail: Service, people?: People) {
       })
       if (!people) {
         sessions.add(fresh)
-        db.transaction(() => seed(db, fresh))
+        await db.transaction((sql) => seed(db, fresh, sql))
       }
     }
-    c.set('owner', user?.person.id ?? browser)
+    c.set('who', user ? whoIs(user) : { owner: browser, organizations: [] })
+    c.set('organizations', user?.organizations ?? [])
     c.set('browser', browser)
     await next()
     c.header('Cache-Control', 'no-store')
@@ -132,43 +134,57 @@ export function appFor(mail: Service, people?: People) {
     return undefined
   })
   app.use('/api/*', atMost(39000000))
-  app.get('/api/overview', (c) => {
-    const accounts = db.accounts(c.var.owner)
-    const counts: Record<string, number> = {}
-    for (const a of accounts)
-      for (const m of db.list(a)) {
+  app.get('/api/overview', async (c) => {
+    const accounts = await db.accounts(c.var.who)
+    const counts: Record<string, number> = {},
+      pending: Overview['pending'] = []
+    for (const a of accounts) {
+      for (const m of await db.list(a)) {
         if (m.folder === 'inbox' && m.unread) {
           counts.inbox = (counts.inbox ?? 0) + 1
           counts[a.id] = (counts[a.id] ?? 0) + 1
         }
         if (m.folder === 'drafts') counts.drafts = (counts.drafts ?? 0) + 1
       }
+      for (const s of await db.pending(a)) pending.push({ ...s, accountId: a.id })
+    }
     return c.json({
       accounts: accounts.map(publicAccount),
-      pending: accounts.flatMap((a) => db.pending(a).map((s) => ({ ...s, accountId: a.id }))),
+      pending,
       counts,
       demo: !people,
-      providers: Object.keys(clients),
-    })
+      providers: z.array(provider).parse(Object.keys(clients)),
+      organizations: c.var.organizations.map(({ id, name }) => ({ id, name })),
+    } satisfies Overview)
   })
+  /** What a new mailbox is connected for. A person in several organizations has to say it. */
+  function belongs(organizations: Membership[], asked: string | undefined) {
+    if (asked === undefined && organizations.length > 1)
+      throw new MailError('organization', 'Choose the organization that this mailbox is for.')
+    const found = asked === undefined ? organizations[0] : organizations.find((o) => o.id === asked)
+    if (asked !== undefined && !found)
+      throw new MailError('organization', 'You are not in this organization.', 403)
+    return found?.id ?? null
+  }
   app.post('/api/connect', async (c) => {
-    const { provider, accountId } = z
-      .object({ provider: z.enum(['gmail', 'outlook']), accountId: z.string().optional() })
+    const { who, browser, organizations } = c.var
+    const asked = z
+      .object({ provider, accountId: z.string().optional(), organization: z.string().optional() })
       .parse(await c.req.json())
-    if (accountId) db.account(c.var.owner, accountId)
-    return c.json(await mail.auth.begin(c.var.owner, provider, c.var.browser, accountId))
+    const { accountId } = asked
+    // To connect a mailbox again changes nothing about whose it is.
+    const organization = accountId
+      ? (await db.account(who, accountId)).organization
+      : belongs(organizations, asked.organization)
+    return c.json(await mail.auth.begin(who.owner, asked.provider, browser, organization, accountId))
   })
   app.get('/oauth/:provider', async (c) => {
     try {
-      const provider = z.enum(['gmail', 'outlook']).parse(c.req.param('provider'))
-      const { email, grant, accountId } = await mail.auth.finish(
-        c.var.owner,
-        provider,
-        c.var.browser,
-        new URL(c.req.url),
-      )
-      const a = await mail.attach(c.var.owner, provider, email, grant, accountId)
-      void mail.run(a.owner, a.id, 'sync', {}).catch(() => {})
+      const { who, browser } = c.var
+      const service = provider.parse(c.req.param('provider'))
+      const found = await mail.auth.finish(who.owner, service, browser, new URL(c.req.url))
+      const a = await mail.attach(who, service, found)
+      void mail.run(who, a.id, 'sync', {}).catch(() => {})
       return c.redirect('/?connected=1')
     } catch {
       return c.redirect('/?connection=failed')
@@ -178,11 +194,11 @@ export function appFor(mail: Service, people?: People) {
     const { term, accountId } = z
       .object({ term: z.string().trim().min(1).max(500), accountId: z.string().optional() })
       .parse(await c.req.json())
-    return c.json(await mail.find(c.var.owner, term, accountId))
+    return c.json(await mail.find(c.var.who, term, accountId))
   })
-  app.post('/api/search', async (c) => c.json(db.search(c.var.owner, query.parse(await c.req.json()))))
+  app.post('/api/search', async (c) => c.json(await db.search(c.var.who, query.parse(await c.req.json()))))
   app.post('/api/:id/:op', async (c) =>
-    c.json(await mail.run(c.var.owner, c.req.param('id'), c.req.param('op'), await c.req.json())),
+    c.json(await mail.run(c.var.who, c.req.param('id'), c.req.param('op'), await c.req.json())),
   )
   for (const { path, body, type } of page)
     app.get(path, (c) => c.body(body, 200, { 'Content-Type': type + '; charset=utf-8' }))

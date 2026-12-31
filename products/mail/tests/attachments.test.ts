@@ -18,7 +18,7 @@ const others = [
 ]
 test('Outlook mail with an attachment that only Outlook can open names it, and is not forwarded without it', async () => {
   for (const other of [undefined, ...others]) {
-    const { box, calls, db, a } = fake('outlook', (path) => {
+    const { box, calls, db, a } = await fake('outlook', (path) => {
       if (path.includes('/create')) return json({ id: 'd' })
       const id = must(path.split(/[/?]/)[2])
       if (path.endsWith('/attachments'))
@@ -31,7 +31,7 @@ test('Outlook mail with an attachment that only Outlook can open names it, and i
       ['a.txt'],
     )
     assert.deepEqual(m.omitted, other && [other.name])
-    assert.ok(!('omitted' in must(db.find(a, 'm'))))
+    assert.ok(!('omitted' in must(await db.find(a, 'm'))))
     const forward = box.drafts.save({ ...input, kind: 'forward', parent: 'm', files: m.files })
     if (other) await assert.rejects(forward, { code: 'unsupported', message: /Forward it in Outlook/ })
     else await forward
@@ -50,7 +50,7 @@ test('a picture inside an Outlook message stays inside, whatever its size', asyn
         data: Buffer.alloc(size).toString('base64'),
         cid,
       }
-      const { box, calls } = fake('outlook', (path, init) => {
+      const { box, calls } = await fake('outlook', (path, init) => {
         if (path.endsWith('createUploadSession')) return json({ uploadUrl: 'https://outlook.office.com/up' })
         if (path.endsWith('/attachments')) return json({ value: [] })
         return json(init.method === 'POST' ? { id: 'd' } : { id: 'd', isDraft: true, changeKey: 'k' })
@@ -87,7 +87,7 @@ test('a file whose type is no type can be forwarded', async () => {
       '',
     ]
     const raw = Buffer.from(lines.join('\r\n')).toString('base64url')
-    const gmail = fake('gmail', (path) => {
+    const gmail = await fake('gmail', (path) => {
       const message = {
         id: 'v',
         threadId: 't',
@@ -96,7 +96,7 @@ test('a file whose type is no type can be forwarded', async () => {
       }
       return json(path === '/drafts' ? { id: 'd' } : { ...message, message })
     })
-    const outlook = fake('outlook', (path) => {
+    const outlook = await fake('outlook', (path) => {
       if (path.endsWith('/attachments'))
         return json({ value: [{ ...text, contentType: type, name: type && text.name }] })
       return json({

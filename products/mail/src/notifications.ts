@@ -21,7 +21,7 @@ export async function renew(remote: Remote) {
       method: 'POST',
       body: { topicName: push.google.topic },
     })
-    db.change(a, { watch: { id: a.email, renew: Math.min(expiration - 3600000, Date.now() + day) } })
+    await db.change(a, { watch: { id: a.email, renew: Math.min(expiration - 3600000, Date.now() + day) } })
   }
   if (a.provider === 'outlook' && push.microsoft) {
     const expirationDateTime = new Date(Date.now() + 5 * day).toISOString()
@@ -31,7 +31,7 @@ export async function renew(remote: Remote) {
           method: 'PATCH',
           body: { expirationDateTime },
         })
-        db.change(a, { watch: { ...a.watch, renew: Date.parse(r.expirationDateTime) - day } })
+        await db.change(a, { watch: { ...a.watch, renew: Date.parse(r.expirationDateTime) - day } })
         return
       } catch (e) {
         if (!(e instanceof MailError && [404, 410].includes(e.status))) throw e
@@ -49,7 +49,7 @@ export async function renew(remote: Remote) {
         clientState: secret,
       },
     })
-    db.change(a, { watch: { id: r.id, secret, renew: Date.parse(r.expirationDateTime) - day } })
+    await db.change(a, { watch: { id: r.id, secret, renew: Date.parse(r.expirationDateTime) - day } })
   }
 }
 export async function unsubscribe(remote: Remote) {

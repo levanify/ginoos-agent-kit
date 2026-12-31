@@ -17,6 +17,8 @@ export type Account = {
   /** How many messages the provider could not give. Every sync asks for them again. */
   missing?: number | undefined
   pushError?: boolean | undefined
+  /** The organization that it was connected for. Without one it belongs to the person alone. */
+  organization?: string | undefined
 }
 export type FilePart = {
   name: string
@@ -114,6 +116,8 @@ export type Overview = {
   providers: Provider[]
   demo: boolean
   counts: Record<string, number>
+  /** Those that the person is in now. With more than one, `connect` has to say which a mailbox is for. */
+  organizations?: { id: string; name: string }[] | undefined
 }
 export class MailError extends Error {
   code: string
@@ -138,8 +142,8 @@ export function createMail(options: { baseUrl?: string; fetch?: typeof fetch } =
   }
   return {
     overview: () => call<Overview>('overview'),
-    connect: (provider: Provider, accountId?: string) =>
-      call<{ url: string }>('connect', { provider, accountId }),
+    connect: (provider: Provider, accountId?: string, organization?: string) =>
+      call<{ url: string }>('connect', { provider, accountId, organization }),
     searchProvider: (term: string, accountId?: string) => call<Page>('find', { term, accountId }),
     search: (query: Query = {}) => call<Page>('search', query),
     account: (id: string) => {

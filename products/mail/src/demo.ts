@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import type { Action, Address, Detail, Draft, Message } from './sdk.ts'
 import { safe, plain } from './content.ts'
-import { newAccount, type Store, type Local } from './store.ts'
+import { newAccount, type Store, type Local, type Sql } from './store.ts'
 const attachment = (name: string, content: string) => ({
   type: 'text/plain',
   name,
   size: Buffer.byteLength(content),
   data: Buffer.from(content).toString('base64'),
 })
-export function seed(db: Store, owner: string) {
-  const work = newAccount(owner, 'gmail', 'alex@studiowest.example'),
-    home = newAccount(owner, 'outlook', 'alex@outlook.example')
+export async function seed(db: Store, owner: string, sql: Sql, organization: string | null = null) {
+  const work = newAccount(owner, 'gmail', 'alex@studiowest.example', undefined, organization),
+    home = newAccount(owner, 'outlook', 'alex@outlook.example', undefined, organization)
   work.name = 'Studio West'
   home.name = 'Personal'
   work.collections = ['Projects', 'Finance', 'Team'].map((name) => ({ name, id: name, kind: 'label' }))
@@ -21,7 +21,7 @@ export function seed(db: Store, owner: string) {
   for (const a of [work, home]) {
     a.partial = false
     a.synced = Date.now()
-    db.insert(a)
+    await db.insert(a, sql)
   }
   const rows: [name: string, subject: string, text: string, tag: string][] = [
     [
@@ -102,7 +102,7 @@ export function seed(db: Store, owner: string) {
     ['Flyer Club', 'Special offer', 'Seasonal discounts this weekend.', ''],
   ]
   const minutes = [4, 17, 34, 61, 93, 159, 220, 344, 1280, 1560, 2050, 2900, 3000, 3110, 3200, 3310]
-  rows.forEach(([name, subject, text, tag], i) => {
+  for (const [i, [name, subject, text, tag]] of rows.entries()) {
     const a = [2, 5, 7, 11, 12, 15].includes(i) ? home : work
     const files =
       i === 0
@@ -137,9 +137,9 @@ export function seed(db: Store, owner: string) {
       html: '',
       revision: randomUUID(),
     }
-    db.put(a, m)
-    if (i === 0)
-      db.put(a, {
+    await db.put(a, m, sql)
+    if (i === 0) {
+      const asked: Detail = {
         ...m,
         id: randomUUID(),
         date: m.date - 86400000,
@@ -151,8 +151,10 @@ export function seed(db: Store, owner: string) {
         preview: 'Can we find a quiet place for the whole team this September?',
         files: [],
         hasFiles: false,
-      })
-  })
+      }
+      await db.put(a, asked, sql)
+    }
+  }
 }
 const address = (email: string): Address => ({ email })
 export function demoDraft(a: Local, d: Draft, parent?: Detail, prior?: Detail): Detail {

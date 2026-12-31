@@ -7,8 +7,7 @@ import { serve } from '@hono/node-server'
 import { once } from 'node:events'
 import { appFor } from '../src/server.ts'
 import { Service } from '../src/service.ts'
-import { Store } from '../src/store.ts'
-import { input, origin, key, must } from './helpers.ts'
+import { client, input, origin, must, setup, store } from './helpers.ts'
 import { createMail, type Overview } from '../src/sdk.ts'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const label = (p: Page, name: string) => p.getByLabel(name, { exact: true })
@@ -28,8 +27,8 @@ const installed = process.env.CHROMIUM ?? (existsSync('/usr/bin/chromium') ? '/u
 const browser = await chromium.launch({ timeout: 20000, ...(installed && { executablePath: installed }) })
 after(() => browser.close())
 async function fixture(width: number, fn: (page: Page) => Promise<void>) {
-  const db = new Store(':memory:', key)
-  const app = appFor(new Service(db, { origin, clients: {} }))
+  const db = await store()
+  const app = await appFor(new Service(db, { origin, clients: {} }))
   const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' })
   await once(server, 'listening')
   const address = server.address() as { port: number }
@@ -57,7 +56,6 @@ async function fixture(width: number, fn: (page: Page) => Promise<void>) {
   } finally {
     await context.close()
     server.close()
-    db.close()
   }
 }
 test('desktop reply, attachments, autosave, reopen, review, send and search Sent', async () => {
@@ -408,4 +406,44 @@ test('a message that may have been sent can only go out as a copy, after a look 
     await p.getByText('Sent to demo Sent folder', { exact: true }).waitFor()
     assert.equal((await (await owner(p)).search({ folder: 'sent', subject: 'Lunch' })).total, 1)
   })
+})
+
+test('a person in several organizations chooses which one a new mailbox is for', async () => {
+  const { app, people, one, home, sdk, a } = await setup({ gmail: client })
+  const second = people.organization('Workshop')
+  people.join(one.id, second)
+  const context = await browser.newContext({ viewport: { width: 390, height: 860 } })
+  try {
+    const p = await context.newPage()
+    p.setDefaultTimeout(4500)
+    const asked: unknown[] = []
+    // The page is at the address that the server knows, and every request goes to the app itself.
+    await context.route('**/*', async (route) => {
+      const r = route.request(),
+        { pathname } = new URL(r.url())
+      if (pathname === '/api/connect') {
+        asked.push(r.postDataJSON())
+        return route.fulfill({ status: 400, json: { code: 'x', message: 'Not now.' } })
+      }
+      const body = r.postData()
+      const headers = { ...r.headers(), cookie: one.cookie }
+      const res = await app.request(r.url(), { method: r.method(), headers, ...(body && { body }) })
+      return route.fulfill({
+        status: res.status,
+        contentType: res.headers.get('content-type') ?? '',
+        body: Buffer.from(await res.arrayBuffer()),
+      })
+    })
+    await p.goto(origin)
+    await button(p, 'Navigation').click()
+    await button(p, 'Account settings').click()
+    await expect(p.getByText(a.email + ' · Studio')).toBeVisible()
+    await p.getByLabel('Connect a mailbox for').selectOption('Workshop')
+    await p.getByRole('button', { name: 'Connect Gmail' }).click()
+    await expect(p.getByRole('alert')).toHaveText('Not now.')
+    assert.deepEqual(asked, [{ provider: 'gmail', organization: second }])
+    assert.equal((await sdk.overview()).accounts[0]?.organization, home)
+  } finally {
+    await context.close()
+  }
 })

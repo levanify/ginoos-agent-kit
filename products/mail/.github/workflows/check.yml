@@ -25,6 +25,29 @@ jobs:
       - run: pnpm exec playwright install chromium --only-shell
       # Exactly what an agent runs before it is done. It also builds and tries the package.
       - run: pnpm check
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install chromium --only-shell
+      # The same tests as in `check`, on a server.
+      - run: pnpm test
+        env: { TEST_DATABASE_URL: 'postgres://postgres:test@localhost:5432/postgres' }
   image:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -35,5 +58,19 @@ jobs:
       - run: docker build -t agent-mail .
       - run: docker run --detach --name mail --publish 3000:3000 agent-mail
       - run: curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3000/ | grep -q "Agent Mail"
+      - name: It starts for real mail, in a folder and with a Postgres server
+        run: |
+          docker network create mail
+          docker run --detach --name db --network mail --env POSTGRES_PASSWORD=test postgres:18
+          timeout 60 sh -c 'until docker exec db pg_isready --host 127.0.0.1 --username postgres; do sleep 1; done'
+          export OWNER_KEY=example-owner-key MAIL_KEY="$(head -c 32 /dev/zero | base64)"
+          docker run --detach --name folder --publish 3001:3000 --env OWNER_KEY --env MAIL_KEY agent-mail
+          docker run --detach --name server --network mail --publish 3002:3000 --env OWNER_KEY --env MAIL_KEY \
+            --env DATABASE_URL=postgres://postgres:test@db/postgres agent-mail
+          for port in 3001 3002; do
+            # Without --fail, because the right answer to nobody is 401.
+            curl --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors --header "X-Mail-Client: 1" \
+              http://localhost:$port/api/overview | grep -q "Sign in again"
+          done
       - if: failure()
-        run: docker logs mail
+        run: for name in mail folder server; do docker logs $name || true; done
