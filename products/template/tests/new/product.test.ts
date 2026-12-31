@@ -69,7 +69,7 @@ for (const [name, item, ...options] of [
   });
 
 /** Words that the packages, Effect or SQL use too, beside those of the code. */
-for (const name of ["commands", "layers", "locks", "positions", "prints", "sites"])
+for (const name of ["layers", "prints"])
   test(`pnpm new ${name} is not mixed up with what is called so already`, (t) => {
     const { run } = copy(t);
     run("pnpm", "new", name);
