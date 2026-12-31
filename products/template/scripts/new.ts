@@ -56,17 +56,18 @@ function clashes(was: string, word: string) {
       return words.has(was) && words.has(word);
     });
 }
-/** Options of the shared packages. They stand where no name of ours does. */
-const OPTIONS = /\b(errors|lock|print)\b/g;
 /** Without comments, names of files, and what is reached through something else, as `reply` in `Kit.reply`. */
 function ownWords(path: string) {
   const all = readFileSync(path, "utf8");
   if (!path.endsWith("s") || path.endsWith(".css")) return all;
-  return all
-    .replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, "")
-    .replace(/ from "[^"]*"/g, "")
-    .replace(OPTIONS, "")
-    .replace(/(?<!\.)\.\w+|static readonly \w+/g, "");
+  return (
+    all
+      .replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, "")
+      .replace(/ from "[^"]*"/g, "")
+      // Options of the shared packages. They stand where no name of ours does.
+      .replace(/\b(errors|lock|print)\b/g, "")
+      .replace(/(?<!\.)\.\w+|static readonly \w+/g, "")
+  );
 }
 
 rmSync("tests/new", { recursive: true });
