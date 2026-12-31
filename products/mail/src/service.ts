@@ -1,8 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import { renew, unsubscribe } from './notifications.ts'
 import { z } from 'zod'
+import type { Identity } from '@agent-access/client'
 import { MailError, type Action, type Draft, type Message, type Detail, type Submission } from './sdk.ts'
-import { type Store, publicAccount, missing, conflict, type Local, newAccount, type Grant } from './store.ts'
+import {
+  type Store,
+  publicAccount,
+  missing,
+  conflict,
+  type Local,
+  newAccount,
+  type Grant,
+  type Who,
+} from './store.ts'
 import { Authorization, type Config } from './auth.ts'
 import { Gmail } from './gmail.ts'
 import { Graph } from './graph.ts'
@@ -82,16 +92,29 @@ export const query = z
     cursor: z.string().max(20000).optional(),
   })
   .strict()
+/** A mailbox that a provider let somebody into. `accountId` when it has to be the one that they had. */
+type Found = {
+  email: string
+  grant: Grant
+  organization?: string | null
+  accountId?: string | undefined
+}
 /** Providers give the same address with and without capitals. */
 const same = (one: string, other: string) => one.toLowerCase() === other.toLowerCase()
+/** Whether it is time for the next sync. */
+export const isDue = (a: Local) => Date.now() - a.synced >= 55000 && !(a.backoff && a.backoff > Date.now())
 const verified = (a: Local, sender: string) => a.aliases.some((x) => same(x, sender))
+export const whoIs = ({ person, organizations }: Identity): Who => ({
+  owner: person.id,
+  organizations: organizations.map((o) => o.id),
+})
 export class Service {
   db: Store
   auth: Authorization
   locks = new Map<string, Promise<unknown>>()
   constructor(db: Store, config: Config) {
     this.db = db
-    this.auth = new Authorization(config)
+    this.auth = new Authorization(db, config)
   }
   async serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
     const prev = this.locks.get(key) ?? Promise.resolve()
@@ -103,56 +126,71 @@ export class Service {
       if (this.locks.get(key) === current) this.locks.delete(key)
     }
   }
-  /** Waits for what runs on the mailbox, because that may renew the grant it started with. */
-  attach(owner: string, provider: Local['provider'], email: string, grant: Grant, accountId?: string) {
-    const known = () =>
-      this.db.accounts(owner).find((a) => a.provider === provider && a.grant?.subject === grant.subject)
-    return this.serial(known()?.id ?? 'attach', async () => {
-      const prior = known()
-      if (accountId && prior?.id !== accountId)
-        throw new MailError('identity', 'Reconnect the original mailbox.')
-      if (prior) {
-        const aliases = [email, ...prior.aliases.filter((x) => !same(x, prior.email) && !same(x, email))]
-        // Without `settings` the next sync asks the provider for the senders again.
-        const { settings: _old, ...checkpoints } = prior.checkpoints
-        this.db.change(prior, { grant, email, aliases, checkpoints, error: undefined })
-        return prior
+  /**
+   * Works with an account of this person while nobody else does, on this server or on another one: a mailbox has one
+   * sync, one save, one send and one renewal of its access at a time. The only way to work with an account.
+   */
+  private alone<T>(who: Who, accountId: string, work: (a: Local) => Promise<T>) {
+    return this.serial(accountId, async () => {
+      const { a, release } = await this.db.claim(who, accountId)
+      try {
+        return await work(a)
+      } finally {
+        await release()
       }
-      const a = newAccount(owner, provider, email, grant)
-      this.db.insert(a)
+    })
+  }
+  /** Stores a mailbox, or its new access when the person already has it for that organization. */
+  async attach(who: Who, provider: Local['provider'], found: Found): Promise<Local> {
+    const { email, grant, organization = null, accountId } = found
+    if (organization !== null && !who.organizations.includes(organization)) throw missing()
+    const fresh = newAccount(who.owner, provider, email, grant, organization)
+    const { id } = await this.db.connect(who, fresh, accountId)
+    if (id === fresh.id) return fresh
+    // Waits for what runs on the mailbox, because that ends by writing what it began with.
+    const again = this.alone(who, id, async (a) => {
+      const aliases = [email, ...a.aliases.filter((x) => !same(x, a.email) && !same(x, email))]
+      // Without `settings` the next sync asks the provider for the senders again.
+      const { settings: _old, ...checkpoints } = a.checkpoints
+      await this.db.change(a, { grant, email, aliases, checkpoints, error: undefined })
       return a
+    })
+    // It may have been disconnected meanwhile.
+    return again.catch((e) => {
+      if (e instanceof MailError && e.code === 'missing') return this.attach(who, provider, found)
+      throw e
     })
   }
   adapter(a: Local) {
     return a.provider === 'gmail' ? new Gmail(a, this.db, this.auth) : new Graph(a, this.db, this.auth)
   }
-  async find(owner: string, term: string, accountId?: string) {
-    const accounts = accountId ? [this.db.account(owner, accountId)] : this.db.accounts(owner)
+  async find(who: Who, term: string, accountId?: string) {
+    const accounts = accountId ? [await this.db.account(who, accountId)] : await this.db.accounts(who)
     const unavailable: string[] = [],
       partial: string[] = []
     const groups = await Promise.all(
-      accounts.map((a) =>
-        this.serial(a.id, async () => {
-          try {
-            const active = this.db.account(owner, a.id)
-            if (a.demo)
-              return this.db.list(active).filter((m) => {
-                const d = this.db.get(active, m.id)
-                return [d.text, m.subject, m.from.email, m.from.name, ...m.to.map((t) => t.email)]
-                  .join(' ')
-                  .toLowerCase()
-                  .includes(term.toLowerCase())
-              })
+      accounts.map(async (a) => {
+        try {
+          return await this.alone(who, a.id, async (active) => {
+            if (a.demo) {
+              const found: Message[] = []
+              for (const m of await this.db.list(active)) {
+                const d = await this.db.get(active, m.id)
+                const all = [d.text, m.subject, m.from.email, m.from.name, ...m.to.map((t) => t.email)]
+                if (all.join(' ').toLowerCase().includes(term.toLowerCase())) found.push(m)
+              }
+              return found
+            }
             const result = await this.adapter(active).find(term)
+            for (const m of result.items) await this.db.put(active, m)
             if (result.partial) partial.push(a.id)
-            for (const m of result.items) this.db.put(active, m)
             return result.items
-          } catch {
-            unavailable.push(a.id)
-            return []
-          }
-        }),
-      ),
+          })
+        } catch {
+          unavailable.push(a.id)
+          return []
+        }
+      }),
     )
     const items = groups.flat().sort((a, b) => b.date - a.date)
     return { items, total: items.length, unavailable, partial }
@@ -166,7 +204,7 @@ export class Service {
       if (!a.demo) {
         const remote = this.adapter(a)
         await remote.sync()
-        for (const s of this.db.pending(a).slice(0, 5)) await this.reconcile(a, s)
+        for (const s of (await this.db.pending(a)).slice(0, 5)) await this.reconcile(a, s)
         try {
           await renew(remote)
           a.pushError = false
@@ -182,17 +220,17 @@ export class Service {
     } finally {
       const { synced, error, partial, missed, pushError, aliases, collections, folders, checkpoints } = a
       const seen = { synced, error, partial, missed, pushError }
-      this.db.change(a, { ...seen, aliases, collections, folders, checkpoints })
+      await this.db.change(a, { ...seen, aliases, collections, folders, checkpoints })
     }
     return publicAccount(a)
   }
   async open(a: Local, messageId: string) {
-    const m = a.demo ? this.db.get(a, messageId) : await this.adapter(a).open(messageId)
-    this.db.put(a, m)
+    const m = a.demo ? await this.db.get(a, messageId) : await this.adapter(a).open(messageId)
+    await this.db.put(a, m)
     return m
   }
   async checkDraft(a: Local, draftId: string, revision?: string) {
-    const current = a.demo ? this.db.get(a, draftId) : await this.adapter(a).draft(draftId)
+    const current = a.demo ? await this.db.get(a, draftId) : await this.adapter(a).draft(draftId)
     if (current.draftId !== draftId || current.revision !== revision) throw conflict()
     return current
   }
@@ -211,15 +249,15 @@ export class Service {
       if (!remote.touched) throw e
       throw new MailError('draft_unknown', 'Save could not be confirmed. Check Drafts before retrying.', 409)
     }
-    this.db.transaction(() => {
-      if (prior) this.db.drop(a, prior.id)
-      this.db.put(a, m)
+    await this.db.transaction(async (sql) => {
+      if (prior) await this.db.drop(a, prior.id, sql)
+      await this.db.put(a, m, sql)
     })
     return m
   }
   async submit(a: Local, s: Submission) {
     const db = this.db,
-      existing = db.submission(a, s.id)
+      existing = await db.submission(a, s.id)
     if (existing) {
       if (existing.draftId !== s.draftId || existing.revision !== s.revision)
         throw new MailError('conflict', 'This key was already used for another message.', 409)
@@ -231,7 +269,7 @@ export class Service {
     if (!verified(a, current.from.email)) throw new MailError('sender', 'Unverified sender.')
     s.at = Date.now()
     s.subject = current.subject
-    db.reserve(a, s)
+    await db.reserve(a, s)
     const remote = this.adapter(a)
     try {
       if (a.demo) {
@@ -242,22 +280,22 @@ export class Service {
           folder: 'sent' as const,
           date: Date.now(),
         }
-        db.transaction(() => {
-          db.drop(a, current.id)
-          db.put(a, sent)
-          s.messageId = sent.id
-          s.state = 'sent'
-          db.record(a, s)
+        s.messageId = sent.id
+        s.state = 'sent'
+        await db.transaction(async (sql) => {
+          await db.drop(a, current.id, sql)
+          await db.put(a, sent, sql)
+          await db.record(a, s, sql)
         })
       } else {
         s.messageId = await remote.send(s.draftId)
         s.state = 'submitted'
-        db.drop(a, current.id)
+        await db.drop(a, current.id)
       }
     } catch {
       if (!remote.touched) s.state = 'rejected'
     }
-    db.record(a, s)
+    await db.record(a, s)
     return this.reconcile(a, s)
   }
   async reconcile(a: Local, s: Submission) {
@@ -269,8 +307,8 @@ export class Service {
           if (row.folder === 'sent' || (a.provider === 'gmail' && row.tags.includes('SENT'))) {
             s.state = 'sent'
             s.messageId = id
-            this.db.put(a, row)
-            this.db.record(a, s)
+            await this.db.put(a, row)
+            await this.db.record(a, s)
           }
         } catch {
           /* Sent may not yet be visible. Never resubmit here. */
@@ -294,21 +332,24 @@ export class Service {
       )
     )
       throw missing()
-    const changed = a.demo ? demoUpdate(this.db.get(a, m.id), x) : await this.adapter(a).update(m, x)
-    if (changed.id !== m.id) this.db.drop(a, m.id)
-    this.db.put(a, changed)
+    const changed = a.demo ? demoUpdate(await this.db.get(a, m.id), x) : await this.adapter(a).update(m, x)
+    if (changed.id !== m.id) await this.db.drop(a, m.id)
+    await this.db.put(a, changed)
   }
-  /** The only way to work with an account. Reads it as `owner`, so nobody reaches one of somebody else. */
-  run(owner: string, accountId: string, name: string, input: unknown) {
-    return this.serial(accountId, async () => {
-      const a = this.db.account(owner, accountId)
+  /** The sync that nobody asked for, unless another server was faster. */
+  poll(who: Who, accountId: string) {
+    return this.alone(who, accountId, async (a) => (isDue(a) ? this.sync(a) : undefined))
+  }
+  /** What a person asks for. Reads the account as theirs, so nobody reaches one of somebody else. */
+  run(who: Who, accountId: string, name: string, input: unknown) {
+    return this.alone(who, accountId, async (a) => {
       const op = operation.safeParse(name).data
       if (!op) throw missing()
       switch (op) {
         case 'sync':
           return this.sync(a)
         case 'settings':
-          this.db.change(a, settings.parse(input))
+          await this.db.change(a, settings.parse(input))
           return publicAccount(a)
         case 'disconnect': {
           if (!a.demo)
@@ -317,7 +358,7 @@ export class Service {
             } catch {
               /* provider leases expire automatically */
             }
-          this.db.remove(a)
+          await this.db.remove(a)
           if (a.provider === 'gmail' && a.grant)
             try {
               const body = new URLSearchParams({ token: a.grant.refresh })
@@ -332,9 +373,9 @@ export class Service {
         case 'thread': {
           const t = z.object({ thread: id }).parse(input).thread
           const rows = a.demo
-            ? this.db.list(a).filter((m) => m.thread === t)
+            ? (await this.db.list(a)).filter((m) => m.thread === t)
             : await this.adapter(a).thread(t)
-          if (!a.demo) for (const m of rows) this.db.put(a, m)
+          if (!a.demo) for (const m of rows) await this.db.put(a, m)
           return rows.sort((x, y) => x.date - y.date)
         }
         case 'draft':
@@ -343,7 +384,7 @@ export class Service {
           const { draftId, revision } = version.parse(input)
           const m = await this.checkDraft(a, draftId, revision)
           if (!a.demo) await this.adapter(a).discard(draftId)
-          this.db.drop(a, m.id)
+          await this.db.drop(a, m.id)
           return { ok: true }
         }
         case 'send': {
@@ -351,7 +392,7 @@ export class Service {
           return this.submit(a, { ...reviewed, id: key, state: 'checking' })
         }
         case 'status': {
-          const s = this.db.submission(a, z.object({ key: id }).parse(input).key)
+          const s = await this.db.submission(a, z.object({ key: id }).parse(input).key)
           if (!s) throw missing()
           return this.reconcile(a, s)
         }
@@ -360,7 +401,7 @@ export class Service {
             results: { id: string; error?: string }[] = []
           for (const item of new Set(ids)) {
             try {
-              await this.update(a, this.db.get(a, item), action)
+              await this.update(a, await this.db.get(a, item), action)
               results.push({ id: item })
             } catch (e) {
               results.push({

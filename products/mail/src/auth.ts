@@ -38,18 +38,12 @@ const services = {
     identity: 'https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName',
   },
 }
-type Pending = {
-  owner: string
-  verifier: string
-  browser: string
-  provider: Provider
-  expires: number
-  accountId: string | undefined
-}
 export class Authorization {
   config: Config
-  pending = new Map<string, Pending>()
-  constructor(config: Config) {
+  private db: Store
+  private renewals = new Map<string, Promise<Grant>>()
+  constructor(db: Store, config: Config) {
+    this.db = db
     this.config = config
   }
   /** Every request that leaves this server starts here, so none follows a redirect or waits forever. */
@@ -60,14 +54,20 @@ export class Authorization {
       signal: AbortSignal.timeout(timeout),
     })
   }
-  async begin(owner: string, provider: Provider, browser: string, accountId?: string) {
+  async begin(
+    owner: string,
+    provider: Provider,
+    browser: string,
+    organization: string | null = null,
+    accountId?: string,
+  ) {
     const client = this.config.clients[provider]
     if (!client) throw new MailError('setup', 'Configure this provider on the mail server first.')
     const state = oauth.generateRandomState(),
       verifier = oauth.generateRandomCodeVerifier(),
       svc = services[provider]
-    for (const [k, v] of this.pending) if (v.expires < Date.now()) this.pending.delete(k)
-    this.pending.set(state, { owner, provider, verifier, browser, accountId, expires: Date.now() + 600000 })
+    const expires = Date.now() + 600000
+    await this.db.begin(state, { owner, provider, verifier, browser, organization, accountId, expires })
     const url = new URL(svc.authorization_endpoint)
     url.search = new URLSearchParams({
       client_id: client.id,
@@ -85,8 +85,7 @@ export class Authorization {
   }
   async finish(owner: string, provider: Provider, browser: string, url: URL) {
     const state = url.searchParams.get('state') ?? '',
-      p = this.pending.get(state)
-    this.pending.delete(state)
+      p = await this.db.finish(state)
     if (
       !p ||
       p.provider !== provider ||
@@ -113,7 +112,8 @@ export class Authorization {
     const { data } = identity.safeParse(await info.json()),
       email = data?.email || data?.mail || data?.userPrincipalName
     if (!data || !email) throw AUTH()
-    return { email, grant: { ...grant, subject: data.id }, accountId: p.accountId }
+    const { accountId, organization } = p
+    return { email, grant: { ...grant, subject: data.id }, accountId, organization }
   }
   async exchange(provider: Provider, params: Record<string, string>): Promise<Grant> {
     const client = this.config.clients[provider],
@@ -145,14 +145,32 @@ export class Authorization {
       subject: '',
     }
   }
-  async token(db: Store, a: Local) {
+  /**
+   * A provider may end the access when the same refresh token comes twice, so requests that need a new token at the
+   * same moment share one renewal. Other servers cannot ask meanwhile, because `Service.alone` keeps them away.
+   */
+  async token(a: Local) {
     if (!a.grant) throw AUTH()
     if (a.grant.expires < Date.now() + 60000) {
-      const { refresh, subject } = a.grant
-      const fresh = await this.exchange(a.provider, { grant_type: 'refresh_token', refresh_token: refresh })
-      db.change(a, { grant: { ...fresh, subject } })
+      let renewal = this.renewals.get(a.id)
+      if (!renewal) {
+        renewal = this.renew(a, a.grant).finally(() => this.renewals.delete(a.id))
+        this.renewals.set(a.id, renewal)
+      }
+      a.grant = await renewal
     }
     return a.grant.access
+  }
+  private async renew(a: Local, old: Grant): Promise<Grant> {
+    const { refresh, subject } = old
+    const fresh = await this.exchange(a.provider, { grant_type: 'refresh_token', refresh_token: refresh })
+    let grant = { ...fresh, subject }
+    await this.db.change(a, (now) => {
+      // Somebody connected the mailbox again meanwhile, and that access is the one to keep.
+      if (now.grant && now.grant.refresh !== refresh) grant = now.grant
+      return { grant }
+    })
+    return grant
   }
 }
 export const bases = {
@@ -194,10 +212,10 @@ export abstract class Remote {
   /** Brings one message up to date in the list. */
   async load(id: string) {
     try {
-      this.db.put(this.a, await this.metadata(id))
+      await this.db.put(this.a, await this.metadata(id))
     } catch (e) {
       if (!(e instanceof MailError && e.status === 404)) throw e
-      this.db.drop(this.a, id)
+      await this.db.drop(this.a, id)
     }
   }
   /**
@@ -221,7 +239,7 @@ export abstract class Remote {
         missed.delete(id)
         if (results[n]?.status !== 'rejected') continue
         missed.add(id)
-        this.db.keep(this.a, id)
+        await this.db.keep(this.a, id)
       }
       this.a.missed = [...missed]
       if (reasons.length < 4) continue
@@ -254,7 +272,7 @@ export abstract class Remote {
       (!isGraphSubscription && !url.pathname.startsWith(new URL(base).pathname + '/'))
     )
       throw new MailError('cursor', 'Invalid provider continuation.')
-    const token = await this.auth.token(this.db, a)
+    const token = await this.auth.token(a)
     const write = method !== 'GET'
     const sent = this.auth.fetch(
       url,
@@ -277,7 +295,8 @@ export abstract class Remote {
     const refused = response.status >= 400 && response.status < 500 && response.status !== 408
     if (write && !refused) this.touched = true
     if (response.status === 401 && a.grant && retry && !write) {
-      a.grant.expires = 0
+      // Another request may have had the same answer, and got a new token already.
+      if (a.grant.access === token) a.grant.expires = 0
       return this.request(path, call, false)
     }
     if (response.status === 401) throw AUTH()
@@ -290,7 +309,7 @@ export abstract class Remote {
       (response.status === 403 && /rateLimit|quota/i.test(await response.text()))
     ) {
       const seconds = Number(response.headers.get('Retry-After')) || 60
-      this.db.change(a, { backoff: Date.now() + 1000 * seconds })
+      await this.db.change(a, { backoff: Date.now() + 1000 * seconds })
       throw new MailError('throttled', 'Provider limit reached. Retry later.', 429)
     }
     if (!response.ok)

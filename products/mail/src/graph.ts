@@ -364,7 +364,7 @@ export class Graph extends Remote {
       for (const id of Object.keys(a.folders))
         if (!lookup[id]) {
           delete c[id]
-          for (const m of db.list(a)) if (m.tags.includes(id)) db.drop(a, m.id)
+          for (const m of await db.list(a)) if (m.tags.includes(id)) await db.drop(a, m.id)
         }
       a.folders = lookup
       a.aliases = [a.email]
@@ -382,35 +382,35 @@ export class Graph extends Remote {
         if (!(e instanceof MailError && [404, 410].includes(e.status))) throw e
         delete c[folder]
         delete c.settings
-        db.doubt(
+        await db.doubt(
           a,
-          db.list(a).filter((m) => m.tags.includes(folder)),
+          (await db.list(a)).filter((m) => m.tags.includes(folder)),
         )
         continue
       }
       const unknown: string[] = []
       for (const row of page.value) {
         if ('@removed' in row) {
-          if (db.find(a, row.id)?.tags.includes(folder)) db.drop(a, row.id)
+          if ((await db.find(a, row.id))?.tags.includes(folder)) await db.drop(a, row.id)
         } else {
           for (const cat of row.categories ?? []) cats.add(cat)
-          const known = db.find(a, row.id)
+          const known = await db.find(a, row.id)
           // Without the new version every later change of the message would be refused.
           const changeKey = row.changeKey ?? /^(?:W\/)?"(.+)"$/.exec(row['@odata.etag'] ?? '')?.[1]
-          if (changeKey && known) db.put(a, this.summary({ ...stored(known), ...row, changeKey }))
-          else if (changeKey && whole(row)) db.put(a, this.summary({ ...row, changeKey }))
+          if (changeKey && known) await db.put(a, this.summary({ ...stored(known), ...row, changeKey }))
+          else if (changeKey && whole(row)) await db.put(a, this.summary({ ...row, changeKey }))
           else unknown.push(row.id)
         }
       }
       await this.take(unknown)
       if (page['@odata.deltaLink'])
-        for (const m of db.doubted(a)) if (m.tags.includes(folder)) db.drop(a, m.id)
+        for (const m of await db.doubted(a)) if (m.tags.includes(folder)) await db.drop(a, m.id)
       const next = page['@odata.nextLink'] || page['@odata.deltaLink']
       if (next) c[folder] = next
       else delete c[folder]
     }
     await this.take(a.missed ?? [])
-    for (const m of db.list(a)) for (const t of m.tags) if (t.startsWith('cat:')) cats.add(t.slice(4))
+    for (const m of await db.list(a)) for (const t of m.tags) if (t.startsWith('cat:')) cats.add(t.slice(4))
     for (const name of cats)
       if (!a.collections.some((x) => x.id === 'cat:' + name))
         a.collections.push({ kind: 'category', name, id: 'cat:' + name })
