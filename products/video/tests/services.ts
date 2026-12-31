@@ -136,15 +136,22 @@ export async function lasting(t: Test) {
 
 /**
  * The rows about projects and their renders, which a test can take out and put back, and new stores over them. A store
- * remembers nothing, so a new one is what a restart gives.
+ * remembers nothing, so a new one is what a restart gives. It closes the one before it, whose timers would keep the
+ * test from ending.
  */
 export async function rows(t: Test) {
   const db = await openDatabase({ url: await database(t), name: "video", migrations: MIGRATIONS });
   atEnd(t, () => db.close());
+  let open: Store | undefined;
+  atEnd(t, () => open?.close());
   const tables = ["projects", "shares", "versions", "jobs", "files", "agent_jobs"];
   return {
     db,
-    store: () => createStore(db),
+    async store() {
+      await open?.close();
+      open = createStore(db);
+      return open;
+    },
     async take() {
       const each = tables.map((table) => `'${table}',(SELECT json_agg(t) FROM ${table} t)`);
       const row = await db.one(`SELECT json_build_object(${each})::text AS taken`);

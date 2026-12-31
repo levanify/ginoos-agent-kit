@@ -114,7 +114,7 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
 
 test("one worker renders at a time and none publishes late, in every order of events", async (t) => {
   const { store, take, putBack } = await rows(t);
-  const first = await start(store());
+  const first = await start(await store());
   /** What makes a difference for what can happen next. Everything reachable is tried once from each. */
   const essence = ({ workers, now, revision, published }: World) =>
     JSON.stringify([
@@ -127,10 +127,11 @@ test("one worker renders at a time and none publishes late, in every order of ev
     for (const event of events) {
       // The store is another one for each event, so there is a restart between any two.
       await putBack(taken);
-      const next = await step(store(), world, event);
+      const next = await step(await store(), world, event);
       if (known.has(essence(next))) {
         // The store has to know the same, and not only what one step showed.
-        await step(store(), await step(store(), next, { what: "look" }), { what: "begin" });
+        const seen = await step(await store(), next, { what: "look" });
+        await step(await store(), seen, { what: "begin" });
         continue;
       }
       known.add(essence(next));
@@ -144,10 +145,10 @@ test("the same holds in long random orders, with and without restarts", async (t
   const { store: open } = await rows(t);
   await fc.assert(
     fc.asyncProperty(fc.array(fc.constantFrom(...events), { maxLength: 60, size: "max" }), async (order) => {
-      let store = open();
+      let store = await open();
       let world = await start(store);
       for (const event of order) {
-        if (event.what === "restart") store = open();
+        if (event.what === "restart") store = await open();
         world = await step(store, world, event);
       }
       // Frees the encoder for the next order.
