@@ -298,6 +298,11 @@ function disagreement(headers: Headers, message: Message): Answered | undefined 
   return undefined;
 }
 
+/** Whoever sent something that is no message still finds their question by its ID, if it has one that can be read. */
+const idIn = (body: unknown): Id | null => {
+  const id = isRecord(body) ? body.id : null;
+  return typeof id === "string" || Number.isSafeInteger(id) ? (id as Id) : null;
+};
 const transport = (status: number, code: number, message: string, headers?: HeadersInit) =>
   Response.json(failed(null, code, message), { status, ...(headers && { headers }) });
 const accepts = (headers: Headers, type: string) =>
@@ -327,11 +332,10 @@ export const answerMcp = Effect.fnUntraced(function* <R, S>(
   if (Array.isArray(body)) return yield* answerBatch(asked, body, version);
   const message = messageOf(body);
   if (message === "ignored") return new Response(null, { status: 202 });
-  if (message === "wrong")
-    return transport(
-      ...([400, INVALID_REQUEST] as const),
-      "Bad Request: the request body is not a valid JSON-RPC message",
-    );
+  if (message === "wrong") {
+    const why = "Bad Request: the request body is not a valid JSON-RPC message";
+    return Response.json(failed(idIn(body), INVALID_REQUEST, why), { status: 400 });
+  }
   const isNewest = version === NEWEST || VERSION in metaOf(message);
   if (!isNewest) {
     const wrong = message.method === "initialize" ? undefined : unknownVersion(version);
@@ -397,7 +401,8 @@ export const answerLine = Effect.fnUntraced(function* <R, S>(
   if (body === undefined) return JSON.stringify(failed(null, PARSE, "Parse error: Invalid JSON"));
   const message = messageOf(body);
   if (message === "ignored") return undefined;
-  if (message === "wrong") return JSON.stringify(failed(null, INVALID_REQUEST, "Invalid Request"));
+  if (message === "wrong")
+    return JSON.stringify(failed(idIn(body), INVALID_REQUEST, "Invalid Request"));
   const claimed = metaOf(message)[VERSION];
   if (claimed !== undefined && claimed !== NEWEST) {
     const data = { supported: [NEWEST], requested: claimed };
