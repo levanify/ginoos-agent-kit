@@ -1,6 +1,6 @@
 /** What only a program on Node needs: a server, standard input, and an orderly end. */
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, STATUS_CODES } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
 // Not from the index, which also starts Redis, workers and more: that takes twice as long.
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -58,8 +58,11 @@ const wrongMethodOf = <R>({ open = [], routes }: App<R>) => {
 const WRONG_ADDRESS = new Invalid({ message: "This is not an address of this server." });
 /** With a slash or an `@` in it, the name of the host would change the path that a route sees. */
 const HOST = /^(\[[\da-f:.]+\]|[\w.-]+)(:\d*)?$/i;
-/** A URL works these out, so a route would see another path than a proxy that lets in by paths. Browsers never send them. */
-const TURNS = /^[^?]*([\\#]|\/(\.|%2e){1,2}([/?]|$))/i;
+/**
+ * In a path that is written like this, a proxy that lets in by paths can miss where it leads. What is refused is what
+ * the servers before this one refused. Plain dots are worked out, as clients do it.
+ */
+const TURNS = /^[^?]*(\\|\/(%2e(\.|%2e)?|\.%2e)([/?#]|$))/i;
 const hasAddress = ({ originalUrl, headers }: HttpServerRequest.HttpServerRequest) =>
   /^(\/|https?:\/\/)/i.test(originalUrl) &&
   !TURNS.test(originalUrl) &&
@@ -131,7 +134,10 @@ export const serve = <R>(
         if (/^(CONNECT|TRACE|TRACK)$/.test(request.method)) answer = turnAway(app, wrongMethod);
         else if (Exit.isFailure(web) || !hasAddress(request)) answer = turnAway(app, WRONG_ADDRESS);
         else answer = yield* inTime(handle(web.value, peer));
-        return HttpServerResponse.fromWeb(yield* Effect.promise(() => withLength(answer)));
+        const whole = yield* Effect.promise(() => withLength(answer));
+        // `HTTP/1.1 200 OK`. By itself it would be `HTTP/1.1 200 `.
+        const words = whole.statusText || STATUS_CODES[whole.status];
+        return HttpServerResponse.setStatus(HttpServerResponse.fromWeb(whole), whole.status, words);
       }),
     );
     const stopping = yield* Stopping;

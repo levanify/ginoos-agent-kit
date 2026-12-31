@@ -164,7 +164,9 @@ code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, 
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
 
 `serve` refuses what cannot be a web `Request`, before a route or a hook sees it: `CONNECT` and `TRACE` with 405, and a path or a `Host` that is no
-address with 400, in the form of `refusals`. An address with `\`, `#`, `/./` or `/../` is none either: a proxy in front would see another path. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as an ordinary request.
+address with 400, in the form of `refusals`, with the `headers` of the app and without its `after`. A path with `\`, or with dots written as `%2e`, is none
+either: a proxy in front can miss where it leads. Plain `/../` is worked out. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as
+an ordinary request.
 
 Give the services to `runProduct`, or say `Effect.provide(Effect.scoped(main), services)`. `Effect.provide(main, services)` around `serve` closes the
 database while the server still answers its last calls. Services that need the settings: `Layer.unwrap(Effect.map(readSettings(), (settings) => …))`.
