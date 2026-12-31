@@ -13,6 +13,7 @@ const start = Effect.gen(function* () {
     serve(appOf(settings), { port, host, lastAnswers: "30 seconds" }),
     Effect.never,
   );
-  return yield* Effect.provide(answers, services);
+  // The server ends inside, so the last calls still have the services, and their reports are sent.
+  return yield* Effect.provide(Effect.scoped(answers), services);
 });
 runProduct(start, Layer.empty, { longestStop: "55 seconds" });

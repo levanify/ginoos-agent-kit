@@ -1,6 +1,7 @@
 /** Real failures, over real connections: products that break off, never end or say too much, and callers that leave. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createInterface } from "node:readline";
 import { type TestContext, test } from "node:test";
@@ -241,4 +242,31 @@ test("A question that is too long is refused, whether it says how long it is or 
   const streamed = await raw("/mcp", inParts);
   assert.deepEqual([streamed.status, await streamed.json()], [413, refused]);
   assert.deepEqual(logs, []);
+});
+
+test("Kit that is told to stop finishes the calls under way, reports them and ends", async (t) => {
+  let finish = () => {};
+  const { origin, calls } = await rough(t, [editBase], (_, response) => {
+    finish = () => response.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: text("saved") }));
+  });
+  const { env, reported } = await kit(
+    t,
+    { tables: () => assert.fail() },
+    { address: () => `${origin}/mcp` },
+  );
+  const { call, child } = await program(t, env);
+  const ended = once(child, "exit");
+  const answer = call("tables_edit_base");
+  await until(() => calls.length === 1);
+  child.kill("SIGTERM");
+  await pause(300);
+  // Nothing new is taken.
+  await assert.rejects(call("tables_edit_base"));
+  finish();
+  assert.match(await (await answer).text(), /saved/);
+  assert.deepEqual(await ended, [0, null]);
+  assert.deepEqual(
+    (await reported()).map(({ action, outcome }) => [action, outcome]),
+    [["edit_base", "ok"]],
+  );
 });
