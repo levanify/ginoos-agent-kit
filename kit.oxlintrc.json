@@ -433,7 +433,7 @@
       }
     },
     {
-      "files": ["packages/product/src/effect/lanes.ts"],
+      "files": ["packages/product/src/effect/lanes.ts", "packages/product/src/effect/outbound.ts"],
       "rules": {
         "kit/imports": [
           "error",

@@ -369,6 +369,9 @@ importers:
       '@agent-access/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@agent-kit/product':
+        specifier: workspace:*
+        version: link:../../../../packages/product
       effect:
         specifier: 4.2.3
         version: 4.2.3

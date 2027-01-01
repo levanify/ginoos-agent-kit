@@ -13,7 +13,7 @@ Read `docs/design.md` first.
 | data | `packages/client/src/api.ts`, `packages/client/src/types.ts`, `packages/client/src/effect/errors.ts`, `packages/client/src/effect/schemas.ts` and 13 more | schemas, IDs and errors | data |
 | rules | `packages/client/src/roles.ts`, `packages/core/src/config.ts`, `packages/core/src/currency.ts`, `packages/core/src/network.ts` and 11 more | product logic and calculations, as plain functions | rules, data |
 | settings | `packages/client/src/effect/settings.ts`, `packages/cli/src/environment.ts`, `targets/node/src/environment.ts` | what the program is told from outside, read once with Config | settings, data |
-| services | `packages/client/src/effect/`, `packages/core/src/tokens.ts`, `packages/core/src/mail.ts`, `packages/core/src/stripe.ts` and 10 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| services | `packages/client/src/effect/`, `packages/core/src/tokens.ts`, `packages/core/src/mail.ts`, `packages/core/src/stripe.ts` and 9 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `packages/core/src/payments.ts`, `packages/core/src/places.ts`, `packages/core/src/api.ts`, `packages/core/src/operator.ts` and 5 more | one definition for each thing that an agent or a program can do | actions, services, rules, data |
 | edge | `packages/core/src/access.ts`, `packages/core/src/http/page.tsx`, `packages/core/src/auth/index.ts`, `packages/core/src/portal/` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | pages | `packages/client/src/share-element.ts`, `packages/client/src/share-words.ts` | what runs in a browser | pages, client, rules, data |
