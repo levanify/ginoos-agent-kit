@@ -8,6 +8,10 @@
 !vendor
 !scripts/deploy.mjs
 !packages
+!products/doc-parser/package.json
+!products/doc-parser/tsconfig.json
+!products/doc-parser/effect.json
+!products/doc-parser/packages/client
 !products/brain
 **/node_modules
 **/dist

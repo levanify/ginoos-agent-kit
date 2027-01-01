@@ -213,7 +213,7 @@ What people send each other is messy, so nothing is refused. Every file is a sou
 
 - **The original goes to a blob store** (a folder, or S3), byte for byte. The text goes to Postgres. An agent searches the text, and can then get a link to the original that works for 15 minutes without a key. A file is written before its row, and a sweep removes what never got one.
 - **Text is read here at once**: mail, Office files old and new, sheets with every tab, web pages, calendars, archives.
-- **Scans, pictures and PDFs wait for a [document parser](https://github.com/levanify/agent-doc-parser-sdk)**, a service of its own that runs Docling. Reading a page takes a hundred times what the rest takes, so it has to grow apart from the brain. While it is down files wait and everything else goes on.
+- **Scans, pictures and PDFs wait for a [document parser](../../doc-parser)**, a service of its own that runs Docling. Reading a page takes a hundred times what the rest takes, so it has to grow apart from the brain. While it is down files wait and everything else goes on.
 - **A long document is read in windows**, and no part of it is left out. A sheet keeps its headings with each row.
 - **A reply is stored without what it quotes**, if that mail is here too. In a thread of forty mails the first would otherwise be read forty times. Whoever needs the mail as it was gets the original.
 - **A reply is read next to what it answers**, or "Yes, I will do it" says nothing. Without the headers that say which, it is the last mail of that subject between the same people in 90 days.

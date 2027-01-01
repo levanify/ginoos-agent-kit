@@ -1,0 +1,40 @@
+# Takes files and answers questions about them. It reads none itself, so it stays small. Every one can answer for
+# every task, since what they know is in the queue: no sticky sessions.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: api
+          image: ghcr.io/docling-project/docling-serve-cpu
+          envFrom: [{ configMapRef: { name: doc-parser } }]
+          env:
+            - name: DOCLING_SERVE_API_KEY
+              valueFrom: { secretKeyRef: { name: doc-parser, key: key } }
+          ports: [{ name: http, containerPort: 5001 }]
+          startupProbe:
+            { httpGet: { path: /livez, port: http }, periodSeconds: 5, failureThreshold: 36 }
+          livenessProbe:
+            { httpGet: { path: /livez, port: http }, periodSeconds: 20, timeoutSeconds: 5 }
+          readinessProbe:
+            { httpGet: { path: /readyz, port: http }, periodSeconds: 10, timeoutSeconds: 5 }
+          resources:
+            requests: { cpu: 250m, memory: 2Gi }
+            limits: { memory: 3Gi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: doc-parser
+spec:
+  selector: { app: api }
+  ports: [{ name: http, port: 5001, targetPort: http }]

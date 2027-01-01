@@ -1,0 +1,25 @@
+# As many workers as files are waiting, within bounds. CPU is no good sign to scale by: a worker with one file uses
+# all of its CPU whether one more waits or a thousand.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+spec:
+  scaleTargetRef: { name: worker }
+  # 0 saves the most, and lets the first file after a pause wait until a worker has started.
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  pollingInterval: 15
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+  triggers:
+    - type: redis
+      metadata:
+        address: queue.doc-parser.svc.cluster.local:6379
+        listName: rq:queue:convert
+        listLength: "2"

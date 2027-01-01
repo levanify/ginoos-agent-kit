@@ -5,6 +5,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json effect.json .
 COPY scripts/deploy.mjs scripts/
 COPY vendor/ vendor/
 COPY packages/ packages/
+COPY products/doc-parser/package.json products/doc-parser/tsconfig.json products/doc-parser/effect.json products/doc-parser/
+COPY products/doc-parser/packages/client/ products/doc-parser/packages/client/
 COPY products/brain/ products/brain/
 # A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
 RUN --mount=type=secret,id=ca \
