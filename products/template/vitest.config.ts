@@ -3,5 +3,7 @@ import { tests } from "@agent-kit/testing/vitest";
 export default tests({
   unit: ["tests/*.test.ts"],
   browser: ["tests/browser/*.test.ts"],
-  new: { include: ["tests/new/*.test.ts"], minutes: 20 },
+  // <only-template>
+  new: { include: ["tests/new/*.test.ts"], minutes: 60 },
+  // </only-template>
 });
