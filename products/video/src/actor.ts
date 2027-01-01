@@ -21,7 +21,7 @@ export interface ActorShape extends Omit<CallerShape, "identity"> {
   readonly trace: string | null;
 }
 /** Only what enters through a door has one. */
-export class Actor extends Context.Service<Actor, ActorShape>()("video/Actor") {}
+export class Actor extends Context.Service<Actor, ActorShape>()("@agent-video/sdk/actor") {}
 
 export const reachOf = ({ person, organization, principals, agent, trace }: Reach): Reach => ({
   ...{ person: { id: person.id }, organization, principals, trace },

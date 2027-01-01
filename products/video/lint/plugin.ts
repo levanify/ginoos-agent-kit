@@ -14,12 +14,13 @@ const isNode = (value: unknown): value is Node =>
 
 /** `partialDeepStrictEqual` passes when a list has more in it, so a search that finds too much stays unseen. */
 const exactLists: Rule = {
-  create: ({ report }) => ({
+  create: (context) => ({
     Identifier: (node) => {
       if (node.name !== "partialDeepStrictEqual") return;
       const message = "Use `has` of tests/support.ts. It also compares how long a list is.";
       // An import under the same name is two nodes at one place.
-      if (!isNode(node.parent) || node.parent.type !== "ImportSpecifier") report({ node, message });
+      if (!isNode(node.parent) || node.parent.type !== "ImportSpecifier")
+        context.report({ node, message });
     },
   }),
 };

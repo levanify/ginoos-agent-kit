@@ -11,18 +11,21 @@ import {
   fields,
   type Message,
   type Model,
+  type Opened,
   update,
 } from "./panel-state.ts";
 import { addOnce } from "./studio/keep.ts";
 
-/** The tools that the panel calls. */
-type Tool =
-  | "cut_video"
-  | "comment_video"
-  | "inspect_frame"
-  | "open_video"
-  | "render_status"
-  | "start_render";
+/** The tools that the panel calls, and the part of their answers that it uses. */
+type Answers = {
+  cut_video: Video;
+  comment_video: unknown;
+  inspect_frame: unknown;
+  open_video: Opened;
+  render_status: { revision: number; status: string };
+  start_render: unknown;
+};
+type Tool = keyof Answers;
 type Answer = { isError?: boolean; content: { type: string; text?: string; data?: string }[] };
 type Sent = {
   jsonrpc?: string;
@@ -64,13 +67,22 @@ function rpc(method: string, params: object) {
     post({ id, method, params });
   });
 }
-function unpack(answer: Answer) {
+const isAnswer = (given: unknown): given is Answer =>
+  typeof given === "object" && given !== null && "content" in given && Array.isArray(given.content);
+async function call(name: Tool, given: object) {
+  const answer = await rpc("tools/call", { name: toolName(name), arguments: given });
+  if (!isAnswer(answer)) throw Error("The chat app gave no answer of the tool.");
+  return answer;
+}
+function unpack<Name extends Tool>(answer: Answer) {
   const text = answer.content[0]?.text ?? "";
   if (answer.isError) throw Error(text);
-  return JSON.parse(text);
+  const said: unknown = JSON.parse(text);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The server that made this page also made the answer.
+  return said as Answers[Name];
 }
-const call = async (name: Tool, given: object) =>
-  (await rpc("tools/call", { name: toolName(name), arguments: given })) as Answer;
+const ask = async <Name extends Tool>(name: Name, given: object) =>
+  unpack<Name>(await call(name, given));
 
 let model = empty;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -92,13 +104,13 @@ function attempt(work: () => unknown) {
 async function perform(command: Command) {
   switch (command.do) {
     case "open": {
-      const now = unpack(await call("open_video", { video: command.video }));
+      const now = await ask("open_video", { video: command.video });
       return tell({ is: "opened", now, isAsked: command.isAsked });
     }
     case "status": {
       const { video, revision: asked } = command;
       clearTimeout(timer);
-      const { revision, status } = unpack(await call("render_status", { video }));
+      const { revision, status } = await ask("render_status", { video });
       return tell({ is: "status", asked, revision, status });
     }
     case "wait":
@@ -117,19 +129,17 @@ async function perform(command: Command) {
     case "cut": {
       const { before, operation } = command;
       const given = { video: before.id, revision: before.revision, operations: [operation] };
-      const project: Video = unpack(await call("cut_video", given));
+      const project = await ask("cut_video", given);
       return tell({ is: "cut", command, project });
     }
     case "comment": {
       const { do: _, video, ...note } = command;
-      await addOnce(video, note, async (once) =>
-        unpack(await call("comment_video", { video, ...once })),
-      );
+      await addOnce(video, note, (once) => ask("comment_video", { video, ...once }));
       return tell({ is: "commented", body: note.body });
     }
     case "render": {
       const { video, revision } = command;
-      unpack(await call("start_render", { video, revision }));
+      await ask("start_render", { video, revision });
       return tell({ is: "looked" });
     }
     case "studio":
@@ -142,7 +152,7 @@ addEventListener("message", ({ source, data }: MessageEvent<Sent | undefined>) =
   const { id, method, params } = data;
   const waiting = id !== undefined && requests.get(id);
   if (method === "ui/notifications/tool-result" && params)
-    attempt(() => tell({ is: "opened", now: unpack(params), isAsked: false }));
+    attempt(() => tell({ is: "opened", now: unpack<"open_video">(params), isAsked: false }));
   else if (method === "ui/resource-teardown") {
     clearTimeout(timer);
     document.body.replaceChildren();

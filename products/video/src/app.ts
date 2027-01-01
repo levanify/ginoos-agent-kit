@@ -61,8 +61,9 @@ const given = Effect.fnUntraced(function* (ask: Ask, { method }: Action<unknown>
     method === "GET"
       ? ask.query
       : text
-        ? yield* Effect.mapError(
-            Schema.decodeUnknownEffect(Body)(text),
+        ? yield* Effect.catchTag(
+            Schema.decodeEffect(Body)(text),
+            "SchemaError",
             () => new Invalid({ message: "Expected a JSON object." }),
           )
         : {};
@@ -95,7 +96,8 @@ const sharing = Effect.fnUntraced(function* (ask: Ask) {
     entered(who, ask).services,
   );
   const { identity } = Context.get(who.services, Caller);
-  return yield* answerSharing(yield* People, ask.request, identity, item);
+  const people = yield* People;
+  return yield* answerSharing(people, ask.request, identity, item);
 });
 const preview = Effect.fnUntraced(function* (ask: Ask) {
   const { video = "" } = ask.params;
@@ -157,7 +159,8 @@ export const videoApp = (origin: string) =>
         "/connect",
         Effect.fnUntraced(function* (ask) {
           const who = yield* signedIn(ask);
-          return Response.json(yield* (yield* People).connecting(who));
+          const settings = yield* (yield* People).connecting(who);
+          return Response.json(settings);
         }),
       ),
       route(

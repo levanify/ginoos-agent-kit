@@ -42,7 +42,8 @@ const rendererOf = (render: Render) =>
     Renderer.of({
       render: <E>(video: cuts.Video, media: readonly cuts.Media[], asset: Asset<E>) =>
         Effect.gen(function* () {
-          const run = Effect.runPromiseWith(yield* Effect.context<never>());
+          const context = yield* Effect.context<never>();
+          const run = Effect.runPromiseWith(context);
           const read = (id: string, signal: AbortSignal) =>
             run(Effect.result(asset(id)), { signal }).then(Result.getOrThrowWith(refusalOf));
           return yield* using("render", (signal) =>

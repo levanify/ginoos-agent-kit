@@ -21,7 +21,7 @@ export class VideoRefused extends Schema.TaggedError<
   VideoRefused,
   { readonly brand: unique symbol }
 >()("VideoRefused", {
-  status: Schema.Number,
+  status: Schema.Finite,
   message: Schema.String,
 }) {}
 /** There was no answer, or none of Video. It is not known whether a change was saved. */
@@ -103,11 +103,12 @@ export function makeVideoClient(options: ClientOptions) {
   };
   const promised = <A>(work: (signal: AbortSignal) => Promise<A>) =>
     Effect.tryPromise({ try: work, catch: (cause) => new VideoUnreachable({ cause }) });
+  const jsonOf = (response: Response) => promised((): Promise<unknown> => response.json());
 
   const request = Effect.fnUntraced(function* (
     address: string,
     body?: object,
-    type = "application/json",
+    type: string = "application/json",
   ) {
     const response = yield* promised((signal) =>
       send(address, {
@@ -123,19 +124,19 @@ export function makeVideoClient(options: ClientOptions) {
       }),
     );
     if (response.ok) return response;
-    const said = yield* promised(() => response.json()).pipe(
+    const said = yield* jsonOf(response).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Failure)),
       // A server in between can answer anything.
       Effect.catchTags({
-        VideoUnreachable: () => Effect.succeed(undefined),
-        SchemaError: () => Effect.succeed(undefined),
+        VideoUnreachable: () => Effect.undefined,
+        SchemaError: () => Effect.undefined,
       }),
     );
     const message = said?.error.message ?? response.statusText;
     return yield* new VideoRefused({ status: response.status, message });
   });
   const answerOf = <S extends Schema.ConstraintDecoder<unknown>>(schema: S, response: Response) =>
-    promised(() => response.json()).pipe(
+    jsonOf(response).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(schema)),
       Effect.catchTag("SchemaError", (cause) => Effect.fail(new VideoUnreachable({ cause }))),
     );
@@ -156,7 +157,8 @@ export function makeVideoClient(options: ClientOptions) {
   const list = <S extends Schema.ConstraintDecoder<unknown>>(one: S) => Schema.Array(one);
   const bytes = Effect.fnUntraced(function* (id: string, rest: string) {
     const response = yield* request(base + (yield* of(id, rest)));
-    return new Uint8Array(yield* promised(() => response.arrayBuffer()));
+    const body = yield* promised(() => response.arrayBuffer());
+    return new Uint8Array(body);
   });
 
   const client = {
@@ -179,7 +181,8 @@ export function makeVideoClient(options: ClientOptions) {
       data: Uint8Array,
     ) {
       const suffix = yield* of(id, `/media?name=${encodeURIComponent(name)}`);
-      return yield* answerOf(media, yield* request(base + suffix, data, type));
+      const response = yield* request(base + suffix, data, type);
+      return yield* answerOf(media, response);
     }),
     media: (id: string) =>
       Effect.map(ask(Schema.Struct({ media: list(media) }), id, "/media"), ({ media }) => media),
@@ -265,7 +268,7 @@ const importSource = Effect.fnUntraced(function* (
   const timeline = files["timeline.json"];
   if (!timeline) return yield* new WrongArchive({ message: "Missing timeline.json" });
   const { title, scenes, overlays, audio, subtitles } = yield* Effect.mapError(
-    Schema.decodeUnknownEffect(Timeline)(strFromU8(timeline), reading),
+    Schema.decodeEffect(Timeline)(strFromU8(timeline), reading),
     ({ message }) => new WrongArchive({ message }),
   );
   const used = [...scenes, ...overlays, ...audio].flatMap((clip) =>
@@ -298,8 +301,9 @@ const importSource = Effect.fnUntraced(function* (
 });
 
 export class VideoClient extends Context.Service<VideoClient, ReturnType<typeof makeVideoClient>>()(
-  "@agent-video/sdk/VideoClient",
+  "@agent-video/sdk/calls/VideoClient",
 ) {
+  // oxlint-disable-next-line effecttsgo/no-static-layer-on-service -- 0.5.1 has this name. It goes with the next big version.
   static readonly layer = (options: ClientOptions) =>
     Layer.sync(VideoClient, () => makeVideoClient(options));
 }

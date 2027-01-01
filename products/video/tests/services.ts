@@ -167,7 +167,7 @@ export async function rows(t: Test) {
     async take() {
       const each = tables.map((table) => `'${table}',(SELECT json_agg(t) FROM ${table} t)`);
       const row = await db.one(`SELECT json_build_object(${each})::text AS taken`);
-      return Schema.decodeUnknownSync(Taken)(String(row?.taken));
+      return Schema.decodeSync(Taken)(String(row?.taken));
     },
     /** Two statements, as it is done thousands of times. References are checked at the end of each. */
     async putBack(taken: Record<string, unknown>) {

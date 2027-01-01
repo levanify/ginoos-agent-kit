@@ -13,7 +13,7 @@ const FORMATS = new Map([
   ["audio/wav", "wav"],
 ]);
 const text = Schema.optionalKey(Schema.String);
-const number = Schema.optionalKey(Schema.Number);
+const number = Schema.optionalKey(Schema.Finite);
 const Probed = Schema.fromJsonString(
   Schema.Struct({
     streams: Schema.Array(
@@ -40,7 +40,8 @@ export const probe = Effect.fn("probe")(
   function* (bytes: Uint8Array, name: string, type: string) {
     const format = FORMATS.get(type);
     if (!format) return yield* new Invalid({ message: "Choose an MP4, MP3 or WAV file." });
-    const path = join(yield* folder("video-import-"), "input");
+    const dir = yield* folder("video-import-");
+    const path = join(dir, "input");
     yield* write(path, bytes);
     const { stdout } = yield* run(
       "ffprobe",
@@ -51,7 +52,7 @@ export const probe = Effect.fn("probe")(
       ],
       "10 seconds",
     );
-    const info = yield* Schema.decodeUnknownEffect(Probed)(stdout);
+    const info = yield* Schema.decodeEffect(Probed)(stdout);
     const picture = info.streams.find((s) => s.codec_type === "video");
     const sound = info.streams.find((s) => s.codec_type === "audio");
     const duration = Number((format === "mov" ? picture : sound)?.duration ?? info.format.duration);
@@ -116,7 +117,7 @@ export const frame = Effect.fn("frame")(
     return (yield* read(picture)).toString("base64");
   },
   Effect.scoped,
-  // The file was looked at when it came in, so this is ours to repair.
+  // oxlint-disable-next-line kit/no-or-die -- The file was looked at when it came in, so this is ours to repair.
   Effect.catchTag("ToolFailed", (error) => Effect.die(error)),
 );
 
@@ -124,7 +125,8 @@ export const frame = Effect.fn("frame")(
 export const analyze = Effect.fn("analyze")(
   function* (bytes: Uint8Array, m: Media, settings: Listening) {
     const { threshold, pause, offset } = settings;
-    const path = join(yield* folder("agent-video-analysis-"), "input");
+    const dir = yield* folder("agent-video-analysis-");
+    const path = join(dir, "input");
     yield* write(path, bytes);
     const end = Math.min(m.duration, offset + 180);
     if (offset >= end) return yield* new Invalid({ message: "Start inside the source." });

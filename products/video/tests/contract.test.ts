@@ -40,10 +40,10 @@ test("HTTP, OpenAPI and MCP offer the same actions with the same scope", async (
   }
   const bytes = ["download_video", "upload_media", "download_source", "download_media"];
   assert.deepEqual(
-    (await tools()).map(({ name, _meta }) => [name, _meta.kit.scope]).sort(),
+    (await tools()).map(({ name, _meta }) => `${name}: ${_meta.kit.scope}`).sort(),
     described
       .filter(({ name }) => !bytes.includes(name))
-      .map(({ name, scope }) => [name, scope])
+      .map(({ name, scope }) => `${name}: ${scope}`)
       .sort(),
   );
 });

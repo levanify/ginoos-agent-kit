@@ -83,7 +83,8 @@ function dropped(event: DragEvent, { cut, tell }: Shown, track: Track) {
   event.preventDefault();
   let moved: { track?: unknown; index?: unknown; revision?: unknown } | null = null;
   try {
-    moved = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "");
+    const given: unknown = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "");
+    if (typeof given === "object") moved = given;
   } catch {} // Something else than a clip was dropped.
   const index = moved?.index;
   if (index !== undefined && moved?.revision !== cut.revision)

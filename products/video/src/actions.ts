@@ -47,7 +47,8 @@ export const actions = [
     errors: [],
     kit: { panel: false, home: { search: "text" } },
     run: Effect.fnUntraced(function* ({ text }) {
-      const videos = yield* (yield* Store).list(yield* Actor, text);
+      const who = yield* Actor;
+      const videos = yield* (yield* Store).list(who, text);
       const items = videos.map(({ id, title, updated }) => ({
         ...{ id, title, type: "video", at: updated },
         open: { tool: "open_video", arguments: { video: id } },
@@ -76,11 +77,8 @@ export const actions = [
         ...{ background: "#13283b", color: "#ffffff" },
       };
       const store = yield* Store;
-      return yield* store.create(
-        yield* Actor,
-        { ...cut, scenes: cut.scenes ?? [opening] },
-        operationKey,
-      );
+      const who = yield* Actor;
+      return yield* store.create(who, { ...cut, scenes: cut.scenes ?? [opening] }, operationKey);
     }),
   }),
   action({
@@ -93,7 +91,8 @@ export const actions = [
     errors: opens,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video }) {
-      return yield* (yield* Store).read(yield* Actor, video);
+      const who = yield* Actor;
+      return yield* (yield* Store).read(who, video);
     }),
   }),
   action({
@@ -115,12 +114,13 @@ export const actions = [
     run: Effect.fnUntraced(function* ({ video }) {
       const store = yield* Store;
       const who = yield* Actor;
+      const address = yield* Address;
       return {
         project: yield* store.read(who, video),
         role: who.scopes.includes("write") ? (yield* store.access(who, video)).role : "viewer",
         media: yield* store.assets(who, video),
         comments: yield* store.notes(who, video),
-        url: Address.studio(yield* Address, video),
+        url: Address.studio(address, video),
       };
     }),
   }),
@@ -135,7 +135,8 @@ export const actions = [
     errors: opens,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video }) {
-      return { media: yield* (yield* Store).assets(yield* Actor, video) };
+      const who = yield* Actor;
+      return { media: yield* (yield* Store).assets(who, video) };
     }),
   }),
   action({
@@ -161,7 +162,8 @@ export const actions = [
       const bytes = Buffer.from(base64, "base64");
       if (bytes.length > 4 * 1024 * 1024 || bytes.toString("base64") !== base64)
         return yield* new Invalid({ message: "Supply valid base64 for at most 4 MiB." });
-      return yield* store.add(who, video, yield* probe(bytes, name, type), bytes);
+      const known = yield* probe(bytes, name, type);
+      return yield* store.add(who, video, known, bytes);
     }),
   }),
   action({
@@ -175,7 +177,8 @@ export const actions = [
     errors: saves,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, revision, ...clip }) {
-      return yield* (yield* Store).edit(yield* Actor, video, revision, (now) =>
+      const who = yield* Actor;
+      return yield* (yield* Store).edit(who, video, revision, (now) =>
         Effect.succeed({ ...now, audio: [...now.audio, { ...clip, kind: "voiceover" }] }),
       );
     }),
@@ -192,7 +195,8 @@ export const actions = [
     errors: saves,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, revision, text }) {
-      return yield* (yield* Store).edit(yield* Actor, video, revision, (now) =>
+      const who = yield* Actor;
+      return yield* (yield* Store).edit(who, video, revision, (now) =>
         Effect.map(Effect.fromResult(parseCaptions(text)), (subtitles) => ({ ...now, subtitles })),
       );
     }),
@@ -207,7 +211,8 @@ export const actions = [
     errors: opens,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, format }) {
-      const { revision, subtitles } = yield* (yield* Store).read(yield* Actor, video);
+      const who = yield* Actor;
+      const { revision, subtitles } = yield* (yield* Store).read(who, video);
       return { revision, text: serializeCaptions(subtitles, format) };
     }),
   }),
@@ -226,10 +231,9 @@ export const actions = [
       const media = yield* source(who, video, asset);
       if (media.type !== "video/mp4" || at >= media.duration)
         return yield* new Invalid({ message: "Pick a time inside an MP4." });
-      return picture(
-        { video, asset, at },
-        yield* frame(yield* (yield* Store).asset(who, video, asset), at),
-      );
+      const movie = yield* (yield* Store).asset(who, video, asset);
+      const image = yield* frame(movie, at);
+      return picture({ video, asset, at }, image);
     }),
   }),
   action({
@@ -262,7 +266,8 @@ export const actions = [
     run: Effect.fnUntraced(function* ({ video, asset, ...settings }) {
       const who = yield* Actor;
       const media = yield* source(who, video, asset);
-      return yield* analyze(yield* (yield* Store).asset(who, video, asset), media, settings);
+      const bytes = yield* (yield* Store).asset(who, video, asset);
+      return yield* analyze(bytes, media, settings);
     }),
   }),
   action({
@@ -286,7 +291,8 @@ export const actions = [
     run: Effect.fnUntraced(function* ({ video, revision, ...edits }) {
       if (!Object.keys(edits).length)
         return yield* new Invalid({ message: "Supply at least one edit." });
-      return yield* (yield* Store).edit(yield* Actor, video, revision, (now) =>
+      const who = yield* Actor;
+      return yield* (yield* Store).edit(who, video, revision, (now) =>
         Effect.succeed({ ...now, ...edits }),
       );
     }),
@@ -328,7 +334,8 @@ export const actions = [
     errors: opens,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video }) {
-      return { comments: yield* (yield* Store).notes(yield* Actor, video) };
+      const who = yield* Actor;
+      return { comments: yield* (yield* Store).notes(who, video) };
     }),
   }),
   action({
@@ -346,7 +353,8 @@ export const actions = [
     errors: saves,
     kit: { panel: true, actionVersion: 1, retry: "key" },
     run: Effect.fnUntraced(function* ({ video, operationKey, ...about }) {
-      return yield* (yield* Store).comment(yield* Actor, video, about, operationKey);
+      const who = yield* Actor;
+      return yield* (yield* Store).comment(who, video, about, operationKey);
     }),
   }),
   action({
@@ -359,7 +367,8 @@ export const actions = [
     errors: opens,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, comment, resolved }) {
-      return yield* (yield* Store).resolve(yield* Actor, video, comment, resolved);
+      const who = yield* Actor;
+      return yield* (yield* Store).resolve(who, video, comment, resolved);
     }),
   }),
   action({
@@ -372,7 +381,8 @@ export const actions = [
     errors: opens,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video }) {
-      return { versions: yield* (yield* Store).history(yield* Actor, video) };
+      const who = yield* Actor;
+      return { versions: yield* (yield* Store).history(who, video) };
     }),
   }),
   action({
@@ -386,7 +396,8 @@ export const actions = [
     errors: opens,
     kit: { panel: false, actionVersion: 1, reference: ["video", "revision"] },
     run: Effect.fnUntraced(function* ({ video, revision }) {
-      return yield* (yield* Store).past(yield* Actor, video, revision);
+      const who = yield* Actor;
+      return yield* (yield* Store).past(who, video, revision);
     }),
   }),
   action({
@@ -400,9 +411,8 @@ export const actions = [
     errors: saves,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, revision, from }) {
-      return yield* (yield* Store).edit(yield* Actor, video, revision, (_now, before) =>
-        before(from),
-      );
+      const who = yield* Actor;
+      return yield* (yield* Store).edit(who, video, revision, (_now, before) => before(from));
     }),
   }),
   ...filmActions,

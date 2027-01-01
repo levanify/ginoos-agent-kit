@@ -1,11 +1,11 @@
 /** The database with everything that keeps something in it. */
 import { type Bucket, Database, Files, Jobs } from "@agent-kit/database/effect";
 import { Layer, type Redacted } from "effect";
-import { Projects } from "./projects.ts";
-import { Renders } from "./renders.ts";
+import { projectsLayer } from "./projects.ts";
+import { rendersLayer } from "./renders.ts";
 import { MIGRATIONS } from "./schema.ts";
 import { OLD } from "./sqlite.ts";
-import { Store } from "./store.ts";
+import { storeLayer } from "./store.ts";
 
 export interface StoreOptions {
   /** `postgres://...`, a folder, `memory:`, or the SQLite file of a version up to 0.3.0. */
@@ -19,8 +19,8 @@ export interface StoreOptions {
 }
 /** Over a database that is open. */
 export const storageOver = (bucket?: Bucket) =>
-  Layer.mergeAll(Store.layer, Renders.layer).pipe(
-    Layer.provideMerge(Projects.layer),
+  Layer.mergeAll(storeLayer, rendersLayer).pipe(
+    Layer.provideMerge(projectsLayer),
     Layer.provideMerge(Layer.mergeAll(Files.layer(bucket), Jobs.layer())),
   );
 export const storage = ({ database, pool, sqliteFile, bucket }: StoreOptions) =>

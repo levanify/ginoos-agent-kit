@@ -69,7 +69,12 @@ const known = <S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,
   given: unknown,
   message: string,
-) => Effect.mapError(Schema.decodeUnknownEffect(schema)(given), () => new Invalid({ message }));
+) =>
+  Effect.catchTag(
+    Schema.decodeUnknownEffect(schema)(given),
+    "SchemaError",
+    () => new Invalid({ message }),
+  );
 
 export const fileRoutes: readonly FileRoute[] = [
   {
@@ -85,7 +90,8 @@ export const fileRoutes: readonly FileRoute[] = [
       const wrong = "Invalid ID or revision.";
       const id = yield* known(videoId, params.video, wrong);
       const at = yield* known(revision, Number(params.revision), wrong);
-      return binary(yield* downloadFilm(id, at), "video/mp4", header("range"));
+      const film = yield* downloadFilm(id, at);
+      return binary(film, "video/mp4", header("range"));
     }),
   },
   {
@@ -117,7 +123,8 @@ export const fileRoutes: readonly FileRoute[] = [
         const type = ask.header("content-type") ?? "";
         return { name, type, operationKey: key, bytes: yield* ask.bytes };
       });
-      return Response.json(yield* uploadMedia(ask.params.video ?? "", file));
+      const added = yield* uploadMedia(ask.params.video ?? "", file);
+      return Response.json(added);
     }),
   },
   {

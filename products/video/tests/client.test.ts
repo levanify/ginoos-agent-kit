@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Option, Redacted, Result } from "effect";
+import { Effect, Option, Redacted, Result, Schema } from "effect";
 import { strToU8, zipSync } from "fflate";
 import { createClient, VideoError } from "../src/client.ts";
 import {
@@ -108,11 +108,8 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   async comment({ sdk, id }) {
     await sdk.comment(id, 1, 2, "First");
     await sdk.comment(id, 1, 0, "Second");
-    const bodies = (await sdk.comments(id)).map(({ body, at }) => [body, at]);
-    assert.deepEqual(bodies.sort(), [
-      ["First", 2],
-      ["Second", 0],
-    ]);
+    const bodies = (await sdk.comments(id)).map(({ body, at }) => `${body} at ${at}`);
+    assert.deepEqual(bodies.sort(), ["First at 2", "Second at 0"]);
   },
   async resolve({ sdk, id }) {
     const { id: note } = await sdk.comment(id, 1, 2, "Too long?");
@@ -297,18 +294,18 @@ test("a program on Effect gets the same as a service, with each failure in its t
   const refused = Option.getOrThrow(
     await failure((video) => video.edit(made.id, { revision: 9, title: "Old" })),
   );
-  assert.ok(refused instanceof VideoRefused);
+  assert.ok(Schema.is(VideoRefused)(refused));
   assert.equal(refused.status, 409);
   const before = asked.length;
   for (const id of ["", "../videos", "none"])
     assert.ok(
-      Option.getOrThrow(await failure((video) => video.read(id))) instanceof WrongAddress,
+      Schema.is(WrongAddress)(Option.getOrThrow(await failure((video) => video.read(id)))),
       id,
     );
   assert.equal(asked.length, before, "Nothing is asked for an address that cannot be one");
   const notes = zipSync({ "notes.txt": strToU8("Hello") });
   assert.ok(
-    Option.getOrThrow(await failure((video) => video.importSource(notes))) instanceof WrongArchive,
+    Schema.is(WrongArchive)(Option.getOrThrow(await failure((video) => video.importSource(notes)))),
   );
 
   const away = makeVideoClient({
@@ -318,5 +315,5 @@ test("a program on Effect gets the same as a service, with each failure in its t
   });
   const gone = Result.getFailure(await Effect.runPromise(Effect.result(away.list())));
   const lost = Option.getOrThrow(gone);
-  assert.ok(lost instanceof VideoUnreachable);
+  assert.ok(Schema.is(VideoUnreachable)(lost));
 });

@@ -19,7 +19,7 @@ export type Asset<E> = (id: string) => Effect.Effect<Uint8Array, E>;
 export const compose = Effect.fn("compose")(function* (
   v: Video,
   media: readonly Media[],
-  base = "",
+  base: string = "",
 ) {
   const { html, timing } = pageOf(v, media, base);
   const opened = Effect.acquireRelease(
@@ -46,8 +46,9 @@ export const projectFiles = Effect.fn("projectFiles")(function* <E>(
   media: readonly Media[],
   asset: Asset<E>,
 ) {
+  const page = yield* compose(v, media);
   const files: Record<string, Uint8Array> = {
-    "index.html": strToU8(yield* compose(v, media)),
+    "index.html": strToU8(page),
     "timeline.json": strToU8(JSON.stringify(v, null, 2)),
   };
   if (v.subtitles.length) files["captions.srt"] = strToU8(serializeCaptions(v.subtitles));
@@ -93,7 +94,7 @@ const produce = (project: string, out: string) =>
       );
       const gone = Effect.callback<void>((resume) => {
         stop.abort();
-        ended.then(() => resume(Effect.void));
+        void ended.then(() => resume(Effect.void));
       });
       return Effect.timeoutOrElse(Effect.interruptible(gone), {
         duration: longestEnd,
@@ -114,10 +115,11 @@ export const renderVideo = Effect.fn("renderVideo")(function* <E>(
     const project = join(cwd, "project"),
       out = join(cwd, "output.mp4");
     yield* using("disk", () => mkdir(project));
-    for (const [file, bytes] of Object.entries(yield* files))
-      yield* write(join(project, file), bytes);
+    const all = yield* files;
+    for (const [file, bytes] of Object.entries(all)) yield* write(join(project, file), bytes);
     yield* produce(project, out);
-    return new Uint8Array(yield* read(out));
+    const made = yield* read(out);
+    return new Uint8Array(made);
   });
   return yield* Effect.scoped(film).pipe(
     Effect.catchTag("ToolFailed", (error) =>
@@ -139,6 +141,5 @@ export class Renderer extends Context.Service<
       asset: Asset<E>,
     ) => Effect.Effect<Uint8Array, E | RenderFailed>;
   }
->()("video/Renderer") {
-  static readonly layer = Layer.succeed(Renderer, Renderer.of({ render: renderVideo }));
-}
+>()("@agent-video/sdk/film/Renderer") {}
+export const rendererLayer = Layer.succeed(Renderer, Renderer.of({ render: renderVideo }));

@@ -71,7 +71,7 @@ function followed(
   own?: Own,
 ): Selection | null {
   // Somebody may have selected another clip while the change was on its way.
-  const isOwn = own && own.was === now;
+  const isOwn = own?.was === now;
   const selection = isOwn ? own.next : now;
   if (!selection) return null;
   const { track } = selection;

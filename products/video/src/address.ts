@@ -2,7 +2,7 @@
 import { Context } from "effect";
 
 export class Address extends Context.Service<Address, { readonly origin: string }>()(
-  "video/Address",
+  "@agent-video/sdk/address",
 ) {
   static readonly film = (
     { origin }: { readonly origin: string },
