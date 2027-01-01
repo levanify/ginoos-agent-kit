@@ -79,7 +79,7 @@ lock of the folder (`hold`), so that its older versions still understand the dat
 | Setting | |
 | --- | --- |
 | `DATABASE_URL` | A server. Without it, the product uses its folder or file, as before |
-| `DATABASE_POOL` | Most connections to the server. 5 if not set |
+| `DATABASE_POOL` | Most connections to the server, at least 1. 5 if not set |
 | `SQLITE_FILE` | Fills a new, empty database on a server from the file of an earlier version |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Where products with large files keep them. Without these, in the database |
 

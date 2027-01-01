@@ -121,7 +121,9 @@ test("The settings of a product, and those that are empty or half there", async 
   assert.equal(Redacted.value(server.url), "postgres://u:secret@h/d");
   assert.equal(server.pool, 7);
   assert.doesNotMatch(JSON.stringify(server), /secret/);
-  await assert.rejects(given(settings, { DATABASE_POOL: "many" }));
+  // With none, every request would wait for a connection that never comes.
+  for (const pool of ["many", "0", "-3", "2.5"])
+    await assert.rejects(given(settings, { DATABASE_POOL: pool }), /DATABASE_POOL/, pool);
   assert.equal(await given(bucketSettings, {}), undefined);
   await assert.rejects(given(bucketSettings, { S3_BUCKET: "files" }), /S3_ENDPOINT/);
 });

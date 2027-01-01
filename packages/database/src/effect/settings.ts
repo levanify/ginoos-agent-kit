@@ -1,5 +1,5 @@
 /** The settings that every product has for its database, see docs/database.md. */
-import { Config, Effect, Option, type Redacted } from "effect";
+import { Config, Effect, Option, type Redacted, Schema } from "effect";
 import { type Bucket, bucketFrom } from "../files.ts";
 
 export interface DatabaseSettings {
@@ -14,6 +14,11 @@ const given = <A>(config: Config.Config<A>) =>
 /** An empty one is one that is not set, as in the lines of a `.env` file that nobody filled in. */
 const text = (name: string) =>
   Config.map(given(Config.String(name)), (value) => value || undefined);
+/** With none, every request would wait for a connection that never comes. */
+const Pool = Schema.NumberFromString.check(
+  Schema.isInt({ message: "It is a number of connections, such as 5" }),
+  Schema.isGreaterThan(0, { message: "It is a number of connections, such as 5" }),
+);
 
 /** `place` is the folder or file that the product uses without a server. */
 export const databaseSettings = (place: string): Config.Config<DatabaseSettings> =>
@@ -21,7 +26,7 @@ export const databaseSettings = (place: string): Config.Config<DatabaseSettings>
     Config.all({
       url: given(Config.Redacted("DATABASE_URL")),
       isSet: text("DATABASE_URL"),
-      pool: given(Config.Int("DATABASE_POOL")),
+      pool: given(Config.schema(Pool, "DATABASE_POOL")),
       file: text("SQLITE_FILE"),
     }),
     ({ url, isSet, pool, file }) => ({ url: url && isSet ? url : place, pool, file }),
