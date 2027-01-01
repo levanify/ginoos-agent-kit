@@ -1,7 +1,13 @@
 /** Who asks, whether they may, and what Agent Access hears of it. */
 import { People } from "@agent-access/client/effect";
-import { type Conversation, NotFound, type Refused } from "@levanify/harness-core/effect";
+import {
+  type Conversation,
+  NotFound,
+  type PartFailed,
+  type Refused,
+} from "@levanify/harness-core/effect";
 import { Cause, Clock, Effect, Exit } from "effect";
+import { isUnavailable } from "./database.ts";
 import { outcomeOf } from "./names.ts";
 import { Engine } from "./parts.ts";
 import {
@@ -84,6 +90,12 @@ export const asking = Effect.fnUntraced(function* <A, E, R>(
       : Effect.void,
   );
 });
+/** What whoever asked hears when something broke: that the database is away, or nothing of it. */
+export const whatBroke = ({ cause }: PartFailed) =>
+  isUnavailable(cause)
+    ? cause
+    : // The log has it.
+      Effect.die(cause);
 const statusOf = (exit: Exit.Exit<unknown, unknown>): number => {
   if (Exit.isSuccess(exit)) return 200;
   const error = Cause.squash(exit.cause);

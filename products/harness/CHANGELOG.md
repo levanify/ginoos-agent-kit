@@ -20,6 +20,7 @@ Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/lev
 - A large file that is saved while old ones are removed always stays. Before, it could be lost in a rare moment.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
   steps. It was a 500 before.
+- When the database breaks off in the middle of a change, the answer says that the change may have been saved.
 
 For programs on Effect there is `harnessLayer`. `Harness.layer` stays until the next big version.
 
