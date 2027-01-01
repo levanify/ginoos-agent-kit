@@ -1,0 +1,44 @@
+{
+  "name": "ginoos",
+  "interface": {
+    "displayName": "Agent Kit"
+  },
+  "plugins": [
+    {
+      "name": "agent-brain",
+      "source": {
+        "source": "local",
+        "path": "./products/brain/plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "agent-memory",
+      "source": {
+        "source": "local",
+        "path": "./products/memory/plugins/agent-memory"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "agent-sites",
+      "source": {
+        "source": "local",
+        "path": "./products/sites/plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,19 +1,30 @@
-/** Claude Code reads the list at the top, and then the folder that each entry names. */
+/** Claude Code and Codex each read a list at the top, and then the folder that each entry names. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-const { name, plugins } = read(".claude-plugin/marketplace.json") as {
+interface List<Source> {
   name: string;
-  plugins: { name: string; source: string }[];
-};
-test("the marketplace keeps the name that people add plugins from", () => {
-  assert.equal(name, "ginoos");
-  assert.ok(plugins.length > 0);
+  plugins: { name: string; source: Source }[];
+}
+const claude: List<string> = read(".claude-plugin/marketplace.json");
+const codex: List<{ path: string }> = read(".agents/plugins/marketplace.json");
+test("the marketplaces keep the name that people add plugins from", () => {
+  assert.deepEqual([claude.name, codex.name], ["ginoos", "ginoos"]);
+  assert.ok(claude.plugins.length > 0);
 });
-for (const plugin of plugins)
-  test(`${plugin.name} is in the folder that the marketplace names`, () => {
-    assert.match(plugin.source, /^\.\/products\/[a-z-]+\//);
-    assert.equal(read(`${plugin.source}/.claude-plugin/plugin.json`).name, plugin.name);
+test("Codex gets the same plugins as Claude", () => {
+  assert.deepEqual(
+    codex.plugins.map(({ name, source }) => [name, source.path]),
+    claude.plugins.map(({ name, source }) => [name, source]),
+  );
+});
+for (const { name, source } of claude.plugins)
+  test(`${name} is in the folder that the marketplaces name`, () => {
+    assert.match(source, /^\.\/products\/[a-z-]+\//);
+    assert.equal(read(`${source}/.claude-plugin/plugin.json`).name, name);
+    // Codex reads its own description, or the common one.
+    const own = `${source}/.codex-plugin/plugin.json`;
+    assert.equal(read(existsSync(own) ? own : `${source}/plugin.json`).name, name);
   });

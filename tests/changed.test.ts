@@ -102,7 +102,10 @@ test("a change in shared code checks Kit and whoever uses it, also through anoth
 });
 test("a change in Kit checks Kit", () => {
   assert.deepEqual(
-    hit(["src/calls.ts", "README.md", "scripts/plugins.ts", ".claude-plugin/marketplace.json"]),
+    hit([
+      ...["src/calls.ts", "README.md", "scripts/plugins.ts"],
+      ...[".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"],
+    ]),
     ["."],
   );
 });
