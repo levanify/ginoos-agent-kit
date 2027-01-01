@@ -82,19 +82,24 @@ export async function asked(
   const body = jsonIn(text);
   const result = at(body, "result");
   const words = textOf(at(result, "content", 0, "text"));
+  const refusal = jsonIn(words);
   const isRefused = at(result, "isError") === true;
   const error = at(body, "error");
   const ok = response.ok && !isRefused && !(isObject(error) && "jsonrpc" in Object(body));
   const code = ok
     ? ""
     : (/^Refused \((\w+)\)/.exec(words)?.[1] ??
-      [at(body, "code"), at(error, "code"), at(error, "data", "code"), error]
+      [
+        ...[at(body, "code"), at(error, "data", "code"), at(error, "code"), error],
+        ...[at(result, "_meta", "error", "code"), at(refusal, "code"), at(refusal, "error")],
+        at(refusal, "error", "code"),
+      ]
         .map((each) => (typeof each === "number" ? String(each) : textOf(each)))
         .find(Boolean) ??
       String(status));
   return {
     ...{ ok, status, code, text },
-    data: at(result, "structuredContent") ?? jsonIn(words) ?? (words || (result ?? body)),
+    data: at(result, "structuredContent") ?? refusal ?? (words || (result ?? body)),
     isUnsure:
       at(result, "_meta", "kit", "unconfirmed") === true ||
       /may (have been|be) (saved|done)/i.test(text),
