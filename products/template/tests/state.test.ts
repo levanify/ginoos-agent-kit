@@ -18,7 +18,7 @@ import { type Content, NoteId } from "../src/model.ts";
 import { must, runs } from "./support.ts";
 
 const [plan, other] = [1, 2].map((n) =>
-  Schema.decodeUnknownSync(NoteId)(`00000000-0000-4000-8000-00000000000${n}`),
+  Schema.decodeSync(NoteId)(`00000000-0000-4000-8000-00000000000${n}`),
 ) as [NoteId, NoteId];
 const me: Me = {
   organizations: [

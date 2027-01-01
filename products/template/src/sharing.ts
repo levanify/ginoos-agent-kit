@@ -23,7 +23,8 @@ export const shareNote = Effect.fn("shareNote")(function* ({
   const { organization, identity } = yield* Actor;
   const { origin } = yield* Site;
   const { title } = yield* store.read(note);
-  return yield* answerSharing(yield* People, request, identity, {
+  const people = yield* People;
+  return yield* answerSharing(people, request, identity, {
     name: title,
     url: pageOf(origin, organization, note),
     organization,

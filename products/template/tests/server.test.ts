@@ -167,7 +167,13 @@ test("the last call is answered, and reports that wait are sent, before the serv
   while (!last) await setTimeout(5);
   const ended = once(child, "exit");
   child.kill("SIGTERM");
-  await setTimeout(300);
+  // It has begun to stop when nobody new comes in.
+  const isOpen = () =>
+    fetch(`http://127.0.0.1:${port}/healthz`).then(
+      () => true,
+      () => false,
+    );
+  while (await isOpen()) await setTimeout(5);
   // It needs the database now.
   last();
   assert.equal((await created).status, 200);

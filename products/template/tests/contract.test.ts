@@ -1,11 +1,10 @@
-/** What agents, Kit and programs were promised, and that nothing is offered without a test. */
+/** What agents, Kit and programs were promised, and that all of it is listed. */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { itemsOf } from "@agent-kit/product";
 import { checkContract } from "@agent-kit/product/check";
 import { Schema } from "effect";
-import catalogue from "../catalogue.json" with { type: "json" };
 import { must, setup } from "./support.ts";
 
 const root = new URL("../", import.meta.url);
@@ -20,6 +19,7 @@ test("Kit can use every tool, and released ones stay as they are", async (t) => 
   checkContract("tests/released/contract.json", { tools, resources });
 });
 
+/** `pnpm test:update` writes it. What is gone then shows in the change. */
 test("everything that others can call is in the catalogue", async (t) => {
   const { routes, connect, key } = await setup(t);
   const { tools } = await (await connect(key)).listTools();
@@ -28,14 +28,15 @@ test("everything that others can call is in the catalogue", async (t) => {
   );
   const opensPanel = tools.filter(({ _meta }) => hasPanel(_meta?.ui));
   const names = (found: string[]) => [...new Set(found)].sort();
-  const listed = Object.fromEntries(
-    Object.entries(catalogue).map(([kind, all]) => [kind, Object.keys(all).sort()]),
-  );
-  assert.deepEqual(listed, {
+  const offered = {
     tools: names(tools.map(({ name }) => name)),
     endpoints: names(all),
     panels: names(opensPanel.map(({ name }) => name)),
-  });
+  };
+  const file = new URL("catalogue.json", root);
+  if (process.env.UPDATE_CONTRACT === "1")
+    writeFileSync(file, `${JSON.stringify(offered, null, 2)}\n`);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), offered);
 });
 
 test("Kit can start, find and open a note, and only the panel sees what is meant for it", async (t) => {

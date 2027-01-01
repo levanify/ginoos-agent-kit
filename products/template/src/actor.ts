@@ -6,7 +6,9 @@ import { Context } from "effect";
 export interface ActorShape extends CallerShape {
   readonly organization: string;
 }
-export class Actor extends Context.Service<Actor, ActorShape>()("notes/Actor") {}
+export class Actor extends Context.Service<Actor, ActorShape>()("agent-notes/actor") {}
 
 /** The address at which people and agents reach this server. */
-export class Site extends Context.Service<Site, { readonly origin: string }>()("notes/Site") {}
+export class Site extends Context.Service<Site, { readonly origin: string }>()(
+  "agent-notes/actor/Site",
+) {}

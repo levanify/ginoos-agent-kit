@@ -8,7 +8,7 @@ import * as fc from "fast-check";
 import { Actor, type ActorShape } from "../src/actor.ts";
 import type { Content, NoteId } from "../src/model.ts";
 import { STEPS } from "../src/schema.ts";
-import { Store } from "../src/store.ts";
+import { Store, storeLayer } from "../src/store.ts";
 import { actor, must, runs } from "./support.ts";
 
 const alice = actor("Alice");
@@ -20,7 +20,7 @@ type Notes = Store["Service"];
 /** An empty store. `as` does something in it as somebody. */
 function open(t: TestContext) {
   const database = testLayer({ name: "notes", migrations: STEPS });
-  const runtime = ManagedRuntime.make(Layer.provide(Store.layer, database));
+  const runtime = ManagedRuntime.make(Layer.provide(storeLayer, database));
   t.after(() => runtime.dispose());
   return <T, E>(who: ActorShape, work: (store: Notes) => Effect.Effect<T, E, Actor>) =>
     runtime.runPromise(Effect.flatMap(Store, work).pipe(Effect.provideService(Actor, who)));

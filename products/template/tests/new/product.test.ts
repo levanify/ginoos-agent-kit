@@ -79,7 +79,7 @@ for (const name of ["layers", "prints"])
     const { make, runIn } = copy(t);
     make("pnpm", "new", name);
     const run = runIn(`products/${name}`);
-    run("pnpm", "typecheck");
+    run("pnpm", "lint");
     const tests = ["actions", "contract", "state", "store"].map((each) => `tests/${each}.test.ts`);
     assert.match(run("node", "--test", ...tests), /pass \d{2,}[\s\S]*fail 0/);
   });

@@ -81,7 +81,9 @@ export const actions = [
     answer: Linked,
     errors: [...aboutNote, Kit.Invalid],
     run: Effect.fnUntraced(function* ({ changeId, ...content }) {
-      return yield* linked(yield* (yield* Store).create(content, changeId));
+      const store = yield* Store;
+      const made = yield* store.create(content, changeId);
+      return yield* linked(made);
     }),
   }),
   Kit.action({
@@ -95,8 +97,10 @@ export const actions = [
     answer: Linked,
     errors: aboutNote,
     run: Effect.fnUntraced(function* ({ note }) {
-      const found = yield* linked(yield* (yield* Store).read(note));
-      return Kit.reply(found, { writable: yield* mayWrite(note) });
+      const store = yield* Store;
+      const found = yield* store.read(note);
+      const answer = yield* linked(found);
+      return Kit.reply(answer, { writable: yield* mayWrite(note) });
     }),
   }),
   Kit.action({
@@ -116,10 +120,9 @@ export const actions = [
       const store = yield* Store;
       const writable = yield* mayWrite(note);
       const history = yield* store.history(note);
-      return Kit.reply(
-        { ...(yield* linked(yield* store.read(note))), history, writable },
-        { writable },
-      );
+      const found = yield* store.read(note);
+      const answer = yield* linked(found);
+      return Kit.reply({ ...answer, history, writable }, { writable });
     }),
   }),
   Kit.action({
@@ -133,7 +136,9 @@ export const actions = [
     answer: Linked,
     errors: [...aboutNote, ChangedSince],
     run: Effect.fnUntraced(function* ({ note, revision, ...edits }) {
-      return yield* linked(yield* (yield* Store).edit(note, revision, edits));
+      const store = yield* Store;
+      const saved = yield* store.edit(note, revision, edits);
+      return yield* linked(saved);
     }),
   }),
   Kit.action({
@@ -146,7 +151,9 @@ export const actions = [
     answer: Linked,
     errors: [...aboutNote, Kit.Invalid],
     run: Effect.fnUntraced(function* ({ note, text, changeId }) {
-      return yield* linked(yield* (yield* Store).add(note, text, changeId));
+      const store = yield* Store;
+      const saved = yield* store.add(note, text, changeId);
+      return yield* linked(saved);
     }),
   }),
   Kit.action({
@@ -171,7 +178,9 @@ export const actions = [
     answer: Linked,
     errors: [...aboutNote, ChangedSince, Kit.Invalid],
     run: Effect.fnUntraced(function* ({ note, revision, from }) {
-      return yield* linked(yield* (yield* Store).restore(note, revision, from));
+      const store = yield* Store;
+      const saved = yield* store.restore(note, revision, from);
+      return yield* linked(saved);
     }),
   }),
 ] as const;

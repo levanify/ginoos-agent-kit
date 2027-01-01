@@ -40,14 +40,23 @@ function tell(message: Message) {
   for (const wanted of allWanted) void perform(wanted);
 }
 
+/** What every refusal says. */
+interface Refusal {
+  readonly error: { readonly message: string; readonly code: string };
+}
 async function call<Answer>(path: string, input?: object): Promise<Answer> {
   const response = await fetch(`/api/${path}`, {
     method: input ? "POST" : "GET",
     ...(input && { body: JSON.stringify(input) }),
   });
-  const answer = await response.json();
-  if (!response.ok) throw Error(answer.error.message, { cause: answer.error.code });
-  return answer;
+  const answer: unknown = await response.json();
+  if (!response.ok) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server writes every refusal like this
+    const { error } = answer as Refusal;
+    throw Error(error.message, { cause: error.code });
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server made it with the schema of the action
+  return answer as Answer;
 }
 const within = (path: string) => `${encodeURIComponent(model.organization)}/${path}`;
 const problemOf = (error: unknown): Problem =>

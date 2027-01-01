@@ -46,7 +46,8 @@ const make = Effect.gen(function* () {
   const access = Effect.fnUntraced(function* (id: NoteId, least: typeof Role.Type) {
     const { organization, identity } = yield* Actor;
     const rows = rowsOf.about(organization, id);
-    const role = roleFrom(yield* sharesOf({ rows }), identity, { sharePublicly: false });
+    const shares = yield* sharesOf({ rows });
+    const role = roleFrom(shares, identity, { sharePublicly: false });
     if (!role)
       return yield* new NoteNotFound({
         message: "There is no such note, or it is not shared with you.",
@@ -111,7 +112,8 @@ const make = Effect.gen(function* () {
   ) {
     const { person, agent } = yield* Actor;
     const author = person.name + (agent ? ` via ${agent.name}` : "");
-    const updated = DateTime.formatIso(yield* DateTime.now);
+    const now = yield* DateTime.now;
+    const updated = DateTime.formatIso(now);
     yield* rows.run(
       `INSERT INTO notes(organization, note, revision) VALUES($1, $2, $3)
        ON CONFLICT (organization, note) DO UPDATE SET revision=$3`,
@@ -153,7 +155,8 @@ const make = Effect.gen(function* () {
           ...call,
         );
         if (!first) return undefined;
-        const answer = yield* past(yield* access(first.id, "viewer"), first.revision);
+        const opened = yield* access(first.id, "viewer");
+        const answer = yield* past(opened, first.revision);
         return { print: first.input, answer };
       }),
       keep: (_, { print, answer }) =>
@@ -189,7 +192,7 @@ const make = Effect.gen(function* () {
 
   return {
     /** What this actor may open, changed last first, 30 at once. `next` is the `after` for the ones that follow. */
-    list: Effect.fn("Store.list")(function* (text: string, after = "") {
+    list: Effect.fn("Store.list")(function* (text: string, after: string = "") {
       const { organization, principals } = yield* Actor;
       const found = yield* rowsOf.of(organization).all(
         Summary,
@@ -212,14 +215,15 @@ const make = Effect.gen(function* () {
           message: "Only members of the organization can add to it.",
         });
       const work = Effect.gen(function* () {
-        const id = NoteId.make(yield* newId);
+        const made = yield* newId;
+        const id = NoteId.make(made);
         const rows = rowsOf.about(organization, id);
-        const made = yield* save({ id, rows }, 1, content);
+        const note = yield* save({ id, rows }, 1, content);
         yield* rows.run(
           "INSERT INTO shares(organization, note, principal, role) VALUES($1, $2, $3, 'owner')",
           principal,
         );
-        return made;
+        return note;
       });
       return yield* db.transaction(onlyOnce(changeId, ["create", content], work));
     }),
@@ -248,7 +252,8 @@ const make = Effect.gen(function* () {
     add: changes("editor", (opened, text: string, changeId?: string) => {
       const work = Effect.gen(function* () {
         const now = yield* latest(opened);
-        return yield* save(opened, now.revision + 1, yield* Effect.fromResult(append(now, text)));
+        const next = yield* Effect.fromResult(append(now, text));
+        return yield* save(opened, now.revision + 1, next);
       });
       return onlyOnce(changeId, ["add", opened.id, text], work);
     }),
@@ -256,7 +261,8 @@ const make = Effect.gen(function* () {
       "editor",
       Effect.fn("Store.restore")(function* (opened: Opened, revision: number, from: number) {
         yield* unchanged(opened, revision);
-        return yield* save(opened, revision + 1, yield* past(opened, from));
+        const earlier = yield* past(opened, from);
+        return yield* save(opened, revision + 1, earlier);
       }),
     ),
     shares: reads("viewer", sharesOf),
@@ -268,7 +274,8 @@ const make = Effect.gen(function* () {
         { principal, role }: Share,
         check: Check = anyChange,
       ) {
-        yield* Effect.fromResult(check(yield* sharesOf(opened)));
+        const shares = yield* sharesOf(opened);
+        yield* Effect.fromResult(check(shares));
         yield* opened.rows.run(
           `INSERT INTO shares(organization, note, principal, role) VALUES($1, $2, $3, $4)
            ON CONFLICT (organization, note, principal) DO UPDATE SET role=$4`,
@@ -284,7 +291,8 @@ const make = Effect.gen(function* () {
         principal: typeof Principal.Type,
         check: Check = anyChange,
       ) {
-        yield* Effect.fromResult(check(yield* sharesOf(opened)));
+        const shares = yield* sharesOf(opened);
+        yield* Effect.fromResult(check(shares));
         yield* opened.rows.run(
           "DELETE FROM shares WHERE organization=$1 AND note=$2 AND principal=$3",
           principal,
@@ -301,6 +309,7 @@ const make = Effect.gen(function* () {
  * The only owner of what is saved. Everything about a note goes through `reads` or `changes`, which name
  * the least role for it and look the actor's role up before anything else happens.
  */
-export class Store extends Context.Service<Store, Effect.Success<typeof make>>()("notes/Store") {
-  static readonly layer = Layer.effect(Store, make);
-}
+export class Store extends Context.Service<Store, Effect.Success<typeof make>>()(
+  "agent-notes/store",
+) {}
+export const storeLayer = Layer.effect(Store, make);

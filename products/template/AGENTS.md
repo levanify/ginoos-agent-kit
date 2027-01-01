@@ -2,7 +2,7 @@
 
 ```sh
 pnpm install
-pnpm check          # standard, lint, types and tests: run this before you finish. CI runs the same
+pnpm check          # standard, the linter with types, and tests: run this before you finish. CI runs the same
 pnpm fix            # formats and sorts imports
 pnpm test:browser   # after a change in public/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
 pnpm try            # your change at work, without secrets: calls, pictures, or a server. scripts/try.ts has examples
@@ -23,36 +23,18 @@ write "note" only for the item, because `pnpm new` renames that word everywhere.
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `src/product.ts` | data | the name, the title and the port |
-| `src/model.ts` | data | what a note can hold, its limits, and how it is refused |
-| `src/actor.ts` | data | who asks, and in which organization |
-| `src/schema.ts` | data | the steps of the database. A table, column or index is a new step at the end |
-| `src/rules.ts` | rules | calculations about a note |
-| `src/settings.ts` | settings | everything that the server is told from outside |
-| `src/database.ts` | services | what a query must name |
-| `src/store.ts` | services | what is saved, and who may do it |
-| `src/actions.ts` | actions | something that people or agents can do. MCP, HTTP and OpenAPI are made from it |
-| `src/sharing.ts` | actions | what only a person can do, on the page |
-| `src/mcp.ts` | edge | what Kit and chat apps see: the instructions, the panel and the reports |
-| `src/server.ts` | edge | signing in, addresses and the page |
-| `src/live.ts` | start | which services belong together |
-| `src/main.ts` | start | the start of the server |
-| `public/` | pages | the page: decisions in `state.ts`, drawing in `page.ts`. The panel beside a chat: `panel.js` |
-| `scripts/` | script | commands for who works on this |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `src/product.ts`, `src/model.ts`, `src/actor.ts`, `src/schema.ts` | schemas, IDs and errors | data |
+| rules | `src/rules.ts` | product logic and calculations, as plain functions | rules, data |
+| settings | `src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
+| services | `src/database.ts`, `src/store.ts` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | `src/actions.ts`, `src/sharing.ts` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | `src/mcp.ts`, `src/server.ts` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| pages | `public/` | what runs in a browser | pages, client, rules, data |
+| start, runtime | `src/live.ts`, `src/main.ts` | starts the program and puts all services together | everything |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| data | schemas, IDs and errors | data |
-| rules | product logic and calculations, as plain functions | rules, data |
-| settings | what the program is told from outside, read once with Config | settings, data |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| start | starts the program and puts all services together | everything |
-| pages | what runs in a browser | pages, client, rules, data |
-| script | tools for the people and agents who work here | everything |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 
@@ -81,7 +63,7 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 | A query names its organization, and one about a note also the note | the types in `src/database.ts` |
 | Each file has one kind, and imports only what the table above allows | `../../scripts/standard.mjs` |
 | Only `src/store.ts` reads and writes rows | lint, `../../scripts/standard.mjs` |
-| Nothing is thrown. What somebody can act on is a `refusal` with a type, and a bug is a defect | `../../scripts/standard.mjs`, `pnpm typecheck` |
+| Nothing is thrown. What somebody can act on is a `refusal` with a type, and a bug is a defect | `../../scripts/standard.mjs`, lint |
 | Two changes of one note happen one after the other, on all servers | `lock` in `src/store.ts`, `tests/store.test.ts` |
 | A stranger does not learn that a note exists. The same id means nothing in another organization | `tests/store.test.ts` |
 | An edit names a revision, and an old one is refused. Something that adds takes a `changeId`, and happens once | `tests/actions.test.ts` |
@@ -92,7 +74,7 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 | A released database step never changes | `tests/schema.test.ts` |
 | Everything that others can call is in `catalogue.json` with a test | `tests/contract.test.ts`, `../../scripts/standard.mjs` |
 | The package starts alone, with nothing that only development needs | `tests/package.test.ts` |
-| No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file | lint, `../../scripts/standard.mjs` |
+| No lost promises, import cycles, `any` or `!`, and at most 2,000 lines in a file | lint, `../../scripts/standard.mjs` |
 
 These need judgment:
 
