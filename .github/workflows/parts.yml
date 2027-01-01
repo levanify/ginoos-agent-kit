@@ -36,12 +36,15 @@ jobs:
           folder: ${{ matrix.folder }}
           needs: ${{ matrix.needs }}
       # The same script that an agent runs.
-      - run: pnpm -C "$FOLDER" run "$SCRIPT"
+      - run: |
+          # Only for a job that has a server: tests take an empty address for one that does not answer.
+          if [ -n "$POSTGRES" ]; then export TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres; fi
+          pnpm -C "$FOLDER" run "$SCRIPT"
         env:
           FOLDER: ${{ matrix.folder }}
           SCRIPT: ${{ matrix.script }}
           SHARD: ${{ matrix.shard }}
-          TEST_DATABASE_URL: ${{ matrix.postgres && 'postgres://postgres:test@localhost:5432/postgres' || '' }}
+          POSTGRES: ${{ matrix.postgres }}
           # The runner has Chrome, so nothing is downloaded.
           CHROMIUM: /usr/bin/google-chrome
           PRODUCER_HEADLESS_SHELL_PATH: /usr/bin/google-chrome
