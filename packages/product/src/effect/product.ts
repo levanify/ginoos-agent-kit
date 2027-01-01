@@ -72,7 +72,10 @@ export interface Refusals {
   readonly tooLarge: Refusal;
   /** The body is no JSON object. */
   readonly notJson: Refusal;
-  /** What the outside hears of a mistake of ours. The log has the rest. */
+  /**
+   * What the outside hears of a mistake of ours. The log has the rest, with a short reference: write `{reference}` into
+   * the message or into `next`, and whoever asks about it can quote it.
+   */
   readonly broken: Refusal;
   /** Left out: a protocol error. */
   readonly unknownTool?: (name: string) => Refusal;
@@ -111,7 +114,7 @@ export const usualRefusals: Refusals = {
     status: 500,
     code: "internal",
     message: "Something went wrong here, and it is not known whether anything was saved.",
-    next: "Look at what is there before you try again.",
+    next: "Look at what is there before you try again. If you ask somebody about this, quote {reference}.",
   },
   json: (refusal) => ({ error: { code: refusal.code, message: sayRefusal(refusal) } }),
   tool: refusedTool,
@@ -354,9 +357,29 @@ const resultOf = Effect.fnUntraced(function* <A>(
   if (error && isRefusal(error)) return Result.fail(error);
   if (error) return Result.fail(refusals.invalid(error.problems));
   // The server stops, or who asked went away. That is no mistake of ours.
-  if (!Cause.hasInterruptsOnly(exit.cause)) yield* logDefect(name, exit.cause, trace);
-  return Result.fail(refusals.broken);
+  if (Cause.hasInterruptsOnly(exit.cause)) return Result.fail(quoting(refusals.broken, undefined));
+  return Result.fail(quoting(refusals.broken, yield* logDefect(name, exit.cause, trace)));
 });
+
+const PLACE = / ?[^.]*\{reference\}[^.]*\.?/;
+/** Puts the reference where the words of the product have a place for it. Words without one stay the same object. */
+function quoting(broken: Refusal, reference: string | undefined): Refusal {
+  const { message, next } = broken;
+  if (!PLACE.test(message) && !PLACE.test(next ?? "")) return broken;
+  const say = (text: string) =>
+    reference === undefined
+      ? text.replace(PLACE, "").trim()
+      : text.replaceAll("{reference}", reference);
+  // Still of the class that the product gave it.
+  const own = Object.getOwnPropertyDescriptors({
+    ...{ message: say(message) || "That was stopped.", reference },
+    ...(next !== undefined && { next: say(next) }),
+  });
+  return Object.create(Object.getPrototypeOf(broken), {
+    ...Object.getOwnPropertyDescriptors(broken),
+    ...own,
+  });
+}
 
 export const isRespond = (error: unknown): error is Respond =>
   typeof error === "object" && error !== null && "_tag" in error && error._tag === "Respond";
@@ -371,6 +394,6 @@ export const outside = (
   if (error._tag === "Some" && (isRespond(error.value) || isRefusal(error.value)))
     return Effect.succeed(error.value);
   // Who asked went away. That is no mistake of ours, and nobody reads the answer.
-  if (Cause.hasInterruptsOnly(cause)) return Effect.succeed(broken);
-  return Effect.as(logDefect(where, cause, trace), broken);
+  if (Cause.hasInterruptsOnly(cause)) return Effect.succeed(quoting(broken, undefined));
+  return Effect.map(logDefect(where, cause, trace), (reference) => quoting(broken, reference));
 };

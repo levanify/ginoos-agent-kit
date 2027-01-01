@@ -10,6 +10,8 @@ export interface Refusal {
   readonly message: string;
   /** What to do now. It is said after the message. */
   readonly next?: string | undefined;
+  /** Of a mistake of ours: the same short text as in the log. */
+  readonly reference?: string | undefined;
   /** Goes out with the HTTP answer, such as `retry-after`. */
   readonly headers?: Readonly<Record<string, string>> | undefined;
 }
