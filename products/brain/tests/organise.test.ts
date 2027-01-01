@@ -726,8 +726,7 @@ describe("several calls at once", () => {
     fail: (prompt: string) => boolean = () => false,
     overlap = 0,
   ) => {
-    // Hold the first batch until all expected calls have started. Scheduling jitter on
-    // a busy database can easily exceed the mock's usual 20 ms processing time.
+    // Hold the first batch until all expected calls have started.
     const ready = Promise.withResolvers<void>();
     const m = {
       name: "by-content",
@@ -740,10 +739,7 @@ describe("several calls at once", () => {
         if (overlap) {
           if (m.running === overlap) ready.resolve();
           await ready.promise;
-        } else
-          await new Promise((r) => {
-            setTimeout(r, 20);
-          });
+        }
         m.running--;
         if (user.startsWith("# Older claims"))
           return { json: compare(user), inputTokens: 1, outputTokens: 1 };

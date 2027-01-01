@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must, until } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { LabelAnswer } from "../src/core/labeller.js";
 import { UnusableAnswer } from "../src/core/models.js";
@@ -457,8 +457,11 @@ it("finishes what a model is still asked when another document cannot be saved, 
   const model = new (class extends Labeller {
     override async complete(input: { system: string; user: string; schema: object }) {
       if (input.user.includes("Title: Slow"))
-        await new Promise((done) => {
-          setTimeout(done, 400);
+        await until(async () => {
+          const { rows } = await db.admin.query<{ was: boolean }>(
+            "select is_called as was from refused",
+          );
+          return rows[0]?.was;
         });
       return super.complete(input);
     }
@@ -467,8 +470,11 @@ it("finishes what a model is still asked when another document cannot be saved, 
   const long = (name: string) => `${name} pays. ${"The harbour is open today. ".repeat(800)}`;
   await brain.feed({ key: "q", title: "Quick", text: long("Unlucky Corp"), at: "2026-03-01" });
   await brain.feed({ key: "s", title: "Slow", text: long("Harbour Fund"), at: "2026-03-02" });
+  // A sequence goes on also where the transaction is taken back, so it tells when the label was refused.
+  await db.admin.query("create sequence refused");
+  await db.admin.query("grant usage on sequence refused to agent_brain_app");
   await db.admin.query(
-    "alter table labels add constraint unlucky check (value <> 'Unlucky Corp') not valid",
+    "alter table labels add constraint unlucky check (value <> 'Unlucky Corp' or nextval('refused') < 0) not valid",
   );
   try {
     await expect(brain.tend()).rejects.toThrow("unlucky");
@@ -486,5 +492,6 @@ it("finishes what a model is still asked when another document cannot be saved, 
     expect(model.asked).toHaveLength(2);
   } finally {
     await db.admin.query("alter table labels drop constraint unlucky");
+    await db.admin.query("drop sequence refused");
   }
 });

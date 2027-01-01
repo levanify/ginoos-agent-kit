@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "@agent-kit/database/effect";
-import { must } from "@agent-kit/testing";
+import { must, until } from "@agent-kit/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { Effect } from "effect";
@@ -121,6 +121,19 @@ it("keeps what an older database holds searchable after an upgrade, but not repl
 }, 90_000);
 
 const server = process.env.AGENT_BRAIN_TEST_DB;
+/** Whether a server has a connection of this kind. */
+async function isThere(url: string, which: string, value: unknown): Promise<boolean> {
+  const client = new pg.Client(url);
+  await client.connect();
+  try {
+    const { rowCount } = await client.query(`select 1 from pg_stat_activity where ${which}`, [
+      value,
+    ]);
+    return rowCount === 1;
+  } finally {
+    await client.end();
+  }
+}
 it.runIf(server)(
   "a connection that is lost in the middle of the work fails that work only",
   async () => {
@@ -130,9 +143,7 @@ it.runIf(server)(
       );
       await run(must(server), `select pg_terminate_backend(${pid})`);
       // An 'error' event that nobody listens to would end the process here, and the tests with it.
-      await new Promise((later) => {
-        setTimeout(later, 100);
-      });
+      await until(async () => !(await isThere(must(server), "pid = $1", pid)));
       return sql.query("select 1");
     });
     await expect(work).rejects.toThrow();
@@ -158,9 +169,7 @@ it.runIf(server)(
     const db = await openDb(few.url, { pool: 1 });
     try {
       const busy = db.admin.query("select pg_sleep(11)");
-      await new Promise((later) => {
-        setTimeout(later, 200);
-      });
+      await until(() => isThere(few.url, "query = $1 and state = 'active'", "select pg_sleep(11)"));
       const alone = runOn(
         db,
         Effect.flatMap(Database, (d) => d.one("select 1 as n")),

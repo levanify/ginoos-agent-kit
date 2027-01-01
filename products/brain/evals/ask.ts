@@ -54,7 +54,7 @@ await writeFile(
             brain: {
               type: "http",
               url: `${process.env.AGENT_BRAIN_URL}/mcp`,
-              headers: { Authorization: "Bearer ${AGENT_BRAIN_KEY}" },
+              headers: { Authorization: `Bearer \${AGENT_BRAIN_KEY}` },
             },
           }
         : {},

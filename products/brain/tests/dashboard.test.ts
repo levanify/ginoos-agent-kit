@@ -308,12 +308,10 @@ it("keeps the page that was opened last when an earlier one is slow", () =>
     await page.getByRole("heading", { name: "Sources" }).waitFor();
     const answered = page.waitForResponse("**/terms");
     go();
-    await answered;
+    await (await answered).finished();
+    // What the page does with an answer, it does before it has drawn twice.
     await page.evaluate(
-      () =>
-        new Promise((done) => {
-          setTimeout(done, 50);
-        }),
+      "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))",
     );
     expect(await page.locator("h1").textContent()).toBe("Sources");
   }));

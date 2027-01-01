@@ -55,14 +55,18 @@ it("saves what a request that was left behind is still writing when a server sto
   const db = await runtime.runPromise(Database);
   // Like a handler that got no answer in time: nobody interrupts it. Alone, the database would give it two seconds.
   let isSaved = false;
+  const begun = Promise.withResolvers<void>();
   const writes = Effect.runPromiseExit(
-    db.transaction(Effect.andThen(Effect.sleep("2700 millis"), db.one("select 1 as n"))),
+    db.transaction(
+      Effect.sync(begun.resolve).pipe(
+        Effect.andThen(Effect.sleep("2700 millis")),
+        Effect.andThen(db.one("select 1 as n")),
+      ),
+    ),
   ).then((exit) => {
     isSaved = exit._tag === "Success";
   });
-  await new Promise((later) => {
-    setTimeout(later, 100);
-  });
+  await begun.promise;
   await runtime.dispose();
   // The program ends here.
   expect(isSaved).toBe(true);

@@ -656,8 +656,7 @@ it("does not wait for a model when the server stops, and an answer that comes la
   const left = { lease_until: null, failures: 0, counted: 0, pending: 1 };
   expect(await now()).toEqual(left);
   must(answers)();
-  await new Promise((done) => {
-    setTimeout(done, 100);
-  });
+  // What the answer would still do stands in the line of the database before this.
+  expect(await now()).toEqual(left);
   expect(await now()).toEqual(left);
 });

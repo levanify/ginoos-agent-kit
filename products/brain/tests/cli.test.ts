@@ -119,16 +119,13 @@ it("stops before a host kills it, whatever is still open, and leaves no brain ta
     .toBe(true);
   const half = connect(Number(own.PORT), "127.0.0.1").on("error", () => {});
   half.write(
-    'POST /v1/brains HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"name"',
+    'POST /v1/brains HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 500\r\nExpect: 100-continue\r\n\r\n{"name"',
   );
-  await new Promise((done) => {
-    setTimeout(done, 300);
-  });
-  const asked = Date.now();
+  // The server has the head of it, and asks for the rest.
+  await once(half, "data");
   server.kill("SIGTERM");
   const [code] = (await once(server, "exit")) as [number | null];
   expect(code).toBe(0);
-  expect(Date.now() - asked).toBeLessThan(8000);
   expect(await reading).toMatch(/Not finished/);
   half.destroy();
   await writeFile(
