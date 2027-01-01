@@ -1,18 +1,18 @@
-import { ArrowUpRight, ChevronDown, X } from 'lucide-react'
-import type { Provider } from '../src/types.ts'
-import { Icon, Modal, ProviderIcon } from './common.tsx'
-import { useModel, useSend } from './page.ts'
-import { missingText } from './words.ts'
+import { ArrowUpRight, ChevronDown, X } from "lucide-react";
+import type { Provider } from "../src/types.ts";
+import { Icon, Modal, ProviderIcon } from "./common.tsx";
+import { useModel, useSend } from "./page.ts";
+import { missingText } from "./words.ts";
 
-const providerNames = { gmail: 'Gmail', outlook: 'Outlook' }
+const providerNames = { gmail: "Gmail", outlook: "Outlook" };
 export function Accounts() {
   const { info, accounts } = useModel(),
-    send = useSend()
+    send = useSend();
   const organizations = info.organizations ?? [],
-    several = organizations.length > 1
-  const close = () => send({ is: 'dialogShown', dialog: '' }),
+    several = organizations.length > 1;
+  const close = () => send({ is: "dialogShown", dialog: "" }),
     connect = (provider: Provider, accountId?: string) =>
-      send({ is: 'connectWanted', provider, ...(accountId && { accountId }) })
+      send({ is: "connectWanted", provider, ...(accountId && { accountId }) });
   return (
     <Modal title="Accounts" close={close}>
       <div className="modalhead">
@@ -34,21 +34,22 @@ export function Accounts() {
               <ProviderIcon provider={a.provider} />
               {[a.email, several && organizations.find((o) => o.id === a.organization)?.name]
                 .filter(Boolean)
-                .join(' · ')}
+                .join(" · ")}
               <ChevronDown />
             </summary>
             <p>
-              {a.error || (a.synced ? 'Last sync ' + new Date(a.synced).toLocaleString() : 'Sync pending')}
+              {a.error ||
+                (a.synced ? "Last sync " + new Date(a.synced).toLocaleString() : "Sync pending")}
             </p>
             {!!a.missing && <p>{missingText(a.missing)}</p>}
             {a.pushError && <p>Notifications unavailable. Polling for mail.</p>}
             <form
               onSubmit={(e) => {
-                e.preventDefault()
-                const data = new FormData(e.currentTarget)
-                const name = String(data.get('name')),
-                  signature = String(data.get('signature'))
-                send({ is: 'settingsWanted', accountId: a.id, name, signature })
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                const name = String(data.get("name")),
+                  signature = String(data.get("signature"));
+                send({ is: "settingsWanted", accountId: a.id, name, signature });
               }}
             >
               <label>
@@ -73,10 +74,10 @@ export function Accounts() {
               className="danger"
               onClick={() => {
                 const question =
-                  'Disconnect ' +
+                  "Disconnect " +
                   a.email +
-                  ' and remove its local mail? Revoke app access in your provider settings as well.'
-                if (confirm(question)) send({ is: 'disconnectWanted', accountId: a.id })
+                  " and remove its local mail? Revoke app access in your provider settings as well.";
+                if (confirm(question)) send({ is: "disconnectWanted", accountId: a.id });
               }}
             >
               Disconnect
@@ -88,7 +89,7 @@ export function Accounts() {
             Connect a mailbox for
             <select
               value={accounts.organization ?? organizations[0]?.id}
-              onChange={(e) => send({ is: 'organizationChosen', organization: e.target.value })}
+              onChange={(e) => send({ is: "organizationChosen", organization: e.target.value })}
             >
               {organizations.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -99,7 +100,7 @@ export function Accounts() {
           </label>
         )}
         {!info.demo &&
-          (['gmail', 'outlook'] as const).map((p) => (
+          (["gmail", "outlook"] as const).map((p) => (
             <button
               type="button"
               className="connect"
@@ -108,7 +109,7 @@ export function Accounts() {
               onClick={() => connect(p)}
             >
               <ProviderIcon provider={p} />
-              Connect {providerNames[p]} {!info.providers.includes(p) && '· setup required'}
+              Connect {providerNames[p]} {!info.providers.includes(p) && "· setup required"}
               <ArrowUpRight />
             </button>
           ))}
@@ -120,5 +121,5 @@ export function Accounts() {
         )}
       </section>
     </Modal>
-  )
+  );
 }

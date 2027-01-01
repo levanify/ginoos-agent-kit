@@ -1,19 +1,19 @@
 // The SDK with promises. It needs nothing but `fetch`, runs in the browser, and is published alone.
-import { callsOf, type Options, requestOf, type Way } from './calls.ts'
+import { callsOf, type Options, requestOf, type Way } from "./calls.ts";
 
-export type * from './types.ts'
+export type * from "./types.ts";
 
 export class MailError extends Error {
-  code: string
-  status: number
+  code: string;
+  status: number;
   constructor(code: string, message: string, status = 400) {
-    super(message)
-    this.code = code
-    this.status = status
+    super(message);
+    this.code = code;
+    this.status = status;
   }
 }
 interface Promised extends Way {
-  readonly Given: Promise<this['Answer']>
+  readonly Given: Promise<this["Answer"]>;
 }
 export function createMail(options: Options = {}) {
   /**
@@ -22,17 +22,19 @@ export function createMail(options: Options = {}) {
    */
   const ask = (path: string, body: unknown) => {
     try {
-      return Promise.resolve((options.fetch ?? globalThis.fetch)(...requestOf(path, body, options)))
+      return Promise.resolve(
+        (options.fetch ?? globalThis.fetch)(...requestOf(path, body, options)),
+      );
     } catch (cause) {
-      return Promise.reject(cause)
+      return Promise.reject(cause);
     }
-  }
+  };
   return callsOf<Promised>((path, body) =>
     ask(path, body).then((res) =>
       res.json().then((data) => {
-        if (!res.ok) throw new MailError(data.code, data.message, res.status)
-        return data
+        if (!res.ok) throw new MailError(data.code, data.message, res.status);
+        return data;
       }),
     ),
-  )
+  );
 }
