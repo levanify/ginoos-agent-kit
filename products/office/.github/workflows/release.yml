@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  # Rehearses the chosen branch, and publishes nothing.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
+jobs:
+  rehearse:
+    name: Build and rehearse
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      # Only to go back to 0.5.0, the last version that runs on Bun. Take it away after the next release.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.5.0'
+      - run: pnpm install --frozen-lockfile
+      - name: Compare the tag with the version and the changelog
+        id: version
+        run: |
+          version=$(node -e "console.log((await import('./packaging/image-tag.mjs')).version)")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          node packaging/release-text.mjs "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: docker pull postgres:16
+      - name: Put a browser where the guide looks for Chrome
+        run: |
+          (cd packages/checks && node node_modules/playwright-core/cli.js install --with-deps chromium)
+          found=$(find "$HOME/.cache/ms-playwright" -path '*chromium-*' -type f -name chrome | head -n 1)
+          test -x "$found"
+          sudo mkdir -p /opt/google/chrome
+          sudo ln -sf "$found" /opt/google/chrome/chrome
+      - name: Build, install, back up, restore, update from the version before and go back
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          before=$(git describe --tags --abbrev=0 --match 'v*' HEAD^)
+          sudo --preserve-env=PATH,HOME "$(command -v node)" packaging/rehearse.mjs --tag "$VERSION" --from "$before"
+      - if: failure()
+        run: find packaging/dist/rehearsal -name '*.log' -print -exec tail -n 60 {} \;
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rehearsal
+          path: packaging/dist/rehearsal
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: files
+          path: |
+            packaging/dist/SHA256SUMS
+            packaging/dist/office-*.tar.gz
+            packaging/dist/archives/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  publish:
+    name: Publish the release
+    needs: rehearse
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: files
+          path: files
+      - run: cd files && sha256sum --check SHA256SUMS
+      - name: Make a draft
+        run: |
+          node packaging/release-text.mjs "${TAG#v}" > notes.md
+          # Somebody without a terminal makes the tag on the page for a new release. That release is empty: take it away, and keep its tag.
+          empty=$(gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == env.TAG and .assets == []) | .id')
+          if [ -n "$empty" ]; then gh api --method DELETE "repos/$GH_REPO/releases/$empty"; fi
+          gh release create "$TAG" --verify-tag --draft --title "Agent Office SDK ${TAG#v}" \
+            --notes-file notes.md files/SHA256SUMS files/office-*.tar.gz files/archives/*.tgz
+      - name: Download the draft and compare
+        run: |
+          mkdir -p again/archives
+          gh release download "$TAG" --dir again
+          mv again/*.tgz again/archives/
+          cmp files/SHA256SUMS again/SHA256SUMS
+          cd again && sha256sum --check SHA256SUMS
+      - run: gh release edit "$TAG" --draft=false --latest

@@ -1,0 +1,246 @@
+import { randomBytes } from 'node:crypto'
+import { parseArgs } from 'node:util'
+import { holds, kinds, signedBy, talkTo } from './talk.mjs'
+import { tried } from './tried.mjs'
+
+const {
+  positionals: [given],
+  values: { 'without-pictures': noPictures },
+} = parseArgs({ allowPositionals: true, options: { 'without-pictures': { type: 'boolean', default: false } } })
+const { HOST_APP_SECRET: secret, TRY_KEY: ownKey } = process.env
+if (given === undefined || !URL.canParse(given) || (secret === undefined && ownKey === undefined)) {
+  process.stderr.write(
+    'Give the address of a running server:\n  node packaging/try.mjs http://localhost:4100\nSet HOST_APP_SECRET to the one of the server, or TRY_KEY to the key of an agent that you have connected\n',
+  )
+  process.exit(2)
+}
+const server = new URL(given).origin,
+  run = randomBytes(3).toString('hex')
+const { check, refuses, done } = tried()
+
+const { call, good, agent, changes, file } = talkTo(server)
+const signed = (name, agent) =>
+  signedBy(secret, server, {
+    id: `${name}-${run}`,
+    name: `Try ${name}`,
+    organisation: { id: `${name}-${run}`, name: `Organisation ${name} ${run}`, role: 'admin' },
+    agent,
+  })
+const agentOf = (name) => signed(name, { id: `agent-${name}-${run}`, name: 'Try' })
+
+async function tryKind(its, type) {
+  const { edits, shows, instead, then, part } = kinds[type] ?? {}
+  if (edits === undefined) {
+    check(`${type}: there is something to try`, false)
+    return undefined
+  }
+  const title = `Try ${run} ${type}`,
+    made = await its.overHttp('create', { type, title, changeId: its.changeId() }),
+    { id } = made,
+    read = () => its.overHttp('fetch', { id, what: 'content' })
+  check(`${type}: make one over HTTP`, made.status === 'done', made)
+  if (made.status !== 'done') return undefined
+  const first = await changes(its.overMcp, its, id, edits)
+  check(`${type}: change it over MCP`, first.status === 'done', first)
+  check(`${type}: the change is there`, holds(await read(), shows))
+  const second = await changes(its.overHttp, its, id, instead)
+  check(`${type}: change it over HTTP`, second.status === 'done' && holds(await read(), then), second)
+  const undone = await its.overMcp('undo', { of: [second.change], changeId: its.changeId() }),
+    after = await read()
+  check(
+    `${type}: undo takes the last change back, and no other`,
+    undone.status === 'done' && holds(after, shows) && !holds(after, then),
+    undone,
+  )
+  const office = await file(its, id, 'office'),
+    pdf = await file(its, id, 'pdf')
+  check(
+    `${type}: download the Office file`,
+    office.subarray(0, 2).toString() === 'PK' && office.includes(part),
+    office.length,
+  )
+  check(`${type}: download a PDF`, pdf.subarray(0, 5).toString() === '%PDF-' && pdf.includes('%%EOF'), pdf.length)
+  const picture = await its.overHttp('fetch', { id, what: 'picture' })
+  if (noPictures)
+    check(`${type}: the server says that it cannot draw a picture`, picture.refused === 'unsupported', picture.refused)
+  else
+    check(
+      `${type}: see a picture of it`,
+      Buffer.from(picture.picture ?? '', 'base64')
+        .subarray(1, 4)
+        .toString() === 'PNG',
+      picture,
+    )
+  const found = await its.overHttp('search', { query: title })
+  check(`${type}: find it`, found.results?.some((r) => r.id === id) === true, found.refused)
+  return { id, title, change: first.change }
+}
+async function tryPdf(its, deck) {
+  const bytes = await file(its, deck, 'pdf'),
+    sent = await its.overHttp('upload', { name: 'Try.pdf', size: bytes.length, changeId: its.changeId() })
+  const put = await fetch(sent.url, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/octet-stream' },
+    body: bytes,
+  })
+  const made = await its.overHttp('create', {
+      type: 'pdf',
+      title: `Try ${run} pdf`,
+      from: sent.uploadId,
+      changeId: its.changeId(),
+    }),
+    { id } = made
+  check('pdf: upload an ordinary PDF', put.ok && made.status === 'done', made)
+  if (made.status !== 'done') return
+  const look = async () => {
+    const reply = await its.overMcp('fetch', { id, what: 'object', place: 'pdf.content 1' }),
+      lines = (reply.objects ?? []).filter((one) => one.kind === 'line')
+    return { reply, lines, text: lines.map((one) => one.pdf.line.text).join(' ') }
+  }
+  const seen = async () => (await its.overHttp('fetch', { id, what: 'picture', place: 'page 1' })).picture ?? ''
+  const before = await look(),
+    picture = await seen(),
+    [line] = before.lines
+  check(
+    'pdf: read its lines and see the page',
+    line !== undefined && Buffer.from(picture, 'base64').subarray(1, 4).toString() === 'PNG',
+    before.reply,
+  )
+  if (line === undefined) return
+  const { request, seen: shown, revision } = before.reply,
+    edits = [{ edit: 'editPageText', revision, page: 1, lines: [{ id: line.id, text: 'Rewritten here' }] }]
+  const change = await its.overMcp('edit', {
+      id,
+      changeId: its.changeId(),
+      request,
+      seen: [shown],
+      baseRevision: revision,
+      edits,
+    }),
+    after = await look()
+  check(
+    'pdf: rewrite a line of it',
+    change.status === 'done' && after.text.includes('Rewritten here') && (await seen()) !== picture,
+    change,
+  )
+  const saved = await file(its, id, 'pdf')
+  check(
+    'pdf: download the changed PDF',
+    saved.subarray(0, 5).toString() === '%PDF-' && !saved.equals(bytes),
+    saved.length,
+  )
+  const undone = await its.overHttp('undo', { of: [change.change], changeId: its.changeId() })
+  check(
+    'pdf: undo brings the page back',
+    undone.status === 'done' && (await look()).text === before.text && (await seen()) === picture,
+    undone,
+  )
+}
+async function listens(id, key) {
+  const ticket = (await call('/v1/ticket', { key, body: {} })).said?.ticket,
+    socket = new WebSocket(`${server.replace(/^http/, 'ws')}/live`),
+    timer = AbortSignal.timeout(5_000)
+  return new Promise((resolve) => {
+    timer.addEventListener('abort', () => {
+      resolve('nothing')
+      socket.close()
+    })
+    socket.addEventListener('close', () => {
+      resolve('closed')
+    })
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({ kind: 'hello', id, ticket }))
+    })
+    socket.addEventListener('message', ({ data }) => {
+      const { kind } = JSON.parse(data)
+      resolve(kind)
+      socket.close()
+    })
+  })
+}
+async function tryToReach(name, stranger, person, theirs, own) {
+  const { id, title, change } = theirs,
+    { request, seen, revision } = await stranger.overHttp('fetch', { id: own })
+  await refuses(`${name}: read it`, () => stranger.overHttp('fetch', { id }))
+  await refuses(`${name}: read it over MCP`, () => stranger.overMcp('fetch', { id }))
+  await refuses(`${name}: change it`, () =>
+    stranger.overHttp('edit', {
+      id,
+      changeId: stranger.changeId(),
+      baseRevision: revision,
+      request,
+      seen: [seen],
+      edits: [{ edit: 'rename', title: 'mine' }],
+    }),
+  )
+  await refuses(`${name}: copy it`, () =>
+    stranger.overHttp('create', { type: 'spreadsheet', title: 'mine', from: id, changeId: stranger.changeId() }),
+  )
+  await refuses(`${name}: download it`, () => stranger.overHttp('download', { id, format: 'office' }))
+  await refuses(`${name}: undo a change in it`, () =>
+    stranger.overHttp('undo', { of: [change], changeId: stranger.changeId() }),
+  )
+  await refuses(`${name}: delete it`, () => stranger.overHttp('delete', { id, changeId: stranger.changeId() }))
+  await refuses(`${name}: share it`, () =>
+    person.overHttp('share', {
+      id,
+      change: { kind: 'give', to: `organization:second-${run}`, role: 'viewer' },
+      changeId: person.changeId(),
+    }),
+  )
+  const snapshot = await call(`/v1/files/${id}/snapshot`, { key: stranger.key }),
+    found = await stranger.overHttp('search', { query: title }),
+    live = await listens(id, stranger.key)
+  check(`${name}: get what the app opens`, snapshot.status === 404, snapshot.status)
+  check(`${name}: find it`, found.results?.length === 0, found)
+  check(`${name}: follow it live`, live === 'closed', live)
+}
+
+const health = await call('/health')
+check('the server is well', health.status === 200 && health.said?.status === 'done', health.status)
+const first = agent(ownKey ?? agentOf('first'))
+const { tools } = await first.tool('tools/list', {}),
+  { said: description } = await good('/v1/description')
+check(
+  'MCP lists its tools',
+  ['search', 'fetch', 'create', 'edit', 'undo'].every((name) => tools.some((t) => t.name === name)),
+  tools.length,
+)
+
+const offered = Object.keys(description.edits ?? {}).filter((name) => !['folder', 'file', 'pdf'].includes(name)),
+  made = []
+check(
+  'the server describes folder and shared file edits',
+  ['folder', 'file'].every((type) => Object.hasOwn(description.edits ?? {}, type)),
+)
+for (const type of offered) {
+  const one = await tryKind(first, type)
+  if (one !== undefined) made.push(one)
+}
+const deckHere = made[offered.indexOf('deck')]
+if (description.edits?.pdf !== undefined && deckHere !== undefined) await tryPdf(first, deckHere.id)
+check(
+  'the server offers all three editors',
+  Object.keys(kinds).every((type) => offered.includes(type)),
+)
+
+if (ownKey === undefined) {
+  const other = agent(agentOf('second')),
+    person = agent(signed('second')),
+    own = await other.overHttp('create', {
+      type: offered[0],
+      title: 'Separate workspace',
+      changeId: other.changeId(),
+    })
+  check('somebody of a second organisation can make files there', own.status === 'done', own)
+  for (const [i, one] of made.entries())
+    await tryToReach(`the second organisation cannot, ${offered[i]}`, other, person, one, own.id)
+} else process.stdout.write('      not tried: a second organisation, because this needs HOST_APP_SECRET\n')
+check(
+  'the first organisation hears its own file live',
+  made.length > 0 && (await listens(made[0].id, first.key)) === 'welcome',
+)
+const noKey = await call('/v1/search', { body: {} }),
+  wrongKey = await call('/v1/search', { key: 'ok_wrong', body: {} })
+check('without a key nothing opens', noKey.status === 401 && wrongKey.status === 401, [noKey.status, wrongKey.status])
+done()
