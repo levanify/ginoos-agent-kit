@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
+      proofs: ${{ steps.proofs.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +40,13 @@ jobs:
         env:
           # On `main`, what was there before the push.
           BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+      - id: proofs
+        # The parts with a bug fix. On `main` there is nothing to prove any more.
+        run: |
+          parts='[]'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then parts=$(node scripts/fails-first.ts --parts); fi
+          echo "$parts"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
   part:
     needs: plan
     if: needs.plan.outputs.jobs != '[]'
@@ -47,9 +55,15 @@ jobs:
       jobs: ${{ needs.plan.outputs.jobs }}
   proof:
     # A test for a bug fix has to fail on the code before it. Otherwise it would not see the mistake when it comes back.
-    if: github.event_name == 'pull_request'
+    needs: plan
+    if: needs.plan.outputs.proofs != '[]'
+    strategy:
+      # All of them, so that one push is enough to see each fix without a proof.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.proofs) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     services:
       postgres:
         # Some mistakes only show on a server.
@@ -67,6 +81,7 @@ jobs:
       - uses: ./.github/actions/prepare
       - run: node scripts/fails-first.ts
         env:
+          PART: ${{ matrix.part }}
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
           CHROMIUM: /usr/bin/google-chrome
   check:
@@ -81,9 +96,8 @@ jobs:
       PART: ${{ needs.part.result }}
       PROOF: ${{ needs.proof.result }}
       JOBS: ${{ needs.plan.outputs.jobs }}
-      EVENT: ${{ github.event_name }}
+      PROOFS: ${{ needs.plan.outputs.proofs }}
     steps:
       # Skipped is fine only when there was nothing to run.
       - run: '[[ "$PLAN $PART" = "success success" || ( "$PLAN $PART" = "success skipped" && "$JOBS" = "[]" ) ]]'
-      # On `main` there is nothing to prove any more.
-      - run: '[[ "$PROOF" = success || ( "$PROOF" = skipped && "$EVENT" = push ) ]]'
+      - run: '[[ "$PROOF" = success || ( "$PROOF" = skipped && "$PROOFS" = "[]" ) ]]'

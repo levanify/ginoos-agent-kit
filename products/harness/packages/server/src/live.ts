@@ -19,7 +19,7 @@ import {
   makeEngine,
   PartFailed,
 } from "@levanify/harness-core/effect";
-import { Context, Effect, Layer, Redacted, Schedule, Schema } from "effect";
+import { Context, Effect, Layer, Redacted, Schema } from "effect";
 import type { AppSetup } from "./app.ts";
 import { databaseLayer, filesLayer } from "./database.ts";
 import { type HostSetup, hostLayer } from "./host.ts";
@@ -78,14 +78,6 @@ export const mayListen = ({ login }: Pick<ServerSetup, "login">, host: string) =
     ? new SetupWrong({ message: "This machine's login may only be used by this machine." })
     : Effect.void;
 
-/** Images whose conversation is gone, or that were never saved. */
-const Sweeper = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const { sweep } = yield* Files;
-    const one = Effect.ignore(sweep, { log: "Error", message: "Old files were not removed." });
-    yield* Effect.forkScoped(Effect.repeat(Effect.delay(one, "1 hour"), Schedule.forever));
-  }),
-);
 const gatewayLayer = (trustedHosts: readonly string[]) =>
   Layer.effectContext(
     Effect.map(makeGateway({ trustedHosts }), (gateway) =>
@@ -125,7 +117,8 @@ export const live = (setup: ServerSetup) =>
         sandbox || setup.unsafeWorkspaceTools ? (["mcp", "workspace"] as const) : ["mcp" as const];
       return engineLayer({ harnesses, models, tools, limits }).pipe(
         Layer.provideMerge(hostLayer({ ...setup, harnesses, minutes })),
-        Layer.provideMerge(Layer.mergeAll(storeLayer, vaultLayer(setup.masterKey), Sweeper)),
+        // Images whose conversation is gone, or that were never saved, are removed by the last one.
+        Layer.provideMerge(Layer.mergeAll(storeLayer, vaultLayer(setup.masterKey), Files.sweeping)),
         Layer.provideMerge(
           Layer.mergeAll(
             filesLayer(setup.bucket),
