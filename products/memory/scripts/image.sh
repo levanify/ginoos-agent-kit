@@ -6,8 +6,9 @@ source ../../scripts/image-lib.sh
 work=$(mktemp -d)
 key=$(openssl rand -hex 24)
 port=$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')
-# Settings of its own, whatever stands in the .env of this folder.
-printf 'POSTGRES_PASSWORD=%s\nOWNER_KEY=%s\nPORT=%s\n' "$(openssl rand -hex 24)" "$key" "$port" > "$work/.env"
+# Settings of its own, whatever stands in the .env of this folder. The commands below run in the container, where the port is 7490.
+printf 'POSTGRES_PASSWORD=%s\nOWNER_KEY=%s\nPORT=%s\nAGENT_MEMORY_ORIGIN=http://127.0.0.1:7490\n' \
+  "$(openssl rand -hex 24)" "$key" "$port" > "$work/.env"
 printf 'services:\n  server:\n    image: %s\n    env_file: !override [%s]\n' "${1:-$run}" "$work/.env" > "$work/own.yaml"
 compose() { docker compose --project-name "$run" --env-file "$work/.env" --file compose.yaml --file "$work/own.yaml" "$@"; }
 end() {
