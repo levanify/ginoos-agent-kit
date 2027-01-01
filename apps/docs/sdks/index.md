@@ -27,4 +27,4 @@ Every SDK runs independently. Combine them with Access for single sign-in, and c
 - **No AI key required to start.** Adding a model key unlocks chat in Harness, automatic labels and facts in Brain, fact extraction in Memory, and AI fields in Tables.
 - **Flexible sign-in.** Run solo with an owner key, share with a team via Access, or plug into your own app's authentication.
 - **Least-privilege agents.** An agent can never see or do more than the user it acts for.
-- **Open source.** Licensed under Apache-2.0 (Office is MIT).
+- **Open source.** Licensed under Apache-2.0.

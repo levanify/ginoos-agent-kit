@@ -113,7 +113,7 @@ export const OPERATOR_INPUTS: {
 } = {
   server: dropping({}),
   begin: dropping({ name: Text, email: Text }),
-  organization: dropping({ name: Text }),
+  organization: dropping({ name: Text, reference: optional(text(100, 1)) }),
   invite: dropping({ organization: Name, email: Text, role: Literals(["admin", "member"]) }),
   connect: dropping(Project),
   update: dropping({ ...Project, id: Name }),

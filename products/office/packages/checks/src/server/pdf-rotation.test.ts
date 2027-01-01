@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { byDefault, actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { pdfPages, picturePainter } from '@office/server'
 import { expect, it } from 'vitest'
@@ -26,9 +27,7 @@ it('L09 composes the placement and crop with a quarter turn on a hand-written PD
 type Connect = (who: Caller) => OfficeActionClient
 async function compare(surface: 'sdk' | 'http' | 'mcp', via: (origin: string) => Connect) {
   const place = await makePlace(),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const origin = 'http://127.0.0.1:' + port
   const painter = await picturePainter(new URL('../../../draw/fonts/', import.meta.url))
   const launch = () => openOffice(place, { types: [pdfPages()], origin, painter })

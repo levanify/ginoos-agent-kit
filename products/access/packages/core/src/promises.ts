@@ -186,7 +186,7 @@ export function createAccess(
     start(
       services,
       route(request, auth).pipe(
-        Effect.catchCause((cause) => broken(errorOf(Cause.squash(cause)))),
+        Effect.catchCause((cause) => broken(request, errorOf(Cause.squash(cause)))),
         Effect.flatMap(secured),
       ),
     );

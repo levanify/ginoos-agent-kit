@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { turnedInto } from '@office/core'
@@ -26,10 +27,7 @@ describe('the server over HTTP', () => {
   let acme: Company
   beforeAll(async () => {
     place = await makePlace()
-    const first = openOffice(place),
-      listening = await first.listen({ port: 0 }),
-      { port } = listening
-    await first.close()
+    const port = await freePort()
     origin = `http://127.0.0.1:${port}`
     place = { ...place, people: somePeople(origin) }
     office = openOffice(place, { origin })

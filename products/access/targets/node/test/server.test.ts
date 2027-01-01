@@ -39,9 +39,9 @@ async function run(port: number, env: Record<string, string> = {}) {
     origin: `http://localhost:${port}`,
     output: () => output,
     exited,
-    /** Hosts kill what takes much longer. */
+    /** Docker kills what takes longer. */
     async stop() {
-      const gone = once(running, "exit", { signal: AbortSignal.timeout(15_000) });
+      const gone = once(running, "exit", { signal: AbortSignal.timeout(10_000) });
       running.kill("SIGTERM");
       const [code] = await gone;
       return code as number | null;
@@ -142,6 +142,56 @@ test("stops cleanly while it still waits for its database", async () => {
   expect(server.output()).not.toContain("is running at");
   socket.destroy();
   silent.close();
+});
+
+/** Says yes to every statement and has no rows, until nobody hears from it any more. */
+async function silentLater() {
+  const message = (type: string, body: Buffer | string = "") => {
+    const head = Buffer.from(`${type}0000`);
+    head.writeInt32BE(4 + Buffer.byteLength(body), 1);
+    return Buffer.concat([head, Buffer.from(body)]);
+  };
+  const ready = message("Z", "I");
+  const yes = message("C", "OK\0");
+  const answers: Record<string, Buffer> = {
+    ...{ P: message("1"), B: message("2"), D: message("n"), E: yes, S: ready },
+    Q: Buffer.concat([yes, ready]),
+  };
+  const silence = Promise.withResolvers<void>();
+  let isSilent = false;
+  const database = createServer((socket) => {
+    socket.once("data", () => {
+      socket.write(Buffer.concat([message("R", Buffer.alloc(4)), ready]));
+      socket.on("data", (asked: Buffer) => {
+        if (isSilent) return silence.resolve();
+        for (let at = 0; at < asked.length; at += 1 + asked.readInt32BE(at + 1))
+          socket.write(answers[String.fromCharCode(asked[at] ?? 0)] ?? "");
+      });
+    });
+  }).listen(0, "127.0.0.1");
+  await once(database, "listening");
+  return {
+    url: `postgres://somebody@127.0.0.1:${(database.address() as AddressInfo).port}/access`,
+    /** Ends when somebody has asked in vain. */
+    silence() {
+      isSilent = true;
+      return silence.promise;
+    },
+    close: () => database.close(),
+  };
+}
+test("stops in time when its database does not answer a request", async () => {
+  const database = await silentLater();
+  const server = await run(await freePort(), { DATABASE_URL: database.url });
+  await vi.waitFor(() => expect(server.output()).toContain("is running at"), 15_000);
+  const silence = database.silence();
+  const unanswered = fetch(`${server.origin}/v1/identity`, {
+    ...{ method: "POST", headers: { authorization: `Basic ${btoa("prj_a:b")}` }, body: "{}" },
+  }).catch(() => {});
+  await silence;
+  expect(await server.stop()).toBe(0);
+  await unanswered;
+  database.close();
 });
 
 test.each([

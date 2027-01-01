@@ -147,6 +147,9 @@ A restore opens first for us alone. A script goes through the list, reports ever
 
 - `agentWork` is for one organisation and one day, `agentWorkOfAllTrials` for all trials together and one day, and `requests` for one minute. `null` means without a limit, except for `agentWorkOfAllTrials`.
 - The server sends `{ "from", "to", "subject", "text" }` to the address, with the secret as a bearer token. `"letters": "print"` writes each letter to the terminal instead, to try it on this Mac: `OFFICE_TRIAL_FILE=trial.json pnpm start`.
+- A letter has ten seconds, and counts as sent when the service said that it took it. Locking and deleting count from then. So as long as a letter does not go, nothing is locked or deleted.
+- If the service surely did not take it, it is tried five times, at least five minutes apart, and again from the next day on. That is so when the service cannot be reached, or answers with a status such as 400, 429 or 503. After 408, 500, 502, 504, no answer or a line that was cut, nobody knows. Then it goes again about a day later.
+- After three days in a row on which nobody knows, the letter counts as sent, because some services send and still never answer. The log then has an error with the name of the organisation. Ask them whether the letter came.
 - The letters go to the administrators, at the addresses that Agent Access knows.
 - Not tried yet: a real service for letters. Not built yet: payment. Without a payment company, a trial that has ended can be read and downloaded, and nothing is deleted.
 

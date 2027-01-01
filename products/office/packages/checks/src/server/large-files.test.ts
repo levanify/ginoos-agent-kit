@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { giving, isRefusal, refuse, type Refusal } from '@office/core'
@@ -18,12 +19,6 @@ import {
 } from './test-office.ts'
 
 const fontFolder = new URL('../../../draw/fonts/', import.meta.url)
-const portFor = async (place: Place): Promise<number> => {
-  const first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
-  return port
-}
 const sendFile = async (who: Caller, name: string, bytes: Uint8Array): Promise<string> => {
   const sent = await who.do('upload', { name, size: bytes.length }),
     arrived = await fetch(idIn(sent, 'url'), {
@@ -47,7 +42,7 @@ describe('files that are hard to read', () => {
     const report = (error: unknown): void => {
         told.push(String(error))
       },
-      port = await portFor(place)
+      port = await freePort()
     office = openOffice(place, {
       origin: `http://127.0.0.1:${port}`,
       report,
@@ -122,7 +117,7 @@ describe('spreadsheets worked out in workers', () => {
     const report = (error: unknown): void => {
         process.stderr.write(`${String(error)}\n`)
       },
-      port = await portFor(place)
+      port = await freePort()
     office = openOffice(place, {
       origin: `http://127.0.0.1:${port}`,
       report,
@@ -202,7 +197,7 @@ describe('spreadsheets worked out in workers', () => {
   )
   it('T14 gives the file back as it was uploaded although no worker can check it, and says so [cap:WORK-H1]', async () => {
     const inner = fileWorkers(fontFolder, () => undefined, { secondsToStart: 300 }),
-      port = await portFor(place)
+      port = await freePort()
     const run: typeof inner.run = async (name, takes, whose) =>
       String(name) === 'write'
         ? refuse('too_large', 'This needs more memory than a worker has')

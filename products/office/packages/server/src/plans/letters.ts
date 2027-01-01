@@ -1,3 +1,5 @@
+import { Schema } from 'effect'
+
 export interface Letter {
   readonly which: 'first' | 'last'
   readonly organisation: string
@@ -6,6 +8,18 @@ export interface Letter {
   readonly text: string
 }
 export type SendLetter = (letter: Letter) => Promise<void>
+
+const beforeSending =
+  /^(E(CONNREFUSED|NOTFOUND|AI_AGAIN|HOSTUNREACH|NETUNREACH|DNS|TLS|AUTH|NOAUTH|ENVELOPE|MESSAGE)|(CONNECTION|GREETING|DNS)_TIMEOUT|UND_ERR_CONNECT_TIMEOUT)$/
+const isCoded = Schema.is(Schema.Struct({ code: Schema.String })),
+  hasCause = Schema.is(Schema.Struct({ cause: Schema.Unknown })),
+  saysSo = Schema.is(Schema.Struct({ maybeTaken: Schema.Literal(true) })),
+  isBrokenOff = Schema.is(Schema.Struct({ name: Schema.Literals(['AbortError', 'TimeoutError']) }))
+export const mayHaveBeenTaken = (error: unknown): boolean => {
+  if (saysSo(error) || isBrokenOff(error)) return true
+  const coded = [error, hasCause(error) ? error.cause : undefined].filter(isCoded)
+  return coded.length > 0 && !coded.some(({ code }) => beforeSending.test(code))
+}
 
 const inWords = (at: Date): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(at)
