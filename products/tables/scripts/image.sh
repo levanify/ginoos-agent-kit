@@ -33,6 +33,6 @@ start folder --volume "$run:/data"
 use folder
 # The same again on a Postgres server, which starts empty.
 start_postgres
-start server --tmpfs /data --env DATABASE_URL="$DATABASE"
+start server --volume /data --env DATABASE_URL="$DATABASE"
 use server
 docker exec "$run-db" psql --username postgres --tuples-only --command "SELECT title FROM bases" | grep --word-regexp Teas > /dev/null
