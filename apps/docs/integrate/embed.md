@@ -22,7 +22,7 @@ Anyone already signed in to Access is redirected straight to the base. Be sure t
 
 Products block iframe embedding by default to protect users from clickjacking, and there isn't a built-in setting to allow specific parent origins yet.
 
-The demo solves this with a small reverse proxy in front of each product that updates the `Content-Security-Policy` header so only the demo can frame it (while also forwarding WebSockets). See [`server/proxy.ts`](https://github.com/levanify/agent-kit-demo-app/blob/main/server/proxy.ts).
+The demo solves this with a small reverse proxy in front of each product that updates the `Content-Security-Policy` header so only the demo can frame it (while also forwarding WebSockets). See [`server/proxy.ts`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/demo/server/proxy.ts).
 
 Two requirements apply for sign-in to work inside an iframe:
 

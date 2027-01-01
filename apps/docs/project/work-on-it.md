@@ -44,7 +44,7 @@ Then follow [Build your own product](/integrate/your-product) to customize and c
 | A specific product | `products/<name>`, linked from its [SDK page](/sdks/) |
 | Identity, sign-in, and permits | [`products/access`](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) |
 | The MCP gateway, shared code, and the rules for all | [The top](https://github.com/levanify/ginoos-agent-kit) |
-| Local orchestration, setup script, and demo app | [agent-kit-demo-app](https://github.com/levanify/agent-kit-demo-app) |
+| Local orchestration, setup script, and demo app | [`apps/demo`](https://github.com/levanify/ginoos-agent-kit/tree/main/apps/demo) |
 | This documentation site | [`apps/docs`](https://github.com/levanify/ginoos-agent-kit/tree/main/apps/docs) |
 
 ## Releasing a version

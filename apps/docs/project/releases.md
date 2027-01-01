@@ -28,7 +28,7 @@ git clone --branch %crm-tag% --depth 1 https://github.com/levanify/ginoos-agent-
 
 ## The demo {#the-demo}
 
-The [demo](/start/quick-start) and its [setup program](/start/set-up) have a version of their own. Each installs a fixed set of versions, which can be a step behind the table above. [`kit/pins.json`](https://github.com/levanify/agent-kit-demo-app/blob/main/kit/pins.json) names them.
+The [demo](/start/quick-start) and its [setup program](/start/set-up) have a version of their own. Each installs a fixed set of versions, which can be a step behind the table above. [`kit/pins.json`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/demo/kit/pins.json) names them.
 
 To update a setup, stop it with `--stop`, get the new setup program, and start it again in the same folder. It copies all data to `.agent-kit/backups/` before the new versions open it.
 

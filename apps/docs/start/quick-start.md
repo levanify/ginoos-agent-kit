@@ -14,9 +14,10 @@ The demo bundles a chat interface alongside the workspace products, preloaded wi
 ## Start the demo
 
 ```sh
-git clone --branch %demo-tag% https://github.com/levanify/agent-kit-demo-app.git
-cd agent-kit-demo-app
-pnpm install
+git clone --depth 1 https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit
+scripts/install.sh apps/demo
+cd apps/demo
 pnpm run setup
 pnpm run build
 pnpm start
@@ -39,4 +40,4 @@ Each step turns green once its output has been read back and verified. See [Tour
 
 Open **Your kit** and add an API key for Claude, GPT, or Gemini. Your key is stored encrypted and used only for your account. Once saved, you can use the chat and run the final step of the tour.
 
-To run fewer products, configure shared keys, stop the demo, or wipe its data, see the [demo README](https://github.com/levanify/agent-kit-demo-app). Run into an issue? Check [Troubleshooting](/integrate/troubleshooting).
+To run fewer products, configure shared keys, stop the demo, or wipe its data, see the [demo README](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/demo/README.md). Run into an issue? Check [Troubleshooting](/integrate/troubleshooting).
