@@ -1,38 +1,798 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  // Only rules that catch mistakes. Formatting and taste are left to whoever writes the code.
-  "plugins": ["typescript", "import"],
-  "options": { "typeAware": true },
-  "categories": { "correctness": "off" },
-  "ignorePatterns": ["dist"],
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "ignorePatterns": [
+    "**/vendor/**",
+    "**/dist/**",
+    "**/reference/**",
+    "**/fixtures/**",
+    "**/generated/**",
+    "**/generated.*",
+    "**/*.generated.*",
+    "**/*.data.*"
+  ],
   "rules": {
-    "typescript/no-floating-promises": "error",
-    "typescript/no-misused-promises": "error",
-    "typescript/await-thenable": "error",
-    "typescript/switch-exhaustiveness-check": "error",
-    "typescript/no-explicit-any": "error",
     "typescript/no-unnecessary-condition": "error",
     "typescript/no-unnecessary-type-assertion": "error",
-    "typescript/restrict-template-expressions": "error",
-    "typescript/only-throw-error": "error",
-    "typescript/ban-ts-comment": "error",
-    "import/no-cycle": "error",
-    "eslint/no-unused-vars": ["error", { "varsIgnorePattern": "^_", "argsIgnorePattern": "^_" }],
-    "eslint/eqeqeq": "error"
+    "typescript/restrict-template-expressions": "error"
   },
   "overrides": [
-    // Who may import whom, as in docs/architecture.md. `src/cli.ts` ties everything together and may import all of it.
-    { "files": ["src/types.ts"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["./*", "../*"], "message": "types.ts is what every part shares, so it imports none of them." }] }] } },
-    { "files": ["src/core/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [
-      { "group": ["../server/**", "../adapters/**", "../client/**", "../importers/**", "../cli/**", "../cli.js"], "message": "core knows nothing of what is built on it. Pass in what it needs." },
-      { "group": ["hono", "hono/*", "@hono/*", "@modelcontextprotocol/*"], "message": "core has no HTTP and no MCP. That belongs in src/server." }] }] } },
-    { "files": ["src/server/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["../adapters/**", "../importers/**", "../cli/**", "../../adapters/**", "../../importers/**", "../../cli/**"], "message": "The server runs without the parts that live on a user's computer." }] }] } },
-    { "files": ["src/client/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["*", "!../types.js"], "message": "The client library depends on nothing but ../types.js, and on that only for types." }] }] } },
-    { "files": ["src/importers/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["../core/**", "../server/**", "../adapters/**", "../client/**", "../cli/**"], "message": "An importer reads files and yields turns. It does not store them." }] }] } },
-    { "files": ["src/adapters/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["../core/**", "../server/**", "../importers/**", "../cli/**", "../cli.js", "../../core/**", "../../server/**", "../../importers/**", "../../cli/**"], "message": "Hooks load before every prompt and talk to the server over HTTP. Loading the server's code would slow each one." }] }] } },
-    // Plain JavaScript that only pretends to be the server.
-    { "files": ["web/dev/**"], "rules": { "typescript/restrict-template-expressions": "off", "typescript/no-unnecessary-condition": "off" } },
-    // Tests look into JSON of other programs, and hand async functions to node:http.
-    { "files": ["tests/**"], "rules": { "typescript/no-explicit-any": "off", "typescript/no-misused-promises": "off", "typescript/switch-exhaustiveness-check": "off", "typescript/no-unnecessary-condition": "off", "typescript/restrict-template-expressions": "off" } }
+    {
+      "files": ["web/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "pages"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["evals/**", "models/**", "scripts/**"],
+      "rules": {
+        "effecttsgo/abort-controller-in-effect": "off",
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/crypto-random-uuid-in-effect": "off",
+        "effecttsgo/effect-fn-opportunity": "off",
+        "effecttsgo/effect-try-without-catch": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-console-in-effect": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/global-error-in-effect-catch": "off",
+        "effecttsgo/global-error-in-effect-failure": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-random-in-effect": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/global-timers-in-effect": "off",
+        "effecttsgo/leaking-requirements": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/no-static-layer-on-service": "off",
+        "effecttsgo/prefer-schema-tagged-error": "off",
+        "effecttsgo/prefer-unsafe-constructor": "off",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "effecttsgo/promise-all-in-effect": "off",
+        "effecttsgo/promise-race-in-effect": "off",
+        "effecttsgo/run-effect-inside-effect": "off",
+        "effecttsgo/schema-class-missing-brand": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/schema-sync-in-effect": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/try-catch-in-effect-gen": "off",
+        "effecttsgo/unknown-in-effect-catch": "off",
+        "effecttsgo/unsafe-effect-type-assertion": "off",
+        "effecttsgo/yield-in-call-argument": "off",
+        "eslint/no-script-url": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": "off",
+        "kit/keep-cause": "off",
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-dying-loop": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": ["tests/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/abort-controller-in-effect": "off",
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/crypto-random-uuid-in-effect": "off",
+        "effecttsgo/effect-fn-opportunity": "off",
+        "effecttsgo/effect-try-without-catch": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-console-in-effect": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/global-error-in-effect-catch": "off",
+        "effecttsgo/global-error-in-effect-failure": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-random-in-effect": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/global-timers-in-effect": "off",
+        "effecttsgo/leaking-requirements": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/no-static-layer-on-service": "off",
+        "effecttsgo/prefer-schema-tagged-error": "off",
+        "effecttsgo/prefer-unsafe-constructor": "off",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "effecttsgo/promise-all-in-effect": "off",
+        "effecttsgo/promise-race-in-effect": "off",
+        "effecttsgo/run-effect-inside-effect": "off",
+        "effecttsgo/schema-class-missing-brand": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/schema-sync-in-effect": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/try-catch-in-effect-gen": "off",
+        "effecttsgo/unknown-in-effect-catch": "off",
+        "effecttsgo/unsafe-effect-type-assertion": "off",
+        "effecttsgo/yield-in-call-argument": "off",
+        "eslint/no-script-url": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": "off",
+        "kit/keep-cause": "off",
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-dying-loop": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-real-clock": "error",
+        "kit/no-real-wait": "error",
+        "kit/no-replaced-modules": "error",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/no-misused-promises": [
+          "error",
+          {
+            "checksVoidReturn": false
+          }
+        ],
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": ["src/adapters/**", "src/cli.ts", "src/cli/**", "src/client/**"],
+      "rules": {
+        "effecttsgo/abort-controller-in-effect": "off",
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/crypto-random-uuid-in-effect": "off",
+        "effecttsgo/effect-fn-opportunity": "off",
+        "effecttsgo/effect-try-without-catch": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-console-in-effect": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/global-error-in-effect-catch": "off",
+        "effecttsgo/global-error-in-effect-failure": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-random-in-effect": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/global-timers-in-effect": "off",
+        "effecttsgo/leaking-requirements": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/no-static-layer-on-service": "off",
+        "effecttsgo/prefer-schema-tagged-error": "off",
+        "effecttsgo/prefer-unsafe-constructor": "off",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "effecttsgo/promise-all-in-effect": "off",
+        "effecttsgo/promise-race-in-effect": "off",
+        "effecttsgo/run-effect-inside-effect": "off",
+        "effecttsgo/schema-class-missing-brand": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/schema-sync-in-effect": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/try-catch-in-effect-gen": "off",
+        "effecttsgo/unknown-in-effect-catch": "off",
+        "effecttsgo/unsafe-effect-type-assertion": "off",
+        "effecttsgo/yield-in-call-argument": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": "off",
+        "kit/keep-cause": "off",
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-dying-loop": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/core/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "services"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/server/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "edge"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/errors.ts", "src/types.ts", "src/version.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["src/input.ts", "src/turns.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "rules"
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["src/effect.ts"],
+      "rules": {
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/runtime.ts"],
+      "rules": {
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "runtime"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/importers/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "client"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/settings.ts"],
+      "rules": {
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "settings"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["web/dev/**"],
+      "rules": {
+        "effecttsgo/abort-controller-in-effect": "off",
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/crypto-random-uuid-in-effect": "off",
+        "effecttsgo/effect-fn-opportunity": "off",
+        "effecttsgo/effect-try-without-catch": "off",
+        "effecttsgo/global-console-in-effect": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/global-error-in-effect-catch": "off",
+        "effecttsgo/global-error-in-effect-failure": "off",
+        "effecttsgo/global-random-in-effect": "off",
+        "effecttsgo/global-timers-in-effect": "off",
+        "effecttsgo/leaking-requirements": "off",
+        "effecttsgo/no-static-layer-on-service": "off",
+        "effecttsgo/prefer-schema-tagged-error": "off",
+        "effecttsgo/prefer-unsafe-constructor": "off",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "effecttsgo/promise-all-in-effect": "off",
+        "effecttsgo/promise-race-in-effect": "off",
+        "effecttsgo/run-effect-inside-effect": "off",
+        "effecttsgo/schema-class-missing-brand": "off",
+        "effecttsgo/schema-sync-in-effect": "off",
+        "effecttsgo/try-catch-in-effect-gen": "off",
+        "effecttsgo/unknown-in-effect-catch": "off",
+        "effecttsgo/unsafe-effect-type-assertion": "off",
+        "effecttsgo/yield-in-call-argument": "off",
+        "eslint/no-script-url": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": "off",
+        "kit/keep-cause": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-dying-loop": "off",
+        "kit/no-or-die": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": [
+        "src/core/access.ts",
+        "src/core/records.ts",
+        "src/core/text.ts",
+        "src/core/when.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "rules"
+          }
+        ],
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["src/server/api.ts", "src/server/tools.ts"],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "actions"
+          }
+        ],
+        "kit/no-catch-all": "error"
+      }
+    },
+    {
+      "files": ["src/core/schema.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["src/server/main.ts"],
+      "rules": {
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "start"
+          }
+        ],
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["src/server/index.ts"],
+      "rules": {
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index"
+          }
+        ],
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["src/server/callers.ts", "src/server/doing.ts", "src/server/lanes.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "services"
+          }
+        ],
+        "kit/no-catch-all": "error"
+      }
+    },
+    {
+      "files": ["src/importers/run.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "start"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off"
+      }
+    },
+    {
+      "files": ["src/server/who-decides.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-catch-all": "error",
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["src/core/cross-encoder-process.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "start"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["src/types.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["./*", "../*"],
+                "message": "types.ts is what every part shares, so it imports none of them."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../server/**"],
+                "message": "core knows nothing of what is built on it. Pass in what it needs."
+              },
+              {
+                "group": ["hono", "hono/*", "@hono/*", "@modelcontextprotocol/*"],
+                "message": "core has no HTTP and no MCP. That belongs in src/server."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/server/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../adapters/**",
+                  "../importers/**",
+                  "../cli/**",
+                  "../../adapters/**",
+                  "../../importers/**",
+                  "../../cli/**"
+                ],
+                "message": "The server runs without the parts that live on a user's computer."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/client/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!../types.js"],
+                "message": "The client library depends on nothing but ../types.js, and on that only for types."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/importers/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../core/**",
+                  "../server/**",
+                  "../adapters/**",
+                  "../client/**",
+                  "../cli/**"
+                ],
+                "message": "An importer reads files and yields turns. It does not store them."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/adapters/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../core/**",
+                  "../server/**",
+                  "../importers/**",
+                  "../cli/**",
+                  "../cli.js",
+                  "../../core/**",
+                  "../../server/**",
+                  "../../importers/**",
+                  "../../cli/**"
+                ],
+                "message": "Hooks load before every prompt and talk to the server over HTTP. Loading the server's code would slow each one."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["web/dev/**"],
+      "rules": {
+        "typescript/restrict-template-expressions": "off",
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off",
+        "typescript/restrict-template-expressions": "off"
+      }
+    }
   ]
 }

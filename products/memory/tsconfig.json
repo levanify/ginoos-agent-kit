@@ -1,11 +1,23 @@
 {
   // Everything that is TypeScript here, so that an editor, the linter and CI check tests as strictly as the program. tsconfig.build.json makes dist/.
-  "extends": "./effect.json",
+  "extends": "../../effect.json",
   "compilerOptions": {
-    "target": "ES2024", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2024"],
-    "types": ["node"], "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true,
-    "noImplicitReturns": true, "noFallthroughCasesInSwitch": true, "noUncheckedSideEffectImports": true,
-    "noUnusedLocals": true, "noUnusedParameters": true, "exactOptionalPropertyTypes": true, "verbatimModuleSyntax": true, "skipLibCheck": true,
+    "target": "ES2024",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
     "noEmit": true
   },
   "include": ["src", "tests", "evals", "vitest.config.ts"]
