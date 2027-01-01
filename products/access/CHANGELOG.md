@@ -7,6 +7,7 @@ Agent Access is now in the repository [ginoos-agent-kit](https://github.com/leva
 
 - The server can be stopped from its first moment on, also while it waits for its database. Before, a stop in that time
   ended it with nothing closed.
+- It also ends in nine seconds when its database does not answer. Before, it took 25, and Docker kills it after ten.
 - After a sign-out that the database refused, the later tries go on whatever goes wrong, and each has five seconds. If none
   works, the log says so.
 - What agents did is sent again when Agent Access or a `call` of your own does not answer for 15 seconds. Before, one call
