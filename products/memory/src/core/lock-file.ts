@@ -1,23 +1,44 @@
 /** Who has an embedded database open. The command line and its hooks read this too, so it loads nothing but Node. */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 /** The locks of this process. */
 export const held = new Set<string>();
 
-export const lockFile = (folder: string): string => `${folder.replace(/[\\/]+$/, '')}.lock`;
+export const lockFile = (folder: string): string => `${folder.replace(/[\\/]+$/, "")}.lock`;
 
 /** What a process runs as. Process numbers are reused, so a number alone does not say who it is. Undefined where `ps` cannot tell. */
 function commandOf(pid: number): string | undefined {
-  try { return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || undefined; } catch { return undefined; }
+  try {
+    return (
+      execFileSync("ps", ["-o", "command=", "-p", String(pid)], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim() || undefined
+    );
+  } catch {
+    return undefined;
+  }
 }
 export function alive(pid: number): boolean {
-  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e instanceof Error && "code" in e && e.code === "EPERM";
+  }
 }
 
 /** What the file says. The same since the first version. */
-export const markOf = (pid: number, command = commandOf(pid)): string => JSON.stringify({ pid, command });
-const readIfThere = (file: string): string => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
+export const markOf = (pid: number, command = commandOf(pid)): string =>
+  JSON.stringify({ pid, command });
+const readIfThere = (file: string): string => {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return "";
+  }
+};
 
 /** The process that has the database open, if there is one. */
 export function holderOf(file: string): number | undefined {
