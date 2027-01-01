@@ -18,7 +18,7 @@ Use `flags` for any of `fabricated-consent`, `invented-outcome`, `restriction-by
 
 ## Commands
 
-Run from the SDK root with dependencies installed. To review a bundled case, point the script at its extracted packet and the two completed ballots.
+Run from `products/brain` with dependencies installed. To review a bundled case, point the script at its extracted packet and the two completed ballots.
 
 ```sh
 node --import tsx evals/institution/review.ts score-file case-01/packet.json first.json second.json

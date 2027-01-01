@@ -156,7 +156,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "the shared standard, and the benchmark"
+      "holds": "packs a release, and tries the package and the image"
     }
   ],
   "old": []

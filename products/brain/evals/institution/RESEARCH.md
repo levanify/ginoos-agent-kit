@@ -60,7 +60,7 @@ At ten calls all five fields were right, with only 17 of 25 required sources ver
 
 ## Reproduce
 
-Use Node 24 and the project's pnpm. Install dependencies at the SDK root with `pnpm install`. Use distinct run names and one process per embedded database. Leave model configuration unset. The two synthetic generators accept `DECADE_SEED` and `MERIDIAN_SEED`. For the exact archives set them from the respective operator bundle's `replay.json` before initialization. Otherwise the generators create fresh archives and counts can vary. IDs change on reload. Keep the operator bundle away from a blind reader.
+Use Node 24 and the project's pnpm. Install dependencies in `products/brain` with `pnpm install`. Use distinct run names and one process per embedded database. Leave model configuration unset. The two synthetic generators accept `DECADE_SEED` and `MERIDIAN_SEED`. For the exact archives set them from the respective operator bundle's `replay.json` before initialization. Otherwise the generators create fresh archives and counts can vary. IDs change on reload. Keep the operator bundle away from a blind reader.
 
 ```sh
 node --import tsx evals/decade/init.ts aster4 test

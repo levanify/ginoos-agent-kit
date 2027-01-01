@@ -8,14 +8,23 @@
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@10.11.1",
   "scripts": {
-    "bench": "node scripts/bench.mjs tsx evals/firm/run.ts bench",
-    "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
+    "bench": "node ../../scripts/bench.mjs tsx evals/firm/run.ts bench",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "effect-tsgo tsc && effect-tsgo tsc -p web",
     "lint": "oxlint --type-aware src tests evals web",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:postgres": "AGENT_BRAIN_TEST_DB=\"${TEST_DATABASE_URL:?}\" vitest run --exclude tests/dashboard.test.ts --exclude tests/panel.test.ts",
+    "test:package": "scripts/pack.sh ../../dist/files",
+    "test:image": "docker build --file Dockerfile --tag agent-brain ../.. && scripts/image.sh agent-brain",
+    "test:nightly": "RANDOM_RUNS=1000 vitest run tests/random.test.ts && node --import tsx evals/intelligence/replay.ts",
+    "nightly:postgres-16": "pnpm test:postgres"
+  },
+  "ci": {
+    "nightly:postgres-16": {
+      "postgres": "pgvector/pgvector:pg16"
+    }
   },
   "bundleDependencies": [
     "@agent-access/client",
@@ -26,8 +35,8 @@
   "dependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
     "@agent-doc-parser/client": "file:vendor/agent-doc-parser-client-0.4.0.tgz",
-    "@agent-kit/database": "file:vendor/agent-kit-database-0.2.0.tgz",
-    "@agent-kit/product": "file:vendor/agent-kit-product-0.2.1.tgz",
+    "@agent-kit/database": "workspace:*",
+    "@agent-kit/product": "workspace:*",
     "@aws-sdk/client-s3": "^3.1197.0",
     "@e965/xlsx": "^0.20.3",
     "@effect/platform-node": "4.2.3",
@@ -83,6 +92,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/levanify/agent-brain-sdk.git"
+    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "directory": "products/brain"
   }
 }

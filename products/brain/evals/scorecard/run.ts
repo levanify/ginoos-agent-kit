@@ -18,7 +18,7 @@ const path = new URL(suite + '-' + mode + '-' + label + '.json', dir);
 if (existsSync(path)) throw new Error('Choose a new label. Already scored ' + path.pathname);
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const revision = git('rev-parse', 'HEAD');
-const dirty = git('status', '--porcelain');
+const dirty = git('status', '--porcelain', '--', '.');
 const suites: Record<string, () => Suite | Promise<Suite>> = {
   harbour, handoffs: () => handoffs(split), multi: () => multi(folder, split),
   scifact: () => scifact(folder, split), ever: () => ever(folder, split),

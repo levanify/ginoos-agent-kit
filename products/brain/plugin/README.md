@@ -6,7 +6,8 @@ A connected client can also use the `brain-research` MCP prompt or call `open` w
 `id="skill://brain-research/SKILL.md"`. Choose a brain on multi-brain connections.
 You need a running agent-brain server.
 
-- Claude Code: set `AGENT_BRAIN_URL` before starting it. The plugin connects, and you sign in with `/mcp`.
+- Claude Code: `claude plugin marketplace add levanify/ginoos-agent-kit`, then `claude plugin install agent-brain@ginoos`.
+  Set `AGENT_BRAIN_URL` before starting it. The plugin connects, and you sign in with `/mcp`.
 - Codex: `codex mcp add brain --url $AGENT_BRAIN_URL/mcp`
 - Antigravity: `agy mcp add -t http brain $AGENT_BRAIN_URL/mcp`
 

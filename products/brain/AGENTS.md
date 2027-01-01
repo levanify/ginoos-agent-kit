@@ -3,7 +3,7 @@
 A brain that a team feeds on purpose, and that any AI agent can ask: a server with a dashboard, tools, a command line and a package. Read [docs/design.md](docs/design.md) first: it says what was decided and why. To continue earlier work, start at [docs/handoff.md](docs/handoff.md). What was tried, with the scores, is in [docs/experiments.md](docs/experiments.md). Add yours there, also when it did not help.
 
 ```bash
-npm install --global pnpm@10.11.1   # with Node 26
+npm install --global pnpm@10.34.11   # with Node 26
 pnpm install
 pnpm check                          # what the pull request runs: standard, lint, types, tests
 pnpm vitest run tests/feed.test.ts  # one file, while you work
@@ -14,7 +14,7 @@ node --import tsx src/cli.ts serve    # the server and dashboard on http://local
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ node --import tsx src/cli.ts serve    # the server and dashboard on http://local
 | `web/` | pages | the dashboard, and the panel in a chat |
 | `tests/` | tests | the tests |
 | `evals/` | script | how well and how fast it answers, on made and public data |
-| `scripts/` | script | the shared standard, and the benchmark |
+| `scripts/` | script | packs a release, and tries the package and the image |
 
 | Kind | What it is | May import |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ node --import tsx src/cli.ts serve    # the server and dashboard on http://local
 
 | Rule | Enforced by |
 |---|---|
-| The core knows nothing of servers or the command line. The server goes through actions, and they go through `Brain`. | lint, `scripts/standard.mjs` |
+| The core knows nothing of servers or the command line. The server goes through actions, and they go through `Brain`. | lint, `../../scripts/standard.mjs` |
 | No `any`, no lost promise, no circular import | lint |
 | Nothing in `src` needs tests or evals | `tests/architecture.test.ts` |
 | A released migration never changes | `tests/architecture.test.ts` |
@@ -102,16 +102,16 @@ node --import tsx src/cli.ts serve    # the server and dashboard on http://local
 | Every address says who may use it, and gives nothing of another brain | `tests/endpoints.test.ts` |
 | Every tool, address, function, command and panel is in `catalogue.json` with its tests | `tests/catalogue.test.ts` |
 | All manifests name one release, and `CHANGELOG.md` has it | `tests/catalogue.test.ts` |
-| A file has at most 500 lines, or its limit in `standard.json`, which only falls | `scripts/standard.mjs` |
+| A file has at most 500 lines, or its limit in `standard.json`, which only falls | `../../scripts/standard.mjs` |
 
-`scripts/standard.mjs` and `.github/workflows/guard.yml` are copies from agent-kit. Never change them here.
+`../../scripts/standard.mjs` judges every product.
 
 ## Judgment
 
 No check sees these.
 
 - `src/types.ts` is the contract. Who may open a brain is decided by `callerOf` in `src/core/access.ts` only, and roles are checked in `src/core/brain.ts` only. `src/actions`, `src/server` and `src/cli` hold no rules.
-- A principal is compared, never read or put together, except for the owner of a new brain. Accounts, groups and invitations belong in `@agent-access/client`, which is in `vendor/`.
+- A principal is compared, never read or put together, except for the owner of a new brain. Accounts, groups and invitations belong in `@agent-access/client`.
 - The model proposes, code decides. A new kind of model output needs a check in code and a test that feeds it something wrong.
 - Everything a model or agent reads from the brain goes through `wrap()`.
 - Never ask a model or an embedding server for anything inside a transaction. No test may call a real one.
@@ -122,13 +122,13 @@ No check sees these.
 
 ## More checks
 
-The pull request also runs the tests on Postgres 18 and starts the image. At night they run on Postgres 16, with 1000 random inputs for each rule in `tests/random.test.ts` (`RANDOM_RUNS`), and with the replay of ten years of mail.
+The pull request also runs the tests on Postgres 18, installs the package and starts the image: `test:postgres`, `test:package` and `test:image` in `package.json`. At night the tests run on Postgres 16, with 1000 random inputs for each rule in `tests/random.test.ts` (`RANDOM_RUNS`), and with the replay of ten years of mail.
 
 - `AGENT_BRAIN_TEST_DB=postgres://…` runs the tests on a real server with pgvector. Each test file gets a database of its own, with a login that only owns it and behind a pooler in transaction mode (`tests/pooler.ts`), as the hosted service does. It is removed when the test closes it.
 - `AGENT_BRAIN_TEST_S3=s3://<bucket>/<folder>` with `AGENT_BRAIN_TEST_S3_ENDPOINT` runs `tests/files.test.ts` on a real blob store too.
-- `pnpm bench` after a change to search: how many of the documents that an answer rests on does one search bring up? It takes minutes and no model. `--against v0.4.0` measures that release too, `--save` keeps the result.
+- `pnpm bench` after a change to search: how many of the documents that an answer rests on does one search bring up? It takes minutes and no model. `--against brain-v0.4.0` measures that release too, `--save` keeps the result.
 - The other evals spend real model tokens, so nothing runs them for you. Which one to run after which change, and what each scored last: [evals/README.md](evals/README.md).
 
 ## Release
 
-Raise the version in `src/version.ts`, `package.json` and the three manifests in `plugin/`, and say in `CHANGELOG.md` what changes for users. Plain numbers only. Publishing a GitHub release with the tag `v<version>` attaches the package file.
+Raise the version in `src/version.ts`, `package.json` and the three manifests in `plugin/`, and say in `CHANGELOG.md` what changes for users. Plain numbers only. Publishing a GitHub release with the tag `brain-v<version>` releases Brain alone and attaches its package file.

@@ -17,7 +17,7 @@ Choose a brain when several are available, for example `{"brain":"Investments","
 
 ## Reproduce locally
 
-Use Node 26. Run from the repository root with `pnpm install --frozen-lockfile` and leave `AGENT_BRAIN_EMBED` unset. The following check uses a fresh embedded database, synthetic data and a loopback HTTP MCP server.
+Use Node 26. Run from `products/brain` with `pnpm install --frozen-lockfile` and leave `AGENT_BRAIN_EMBED` unset. The following check uses a fresh embedded database, synthetic data and a loopback HTTP MCP server.
 
 ```bash
 node --import tsx evals/intelligence/replay.ts
@@ -67,7 +67,7 @@ Compare two readers or two builds on the same fixture by passing their `answers.
 
 ## Check identity and later events
 
-The [identity study](IDENTITY.md) extends the two original topics. Run from the repository root. Use fresh labels and a new download directory. The fetch script checks hashes of the four pinned topics. Leave model and embedding services unset. For PostgreSQL, set `AGENT_BRAIN_TEST_DB` to a disposable server where this account can create databases. With no setting the runner uses embedded Postgres.
+The [identity study](IDENTITY.md) extends the two original topics. Run from `products/brain`. Use fresh labels and a new download directory. The fetch script checks hashes of the four pinned topics. Leave model and embedding services unset. For PostgreSQL, set `AGENT_BRAIN_TEST_DB` to a disposable server where this account can create databases. With no setting the runner uses embedded Postgres.
 
 ```bash
 bash evals/scorecard/fetch.sh ever /path/to/ever

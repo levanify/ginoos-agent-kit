@@ -15,8 +15,8 @@ if [[ ! -e evals/firm/runs/fixture0.json ]]; then ts evals/firm/run.ts fixtures;
 for name in gate group; do
   if [[ ! -e evals/more/runs/$name.json ]]; then ts evals/more/run.ts fixtures "$name" "evals/data/$name"; fi
 done
-if [[ -e .git ]] && git rev-parse HEAD > "$out/revision" 2>/dev/null; then
-  git status --short >> "$out/revision"
+if git rev-parse HEAD > "$out/revision" 2>/dev/null; then
+  git status --short -- . >> "$out/revision"
 else
   echo 'Source archive without a Git revision' > "$out/revision"
 fi

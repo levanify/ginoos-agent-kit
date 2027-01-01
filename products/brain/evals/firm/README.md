@@ -9,7 +9,7 @@ What someone at an investment firm gets in a year and a half: deals, funds, list
 No model and no server needed, and it takes a few minutes. This puts the code of now next to the last release, question by question:
 
 ```bash
-pnpm bench --against v0.4.0
+pnpm bench --against brain-v0.4.0
 ```
 
 Its two steps, to look closer:

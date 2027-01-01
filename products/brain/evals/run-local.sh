@@ -10,8 +10,8 @@ out="evals/synthesis/runs/$label-suite"
 mkdir -p evals/synthesis/runs
 mkdir "$out"
 run() { node --import tsx "$@"; }
-if [[ -e .git ]] && git rev-parse HEAD > "$out/revision" 2>/dev/null; then
-  git status --short >> "$out/revision"
+if git rev-parse HEAD > "$out/revision" 2>/dev/null; then
+  git status --short -- . >> "$out/revision"
 else
   echo 'Source archive without a Git revision' > "$out/revision"
 fi

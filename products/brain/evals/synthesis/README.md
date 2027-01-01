@@ -18,7 +18,7 @@ The [worked memo](example.md) shows the intended standard for the first task. It
 
 ## Reproduce the SDK experiments
 
-Run from the SDK root with a Git checkout, Node 26 and pnpm 10.11.1. The measured SDK runs used Node 24.22.3. Each label creates a new directory under ignored `evals/synthesis/runs/` and refuses to overwrite it. The first four modes use a local in-memory brain with no organiser or embedder. The optional `agent` mode calls a paid reader.
+Run from `products/brain` with a Git checkout, Node 26 and the pnpm that the top pins. The measured SDK runs used Node 24.22.3. Each label creates a new directory under ignored `evals/synthesis/runs/` and refuses to overwrite it. The first four modes use a local in-memory brain with no organiser or embedder. The optional `agent` mode calls a paid reader.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -41,8 +41,9 @@ The SDK modes save a manifest containing the book fingerprint, SDK revision, sel
 To compare another trusted SDK checkout, install its dependencies separately. The harness imports that checkout's code. The measured Claude branch was `c2ef8fbf8c8271e245043a65468e643e38ffc795`. The comparison used main `e06f631991d2d5ddffcc58501a56f04bbeb5105c` plus the new evaluation files.
 
 ```bash
-# In a fresh clone where the sibling worktree does not yet exist
-git worktree add --detach ../agent-brain-sdk-claude c2ef8fbf8c8271e245043a65468e643e38ffc795
+# These commits are in the repository that Brain had before
+git clone https://github.com/levanify/agent-brain-sdk.git ../agent-brain-sdk-claude
+git -C ../agent-brain-sdk-claude switch --detach c2ef8fbf8c8271e245043a65468e643e38ffc795
 pnpm --dir ../agent-brain-sdk-claude install --frozen-lockfile
 
 for mode in one plan scan; do

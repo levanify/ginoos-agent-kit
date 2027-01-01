@@ -6,7 +6,7 @@ The builder writes a private key file in the ignored run directory. Hand a reade
 
 ## Reproduce
 
-From the repository root using a fresh run label. Use the default embedded database or set PORTFOLIO_DB to a disposable PostgreSQL database with pgvector. Each invocation must use the same directory and database. Keep runs private.
+From `products/brain` using a fresh run label. Use the default embedded database or set PORTFOLIO_DB to a disposable PostgreSQL database with pgvector. Each invocation must use the same directory and database. Keep runs private.
 
 ```bash
 export FIRM_RUN="review-$(date +%s)"

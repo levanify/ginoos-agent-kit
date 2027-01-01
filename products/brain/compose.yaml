@@ -4,7 +4,9 @@
 #   docker compose up -d
 services:
   server:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/brain/Dockerfile
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }

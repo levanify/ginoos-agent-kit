@@ -1,27 +1,13 @@
 #!/bin/sh
-# Builds and packs the last commit as agent-brain-sdk-<version>.tgz into a folder: scripts/pack.sh <folder>
-# The vendored packages travel inside the package. pnpm packs them only from a flat node_modules, so this works on a copy.
+# Packs the last commit into a folder, and installs it as people do, in a project and as a command: scripts/pack.sh <folder>
 set -eu
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
-copy=$(mktemp -d)
-trap 'rm -rf "$copy"' EXIT
-git archive HEAD | tar -x -C "$copy"
-cd "$copy"
-pnpm install --frozen-lockfile --ignore-scripts --prefer-offline --config.node-linker=hoisted
-pnpm build
-# What the vendored packages need and this package installs anyway is taken off their lists. Otherwise a second PGlite
-# travels along, and `npm install -g` takes Effect, their peer, for a part of this file and leaves its folder empty.
-node --input-type=module --eval '
-  import { readFileSync, writeFileSync } from "node:fs";
-  const read = (path) => JSON.parse(readFileSync(path, "utf8"));
-  const own = read("package.json");
-  for (const name of own.bundleDependencies) {
-    const path = `node_modules/${name}/package.json`;
-    const { peerDependencies, peerDependenciesMeta, dependencies = {}, ...rest } = read(path);
-    const missing = Object.keys(peerDependencies ?? {}).filter((each) => !own.dependencies[each]);
-    if (missing.length) throw new Error(`${name} needs ${missing}, which package.json does not list.`);
-    const others = Object.entries(dependencies).filter(([each]) => !own.dependencies[each]);
-    writeFileSync(path, JSON.stringify({ ...rest, dependencies: Object.fromEntries(others) }, null, 2));
-  }'
-pnpm pack --config.node-linker=hoisted --pack-destination "$out"
+node "$(dirname "$0")/../../../scripts/bundle.ts" products/brain "$out"
+user=$(mktemp -d)
+trap 'rm -rf "$user"' EXIT
+cd "$user"
+npm install --prefer-offline --no-audit --no-fund "$out"/agent-brain-sdk-*.tgz
+node --input-type=module --eval 'for (const part of ["", "/effect"]) await import("agent-brain-sdk" + part)'
+npm install --global --prefix "$user/global" --prefer-offline --no-audit --no-fund "$out"/agent-brain-sdk-*.tgz
+global/bin/agent-brain --help

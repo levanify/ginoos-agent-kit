@@ -10,7 +10,7 @@ Thirty task templates vary over five books. The 150 questions include reconcilia
 
 ## Reproduce locally
 
-Run from the SDK root with Node 24 and the project's pnpm. Install dependencies using `pnpm install`. Keep any provider environment variables unset. The benchmark uses a private, local directory by default. For a server, point `DECADE_DB` at an existing disposable PostgreSQL database with pgvector enabled or available. Use the same setting for every command. The scale command has a different setting below.
+Run from `products/brain` with Node 24 and the project's pnpm. Install dependencies using `pnpm install`. Keep any provider environment variables unset. The benchmark uses a private, local directory by default. For a server, point `DECADE_DB` at an existing disposable PostgreSQL database with pgvector enabled or available. Use the same setting for every command. The scale command has a different setting below.
 
 ```sh
 node --import tsx evals/decade/init.ts pilot dev
