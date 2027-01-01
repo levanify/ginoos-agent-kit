@@ -43,9 +43,7 @@ async function workspace(folder: string): Promise<void> {
         exports: { '.': './src/public.ts' },
         dependencies: {
           ...(name === 'pdf' ? { ws: '1.0.0' } : {}),
-          ...(name === 'server'
-            ? { '@agent-access/client': 'file:../../vendor/agent-access-client-0.1.0-abc.tgz' }
-            : {}),
+          ...(name === 'server' ? { '@agent-access/client': 'workspace:*' } : {}),
         },
       }),
     )
@@ -63,14 +61,19 @@ async function workspace(folder: string): Promise<void> {
     join(folder, 'packages/pdf/src/public.ts'),
     "export const value: number = 42\nexport type { Engine } from './pdfium/engine.ts'\n",
   )
-  await mkdir(join(folder, 'vendor'))
-  await writeFile(join(folder, 'vendor/agent-access-client-0.1.0-abc.tgz'), 'the client as it came')
-  const client = join(folder, 'packages/server/node_modules/@agent-access/client')
-  await mkdir(client, { recursive: true })
+  const access = join(folder, 'products/access'),
+    client = join(access, 'packages/client')
+  await mkdir(join(client, 'dist'), { recursive: true })
+  await mkdir(join(client, 'src'))
+  await writeFile(join(client, 'dist/index.js'), 'the client as it was built')
+  await writeFile(join(client, 'src/index.ts'), 'not in the archive')
+  await writeFile(join(access, 'LICENSE'), 'The licence of the product it belongs to')
   await writeFile(
     join(client, 'package.json'),
-    JSON.stringify({ name: '@agent-access/client', version: '0.1.0', license: 'MIT' }),
+    JSON.stringify({ name: '@agent-access/client', version: '0.1.0', license: 'Apache-2.0', files: ['dist'] }),
   )
+  await mkdir(join(folder, 'packages/server/node_modules/@agent-access'), { recursive: true })
+  await symlink(client, join(folder, 'packages/server/node_modules/@agent-access/client'))
   const dependency = join(folder, 'packages/pdf/node_modules/ws')
   await mkdir(dependency, { recursive: true })
   await writeFile(join(dependency, 'package.json'), JSON.stringify({ name: 'ws', version: '1.0.0', license: 'MIT' }))
@@ -115,9 +118,11 @@ it('V01 packs every public module with declarations and dependency notices witho
           ).dependencies,
         ).toMatchObject({ '@agent-access/client': '0.1.0' })
     }
-    expect(await readFile(join(folder, 'packaging/dist/archives/agent-access-client-0.1.0.tgz'), 'utf8')).toBe(
-      'the client as it came',
-    )
+    const client = join(folder, 'packaging/dist/archives/agent-access-client-0.1.0.tgz'),
+      files = (await run('tar', ['-tf', client])).stdout.trim().split('\n').sort(),
+      licence = (await run('tar', ['-xOf', client, 'package/LICENSE'])).stdout
+    expect(files).toEqual(['package/LICENSE', 'package/dist/index.js', 'package/package.json'])
+    expect(licence).toBe('The licence of the product it belongs to')
   } finally {
     await rm(folder, { recursive: true, force: true })
   }

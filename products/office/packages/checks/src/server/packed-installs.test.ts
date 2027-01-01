@@ -1,6 +1,6 @@
 import { create } from 'tar'
 import { execFile } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -28,10 +28,16 @@ describe('Installs from our packed archives', () => {
       )
       const dependencies: Record<string, string> = {}
       for (const [dependency, pin] of Object.entries(source.dependencies)) {
-        const [, file, archive, its] = /^file:\.\.\/\.\.\/(vendor\/([a-z-]+-(\d+\.\d+\.\d+)).*\.tgz)$/.exec(pin) ?? []
-        if (file !== undefined && archive !== undefined)
-          await cp(join(root, file), join(out, 'archives', `${archive}.tgz`))
-        dependencies[dependency] = its ?? (pin === 'workspace:*' ? version : pin)
+        const isShared = pin === 'workspace:*' && !dependency.startsWith('@office/')
+        dependencies[dependency] = pin === 'workspace:*' ? version : pin
+        if (!isShared) continue
+        const folder = join(root, 'packages', name, 'node_modules', dependency),
+          its = Schema.decodeUnknownSync(Schema.Struct({ version: Schema.String }))(
+            JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')),
+          )
+        dependencies[dependency] = its.version
+        const file = join(out, 'archives', `${dependency.slice(1).replace('/', '-')}-${its.version}.tgz`)
+        await create({ file, cwd: folder, prefix: 'package', gzip: true }, ['package.json'])
       }
       const text = JSON.stringify({ name: `@office/${name}`, version, dependencies })
       await mkdir(join(out, 'packages', name), { recursive: true })

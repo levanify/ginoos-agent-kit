@@ -1094,7 +1094,7 @@
     {
       "path": "packages/checks/src/server/bun-archives.test.ts",
       "before": "3a77b9d089e137e0344840119a79db335c216e5305cb797f6ca3bd23f8537ce9",
-      "now": "0777f8ccd4f31d607c29caba959b27c6268905cd5ff17e30c328a994621af4f5"
+      "now": "bca6031bde2f79ae1565f43d6ea74bf4877335108dfeb94320d72097a07daa5f"
     },
     {
       "path": "packages/checks/src/server/bun-assets.test.ts",

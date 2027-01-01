@@ -79,17 +79,12 @@ async function keepWhatIsReached(folder, entries) {
   }
   for (const file of await inside(join(folder, 'dist'))) if (!reached.has(file)) await rm(file)
 }
-const vendored = new Map(),
-  shared = await sharedPackages(root, names)
+const shared = await sharedPackages(root, names),
+  slugOf = (name) => name.slice(1).replace('/', '-')
 function pinOf(dependency, wants) {
   const folder = shared.get(dependency)
   if (folder !== undefined) return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).version
-  if (wants === 'workspace:*') return version
-  const [, file, archive, its] =
-    /^file:..\/..\/(vendor\/([a-z-]+-(\d+\.\d+\.\d+))(?:-[0-9a-f]+)?\.tgz)$/.exec(wants) ?? []
-  if (file === undefined) return wants
-  vendored.set(`${archive}.tgz`, file)
-  return its
+  return wants === 'workspace:*' ? version : wants
 }
 const inDist = (path) => path.replace(/^\.\/src\//, './dist/')
 const entryOf = (path) =>
@@ -208,10 +203,9 @@ for (const name of names) {
     (await inside(folder)).map((path) => relative(folder, path)),
   )
 }
-for (const [name, file] of vendored) await cp(join(root, file), join(out, 'archives', name))
 for (const [name, folder] of shared) {
   const its = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')),
-    to = join(out, 'shared', basename(folder))
+    to = join(out, 'shared', slugOf(name))
   if (Object.values({ ...its.dependencies }).some((wants) => wants.startsWith('workspace:')))
     throw new Error(`${name} needs a package that nobody can install. Say here how it gets into the archives`)
   for (const part of ['package.json', ...its.files]) {
@@ -223,7 +217,7 @@ for (const [name, folder] of shared) {
   for (const file of [...readme, ...(await licenceFiles(folder))]) await cp(file, join(to, basename(file)))
   await create(
     {
-      file: join(out, 'archives', `${name.slice(1).replace('/', '-')}-${its.version}.tgz`),
+      file: join(out, 'archives', `${slugOf(name)}-${its.version}.tgz`),
       cwd: to,
       prefix: 'package',
       gzip: true,

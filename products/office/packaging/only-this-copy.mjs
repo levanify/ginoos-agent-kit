@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
@@ -33,7 +34,9 @@ export async function compilerConfig(root, names) {
 export async function sharedPackages(root, names) {
   const found = new Map()
   for (const name of names) {
-    const { dependencies } = JSON.parse(await readFile(join(root, 'packages', name, 'package.json'), 'utf8'))
+    const file = join(root, 'packages', name, 'package.json')
+    if (!existsSync(file)) continue
+    const { dependencies } = JSON.parse(await readFile(file, 'utf8'))
     for (const [dependency, wants] of Object.entries({ ...dependencies }))
       if (wants === 'workspace:*' && !dependency.startsWith('@office/'))
         found.set(dependency, await realpath(join(root, 'packages', name, 'node_modules', dependency)))
