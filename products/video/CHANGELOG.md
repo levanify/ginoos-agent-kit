@@ -1,12 +1,12 @@
 # Changes
 
-## Unreleased
+## 0.5.0 (1 January 2027)
 
-Video is built with Effect now. Tools, addresses, inputs, answers, pages and what is stored are the same.
+**Before you upgrade:** copy the database first. Then stop every server of 0.4.0 that uses it, and only then start the new
+version. A server of 0.4.0 that goes on beside it cannot start again later. And if the new one breaks off in the middle of
+a render, nobody can render on 0.4.0 for up to five minutes.
 
-To upgrade, copy the database first. If several servers share it, stop every one of 0.4.0 before the new version starts.
-One that goes on beside it cannot start again later. And if the new one breaks off in the middle of a render, nobody can
-render on 0.4.0 for up to five minutes.
+If people sign in to Video through Agent Access, update that to 0.5.1 before Video, because it repairs a security fault.
 
 Version 0.4.0 refuses to start with a database that this version has used, and changes nothing in it. Either go back to
 the copy, or keep the work: on a Postgres server, stop all servers of Video, make another copy, and run
@@ -21,22 +21,44 @@ COMMIT;
 
 Then 0.4.0 starts, with all projects and films.
 
+Video is built with Effect now. Tools, documented addresses, inputs, answers, pages and projects are the same.
+
+**What can break**
+
+- For programs that use `@agent-video/sdk/engine`: the parts of a cut keep `parse` and `safeParse`, but they are no longer
+  Zod schemas. What does not fit is a `Refusal` with the code `invalid`. It was a `ZodError`.
+- For programs that use `createClient`: what is no ID of a project, or no revision, throws an `Error` at once as before. It
+  was a `ZodError`. An answer may have fields that this client does not know. It leaves them out, where 0.4.0 refused the
+  answer.
+- In types, `status` of a `Refusal` is a `number`. It was one of 400, 403, 404, 409 and 503.
+- For programs that serve Video themselves with `createVideo`:
+  - `app` has `fetch`, `request` and `routes`. It is no longer a Hono app, so what else Hono has, such as `app.route`, is
+    gone. Send it requests with `app.fetch(request)`.
+  - `close` gives the requests that began eight seconds to end. A film that is being made ends at once, and a caller who
+    waits for it gets 503. In 0.4.0 the caller heard nothing.
+  - After `close`, `app.fetch` answers every address with 503 and the code `closed`, also `/healthz` and `/mcp`. In 0.4.0
+    pages gave 500, and a tool over MCP gave a result with `isError`.
+- An address has to be written as documented: `/%761/videos` was read as `/v1/videos`, and is 404 now.
+
+**What is better**
+
+- The client of Agent Access is 0.5.1. When somebody proves that an address is theirs, a session in Video that another
+  person had opened for it ends at once, if Agent Access is 0.5.1 too.
 - A render that the service was making when it was cut off has failed within about a minute of the next start. It took up
   to five minutes. A stop ends a render at once, as before.
+- A renderer of your own gets an `AbortSignal` as its fourth argument. It says that nobody wants the film any more, because
+  the server stops. One that does not look at it goes on until it is done, and its film is not saved.
 - For programs with Effect: `@agent-video/sdk/effect` has the client as a service, with each failure in its type, and the
   schemas of a cut. Everything in `@agent-video/sdk` and `@agent-video/sdk/server` keeps its name and gives the same promises.
-- `@agent-video/sdk/engine`: the parts of a cut keep `parse` and `safeParse`, but they are no longer Zod schemas. What does
-  not fit is a `Refusal` with the code `invalid`. It was a `ZodError`.
-- `createClient`: what is no ID of a project, or no revision, throws an `Error` at once as before. It was a `ZodError`. An
-  answer may have fields that this client does not know. It leaves them out, where 0.4.0 refused the answer.
-- In types, `status` of a `Refusal` is a `number`. It was one of 400, 403, 404, 409 and 503.
-- `@agent-video/sdk/server`: `app` of `createVideo` has `fetch`, `request` and `routes`. It is no longer a Hono app, so what
-  else Hono has, such as `app.route`, is gone. Send it requests with `app.fetch(request)`.
-- `@agent-video/sdk/server`: a renderer of your own gets an `AbortSignal` as its fourth argument. It says that nobody
-  wants the film any more, because the server stops. One that does not look at it goes on until it is done, and its film is
-  not saved.
-- An address has to be written as documented: `/%761/videos` was read as `/v1/videos`, and is 404 now.
 - Video itself no longer needs Zod, Hono and the MCP server package.
+
+**Known limits**
+
+- If a request waits for a locked database, `close` returns after about ten seconds. That request gets its 503 only when
+  the database lets go, and nothing of it is saved.
+- What `/mcp` answers after `close` is no message of the protocol, and the log has no line about it.
+- A program that uses the built-in database and never calls `close` ends by itself, but up to ten seconds after its work.
+  That was so in 0.4.0.
 
 ## 0.4.0
 

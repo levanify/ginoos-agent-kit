@@ -1,6 +1,9 @@
 /** Renders and the server that makes them: what is left of a film when it is stopped, or gone in the middle. */
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { type TestContext, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { pretendPeople } from "@agent-access/client/testing";
 import { openDatabase } from "@agent-kit/database";
 import { createClient } from "../src/client.ts";
@@ -86,10 +89,37 @@ test("a caller who waits for a film does not hold up the end, and hears of it", 
     return new Promise(() => {});
   });
   const { id } = await sdk.create();
-  const waiting = assert.rejects(sdk.render(id, 1));
+  const waiting = assert.rejects(sdk.render(id, 1), {
+    status: 503,
+    message: /closed before the film was done/,
+  });
   await began.promise;
   await close();
   await waiting;
+});
+
+test("what was asked before the end is saved, and what is asked later is refused", async (t) => {
+  const { start } = await place(t);
+  const first = await start(makes);
+  const titles = ["One", "Three", "Two"];
+  const saves = Promise.all(titles.map((title) => first.sdk.create({ title })));
+  await first.close();
+  await saves;
+  await assert.rejects(first.sdk.create({ title: "Late" }), { status: 503 });
+  const kept = await (await start(makes)).sdk.list();
+  assert.deepEqual(kept.map(({ title }) => title).sort(), titles);
+});
+
+test("a program that never closes Video ends by itself, once everything is saved", async (t) => {
+  const url = await lasting(t);
+  const program = fileURLToPath(new URL("fixtures/never-closes.ts", import.meta.url));
+  const child = spawn(process.execPath, [program, url], { stdio: ["ignore", "ignore", "inherit"] });
+  atEnd(t, () => child.kill("SIGKILL"));
+  assert.equal((await once(child, "exit"))[0], 0);
+  const db = await openDatabase({ url, name: "video", migrations: MIGRATIONS });
+  assert.deepEqual(await db.all("SELECT status,bytes FROM jobs"), [{ status: "ready", bytes: 1 }]);
+  assert.deepEqual(await db.one("SELECT count(*)::int AS saved FROM projects"), { saved: 4 });
+  await db.close();
 });
 
 test("whoever waits for a film hears why the renderer of a program made none", async (t) => {

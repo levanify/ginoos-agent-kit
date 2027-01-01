@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { request } from "node:http";
 import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -103,6 +104,33 @@ test("the server keeps its projects between runs, and tells Agent Access what ag
   assert.equal(await second.stop(), 0);
   assert.ok(performance.now() - asked < 8000);
   assert.equal(heard.length, 2);
+});
+
+test("saves that are under way when the server is asked to stop are answered and kept", async (t) => {
+  const { access } = await agentAccess(t);
+  const settings = { ...access, ...(await place(t, join(folder(t), "video"))) };
+  const first = await start(t, settings);
+  const titles = ["One", "Three", "Two"];
+  const saves = titles.map((title) => {
+    const save = request(`${first.origin}/v1/videos`, {
+      ...{ method: "POST", agent: false, headers: { authorization: "Bearer token" } },
+    });
+    const answer = once(save, "response").then(([response]) => response.resume().statusCode);
+    const body = JSON.stringify({ title });
+    save.write(body.slice(0, 5));
+    return { answer, finish: () => save.end(body.slice(5)) };
+  });
+  // An answer to what came later: the first halves were read.
+  assert.equal((await fetch(first.origin + "/healthz")).status, 200);
+  const stopped = first.stop();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  for (const { finish } of saves) finish();
+  assert.deepEqual(await Promise.all(saves.map(({ answer }) => answer)), [200, 200, 200]);
+  assert.equal(await stopped, 0);
+  const second = await start(t, settings);
+  const kept = await createClient({ origin: second.origin, token: "token" }).list();
+  assert.deepEqual(kept.map(({ title }) => title).sort(), titles);
+  assert.equal(await second.stop(), 0);
 });
 
 test("a new version takes over what an earlier one left in its usual place", async (t) => {
