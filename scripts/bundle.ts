@@ -51,7 +51,7 @@ try {
   );
   const archive = execFileSync(
     "git",
-    ["archive", "HEAD", "--", ":(glob)*", "vendor", "scripts", ...needed],
+    ["archive", "HEAD", "--", ":(glob)*", "scripts", ...needed],
     { maxBuffer: 1e9 },
   );
   execFileSync("tar", ["-x", "-C", source], { input: archive });

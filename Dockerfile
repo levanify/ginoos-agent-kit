@@ -4,9 +4,10 @@ WORKDIR /srv/kit
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json effect.json ./
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY scripts/deploy.mjs ./scripts/
-COPY vendor ./vendor
+COPY products/access/package.json products/access/tsconfig.json products/access/effect.json products/access/
+COPY products/access/packages/client ./products/access/packages/client
 COPY packages ./packages
-RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@agent-kit/server..." && pnpm --filter @agent-kit/product run build
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@agent-kit/server..." && pnpm --filter "@agent-kit/server^..." run build
 COPY src ./src
 # Only what the server needs: packages/database is for the products.
 RUN node scripts/deploy.mjs @agent-kit/server /out

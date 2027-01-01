@@ -55,7 +55,7 @@ for (const [name, item, ...options] of [
     assert.match(run("pnpm", "check"), /pass \d{2,}[\s\S]*fail 0/);
     const files = run("git", "ls-files", "--deduplicate").split("\n");
     for (const path of files) {
-      if (!path || /^(vendor|LICENSE)/.test(path) || !existsSync(join(folder, path))) continue;
+      if (!path || /^LICENSE/.test(path) || !existsSync(join(folder, path))) continue;
       const text = readFileSync(join(folder, path), "utf8");
       assert.doesNotMatch(text, /(?<![a-z])notes?(?![a-z])|Notes?(?![a-z])|only-template|pnpm new/, path);
       if (options.length) assert.doesNotMatch(text, /4700/, path);

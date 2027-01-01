@@ -88,16 +88,19 @@
     }
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@effect/platform-node": "4.2.3",
+    "@electric-sql/pglite": "0.6.4",
     "@hyperframes/core": "0.10.82",
     "@hyperframes/player": "0.10.82",
     "@hyperframes/producer": "0.10.82",
     "@hyperframes/sdk": "0.10.82",
+    "aws4fetch": "1.0.20",
     "effect": "4.2.3",
     "fflate": "^0.8.4",
+    "pg": "8.23.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

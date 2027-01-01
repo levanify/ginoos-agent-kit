@@ -126,7 +126,7 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
   );
 });
 
-test("the package can be installed anywhere, because it brings the packages that are only in vendor", () => {
+test("the package can be installed anywhere, because it brings the packages that are only in this repository", () => {
   const { dependencies, bundleDependencies = [] } = read("../package.json");
   const vendored = Object.entries<string>(dependencies)
     .filter(([, from]) => /^(file|workspace):/.test(from))

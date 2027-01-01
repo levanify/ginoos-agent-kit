@@ -7,8 +7,11 @@
 !effect.json
 !scripts/deploy.mjs
 !packages
+!products/access/package.json
+!products/access/tsconfig.json
+!products/access/effect.json
+!products/access/packages/client
 !products/video/package.json
-!products/video/vendor
 !products/video/src
 !products/video/public
 **/node_modules

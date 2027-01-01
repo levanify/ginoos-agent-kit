@@ -93,7 +93,7 @@ Try a handoff across clients.
 
 ## Work with other people
 
-Single-owner mode shares one identity across its agents. For individual accounts, register a Video project in [Agent Access](https://github.com/levanify/agent-access-sdk) and configure the service with its credentials. In an Agent Access checkout, use your own domains.
+Single-owner mode shares one identity across its agents. For individual accounts, register a Video project in [Agent Access](../access) and configure the service with its credentials. In `products/access`, use your own domains.
 
 ```sh
 pnpm agent-access connect video --server https://access.example.com --url https://video.example.com --out video.env
@@ -139,4 +139,4 @@ pnpm demo           # Write demo.mp4 and the editable demo.zip
 
 [AGENTS.md](AGENTS.md) says where things go and which rules the checks enforce. The tests use Chromium at `CHROMIUM` or `/usr/bin/chromium`, and `PRODUCER_HEADLESS_SHELL_PATH` for rendering. Set `ARTIFACTS` to a folder to keep the screenshots and the MP4 of the browser tests. Set `CLAUDE_BIN` to a Claude Code executable for an additional MCP health check in the Codex test. Test client configuration lives in a temporary directory.
 
-See [API and operations](docs/api.md) for limits, deployment and SDK usage, and [design references](docs/design.md) for the underlying projects. Apache-2.0. The included Agent Access client archive carries its own license.
+See [API and operations](docs/api.md) for limits, deployment and SDK usage, and [design references](docs/design.md) for the underlying projects. Apache-2.0.
