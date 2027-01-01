@@ -22,7 +22,10 @@ export interface Served {
 interface Wanted {
   readonly data: string;
   readonly pages: string;
-  /** Each test file has a hundred ports of its own, because they run at once. */
+  /**
+   * Each test file has a hundred ports of its own, because they run at once. They are below 32768, because Linux gives
+   * those above to whoever opens a connection.
+   */
   readonly from: number;
 }
 /** Two products, of which one did not start. */

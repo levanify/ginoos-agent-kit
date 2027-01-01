@@ -1,13 +1,13 @@
 # Working on Agent Mail
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 Agent Mail holds people's real mail. A mistake here shows a message to the wrong person or sends one that nobody approved, so the rules below come before convenience.
 
 ```sh
-npm install --global pnpm@10.34.11           # Node 26, see ../../.node-version
-pnpm install
 pnpm exec playwright install chromium        # once, or set CHROMIUM to a Chromium you have
 pnpm dev                                     # http://localhost:3000, sample mail only
-pnpm check                                   # standard, format, the linter with types, and all tests: run it before you finish
+pnpm check                                   # standard, format, the linter with types, and all tests
 pnpm format
 pnpm test:package                            # packs the SDK and installs it as people do
 pnpm test:image                              # builds the image and starts it. Needs Docker
@@ -85,6 +85,3 @@ What each file holds stands in `map` of `standard.json`.
 | The rules that judge a pull request come from `main` | `../../.github/workflows/guard.yml` |
 | Say in `docs/release.md` what only simulated providers have shown | Your care |
 
-When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
-
-A bug fix starts with a test that fails without it. Commits read `type(scope): subject`. Releases are plain numbers, and `CHANGELOG.md` says what changed for users. The tag `mail-v0.3.0` releases Mail alone.

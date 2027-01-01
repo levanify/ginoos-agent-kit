@@ -38,8 +38,13 @@ for (const [name, [fault, said]] of Object.entries(faults))
     await page.clock.runFor(16_000);
     await page.clock.runFor(40_000);
     if (name === "never answers") assert.equal(asked, 1);
-    await page.clock.runFor(20_000);
-    await page.locator("#toast").filter({ hasText: said }).waitFor();
+    // What the page says goes away after some seconds of its clock, so it is looked for after each one.
+    const words = page
+      .locator("#toast")
+      .filter({ hasText: said, visible: true });
+    for (let second = 0; second < 60 && !(await words.count()); second++)
+      await page.clock.runFor(1_000);
+    assert.equal(await words.count(), 1);
     await page.unroute(LOOK);
     await b.forBen.commit({
       project: "BETA",

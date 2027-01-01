@@ -1,6 +1,6 @@
 /** Conversations, and the one turn that each of them can have. */
 import { newId } from "@agent-kit/product/effect";
-import { type Context, Deferred, Effect, Exit, FiberMap, Scope, type Stream } from "effect";
+import { Context, Deferred, Effect, Exit, FiberMap, Scope, type Stream } from "effect";
 import type {
   Answer,
   Conversation,
@@ -29,6 +29,7 @@ import { endUnfinishedTurns } from "./recover.ts";
 import { type Limits, makeRunner, nothing, now } from "./run.ts";
 import { makeSessions } from "./sessions.ts";
 import { makeTurn, type Turn } from "./turn.ts";
+import { answering } from "./waiting.ts";
 
 const defaults: Limits = {
   idleSessionMs: 5 * 60_000,
@@ -47,6 +48,8 @@ export type EngineSetup = {
   readonly limits?: Partial<Limits> | undefined;
 };
 
+/** How long a message waits for the end of the turn before it to be saved, which goes on without it. */
+const LAST_TURN = "15 seconds";
 /** Conversations in one page of a list. */
 const PAGE = 200;
 const together = { concurrency: "unbounded" } as const;
@@ -60,12 +63,12 @@ type Work = {
 };
 /** It runs for as long as the scope. At its end every turn gets one too, and every process is closed. */
 export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
-  const store = yield* Store;
+  const store = answering(yield* Store);
   const folders = yield* Folders;
   const host = yield* Host;
   // Apart from the scope it was given: what begins in one that is closing is cut off at once, and ends begin there.
   const own = yield* Effect.acquireRelease(Scope.make(), Scope.close);
-  const context = yield* Effect.context<Store | Host>();
+  const context = Context.make(Store, store).pipe(Context.add(Host, host));
   const limits: Limits = { ...defaults, ...setup.limits };
   const tools = setup.tools ?? ["mcp"];
   const harnesses = new Map(setup.harnesses.map((harness) => [harness.id, harness]));
@@ -75,7 +78,7 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
   const sessions = yield* Scope.provide(makeSessions({ limits, busy: work }), own);
   const turns = yield* Scope.provide(FiberMap.make<string, void>(), own);
   const feed = makeFeed();
-  let isClosing = false;
+  const closing = Deferred.makeUnsafe<void>();
 
   const checkTools = (wanted: ToolAccess | undefined) =>
     !wanted || tools.includes(wanted)
@@ -98,7 +101,13 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     Effect.gen(function* () {
       // Whoever has just read that a turn ended may go on, though what its session has seen is still being saved.
       for (let last = work.get(conversationId); last?.turn?.isEnded(); ) {
-        yield* Deferred.await(last.done);
+        yield* Effect.timeoutOrElse(Deferred.await(last.done), {
+          duration: LAST_TURN,
+          orElse: () =>
+            new Upstream({
+              message: "The end of the last turn could not be saved yet. Try again shortly.",
+            }),
+        });
         last = work.get(conversationId);
       }
       const reserve = Effect.suspend(() => {
@@ -123,7 +132,10 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     if (!found) return yield* new NotFound({ message: "There is no such image." });
     return found;
   });
-  const runner = yield* Scope.provide(makeRunner({ limits, sessions, image }), own);
+  const runner = yield* makeRunner({ limits, sessions, image }).pipe(
+    Scope.provide(own),
+    Effect.provideContext(context),
+  );
   /** Also stops a turn that is still being prepared. Does nothing when there is none. */
   const interrupt = (conversationId: string) =>
     Effect.sync(() => {
@@ -187,17 +199,24 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     const id = yield* newId;
     const settle = yield* host.charge({ turnId: id, conversation, model, credential });
     // Last, since the server may have begun to close while we waited for the above.
-    if (isClosing) {
+    if (Deferred.isDoneUnsafe(closing)) {
       if (settle) yield* settle(nothing);
       return yield* new Upstream({
         message: "The server is shutting down. Try again shortly.",
       });
     }
     const scope = yield* Scope.fork(own);
-    const given = { id, harness: harness.id, conversation, servers, publish: feed.publish, limits };
+    const given = {
+      ...{ id, harness: harness.id, conversation, servers, limits },
+      ...{ publish: feed.publish, closing: Deferred.await(closing) },
+    };
     const turn = yield* makeTurn(given).pipe(Scope.provide(scope), Effect.provideContext(context));
     const effort = effortFor(model, message.effort);
-    const plan = { turn, scope, harness, credential, message, model: model.id, effort, settle };
+    const accepted = Deferred.makeUnsafe<void, PartFailed>();
+    const plan = {
+      ...{ turn, scope, harness, credential, message, model: model.id, effort, settle },
+      accepted,
+    };
     if (reserved.isStopped) turn.stop("user");
     const running: Work = { turn, done: Deferred.makeUnsafe() };
     work.set(conversation.id, running);
@@ -211,11 +230,11 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
         Effect.ensuring(release(conversation.id, running)),
       ),
     );
-    return { turnId: id };
+    return { turnId: id, accepted: Deferred.await(accepted) };
   }, Effect.uninterruptible);
 
   const close = Effect.gen(function* () {
-    isClosing = true;
+    yield* Deferred.succeed(closing, undefined);
     while (work.size > 0) {
       const all = [...work.values()];
       for (const { turn } of all) turn?.stop("shutdown");
@@ -297,14 +316,19 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
       );
     }),
 
-    /** Starts a turn and returns at once. Follow it with `events`. Nothing starts it a second time. */
-    send: Effect.fn("Engine.send")((conversationId: string, message: Message) =>
-      alone(conversationId, (reserved) =>
+    /**
+     * Starts a turn and returns as soon as the message is saved. When it fails, the message was not accepted. Follow
+     * it with `events`. Nothing starts it a second time.
+     */
+    send: Effect.fn("Engine.send")(function* (conversationId: string, message: Message) {
+      const { turnId, accepted } = yield* alone(conversationId, (reserved) =>
         Effect.flatMap(prepare(conversationId, message), (ready) =>
           begin(message, ready, reserved),
         ),
-      ),
-    ),
+      );
+      yield* accepted;
+      return { turnId };
+    }),
 
     answer: Effect.fn("Engine.answer")(function* (
       conversationId: string,

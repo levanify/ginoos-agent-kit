@@ -16,7 +16,7 @@ export class DocParser extends Context.Service<
     /** Whether the service is up and can take files. */
     readonly ready: Effect.Effect<boolean>;
   }
->()("@agent-doc-parser/client/DocParser") {
+>()("@agent-doc-parser/client/service/DocParser") {
   /** Use one for all files, because the limits count for each. */
   static readonly make = Effect.fnUntraced(function* (options: DocParserSettings) {
     const settings = yield* Effect.fromResult(checked(options));
@@ -48,9 +48,13 @@ export class DocParser extends Context.Service<
     return DocParser.of({ reads: (name) => endingOf(name) !== undefined, parse, ready });
   });
 
-  static readonly layer = (options: DocParserSettings) =>
-    Layer.effect(DocParser, DocParser.make(options));
+  /** Its older name, for the products that use it. New code takes `docParserLayer`. */
+  // oxlint-disable-next-line effecttsgo/no-static-layer-on-service -- products that are installed call it, until the next big version
+  static readonly layer = (options: DocParserSettings) => docParserLayer(options);
 }
+
+export const docParserLayer = (options: DocParserSettings) =>
+  Layer.effect(DocParser, DocParser.make(options));
 
 /** Lets so many in at a time, first come, first served. Whoever finds the queue full is sent away at once. */
 const line = Effect.fnUntraced(function* ({ atOnce, maxWaiting }: Checked) {

@@ -5,6 +5,7 @@ export { attempted } from "./internet.ts";
 export { must } from "./must.ts";
 export { pooled } from "./pooler.ts";
 export { freePort } from "./ports.ts";
+export { type Recording, recorded } from "./recorded.ts";
 export {
   FAULTS,
   type Fault,

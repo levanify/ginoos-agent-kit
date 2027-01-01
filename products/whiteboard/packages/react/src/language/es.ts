@@ -143,7 +143,6 @@ export const words: Words = {
   'It is the result of a formula': 'Es el resultado de una fórmula',
   'It is a number': 'Es un número',
   'The browser did not keep this': 'El navegador no ha guardado esto',
-  'or drop it here': 'o suéltalo aquí',
   'What happened': 'Qué ha pasado',
   'This file could not be read': 'No se ha podido leer este archivo',
   'Go along a line on the left': 'Seguir una línea hacia la izquierda',

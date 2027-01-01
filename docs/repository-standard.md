@@ -1,8 +1,8 @@
-# Repository standard
+# The standard
 
-Agents write and maintain every Agent Kit repository, and nobody reads each change. Assume that the next agent sees only the files it opened, copies the nearest example and takes the shortest path that compiles. A change that looks right from one file must be right for the whole repository.
+Agents write and maintain this repository, and nobody reads each change. Assume that the next agent sees only the files it opened, copies the nearest example and takes the shortest path that compiles. A change that looks right from one file must be right for the whole repository.
 
-`scripts/standard.mjs` checks what can be checked, and `check` runs it first. Kit at the top and each folder in `products/` are judged alone, each with its own `standard.json`. What the whole repository has once is at the top: the lockfile, the version of Node, the workflows and the standard.
+`scripts/standard.mjs` checks what can be checked, and `check` runs it first. Kit at the top and each folder in `products/` are judged alone, each with its own `standard.json`. What the repository has once is at the top, such as the lockfile, the version of Node, the workflows and the settings of Dependabot. `scripts/borders.ts` refuses it in a product.
 
 ## Prevent a mistake at the highest level that works
 
@@ -22,22 +22,23 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | One `check` command, which CI also runs, in a job named `check` | Done means the same everywhere |
 | Pinned package manager, committed lockfile | Every agent gets the same tools |
 | Actions of others at a commit, with the version as a comment | Whoever has a tag can move it, and it runs with our rights |
-| The Node, TypeScript and Bun versions named in `standard.mjs`, and no corepack, which Node 26 does not have | One toolchain. An upgrade changes one file and is copied |
+| The Node, TypeScript and Bun versions named in `standard.mjs`, and no corepack, which Node 26 does not have | One toolchain. An upgrade changes one file |
 | Jobs on a pull request end within 10 minutes, and older runs are cancelled. Aim for less than 5 | An agent waits for them |
 | `catalogue.json` | Nothing that others use can break or disappear unnoticed |
 | Plain version numbers such as `0.3.0`, and no prereleases | Every release is newer than the last, and installs without a flag |
 | Eight strict compiler settings | They catch what agents get wrong most |
-| Tests take the browser from `CHROMIUM` | One setting works in every repository |
+| Tests take the browser from `CHROMIUM` | One setting works for every product |
 | Lint errors for floating and misused promises, import cycles and `any` | They compile and fail later |
+| No file and no export that nothing uses: `pnpm unused`, and at night also no package. `knip.json` holds the exceptions | An agent reads it, and copies it |
 | A reason behind every silenced rule, and no skipped test | Silence hides the next mistake |
 | At most 2,000 lines in a file. A longer one may only shrink | An agent reads all of it |
 | With Effect: a map of the folders, and imports only between kinds that may use each other | A new file has one right place, and the logic cannot leak into the edge or a page |
 | With Effect: one exact version, `effect-tsgo` as the type check, and `effect.json` as its settings | The compiler sees an effect that never runs and an error that nobody handles |
 | With Effect: no pattern that hides an error or goes around a service, see [Effect in Agent Kit](effect.md) | They compile, and fail later |
 
-`standard.json` holds what a repository cannot meet yet: `maxLines` for long files, and `exceptions` with a rule, a reason and an `until` date. The check fails when an exception ends.
+`standard.json` holds what a product cannot meet yet: `maxLines` for long files, and `exceptions` with a rule, a reason and an `until` date. The check fails when an exception ends.
 
-A repository without Effect needs no map, and the rules for Effect do not look at it.
+A product without Effect needs no map, and the rules for Effect do not look at it.
 
 ## One linter, one formatter
 
@@ -104,8 +105,8 @@ changed cannot go back.
   kind of code is, and what it may import. The check fails when they differ. A product on Biome gets the whole map and `effect.json`.
 - A file that fits no line is refused. Put it where its kind already is. Only a new part of the product gets a new line.
 - `wrongImports` lists imports that are wrong today, as `"src/a.ts -> src/b.ts"`.
-- `places` names a checker of the repository itself, if it is stricter and `check` runs it. Agent Office has one.
-- `ownEdge` names the one edge file with `effect/http`, for a repository that may not use `@agent-kit/product`.
+- `places` names a checker of the product itself, if it is stricter and `check` runs it. Agent Office has one.
+- `ownEdge` names the one edge file with `effect/http`, for a product that may not use `@agent-kit/product`.
 
 **Moved for good.** `old` lists folders and files that have not moved to Effect. The rules about Effect do not hold there, those about
 imports do. New code does not call old services. Once `main` has a map, it stays. `old` and `wrongImports` only get shorter, and a line
@@ -150,7 +151,7 @@ A product on Biome names the tests behind each entry.
   combination. Rules with endless input, such as merging edits or parsing, are checked with random input (`fast-check`)
   against a statement that must always hold: a repeat changes nothing, undo gives back what was there.
 
-A repository with nothing to list says why in `standard.json`: `"catalogue": "Only documents."`.
+A product with nothing to list says why in `standard.json`: `"catalogue": "Only documents."`.
 
 ## Fast checks
 
@@ -175,7 +176,7 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
   of the pull request. So a new rule comes in one pull request, with all that changes because of it. `check` holds the
   change to the new rules, and the guard to those of `main`.
 - **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
-  new exceptions. If a rule is wrong, change it here, for every repository.
+  new exceptions. If a rule is wrong, change it here, for every product.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard
   writes an `any`, a lost promise and a wrong type into each part of the code. `lint` and `typecheck` have to name each of them.
   With Effect it adds one mistake of each kind, such as an effect that never runs, in every part that has moved.
@@ -188,7 +189,7 @@ switch the protection of `main` off, and a test can still check too little. For 
 ## Benchmarks
 
 Tests say whether a product is correct. A benchmark says how well it works for the people who use it, so that an agent can decide
-what to improve. `pnpm bench` runs it, and `scripts/bench.mjs` is the same file in every repository.
+what to improve. `pnpm bench` runs it, with `scripts/bench.mjs`.
 
 - `evals/` has the benchmark. `evals/baselines/` keeps results, with the data's source, version and licence, and no content.
 - The data is public, made by us, or used to compare with other software. All three have the same result format.

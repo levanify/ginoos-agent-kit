@@ -8,7 +8,8 @@ You need a running agent-brain server.
 
 - Claude Code: `claude plugin marketplace add levanify/ginoos-agent-kit`, then `claude plugin install agent-brain@ginoos`.
   Set `AGENT_BRAIN_URL` before starting it. The plugin connects, and you sign in with `/mcp`.
-- Codex: `codex mcp add brain --url $AGENT_BRAIN_URL/mcp`
+- Codex: `codex mcp add brain --url $AGENT_BRAIN_URL/mcp`. For the skills too, `codex plugin marketplace add
+  levanify/ginoos-agent-kit`, then `codex plugin add agent-brain@ginoos`.
 - Antigravity: `agy mcp add -t http brain $AGENT_BRAIN_URL/mcp`
 
 If the server is yours alone and has an owner key, there is nothing to sign in to. Connect with the command that

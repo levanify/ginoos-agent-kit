@@ -14,7 +14,6 @@ const look = {
 }
 /** Part of a label. What it does not say about its look is as in the style of the frame. */
 export const run = record({ text: lastingText('RunText', 32767), ...look })
-export type Run = typeof run.Type
 /** A run as people and agents write it. */
 export interface WrittenRun {
   readonly text: string

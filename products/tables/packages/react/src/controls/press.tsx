@@ -42,6 +42,3 @@ export function IconPress({ says, onPress, off, icon, on }: Pressed & { readonly
     </button>
   )
 }
-export function BarGap(): ReactNode {
-  return <span className="ao-bar-gap" role="separator" aria-orientation="vertical" />
-}

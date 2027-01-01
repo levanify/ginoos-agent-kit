@@ -23,12 +23,24 @@ export interface Came {
 }
 const textOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
 
-/** The one place where the pages send a request. It ends when nobody waits for it any more. */
+/** For the first word of an answer. However long the rest takes, it is on its way then. */
+const longestSilence = '1 minute'
+/**
+ * The one place where the pages send a request. It ends when nobody waits for it any more, and one that only reads also
+ * when the server says nothing, so that the page can ask again.
+ */
 export const send = Effect.fnUntraced(function* (address: string, about: RequestInit = {}) {
-  const response = yield* Effect.tryPromise({
+  const asked = Effect.tryPromise({
     try: (signal) => fetch(address, { ...about, signal }),
     catch: (cause) => new NoConnection({ message: textOf(cause), cause }),
   })
+  const silent = () => {
+    const message = 'The server does not answer'
+    return new NoConnection({ message, cause: new Error(message) })
+  }
+  const response = yield* (about.method ?? 'GET') === 'GET'
+    ? Effect.timeoutOrElse(asked, { duration: longestSilence, orElse: silent })
+    : asked
   const { ok, status, headers } = response,
     read = yield* Effect.result(
       Effect.tryPromise({

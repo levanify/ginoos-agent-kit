@@ -1,10 +1,10 @@
 # Working on Agent Sites
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 ```sh
-npm install --global pnpm@10.34.11   # with the Node version in ../../.node-version
-pnpm install
 pnpm dev       # http://localhost:8787, and prints an owner key
-pnpm check     # the standard, lint, types and tests: run this before you finish. CI runs the same
+pnpm check     # the standard, lint, types and tests
 pnpm format    # fixes the format
 ```
 
@@ -159,8 +159,6 @@ only stores bytes, runs SQL, sends requests and gives a tick.
 
 These need judgment:
 
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check. `../../scripts/standard.mjs` judges every product.
 - If a fix is needed on one cloud only, the contract in `ports.ts` is leaking. Fix it there.
 - Services check who is asking. `sites.unchecked` asks nobody: use it only for a site that the caller has already opened.
 - Who people are is Agent Access's. Never store an email address or decide by one, and never take a principal apart.
@@ -176,5 +174,4 @@ These need judgment:
 - `packages/client/src/client.ts` stays without Effect, because browsers load it.
 - Validate where data enters: HTTP, MCP, archives. What our own code stored is trusted.
 - What servers have stored keeps working. A new field of an archive is optional or has a default.
-- A bug fix starts with a test that fails without it. Tests use a service, a request or a browser, not private functions.
-- Comments say why, not what. No dead code and no options for later. Commits read `type(scope): subject`.
+- Tests use a service, a request or a browser, not private functions.

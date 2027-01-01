@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { broken, unseen } from "../scripts/borders.ts";
+import { broken, uncopied, unseen } from "../scripts/borders.ts";
 import { linked, type Manifest } from "../scripts/parts.ts";
 
 const use = (...names: string[]) => Object.fromEntries(names.map((name) => [name, "workspace:*"]));
@@ -170,6 +170,23 @@ test("refuses a folder that nothing looks at", () => {
   );
 });
 
+test("a part brings nothing that the repository has once", () => {
+  const found = (path: string) => unseen([path], graph(), "packages:\n  - products/*\n");
+  for (const path of [
+    ...["pnpm-lock.yaml", "packages/core/bun.lock", ".npmrc", ".nvmrc", ".node-version"],
+    ...[".github/workflows/ci.yml", ".github/dependabot.yml", "renovate.json"],
+    ...["scripts/standard.mjs", "scripts/bench.mjs", "vendor/agent-access-client-0.5.1.tgz"],
+  ])
+    assert.match(found(`products/crm/${path}`).join(), /has this once/, path);
+  for (const path of [
+    ...["pnpm-lock.yaml", ".github/dependabot.yml", "scripts/standard.mjs"],
+    ...["products/crm/scripts/pack.sh", "products/crm/vendor/LICENSE-lucide"],
+    ...["products/office/.github/actions/engine/action.yml"],
+    ...["products/crm/tests/fixtures/app/pnpm-lock.yaml"],
+  ])
+    assert.doesNotMatch(found(path).join(), /has this once/, path);
+});
+
 test("a product may use its own files, the shared packages and what is published", () => {
   const text = `import { a } from "./a.ts";\nimport "@x/shared/part";\nimport "effect";\n`;
   assert.deepEqual(says("products/crm/src/b.ts", text), []);
@@ -218,4 +235,15 @@ test("refuses a product in the package.json of another, and an old version of sh
   const mail = { name: "mail", dependencies: { crm: "1.0.0", "@x/shared": "0.1.0" } };
   const found = says("products/mail/src/a.ts", "", { "products/mail": mail });
   assert.match(found.join("\n"), /must not use products\/crm[\s\S]*Write "workspace:\*"/);
+});
+test("an image copies only what is here", () => {
+  const files = ["package.json", "products/crm/src/a.ts", "products/crm/web/page.html"];
+  const copies = (text: string) => uncopied(files, new Map([["Dockerfile", text]])).map(String);
+  assert.deepEqual(
+    copies(
+      "COPY package.json ./\nCOPY --chown=node products/crm/ products/*/web/ x/\nCOPY --from=build /out ./\nCOPY . .",
+    ),
+    [],
+  );
+  assert.match(copies("COPY package.json \\\n  effect.json ./").join(), /copy effect\.json/);
 });
