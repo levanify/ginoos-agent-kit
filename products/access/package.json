@@ -11,7 +11,7 @@
     "build": "pnpm --filter @agent-access/client --filter @agent-access/cli --filter @agent-access/node run build",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "format": "oxfmt",
-    "test": "pnpm run build && vitest run --project unit",
+    "test": "pnpm run build && vitest run --project unit --project installed",
     "standard": "node ../../scripts/standard.mjs",
     "check": "pnpm run standard && oxfmt --check && pnpm run build && pnpm run lint && pnpm run test",
     "dev": "pnpm --filter @agent-access/node dev",
