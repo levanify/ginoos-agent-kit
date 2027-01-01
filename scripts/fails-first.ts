@@ -148,6 +148,7 @@ function main() {
   const first = git("rev-list", "--first-parent", "--max-parents=0", "HEAD").trim();
   const isOurs = (id: string) =>
     spawnSync("git", ["merge-base", "--is-ancestor", first, id], { cwd: repo }).status === 0;
+  const differs = new Set(git("diff", "--name-only", "--no-renames", base, "HEAD").split("\n"));
   const commits = git("log", "--no-merges", "--format=%H%x1f%s%x1f%b%x1e", `${base}..HEAD`)
     .split("\x1e\n")
     .filter(Boolean)
@@ -160,7 +161,10 @@ function main() {
       ...each,
       paths: git("show", "--name-only", "--format=", each.id).split("\n").filter(Boolean),
     }))
-    .filter(({ paths }) => paths.some((path) => isProgram(path) && !isTest(path)));
+    // What no longer differs is in `main` already, by another commit.
+    .filter(({ paths }) =>
+      paths.some((path) => isProgram(path) && !isTest(path) && differs.has(path)),
+    );
   const { open, excused } = fixesIn(commits);
   for (const each of excused) console.log(`Without a failing test. ${each}`);
   if (!open.length) return console.log("No fix needs a proof here.");
