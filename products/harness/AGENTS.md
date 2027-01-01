@@ -7,16 +7,16 @@ Read `docs/design.md` for the reasons, and `docs/extending.md` before you add a 
 
 ## Commands
 
-| Command                   | What it does                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `pnpm check`              | The standard, lint and format, types, tests                                                     |
-| `pnpm vitest run <file>`  | One test file, while you work                                                                   |
-| `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called          |
-| `pnpm format`             | Formats, and fixes what is safe to fix                                                          |
-| `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                                   |
-| `pnpm start`, `pnpm chat` | The server, and the example chat in front of it                                                 |
-| `pnpm test:image`         | Builds the server as an image and starts it. Never publish it: it has Claude Code in it         |
-| `pnpm test:package`       | Makes the files of a release, installs them and starts the server once                          |
+| Command                   | What it does                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm check`              | The standard, lint and format, types, tests                                             |
+| `pnpm vitest run <file>`  | One test file, while you work                                                           |
+| `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called  |
+| `pnpm format`             | Formats, and fixes what is safe to fix                                                  |
+| `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                           |
+| `pnpm start`, `pnpm chat` | The server, and the example chat in front of it                                         |
+| `pnpm test:image`         | Builds the server as an image and starts it. Never publish it: it has Claude Code in it |
+| `pnpm test:package`       | Makes the files of a release, installs them and starts the server once                  |
 
 On a Mac, the tests leave out the labs' own programs, because those may open the user's keychain. Run them with
 `pnpm test:sandbox`. Set `HARNESS_TEST_KEYCHAIN=1` to run them outside Docker only when the person whose keychain it is has said so.
