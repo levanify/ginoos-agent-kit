@@ -86,7 +86,7 @@ Preview means you can use it now, but it may change without our compatibility pr
 
 The previews are marked in the workspace, in what agents read, in `GET /v1/description` and in the packages `@office/pdf` and `@office/office-addins`. A server has PDF editing only if its owner turns it on.
 
-Boards and tables are not part of this project any more. They are two projects of their own: [Agent Whiteboard SDK](https://github.com/levanify/agent-whiteboard-sdk) and [Agent Tables SDK](https://github.com/levanify/agent-tables-sdk).
+Boards and tables are products of their own: [Agent Whiteboard](../../whiteboard) and [Agent Tables](../../tables).
 
 ## Left out of version 1
 

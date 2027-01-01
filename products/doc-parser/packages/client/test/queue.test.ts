@@ -1,13 +1,9 @@
 import * as fc from "fast-check";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { docParser } from "../src/index.ts";
-import { fastClock, file, inside, runs, settled } from "./stand-in.ts";
+import { file, inside, runs, settled } from "./stand-in.ts";
 
-beforeEach(fastClock);
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
+beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }));
 
 /** A file: when it comes, how long the service takes, and when its owner loses patience, if ever. */
 const oneFile = fc.record({

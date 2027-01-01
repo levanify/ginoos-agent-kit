@@ -10,7 +10,7 @@ import { overlaps } from './overlaps.ts'
 import { outside, stranded } from './placement.ts'
 import { text } from './text.ts'
 
-export type { Fault, Finding } from './finding.ts'
+export type { Finding } from './finding.ts'
 
 /** What a careful person would put right on this board. All fixes together make one batch. */
 export function checkBoard(state: BoardReader, fonts: FontBook): readonly Finding[] {

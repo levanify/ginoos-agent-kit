@@ -63,7 +63,9 @@ const FILES: Record<string, string> = {
   }),
   "effect.json": "{}\n",
   "package.json": JSON.stringify({
-    ...{ name: "agent-notes", version: "1.0.0", type: "module", packageManager: "pnpm@10.11.1" },
+    ...{ name: "agent-notes", version: "1.0.0", type: "module" },
+    // With another version pnpm would first download itself.
+    packageManager: root.packageManager,
     scripts: {
       check: "node scripts/standard.mjs && pnpm run lint && pnpm run typecheck && node --test",
       lint: "biome lint .",

@@ -8,7 +8,7 @@ Self-hosted CRM for investment and sales teams. Track people, companies, interac
 
 ## Try it
 
-Use Node.js 26 and pnpm (`npm install --global pnpm@10.11.1`).
+Use Node.js 26 and pnpm (`npm install --global pnpm@10.34.11`).
 
 ```sh
 git clone https://github.com/levanify/ginoos-agent-kit.git

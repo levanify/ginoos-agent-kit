@@ -1,18 +1,14 @@
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DocParserError, type DocParserOptions, docParser, type Parsed } from "../src/index.ts";
 import { zip } from "./documents.ts";
-import { done, fastClock, file, inside, runs, SUBMIT, settled, task } from "./stand-in.ts";
+import { done, file, inside, runs, SUBMIT, settled, task } from "./stand-in.ts";
 
 /**
  * What the service says is not trusted either: a file may have taken over the worker that read it. Whatever comes back,
  * parsing ends in time, with a result or with one of the three refusals.
  */
-beforeEach(fastClock);
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
+beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }));
 
 type Kind = "submit" | "status" | "result";
 const kindOf = (url: string): Kind =>

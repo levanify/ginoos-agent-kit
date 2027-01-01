@@ -38,14 +38,6 @@ export function numberAt(parent: Element | undefined, name: string): number | un
   const value = Number(text)
   return Number.isFinite(value) ? value : undefined
 }
-export function shareIn(said: string): number | undefined {
-  const [, digits, percent] = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(%?)\s*$/.exec(said) ?? []
-  return digits === undefined ? undefined : Number(digits) / (percent === '%' ? 100 : 100_000)
-}
-export const shareAt = (parent: Element | undefined, name: string): number | undefined => {
-  const said = parent?.attributes[name]
-  return said === undefined ? undefined : shareIn(said)
-}
 export function flagAt(parent: Element | undefined, name: string): boolean | undefined {
   const text = parent?.attributes[name]
   return text === undefined ? undefined : text === '1' || text === 'true' || text === 'on'
@@ -65,24 +57,7 @@ export const withAttributes = (
     ),
   }
 }
-export const withChildren = (e: Element, children: readonly Node[]): Element => ({ ...e, children })
 
-export function withChild(parent: Element, next: Element, order: readonly string[]): Element {
-  const here = parent.children.findIndex((c) => isElement(c) && c.name === next.name)
-  if (here >= 0) return { ...parent, children: parent.children.map((c, i) => (i === here ? next : c)) }
-  return inserted(parent, next, order)
-}
-export function inserted(parent: Element, next: Element, order: readonly string[]): Element {
-  const rank = order.indexOf(next.name)
-  if (rank < 0) throw new Error(`${next.name} has no place in ${parent.name}`)
-  const before = parent.children.findIndex((c) => isElement(c) && order.indexOf(c.name) > rank)
-  const spot = before < 0 ? parent.children.length : before
-  return { ...parent, children: [...parent.children.slice(0, spot), next, ...parent.children.slice(spot)] }
-}
-export const without = (parent: Element, ...names: readonly string[]): Element => ({
-  ...parent,
-  children: parent.children.filter((c) => !isElement(c) || !names.includes(c.name)),
-})
 export function mapElements(e: Element, change: (inside: Element) => Element): Element {
   const next = change(e),
     children = next.children.map((c) => (typeof c === 'string' ? c : mapElements(c, change)))
