@@ -338,6 +338,6 @@ Not there yet: more than one server for the same bases. [The parity map](docs/pa
 | [`packages/server`](packages/server) | Sharing, live changes, forms, workflows, MCP and HTTP, on Postgres |
 | [`app`](app) | The app that puts them together |
 
-[Agent Whiteboard](https://github.com/levanify/agent-whiteboard-sdk) and
+[Agent Whiteboard](../whiteboard) and
 [Agent Office](https://github.com/levanify/agent-office-sdk) do the same for boards and for documents,
 spreadsheets and slides.
