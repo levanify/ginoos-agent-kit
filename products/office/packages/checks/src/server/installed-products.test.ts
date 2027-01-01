@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { byDefault, fileFormats, fileKinds } from '@office/core'
 import { OfficePackage } from '@office/ooxml'
 import { Contract, describeAll, joinedTypes, registryOf } from '@office/server'
@@ -64,9 +65,7 @@ it('T13 T20 keeps creation and search choices local to the installed providers [
 it('T13 T20 advertises only installed choices to agents and applies a discovered document operation [cap:WORK-K2]', async () => {
   const types = (await joinedTypes(fonts)).filter((t) => t.name === 'document')
   const place = await makePlace(),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const origin = 'http://127.0.0.1:' + port,
     office = openOffice(place, { types, origin })
   try {

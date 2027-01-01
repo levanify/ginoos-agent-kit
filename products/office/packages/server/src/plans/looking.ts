@@ -4,7 +4,7 @@ import { wordsOf, type DatabaseTrouble } from '../store/db/trouble.ts'
 import { plan } from '../store/plan.ts'
 import { ending, type Held } from '../store/together/ending.ts'
 import type { Database, OutsideList, Taken, Transaction } from '../store/together/transaction.ts'
-import { letterFor } from './letters.ts'
+import { letterFor, mayHaveBeenTaken, type Letter, type SendLetter } from './letters.ts'
 import { days, isOver, locksAt, nextStep, type Ended } from './next-step.ts'
 import type { Payment, Plan, PlanOptions } from './plans.ts'
 
@@ -33,6 +33,13 @@ export class LetterNotSent extends Schema.TaggedError<LetterNotSent, { readonly 
   },
 ) {}
 export type LookTrouble = AccessFailure | DatabaseTrouble | NoAnswer | LetterNotSent
+interface Failure {
+  readonly cause: unknown
+  readonly isUnclear: boolean
+}
+type Found = 'the same' | 'changed' | 'goes' | LetterNotSent
+const untilUnclearAgain = 23 * 3_600_000,
+  mostUnclear = 3
 const orUndefined = <T>(value: T | null): T | undefined => value ?? undefined
 
 export class Looking {
@@ -71,11 +78,12 @@ export class Looking {
         { organisation_id: organisation } = taken
       const found = yield* database.onWith(taken, (tx) => this.#look(tx, organisation))
       if (found === 'changed') accessChanged(organisation)
+      if (found instanceof LetterNotSent) return yield* Effect.fail(found)
       if (found !== 'goes') return
       yield* removeFiles(organisation)
       yield* database.onWith(taken, (tx) => tx.tell(ending.deleteRows, {}))
     })
-  #look(tx: Transaction, organisation: string): Effect.Effect<'the same' | 'changed' | 'goes', LookTrouble> {
+  #look(tx: Transaction, organisation: string): Effect.Effect<Found, LookTrouble> {
     return Effect.gen({ self: this }, function* () {
       const held = yield* tx.one(ending.hold, {}),
         { options, now } = this.#its
@@ -145,27 +153,49 @@ export class Looking {
     { name }: Held,
     which: 'first' | 'last',
     ended: Ended,
-  ): Effect.Effect<'the same', LookTrouble> {
-    return Effect.gen({ self: this }, function* (): Effect.fn.Return<'the same', LookTrouble> {
+  ): Effect.Effect<LetterNotSent | 'the same', LookTrouble> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<LetterNotSent | 'the same', LookTrouble> {
       const { options, origin, now, addressesOf } = this.#its,
         at = now()
       if (options?.letters === undefined) return 'the same'
+      const { letters: unclear, last_at: last } = (yield* tx.one(ending.unclear, {})) ?? { letters: 0, last_at: null }
+      if (last !== null && at.getTime() - last.getTime() < untilUnclearAgain) return 'the same'
       const to = yield* addressesOf(
         organisation,
         (yield* tx.all(ending.administrators, {})).map(({ id }) => id),
       )
       if (to.length === 0) return 'the same'
       const locks = locksAt(which === 'first' ? { ...ended, firstLetterAt: at } : { ...ended, lastLetterAt: at })
-      const { letters } = options,
-        goes = DateTime.toDateUtc(DateTime.add(DateTime.fromDateUnsafe(locks), { days: days.locked })),
-        letter = letterFor(which, { organisation, name, to, origin, locks, goes })
-      yield* Effect.tryPromise({
-        try: () => letters(letter),
-        catch: (cause) => new LetterNotSent({ message: wordsOf(cause), cause }),
+      const goes = DateTime.toDateUtc(DateTime.add(DateTime.fromDateUnsafe(locks), { days: days.locked })),
+        failure = yield* this.#send(letterFor(which, { organisation, name, to, origin, locks, goes }), options.letters)
+      if (failure === undefined) {
+        yield* tx.tell(ending.noteLetter, { which, at })
+        return 'the same'
+      }
+      const { cause, isUnclear } = failure
+      if (!isUnclear) {
+        yield* tx.tell(ending.noteUnclear, { many: 0, at: null })
+        return new LetterNotSent({ message: wordsOf(cause), cause })
+      }
+      const isLast = unclear + 1 >= mostUnclear,
+        nobodyKnows = `Nobody knows whether the service took the ${which} letter to "${name}" (${organisation})`
+      yield* isLast ? tx.tell(ending.noteLetter, { which, at }) : tx.tell(ending.noteUnclear, { many: unclear + 1, at })
+      return new LetterNotSent({
+        message: isLast
+          ? `${nobodyKnows}, ${mostUnclear} times in a row. It counts as sent now, and the files are locked and deleted when that is due. Ask them whether it came`
+          : `${nobodyKnows}. It is sent again in about a day`,
+        cause,
       })
-      yield* tx.tell(ending.noteLetter, { which, at })
-      return 'the same'
     })
+  }
+  #send(letter: Letter, send: SendLetter): Effect.Effect<Failure | undefined> {
+    return this.#inTime(
+      Effect.tryPromise({
+        try: () => send(letter),
+        catch: (cause): Failure => ({ cause, isUnclear: mayHaveBeenTaken(cause) }),
+      }),
+      (cause): Failure => ({ cause, isUnclear: true }),
+    ).pipe(Effect.match({ onSuccess: () => undefined, onFailure: (failure) => failure }))
   }
   #lock(
     tx: Transaction,
@@ -188,13 +218,15 @@ export class Looking {
     return this.#answerOf((signal) => payment.planOf(organisation, signal))
   }
   #answerOf<T>(ask: (signal: AbortSignal) => Promise<T>): Effect.Effect<T, NoAnswer> {
-    const seconds = this.#its.options?.secondsForAnAnswer ?? 10,
-      noAnswer = (cause: unknown): NoAnswer => new NoAnswer({ message: 'The payment company did not answer', cause })
-    return Effect.tryPromise({ try: ask, catch: noAnswer }).pipe(
-      Effect.timeoutOrElse({
-        duration: seconds * 1_000,
-        orElse: () => Effect.fail(noAnswer(new Cause.TimeoutError(`Nothing came within ${seconds} seconds`))),
-      }),
-    )
+    const noAnswer = (cause: unknown): NoAnswer =>
+      new NoAnswer({ message: 'The payment company did not answer', cause })
+    return this.#inTime(Effect.tryPromise({ try: ask, catch: noAnswer }), noAnswer)
+  }
+  #inTime<T, E>(work: Effect.Effect<T, E>, late: (cause: unknown) => E): Effect.Effect<T, E> {
+    const seconds = this.#its.options?.secondsForAnAnswer ?? 10
+    return Effect.timeoutOrElse(work, {
+      duration: seconds * 1_000,
+      orElse: () => Effect.fail(late(new Cause.TimeoutError(`Nothing came within ${seconds} seconds`))),
+    })
   }
 }

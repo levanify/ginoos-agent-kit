@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A letter about the end of a trial counts as sent only when the service said that it took it. Until then no file is locked or deleted, and the dates in the next letter move with it. When nobody knows, because the service answered with 500 or the line was cut, the letter goes again about a day later, and not five times at once. After three such days in a row it counts as sent, and the log says so with the name of the organisation. If you bring `letters` of your own, it still throws when a letter was not taken. Where nobody knows, give the error `maybeTaken: true`. A letter has ten seconds, or `plans.secondsForAnAnswer`.
+- The database gets one new step, `050-unclear-letters.sql`. It adds two columns to the plans.
+
+### Fixed
+
+- A database that took a connection and then said nothing held a request without end, and could stop the work behind the scenes until the next start. Now an answer has 60 seconds, and five minutes for work behind the scenes. `database.secondsForAnAnswer` of `startServer` changes the first, and the second is five times as long. Moves, backups and the steps of an update have no limit, as before.
+- The server stops within ten seconds, also when the database or Agent Access does not answer. Docker waits that long before it ends a server by force. What was not done goes on after the next start.
+- A server that is told to stop while it starts ends at once with 0. In a container it did not listen before it was open.
+
 ## 0.6.0
 
 Office runs on [Node](https://nodejs.org) 26 now, in place of Bun. Files, databases, settings, addresses and answers stay as they were.

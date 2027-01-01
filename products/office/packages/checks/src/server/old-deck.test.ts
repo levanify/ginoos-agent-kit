@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { freePort } from '@agent-kit/testing'
 import { notesOf, readDeck } from '@office/deck'
 import { loadFonts } from '@office/draw'
 import { decks, type Office } from '@office/server'
@@ -24,10 +25,8 @@ let place: Place, office: Office, acme: Company, http: Caller, mcp: Caller
 beforeAll(async () => {
   place = await makePlace()
   const fonts = await loadFonts((file) => readFile(new URL('../../../draw/fonts/' + file, import.meta.url))),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 }),
+    port = await freePort(),
     origin = `http://127.0.0.1:${port}`
-  await first.close()
   office = openOffice(place, { types: [decks(fonts)], origin })
   await office.listen({ port })
   acme = await company(office, 'acme')

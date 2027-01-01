@@ -1204,7 +1204,7 @@
     {
       "path": "packages/checks/src/server/pdf-pages.test.ts",
       "before": "e99c185524a14dea43fe01f2b04171dcb45f20a7c96155fb65fa16149ecba68c",
-      "now": "f209074fdc7622fc538927bd99d2ae4d999f68dea980bba24c73bc7673e999b7"
+      "now": "a201b1e855a4580daae64a425803038f52ec68a40aa04f4b4827811cd2c912ee"
     },
     {
       "path": "packages/checks/src/server/pdf-previews.test.ts",
@@ -1719,7 +1719,7 @@
     {
       "path": "packages/server/src/deploy/create-server.ts",
       "before": "30213c88ce9f72f9029db9f914b067114af3d9cadd88e9a01daba47a29e6559c",
-      "now": "71bcfea1eee71ef09173ae11c3eb20089d025f58736b88abdcc4771a53543d68"
+      "now": "4f51cb409395cfd2dcbde9562385120ef9c2130f1782216e56094ac06413e03a"
     },
     {
       "path": "packages/server/src/deploy/file-worker.ts",
@@ -3744,7 +3744,7 @@
     {
       "path": "packages/checks/src/server/installed-products.test.ts",
       "before": "2ec87166f53baf0320c3d75161ed909873ea9bf2b79da03e7b005f848036d63c",
-      "now": "739c49a7e291b6ab8c33469f85192d11ed0fbeb1912c69fd8efeb1839add38b8"
+      "now": "6e01a48f305f6d75d29fd6809f5c9fa921789267aae3b6fe960e14c4ac2ea684"
     },
     {
       "path": "packages/react/src/workspace/board-registration.test.ts",
@@ -4209,7 +4209,7 @@
     {
       "path": "packages/checks/src/server/pdf-navigation.test.ts",
       "before": "f18339232fa2e252b7675b6f0d977e325572c65b41b90e4b19e7b6630b79a3ec",
-      "now": "cd034bda5eda9fbd59b7c137ab76b72431b925570ca1454527aec52a3679524e"
+      "now": "2e86b67c1186a04e3ec5b6d772b863d4f173fb697f0c7a9dd4f4316415a53285"
     },
     {
       "path": "packages/checks/src/server/pdf-tools.test.ts",
@@ -5665,6 +5665,21 @@
       "path": "packages/checks/src/factory/model-workers.test.ts",
       "before": "771482db7f6b227e0ff445de066a7da113c8b9bfd884c88ccb4df53d4d72a38c",
       "now": "266c3519d27de551abc2b0bf4e92879cae654180213104b4c823040b89a65bd5"
+    },
+    {
+      "path": "packages/checks/src/server/media-clients.test.ts",
+      "before": "85418248f36ae590f59b45c7d6d88abfc94d68519401eaa5606c15bae9905d6b",
+      "now": "ec9c77eab9e0a4409dedb3090557a4685b18914de91c64bb0fada8b93a85aa34"
+    },
+    {
+      "path": "packages/checks/src/server/movie-clients.test.ts",
+      "before": "9df9a2a6580cde0c68984cd6e97543c730463c40513912a42b9ce6123f75db63",
+      "now": "0c0bb1d3a01f8f4dfcba4083110da5f15127ad2a9ea24e368c3e037fc8450ca8"
+    },
+    {
+      "path": "packages/checks/src/server/old-deck.test.ts",
+      "before": "1d107baf09d4bc0e04c6f75f18559a4693030c204518f09192a5c05d545cf77c",
+      "now": "8d3ac45d6a3ed8bcf44901b9cb5974c81910549f7c5d8675e145a06bac9fde3d"
     }
   ]
 }
