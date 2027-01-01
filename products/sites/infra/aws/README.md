@@ -19,7 +19,7 @@ applied to a real account yet.** Try it in a test account first, and please repo
   aws ecr create-repository --repository-name agent-sites
   registry=123456789012.dkr.ecr.eu-west-1.amazonaws.com
   aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
-  docker build --platform linux/amd64 -t "$registry/agent-sites:0.1.0" .
+  docker build --platform linux/amd64 -t "$registry/agent-sites:0.1.0" --file products/sites/Dockerfile .
   docker push "$registry/agent-sites:0.1.0"
   ```
 

@@ -312,7 +312,11 @@
       "holds": "runs the Worker on this computer"
     },
     { "path": "examples/", "kind": "pages", "holds": "sites to look at and to try" },
-    { "path": "scripts/", "kind": "script", "holds": "checks and generators" },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "writes the plugin, packs the command, and looks at the image"
+    },
     { "path": "evals/", "kind": "script", "holds": "what agents do with the tools" }
   ]
 }

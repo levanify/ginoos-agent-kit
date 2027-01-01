@@ -1,7 +1,7 @@
 # Working on Agent Sites
 
 ```sh
-npm install --global pnpm@10.11.1   # with the Node version in .node-version
+npm install --global pnpm@10.34.11   # with the Node version in ../../.node-version
 pnpm install
 pnpm dev       # http://localhost:8787, and prints an owner key
 pnpm check     # the standard, lint, types and tests: run this before you finish. CI runs the same
@@ -12,18 +12,19 @@ One test file: `pnpm vitest run packages/core/test/publish.test.ts`. The browser
 
 | After a change to | Also run |
 | --- | --- |
-| Storage or SQL | `pnpm --filter @agent-sites/node test:containers`, which needs Docker |
+| Storage or SQL | `pnpm test:containers`, which needs Docker |
 | Publishing, versions, trash or `packages/format` | `RUNS=1000 pnpm vitest run properties`, as CI does each night with more |
 | The guide in `packages/core/src/mcp`, `packages/cli/plugin` or a version | `node scripts/build-plugin.ts`, and commit what it writes |
-| `packages/client`, the preview or `vendor/` | `pnpm --filter @agent-sites/core build`, and commit what it writes |
-| `infra/` | `infra/check.sh`, which needs Docker |
+| `packages/client`, the preview, `../../packages/product` or the client of Agent Access | `pnpm build`, and commit what it writes |
+| `infra/` | `pnpm test:infra`, which needs Docker |
+| The image or the packed command | `pnpm test:image`, which needs Docker, or `pnpm test:package` |
 
 [`docs/design.md`](docs/design.md) says how it fits together. All behaviour is in `packages/core`; a folder in `targets/`
 only stores bytes, runs SQL, sends requests and gives a tick.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -98,7 +99,7 @@ only stores bytes, runs SQL, sends requests and gives a tick.
 | `targets/cloudflare/src/index.ts` | start | answers requests and the schedule on Cloudflare |
 | `targets/cloudflare/dev.mjs` | script | runs the Worker on this computer |
 | `examples/` | pages | sites to look at and to try |
-| `scripts/` | script | checks and generators |
+| `scripts/` | script | writes the plugin, packs the command, and looks at the image |
 | `evals/` | script | what agents do with the tools |
 
 | Kind | What it is | May import |
@@ -133,7 +134,7 @@ only stores bytes, runs SQL, sends requests and gives a tick.
 | How a store or a library is called | `attempt` and `certain` in `library.ts`, which turn its promise into an Effect |
 | A command | `COMMANDS` in `packages/cli/src/cli.ts`, and an entry in `catalogue.json` |
 | A cloud or a database | A folder in `targets/` that supplies `ports.ts` and runs `packages/core/test/conformance.ts` |
-| A release | The version in every `package.json`, the plugin (see above), and what changed for users in `CHANGELOG.md` |
+| A release | The version in every `package.json`, the plugin (see above), and what changed for users in `CHANGELOG.md`. The tag `sites-v<version>` releases Sites alone and attaches the command |
 
 ## Rules
 
@@ -142,7 +143,7 @@ only stores bytes, runs SQL, sends requests and gives a tick.
 | A package imports only what it may, and never the files of another package | `architecture.test.ts` |
 | Each table is written by its owner, and only there | `architecture.test.ts` |
 | `core`, `format` and `client` run in Workers and browsers: no `node:`, `Buffer` or `process` | Lint, on those folders |
-| SQL gives the same on SQLite, Postgres, D1 and Durable Objects | `conformance.ts`, on every target. Postgres runs in the CI job `containers` |
+| SQL gives the same on SQLite, Postgres, D1 and Durable Objects | `conformance.ts`, on every target. Postgres runs in the CI job `test:containers` |
 | A shipped step of the database never changes, and an upgrade keeps every row | `migrations.test.ts` |
 | Publishing needs the role, the scope `publish` and what was reviewed. Two at once cannot both win | `publish.test.ts`: every combination, and somebody else at work at every step |
 | After any steps by anybody, only what was allowed has happened | `properties.test.ts` |
@@ -153,12 +154,13 @@ only stores bytes, runs SQL, sends requests and gives a tick.
 | An address that a preview ever had still opens it | `preview.test.ts` |
 | A purge leaves nothing of a site in any table | `sites-trash.test.ts` |
 | The plugin is what the script writes, with the version of the command | `plugin.test.ts` |
-| Files stay short, types stay strict, and nothing is silenced without a reason | `scripts/standard.mjs` |
+| Every `package.json` has the same version | `../../scripts/borders.ts` |
+| Files stay short, types stay strict, and nothing is silenced without a reason | `../../scripts/standard.mjs` |
 
 These need judgment:
 
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check. `scripts/standard.mjs` and `guard.yml` are copies from agent-kit: change them there, for everyone.
+  the check. `../../scripts/standard.mjs` judges every product.
 - If a fix is needed on one cloud only, the contract in `ports.ts` is leaking. Fix it there.
 - Services check who is asking. `sites.unchecked` asks nobody: use it only for a site that the caller has already opened.
 - Who people are is Agent Access's. Never store an email address or decide by one, and never take a principal apart.

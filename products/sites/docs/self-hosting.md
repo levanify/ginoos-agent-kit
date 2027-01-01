@@ -17,7 +17,7 @@ a server only you can reach.
 
 ## On your machine
 
-You need Node 26 or later and pnpm (`npm install --global pnpm@10.11.1`).
+You need Node 26 or later and pnpm (`npm install --global pnpm@10.34.11`). In `products/sites` of this repository:
 
 ```sh
 pnpm install
@@ -105,7 +105,7 @@ CREATE DATABASE agent_sites OWNER agent_sites;
 
 ## Docker
 
-To try it at <http://localhost:8787>, with data in a volume:
+To try it at <http://localhost:8787>, with data in a volume, in `products/sites`:
 
 ```sh
 docker compose up
@@ -148,7 +148,7 @@ DATABASE_URL=postgres://postgres:<the same password>@postgres/postgres
 ## Cloudflare
 
 You need both domains on your Cloudflare account and, in practice, the paid Workers plan. Run the
-commands from `targets/cloudflare`, after `pnpm install` at the top.
+commands in `products/sites`, after `pnpm install`.
 
 ```sh
 cd targets/cloudflare

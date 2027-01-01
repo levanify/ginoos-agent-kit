@@ -239,11 +239,8 @@ try {
         ),
       async enableSites() {
         await start(
-          process.env.SITES_DIR ?? "../agent-sites-sdk",
-          resolve(
-            process.env.SITES_DIR ?? "../agent-sites-sdk",
-            "targets/node/node_modules/.bin/tsx",
-          ),
+          process.env.SITES_DIR ?? "products/sites",
+          resolve(process.env.SITES_DIR ?? "products/sites", "targets/node/node_modules/.bin/tsx"),
           ["targets/node/src/main.ts"],
           {
             ...env(web),

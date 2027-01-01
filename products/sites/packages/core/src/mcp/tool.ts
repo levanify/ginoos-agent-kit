@@ -37,7 +37,7 @@ interface Definition<Name extends string, I extends Fields, O extends Schema.Con
   scope: Scope;
   /** Said of what changes something. What only reads can always be repeated. */
   idempotent?: boolean;
-  /** What Agent Kit has to know beyond the scope: https://github.com/levanify/agent-kit/blob/main/docs/product-contract.md */
+  /** What Agent Kit has to know beyond the scope: docs/product-contract.md at the top of the repository */
   kit?: Omit<KitTool, "v" | "scope">;
   input: I;
   output: O;

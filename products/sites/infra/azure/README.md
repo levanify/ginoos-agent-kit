@@ -23,7 +23,7 @@ first, and please report what you find.
   ```sh
   az acr create --resource-group shared --name example --sku Basic
   az acr login --name example
-  docker build --platform linux/amd64 -t example.azurecr.io/agent-sites:0.1.0 .
+  docker build --platform linux/amd64 -t example.azurecr.io/agent-sites:0.1.0 --file products/sites/Dockerfile .
   docker push example.azurecr.io/agent-sites:0.1.0
   az acr show --name example --query id --output tsv   # container_registry_id
   ```
