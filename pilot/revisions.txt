@@ -3,7 +3,7 @@ agent-brain-sdk b55d9ce58acd00b0a13e852597cb446977f58686
 agent-crm-sdk 9d242938f4262329fbba55c7d423dcba92ad5889
 agent-harness-sdk 7ca4f612dcd840411de0a90459cfb1215524977e
 agent-kanban-sdk 44cf8c416dabe4bcb6834df8603159e7f6442335
-agent-memory-sdk 59bf921c014a84fdbf9b00cd675b086d2d198ffa
+agent-memory-sdk 26bfc4fdf784647dcc85b8ae39dc29dd0611ab5f
 agent-office-sdk ba59c463a999985031976edbc4196ebf2fd454c8
 agent-sites-sdk f06cab14cdbaf10b896228953382485111897659
 agent-tables-sdk 6f3954339a538006f1a41b202a9c6d82c9c771f2
