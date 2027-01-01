@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { organization } from "../../agent-access-sdk/packages/core/test/support.ts";
+import { organization } from "../products/access/packages/core/test/support.ts";
 import { panel } from "./editor.ts";
 import { withSuite } from "./suite.mjs";
 
@@ -25,7 +25,7 @@ await withSuite(19770, async (suite) => {
     return { app, stop: close };
   });
   await add("brain", async ({ origin, people }) => {
-    const { createApp, createBrain, openDb } = await import("../../agent-brain-sdk/src/index.ts");
+    const { createApp, createBrain, openDb } = await import("../products/brain/src/index.ts");
     const db = await openDb("memory:");
     await createBrain(db, await people.identity(person), {
       name: "Research",
@@ -36,19 +36,19 @@ await withSuite(19770, async (suite) => {
       models: { organiser: null, embedder: null },
       origin,
       people,
-      webDir: resolve("../agent-brain-sdk/web"),
+      webDir: resolve("products/brain/web"),
     });
     return { app, stop: () => db.close() };
   });
   let memory;
   await add("memory", async ({ origin, people }) => {
-    const { createApp, Service } = await import("../../agent-memory-sdk/src/server/index.ts");
+    const { createApp, Service } = await import("../products/memory/src/server/index.ts");
     memory = await Service.open({ database: "memory:", people });
     const app = await createApp({
       service: memory,
       origin,
       people,
-      webDir: resolve("../agent-memory-sdk/web"),
+      webDir: resolve("products/memory/web"),
     });
     return { app, stop: () => memory.close() };
   });

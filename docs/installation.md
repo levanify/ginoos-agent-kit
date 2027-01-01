@@ -2,7 +2,7 @@
 
 ## Start with one product
 
-1. Start [Agent Access](https://github.com/levanify/agent-access-sdk/blob/main/docs/self-hosting.md) and the product you
+1. Start [Agent Access](../products/access/docs/self-hosting.md) and the product you
    want. All products use the same Agent Access.
 2. Connect Kit and the product to it. Each gets its own secret, in its own file. Leave out `--url` to be asked.
 
