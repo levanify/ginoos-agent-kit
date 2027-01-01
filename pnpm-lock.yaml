@@ -471,10 +471,10 @@ importers:
     devDependencies:
       '@rolldown/plugin-babel':
         specifier: 0.3.2
-        version: 0.3.2(@babel/core@8.1.9)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+        version: 0.3.2(@babel/core@8.1.8)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
       '@vitejs/plugin-react':
         specifier: 6.3.1
-        version: 6.3.1(@rolldown/plugin-babel@0.3.2(@babel/core@8.1.9)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+        version: 6.3.1(@rolldown/plugin-babel@0.3.2(@babel/core@8.1.8)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
@@ -651,7 +651,7 @@ importers:
         version: 8.1.8
       '@hono/node-server':
         specifier: ^2.1.13
-        version: 2.2.0(hono@5.0.5)
+        version: 2.1.13(hono@5.0.5)
       '@rolldown/plugin-babel':
         specifier: 0.3.2
         version: 0.3.2(@babel/core@8.1.8)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
@@ -760,10 +760,6 @@ packages:
 
   '@babel/core@8.1.8':
     resolution: {integrity: sha512-OjxntTfWAy184nySj9rZPkN3XqW2VAN9E9r1dvla61+HMUiPMlOrl8mN59i22MoFAVooE20rnZrezM8JGpI2mA==}
-    engines: {node: ^22.18.0 || >=24.11.0}
-
-  '@babel/core@8.1.9':
-    resolution: {integrity: sha512-O6KiOenOU86KVgv+93zq8QKLvg1pljxWHMApSi2wdWC7ZV4Mgt/v7htasbYWsBh4OMLCNVQqgJX5ALYl93l68g==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/generator@8.1.9':
@@ -1224,9 +1220,9 @@ packages:
     peerDependencies:
       hono: ^4
 
-  '@hono/node-server@2.2.0':
-    resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
-    engines: {node: '>=22.12.0'}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
+    engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
@@ -1865,8 +1861,8 @@ packages:
   babel-plugin-react-compiler@1.0.0:
     resolution: {integrity: sha512-Ixm8tFfoKKIPYdCCKYTsqv+Fd4IJ0DQqMyEimo+pxUOMUR9cVPlwTrFt9Avu+3cb6Zp3mAzl+t1MrG2fxxKsxw==}
 
-  baseline-browser-mapping@2.11.46:
-    resolution: {integrity: sha512-Jk24mGVzPSBapc3c6BQYCfVl0utM/TSF2m45rv7N751py9N6Xyfu+gDyAXEUxxREstjLmpCgHq4ucYuQaP9BQQ==}
+  baseline-browser-mapping@2.11.45:
+    resolution: {integrity: sha512-jGxu1T0sEMbUclTZUWjvzFS07g157xXDJsNtift5Tj/j1anqGYRDV9YriaNBWImKyzOMvKS4VLP7azfl4D4gWQ==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -1941,8 +1937,8 @@ packages:
     resolution: {integrity: sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==}
     engines: {node: '>=18'}
 
-  browserslist@4.30.0:
-    resolution: {integrity: sha512-t4ozzUM4hG9tl8A7aKwCVFmXBSbKDkYeduivsnuYQ50ZremInN4uYkxAq4AnwqLxOp03cC4cMf3Dl2VkCxOUEQ==}
+  browserslist@4.29.6:
+    resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
@@ -2036,8 +2032,8 @@ packages:
   effect@4.2.3:
     resolution: {integrity: sha512-2PnV/2Esh4NoB315HaDO9XCQDoSOkIXjfcUXbdLfM+or8GG0qfKZD34Kk15t10nbotUvYfj1dbz2RgvWFs/XiA==}
 
-  electron-to-chromium@1.5.517:
-    resolution: {integrity: sha512-xLabu7/GolFWpERFLb/RNIVTAsOEmMfWHcCwFnv0I5yqs9O5FMpMxrmSiceqan+qmqLP9JxM9BLVB0TCzVGAqw==}
+  electron-to-chromium@1.5.513:
+    resolution: {integrity: sha512-JVZ/CPo464h3W7kSoNzxEa4ddkBcHN+7g7Fb0TggXL/pWBDrAVqs01AH3eYrvUIsRxARl05Y2C42QYVVqFgYvA==}
 
   empathic@2.1.0:
     resolution: {integrity: sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw==}
@@ -2407,8 +2403,8 @@ packages:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
     engines: {node: '>=18'}
 
-  node-releases@2.0.72:
-    resolution: {integrity: sha512-DfKVDIpTT6idibqkOHHrgDpjY30KNm2NDr1i4pTFwDxkhS4C+9ydkx0IAV9WVMYc5kBtCsNTgTc2BXPcdRELDw==}
+  node-releases@2.0.70:
+    resolution: {integrity: sha512-y/7KPRPlbPTIQqq+nXYiP3FPcnKP/9jGrMDENgjy72T2S6XhtnSjry0wbQhi7h/CR5BuR5Q4gN7zURnq9BEWIA==}
     engines: {node: '>=18'}
 
   nodemailer@11.1.0:
@@ -2707,8 +2703,8 @@ packages:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
     engines: {node: '>= 0.8'}
 
-  update-browserslist-db@1.4.1:
-    resolution: {integrity: sha512-6wmRjs6dnDMdO/Lez70VsBVHFnnKnhH2klppmVds65i3Pf4U93jaxLp789FgG0lJcAdED7bvxPSK5HFDvbMlzQ==}
+  update-browserslist-db@1.4.0:
+    resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
@@ -2933,26 +2929,6 @@ snapshots:
       obug: 3.0.0
       verkit: 0.5.0
 
-  '@babel/core@8.1.9':
-    dependencies:
-      '@babel/code-frame': 8.1.8
-      '@babel/generator': 8.1.9
-      '@babel/helper-compilation-targets': 8.1.5
-      '@babel/helpers': 8.1.8
-      '@babel/parser': 8.1.9
-      '@babel/template': 8.1.5
-      '@babel/traverse': 8.1.8
-      '@babel/types': 8.1.8
-      '@types/convert-source-map': 2.0.3
-      '@types/gensync': 1.0.5
-      convert-source-map: 2.0.0
-      empathic: 2.1.0
-      gensync: 1.0.0-beta.2
-      import-meta-resolve: 4.2.0
-      json5: 2.2.3
-      obug: 3.0.0
-      verkit: 0.5.0
-
   '@babel/generator@8.1.9':
     dependencies:
       '@babel/parser': 8.1.9
@@ -2966,7 +2942,7 @@ snapshots:
     dependencies:
       '@babel/compat-data': 8.1.7
       '@babel/helper-validator-option': 8.1.5
-      browserslist: 4.30.0
+      browserslist: 4.29.6
       flru: 1.0.2
       verkit: 0.5.0
 
@@ -3286,7 +3262,7 @@ snapshots:
     dependencies:
       hono: 4.13.28
 
-  '@hono/node-server@2.2.0(hono@5.0.5)':
+  '@hono/node-server@2.1.13(hono@5.0.5)':
     dependencies:
       hono: 5.0.5
 
@@ -3550,16 +3526,6 @@ snapshots:
       '@babel/runtime': 7.29.20
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)
 
-  '@rolldown/plugin-babel@0.3.2(@babel/core@8.1.9)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))':
-    dependencies:
-      '@babel/core': 8.1.9
-      artichokie: 0.4.6
-      picomatch: 4.0.7
-      rolldown: 1.6.0
-    optionalDependencies:
-      '@babel/runtime': 7.29.20
-      vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)
-
   '@rolldown/pluginutils@1.1.2': {}
 
   '@stablelib/base64@1.0.1': {}
@@ -3678,14 +3644,6 @@ snapshots:
       '@rolldown/plugin-babel': 0.3.2(@babel/core@8.1.8)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
       babel-plugin-react-compiler: 1.0.0
 
-  '@vitejs/plugin-react@6.3.1(@rolldown/plugin-babel@0.3.2(@babel/core@8.1.9)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))':
-    dependencies:
-      '@rolldown/pluginutils': 1.1.2
-      vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)
-    optionalDependencies:
-      '@rolldown/plugin-babel': 0.3.2(@babel/core@8.1.9)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
-      babel-plugin-react-compiler: 1.0.0
-
   '@vitest/mocker@5.1.2(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
@@ -3725,7 +3683,7 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.20
 
-  baseline-browser-mapping@2.11.46: {}
+  baseline-browser-mapping@2.11.45: {}
 
   better-auth@1.7.31(@opentelemetry/api@1.9.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))):
     dependencies:
@@ -3777,13 +3735,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  browserslist@4.30.0:
+  browserslist@4.29.6:
     dependencies:
-      baseline-browser-mapping: 2.11.46
+      baseline-browser-mapping: 2.11.45
       caniuse-lite: 1.0.30001835
-      electron-to-chromium: 1.5.517
-      node-releases: 2.0.72
-      update-browserslist-db: 1.4.1(browserslist@4.30.0)
+      electron-to-chromium: 1.5.513
+      node-releases: 2.0.70
+      update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
   bytes@3.1.2: {}
 
@@ -3850,7 +3808,7 @@ snapshots:
 
   effect@4.2.3: {}
 
-  electron-to-chromium@1.5.517: {}
+  electron-to-chromium@1.5.513: {}
 
   empathic@2.1.0: {}
 
@@ -4186,7 +4144,7 @@ snapshots:
     dependencies:
       content-type: 2.1.0
 
-  node-releases@2.0.72: {}
+  node-releases@2.0.70: {}
 
   nodemailer@11.1.0: {}
 
@@ -4535,9 +4493,9 @@ snapshots:
 
   unpipe@1.0.0: {}
 
-  update-browserslist-db@1.4.1(browserslist@4.30.0):
+  update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:
-      browserslist: 4.30.0
+      browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
 
