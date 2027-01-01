@@ -3,9 +3,10 @@
  * it is hosted. In memory there is one, and requests still come between the reads and writes of others.
  */
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
 import { openDatabase } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { type Edit, Kanban, KanbanError, type Session } from "../src/index.ts";
 import { MIGRATIONS } from "../src/schema.ts";
 import { create, openKanban, project, setup } from "./support.ts";
@@ -41,7 +42,7 @@ async function copies(t: TestContext, prepare = "") {
     await db.close();
   }
   const second = url === "memory:" ? first : await Kanban.open(url);
-  t.after(async () => {
+  atEnd(t, async () => {
     await first.close();
     if (second !== first) await second.close();
     await remove();

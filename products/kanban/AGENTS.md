@@ -13,7 +13,7 @@ One test file: `pnpm unit test/core.test.ts`. The tests run the source. Those of
 build once before.
 
 The tests use Postgres in memory. After a change to `src/index.ts` or `src/schema.ts` run them on a server too, as CI does. Only
-there do requests really run at the same moment: `RUNS=15 TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test`.
+there do requests really run at the same moment: `RUNS=0.3 TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test`.
 
 After a change to the engine: `pnpm test:nightly`, as CI does each night. A failure prints
 the shortest story that breaks a rule.
@@ -54,7 +54,7 @@ What each file holds stands in `map` of `standard.json`.
 | What a click, an answer or the end of the session leads to: saving while others work, two people in one field, an answer that is slow or lost | A message in `web/model.ts`, then `update` in `web/update.ts`, with a test in `test/page.test.ts` |
 | Which edits come from a form | `web/drafts.ts` |
 | What the page asks the server and the browser for | A command in `web/model.ts`, done in `web/perform.ts` |
-| What a button does | Its name in `web/actions.ts`, its handler in `web/app.ts`, a try in `test/browser/page.browser.ts` |
+| What a button does | Its name in `web/actions.ts`, its handler in `web/app.ts`, a try in `test/browser/page.test.ts` |
 | The view inside a chat | `web/panel.html`. It has no build step and no imports |
 | A release | The version in `package.json`, and what changed for users in `CHANGELOG.md`. The tag `kanban-v0.5.1` releases it |
 

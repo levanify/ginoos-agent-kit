@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import test from "node:test";
 import { isDeepStrictEqual } from "node:util";
+import { test } from "vitest";
 import { origin, setup } from "./support.ts";
 
 const file = new URL("released/answers.json", import.meta.url);
@@ -427,6 +427,6 @@ test("every door says the same as in version 0.4.0", async (t) => {
     return !isDeepStrictEqual(now, expected);
   });
   // All of them at once, because one cause often changes many.
-  for (const name of wrong) t.diagnostic(name + "\n" + JSON.stringify(said[name]));
+  for (const name of wrong) await t.annotate(name + "\n" + JSON.stringify(said[name]));
   assert.deepEqual(wrong, []);
 });

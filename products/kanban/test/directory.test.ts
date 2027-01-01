@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { create, project, setup } from "./support.ts";
 
 const commit = "/api/commit";

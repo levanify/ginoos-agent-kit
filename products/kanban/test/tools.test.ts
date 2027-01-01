@@ -3,8 +3,8 @@
  * here, and the example then runs over MCP and HTTP, for each kind of caller, twice and with bad input.
  */
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
 import { contractOf, itemsOf, type ToolLike } from "@agent-kit/product";
+import { describe, type TestContext, test } from "vitest";
 import type { ToolName } from "../src/tools.ts";
 import { create, project, setup } from "./support.ts";
 
@@ -155,9 +155,9 @@ function part(value: unknown, like: unknown): unknown {
   );
 }
 
-test("every tool gives the same over MCP and HTTP, to an agent and to its person", async (t) => {
+describe("every tool gives the same over MCP and HTTP, to an agent and to its person", () => {
   for (const [name, { input, gives }] of each)
-    await t.test(name, async (t) => {
+    test(name, async (t) => {
       const [first, second, third] = [await prepare(t), await prepare(t), await prepare(t)];
       const result = await first.agent(["read", "write"]).call(name, input);
       const text = JSON.parse(result.content[0].text);
@@ -180,9 +180,9 @@ test("every tool gives the same over MCP and HTTP, to an agent and to its person
     });
 });
 
-test("every tool is refused to whoever may not use it, and nothing changes", async (t) => {
+describe("every tool is refused to whoever may not use it, and nothing changes", () => {
   for (const [name, { input }] of each)
-    await t.test(name, async (t) => {
+    test(name, async (t) => {
       const p = await prepare(t);
       const before = await p.stored();
       const reader = p.agent(["read"]).headers;
@@ -243,9 +243,9 @@ test("no tool or address shows or changes what another organization has", async 
   assert.deepEqual(await p.stored(), before);
 });
 
-test("every tool can be sent twice, and a write is done once", async (t) => {
+describe("every tool can be sent twice, and a write is done once", () => {
   for (const [name, { input }] of each)
-    await t.test(name, async (t) => {
+    test(name, async (t) => {
       const p = await prepare(t);
       const { call } = p.agent(["read", "write"], { delegated: true });
       const before = await p.stored();
@@ -362,10 +362,10 @@ test("every tool says in its contract what it does", async (t) => {
   assert.equal(opened.structuredContent.name, "Web");
 });
 
-test("what an agent did is reported once, with IDs and without words", async (t) => {
+describe("what an agent did is reported once, with IDs and without words", () => {
   const trace = "0b0e4d8e-2f0a-4a53-9a53-1f6f5a3b2c1d";
   for (const [name, { input, about }] of each)
-    await t.test(name, async (t) => {
+    test(name, async (t) => {
       const p = await prepare(t);
       const { actions } = p.people;
       assert.equal(actions.length, 0, "Bob is a person");

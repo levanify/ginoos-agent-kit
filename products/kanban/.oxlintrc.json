@@ -173,7 +173,7 @@
       }
     },
     {
-      "files": ["build.mjs", "evals/**", "examples/**", "scripts/**"],
+      "files": ["build.mjs", "evals/**", "examples/**", "lint/**", "scripts/**"],
       "rules": {
         "effecttsgo/abort-controller-in-effect": "off",
         "effecttsgo/any-unknown-in-error-context": "off",

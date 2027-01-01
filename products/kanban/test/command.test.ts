@@ -7,9 +7,10 @@ import { createServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { create, project } from "./support.ts";
 
 const command = fileURLToPath(new URL("../dist/server.js", import.meta.url));
@@ -25,7 +26,7 @@ async function freePort() {
 }
 function folder(t: TestContext) {
   const path = mkdtempSync(join(tmpdir(), "kanban-"));
-  t.after(() => rmSync(path, { recursive: true, force: true }));
+  atEnd(t, () => rmSync(path, { recursive: true, force: true }));
   return path;
 }
 /** Starts it, and gives its first line of output and a way to stop it. */
@@ -35,7 +36,7 @@ async function start(t: TestContext, cwd: string, settings: Settings, ...args: s
     cwd,
     env: { PATH: process.env.PATH, PORT, ...settings },
   });
-  t.after(() => child.kill("SIGKILL"));
+  atEnd(t, () => child.kill("SIGKILL"));
   const ended = once(child, "exit");
   let said = "";
   child.stderr?.on("data", (data) => (said += data));
@@ -83,7 +84,7 @@ async function signIn({ origin }: Running, key: string) {
 test("the command serves one person with a key, and keeps their work", async (t) => {
   const cwd = folder(t);
   const { url, remove } = await testDatabase();
-  t.after(remove);
+  atEnd(t, remove);
   const place: Settings =
     url === "memory:" ? { KANBAN_DB: "work" } : { DATABASE_URL: url, DATABASE_POOL: "2" };
   const settings = { OWNER_KEY, ...place };
@@ -117,7 +118,7 @@ test("the command ends although somebody sent only half a request", async (t) =>
   const running = await start(t, folder(t), { OWNER_KEY });
   const { hostname, port } = new URL(running.origin);
   const visitor = connect(Number(port), hostname);
-  t.after(() => visitor.destroy());
+  atEnd(t, () => visitor.destroy());
   visitor.on("error", () => {});
   await once(visitor, "connect");
   visitor.write("GET /style.css HTTP/1.1\r\n");
@@ -243,7 +244,7 @@ test("the command tells Agent Access what agents did before it ends", async (t) 
     });
   }).listen(0, "127.0.0.1");
   await once(access, "listening");
-  t.after(() => access.close());
+  atEnd(t, () => access.close());
   const { port } = access.address() as AddressInfo;
   const kanban = await start(t, folder(t), {
     AGENT_ACCESS_URL: "http://127.0.0.1:" + port,

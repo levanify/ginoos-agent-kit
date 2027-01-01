@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { test, vi } from "vitest";
 import { Kanban } from "../src/index.ts";
 import { toolNames } from "../src/tools.ts";
 import { create, lastingPlace, origin, project, setup } from "./support.ts";
@@ -154,7 +155,7 @@ test("whoever watches the server learns whether the database answers", async (t)
 test("the end of the boards waits for the saves that began", async (t) => {
   const place = await lastingPlace(t);
   const first = await Kanban.open(place);
-  t.after(() => first.close());
+  atEnd(t, () => first.close());
   const { post, a } = await setup(t, first);
   const save = (key: string) =>
     post("/api/commit", { ...create(null), project: key }, { cookie: a.cookie });
@@ -168,7 +169,7 @@ test("the end of the boards waits for the saves that began", async (t) => {
   await end;
 
   const second = await Kanban.open(place);
-  t.after(() => second.close());
+  atEnd(t, () => second.close());
   const again = await setup(t, second);
   const { projects: kept } = await (
     await again.post("/api/projects", {}, { cookie: again.a.cookie })
@@ -184,7 +185,7 @@ test("a request that never ends does not hold up the end for ever, and gets an a
   people.agent = () => new Promise(() => undefined);
   const logged: string[] = [];
   for (const level of ["log", "error"] as const)
-    t.mock.method(console, level, (...said: unknown[]) => {
+    vi.spyOn(console, level).mockImplementation((...said: unknown[]) => {
       logged.push(said.join(" "));
     });
   const page = app.request(origin + "/");

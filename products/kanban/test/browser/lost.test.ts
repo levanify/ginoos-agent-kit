@@ -1,7 +1,7 @@
 /** What happens to a form when an answer is slow, lost, or comes after the session has ended. */
 import assert from "node:assert/strict";
-import test from "node:test";
 import type { Page, Route } from "@playwright/test";
+import { test } from "vitest";
 import { board, on } from "./board.ts";
 import { chrome } from "./chrome.ts";
 

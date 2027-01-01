@@ -1,7 +1,7 @@
 /** An open page goes on looking for what others changed, whatever one look ends with. */
 import assert from "node:assert/strict";
-import test from "node:test";
 import type { Route } from "@playwright/test";
+import { test } from "vitest";
 import { board } from "./board.ts";
 import { chrome } from "./chrome.ts";
 

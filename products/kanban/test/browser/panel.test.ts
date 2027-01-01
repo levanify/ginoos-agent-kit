@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
 import type { Scope } from "@agent-access/client";
 import { PREFIX_META, toolName } from "@agent-kit/product/panel";
 import { showPanel, type ToolCall } from "@agent-kit/product/testing";
+import { type TestContext, test } from "vitest";
 import { create, project, setup } from "../support.ts";
 import { chrome, newPage } from "./chrome.ts";
 

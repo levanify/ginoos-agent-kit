@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test, { type TestContext } from "node:test";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { type Change, type Edit, Kanban, report, type Session, select } from "../src/index.ts";
 import { openKanban } from "./support.ts";
 
@@ -156,7 +157,7 @@ test("durable sessions, stale writes and retry tokens", async (t) => {
   const event = await a.commit(cmd);
   await db.close();
   const second = await Kanban.open(place);
-  t.after(async () => {
+  atEnd(t, async () => {
     await second.close();
     await remove();
     rmSync(dir, { recursive: true });

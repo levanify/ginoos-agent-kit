@@ -1,7 +1,7 @@
 /** What a host that embeds the SDK builds on, beyond the edits and filters of edits.test.ts. */
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
 import { Effect } from "effect";
+import { type TestContext, test } from "vitest";
 import * as effects from "../src/effect.ts";
 import {
   change,

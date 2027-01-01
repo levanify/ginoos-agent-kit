@@ -1,7 +1,7 @@
 /** What happens to a form while others change the same project. */
 import assert from "node:assert/strict";
-import test from "node:test";
 import type { Page } from "@playwright/test";
+import { test } from "vitest";
 import type { Edit } from "../../src/index.ts";
 import { board, on } from "./board.ts";
 import { chrome } from "./chrome.ts";

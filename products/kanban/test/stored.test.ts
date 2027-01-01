@@ -4,9 +4,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import test from "node:test";
 import { roleStep } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { test } from "vitest";
 import { type Change, Kanban, type Session } from "../src/index.ts";
 import { MIGRATIONS, ROLE } from "../src/schema.ts";
 
@@ -41,7 +42,7 @@ for (const [version, content] of [
     // It moves once. The second time there is nothing to move.
     await (await open()).close();
     const db = await open();
-    t.after(async () => {
+    atEnd(t, async () => {
       await db.close();
       await remove();
       rmSync(folder, { recursive: true });

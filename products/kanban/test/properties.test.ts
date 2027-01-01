@@ -3,8 +3,8 @@
  * prints the shortest story that breaks a rule, with the seed that repeats it.
  */
 import assert from "node:assert/strict";
-import test from "node:test";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import {
   type Change,
   type Column,
@@ -17,7 +17,8 @@ import {
 import { type ToolName, toolNames } from "../src/tools.ts";
 import { create, openKanban, setup } from "./support.ts";
 
-const runs = { numRuns: Number(process.env.RUNS ?? 50) };
+/** `RUNS=60` looks sixty times as long. */
+const runs = { numRuns: 50 * Number(process.env.RUNS || 1) };
 const people = ["ana", "ben", "cleo"].map((id) => ({ id, name: id }));
 const organizations = ["red", "blue"] as const;
 const keys = ["WEB", "APP"] as const;
@@ -241,7 +242,7 @@ const stories = (check: (steps: Step[]) => Promise<void>) =>
   );
 
 /** Every story reads all that is stored after every change. On a busy computer that is slow. */
-const slow = { timeout: Number(process.env.RUNS ?? 50) * 6000 };
+const slow = { timeout: runs.numRuns * 6000 };
 /** So that it is about changes and not only about refusals. */
 const enough = 0.3;
 test(

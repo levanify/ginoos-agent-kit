@@ -3,7 +3,7 @@
  * example says who may do it, what it changes and whom it tells.
  */
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
+import { describe, type TestContext, test } from "vitest";
 import {
   type Author,
   type Edit,
@@ -244,9 +244,9 @@ const people = [ana, ben, cleo];
 const inboxes = (db: Kanban, organization = "red") =>
   Promise.all(people.map((who) => db.for(session(who, { organization })).inbox()));
 
-test("every kind of edit changes what it says and tells whom it concerns", async (t) => {
+describe("every kind of edit changes what it says and tells whom it concerns", () => {
   for (const [kind, { edit, changes, tells, onlyNew }] of Object.entries(edits))
-    await t.test(kind, async (t) => {
+    test(kind, async (t) => {
       const db = await (onlyNew ? openKanban : prepare)(t);
       const w = db.for(session(cleo));
       const told = (await inboxes(db)).map((list) => list.length);
@@ -267,13 +267,14 @@ test("every kind of edit changes what it says and tells whom it concerns", async
       const heard = (await inboxes(db)).flatMap((list, i) =>
         list.length > (told[i] ?? 0) ? [people[i]?.id] : [],
       );
-      assert.deepEqual(heard.sort(), [...tells].sort());
+      assert.equal(heard.length, tells.length);
+      assert.deepEqual(new Set(heard), new Set(tells));
     });
 });
 
-test("every kind of edit is for members who may write, and settings for the owner and admins", async (t) => {
+describe("every kind of edit is for members who may write, and settings for the owner and admins", () => {
   for (const [kind, { edit, owner, onlyNew }] of Object.entries(edits))
-    await t.test(kind, async (t) => {
+    test(kind, async (t) => {
       const db = await openKanban(t);
       for (const actor of people)
         for (const admin of [true, false])

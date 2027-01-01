@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestContext } from "node:test";
 import type { Api, Scope } from "@agent-access/client";
 import { pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import type { TestContext } from "vitest";
 import { application } from "../src/http.ts";
 import { Kanban } from "../src/index.ts";
 
@@ -14,7 +15,7 @@ export const origin = "http://localhost:4610";
 export async function openKanban(t: TestContext) {
   const { url, remove } = await testDatabase();
   const db = await Kanban.open(url);
-  t.after(async () => {
+  atEnd(t, async () => {
     await db.close();
     await remove();
   });
@@ -25,7 +26,7 @@ export async function openKanban(t: TestContext) {
 export async function lastingPlace(t: TestContext) {
   const { url, remove } = await testDatabase();
   const folder = mkdtempSync(join(tmpdir(), "kanban-"));
-  t.after(async () => {
+  atEnd(t, async () => {
     await remove();
     rmSync(folder, { recursive: true });
   });

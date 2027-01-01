@@ -1,11 +1,11 @@
 /** Every button of the page. A new one does not compile until it is tried here. */
 import assert from "node:assert/strict";
-import test from "node:test";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { type Edit, report } from "../../src/index.ts";
 import type { Action } from "../../web/actions.ts";
 import { board, on } from "./board.ts";
-import { chrome } from "./chrome.ts";
+import { launched } from "./chrome.ts";
 
 type Board = Awaited<ReturnType<typeof board>>;
 const project = "BETA";
@@ -444,15 +444,16 @@ const buttons: Record<Action, [Try, Before?]> = {
   ],
 };
 
-test("every button of the page does its work", { concurrency: 4 }, async (t) => {
-  const browser = await chrome(t);
-  await Promise.all(
-    Object.entries(buttons).map(([name, [attempt, before]]) =>
-      t.test(name, async (t) => {
-        const b = await board(t, browser);
-        await before?.(b);
-        await attempt(await b.as(b.ana), b);
-      }),
-    ),
-  );
+describe("every button of the page does its work", { concurrent: true }, () => {
+  let browser: Browser;
+  beforeAll(async () => {
+    browser = await launched();
+  });
+  afterAll(() => browser.close());
+  for (const [name, [attempt, before]] of Object.entries(buttons))
+    test(name, async (t) => {
+      const b = await board(t, browser);
+      await before?.(b);
+      await attempt(await b.as(b.ana), b);
+    });
 });
