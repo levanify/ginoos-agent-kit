@@ -1,11 +1,11 @@
 /** What a caller gives is read during the call. It may change it afterwards, also before the answer comes. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
+import { pretendStorage } from "@agent-kit/testing";
 import { Effect, Fiber, Layer } from "effect";
 import { Database, Files as EffectFiles, FILES_STEP as STEP } from "../src/effect/index.ts";
 import { bucketFrom, openDatabase, openFiles } from "../src/index.ts";
 import { atEnd, newUrl, opened, runtimeOf, use } from "./effect-support.ts";
-import { storage } from "./storage.ts";
 
 const TABLE =
   "CREATE TABLE given (id text, bytes bytea, at timestamptz, words text[], numbers int[])";
@@ -89,7 +89,7 @@ test("A statement that waits beside an open part of its transaction was read at 
 });
 
 test("A file is read at once, in the database and in a bucket", async (t) => {
-  const { env } = await storage(t);
+  const { env } = await pretendStorage(t);
   const options = await about(t);
   const db = await openDatabase(options);
   atEnd(t, () => db.close());
