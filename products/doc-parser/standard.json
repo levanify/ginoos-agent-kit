@@ -1,0 +1,54 @@
+{
+  "map": [
+    {
+      "path": "packages/client/src/index.ts",
+      "kind": "runtime",
+      "holds": "What products call with promises. It only translates."
+    },
+    {
+      "path": "packages/client/src/effect.ts",
+      "kind": "index",
+      "holds": "What products on Effect import."
+    },
+    {
+      "path": "packages/client/src/service.ts",
+      "kind": "services",
+      "holds": "The parser as a service, with its queue and its deadline."
+    },
+    {
+      "path": "packages/client/src/requests.ts",
+      "kind": "services",
+      "holds": "Requests to Docling, with retries and pauses."
+    },
+    {
+      "path": "packages/client/src/answers.ts",
+      "kind": "rules",
+      "holds": "What an answer or a status of Docling means."
+    },
+    {
+      "path": "packages/client/src/settings.ts",
+      "kind": "rules",
+      "holds": "The options of a product, their defaults and limits."
+    },
+    {
+      "path": "packages/client/src/endings.ts",
+      "kind": "rules",
+      "holds": "Which files are worth sending, and which have pages."
+    },
+    {
+      "path": "packages/client/src/failures.ts",
+      "kind": "data",
+      "holds": "The kinds of failure, with their status and advice."
+    },
+    {
+      "path": "packages/client/test/",
+      "kind": "tests",
+      "holds": "Tests of the client, and the stand-in for the service."
+    },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "What a release attaches, and the test with the real service."
+    }
+  ]
+}

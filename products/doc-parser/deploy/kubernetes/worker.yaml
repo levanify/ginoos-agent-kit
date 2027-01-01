@@ -1,0 +1,27 @@
+# Reads the files, one at a time each. This is what to scale: more of them for more files at a time.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  # With autoscale.yaml, remove this line: otherwise every apply sets it back.
+  replicas: 2
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      automountServiceAccountToken: false
+      # Asked to stop, a worker finishes its file first. After this long it is killed, and the client sends the file
+      # again. Make it longer than your longest file takes.
+      terminationGracePeriodSeconds: 3600
+      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: worker
+          image: ghcr.io/docling-project/docling-serve-cpu
+          command: [docling-serve]
+          args: [rq-worker]
+          envFrom: [{ configMapRef: { name: doc-parser } }]
+          resources:
+            requests: { cpu: "4", memory: 4Gi }
+            limits: { memory: 6Gi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
