@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fixesIn, onOldCode, proves, testsFor, unproven } from "../scripts/fails-first.ts";
+import { byPart, fixesIn, onOldCode, proves, testsFor, unproven } from "../scripts/fails-first.ts";
 
 const commit = (subject: string, body = "", paths: string[] = []) => ({
   id: "1",
@@ -63,6 +63,23 @@ test("each fix needs a proof in a part that it changes", () => {
     "products/crm/tests/a.test.ts",
     "products/mail/tests/b.test.ts",
   ]);
+});
+
+test("each fix is looked at once, in the first part whose code it changes", () => {
+  const all = [
+    commit("fix(mail): one", "", ["products/mail/tests/a.test.ts", "products/mail/src/a.ts"]),
+    commit("fix(crm): two", "", ["products/mail/tests/b.test.ts", "products/crm/src/b.ts"]),
+    commit("fix(mail): three", "", ["products/mail/src/c.ts", "products/crm/src/c.ts"]),
+    commit("fix: four", "", ["src/home.ts"]),
+  ];
+  assert.deepEqual(
+    [...byPart(all)].map(([part, own]) => [part, own.map(({ subject }) => subject)]),
+    [
+      ["products/mail", ["fix(mail): one", "fix(mail): three"]],
+      ["products/crm", ["fix(crm): two"]],
+      [".", ["fix: four"]],
+    ],
+  );
 });
 
 /** A repository with a mistake in `add`, and what the new test says of it. */
