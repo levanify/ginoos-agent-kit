@@ -180,6 +180,45 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)
 
+  products/doc-parser:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 2.6.12
+        version: 2.6.12
+      '@effect/tsgo':
+        specifier: 0.81.1
+        version: 0.81.1
+      '@effect/vitest':
+        specifier: 4.2.3
+        version: 4.2.3(effect@4.2.3)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+
+  products/doc-parser/packages/client:
+    devDependencies:
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+
   products/kanban:
     dependencies:
       '@effect/platform-node':
@@ -656,6 +695,12 @@ packages:
   '@effect/tsgo@0.81.1':
     resolution: {integrity: sha512-liAZwhn4FL0bZhk1okjYGDxD37Wl1iZwdH+z/7F1PMwqOTW+CkRP1My5/5sDs5OwNLYJa2oSPemOQJSxVIgH4Q==}
     hasBin: true
+
+  '@effect/vitest@4.2.3':
+    resolution: {integrity: sha512-+CUFXhWGzpPxSqjBW+crPtbHO8DhjcjJJQY98I7wySjGnd/utzj02K2NkyD6aEmjitvtPejDdv0FYTXkFLZ5pw==}
+    peerDependencies:
+      effect: ^4.2.3
+      vitest: '>=5.0.0 <6.0.0'
 
   '@electric-sql/pglite-pgvector@0.2.0':
     resolution: {integrity: sha512-hxe3TALnZek72lDKIeCstM1PJ+/8Jv/rhRYwhO+P4hBJELJzBGqkbOipgZNxfGhEqu46uRHLl2dmVydl1xhLlQ==}
@@ -2477,6 +2522,11 @@ snapshots:
       '@effect/tsgo-linux-x64': 0.81.1
       '@effect/tsgo-win32-arm64': 0.81.1
       '@effect/tsgo-win32-x64': 0.81.1
+
+  '@effect/vitest@4.2.3(effect@4.2.3)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))':
+    dependencies:
+      effect: 4.2.3
+      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
 
   '@electric-sql/pglite-pgvector@0.2.0(@electric-sql/pglite@0.6.4)':
     dependencies:
