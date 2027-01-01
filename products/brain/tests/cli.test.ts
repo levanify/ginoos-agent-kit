@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { freePort, must } from "@agent-kit/testing";
+import { freePort, must, until } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 const node = ["--import", "tsx", fileURLToPath(new URL("../src/cli.ts", import.meta.url))];
@@ -122,9 +122,13 @@ it("stops before a host kills it, whatever is still open, and leaves no brain ta
   );
   // The server has the head of it, and asks for the rest.
   await once(half, "data");
-  server.kill("SIGTERM");
-  const [code] = (await once(server, "exit")) as [number | null];
-  expect(code).toBe(0);
+  const ending = server;
+  ending.kill("SIGTERM");
+  await until(() => ending.exitCode !== null || ending.signalCode !== null, {
+    what: "the server ends before a host kills it",
+    within: 8000,
+  });
+  expect(ending.exitCode).toBe(0);
   expect(await reading).toMatch(/Not finished/);
   half.destroy();
   await writeFile(

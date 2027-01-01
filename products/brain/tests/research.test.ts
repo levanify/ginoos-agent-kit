@@ -1,4 +1,5 @@
 import { must } from "@agent-kit/testing";
+import { Result } from "effect";
 import { expect, it } from "vitest";
 import { bench, openAs } from "../evals/bench.js";
 import { received } from "../evals/decade/receipts.js";
@@ -15,10 +16,14 @@ import { testDb } from "./helpers.js";
 const id = "s_0000000000000001",
   other = "s_0000000000000002";
 it("finds a selector whose name has spaces around it", () => {
-  const plan = planFromInventory([{ id, title: "A", author: null, attachments: [] }], ["A"], {
-    " note ": (u, h) => u === h.title,
+  const inventory = [{ id, title: "A", author: null, attachments: [] }];
+  const plan = Result.try(() =>
+    planFromInventory(inventory, ["A"], { " note ": (u, h) => u === h.title }),
+  );
+  expect(Result.getOrNull(plan), "a plan, and no error").toMatchObject({
+    needs: ["note"],
+    cells: [{ unit: "A", need: "note", ids: [id] }],
   });
-  expect(plan).toMatchObject({ needs: ["note"], cells: [{ unit: "A", need: "note", ids: [id] }] });
 });
 it("reports missing files, unopened evidence and exclusions separately", () => {
   const plan = planFromInventory(
