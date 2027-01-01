@@ -2,7 +2,15 @@
 import type { Principal, Share } from "@agent-access/client";
 import { Context, Effect, Layer } from "effect";
 import { roleIn } from "../actors.ts";
-import type { Actor, Role, Site, SiteWithRole, UserActor, Visibility } from "../contracts.ts";
+import type {
+  Actor,
+  Answer,
+  Role,
+  Site,
+  SiteWithRole,
+  UserActor,
+  Visibility,
+} from "../contracts.ts";
 import { chunks, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { Control, Settings, type SqlResult, type Statement } from "../ports.ts";
@@ -128,7 +136,7 @@ const make = Effect.gen(function* () {
     );
 
   /** Sites that are shared with an actor in any role, together with `rest`. */
-  const sitesOf = (actor: Actor, rest: Statement): Effect.Effect<FoundSite[]> => {
+  const sitesOf = (actor: Actor, rest: Statement): Answer<FoundSite[]> => {
     const principals: Principal[] = "identity" in actor ? actor.identity.principals : [];
     if (!principals.length) return Effect.succeed([]);
     return findSites(

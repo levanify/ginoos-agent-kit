@@ -2,6 +2,7 @@
 import { Effect, Layer } from "effect";
 import { Sources } from "./contracts.ts";
 import { dataLayer } from "./data/index.ts";
+import type { SiteError } from "./errors.ts";
 import { logs } from "./log.ts";
 import { peopleLayer } from "./people.ts";
 import { sessionsLayer } from "./sessions.ts";
@@ -27,7 +28,7 @@ export const platformLayer = Layer.mergeAll(sourcesLayer, transferLayer, session
 /** What a server does by itself, every minute. Each on its own, so that none waits for another that takes long. */
 export const chores: readonly {
   readonly name: string;
-  readonly work: Effect.Effect<unknown, never, Sources | Trash>;
+  readonly work: Effect.Effect<unknown, SiteError, Sources | Trash>;
 }[] = [
   {
     name: "Refreshing the sources that are due",

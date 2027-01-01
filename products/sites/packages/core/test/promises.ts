@@ -19,7 +19,7 @@ import * as contracts from "../src/contracts.ts";
 import { dataLayer, purgeSiteData as purgeSite } from "../src/data/index.ts";
 import { limitStrangers as limit, withinLimits as within } from "../src/data/limits.ts";
 import { MIGRATIONS, migrate as migrateSteps, type Schema as DbSchema } from "../src/db/schema.ts";
-import { isSiteError, type SiteError } from "../src/errors.ts";
+import { isSiteError, type SiteError, Unavailable } from "../src/errors.ts";
 import { handle } from "../src/http/index.ts";
 import { hashToken as hash, hashBytes as hashOf } from "../src/ids.ts";
 import { logs } from "../src/log.ts";
@@ -191,7 +191,8 @@ const lateSql = (find: () => Sql): SqlService => ({
   get dialect() {
     return find().dialect;
   },
-  batch: (statements) => expecting(() => find().batch(statements), Schema.is(GuardFailed)),
+  batch: (statements) =>
+    expecting(() => find().batch(statements), Schema.is(Schema.Union([GuardFailed, Unavailable]))),
 });
 
 /** The other way round: the driver of a cloud, for tests that wait for promises. */

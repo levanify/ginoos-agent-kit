@@ -4,7 +4,7 @@
  */
 
 import { Context, type Effect, type Redacted, Schema } from "effect";
-import type { SiteError } from "./errors.ts";
+import type { SiteError, Unavailable } from "./errors.ts";
 
 export type SqlValue = string | number | null;
 
@@ -34,13 +34,13 @@ export class GuardFailed extends Schema.TaggedError<
  * Shared SQL must run unchanged on SQLite and Postgres. Store JSON as TEXT, times as ISO strings,
  * booleans as 0/1.
  *
- * Drivers must: fail with `GuardFailed` when the CHECK on `guards` fails, and make every other
- * failure a defect; return COUNT(*) as a number; and run a batch as if no other batch ran at the
+ * Drivers must: fail with `GuardFailed` when the CHECK on `guards` fails, and with `Unavailable` when
+ * nothing is wrong with the batch and trying again can help; make every other failure a defect; return COUNT(*) as a number; and run a batch as if no other batch ran at the
  * same time (Postgres: SERIALIZABLE, retrying serialization failures).
  */
 export interface Sql {
   readonly dialect: "sqlite" | "postgres";
-  batch(statements: Statement[]): Effect.Effect<SqlResult[], GuardFailed>;
+  batch(statements: Statement[]): Effect.Effect<SqlResult[], GuardFailed | Unavailable>;
 }
 
 /** Sites, shares, versions, jobs, activity. */

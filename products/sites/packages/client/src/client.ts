@@ -84,7 +84,7 @@ export interface Collection<T> {
   ): Watch;
 }
 
-/** `code` is one of: invalid, unauthorized, forbidden, not_found, conflict, limit, too_many, internal, offline. */
+/** `code` is one of: invalid, unauthorized, forbidden, not_found, conflict, limit, too_many, unavailable, internal, offline. */
 export class SiteDataError extends Error {
   readonly code: string;
   constructor(code: string, message: string) {

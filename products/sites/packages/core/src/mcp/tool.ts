@@ -104,13 +104,13 @@ export function dress(made: Tool, { name, title, opensPanel, hidden }: About): T
   };
 }
 
-const DEFECT = 500;
+/** A defect, and a database that stopped answering. Both can come after a part was saved. */
+const IN_DOUBT = [500, 503];
 
 /** What Agent Access is told of a call that ended with this status. */
 export function outcomeOf(status: number, about?: Pick<About, "scope">): Outcome {
   if (status < 500) return "refused";
-  // A defect can come after something was saved, and then nobody knows. A refusal says what happened.
-  return status !== DEFECT || about?.scope === "read" ? "failed" : "unconfirmed";
+  return !IN_DOUBT.includes(status) || about?.scope === "read" ? "failed" : "unconfirmed";
 }
 
 const FAILED =
@@ -139,7 +139,7 @@ export const refusals: Partial<Refusals> = {
 };
 
 function sentence(refusal: Refusal, about: About | undefined, unconfirmed: boolean): string {
-  if (isSiteError(refusal)) return explain(refusal);
+  if (isSiteError(refusal)) return explain(refusal, unconfirmed);
   if (refusal.code === WRONG_INPUT)
     return `Input validation error: Invalid arguments for tool ${about?.name}: ${refusal.message}`;
   return unconfirmed ? UNCONFIRMED : FAILED;
@@ -155,14 +155,17 @@ const NEXT_STEP: Record<ErrorCode, string> = {
   limit: "Send less at a time or make the content smaller.",
   too_many: "Wait as long as it says, then try once more.",
   upstream: "Try once more. If it fails again, tell the person.",
+  unavailable: "Try once more in a minute. If it fails again, tell the person.",
 };
 
-function explain({ code, message, details }: SiteError): string {
+function explain({ code, message, details }: SiteError, unconfirmed: boolean): string {
   const current = details.currentVersion;
   const next =
     code === "conflict" && typeof current === "number"
       ? `The site has a newer version, by you or by someone else. Call read_files with version ${current} for the files you are changing, redo your change on top of them, and retry with base_version ${current}.`
-      : NEXT_STEP[code];
+      : unconfirmed
+        ? `Part of this may have been done. Look at the current state with get_site or query_data first. ${NEXT_STEP[code]}`
+        : NEXT_STEP[code];
   const extra = Object.keys(details).length ? `\nDetails: ${JSON.stringify(details)}` : "";
   return `Error (${code}): ${message}\nNext step: ${next}${extra}`;
 }

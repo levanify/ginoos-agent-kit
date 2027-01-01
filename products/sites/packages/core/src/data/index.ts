@@ -1,7 +1,7 @@
 import type { ArchivedDocument } from "@agent-sites/format";
 import { Effect, Layer, Option, Stream } from "effect";
 import { attribute, requireScope } from "../actors.ts";
-import { Data, type DataContext, type DataService } from "../contracts.ts";
+import { type Answer, Data, type DataContext, type DataService } from "../contracts.ts";
 import { all, first, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
 import { SiteData, type Sql } from "../ports.ts";
@@ -153,7 +153,7 @@ const checkReadable = Effect.fnUntraced(function* (ctx: DataContext, collection:
 });
 
 /** Erase everything stored for a site, for when it is deleted for good. Safe to repeat. */
-export const purgeSiteData = (db: Sql, siteId: string): Effect.Effect<void> =>
+export const purgeSiteData = (db: Sql, siteId: string): Answer<void> =>
   Effect.asVoid(
     run(db, [
       sql`DELETE FROM document_fields WHERE site_id = ${siteId}`,

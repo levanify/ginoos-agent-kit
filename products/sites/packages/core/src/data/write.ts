@@ -79,12 +79,14 @@ export const writeDocuments = Effect.fnUntraced(function* (
     }
     const groups = byCollection([...touched.values()]);
     const statements = yield* saveTouched(db, ctx.siteId, groups);
-    const saved = yield* Effect.result(db.batch(statements));
-    if (Result.isFailure(saved)) continue;
+    const saved = yield* db
+      .batch(statements)
+      .pipe(Effect.catchTag("GuardFailed", () => Effect.succeed(null)));
+    if (!saved) continue;
     const start = new Map(
       groups.map(([collection, documents], index) => [
         collection,
-        Number(saved.success[index]?.rows[0]?.revision) - countWrites(documents),
+        Number(saved[index]?.rows[0]?.revision) - countWrites(documents),
       ]),
     );
     return applied.success.map(

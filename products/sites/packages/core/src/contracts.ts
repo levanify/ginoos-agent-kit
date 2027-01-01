@@ -389,7 +389,7 @@ export interface SourcesService {
   /** Editors and up. */
   status(actor: Actor, siteId: string): Answer<SourceStatus[]>;
   /** One tick. Claims due sources with a lease, so two servers never run the same one at once. */
-  runDue(): Effect.Effect<number>;
+  runDue(): Answer<number>;
 
   // Secrets. Owner only, people only. There is no way to read a value back.
   listSecrets(actor: Actor, siteId: string): Answer<SecretSummary[]>;

@@ -88,7 +88,7 @@ const make = Effect.gen(function* () {
     name: string,
     condition: Statement,
     manual: boolean,
-  ): Effect.fn.Return<Claim | null> {
+  ): Effect.fn.Return<Claim | null, SiteError> {
     const at = yield* now;
     const leaseUntil = later(at, LEASE_MS);
     const [update, read] = yield* run(control, [

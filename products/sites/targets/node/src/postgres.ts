@@ -1,13 +1,15 @@
 import {
   ConstraintViolation,
   Database,
+  DatabaseUnavailable,
+  LockTimeout,
   QueryFailed,
   type Row,
   type Rows,
   SerializationFailure,
   UniqueViolation,
 } from "@agent-kit/database/effect";
-import { GuardFailed, type Sql, type SqlResult } from "@agent-sites/core";
+import { GuardFailed, refuse, type Sql, type SqlResult } from "@agent-sites/core";
 import { Cause, Context, Effect, Exit, Layer, Random, type Redacted, Schema } from "effect";
 import { type Query, toPostgres } from "./postgres-query.ts";
 
@@ -38,14 +40,19 @@ function postgresSql(db: Database["Service"]): Sql {
   const run = Effect.fnUntraced(function* (
     queries: Query[],
     attempt: number,
-  ): Effect.fn.Return<SqlResult[], GuardFailed> {
+  ): Effect.fn.Return<SqlResult[], Effect.Error<ReturnType<Sql["batch"]>>> {
     // A batch that has begun goes on to its COMMIT or ROLLBACK, whoever stops waiting for it.
     const done = yield* Effect.exit(Effect.uninterruptible(all(queries)));
     if (Exit.isSuccess(done)) return done.value;
     const error = Cause.squash(done.cause);
     if (Schema.is(ConstraintViolation)(error) && error.table === "guards")
       return yield* new GuardFailed();
-    if (attempt >= attemptsFor(error)) return yield* Effect.die(error);
+    if (attempt >= attemptsFor(error)) {
+      if (!passes(error)) return yield* Effect.die(error);
+      const reason = "reason" in error ? error.reason : error._tag;
+      yield* Effect.logError(`Postgres did not do what it was asked: ${reason}`);
+      return yield* refuse("unavailable", error.message);
+    }
     yield* Effect.sleep((yield* Random.next) * Math.min(10 * 2 ** attempt, 500));
     return yield* run(queries, attempt + 1);
   });
@@ -69,6 +76,9 @@ const resultOf = (text: string, { rows, count }: Rows<Row>): SqlResult => ({
   ),
   changes: /^\s*(insert|update|delete)\b/i.test(text) ? count : 0,
 });
+
+/** Nothing is wrong with the batch, and trying again can help. */
+const passes = Schema.is(Schema.Union([DatabaseUnavailable, LockTimeout, SerializationFailure]));
 
 /** Somebody else has just made the table, or the type that comes with it. */
 const MADE_MEANWHILE = ["42P07", "42710"];

@@ -65,6 +65,7 @@ const TITLES: Record<number, string> = {
   404: "Not found",
   413: "Too large",
   429: "Too often",
+  503: "Not available right now",
 };
 
 /** What the caller sees of a failure: JSON for programs, a page for people. */
