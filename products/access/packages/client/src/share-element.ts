@@ -77,6 +77,12 @@ function messageIn(answer: unknown): string | null {
 }
 
 type Share = Sharing["shares"][number];
+/** The form that adds somebody. */
+interface Adding {
+  readonly form: HTMLFormElement;
+  /** Lets somebody choose between these from now on. */
+  readonly offer: (roles: readonly Role[]) => void;
+}
 
 /** For one request. A server that says nothing would leave the dialog at "Loading…" for ever. */
 const LONGEST_MS = 60_000;
@@ -86,6 +92,8 @@ export class AgentShare extends HTMLElement {
   readonly #dialog = el("dialog", { "aria-labelledby": "title" });
   readonly #problem = el("p", { class: "bad", role: "alert", hidden: true });
   #sharing: Sharing | null = null;
+  /** One for as long as the dialog is open, so that what somebody types stays while a change is saved. */
+  #adding: Adding | null = null;
   #ready = false;
 
   connectedCallback() {
@@ -112,6 +120,7 @@ export class AgentShare extends HTMLElement {
   /** Opens the dialog, also from a menu of the project's own. */
   async open(): Promise<void> {
     this.#sharing = null;
+    this.#adding = null;
     this.#dialog.replaceChildren(
       this.#heading(this.#say("Share")),
       el("p", {}, this.#say("Loading…")),
@@ -239,9 +248,8 @@ export class AgentShare extends HTMLElement {
           true,
         ),
       );
-    this.#dialog.replaceChildren(
-      this.#heading(this.#say("Share “{name}”", sharing.name)),
-      ...(roles.length && organization ? [this.#adding(narrow)] : []),
+    const heading = this.#heading(this.#say("Share “{name}”", sharing.name));
+    const below = [
       this.#problem,
       el("h3", {}, this.#say("People with access")),
       el(
@@ -261,8 +269,17 @@ export class AgentShare extends HTMLElement {
       ...(wide.length
         ? [el("h3", {}, this.#say("Wider access")), el("ul", { class: "shares" }, ...wide)]
         : []),
-    );
+    ];
     this.#problem.hidden = true;
+    if (!roles.length || !organization) return this.#dialog.replaceChildren(heading, ...below);
+    const { form, offer } = (this.#adding ??= this.#makeAdding());
+    offer(narrow);
+    if (form.parentNode !== this.#dialog)
+      return this.#dialog.replaceChildren(heading, form, ...below);
+    // Whoever types there keeps the focus only if the form never leaves the page.
+    for (const each of [...this.#dialog.childNodes]) if (each !== form) each.remove();
+    form.before(heading);
+    form.after(...below);
   }
 
   /** One principal: who, and what they may do. `always` keeps the line when they may do nothing. */
@@ -292,17 +309,17 @@ export class AgentShare extends HTMLElement {
   }
 
   #choice(roles: readonly Role[], chosen: Role | undefined, label: string) {
-    return el(
-      "select",
-      { "aria-label": label },
-      ...roles.map((role) =>
-        el("option", { value: role, selected: role === chosen }, this.#say(ROLE_NAMES[role])),
-      ),
+    return el("select", { "aria-label": label }, ...this.#options(roles, chosen));
+  }
+
+  #options(roles: readonly Role[], chosen: string | undefined) {
+    return roles.map((role) =>
+      el("option", { value: role, selected: role === chosen }, this.#say(ROLE_NAMES[role])),
     );
   }
 
   /** Finds a colleague or group while typing. An address that is not found is invited. */
-  #adding(roles: readonly Role[]) {
+  #makeAdding(): Adding {
     const input = el("input", {
       ...{ id: "who", type: "text", role: "combobox", autocomplete: "off", autocapitalize: "none" },
       ...{ "aria-expanded": "false", "aria-controls": "found", "aria-autocomplete": "list" },
@@ -313,9 +330,17 @@ export class AgentShare extends HTMLElement {
       "aria-label": this.#say("Found"),
       hidden: true,
     });
-    const role = this.#choice(roles, roles[0], this.#say("What they can do"));
+    const role = this.#choice([], undefined, this.#say("What they can do"));
     const add = el("button", { type: "submit", class: "main" }, this.#say("Add"));
     const link = el("div", { class: "link", role: "status", hidden: true });
+    let offered: readonly Role[] = [];
+    const offer = (roles: readonly Role[]) => {
+      link.hidden = true;
+      if (roles.join() === offered.join()) return;
+      offered = roles;
+      const chosen = roles.find((each) => each === role.value) ?? roles[0];
+      role.replaceChildren(...this.#options(roles, chosen));
+    };
     let found: Listed[] = [];
     let at = -1;
     let asked = 0;
@@ -361,10 +386,13 @@ export class AgentShare extends HTMLElement {
       const chosen = role.value;
       const name = typeof who === "string" ? who : who.name;
       const added = await this.#change("POST", { ...target, role: chosen }, name);
-      // The dialog was drawn again meanwhile.
-      const again = this.#root.querySelector<HTMLInputElement>("#who");
-      if (!added && again) again.value = typed;
-      again?.focus();
+      add.disabled = false;
+      // Somebody may have written the next name meanwhile.
+      if (added && input.value === typed) {
+        input.value = "";
+        if (role.value === chosen) role.selectedIndex = 0;
+      }
+      if (this.#root.activeElement !== role) input.focus();
       if (added?.url) this.#showLink(added.share, added.url, added.emailed);
     };
 
@@ -413,7 +441,7 @@ export class AgentShare extends HTMLElement {
           new Error(this.#say("Pick somebody from the list, or type a full email address.")),
         );
     });
-    return form;
+    return { form, offer };
   }
 
   /** Whoever shares can pass the link on, and has to when no email was sent. */
