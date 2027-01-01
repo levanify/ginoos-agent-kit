@@ -1,4 +1,5 @@
 /** Legacy QA suites without source labels. Keep snippet diagnostics separate from answer grades. */
+
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { Brain, createBrain, openDb, type FeedInput } from "../../src/index.js";
 import { passages, sha, words } from "../../src/rules/text.js";
@@ -6,6 +7,7 @@ import { bench } from "../bench.js";
 import { CASES, type File } from "../corners/world.js";
 import * as estate from "../every/world.js";
 import * as links from "../links/world.js";
+import { must } from "../must.js";
 import { BRAINS } from "../planted/world.js";
 import { bulk, fixtureId } from "./load.js";
 import { withMcp } from "./mcp.js";
@@ -73,12 +75,14 @@ async function batches(name: string): Promise<Batch[]> {
             },
           ],
           docs: x.haystack_sessions.map((chat, i) => ({
-            key: x.haystack_session_ids[i]!,
+            key: must(x.haystack_session_ids[i]),
             kind: "chat",
             title: "Chat of Sam with the assistant",
             author: "Sam <sam@home.example>",
             at: new Date(
-              x.haystack_dates[i]!.replace(/\s*\(\w+\)\s*/, "T").replaceAll("/", "-") + ":00Z",
+              must(x.haystack_dates[i])
+                .replace(/\s*\(\w+\)\s*/, "T")
+                .replaceAll("/", "-") + ":00Z",
             ),
             text: chat
               .map((m) => (m.role === "user" ? "Sam" : "Assistant") + ": " + m.content)
@@ -184,7 +188,7 @@ try {
               kind: q.kind,
               question: q.ask,
               system: q.system,
-              ms: calls.at(-1)!.ms,
+              ms: must(calls.at(-1)).ms,
               base3: at(base, 3),
               phrase3: at(phrase, 3),
               base10: at(base, 10),

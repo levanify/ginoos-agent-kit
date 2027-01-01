@@ -5,6 +5,7 @@
  *   tsx evals/pull.ts enron [folder] <address> <many>    another mailbox of the Enron mail, or more of one
  * What is there already and right is not fetched again. None of it goes into git: see evals/README.md.
  */
+
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -16,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { getHeapStatistics } from "node:v8";
 import { asyncBufferFromFile, parquetMetadataAsync, parquetReadObjects } from "hyparquet";
+import { must } from "./must.js";
 
 interface Remote {
   from: string;
@@ -227,7 +229,7 @@ async function enron(folder: string, who = VINCE, many = "1000"): Promise<void> 
   const place = new Map(kept.flatMap((m, i) => m.ids.map((id) => [id, i] as const)));
   questions = questions.filter((q) => q.message_ids.every((i) => place.has(i)));
   // Start where the 200 mails with the most questions are.
-  const at = questions.map((q) => Math.max(...q.message_ids.map((i) => place.get(i)!)));
+  const at = questions.map((q) => Math.max(...q.message_ids.map((i) => must(place.get(i)))));
   let [start, most] = [0, -1];
   for (let s = 0; s < Math.max(1, kept.length - 200); s += 20) {
     const n = at.filter((k) => k >= s && k < s + 200).length;
@@ -294,7 +296,13 @@ const SETS: Record<
             "9a2b9f42c081467b3de5bd92511e770bca3cc7977f169526fd78dd3c985ac4a8",
           ],
         ].map(([path, to, sha]) =>
-          face("Wix/WixQA", "d662dc42479c14e202eccd832f8c4b66a035c4cc", path!, to!, sha!),
+          face(
+            "Wix/WixQA",
+            "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+            must(path),
+            must(to),
+            must(sha),
+          ),
         ),
       ),
   },
@@ -321,7 +329,13 @@ const SETS: Record<
             "0864bb985e0ca2367ba217977e72004d549054b2b06666ed9d4825ac7c21284c",
           ],
         ].map(([path, to, sha]) =>
-          face("mteb/scifact", "cf10ab6856b15b0e670ef8ae5dae4e266c12d035", path!, to!, sha!),
+          face(
+            "mteb/scifact",
+            "cf10ab6856b15b0e670ef8ae5dae4e266c12d035",
+            must(path),
+            must(to),
+            must(sha),
+          ),
         ),
       ),
   },

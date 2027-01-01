@@ -1,4 +1,5 @@
 /** Feed the corpus to a fresh brain and organise it with a real model. `tsx evals/build.ts claude/haiku <folder>` */
+
 import { readdir, readFile, rm } from "node:fs/promises";
 import { createBrain } from "../src/index.js";
 import { openDb } from "../src/index.js";
@@ -7,6 +8,7 @@ import { readFileAs } from "../src/index.js";
 import { feed } from "../tests/inside.js";
 import { OrganiseWorker } from "../tests/inside.js";
 import { bench } from "./bench.js";
+import { must } from "./must.js";
 
 const [spec = "claude/haiku", folder = ".agent-brain/eval"] = process.argv.slice(2);
 await rm(folder, { recursive: true, force: true });
@@ -24,7 +26,7 @@ for (const f of (await readdir(dir)).sort()) {
   );
 }
 const t = Date.now();
-const done = await new OrganiseWorker(db, organiserFrom(spec)!).run(brain.id);
+const done = await new OrganiseWorker(db, must(organiserFrom(spec))).run(brain.id);
 const usage = (await db.admin.query("select calls, input_tokens, output_tokens from model_usage"))
   .rows[0];
 console.log(

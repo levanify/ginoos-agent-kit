@@ -1,5 +1,6 @@
 /** A fact is as old as what says it. The day somebody fed it says nothing. */
 
+import { must } from "@agent-kit/testing";
 import { utils, write } from "@e965/xlsx";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -180,7 +181,7 @@ beforeEach(async () => {
 const facts = async (): Promise<Claim[]> => (await brain.look({ show: "facts" })).claims;
 const dates = async () => Object.fromEntries((await facts()).map((c) => [c.text, ymd(c.date)]));
 const source = async (id: SourceId | null) =>
-  ((await brain.open(id!)) as Extract<Opened, { kind: "source" }>).source;
+  ((await brain.open(must(id))) as Extract<Opened, { kind: "source" }>).source;
 const RENT = "The rent of the yard is S$9,000.";
 const yard = { ref: "E1", name: "The yard", type: "place" };
 
@@ -199,7 +200,7 @@ describe("the date of a fact", () => {
       written: [{ source: "S1", date: "2023-03-12", quote: "made at Singapore on 12 March 2023" }],
     });
     await brain.tend({ skills: false });
-    expect(model.asked[0]!.user).toContain('date="unknown"');
+    expect(must(model.asked[0]).user).toContain('date="unknown"');
     expect(await source(r.id)).toMatchObject({ at: "2023-03-12T00:00:00.000Z", datedBy: "text" });
     expect(await dates()).toEqual({ [RENT]: "2023-03-12" });
   });
@@ -265,7 +266,7 @@ describe("the date of a fact", () => {
         [
           {
             ref: "C1",
-            source: /ref="(S\d)" kind="email"/.exec(p)![1]!,
+            source: must(must(/ref="(S\d)" kind="email"/.exec(p))[1]),
             subject: "E1",
             text: RENT,
             quote: RENT,
@@ -273,7 +274,7 @@ describe("the date of a fact", () => {
           },
           {
             ref: "C2",
-            source: /ref="(S\d)" kind="document"/.exec(p)![1]!,
+            source: must(must(/ref="(S\d)" kind="document"/.exec(p))[1]),
             subject: "E1",
             text: "The yard has 12 cranes.",
             quote: "The yard has 12 cranes.",
@@ -283,7 +284,7 @@ describe("the date of a fact", () => {
       ),
       written: [
         {
-          source: /ref="(S\d)" kind="document"/.exec(p)![1]!,
+          source: must(must(/ref="(S\d)" kind="document"/.exec(p))[1]),
           date: "2021-01-01",
           quote: "The yard has 12 cranes.",
         },
@@ -368,7 +369,7 @@ describe("the date of a fact", () => {
     );
     await brain.tend({ skills: false });
     const [claim] = await facts();
-    expect([ymd(claim!.date), claim!.evidence.map((e) => ymd(e.at))]).toEqual([
+    expect([ymd(must(claim).date), must(claim).evidence.map((e) => ymd(e.at))]).toEqual([
       "2025-02-01",
       ["2025-02-01", "2025-01-01"],
     ]);
@@ -411,7 +412,7 @@ describe("a file that came with a mail", () => {
       "a.eml",
       mail("lease.docx", docx(RENT, "2023-05-01T10:00:00Z")),
     );
-    expect(await source(old.inside[0]!.id)).toMatchObject({
+    expect(await source(must(old.inside[0]).id)).toMatchObject({
       at: "2023-05-01T10:00:00.000Z",
       datedBy: "file",
     });
@@ -423,7 +424,7 @@ describe("a file that came with a mail", () => {
           .replace("<p@x>", "<q@x>"),
       ),
     );
-    expect(await source(bare.inside[0]!.id)).toMatchObject({
+    expect(await source(must(bare.inside[0]).id)).toMatchObject({
       at: "2025-05-05T10:00:00.000Z",
       datedBy: "mail",
     });

@@ -4,12 +4,14 @@
  *   tsx evals/ask.ts files <label> <agent model> [folder]     the same agent with Read, Grep and Glob over evals/corpus
  * Uses the Claude Code sign-in. Results go to evals/results/<label>.json.
  */
+
 import { execFile } from "node:child_process";
 import { cp, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { must } from "./must.js";
 
 interface Question {
   id: string;
@@ -77,7 +79,7 @@ async function claude(prompt: string, extra: string[]): Promise<Out> {
     ],
     { cwd, maxBuffer: 1e8, timeout: 240_000 },
   );
-  p.child.stdin!.end(prompt);
+  must(p.child.stdin).end(prompt);
   return JSON.parse((await p).stdout) as Out;
 }
 const tools =

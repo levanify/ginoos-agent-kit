@@ -1,9 +1,11 @@
 /** A program that uses the package as a library: what it hands in is used as it is then, and what goes wrong with it ends nothing. */
+
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import {
   Brain,
@@ -146,7 +148,7 @@ describe("a `Db` that a program has wrapped", () => {
     const all: string[] = [];
     const wrapped = noting(all);
     const { people, join } = crew();
-    const who = (await people.identity(join("Mei").id))!;
+    const who = must(await people.identity(join("Mei").id));
     const caller = await createBrain(wrapped, who, { name: "Wrapped" });
     const brain = new Brain(wrapped, none, caller);
     expect(
@@ -247,10 +249,12 @@ describe("models that a program changes later", () => {
   });
   it("are used with what a program has put into one of ours", async () => {
     const { caller } = await newBrain(db);
-    const embedder = embedderFrom("openai/some", {
-      OPENAI_API_KEY: "none",
-      OPENAI_BASE_URL: "http://127.0.0.1:9",
-    })!;
+    const embedder = must(
+      embedderFrom("openai/some", {
+        OPENAI_API_KEY: "none",
+        OPENAI_BASE_URL: "http://127.0.0.1:9",
+      }),
+    );
     const asked: string[] = [];
     embedder.embed = (texts) => {
       asked.push(...texts);

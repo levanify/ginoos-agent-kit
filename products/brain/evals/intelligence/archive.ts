@@ -1,7 +1,9 @@
 /** Private generator. The reader only needs the brief, answer format and read-only MCP calls. */
+
 import { createHash } from "node:crypto";
 import { Brain, createBrain, type Db, type FeedInput } from "../../src/index.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import { hash } from "../scorecard/suites.js";
 
 export const brief =
@@ -26,13 +28,13 @@ export function portfolio(seed: string) {
     const items = [...list];
     for (let i = items.length - 1; i > 0; i--) {
       const j = next(i + 1);
-      [items[i], items[j]] = [items[j]!, items[i]!];
+      [items[i], items[j]] = [must(items[j]), must(items[i])];
     }
     return items;
   };
   const legal = mix(borrowers),
     aliases = mix(names);
-  const flags = mix(Array.from({ length: 20 }, (_, i) => controls[i % 4]!));
+  const flags = mix(Array.from({ length: 20 }, (_, i) => must(controls[i % 4])));
   const votes = Array.from({ length: 10 }, (_, i) => 2015 + i);
   const rows = votes.flatMap((year, y) => {
     const pass = next(3);
@@ -42,7 +44,7 @@ export function portfolio(seed: string) {
       const state = j === pass ? "passed" : k >= 18 ? "open" : k === 13 ? "disputed" : "closed";
       const capital = 9 + next(18);
       const plan = capital + 8 + next(19);
-      const waiver = j === pass ? null : flags[k]!;
+      const waiver = j === pass ? null : must(flags[k]);
       const notice = (next(2) === 0 ? "04" : "08") + "-" + String(10 + next(15));
       const cash =
         state === "closed"
@@ -56,8 +58,8 @@ export function portfolio(seed: string) {
         kai = plan + next(21) - 16;
       return {
         year,
-        code: aliases[idx]!,
-        legal: legal[idx]! + " Ltd",
+        code: must(aliases[idx]),
+        legal: must(legal[idx]) + " Ltd",
         state,
         capital: j === pass ? null : capital,
         plan: j === pass ? null : plan,
@@ -152,7 +154,7 @@ export async function build(db: Db, seed: string) {
       title: "North Sound II investment proposal " + year,
       at: year + "-05-01",
       metadata: { status: "draft" },
-      text: `Draft. Model ${set[0]!.code} at USD 90m assuming no waivers. Consider all three investments.`,
+      text: `Draft. Model ${must(set[0]).code} at USD 90m assuming no waivers. Consider all three investments.`,
     });
     for (let j = 0; j < 5; j++)
       await add({
@@ -162,7 +164,7 @@ export async function build(db: Db, seed: string) {
         title: "North Sound III review " + year + "/" + j,
         text:
           "Discussing waived safeguards and cash shortfalls. Do we have a forecast for " +
-          set[j % 3]!.code +
+          must(set[j % 3]).code +
           "? See the prior vehicle.",
       });
   }
@@ -226,7 +228,7 @@ export async function build(db: Db, seed: string) {
     at: "2025-02-19",
     text:
       "Forwarding preliminary notes for discussion. " +
-      rows[0]!.code +
+      must(rows[0]).code +
       " considered at USD 90m. See signed vote.",
   });
   return { seed, fingerprint: hash({ material, brief }), originals, brain: brain.caller.brain.id };

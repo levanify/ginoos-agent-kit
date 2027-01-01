@@ -21,12 +21,14 @@
  *
  * `dev` is for trying things out, `test` for the end: other deals, funds, companies and people.
  */
+
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { Brain, createBrain, openDb, type Db, type FeedInput } from "../../src/index.js";
 import { organiserFrom } from "../../src/index.js";
 import { OrganiseWorker } from "../../tests/inside.js";
 import { ask, each, mark } from "../agent.js";
 import { bench, idsOf, openAs, serveTo } from "../bench.js";
+import { must } from "../must.js";
 import { build } from "./build.js";
 import { FIRM, team } from "./cast.js";
 import { between, day, pick, TODAY, type Doc, type Question } from "./world.js";
@@ -72,7 +74,7 @@ const mailbox = (story: string) =>
     (d) =>
       d.story === story ||
       d.story === "office" ||
-      (!ownerOf(d.story) && d.people.some((p) => p.includes(ownerOf(story)!.mail))),
+      (!ownerOf(d.story) && d.people.some((p) => p.includes(must(ownerOf(story)).mail))),
   );
 /** It rests on several deals or companies, and not on one story. */
 const isWide = (q: Question) => /^across|^insight/.test(q.story);
@@ -99,7 +101,7 @@ const figures = (t: string) =>
   ].map((m) => String(Number(m[1] ?? m[2])));
 /** What is wrong with a text. Nothing, if it says what its brief says and no figures of its own. */
 function faults(d: Doc, text: string): string[] {
-  const brief = d.brief!,
+  const brief = must(d.brief),
     out: string[] = [];
   const told = `${brief.say.join(" ")} ${brief.form} ${d.title}`;
   const count = text.split(/\s+/).length;
@@ -141,19 +143,19 @@ async function write(docs: Doc[], model: string, tries = 3): Promise<void> {
       .map((d, n) =>
         [
           `<item number="${n + 1}">`,
-          `Kind: ${d.brief!.form}`,
+          `Kind: ${must(d.brief).form}`,
           `From: ${d.author}`,
           ...(d.people.length > 1
             ? [`${d.kind === "email" ? "To" : "With"}: ${d.people.slice(1).join(", ")}`]
             : []),
           `Date: ${day(d.at)}`,
           `Subject: ${d.title}`,
-          `Length: about ${d.brief!.words} words`,
-          ...(d.brief!.say.length
-            ? ["Facts:", ...d.brief!.say.map((f) => `- ${f}`)]
+          `Length: about ${must(d.brief).words} words`,
+          ...(must(d.brief).say.length
+            ? ["Facts:", ...must(d.brief).say.map((f) => `- ${f}`)]
             : ["Facts: none given"]),
           ...(said.has(d.id)
-            ? [`Your last version was not usable: ${said.get(d.id)!.join("; ")}.`]
+            ? [`Your last version was not usable: ${must(said.get(d.id)).join("; ")}.`]
             : []),
           "</item>",
         ].join("\n"),
@@ -193,10 +195,10 @@ async function write(docs: Doc[], model: string, tries = 3): Promise<void> {
 
 /** A mail with the one it answers below, the way two common mail programs do it. */
 function withQuoted(d: Doc, texts: Map<string, string>): string {
-  const own = d.text ?? texts.get(d.id)!;
-  const q = d.quotes ? world.docs.find((o) => o.id === d.quotes)! : null;
+  const own = d.text ?? must(texts.get(d.id));
+  const q = d.quotes ? must(world.docs.find((o) => o.id === d.quotes)) : null;
   if (!q) return own;
-  const old = q.text ?? texts.get(q.id)!;
+  const old = q.text ?? must(texts.get(q.id));
   const time = q.at.slice(11, 16);
   return pick(d.id, [true, false])
     ? `${own}\n\nOn ${day(q.at)} at ${time}, ${q.author} wrote:\n\n${old
@@ -212,7 +214,7 @@ async function finished(): Promise<Map<string, string>> {
   const missing = world.docs.filter((d) => d.brief && !texts.has(d.id));
   if (missing.length)
     throw new Error(
-      `${missing.length} texts are not written yet, such as ${missing[0]!.id}. Run "write" again.`,
+      `${missing.length} texts are not written yet, such as ${must(missing[0]).id}. Run "write" again.`,
     );
   return new Map(world.docs.map((d) => [d.id, withQuoted(d, texts)]));
 }
@@ -261,7 +263,7 @@ function report(label: string, marks: Marked[]): void {
   );
   console.log(
     " ",
-    [...Map.groupBy(marks, (m) => type.get(m.id)!)]
+    [...Map.groupBy(marks, (m) => must(type.get(m.id)))]
       .map(([t, ms]) => `${t} ${mean(ms, "right")} (${ms.length})`)
       .join(", "),
   );
@@ -288,7 +290,7 @@ async function feed(db: Db): Promise<void> {
       author: d.author,
       people: d.people,
       at: new Date(d.at),
-      text: texts.get(d.id)!,
+      text: must(texts.get(d.id)),
     }));
     if (
       await each(items, 4, async (i) => {
@@ -305,8 +307,8 @@ async function feed(db: Db): Promise<void> {
   );
   for (const s of STAFF)
     await fill(
-      ownerOf(s)!.name,
-      `The own mailbox of ${ownerOf(s)!.name}. Nobody else can read it.`,
+      must(ownerOf(s)).name,
+      `The own mailbox of ${must(ownerOf(s)).name}. Nobody else can read it.`,
       mailbox(s),
     );
 }
@@ -325,7 +327,7 @@ async function find(db: Db, asked: Question[]): Promise<Found[]> {
     asked.filter((q) => q.type !== "absent"),
     4,
     async (q) => {
-      const brain = await openAs(db, ids.get(brainFor(q))!);
+      const brain = await openAs(db, must(ids.get(brainFor(q))));
       const r = await brain.search({ query: q.ask });
       // A claim leads to the documents that show it.
       const shown = [...r.passages, ...r.more, ...r.claims.flatMap((c) => c.evidence)].map(
@@ -359,7 +361,7 @@ if (step === "fixtures") {
   // Normalized retrieval inputs, keeping the four personal scopes separate.
   const texts = await finished();
   for (const [i, story] of ["shared", ...STAFF].entries()) {
-    const name = story === "shared" ? FIRM : ownerOf(story)!.name;
+    const name = story === "shared" ? FIRM : must(ownerOf(story)).name;
     const docs = story === "shared" ? world.docs.filter((d) => !ownerOf(d.story)) : mailbox(story);
     const fixture = {
       docs: docs.map((d) => ({
@@ -369,7 +371,7 @@ if (step === "fixtures") {
         author: d.author,
         people: d.people,
         at: d.at,
-        text: texts.get(d.id)!,
+        text: must(texts.get(d.id)),
       })),
       questions: world.questions
         .filter((q) => brainFor(q) === name && q.type !== "absent")
@@ -411,15 +413,15 @@ if (step === "fixtures") {
         if (d) line.push(d);
       }
     for (let i = 0; i < line.length; i += size)
-      batches.push({ docs: line.slice(i, i + size), model: pick(line[i]!.id, models) });
+      batches.push({ docs: line.slice(i, i + size), model: pick(must(line[i]).id, models) });
   };
   deal(
-    open.filter((d) => d.brief!.words > 500 && d.story !== "noise"),
+    open.filter((d) => must(d.brief).words > 500 && d.story !== "noise"),
     1,
     ["sonnet", "opus"],
   );
   deal(
-    open.filter((d) => d.brief!.words <= 500 && d.story !== "noise" && d.story !== "chatter"),
+    open.filter((d) => must(d.brief).words <= 500 && d.story !== "noise" && d.story !== "chatter"),
     4,
     ["sonnet", "opus"],
   );
@@ -455,8 +457,8 @@ if (step === "fixtures") {
         ).answer;
       const papers = q.docs
         .map((id) => {
-          const d = world.docs.find((x) => x.id === id)!;
-          return `<document title="${d.title}" from="${d.author}" date="${d.at.slice(0, 10)}">\n${texts.get(id)!}\n</document>`;
+          const d = must(world.docs.find((x) => x.id === id));
+          return `<document title="${d.title}" from="${d.author}" date="${d.at.slice(0, 10)}">\n${must(texts.get(id))}\n</document>`;
         })
         .join("\n\n");
       const [seen, blind] = [
@@ -506,7 +508,7 @@ if (step === "fixtures") {
       .sort((a, b) => a.at.localeCompare(b.at));
     return Array.from({ length: Math.ceil(mails.length / 10) }, (_, i) => ({
       id: `${s}/${i}`,
-      who: ownerOf(s)!,
+      who: must(ownerOf(s)),
       mails: mails.slice(i * 10, i * 10 + 10),
     }));
   });
@@ -520,7 +522,7 @@ if (step === "fixtures") {
         b.mails
           .map(
             (d, i) =>
-              `<item number="${i + 1}" from="${d.author}" to="${d.people.slice(1).join(", ")}" date="${d.at}" subject="${d.title}">\n${texts.get(d.id)!}\n</item>`,
+              `<item number="${i + 1}" from="${d.author}" to="${d.people.slice(1).join(", ")}" date="${d.at}" subject="${d.title}">\n${must(texts.get(d.id))}\n</item>`,
           )
           .join("\n\n"),
         {
@@ -568,7 +570,7 @@ if (step === "fixtures") {
   const keys = world.docs
     .filter((d) => stories.split(",").includes(d.story))
     .map((d) => `firm:${d.id}`);
-  const brain = (await idsOf(db)).get(FIRM)!;
+  const brain = must((await idsOf(db)).get(FIRM));
   const left = await db.admin.query(
     "update sources set organised_at = case when key = any($2::text[]) then organised_at else coalesce(organised_at, now()) end where brain_id = $1 returning organised_at is null as open",
     [brain, keys],
@@ -576,7 +578,7 @@ if (step === "fixtures") {
   console.log(`${left.rows.filter((r) => r.open).length} documents to organise`);
   const start = Date.now();
   console.log({
-    ...(await new OrganiseWorker(db, organiserFrom(model)!, Number(atOnce)).run(brain)),
+    ...(await new OrganiseWorker(db, must(organiserFrom(model)), Number(atOnce)).run(brain)),
     seconds: Math.round((Date.now() - start) / 1000),
   });
   await db.close();
@@ -660,7 +662,7 @@ if (step === "fixtures") {
     async (q) =>
       save(out, {
         id: q.id,
-        ...(await ask(server.at(ids.get(brainFor(q))!), q.ask, {
+        ...(await ask(server.at(must(ids.get(brainFor(q)))), q.ask, {
           model,
           system: system(
             q,
@@ -683,7 +685,7 @@ if (step === "fixtures") {
         (a) => !done.has(a.id),
       ),
       10,
-      async (a) => save(out, await judge(byId.get(a.id)!, a.answer)),
+      async (a) => save(out, await judge(must(byId.get(a.id)), a.answer)),
     );
     report(`${label}.${part}`, await jsonl<Marked>(out));
   }

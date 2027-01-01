@@ -1,4 +1,5 @@
 /** All names and transactions are invented. Each row has three independent records and one primary exposure. */
+import { must } from "../must.js";
 import { digest, type Book, type Point } from "./case.js";
 
 const risks = [
@@ -64,10 +65,10 @@ export function portfolio(split: "dev" | "test"): Book {
       "For review, measure downside as positive shortfall from approved gross proceeds, floored at zero per exit. Capital loss uses the original cheque instead. Do not count a mark as cash.",
   );
   const deals = names.map((name, i) => {
-    const risk = risks[Math.floor(i / 4)]!;
+    const risk = must(risks[Math.floor(i / 4)]);
     const waived = [0, 1, 2, 4, 5, 8, 9].includes(i);
-    const plan = forecast[i]!,
-      cash = proceeds[i]!;
+    const plan = must(forecast[i]),
+      cash = must(proceeds[i]);
     const year = 2019 + ((i * 7) % 4);
     const warning = add(
       year + "-02-08",
@@ -108,7 +109,10 @@ export function portfolio(split: "dev" | "test"): Book {
     "2023-02-04",
     "email",
     "Fwd: original risk review",
-    "Reposting the original " + names[0] + " diligence note for the new team. " + risks[0]!.warning,
+    "Reposting the original " +
+      names[0] +
+      " diligence note for the new team. " +
+      must(risks[0]).warning,
   );
   const draft = add(
     "2025-11-18",
@@ -150,7 +154,12 @@ export function portfolio(split: "dev" | "test"): Book {
     criterion,
     needs: [...new Set(ids)].map((k) => [k]),
   });
-  const chain = (i: number) => [ledger, deals[i]!.warning, deals[i]!.vote, deals[i]!.exit];
+  const chain = (i: number) => [
+    ledger,
+    must(deals[i]).warning,
+    must(deals[i]).vote,
+    must(deals[i]).exit,
+  ];
   const outcomes = deals.flatMap((d) => [d.vote, d.exit]);
   const waived = deals.filter((d) => d.waived);
   const sum = (ds: typeof deals) => ds.reduce((n, d) => n + d.gap, 0);
@@ -161,9 +170,9 @@ export function portfolio(split: "dev" | "test"): Book {
       return { risk, ds, value: sum(ds), misses: ds.filter((d) => d.gap > 0).length };
     })
     .sort((a, b) => b.value - a.value);
-  const lead = groups[0]!,
-    runner = groups[1]!;
-  const worst = [...waived].sort((a, b) => b.gap - a.gap)[0]!;
+  const lead = must(groups[0]),
+    runner = must(groups[1]);
+  const worst = must([...waived].sort((a, b) => b.gap - a.gap)[0]);
   const totals = groups
     .map((g) => g.risk.name + " " + g.value + "m (" + g.misses + "/" + g.ds.length + " misses)")
     .join(", ");
@@ -225,9 +234,9 @@ export function portfolio(split: "dev" | "test"): Book {
     10,
     "Identify the forwarded warning as one observation and prefer the signed settlement to the 24m draft despite its later date.",
     duplicate,
-    deals[0]!.warning,
+    must(deals[0]).warning,
     draft,
-    deals[1]!.exit,
+    must(deals[1]).exit,
   );
   const policy = point(
     "policy",

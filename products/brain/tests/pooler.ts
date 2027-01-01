@@ -5,6 +5,7 @@
 
 import { randomBytes } from "node:crypto";
 import { createServer, type AddressInfo, type Socket } from "node:net";
+import { must } from "@agent-kit/testing";
 import pg from "pg";
 
 /** Connections to the server. Fewer than a product has, so that some of its transactions wait. */
@@ -31,7 +32,7 @@ const message = (type: string, ...parts: (string | number)[]): Buffer => {
   head.writeUInt32BE(body.length + 4, 1);
   return Buffer.concat([head, body]);
 };
-const kind = (m: Buffer): string => String.fromCharCode(m[0]!);
+const kind = (m: Buffer): string => String.fromCharCode(must(m[0]));
 const IDLE = "I".charCodeAt(0);
 /** No password is asked for, and the connection is ready. */
 const SIGNED_IN = Buffer.from("R\0\0\0\x08\0\0\0\0Z\0\0\0\x05I");
@@ -88,8 +89,8 @@ export async function pooler(url: string): Promise<{ url: string; close: () => P
       let m = all.next();
       for (; !m.done; m = all.next()) {
         if (kind(m.value) !== "Z" || --answers > 0 || m.value[5] !== IDLE) continue;
-        server!.off("data", fromServer).off("close", lost);
-        const free = server!;
+        must(server).off("data", fromServer).off("close", lost);
+        const free = must(server);
         server = undefined;
         give(free);
       }
@@ -129,7 +130,8 @@ export async function pooler(url: string): Promise<{ url: string; close: () => P
               ? m.value.toString("utf8", 5).split("\0")
               : ["", ""];
         if (name) throw new Error(`a named prepared statement: ${name}`);
-        if (NEEDS_A_SESSION.test(text!)) throw new Error(`needs a session: ${text!.slice(0, 200)}`);
+        if (NEEDS_A_SESSION.test(must(text)))
+          throw new Error(`needs a session: ${must(text).slice(0, 200)}`);
         if (!server) {
           server = await take();
           if (client.destroyed) {

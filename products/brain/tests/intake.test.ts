@@ -1,8 +1,10 @@
 /** Mail and files as they really come: threads, files in files, pictures, broken things, any size. And what goes when one is removed. */
+
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DocParserError, type DocParser } from "@agent-doc-parser/client";
+import { must } from "@agent-kit/testing";
 import { utils, write } from "@e965/xlsx";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -207,7 +209,7 @@ describe("an email with files", () => {
       ["setup.exe", "setup.exe"],
     ] as const)
       expect((await finds(words))[0], words).toBe(title);
-    const mail = await opened(r.id!);
+    const mail = await opened(must(r.id));
     expect(mail.inside.map((x) => x.title).sort()).toEqual([
       "Warranty",
       "image001.png",
@@ -215,7 +217,7 @@ describe("an email with files", () => {
       "prices",
       "site photo.jpg",
     ]);
-    const picture = await opened(all.find((x) => x.title === "image001.png")!.id!);
+    const picture = await opened(must(must(all.find((x) => x.title === "image001.png")).id));
     expect(picture.cameWith.map((x) => x.title)).toEqual(["Quote"]);
     // Who sent it, when, and how far that is trusted hold for the file as well.
     expect(picture.source).toMatchObject({
@@ -224,7 +226,7 @@ describe("an email with files", () => {
       at: "2026-01-05T10:00:00.000Z",
       unread: null,
     });
-    const exe = await opened(all.find((x) => x.title === "setup.exe")!.id!);
+    const exe = await opened(must(must(all.find((x) => x.title === "setup.exe")).id));
     expect(exe.source).toMatchObject({
       unread: 'Nothing here can read ".exe" files.',
       organised: true,
@@ -233,10 +235,10 @@ describe("an email with files", () => {
   it("gives back the original, byte for byte", async () => {
     const bytes = quote();
     const r = await brain.feedFile("quote.eml", bytes);
-    expect(Buffer.compare((await brain.file(r.id!)).bytes, bytes)).toBe(0);
-    expect(await brain.file(r.inside.find((x) => x.title === "site photo.jpg")!.id!)).toMatchObject(
-      { name: "site photo.jpg", type: "image/png" },
-    );
+    expect(Buffer.compare((await brain.file(must(r.id))).bytes, bytes)).toBe(0);
+    expect(
+      await brain.file(must(must(r.inside.find((x) => x.title === "site photo.jpg")).id)),
+    ).toMatchObject({ name: "site photo.jpg", type: "image/png" });
   });
   it("fed twice is there once, and one fed before without its files gets them", async () => {
     await brain.feed({
@@ -244,7 +246,7 @@ describe("an email with files", () => {
       kind: "email",
       title: "Quote",
       author: "Pat <pat@kestrel.example>",
-      text: (await opened((await brain.feedFile("quote.eml", quote())).id!)).text,
+      text: (await opened(must((await brain.feedFile("quote.eml", quote())).id))).text,
     });
     const before = await kept();
     const again = flat(await brain.feedFile("copy of quote.eml", quote()));
@@ -264,10 +266,10 @@ describe("an email with files", () => {
         eml({ id: "b@x", subject: "Two", text: "Second.", files: [price] }),
       ),
     ];
-    expect(b.inside[0]).toMatchObject({ status: "unchanged", id: a.inside[0]!.id });
-    await brain.erase(a.id!);
+    expect(b.inside[0]).toMatchObject({ status: "unchanged", id: must(a.inside[0]).id });
+    await brain.erase(must(a.id));
     expect(await finds("gantry")).toEqual(["list"]);
-    await brain.erase(b.id!);
+    await brain.erase(must(b.id));
     expect(await finds("gantry")).toEqual([]);
     expect(await kept()).toBe(0);
   });
@@ -284,8 +286,10 @@ describe("a conversation", () => {
           : ["Mei <mei@acme.example>", "Arjun <arjun@acme.example>"];
       const before = all.at(-1);
       const quoted = before
-        ? `\n\nOn Mon, 5 Jan 2026 at 10:${String(i - 1).padStart(2, "0")}, ${before.from!.split(" <")[0]} wrote:\n${before
-            .text!.split("\n")
+        ? `\n\nOn Mon, 5 Jan 2026 at 10:${String(i - 1).padStart(2, "0")}, ${must(before.from).split(" <")[0]} wrote:\n${must(
+            before.text,
+          )
+            .split("\n")
             .map((l) => `> ${l}`)
             .join("\n")}`
         : "";
@@ -304,39 +308,39 @@ describe("a conversation", () => {
   it("of forty mails keeps each thing said once, together, and the originals whole", async () => {
     const mails = thread(40);
     const ids: string[] = [];
-    for (const m of mails) ids.push((await brain.feedFile(`${m.id}.eml`, eml(m))).id!);
+    for (const m of mails) ids.push(must((await brain.feedFile(`${m.id}.eml`, eml(m))).id));
     const texts = await Promise.all(ids.map(async (id) => (await opened(id)).text));
     expect(texts.join("\n").match(/Point number 0 /g)).toHaveLength(1);
     expect(texts.at(-1)).toContain("berth 139");
-    expect(texts.at(-1)!.length, texts.at(-1)).toBeLessThan(400);
-    expect(new TextDecoder().decode((await brain.file(ids.at(-1)!)).bytes)).toContain(
+    expect(must(texts.at(-1)).length, texts.at(-1)).toBeLessThan(400);
+    expect(new TextDecoder().decode((await brain.file(must(ids.at(-1)))).bytes)).toContain(
       "Point number 0 ",
     );
     // The references were cut to ten, and it is still one conversation.
-    expect((await opened(ids.at(-1)!)).conversation).toHaveLength(39);
+    expect((await opened(must(ids.at(-1)))).conversation).toHaveLength(39);
   });
   it("of which only the last mail was fed keeps all it quotes", async () => {
-    const r = await brain.feedFile("last.eml", eml(thread(12).at(-1)!));
-    expect((await opened(r.id!)).text).toContain("Point number 0 ");
+    const r = await brain.feedFile("last.eml", eml(must(thread(12).at(-1))));
+    expect((await opened(must(r.id))).text).toContain("Point number 0 ");
   });
   it("goes as a whole with its files, or only the one mail", async () => {
     const mails = thread(3);
-    mails[0]!.files = [{ name: "plan.txt", bytes: strToU8("Crane plan for berth seven.") }];
+    must(mails[0]).files = [{ name: "plan.txt", bytes: strToU8("Crane plan for berth seven.") }];
     const ids: string[] = [];
-    for (const m of mails) ids.push((await brain.feedFile(`${m.id}.eml`, eml(m))).id!);
+    for (const m of mails) ids.push(must((await brain.feedFile(`${m.id}.eml`, eml(m))).id));
     const other = await brain.feedFile(
       "other.eml",
       eml({ id: "z@acme.example", subject: "Lunch", text: "Noodles today." }),
     );
-    const last = await brain.linked(ids[2]!);
+    const last = await brain.linked(must(ids[2]));
     expect([last.brought.length, last.around.map((a) => a.title).sort()]).toEqual([
       0,
       ["Berth plan", "Re: Berth plan", "plan"],
     ]);
-    await brain.erase(ids[1]!, { linked: false });
+    await brain.erase(must(ids[1]), { linked: false });
     expect((await brain.look()).total).toBe(4);
     // Removing the file takes the mail that brought it, and the rest of that conversation.
-    const plan = (await opened(ids[0]!)).inside[0]!.id;
+    const plan = must((await opened(must(ids[0]))).inside[0]).id;
     expect((await brain.erase(plan)).sources).toHaveLength(3);
     expect((await brain.look()).sources.map((s) => s.id)).toEqual([other.id]);
     expect(await kept()).toBe(1);
@@ -351,7 +355,7 @@ describe("a conversation", () => {
       "b.eml",
       eml({ id: "b@x", subject: "Two", text: "Second.", files: [price] }),
     );
-    expect((await brain.erase(a.id!)).sources).toHaveLength(1);
+    expect((await brain.erase(must(a.id))).sources).toHaveLength(1);
     expect((await brain.look()).sources.map((s) => s.title).sort()).toEqual(["Two", "list"]);
   });
 });
@@ -367,9 +371,9 @@ describe("a document of any size", () => {
       "Clause 41234. The penalty for leaving the zephyr valve open is nine hundred dollars.";
     const text = lines.join("\n\n");
     const r = await brain.feedFile("lease.txt", strToU8(text));
-    expect((await opened(r.id!)).text).toHaveLength(text.length);
+    expect((await opened(must(r.id))).text).toHaveLength(text.length);
     const [p] = (await brain.search({ query: "zephyr valve penalty" })).passages;
-    expect(p!.text).toContain("nine hundred dollars");
+    expect(must(p).text).toContain("nine hundred dollars");
     expect((await finds("number59999 corridor"))[0]).toBe("lease");
   }, 60_000);
   it("that is a sheet keeps its headings with every row, on every tab", async () => {
@@ -380,7 +384,7 @@ describe("a document of any size", () => {
     );
     expect(r.unread).toBeNull();
     const [p] = (await brain.search({ query: '"Part 2718" quantity' })).passages;
-    expect(p!.text).toMatch(/Part: Part 2718.*Quantity: 8154/);
+    expect(must(p).text).toMatch(/Part: Part 2718.*Quantity: 8154/);
   }, 60_000);
 });
 
@@ -408,7 +412,7 @@ describe("files a parser has to read", () => {
     parser.missing = "Page 2 could not be read";
     const scan = await brain.feedFile("incomplete.png", png("Evidence about Cobalt"));
     await brain.tend();
-    expect((await opened(scan.id!)).source).toMatchObject({
+    expect((await opened(must(scan.id))).source).toMatchObject({
       readWarning: parser.missing,
       unread: null,
     });
@@ -437,7 +441,10 @@ describe("files a parser has to read", () => {
       notRead: expect.stringContaining("not ready") as string,
       organised: { sources: 1 },
     });
-    expect((await opened(scan.id!)).source).toMatchObject({ waiting: "reading", organised: false });
+    expect((await opened(must(scan.id))).source).toMatchObject({
+      waiting: "reading",
+      organised: false,
+    });
     expect(await finds("scan.png")).toEqual(["scan.png"]);
     parser.down = false;
     expect(await brain.tend()).toMatchObject({ read: 1, notRead: null, organised: { sources: 1 } });
@@ -448,7 +455,7 @@ describe("files a parser has to read", () => {
     await brain.tend();
     await brain.tend();
     expect(parser.seen).toHaveLength(1);
-    expect((await opened(r.id!)).source).toMatchObject({
+    expect((await opened(must(r.id))).source).toMatchObject({
       unread: "The document parser could not read it: It is damaged.",
       waiting: null,
       organised: true,
@@ -486,8 +493,8 @@ describe("broken and odd files", () => {
     const r = await brain.feedFile(name, bytes);
     expect(r.status).toBe("added");
     if (why) expect(r.unread).toMatch(why);
-    expect(Buffer.compare((await brain.file(r.id!)).bytes, bytes)).toBe(0);
-    await brain.erase(r.id!);
+    expect(Buffer.compare((await brain.file(must(r.id))).bytes, bytes)).toBe(0);
+    await brain.erase(must(r.id));
     expect(await kept()).toBe(0);
   });
   it("takes a mail without id, date, subject or text", async () => {
@@ -521,7 +528,7 @@ describe("broken and odd files", () => {
       files: [{ name: "gone.txt", bytes: strToU8("secret plan") }],
     });
     const r = await brain.feedFile("m.eml", mail);
-    await brain.erase(r.id!);
+    await brain.erase(must(r.id));
     expect(await brain.feedFile("m.eml", mail)).toMatchObject({ status: "erased", inside: [] });
     expect([(await brain.look()).total, await kept()]).toEqual([0, 0]);
   });
@@ -616,10 +623,10 @@ describe("what may come in", () => {
       })),
     }));
     expect(await brain.tend()).toMatchObject({ screened: 2 });
-    expect(model.asked[0]!.system).toContain("Only mail about projects.");
+    expect(must(model.asked[0]).system).toContain("Only mail about projects.");
     expect((await finds("words file")).sort()).toEqual(["Lantern", "f"]);
-    expect((await opened(keep.id!)).source.waiting).toBeNull();
-    await expect(brain.open(drop.id!)).rejects.toThrow(/no source/);
+    expect((await opened(must(keep.id))).source.waiting).toBeNull();
+    await expect(brain.open(must(drop.id))).rejects.toThrow(/no source/);
     expect((await brain.look({ show: "left_out" })).leftOut).toMatchObject([
       { key: "mail:2@x", reason: "Filter: A private occasion." },
     ]);
@@ -638,14 +645,14 @@ describe("what may come in", () => {
     await brain.setPolicy("brain", { extract: "Record every price." });
     await brain.feed({ key: "a", title: "A", text: "Kestrel costs 9." });
     await brain.tend();
-    expect(model.asked[0]!.system).toMatch(
+    expect(must(model.asked[0]).system).toMatch(
       /CLAIMS[\s\S]*WHAT THIS TEAM WANTS RECORDED\nRecord every price\./,
     );
     await brain.setPolicy("mine", { extract: "Record only people." });
     await brain.feed({ key: "b", title: "B", text: "Pat runs Kestrel." });
     await brain.tend();
-    expect(model.asked.at(-1)!.system).toContain("Record only people.");
-    expect(model.asked.at(-1)!.system).not.toContain("Record every price.");
+    expect(must(model.asked.at(-1)).system).toContain("Record only people.");
+    expect(must(model.asked.at(-1)).system).not.toContain("Record every price.");
   });
 });
 
@@ -674,7 +681,8 @@ describe("finding with conditions", () => {
       }),
     );
     model.say((p: string) => {
-      const s = (t: string) => new RegExp(`ref="(S\\d+)"[^>]*>\\nTitle: ${t}`).exec(p)![1]!;
+      const s = (t: string) =>
+        must(must(new RegExp(`ref="(S\\d+)"[^>]*>\\nTitle: ${t}`).exec(p))[1]);
       return answer(
         [
           { ref: "E1", name: "Kestrel" },
@@ -716,8 +724,9 @@ describe("finding with conditions", () => {
     expect(await only({ internal: true })).toEqual([["Answer"], 1]);
     expect(await only({ about: "Kestrel" })).toEqual([["Offer"], 1]);
     expect(await only({ relation: "supplies" })).toEqual([["Offer"], 1]);
-    const offer = (await brain.search({ query: "crane", kind: ["email"], from: "pat lim" }))
-      .passages[0]!;
+    const offer = must(
+      (await brain.search({ query: "crane", kind: ["email"], from: "pat lim" })).passages[0],
+    );
     expect(await only({ within: offer.sourceId })).toEqual([["Offer", "offer"], 1]);
     // Without words: what fits, the latest first.
     expect((await brain.search({ kind: ["email"] })).passages.map((p) => p.title)).toEqual([
@@ -773,7 +782,9 @@ describe("an invitation", () => {
       "a.eml",
       eml({ id: "one@x", text: "Join us.", files: [{ name: "invite.ics", bytes: first }] }),
     );
-    expect((await opened(late.id!)).inside.map((i) => i.at?.slice(0, 10))).toEqual(["2026-01-16"]);
+    expect((await opened(must(late.id))).inside.map((i) => i.at?.slice(0, 10))).toEqual([
+      "2026-01-16",
+    ]);
   });
 });
 
@@ -787,7 +798,8 @@ describe("looking through and removing", () => {
     const mine = await lee.feedFile("mine.txt", strToU8("Kestrel sells cranes."));
     const theirs = await brain.feedFile("theirs.txt", strToU8("Kestrel sells ropes."));
     model.say((p: string) => {
-      const s = (t: string) => new RegExp(`ref="(S\\d+)"[^>]*>\\nTitle: ${t}`).exec(p)![1]!;
+      const s = (t: string) =>
+        must(must(new RegExp(`ref="(S\\d+)"[^>]*>\\nTitle: ${t}`).exec(p))[1]);
       return answer(
         [{ ref: "E1", name: "Kestrel" }],
         [
@@ -817,14 +829,14 @@ describe("looking through and removing", () => {
       "Kestrel sells cranes.",
     ]);
     const [cranes, ropes] = ["cranes", "ropes"].map(
-      (w) => facts.find((c) => c.text.includes(w))!.id,
+      (w) => must(facts.find((c) => c.text.includes(w))).id,
     ) as [string, string];
     await expect(lee.removeClaim(ropes)).rejects.toThrow(/someone else fed/);
-    await expect(lee.erase(theirs.id!)).rejects.toThrow(/Someone else fed/);
+    await expect(lee.erase(must(theirs.id))).rejects.toThrow(/Someone else fed/);
     await lee.removeClaim(cranes);
     expect((await brain.look({ show: "facts" })).total).toBe(1);
-    await lee.erase(mine.id!);
-    await brain.erase(theirs.id!);
+    await lee.erase(must(mine.id));
+    await brain.erase(must(theirs.id));
     expect([
       (await brain.look()).total,
       (await brain.look({ show: "facts" })).total,

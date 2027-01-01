@@ -1,6 +1,7 @@
 import { deepStrictEqual, ok } from "node:assert/strict";
 import { budgets } from "../decade/contract.js";
 import { directory, get, write, type Study } from "../decade/store.js";
+import { must } from "../must.js";
 import type { Call } from "../portfolio/mcp.js";
 
 export type Step = { tool: "open"; id: string } | { tool: "search"; key: string };
@@ -32,7 +33,7 @@ export async function combine(label: string) {
   const panels = paths
     .filter((p) => p.policy === "rank")
     .map((p) => {
-      const other = paths.find((r) => r.id === p.id && r.policy === "expand")!;
+      const other = must(paths.find((r) => r.id === p.id && r.policy === "expand"));
       const trials = [p.path, other.path, deferred(p.path, other.path)];
       for (const t of trials)
         ok(t.every((step) => step.tool === "search" || available.has(step.id)));
@@ -40,7 +41,7 @@ export async function combine(label: string) {
     });
   const { fingerprint, keys } = await get<Study>(dir, "operator");
   const rows = panels.map((p) => {
-    const key = keys.find((k) => k.question.id === p.id)!;
+    const key = must(keys.find((k) => k.question.id === p.id));
     return {
       id: p.id,
       group: key.group,
@@ -58,8 +59,8 @@ export async function combine(label: string) {
   const stats = arms.flatMap((policy, i) =>
     budgets.map((budget, b) => {
       const summarize = (rs: typeof rows) => {
-        const found = (j: number, k: number) => rs[j]!.results[k]![b]!.found;
-        const full = (j: number, k: number) => found(j, k) === rs[j]!.required;
+        const found = (j: number, k: number) => must(must(must(rs[j]).results[k])[b]).found;
+        const full = (j: number, k: number) => found(j, k) === must(rs[j]).required;
         const average = (metric: (j: number) => number) =>
           +(rs.reduce((a, _, j) => a + metric(j), 0) / rs.length).toFixed(2);
         return {
@@ -68,8 +69,8 @@ export async function combine(label: string) {
           feasible: rs.filter((r) => r.required + 1 <= budget).length,
           up: rs.filter((_, j) => !full(j, 0) && full(j, i)).length,
           down: rs.filter((_, j) => full(j, 0) && !full(j, i)).length,
-          evidencePct: average((j) => (100 * found(j, i)) / rs[j]!.required),
-          meanCalls: average((j) => rs[j]!.results[i]![b]!.calls),
+          evidencePct: average((j) => (100 * found(j, i)) / must(rs[j]).required),
+          meanCalls: average((j) => must(must(must(rs[j]).results[i])[b]).calls),
         };
       };
       return {

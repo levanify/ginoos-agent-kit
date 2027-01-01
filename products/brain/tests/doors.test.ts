@@ -1,4 +1,5 @@
 /** What the server says at every door, word for word: refusals, headers, tools and their answers. Agents and people have learnt these words. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { VERSION } from "../src/version.js";
 import { ORIGIN } from "./helpers.js";
@@ -27,7 +28,11 @@ function plain(text: string): string {
   const names = new Map<string, string>();
   const name = (id: string) =>
     names.get(id) ??
-    names.set(id, `<${id.slice(0, 2).endsWith("_") ? id[0]! : "id"}${names.size + 1}>`).get(id)!;
+    must(
+      names
+        .set(id, `<${id.slice(0, 2).endsWith("_") ? must(id[0]) : "id"}${names.size + 1}>`)
+        .get(id),
+    );
   return text
     .replaceAll(VERSION, "<version>")
     .replace(/(ui:\/\/[\w-]+\/)[0-9a-f]{16}\.html/g, "$1<page>.html")

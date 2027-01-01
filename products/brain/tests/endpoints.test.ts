@@ -2,6 +2,7 @@
  * Every address of the server: that it does what it is for, who may use it, and what a second try does.
  * An address without an entry here fails the first test, so nothing is added without saying who may.
  */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Role } from "../src/index.js";
 import { VERSION } from "../src/version.js";
@@ -434,7 +435,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
 const names = Object.keys(ENDPOINTS);
 
 async function use(name: string, s: Stock, headers: Record<string, string>, asked?: Asked) {
-  const ask = asked ?? (await ENDPOINTS[name]!.ask(s));
+  const ask = asked ?? (await must(ENDPOINTS[name]).ask(s));
   const [method = "", path = ""] = name.split(" ");
   const r = await send(
     method,
@@ -462,7 +463,7 @@ it("every address is in the table, with who may use it", () => {
 
 describe("under one brain", () => {
   it.each(names)("%s does what it says", async (name) => {
-    const e = ENDPOINTS[name]!;
+    const e = must(ENDPOINTS[name]);
     // By the least who may: whatever they brought is their own.
     const who = { viewer: sofia, editor: arjun, owner: mei }[e.needs];
     const ask = await e.ask(s);
@@ -528,7 +529,7 @@ describe("under one brain", () => {
   it.each(names)(
     "%s is refused to everyone who may not, and changes nothing for them",
     async (name) => {
-      const e = ENDPOINTS[name]!;
+      const e = must(ENDPOINTS[name]);
       const ask = await e.ask(s);
       const before = await s.holds();
       for (const [asker, a] of Object.entries(ASKERS)) {
@@ -548,10 +549,10 @@ describe("under one brain", () => {
       expect(await s.holds()).toEqual(before);
     },
   );
-  it.each(names.filter((n) => ENDPOINTS[n]!.own))(
+  it.each(names.filter((n) => must(ENDPOINTS[n]).own))(
     "%s is refused to whoever brought it and may only read by now",
     async (name) => {
-      const ask = await ENDPOINTS[name]!.ask(s);
+      const ask = await must(ENDPOINTS[name]).ask(s);
       expect((await o.shares(mei, s.id, arjun.in(acme), "viewer")).status).toBe(200);
       const before = await s.holds();
       expect((await use(name, s, as(arjun), ask)).status).toBe(403);
@@ -559,7 +560,7 @@ describe("under one brain", () => {
     },
   );
   it.each(names)("%s works for everyone who may", async (name) => {
-    const e = ENDPOINTS[name]!;
+    const e = must(ENDPOINTS[name]);
     for (const [asker, a] of Object.entries(ASKERS)) {
       if (!may(e, a)) continue;
       const { status, said } = await use(name, s, a.headers);
@@ -570,14 +571,14 @@ describe("under one brain", () => {
   it.each(names)(
     "%s is told to Agent Access once when an agent asks, and never when a person does",
     async (name) => {
-      const e = ENDPOINTS[name]!;
+      const e = must(ENDPOINTS[name]);
       const ask = await e.ask(s);
       const id = /[a-z]_[0-9a-f]{16}/.exec(`${ask.path} ${JSON.stringify(ask.body)}`)?.[0];
       people.actions.length = 0;
       const { status } = await use(
         name,
         s,
-        { ...ASKERS["the agent of an editor"]!.headers, "x-kit-trace": TRACE },
+        { ...must(ASKERS["the agent of an editor"]).headers, "x-kit-trace": TRACE },
         ask,
       );
       expect(people.actions).toEqual(
@@ -602,7 +603,7 @@ describe("under one brain", () => {
     },
   );
   it.each(names)("%s gives nothing of another brain, and changes nothing there", async (name) => {
-    const e = ENDPOINTS[name]!;
+    const e = must(ENDPOINTS[name]);
     const mine = await o.made(arjun, { name: "Mine", facts: true });
     const ask = await e.ask(s);
     const before = await s.holds();
@@ -762,4 +763,6 @@ it("what an agent does with a link it was given is told as what it did", async (
     { action: "feed", outcome: "ok", item: s.id, person: arjun.id, organization: acme },
   ]);
 });
-it.each(Object.keys(FRONT))("%s stands by itself, and does what it says", (name) => FRONT[name]!());
+it.each(Object.keys(FRONT))("%s stands by itself, and does what it says", (name) =>
+  must(FRONT[name])(),
+);

@@ -1,4 +1,5 @@
 /** Stories about who is who: people and organisations. */
+import { must } from "../must.js";
 import { MEI, RAJ, m, ppl, orgs, show, askedMerge, count, T, twoD } from "./checks.js";
 import type { Scn } from "./types.js";
 export const who: Scn[] = [
@@ -18,8 +19,8 @@ export const who: Scn[] = [
     group: "people",
     what: "Two Davids known, the project tells which",
     rounds: [
-      [twoD[0]!],
-      [twoD[1]!],
+      [must(twoD[0])],
+      [must(twoD[1])],
       [m(MEI, "David has cut the Project Lantern budget to S$2m.", "03-10")],
     ],
     check: (s) => {
@@ -33,8 +34,8 @@ export const who: Scn[] = [
     group: "people",
     what: "Two Davids known, nothing tells which",
     rounds: [
-      [twoD[0]!],
-      [twoD[1]!],
+      [must(twoD[0])],
+      [must(twoD[1])],
       [m(MEI, "David will be on leave in the second week of May.", "03-10")],
     ],
     check: (s) => {
@@ -266,7 +267,11 @@ export const who: Scn[] = [
     id: "P18",
     group: "people",
     what: '"David" first, then David Tan and David Lim appear',
-    rounds: [[m(MEI, "David has booked the crane test for May.", "03-01")], [twoD[0]!], [twoD[1]!]],
+    rounds: [
+      [m(MEI, "David has booked the crane test for May.", "03-01")],
+      [must(twoD[0])],
+      [must(twoD[1])],
+    ],
     check: (s) => {
       const d = ppl(s, /^David/);
       const k = s.claims.find((c) => /crane/i.test(c.text) && /David/.test(c.s + c.o));

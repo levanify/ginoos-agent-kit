@@ -2,6 +2,7 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { createBrain, openDb, Brain } from "../../src/index.js";
 import { passages, sha } from "../../src/rules/text.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import { delta, metrics, summary, type Row } from "../scorecard/metrics.js";
 import { hash } from "../scorecard/suites.js";
 import { available } from "../synthesis/case.js";
@@ -52,10 +53,10 @@ try {
         for (const q of questions) {
           const lists = await policies(read, q.query, depth);
           for (const [k, rank] of Object.entries(lists)) {
-            const ranked = rank.map((id) => ids.get(id)!);
+            const ranked = rank.map((id) => must(ids.get(id)));
             if (ranked.some((id) => id === undefined))
               throw new Error("Unknown source in MCP output");
-            runs[k]!.push({ ...q, ranked, weak: false, ms: 0 });
+            must(runs[k]).push({ ...q, ranked, weak: false, ms: 0 });
           }
           audit.push(
             calls.splice(0).map((c) => ({
@@ -68,13 +69,13 @@ try {
           if (audit.length % 50 === 0) console.log(name, audit.length);
         }
       });
-      if (runs.base!.every((r) => !r.ranked.length))
+      if (must(runs.base).every((r) => !r.ranked.length))
         throw new Error("MCP returned no parseable documents");
       const results: Record<string, unknown> = Object.fromEntries(
         Object.entries(runs).map(([k, rows]): [string, unknown] => {
           if (tasks) {
-            const a = rows.map((r, i) => available(tasks[i]!, r.ranked.slice(0, 10)));
-            const b = rows.map((r, i) => available(tasks[i]!, r.ranked.slice(0, 25)));
+            const a = rows.map((r, i) => available(must(tasks[i]), r.ranked.slice(0, 10)));
+            const b = rows.map((r, i) => available(must(tasks[i]), r.ranked.slice(0, 25)));
             const mean = (x: typeof a) =>
               +(x.reduce((n, r) => n + r.evidenceCoverage, 0) / x.length).toFixed(2);
             return [
@@ -90,7 +91,7 @@ try {
             id: r.id,
             group: r.group ?? r.id,
             kind: r.kind,
-            a: metrics(runs.base![i]!),
+            a: metrics(must(must(runs.base)[i])),
             b: metrics(r),
           }));
           const { recall10, all10, all25, ndcg10, withGold } = summary(rows) as Record<

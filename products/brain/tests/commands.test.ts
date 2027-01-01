@@ -1,4 +1,5 @@
 /** Every command of the command line, as a process of its own, against a real server with a model that is told what to say. */
+
 import { execFile } from "node:child_process";
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { readPeople } from "@agent-access/client";
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { filesFrom } from "../src/index.js";
 import { createApp, projectOf } from "../src/index.js";
@@ -47,16 +49,18 @@ const cli = async (...args: string[]) =>
 let team = "";
 const ids = { note: "", mail: "", second: "", crane: "", skylark: "" };
 async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const cookie = (
-    await fetch(`${origin}/access/signin`, {
-      method: "POST",
-      redirect: "manual",
-      headers: { origin },
-      body: new URLSearchParams({ key: KEY }),
-    })
-  ).headers
-    .get("set-cookie")!
-    .split(";")[0]!;
+  const cookie = must(
+    must(
+      (
+        await fetch(`${origin}/access/signin`, {
+          method: "POST",
+          redirect: "manual",
+          headers: { origin },
+          body: new URLSearchParams({ key: KEY }),
+        })
+      ).headers.get("set-cookie"),
+    ).split(";")[0],
+  );
   return (await (
     await fetch(`${origin}/v1${path}`, {
       method,
@@ -117,8 +121,8 @@ beforeAll(async () => {
   );
   await ask("POST", "/tend");
   const { entities } = await ask<{ entities: { id: string; name: string }[] }>("GET", "/entities");
-  ids.crane = entities.find((e) => e.name === "Kestrel")!.id;
-  ids.skylark = entities.find((e) => e.name === "Skylark")!.id;
+  ids.crane = must(entities.find((e) => e.name === "Kestrel")).id;
+  ids.skylark = must(entities.find((e) => e.name === "Skylark")).id;
   ids.mail = (await ask<{ id: string }>("POST", "/files?name=1.eml", eml(1))).id;
   ids.second = (
     await ask<{ id: string }>(
@@ -139,7 +143,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   brains: async () => expect(await cli("brains")).toBe(`${team}  Team, owner\n`),
   create: async () => {
     const out = await cli("create", "Second", "--purpose", "Boats", "--domain", "acme.example");
-    const id = /\(([0-9a-f-]{36})\)/.exec(out)![1]!;
+    const id = must(must(/\(([0-9a-f-]{36})\)/.exec(out))[1]);
     expect(await api("GET", `/brains/${id}/overview`)).toMatchObject({
       brain: { name: "Second", purpose: "Boats", domains: ["acme.example"] },
     });
@@ -304,7 +308,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   },
 };
 it.each(Object.keys(COMMANDS))('the command "%s" does what the help says', (name) =>
-  COMMANDS[name]!(),
+  must(COMMANDS[name])(),
 );
 it("names every command in the help when there is none of that name, and fails", async () => {
   const out = await cli("dance").then(

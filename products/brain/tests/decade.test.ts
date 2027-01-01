@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { documents, events } from "../evals/decade/archive.js";
 import { budgets, type Question } from "../evals/decade/contract.js";
@@ -41,7 +42,7 @@ it("requires exact values and all and only opened originals for a supported resu
   expect(() => grade(key, { ...good, answer: { ...correct, cite: [id, id] } })).toThrow();
   expect(() => grade(key, { ...good, answer: { ...correct, values: { typo: 1 } } })).toThrow();
   expect(() =>
-    grade(key, { ...good, trace: Array.from({ length: 4 }, () => trace[0]!) }),
+    grade(key, { ...good, trace: Array.from({ length: 4 }, () => must(trace[0])) }),
   ).toThrow();
   const study = {
     keys: [key],
@@ -126,8 +127,8 @@ it("keeps prompt IDs separate, exercises attachments and checks all calculations
       Object.keys(prompt).every((f) => ["ask", "id", "fields", "scope", "project"].includes(f)),
     ).toBe(true);
     const records = k.required.map((label) => {
-      const doc = catalog.get(label)!;
-      const issuer = doc.author!.split("@")[0]!;
+      const doc = must(catalog.get(label));
+      const issuer = must(must(doc.author).split("@")[0]);
       expect(required(prompt)).toContain(issuer);
       return {
         id: fixtureId(label),
@@ -156,7 +157,7 @@ it("does not use a later read at an early checkpoint and follows the attached le
   };
   const trials = await replay(prompt, "focus", async (tool, args) => {
     if (tool === "open")
-      return { text: bodies[originals.indexOf(String(args.id))]!, ms: 1, structured: {} };
+      return { text: must(bodies[originals.indexOf(String(args.id))]), ms: 1, structured: {} };
     const sources = labels.map((x, i) => ({
       sourceId: i === 2 ? other : originals[i],
       attachments: i === 2 ? [originals[i]] : [],
@@ -185,8 +186,8 @@ it("does not use a later read at an early checkpoint and follows the attached le
       },
     };
   });
-  expect(trials[0]!.answer).toEqual({ values: {}, cite: originals.slice(0, 2) });
-  expect(trials[1]!.answer).toEqual({
+  expect(must(trials[0]).answer).toEqual({ values: {}, cite: originals.slice(0, 2) });
+  expect(must(trials[1]).answer).toEqual({
     values: { staff: "T9", nextTask: "Right", startDate: "2020-01-20", days: 0 },
     cite: originals,
   });

@@ -2,6 +2,7 @@
  * Everything else in the inbox: about four of five messages in real life. It is written by a model in
  * bulk, about companies and people the questions never touch, in the same words and on the same subjects.
  */
+import { must } from "../must.js";
 import { team } from "./cast.js";
 import { addDays, between, pick, TODAY, type Person, type World } from "./world.js";
 
@@ -250,7 +251,7 @@ export function addNoise(world: World, count = 2600): void {
       company: pick(`${seed}c`, companies),
       code: pick(`${seed}p`, codes),
     };
-    const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, x: string) => filled[x]!);
+    const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_, x: string) => must(filled[x]));
     const name = pick(`${seed}f`, k.from);
     const from: Person = {
       name,
@@ -333,9 +334,8 @@ export function addChatter(world: World): void {
   const inside = Object.values(team);
   for (const [story, docs] of about) {
     const name =
-      /^Project \w+/.exec(docs[0]!.title)?.[0] ??
-      docs[0]!.title
-        .split(":")[0]!
+      /^Project \w+/.exec(must(docs[0]).title)?.[0] ??
+      must(must(docs[0]).title.split(":")[0])
         .replace(/ \(.*/, "")
         .replace(/^Our view on /, "");
     const times = docs.map((d) => d.at.slice(0, 10)).sort();
@@ -351,7 +351,7 @@ export function addChatter(world: World): void {
         words: between(`${seed}w`, ...words),
         say: [`It is about ${name}.`],
       };
-      const on = times[between(`${seed}d`, 0, times.length - 1)]!;
+      const on = must(times[between(`${seed}d`, 0, times.length - 1)]);
       if (title === "Who is on this")
         s.chat(
           `${story}-${i}`,

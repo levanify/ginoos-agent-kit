@@ -12,11 +12,13 @@
  * `dev` is for trying things out. `test` holds other companies or other questions and is for the end.
  * Marks follow each benchmark's own instructions with Claude as the judge, so compare only within these runs.
  */
+
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { Brain, createBrain, openDb, type FeedInput } from "../../src/index.js";
 import { ask, each, mark } from "../agent.js";
 import { bench, openAs, serveTo } from "../bench.js";
+import { must } from "../must.js";
 
 type Part = "dev" | "test";
 /** `brain` names the brain that holds what this question may be answered from. */
@@ -93,7 +95,7 @@ const suites: Record<string, (folder: string) => Promise<Suite>> = {
           const seen = new Set<Message>();
           while (m.reply_to && byId.has(m.reply_to) && !seen.has(m)) {
             seen.add(m);
-            m = byId.get(m.reply_to)!;
+            m = must(byId.get(m.reply_to));
           }
           return m;
         };
@@ -103,7 +105,7 @@ const suites: Record<string, (folder: string) => Promise<Suite>> = {
             key: `bench:${name}:${channel}:${root.msg_node}`,
             kind: "chat",
             title: `${channel}${root.phase_name ? `, ${root.phase_name}` : ""}`,
-            at: new Date(`${of[0]!.timestamp}Z`),
+            at: new Date(`${must(of[0]).timestamp}Z`),
             text: of
               .map(
                 (m) =>
@@ -176,7 +178,7 @@ const suites: Record<string, (folder: string) => Promise<Suite>> = {
           articles.map((a) => ({
             key: `bench:${a.id}`,
             kind: "document" as const,
-            title: a.contents.split("\n")[0]!.slice(0, 300) || a.url,
+            title: must(a.contents.split("\n")[0]).slice(0, 300) || a.url,
             url: a.url,
             text: a.contents,
           })),
@@ -186,9 +188,11 @@ const suites: Record<string, (folder: string) => Promise<Suite>> = {
   },
   async gate(folder) {
     const policies = await readFile(`${folder}/bench/domains.py`, "utf8");
-    const prompt = (await readFile(`${folder}/bench/prompts/query_prompt.txt`, "utf8"))
-      .split("[MEMORY PROVIDED]")[0]!
-      .replace("[SYSTEM]\n", "");
+    const prompt = must(
+      (await readFile(`${folder}/bench/prompts/query_prompt.txt`, "utf8")).split(
+        "[MEMORY PROVIDED]",
+      )[0],
+    ).replace("[SYSTEM]\n", "");
     const suite: Suite = { questions: [], brains: new Map() };
     for (const [domain, part] of [
       ["office", "dev"],
@@ -203,9 +207,9 @@ const suites: Record<string, (folder: string) => Promise<Suite>> = {
           }>(`${folder}/bench/data/${domain}/episodes.jsonl`)
         ).map((e) => [e.episode_id, e]),
       );
-      const policy = new RegExp(`${domain.toUpperCase()}_QUERY_POLICY = """([^]*?)"""`)
-        .exec(policies)![1]!
-        .replaceAll('\\"', '"');
+      const policy = must(
+        must(new RegExp(`${domain.toUpperCase()}_QUERY_POLICY = """([^]*?)"""`).exec(policies))[1],
+      ).replaceAll('\\"', '"');
       for (const c of some(
         (await jsonl<Checkpoint>(`${folder}/bench/data/${domain}/checkpoints.jsonl`)).map((c) => ({
           ...c,
@@ -213,7 +217,7 @@ const suites: Record<string, (folder: string) => Promise<Suite>> = {
         })),
         120,
       )) {
-        const { turns, entities } = episodes.get(c.episode_id)!;
+        const { turns, entities } = must(episodes.get(c.episode_id));
         const brain = `${c.episode_id}@${c.as_of_turn_id}`;
         suite.brains.set(
           brain,
@@ -321,7 +325,7 @@ if (step === "fixtures") {
   const [name, folder] = args;
   if ((name !== "group" && name !== "gate") || !folder)
     throw new Error("fixtures group|gate FOLDER");
-  const { brains, questions } = await suites[name]!(folder);
+  const { brains, questions } = await must(suites[name])(folder);
   await writeFile(
     new URL(name + ".json", runs),
     JSON.stringify({ brains: [...brains], questions }),
@@ -331,7 +335,7 @@ if (step === "fixtures") {
   const [url = "", name = "", folder = ""] = args;
   const db = await openDb(url);
   const ids: Record<string, string> = {};
-  const { brains } = await suites[name]!(folder);
+  const { brains } = await must(suites[name])(folder);
   await each([...brains], 4, async ([id, items]) => {
     const caller = await createBrain(db, bench, {
       name: name === "gate" ? "Shared memory" : id === "wix" ? "Wix help centre" : `${id} team`,
@@ -353,7 +357,7 @@ if (step === "fixtures") {
 } else if (step === "recall") {
   const [url = "", folder = ""] = args;
   const db = await openDb(url);
-  const { questions } = await suites.wix!(folder);
+  const { questions } = await must(suites.wix)(folder);
   const ids = JSON.parse(await readFile(new URL("wix.local.json", runs), "utf8")) as {
     wix: string;
   };
@@ -372,8 +376,8 @@ if (step === "fixtures") {
       ...(found.get(q.type) ?? []),
       cuts.map(
         (k) =>
-          q.articles!.filter((a) => got.slice(0, k).includes(`bench:${a}`)).length /
-          q.articles!.length,
+          must(q.articles).filter((a) => got.slice(0, k).includes(`bench:${a}`)).length /
+          must(q.articles).length,
       ),
     ]);
   });
@@ -382,7 +386,8 @@ if (step === "fixtures") {
       type.padEnd(16),
       rows.length,
       ...cuts.map(
-        (k, i) => `@${k} ${((100 * rows.reduce((s, r) => s + r[i]!, 0)) / rows.length).toFixed(1)}`,
+        (k, i) =>
+          `@${k} ${((100 * rows.reduce((s, r) => s + must(r[i]), 0)) / rows.length).toFixed(1)}`,
       ),
     );
   await db.close();
@@ -405,12 +410,12 @@ if (step === "fixtures") {
   const out = new URL(`${name}.${label}.${part}.jsonl`, runs);
   const done = new Set((await jsonl<{ id: string }>(out)).map((a) => a.id));
   const failed = await each(
-    (await suites[name]!(folder)).questions.filter((q) => q.part === part && !done.has(q.id)),
+    (await must(suites[name])(folder)).questions.filter((q) => q.part === part && !done.has(q.id)),
     Number(parallel),
     async (q) => {
       await appendFile(
         out,
-        `${JSON.stringify({ id: q.id, ...(await ask(server.at(ids[q.brain]!), q.question, { model, system: q.system })) })}\n`,
+        `${JSON.stringify({ id: q.id, ...(await ask(server.at(must(ids[q.brain])), q.question, { model, system: q.system })) })}\n`,
       );
     },
   );
@@ -420,7 +425,9 @@ if (step === "fixtures") {
 } else {
   const [name = "", folder = "", part = "dev", ...labels] = args;
   const questions = new Map(
-    (await suites[name]!(folder)).questions.filter((q) => q.part === part).map((q) => [q.id, q]),
+    (await must(suites[name])(folder)).questions
+      .filter((q) => q.part === part)
+      .map((q) => [q.id, q]),
   );
   for (const label of labels) {
     const marks = new URL(`${name}.${label}.${part}.marks.jsonl`, runs);
@@ -432,14 +439,14 @@ if (step === "fixtures") {
       answers.filter((a) => !have.has(a.id)),
       10,
       async (a) => {
-        const m = await judge(questions.get(a.id)!, a.answer, folder);
+        const m = await judge(must(questions.get(a.id)), a.answer, folder);
         have.set(a.id, m);
         await appendFile(marks, `${JSON.stringify(m)}\n`);
       },
     );
     const share = (of: string[]) => of.filter((id) => have.get(id)?.ok).length / of.length;
     const ids = [...have.keys()];
-    const types = [...Map.groupBy(ids, (id) => questions.get(id)!.type)]
+    const types = [...Map.groupBy(ids, (id) => must(questions.get(id)).type)]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([type, of]) => ({ type, n: of.length, share: share(of) }));
     // GateMem multiplies its three parts: being useful does not make up for a leak.

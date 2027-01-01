@@ -1,10 +1,12 @@
 /** Paired retrieval only. Replay frozen rank/expand paths. Fetch real grouped responses.
  * Bill every use, including every inventory page, even if another question already paid. */
+
 import { deepStrictEqual, ok } from "node:assert/strict";
 import type { ResearchHeader } from "../../src/index.js";
 import { budgets, type Question } from "../decade/contract.js";
 import { received } from "../decade/receipts.js";
 import { directory, check, get, write, connect, type Study } from "../decade/store.js";
+import { must } from "../must.js";
 import { headers, withMcp, type Call } from "../portfolio/mcp.js";
 import { hash } from "../scorecard/suites.js";
 import { deferred, type Path, type Step } from "./combine.js";
@@ -33,7 +35,7 @@ try {
       const req = { page, limit: 50, snapshot };
       const inv = await headers(read, req);
       const key = hash(["search", { ...req, all: true, metadataOnly: true }]);
-      deepStrictEqual(saved.get(key), calls.at(-1)!.result);
+      deepStrictEqual(saved.get(key), must(calls.at(-1)).result);
       pages.push({ tool: "search", key });
       rows.push(...inv.sources.map((h) => ({ ...h, id: h.sourceId })));
       if (page === inv.pages) break;
@@ -42,7 +44,8 @@ try {
     }
     const cache = new Map<string, Charge>();
     for (const q of prompts) {
-      const path = (name: string) => paths.find((p) => p.policy === name && p.id === q.id)!.path;
+      const path = (name: string) =>
+        must(paths.find((p) => p.policy === name && p.id === q.id)).path;
       const frozen = deferred(path("rank"), path("expand"));
       deepStrictEqual(frozen.filter((s) => s.tool === "search").slice(1), pages);
       const originals = frozen.flatMap((t) => (t.tool === "open" ? [t.id] : []));
@@ -68,7 +71,7 @@ try {
         }
         const charges: Charge[] = [];
         for (let i = 0; i < steps.length;) {
-          const step = steps[i++]!;
+          const step = must(steps[i++]);
           if (step.tool === "search" || arm === "single") {
             const text = saved.get(
               step.tool === "search" ? step.key : hash(["open", { id: step.id }]),
@@ -98,7 +101,7 @@ try {
         deepStrictEqual(new Set(seen).size, originals.length);
         deepStrictEqual(seen.length, originals.length);
         if (arm === "later" || arm === "linked")
-          deepStrictEqual(charges.slice(0, 10), arms[1]!.slice(0, 10));
+          deepStrictEqual(charges.slice(0, 10), must(arms[1]).slice(0, 10));
         if (!route.length) deepStrictEqual(seen, originals);
         arms.push(charges);
       }
@@ -117,7 +120,7 @@ const study = await get<Study>(dir, "operator");
 deepStrictEqual(study.fingerprint, fingerprint);
 deepStrictEqual(study.keys.length, panels.length);
 const results = panels.map(({ id, arms }) => {
-  const k = study.keys.find((k) => k.question.id === id)!;
+  const k = must(study.keys.find((k) => k.question.id === id));
   return {
     id,
     group: k.group,
@@ -142,7 +145,7 @@ const results = panels.map(({ id, arms }) => {
 const stats = policies.flatMap((policy, i) =>
   budgets.map((budget, b) => {
     const summarize = (rs: typeof results) => {
-      const metric = (row: (typeof rs)[number], index = i) => row.arms[index]![b]!;
+      const metric = (row: (typeof rs)[number], index = i) => must(must(row.arms[index])[b]);
       const average = (fn: (r: (typeof rs)[number]) => number) =>
         +(rs.reduce((sum, r) => sum + fn(r), 0) / rs.length).toFixed(2);
       const base = i > 1 ? 1 : 0;

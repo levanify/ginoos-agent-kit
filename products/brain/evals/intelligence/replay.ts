@@ -1,7 +1,9 @@
 /** An integration check for a completed development review. No reader or API keys required.
  * Replay the observed reads, verify the originals and remap only the local source IDs. */
+
 import { readFile } from "node:fs/promises";
 import { openDb } from "../../src/index.js";
+import { must } from "../must.js";
 import { withMcp, headers, type Call } from "../portfolio/mcp.js";
 import { build } from "./archive.js";
 import { compare } from "./pair.js";
@@ -22,7 +24,7 @@ try {
   const current = await withMcp(db, key.brain, async (read, calls) => {
     const guide = await read("open", { id: "skill://brain-research/SKILL.md" });
     if (!guide.startsWith("---\nname: brain-research\n")) throw new Error("Missing research guide");
-    const index = await headers(read, fixture.calls[1]!.args);
+    const index = await headers(read, must(fixture.calls[1]).args);
     if (index.pages !== 1) throw new Error("Unexpected fixture pagination");
     const ids = new Map<string, string>();
     const norm = (s: string) => s.replace(/\bs_[0-9a-f]{16}\b/g, "<local-id>");
@@ -35,9 +37,9 @@ try {
         call.result.split("\n")[2]?.startsWith(s.title + " ("),
       );
       if (matches.length !== 1) throw new Error("Missing or ambiguous original");
-      const id = matches[0]!.sourceId;
+      const id = must(matches[0]).sourceId;
       if (norm(await read("open", { id })) !== norm(call.result))
-        throw new Error("Changed evidence for " + matches[0]!.title);
+        throw new Error("Changed evidence for " + must(matches[0]).title);
       ids.set(String(call.args.id), id);
     }
     const answer = response.parse(fixture.answer);

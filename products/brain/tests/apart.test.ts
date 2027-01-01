@@ -1,5 +1,7 @@
 /** What one person does must not hurt what another fed, nor show anyone what is not theirs to see. */
+
 import { Database } from "@agent-kit/database/effect";
+import { must } from "@agent-kit/testing";
 import { Effect } from "effect";
 import { strToU8 } from "fflate";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -116,11 +118,11 @@ it("an outsider cannot replace a mail of the team by its Message-ID, nor hang a 
   expect(await finds("pay 60 days invoice")).toEqual(
     expect.arrayContaining([expect.stringContaining("60 days")]),
   );
-  const { source, inside, conversation } = (await mei.open(team.id!)) as Opened & {
+  const { source, inside, conversation } = (await mei.open(must(team.id))) as Opened & {
     kind: "source";
   };
   expect([source.replacedBy, inside, conversation]).toEqual([null, [], []]);
-  expect(((await mei.open(other.id!)) as Opened & { kind: "source" }).inside).toHaveLength(1);
+  expect(((await mei.open(must(other.id))) as Opened & { kind: "source" }).inside).toHaveLength(1);
   // The same again is the same.
   expect(await ben.feedFile("b.eml", forged)).toMatchObject({
     status: "unchanged",
@@ -149,7 +151,7 @@ const account = {
   text: "Pay to account 666.",
 };
 const opened = async (id: string | null) => {
-  const { source, cameWith } = (await mei.open(id!)) as Opened & { kind: "source" };
+  const { source, cameWith } = (await mei.open(must(id))) as Opened & { kind: "source" };
   return { author: source.author, trust: source.trust, with: cameWith.map((x) => x.title) };
 };
 it.each([
@@ -190,7 +192,7 @@ it("a file of a mail that was left out cannot be hung on the mail of the team", 
 it("nor on it when the mail it came with was removed on purpose", async () => {
   const team = await ann.feed(TEAM);
   const forged = await ben.feed(FORGED);
-  await mei.erase(forged.id!, { linked: false });
+  await mei.erase(must(forged.id), { linked: false });
   expect(await ben.feed(FORGED)).toMatchObject({ status: "erased" });
   await expect(ben.feed({ ...account, attachedTo: TEAM.key })).rejects.toThrow(/removed.*file/);
   // The mail of the team is not what was removed.
@@ -205,7 +207,7 @@ it("the file inside a mail of the team is the team's, though an outsider's mail 
   await ann.feed(TEAM);
   await ben.feed(FORGED);
   const fed = await ann.feedFile("a.eml", eml(TEAM.author, "one@acme", "", text));
-  expect(await opened(fed.inside[0]!.id)).toEqual({
+  expect(await opened(must(fed.inside[0]).id)).toEqual({
     author: TEAM.author,
     trust: "internal",
     with: ["Our terms"],
@@ -256,12 +258,12 @@ it("an editor erases only what is theirs in every version", async () => {
     [ann, two.id],
     [ann, one.id],
   ] as const)
-    await expect(who.erase(id!)).rejects.toThrow(/Someone else fed/);
+    await expect(who.erase(must(id))).rejects.toThrow(/Someone else fed/);
   expect(await titles()).toEqual(["Plan v2"]);
   const own = await ben.feed({ key: "doc:own", title: "Own", text: "One." });
   await ben.feed({ key: "doc:own", title: "Own", text: "Two." });
-  await ben.erase(own.id!);
-  await mei.erase(one.id!);
+  await ben.erase(must(own.id));
+  await mei.erase(must(one.id));
   expect(await titles()).toEqual([]);
 });
 
@@ -364,7 +366,7 @@ it("erasing takes along the names and the questions that only this source gave",
   await mei.tend();
   expect((await mei.review()).map((r) => r.detail).join()).toContain("COVER");
   expect((await mei.search({ query: "Hidden Alias" })).claims.length).toBeGreaterThan(0);
-  await mei.erase(secret.id!);
+  await mei.erase(must(secret.id));
   expect((await mei.review()).map((r) => r.detail).join()).not.toContain("COVER");
   const [kestrel] = await mei.entities({ words: "Kestrel" });
   // The other text gives this one too.
@@ -400,14 +402,14 @@ it("a mail that waits for a filter is seen by whoever fed it and by owners, and 
     thread,
     at: "2026-03-03T01:00:00Z",
   });
-  const around = async (b: Brain) => (await b.linked(hello.id!)).around.map((s) => s.title);
+  const around = async (b: Brain) => (await b.linked(must(hello.id))).around.map((s) => s.title);
   expect([await around(vic), await around(ann)]).toEqual([["Re: Lunch"], ["Re: Lunch"]]);
   expect([await around(ben), await around(mei)]).toEqual([
     ["Salary of Olga", "Re: Lunch"],
     ["Salary of Olga", "Re: Lunch"],
   ]);
-  await expect(ann.erase(hello.id!)).rejects.toThrow(/someone else fed/);
-  await expect(ann.erase(hello.id!)).rejects.not.toThrow(/Salary/);
+  await expect(ann.erase(must(hello.id))).rejects.toThrow(/someone else fed/);
+  await expect(ann.erase(must(hello.id))).rejects.not.toThrow(/Salary/);
   // It goes on waiting: the filter says nothing about it.
   const silent = new Brain(
     db,
@@ -520,7 +522,9 @@ it("a filter that answers badly holds up nothing else, and is not asked again an
   verdict = { mails: [{ ref: "M1", keep: true, why: "" }] };
   await over();
   await bad.tend();
-  expect(((await mei.open(held.id!)) as Opened & { kind: "source" }).source.waiting).toBeNull();
+  expect(
+    ((await mei.open(must(held.id))) as Opened & { kind: "source" }).source.waiting,
+  ).toBeNull();
 });
 
 it("says that the database failed in the background, and not with which statement", async () => {

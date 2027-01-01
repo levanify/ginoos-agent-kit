@@ -1,4 +1,5 @@
 /** A brain that has one of everything, brought by an editor, and what it looked like before and after. */
+import { must } from "@agent-kit/testing";
 import type { SearchResult } from "../src/types.js";
 import { answer } from "./helpers.js";
 import type { Office } from "./office.js";
@@ -128,11 +129,11 @@ export async function stock({
     instructions: "Bring mail about cranes.",
   });
   await ask(arjun, "POST", "/search", { query: "zebra migration" });
-  const gap = (await ask<{ gaps: { id: string }[] }>(arjun, "GET", "/gaps")).gaps[0]!.id;
+  const gap = must((await ask<{ gaps: { id: string }[] }>(arjun, "GET", "/gaps")).gaps[0]).id;
   const claims = (
     await ask<SearchResult>(mei, "POST", "/search", { query: "Kestrel supplies cranes" })
   ).claims;
-  const claim = claims.find((c) => c.text === "Kestrel supplies the cranes.")!.id;
+  const claim = must(claims.find((c) => c.text === "Kestrel supplies the cranes.")).id;
 
   const { rows: tables } = await db.admin.query<{ name: string }>(
     `select c.table_name as name from information_schema.columns c join information_schema.tables t using (table_schema, table_name) where c.table_schema = 'public' and c.column_name = 'brain_id' and t.table_type = 'BASE TABLE' order by 1`,
@@ -151,7 +152,9 @@ export async function stock({
     ).rows.map((r) => `${r.t} ${r.row}`);
   const first = await holds();
   const originals = await Promise.all(
-    [file.id, reply.id].map(async (f) => [`${id}/${f}`, (await files.get(`${id}/${f}`))!] as const),
+    [file.id, reply.id].map(
+      async (f) => [`${id}/${f}`, must(await files.get(`${id}/${f}`))] as const,
+    ),
   );
   // What the database works out by itself cannot be put in.
   const columns = Object.fromEntries(

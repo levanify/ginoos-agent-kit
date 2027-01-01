@@ -1,12 +1,14 @@
 /** Quick offline OCR diagnostic using the five real picture inputs from evals/messy/make.py. */
+
 import { readFile } from "node:fs/promises";
 import { localOcr, readFileAs } from "../../src/index.js";
 import { pixels } from "../../src/rules/formats.js";
+import { must } from "../must.js";
 
 const parser = localOcr("eng");
 if (!(await parser.ready())) throw new Error("Install Tesseract 5 with English data");
 const get = (name: string) => readFile(new URL("../data/messy/" + name, import.meta.url));
-const inline = (await readFileAs("picture.eml", await get("picture.eml"))).inside[0]!;
+const inline = must((await readFileAs("picture.eml", await get("picture.eml"))).inside[0]);
 const photo = await get("photo.jpg");
 const cases = [
   ["photo.jpg", photo, "ZEBRA08"],
@@ -22,7 +24,7 @@ for (const [name, bytes, target] of cases) {
 }
 
 // Put the same JPEG in an image-only page to exercise the rasterizer as well.
-const [w, h] = pixels(photo)!;
+const [w, h] = must(pixels(photo));
 const page = "q " + w + " 0 0 " + h + " 0 0 cm /P Do Q";
 const objects = [
   "<< /Type /Catalog /Pages 2 0 R >>",

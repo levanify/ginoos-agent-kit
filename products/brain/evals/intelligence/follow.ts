@@ -1,5 +1,6 @@
 /** A reproducible English reader for the chat benchmark. No question IDs, categories,
  * annotations or raw fixture access. These are evidence leads, never entity merges. */
+import { must } from "../must.js";
 import { headers, type ReadTool } from "../portfolio/mcp.js";
 
 const group = (title: string) => title.slice(11);
@@ -24,9 +25,9 @@ export function speaker(query: string, originals: Map<string, string>) {
   const freq = new Map<string, number>();
   const turns = [...originals].flatMap(([title, text]) =>
     [...text.matchAll(/^\[[\d:T. Z+-]+\] ([^:\n]{1,200}): (.+)$/gm)].map(([, name, body]) => {
-      const overlap = [...terms(body!)].filter((t) => asked.has(t));
+      const overlap = [...terms(must(body))].filter((t) => asked.has(t));
       for (const t of overlap) freq.set(t, (freq.get(t) ?? 0) + 1);
-      return { title, name: name!, body: body!, overlap };
+      return { title, name: must(name), body: must(body), overlap };
     }),
   );
   // Weight distinctive terms, self-reports and repeated evidence within one conversation.
@@ -35,7 +36,7 @@ export function speaker(query: string, originals: Map<string, string>) {
     const key = JSON.stringify([group(title), name]);
     const c = candidates.get(key) ?? { name, score: 0, days: new Map<string, number>() };
     const weight = overlap.reduce(
-      (s, t) => s + Math.log((turns.length + 1) / (freq.get(t)! + 1)),
+      (s, t) => s + Math.log((turns.length + 1) / (must(freq.get(t)) + 1)),
       0,
     );
     const score = (weight * (/\b(i|my|me)\b/i.test(body) ? 1.35 : 1)) ** 2;
@@ -45,7 +46,7 @@ export function speaker(query: string, originals: Map<string, string>) {
   }
   const [lead, second] = [...candidates.values()].sort((a, b) => b.score - a.score);
   if (!lead?.score || lead.score === second?.score) return;
-  return { by: lead.name, anchor: [...lead.days].sort((a, b) => b[1] - a[1])[0]![0] };
+  return { by: lead.name, anchor: must([...lead.days].sort((a, b) => b[1] - a[1])[0])[0] };
 }
 
 /** Group consecutive active days of a conversation. Other groups can be active in parallel. */
@@ -65,7 +66,7 @@ export function stretches(titles: string[], active: Set<string>) {
       run.push(t);
     }
   }
-  return runs.sort((a, b) => a[0]!.localeCompare(b[0]!));
+  return runs.sort((a, b) => must(a[0]).localeCompare(must(b[0])));
 }
 
 // A new process or assignment can be a topic of discussion. Follow a person's
@@ -82,7 +83,7 @@ export function reader(read: ReadTool, titles: Map<string, string>) {
     if (!/\b(next|another|new)\b/i.test(query) || !/\b(task|assignment|work)\b/i.test(query))
       return fallback;
     const opened = new Map<string, string>();
-    for (const t of direct.slice(0, 3)) opened.set(t, await read("open", { id: ids.get(t)! }));
+    for (const t of direct.slice(0, 3)) opened.set(t, await read("open", { id: must(ids.get(t)) }));
     const lead = speaker(query, opened);
     if (!lead) return fallback;
     const { by, anchor } = lead;
@@ -104,9 +105,9 @@ export function reader(read: ReadTool, titles: Map<string, string>) {
     const current = runs.find((v) => v.includes(anchor));
     if (!current) return fallback;
     const cross = /\b(other|another|different)\b/i.test(query);
-    const end = current.at(-1)!;
+    const end = must(current.at(-1));
     const later = runs.filter(
-      (v) => date(v[0]!) > date(end) && (group(v[0]!) !== group(anchor)) === cross,
+      (v) => date(must(v[0])) > date(end) && (group(must(v[0])) !== group(anchor)) === cross,
     );
     const ordered = current.toSorted(
       (a, b) =>

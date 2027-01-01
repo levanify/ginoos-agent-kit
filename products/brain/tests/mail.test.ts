@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import { partsOf, saidIn, type Mail } from "../src/rules/mail.js";
@@ -57,7 +58,7 @@ describe("who said which words of an email", () => {
     ],
   ])("gives the quoted words to their writer: %s", (_, text) => {
     expect(said(text, "scored 5 out of 5")).toEqual(OUTSIDE);
-    expect(said(text, text.split(".")[0]!.split("\n")[0]!)).toMatchObject({
+    expect(said(text, must(must(text.split(".")[0]).split("\n")[0]))).toMatchObject({
       trust: TRUST.internal,
       own: true,
     });
@@ -200,7 +201,7 @@ describe("what a reply quotes", () => {
     await brain.feed(feed(1, "Kestrel is sold.", "2026-02-10", "Mei <mei@acme-group.example>"));
     await brain.tend();
     const o = await brain.open("Kestrel");
-    expect(o.kind === "entity" && claimLine(o.claims[0]!)).toContain(
+    expect(o.kind === "entity" && claimLine(must(o.claims[0]))).toContain(
       "said by an outsider, Mei <mei@acme-group.example>, not confirmed by the team",
     );
   });
@@ -280,7 +281,7 @@ describe("what a reply quotes", () => {
     await brain.tend();
     const asked = model.asked.filter((a) => a.system.includes("ways of working"));
     expect(asked).toHaveLength(1);
-    expect(asked[0]!.user).toContain("Thanks.");
-    expect(asked[0]!.user).not.toContain("wire the deposit");
+    expect(must(asked[0]).user).toContain("Thanks.");
+    expect(must(asked[0]).user).not.toContain("wire the deposit");
   });
 });

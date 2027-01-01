@@ -2,8 +2,10 @@
  * Write many believable but irrelevant emails, in the same words the real ones use, to see how finding
  * things holds up as a brain grows. `tsx evals/noise.ts <folder> [how many]`. Same output every time.
  */
+
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { must } from "./must.js";
 
 const [folder = "noise", many = "2000"] = process.argv.slice(2);
 let seed = 7;
@@ -13,7 +15,7 @@ const next = () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-const pick = <T>(a: T[]): T => a[Math.floor(next() * a.length)]!;
+const pick = <T>(a: T[]): T => must(a[Math.floor(next() * a.length)]);
 const n = (from: number, to: number) => from + Math.floor(next() * (to - from));
 const PEOPLE =
   "Asha Pillai,Ben Carter,Chloe Ng,Dmitri Volkov,Elena Rossi,Faizal Rahman,Grace Okafor,Henrik Dahl,Irene Lau,Jonas Weber,Kavita Rao,Liam Doyle,Marta Silva,Nadia Haddad,Omar Aziz,Petra Novak,Quentin Roy,Rina Sato,Samuel Boateng,Tessa Vries".split(

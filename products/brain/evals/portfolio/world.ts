@@ -2,6 +2,7 @@
 
 import type { FeedInput } from "../../src/index.js";
 import { sha } from "../../src/rules/text.js";
+import { must } from "../must.js";
 
 export const domain = "heathmere.example";
 export const vehicles = [
@@ -50,7 +51,7 @@ export function world(seed: string): Fund[] {
     const a = [...items];
     for (let i = a.length - 1; i > 0; i--) {
       const j = roll(i + 1);
-      [a[i], a[j]] = [a[j]!, a[i]!];
+      [a[i], a[j]] = [must(a[j]), must(a[i])];
     }
     return a;
   }
@@ -83,10 +84,10 @@ export function world(seed: string): Fund[] {
           status,
           cheque,
           plan,
-          cash: status === "realised" ? Math.max(0, plan - missed[i]!) : 0,
-          control: order[i < 4 ? Math.floor(i / 2) : i === 4 ? 2 : roll(3)]!,
+          cash: status === "realised" ? Math.max(0, plan - must(missed[i])) : 0,
+          control: must(order[i < 4 ? Math.floor(i / 2) : i === 4 ? 2 : roll(3)]),
           waived: i < 5 || (i === 7 && roll(2) === 1),
-          lead: lead[i < 3 || i === 5 ? 0 : 1]!,
+          lead: must(lead[i < 3 || i === 5 ? 0 : 1]),
         };
       }),
     );
@@ -147,7 +148,7 @@ export function world(seed: string): Fund[] {
         .filter((d) => d.status === "realised")
         .map((d) => [d.legal, d.cash].join(",")),
     ]);
-    const distractor = deals.find((d) => d.status === "realised")!;
+    const distractor = must(deals.find((d) => d.status === "realised"));
     for (const [i, author] of [
       mail("records"),
       "Records <records@heathmere.example.net>",
@@ -300,9 +301,9 @@ export function* background(seed: string, funds: Fund[], full: boolean): Generat
   for (let i = 0; left > 0; i++) {
     const token = sha(seed + "/" + i);
     const n = (at: number, max: number) => parseInt(token.slice(at, at + 6), 16) % max;
-    const f = funds[n(0, funds.length)]!,
-      deal = f.deals[n(6, f.deals.length)]!;
-    const [title, message] = topics[n(12, topics.length)]!;
+    const f = must(funds[n(0, funds.length)]),
+      deal = must(f.deals[n(6, f.deals.length)]);
+    const [title, message] = must(topics[n(12, topics.length)]);
     const at = Date.UTC(f.year, n(18, 12), 1 + n(24, 27), n(30, 18));
     const id = token.slice(0, 14),
       key = "mail:ops-" + id;

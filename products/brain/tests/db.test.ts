@@ -2,6 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "@agent-kit/database/effect";
+import { must } from "@agent-kit/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { Effect } from "effect";
@@ -80,7 +81,7 @@ it("keeps what an older database holds searchable after an upgrade, but not repl
   const dir = join(await mkdtemp(join(tmpdir(), "brain-up-")), "data");
   const old = await PGlite.create(dir, { extensions: { vector } });
   await old.exec(
-    `create table brain_schema_version (version int primary key, at timestamptz not null default now()); ${MIGRATIONS[0]!}; insert into brain_schema_version (version) values (1)`,
+    `create table brain_schema_version (version int primary key, at timestamptz not null default now()); ${must(MIGRATIONS[0])}; insert into brain_schema_version (version) values (1)`,
   );
   await old.query(`insert into brains (id, slug, name) values ($1, 'a', 'A')`, [A]);
   for (const [id, text, replacedBy] of [
@@ -111,7 +112,7 @@ it("keeps what an older database holds searchable after an upgrade, but not repl
   expect(new Map(rows.map((r) => [r.n, r.c]))).toEqual(
     new Map(
       ["crane", "permit", "due", "may"].map((w) => [
-        wordNumber(words(w)[0]!),
+        wordNumber(must(words(w)[0])),
         { crane: 2, permit: 3 }[w] ?? 1,
       ]),
     ),
@@ -124,8 +125,10 @@ it.runIf(server)(
   "a connection that is lost in the middle of the work fails that work only",
   async () => {
     const work = db.inBrain(A, async (sql) => {
-      const { pid } = (await sql.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!;
-      await run(server!, `select pg_terminate_backend(${pid})`);
+      const { pid } = must(
+        (await sql.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0],
+      );
+      await run(must(server), `select pg_terminate_backend(${pid})`);
       // An 'error' event that nobody listens to would end the process here, and the tests with it.
       await new Promise((later) => {
         setTimeout(later, 100);
@@ -151,7 +154,7 @@ it("is for programs what it was: rows of any type, roles that may be changed, an
 it.runIf(server)(
   "waits for a free connection for as long as others need theirs, since a model may be paid for already",
   async () => {
-    const few = await hostedDatabase(server!);
+    const few = await hostedDatabase(must(server));
     const db = await openDb(few.url, { pool: 1 });
     try {
       const busy = db.admin.query("select pg_sleep(11)");
@@ -189,7 +192,7 @@ it.runIf(server)(
 // Every test that uses `testDb` runs like this on a server. These are the parts that need more than one of something.
 describe.runIf(server)("hosted: a login that only owns its database, behind a pooler", () => {
   it("lets several copies start at once, also where another database of the server made the role already", async () => {
-    const databases = [await hostedDatabase(server!), await hostedDatabase(server!)];
+    const databases = [await hostedDatabase(must(server)), await hostedDatabase(must(server))];
     try {
       const copies = await Promise.all(
         databases.flatMap(({ url }) => [url, url, url, url]).map((url) => openDb(url)),
@@ -220,12 +223,12 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
   });
 
   it("starts with a second login once that may use the role", async () => {
-    const d = await hostedDatabase(server!);
+    const d = await hostedDatabase(must(server));
     const login = `${new URL(d.direct).pathname.slice(1)}_login`;
     try {
       await (await openDb(d.url)).close();
       await run(
-        server!,
+        must(server),
         `create role ${login} login createrole password 'test'`,
         `create database ${login} owner ${login}`,
       );
@@ -234,14 +237,14 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
         username: login,
       }).href;
       await run(
-        Object.assign(new URL(server!), { pathname: `/${login}` }).href,
+        Object.assign(new URL(must(server)), { pathname: `/${login}` }).href,
         "create extension vector",
       );
       await expect(openDb(theirs)).rejects.toThrow(
         'permission denied to grant role "agent_brain_app"',
       );
       // As the README says.
-      await run(server!, `grant agent_brain_app to ${login} with admin option`);
+      await run(must(server), `grant agent_brain_app to ${login} with admin option`);
       const db = await openDb(theirs);
       expect(
         await db.inBrain(A, async (sql) => (await sql.query("select current_user as who")).rows),
@@ -250,7 +253,7 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
     } finally {
       await d.close();
       await run(
-        server!,
+        must(server),
         `drop database if exists ${login} with (force)`,
         `drop role if exists ${login}`,
       );
@@ -258,7 +261,7 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
   });
 
   it("opens five connections at most, or as many as it is told", async () => {
-    const d = await hostedDatabase(server!);
+    const d = await hostedDatabase(must(server));
     try {
       for (const pool of [undefined, 2]) {
         const db = await openDb(d.direct, { pool });
@@ -267,8 +270,13 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
             db.inBrain(
               A,
               async (sql) =>
-                (await sql.query<{ pid: number }>("select pg_backend_pid() as pid, pg_sleep(0.05)"))
-                  .rows[0]!.pid,
+                must(
+                  (
+                    await sql.query<{ pid: number }>(
+                      "select pg_backend_pid() as pid, pg_sleep(0.05)",
+                    )
+                  ).rows[0],
+                ).pid,
             ),
           ),
         );
@@ -281,7 +289,7 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
   });
 
   it("would be stopped by the pooler of these tests if it needed a session", async () => {
-    const d = await hostedDatabase(server!);
+    const d = await hostedDatabase(must(server));
     const ask = async (query: string | pg.QueryConfig, options: pg.ClientConfig = {}) => {
       const client = new pg.Client({ connectionString: d.url, ...options });
       client.on("error", () => {});

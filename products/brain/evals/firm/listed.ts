@@ -1,4 +1,5 @@
 /** Listed companies: results, what brokers make of them, what we think, and how each of these moves over five quarters. */
+import { must } from "../must.js";
 import { brokerFirm, brokers, team } from "./cast.js";
 import {
   addDays,
@@ -364,7 +365,7 @@ const ends = ["2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-3
 export function addListed(world: World): void {
   for (const c of listed) one(world.story(c.id, c.name), c);
   const s = world.story("across-listed");
-  const last = (c: Listed) => c.ours.at(-1)!;
+  const last = (c: Listed) => must(c.ours.at(-1));
   s.ask(
     "across",
     "views",
@@ -385,7 +386,7 @@ export function addListed(world: World): void {
       return { c, ours, theirs, gap: Math.abs(ours / theirs - 1) };
     })
     .sort((a, b) => b.gap - a.gap);
-  const { c: far, ours, theirs } = gaps[0]!;
+  const { c: far, ours, theirs } = must(gaps[0]);
   s.ask(
     "across",
     "against-street",
@@ -448,16 +449,16 @@ function one(s: Story, c: Listed): void {
   const { analyst } = c;
   let revenue = c.revenue;
   const quarter = names.map((name, i) => {
-    revenue = Math.round(revenue * (1 + c.growth[i]! / 100));
+    revenue = Math.round(revenue * (1 + must(c.growth[i]) / 100));
     const adjusted = Number(
       (c.eps * (1 + c.growth.slice(0, i + 1).reduce((n, g) => n + g, 0) / 70)).toFixed(2),
     );
-    const halved = c.split && results[i]! > c.split.on ? c.split.ratio : 1;
+    const halved = c.split && must(results[i]) > c.split.on ? c.split.ratio : 1;
     const eps = Number((adjusted / halved).toFixed(2));
     return {
       name,
-      end: ends[i]!,
-      on: results[i]!,
+      end: must(ends[i]),
+      on: must(results[i]),
       revenue,
       adjusted: eps,
       reported: Number(
@@ -520,8 +521,8 @@ function one(s: Story, c: Listed): void {
     for (const key of Object.keys(brokers) as Broker[]) {
       const b = c.brokers[key],
         [rating, target, was, before] = [
-          b.rating[i]!,
-          b.target[i]!,
+          must(b.rating[i]),
+          must(b.target[i]),
           b.target[i - 1],
           b.rating[i - 1],
         ];
@@ -545,13 +546,13 @@ function one(s: Story, c: Listed): void {
         },
       );
     }
-    const all = Object.values(c.brokers).map((b) => b.target[i]!);
+    const all = Object.values(c.brokers).map((b) => must(b.target[i]));
     s.file(
       `consensus-${n}`,
       addDays(r.on, 5),
       team.dana,
       `${c.ticker}: what brokers expect, ${day(addDays(r.on, 5))}`,
-      `# ${c.name} (${c.ticker}): brokers' view on ${day(addDays(r.on, 5))}\n\n${table([["Broker", "Rating", "Target US$"], ...(Object.keys(brokers) as Broker[]).map((k) => [brokerFirm[k], c.brokers[k].rating[i]!, c.brokers[k].target[i]!]), ["Average", "", n1(all.reduce((a, b) => a + b, 0) / 4)]])}\n\nFrom the terminal, downloaded by hand.`,
+      `# ${c.name} (${c.ticker}): brokers' view on ${day(addDays(r.on, 5))}\n\n${table([["Broker", "Rating", "Target US$"], ...(Object.keys(brokers) as Broker[]).map((k) => [brokerFirm[k], must(c.brokers[k].rating[i]), must(c.brokers[k].target[i])]), ["Average", "", n1(all.reduce((a, b) => a + b, 0) / 4)]])}\n\nFrom the terminal, downloaded by hand.`,
     );
   }
   for (const [i, o] of c.ours.entries()) {
@@ -588,8 +589,8 @@ function one(s: Story, c: Listed): void {
       ["yes, brokers cut their targets by half"],
     );
   }
-  const now = c.ours.at(-1)!,
-    first = c.ours[0]!,
+  const now = must(c.ours.at(-1)),
+    first = must(c.ours[0]),
     target = pick<Broker>(c.id, ["brightmoor", "calloway", "sable"]);
   const b = c.brokers[target];
   s.ask(
@@ -621,11 +622,11 @@ function one(s: Story, c: Listed): void {
     c.expects.flatMap((e, i) =>
       i && e === c.expects[i - 1]
         ? []
-        : [`${e} in ${day(results[i]!).split(" ").slice(1).join(" ")}.`],
+        : [`${e} in ${day(must(results[i])).split(" ").slice(1).join(" ")}.`],
     ),
     quarter.map((_, i) => `${s.id}/release-${i + 1}`),
   );
-  const hit = quarter[c.charge.quarter]!;
+  const hit = must(quarter[c.charge.quarter]);
   s.ask(
     "conflict",
     "eps",
@@ -646,9 +647,11 @@ function one(s: Story, c: Listed): void {
     [`It ${c.promise.outcome}.`],
     [`${s.id}/call-5`],
   );
-  const [bear, low] = (Object.entries(c.brokers) as [Broker, Listed["brokers"][Broker]][]).sort(
-    (x, y) => x[1].target[4] - y[1].target[4],
-  )[0]!;
+  const [bear, low] = must(
+    (Object.entries(c.brokers) as [Broker, Listed["brokers"][Broker]][]).sort(
+      (x, y) => x[1].target[4] - y[1].target[4],
+    )[0],
+  );
   s.ask(
     "source",
     "bear",

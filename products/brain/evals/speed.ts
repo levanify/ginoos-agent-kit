@@ -2,6 +2,7 @@
  * How fast is a large brain? Fills one with made-up entities and claims, then times every way of reading it.
  *   tsx evals/speed.ts [claims] [database] [numbers in a vector]      default 20000, memory: and no search by meaning
  */
+
 import { createBrain } from "../src/index.js";
 import { Brain } from "../src/index.js";
 import { openDb } from "../src/index.js";
@@ -9,6 +10,7 @@ import { nameKey } from "../src/rules/names.js";
 import { toVector, wordPrefix } from "../src/rules/text.js";
 import { feed } from "../tests/inside.js";
 import { bench } from "./bench.js";
+import { must } from "./must.js";
 
 const claims = Number(process.argv[2] ?? 20_000);
 const entities = Math.round(claims / 4);
@@ -21,7 +23,7 @@ const WORDS =
   "budget pilot drone vendor contract permit safety sensor crane harbour image review licence battery model invoice schedule partner audit training".split(
     " ",
   );
-const word = (n: number) => WORDS[n % WORDS.length]!;
+const word = (n: number) => must(WORDS[n % WORDS.length]);
 const name = (n: number) =>
   `${["Kestrel", "Aeromark", "Bluefin", "Cobalt", "Delta", "Evergate", "Fathom"][n % 7]} ${word(n)} ${n}`;
 const t0 = Date.now();
@@ -29,17 +31,19 @@ await db.inBrain(brain.id, async (sql) => {
   const real: string[] = [];
   for (let i = 0; i < sources; i++)
     real.push(
-      (
-        await feed(
-          sql,
-          { memberId: member.id, domains: brain.domains },
-          {
-            key: `d:${i}`,
-            title: `Note ${i}`,
-            text: `${name(i)} and ${name(i * 3)} discussed the ${word(i)} ${word(i * 7)} for site ${i}. The ${word(i + 5)} is due on day ${i % 300}.`,
-          },
-        )
-      ).id!,
+      must(
+        (
+          await feed(
+            sql,
+            { memberId: member.id, domains: brain.domains },
+            {
+              key: `d:${i}`,
+              title: `Note ${i}`,
+              text: `${name(i)} and ${name(i * 3)} discussed the ${word(i)} ${word(i * 7)} for site ${i}. The ${word(i + 5)} is due on day ${i % 300}.`,
+            },
+          )
+        ).id,
+      ),
     );
   await sql.query(
     `insert into entities (brain_id, id, type, name) select $1, * from unnest($2::text[], $3::text[], $4::text[])`,
@@ -89,7 +93,7 @@ await db.inBrain(brain.id, async (sql) => {
     );
     await sql.query(
       `insert into evidence (brain_id, claim_id, source_id, quote, said_at) select $1, a, b, 'said so', now() from unnest($2::text[], $3::text[]) x(a, b)`,
-      [brain.id, some.map((n) => id("c", n)), some.map((n) => real[n % sources]!)],
+      [brain.id, some.map((n) => id("c", n)), some.map((n) => must(real[n % sources]))],
     );
   }
 });
@@ -118,7 +122,7 @@ if (size)
         [
           brain.id,
           some.map((x) => x.id),
-          (await embedder!.embed(some.map(() => ""))).map(
+          (await must(embedder).embed(some.map(() => ""))).map(
             (v) => `[${v.map((n) => n.toFixed(4)).join(",")}]`,
           ),
         ],
@@ -135,7 +139,7 @@ const time = async (what: string, run: (i: number) => Promise<unknown>) => {
   }
   ms.sort((x, y) => x - y);
   console.log(
-    `${what.padEnd(28)} median ${Math.round(ms[3]!)} ms, slowest ${Math.round(ms[6]!)} ms`,
+    `${what.padEnd(28)} median ${Math.round(must(ms[3]))} ms, slowest ${Math.round(must(ms[6]))} ms`,
   );
 };
 await time("search, common words", (i) => b.search({ query: `${word(i)} ${word(i + 3)} due` }));

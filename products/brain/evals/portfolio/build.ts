@@ -4,6 +4,7 @@ import { pretendPeople } from "@agent-access/client/testing";
 import { Brain, createBrain, openDb, projectOf, type FeedInput } from "../../src/index.js";
 import { sha } from "../../src/rules/text.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import { bulk } from "./load.js";
 import { root, dbUrl } from "./paths.js";
 import { background, domain, world } from "./world.js";
@@ -21,9 +22,9 @@ try {
   const models = { organiser: null, embedder: null };
   const brain = new Brain(db, models, caller);
   const people = pretendPeople(projectOf("http://127.0.0.1"));
-  const other = (await people.identity(
-    people.person("Compensation", people.organization("Trustees")).id,
-  ))!;
+  const other = must(
+    await people.identity(people.person("Compensation", people.organization("Trustees")).id),
+  );
   const restricted = new Brain(db, models, await createBrain(db, other, { name: "Private pay" }));
   const ids: Record<string, string> = {};
   for (const f of funds) {

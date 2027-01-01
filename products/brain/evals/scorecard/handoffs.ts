@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Brain, BrainError, createBrain, type Db, type FeedInput } from "../../src/index.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import type { Question, Split, Suite } from "./suites.js";
 
 /** Same templates on different projects. Every project has a namesake in a second region. */
@@ -20,7 +21,7 @@ export function handoffs(split: Split): Suite {
       const project = name + " " + region;
       const vendor = vendors[(i * 5 + j) % vendors.length] + (j ? " Marine" : " Rail");
       const contract = "BX" + (241 + i * 17 + j * 32);
-      const owner = ["Lin", "Reza", "Fiona", "Amir", "Noor", "Kai"][(i + j) % 6]!;
+      const owner = must(["Lin", "Reza", "Fiona", "Amir", "Noor", "Kai"][(i + j) % 6]);
       const key = (suffix: string) => project + "/" + suffix;
       const add = (id: string, day: number, kind: FeedInput["kind"], title: string, text: string) =>
         docs.push({ key: key(id), at: new Date(Date.UTC(2025, 3, day)), kind, title, text });

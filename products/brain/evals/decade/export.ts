@@ -1,6 +1,8 @@
 /** Remap per-brain IDs to portable archive keys after evaluation. For operators only. */
+
 import { deepStrictEqual, equal, ok } from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { must } from "../must.js";
 import { hash } from "../scorecard/suites.js";
 import { events } from "./archive.js";
 import { questions } from "./questions.js";
@@ -17,14 +19,14 @@ const actual = new Set(archive);
 equal(actual.size, 10000);
 const lookup = new Map<string, string>();
 for (const [i, row] of portable.entries()) {
-  const original = keys[i]!;
+  const original = must(keys[i]);
   deepStrictEqual(original.question, row.question);
   deepStrictEqual(original.expected, row.expected);
   equal(row.required.length, original.required.length);
   row.required = row.required.map((label, j) => {
     const key = hash([seed, label]).slice(0, 24);
     ok(actual.has(key));
-    const id = original.required[j]!;
+    const id = must(original.required[j]);
     if (lookup.has(id)) equal(key, lookup.get(id));
     lookup.set(id, key);
     return key;

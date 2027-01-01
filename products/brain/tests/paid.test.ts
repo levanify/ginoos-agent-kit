@@ -1,5 +1,7 @@
 /** Several models are asked at once. When one fails, breaks or hangs, what the others answer is counted, paid and kept. */
+
 import { ParserUnavailable } from "@agent-doc-parser/client/effect";
+import { must } from "@agent-kit/testing";
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { brainFor, type Models } from "../src/core/brain.js";
@@ -122,7 +124,7 @@ const PLACES: Record<string, Place> = {
                   {
                     ref: "C1",
                     subject: "E1",
-                    text: `Crane does what ${/(\w+) came\./.exec(input.user)![1]!} does.`,
+                    text: `Crane does what ${must(must(/(\w+) came\./.exec(input.user))[1])} does.`,
                     quote: "It lifts boxes all day long.",
                   },
                 ],
@@ -228,7 +230,7 @@ describe.each(Object.entries(PLACES))("%s", (_name, place) => {
             }),
           settle: ({ id, credits }: { id: string; credits: number }) =>
             Effect.sync(() => {
-              bills.get(id)!.push(credits);
+              must(bills.get(id)).push(credits);
               return { available: 1 };
             }),
         },
@@ -259,7 +261,7 @@ describe.each(Object.entries(PLACES))("%s", (_name, place) => {
       expect(
         [...bills.values()].filter(([paid, ...again]) => paid === undefined || again.length),
       ).toEqual([]);
-      expect([...bills.values()].filter(([paid]) => paid! > 0)).toHaveLength(place.counted);
+      expect([...bills.values()].filter(([paid]) => must(paid) > 0)).toHaveLength(place.counted);
       expect(await count(place.kept)).toBe(place.keeps);
       // Nothing stays held.
       expect(

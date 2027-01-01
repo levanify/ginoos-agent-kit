@@ -1,3 +1,4 @@
+import { must } from "../must.js";
 import type { Question } from "./suites.js";
 
 export interface Row extends Question {
@@ -130,7 +131,7 @@ export function delta(pairs: ReturnType<typeof pair>, metric: string) {
   if (!items.length) throw new Error("No observations for " + metric);
   const groups = [...Map.groupBy(items, (p) => p.group).values()].map((group) => ({
     n: group.length,
-    sum: group.reduce((s, p) => s + p.b[metric]! - p.a[metric]!, 0),
+    sum: group.reduce((s, p) => s + must(p.b[metric]) - must(p.a[metric]), 0),
   }));
   let state = 617;
   const samples = Array.from({ length: 2000 }, () => {
@@ -138,14 +139,14 @@ export function delta(pairs: ReturnType<typeof pair>, metric: string) {
       count = 0;
     for (let i = 0; i < groups.length; i++) {
       state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-      const g = groups[Math.floor((state / 2 ** 32) * groups.length)]!;
+      const g = must(groups[Math.floor((state / 2 ** 32) * groups.length)]);
       count += g.n;
       sum += g.sum;
     }
     return sum / count;
   }).sort((a, b) => a - b);
-  const a = mean(items.map((p) => p.a[metric]!)),
-    b = mean(items.map((p) => p.b[metric]!));
+  const a = mean(items.map((p) => must(p.a[metric]))),
+    b = mean(items.map((p) => must(p.b[metric])));
   const pp = (n: number) => +(100 * n).toFixed(2);
   return {
     n: items.length,
@@ -153,9 +154,9 @@ export function delta(pairs: ReturnType<typeof pair>, metric: string) {
     before: pp(a),
     after: pp(b),
     delta: pp(b - a),
-    low: pp(samples[49]!),
-    high: pp(samples[1949]!),
-    up: items.filter((p) => p.b[metric]! > p.a[metric]!).length,
-    down: items.filter((p) => p.b[metric]! < p.a[metric]!).length,
+    low: pp(must(samples[49])),
+    high: pp(must(samples[1949])),
+    up: items.filter((p) => must(p.b[metric]) > must(p.a[metric])).length,
+    down: items.filter((p) => must(p.b[metric]) < must(p.a[metric])).length,
   };
 }

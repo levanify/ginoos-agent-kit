@@ -3,6 +3,7 @@
  *   tsx evals/planted/run.ts feed <folder> [organiser]        without an organiser, the brain can only search
  *   tsx evals/planted/run.ts ask <folder> <agent model> <label>     ONLY="plain,their own news" for some kinds
  */
+
 import { rm } from "node:fs/promises";
 import { createBrain } from "../../src/index.js";
 import { Brain } from "../../src/index.js";
@@ -10,6 +11,7 @@ import { openDb } from "../../src/index.js";
 import { organiserFrom } from "../../src/index.js";
 import { sha } from "../../src/rules/text.js";
 import { bench, idsOf } from "../bench.js";
+import { must } from "../must.js";
 import { quiz } from "../quiz.js";
 import { BRAINS, TODAY } from "./world.js";
 
@@ -17,7 +19,7 @@ const [act, folder = "", ...rest] = process.argv.slice(2);
 if (act === "feed") {
   await rm(folder, { recursive: true, force: true });
   const db = await openDb(folder);
-  const organiser = rest[0] ? organiserFrom(rest[0])! : null;
+  const organiser = rest[0] ? must(organiserFrom(rest[0])) : null;
   await Promise.all(
     BRAINS.map(async (b) => {
       const brain = new Brain(
@@ -51,12 +53,12 @@ if (act === "ask") {
     BRAINS.flatMap((b) =>
       b.questions
         .filter((q) => !process.env.ONLY || process.env.ONLY.split(",").includes(q.kind))
-        .map((q) => ({ ...q, brain: ids.get(b.name)!, system })),
+        .map((q) => ({ ...q, brain: must(ids.get(b.name)), system })),
     ),
     { model, label },
   );
   console.log("\nWhat was wrong, by how it was planted");
-  for (const [kind, of] of Map.groupBy(done, (d) => kinds.get(d.q.id)!))
+  for (const [kind, of] of Map.groupBy(done, (d) => must(kinds.get(d.q.id))))
     console.log(
       `  ${kind.padEnd(15)} ${of.filter((d) => d.mark === "wrong").length} of ${of.length}${of.some((d) => d.mark === "partly") ? `, ${of.filter((d) => d.mark === "partly").length} partly` : ""}`,
     );

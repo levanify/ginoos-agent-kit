@@ -4,12 +4,14 @@
  *   tsx evals/links/run.ts ask <folder> <agent model> <label> [no-links]     no-links: the agent may not use the tool `related`
  *   tsx evals/links/run.ts show                                the questions and their answers
  */
+
 import { rm } from "node:fs/promises";
 import { createBrain } from "../../src/index.js";
 import { Brain } from "../../src/index.js";
 import { openDb } from "../../src/index.js";
 import { organiserFrom } from "../../src/index.js";
 import { bench, idsOf } from "../bench.js";
+import { must } from "../must.js";
 import { quiz } from "../quiz.js";
 import { FILES, QUESTIONS, TODAY } from "./world.js";
 
@@ -21,7 +23,7 @@ if (act === "show") {
 if (act === "feed") {
   await rm(folder, { recursive: true, force: true });
   const db = await openDb(folder);
-  const organiser = rest[0] ? organiserFrom(rest[0])! : null;
+  const organiser = rest[0] ? must(organiserFrom(rest[0])) : null;
   const brain = new Brain(
     db,
     { organiser, embedder: null },
@@ -43,10 +45,10 @@ if (act === "ask") {
   const system = `You answer questions for the people of Fenwick Rail Works, so "we" is that firm. Today is ${TODAY}. Use the brain tools. Answer in one to three sentences. If it is not in there, say so.`;
   const done = await quiz(
     db,
-    QUESTIONS.map((q) => ({ ...q, brain: brain!, system })),
+    QUESTIONS.map((q) => ({ ...q, brain: must(brain), system })),
     { model, label, without: links === "no-links" ? ["related"] : [] },
   );
-  for (const [kind, of] of Map.groupBy(done, (d) => d.q.id.split("/")[0]!))
+  for (const [kind, of] of Map.groupBy(done, (d) => must(d.q.id.split("/")[0])))
     console.log(
       `  ${kind.padEnd(6)} ${of.filter((d) => d.mark === "right").length} of ${of.length} right`,
     );

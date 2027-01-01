@@ -1,4 +1,5 @@
 /** What a claim stands on: what is left of it when a source, or an owner's word, takes something away. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Brain } from "../src/index.js";
 import type { Db } from "../src/index.js";
@@ -28,16 +29,18 @@ async function letters(
     const [at, price] = PRICE[k];
     const old = replaces[k];
     const text = `Letter ${k} says the Corvane price is ${price} dollars.`;
-    ids[k] = (
-      await brain.feed({
-        key: `mail:${k}`,
-        kind: "email",
-        title: k,
-        author: from[k] ?? "Mei <mei@acme.example>",
-        text,
-        at,
-      })
-    ).id!;
+    ids[k] = must(
+      (
+        await brain.feed({
+          key: `mail:${k}`,
+          kind: "email",
+          title: k,
+          author: from[k] ?? "Mei <mei@acme.example>",
+          text,
+          at,
+        })
+      ).id,
+    );
     model.say((p: string) =>
       answer(
         [{ ref: "E1", name: "Corvane", known: k === "A" ? null : refOf(p, "K", "Corvane") }],
@@ -59,7 +62,7 @@ async function letters(
     ids,
     prices: async () =>
       (await brain.look({ show: "facts" })).claims
-        .map((c) => `${/[\d,]+/.exec(c.text)![0]} ${c.status}`)
+        .map((c) => `${must(/[\d,]+/.exec(c.text))[0]} ${c.status}`)
         .sort(),
   };
 }
@@ -67,13 +70,13 @@ async function letters(
 it("erasing the middle of three letters leaves the first replaced by the last", async () => {
   const { brain, ids, prices } = await letters({ B: "A", C: "B" });
   expect(await prices()).toEqual(["1,000 past", "2,000 past", "3,000 current"]);
-  await brain.erase(ids.B!, { linked: false });
+  await brain.erase(must(ids.B), { linked: false });
   expect(await prices()).toEqual(["1,000 past", "3,000 current"]);
   const [last] = (await brain.look({ show: "facts" })).claims.filter((c) => c.status === "current");
-  const old = (await brain.look({ show: "facts" })).claims.find((c) => c.status === "past")!;
-  expect([old.replacedBy, old.until?.slice(0, 10)]).toEqual([last!.id, "2026-03-05"]);
+  const old = must((await brain.look({ show: "facts" })).claims.find((c) => c.status === "past"));
+  expect([old.replacedBy, old.until?.slice(0, 10)]).toEqual([must(last).id, "2026-03-05"]);
   // And without the last, the first holds again.
-  await brain.erase(ids.C!, { linked: false });
+  await brain.erase(must(ids.C), { linked: false });
   expect(await prices()).toEqual(["1,000 current"]);
 });
 it.each([
@@ -85,7 +88,7 @@ it.each([
     const { brain, prices } = await letters({ B: "A", C: "A" }, { B: "Pat <pat@else.example>" });
     expect(await prices()).toEqual(["1,000 past", "2,000 disputed", "3,000 current"]);
     const [open] = (await brain.review()).filter((r) => r.kind === "conflict");
-    await brain.decide({ id: open!.id, approve });
+    await brain.decide({ id: must(open).id, approve });
     expect(await prices()).toEqual(after);
   },
 );
@@ -129,7 +132,7 @@ it("a claim is trusted as far as what is left of its sources", async () => {
   model.say(says);
   await brain.tend({ skills: false });
   expect(await trust()).toEqual(["internal"]);
-  await brain.erase(inside.id!);
+  await brain.erase(must(inside.id));
   expect(await trust()).toEqual(["external"]);
   // A colleague who only passes on what an outsider wrote does not vouch for it, also when the original goes.
   await brain.feed({
@@ -143,7 +146,7 @@ it("a claim is trusted as far as what is left of its sources", async () => {
   model.say(says);
   await brain.tend({ skills: false });
   expect(await trust()).toEqual(["external"]);
-  await brain.erase(outside.id!, { linked: false });
+  await brain.erase(must(outside.id), { linked: false });
   expect(await trust()).toEqual(["external"]);
 });
 it("an export holds every thing, however many there are", async () => {

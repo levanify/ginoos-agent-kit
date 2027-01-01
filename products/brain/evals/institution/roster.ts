@@ -1,6 +1,8 @@
 /** Meridian development policy. Vocabulary comes from prompts and the visible records directory.
  * Keep institutional assumptions here. The SDK has no investment rules. */
+
 import { coverage, planFromInventory, type ResearchHeader } from "../../src/index.js";
+import { must } from "../must.js";
 
 const topics: [RegExp, string[]][] = [
   [
@@ -50,7 +52,9 @@ const related: [RegExp, string[]][] = [
 ];
 export function rosterQueue(ask: string, rows: ResearchHeader[], extend = false) {
   const units = [
-    ...new Set(rows.flatMap((h) => (h.title.includes(" | ") ? [h.title.split(" | ")[0]!] : []))),
+    ...new Set(
+      rows.flatMap((h) => (h.title.includes(" | ") ? [must(h.title.split(" | ")[0])] : [])),
+    ),
   ].sort();
   const desks = units.filter((u) => u !== "Council");
   if (!desks.length) throw new Error("Missing roster");

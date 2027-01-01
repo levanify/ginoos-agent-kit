@@ -1,5 +1,7 @@
 /** Scoring only, after candidate lists are saved. No reference enters follow.ts. */
+
 import { readFile, writeFile } from "node:fs/promises";
+import { must } from "../must.js";
 import { ever, hash } from "../scorecard/suites.js";
 import { asksForStart } from "./follow.js";
 import { compare, runSchema } from "./pair.js";
@@ -43,17 +45,17 @@ const targeted = {
   variant: "targeted",
   rows: trace.rows.map((r, i) => {
     if (guarded.rows[i]?.id !== r.id) throw new Error("Inconsistent row order");
-    return asksForStart(input.questions[i]!.query) ? r : guarded.rows[i];
+    return asksForStart(must(input.questions[i]).query) ? r : guarded.rows[i];
   }),
 };
 const result = paired(targeted);
 if (rows.length !== input.questions.length || rows.length !== trace.rows.length)
   throw new Error("Incomplete run");
 const cases = input.questions.flatMap(({ id, query, kind, gold }, i) => {
-  const r = rows[i]!;
+  const r = must(rows[i]);
   if (
     r.id !== id ||
-    trace.rows[i]!.id !== hash(id) ||
+    must(trace.rows[i]).id !== hash(id) ||
     r.direct.slice(0, 10).some((t, j) => r.trace[j] !== t || r.first[j] !== t)
   )
     throw new Error("Invalid ranking");
@@ -62,7 +64,7 @@ const cases = input.questions.flatMap(({ id, query, kind, gold }, i) => {
     !/\b(?:colleague|person responsible|responsible person|responsible for)\b/i.test(query)
   )
     return [];
-  const answer = answers.find((a) => a.id === id)!.A;
+  const answer = must(answers.find((a) => a.id === id)).A;
   const dates = [...answer.matchAll(/[A-Z][a-z]+ \d{1,2}, \d{4}/g)].map((m) =>
     new Date(m[0] + " UTC").toISOString().slice(0, 10),
   );
@@ -73,7 +75,7 @@ const cases = input.questions.flatMap(({ id, query, kind, gold }, i) => {
     r.direct.length,
   );
   const hit = (list: string[], n: number) =>
-    measurable && list.some((t) => gold.includes(t) && t.startsWith(dates[n]! + "/"));
+    measurable && list.some((t) => gold.includes(t) && t.startsWith(must(dates[n]) + "/"));
   const both = (list: string[]) => hit(list, 0) && hit(list, 1);
   const eligible = asksForStart(query);
   const estimate = bounds?.estimates[i];

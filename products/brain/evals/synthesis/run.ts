@@ -1,4 +1,5 @@
 /** One isolated collection, one fresh reader per question. No reference answers go to the reader. */
+
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -7,6 +8,7 @@ import type * as sdkModule from "../../src/index.js";
 import type * as agentModule from "../agent.js";
 import type * as benchModule from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { Book, available, digest } from "./case.js";
 import { portfolio } from "./portfolio.js";
 
@@ -112,10 +114,10 @@ try {
       for (const q of task.searches) lists.push(await ranked(q));
       const union = new Set<string>();
       for (let rank = 0; rank < 25; rank++)
-        for (const list of lists) if (list[rank]) union.add(list[rank]!);
+        for (const list of lists) if (list[rank]) union.add(must(list[rank]));
       selected = [...union].slice(0, 25);
     }
-    const sources = selected.map((k) => byKey.get(k)!);
+    const sources = selected.map((k) => must(byKey.get(k)));
     await save(task.id + ".sources.json", JSON.stringify(sources, null, 2));
     const row = { id: task.id, selected, ...available(task, selected) };
     rows.push(row);

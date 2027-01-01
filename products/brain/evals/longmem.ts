@@ -5,6 +5,7 @@
  *   tsx evals/longmem.ts feed <longmemeval_oracle.json> <folder> <how many of each kind> <how many to leave out first> [organiser]
  *   tsx evals/longmem.ts ask <longmemeval_oracle.json> <folder> <agent model> <label>
  */
+
 import { readFile, rm } from "node:fs/promises";
 import { createBrain } from "../src/index.js";
 import { openDb } from "../src/index.js";
@@ -13,6 +14,7 @@ import { feed } from "../tests/inside.js";
 import { OrganiseWorker } from "../tests/inside.js";
 import { each } from "./agent.js";
 import { bench, idsOf } from "./bench.js";
+import { must } from "./must.js";
 import { quiz } from "./quiz.js";
 
 interface Item {
@@ -63,13 +65,13 @@ if (act === "feed") {
             kind: "chat",
             title: `Chat of Sam with the assistant`,
             author: SAM,
-            at: dayOf(x.haystack_dates[i]!),
+            at: dayOf(must(x.haystack_dates[i])),
             text,
           },
         ),
       );
     }
-    if (spec) await new OrganiseWorker(db, organiserFrom(spec)!, 2).run(brain.id);
+    if (spec) await new OrganiseWorker(db, must(organiserFrom(spec)), 2).run(brain.id);
   });
   console.log(
     JSON.stringify({
@@ -93,7 +95,7 @@ if (act === "ask") {
     db,
     questions.map((x) => ({
       id: `${x.question_type.slice(0, 9)}/${x.question_id}`,
-      brain: ids.get(x.question_id)!,
+      brain: must(ids.get(x.question_id)),
       ask: x.question,
       expect: String(x.answer),
       system: `You answer Sam's questions from what Sam told an assistant. "I" in a question is Sam. Now it is ${x.question_date}. Use the brain tools. Answer in one or two sentences. If it is not in there, say so.`,

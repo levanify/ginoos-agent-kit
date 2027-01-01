@@ -1,4 +1,5 @@
 import { AccessError, type People } from "@agent-access/client";
+import { must } from "@agent-kit/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/index.js";
 import { answer, newBrain, ORIGIN, Scripted } from "./helpers.js";
@@ -219,11 +220,13 @@ describe("people", () => {
     ).toBe(403);
     // Whoever is in it in several ways has the most that any of them gives.
     expect(
-      (
-        (await (await send("GET", "/v1/brains", as(cas))).json()) as {
-          brains: { id: string; role: string }[];
-        }
-      ).brains.find((b) => b.id === id)!.role,
+      must(
+        (
+          (await (await send("GET", "/v1/brains", as(cas))).json()) as {
+            brains: { id: string; role: string }[];
+          }
+        ).brains.find((b) => b.id === id),
+      ).role,
     ).toBe("editor");
     expect((await shares(ana, id, "everyone", "viewer")).status).toBe(403);
     people.leave(cas.id, acme);
@@ -401,7 +404,7 @@ describe("people", () => {
     ).toMatchObject({ status: "left_out", id: null });
     const [out] = (await get<Seen>(arjun, "/look?show=left_out")).leftOut;
     expect((await get<Seen>(sofia, "/look?show=left_out")).leftOut).toEqual([]);
-    await send("POST", here("/allow"), as(arjun), { key: out!.key });
+    await send("POST", here("/allow"), as(arjun), { key: must(out).key });
     expect(
       await (await send("POST", here("/files?name=3.eml"), as(arjun), eml(3))).json(),
     ).toMatchObject({ status: "added" });
@@ -573,7 +576,7 @@ it("frees a brain that somebody was having read when the server stops, so that i
   expect((await tend(stop.signal)).status).toBe(409);
   const again = await tend();
   expect(again.status).toBe(200);
-  expect(again.body.organised!.sources).toBeGreaterThan(0);
+  expect(must(again.body.organised).sources).toBeGreaterThan(0);
 });
 it("says what is wrong when a model counts half a token, and keeps the work", async () => {
   const halves = {
@@ -652,7 +655,7 @@ it("does not wait for a model when the server stops, and an answer that comes la
     ).rows[0];
   const left = { lease_until: null, failures: 0, counted: 0, pending: 1 };
   expect(await now()).toEqual(left);
-  answers!();
+  must(answers)();
   await new Promise((done) => {
     setTimeout(done, 100);
   });

@@ -1,9 +1,11 @@
 /** The same promises from every store. An S3 one is asked too with AGENT_BRAIN_TEST_S3=s3://<bucket> AGENT_BRAIN_TEST_S3_ENDPOINT=http://... and the usual AWS keys. */
+
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { filesFrom } from "../src/index.js";
 
@@ -28,7 +30,7 @@ describe.each(stores)("%s", (_, store) => {
   it("gives back what it was given, and says when there is nothing", async () => {
     const bytes = new Uint8Array(randomBytes(6_000_000));
     await store.put("b1/s_1", bytes, "application/pdf");
-    expect(Buffer.compare((await store.get("b1/s_1"))!, bytes)).toBe(0);
+    expect(Buffer.compare(must(await store.get("b1/s_1")), bytes)).toBe(0);
     expect(await store.get("b1/s_2")).toBeNull();
     await store.put("b1/s_1", new Uint8Array(), "text/plain");
     expect(await store.get("b1/s_1")).toHaveLength(0);
@@ -110,12 +112,12 @@ describe("an S3 store that breaks", () => {
       await expect(ask()).rejects.toThrow(/timed out/);
       expect(asked).toBe(3);
     }
-    expect(Buffer.from((await store.get("b1/s_1"))!).toString()).toBe("kept");
+    expect(Buffer.from(must(await store.get("b1/s_1"))).toString()).toBe("kept");
   }, 15_000);
   it("is given up when it stops in the middle of a file", async () => {
     faults.push(half);
     await expect(store.get("b1/s_1")).rejects.toThrow();
-    expect(Buffer.from((await store.get("b1/s_1"))!).toString()).toBe("kept");
+    expect(Buffer.from(must(await store.get("b1/s_1"))).toString()).toBe("kept");
   }, 15_000);
   it("is asked again when it breaks once", async () => {
     faults.push(
@@ -126,6 +128,6 @@ describe("an S3 store that breaks", () => {
         res.writeHead(503).end();
       },
     );
-    expect(Buffer.from((await store.get("b1/s_1"))!).toString()).toBe("kept");
+    expect(Buffer.from(must(await store.get("b1/s_1"))).toString()).toBe("kept");
   }, 15_000);
 });

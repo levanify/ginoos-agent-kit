@@ -1,4 +1,5 @@
 /** The package inside your own server: every method of a brain, for each role, and what else it exports. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   docParser,
@@ -27,7 +28,7 @@ afterAll(() => db.close());
 
 const model = new Scripted();
 const models: Models = { organiser: model, embedder: null, files };
-const who = async (person: { id: string }) => (await people.identity(person.id))!;
+const who = async (person: { id: string }) => must(await people.identity(person.id));
 const as = async (person: { id: string }) =>
   new Brain(db, models, await openBrain(db, await who(person), s.id));
 /** The agent of somebody, as this package sees it once its token was read. */
@@ -76,7 +77,7 @@ const METHODS: Record<Exclude<keyof Brain, "caller" | "may">, Method> = {
           .map((h) => `# ${h}\n\n${`About ${h.toLowerCase()} there is much to say. `.repeat(400)}`)
           .join("\n\n"),
       });
-      return b.outlines([id!, ids.note, "nonsense"]);
+      return b.outlines([must(id), ids.note, "nonsense"]);
     },
     gives: [expect.objectContaining({ title: "Handbook" }) as unknown],
   },

@@ -4,6 +4,7 @@
  *   tsx evals/stress/run.ts <organiser> [runs] [only ids that start with, ...]     like claude/claude-haiku-5-5
  * A small model does not do the same twice. To judge a change, run what failed 5 times or more with the old code and with the new.
  */
+
 import { mkdir, writeFile } from "node:fs/promises";
 import { createBrain } from "../../src/index.js";
 import { Brain } from "../../src/index.js";
@@ -11,6 +12,7 @@ import { openDb } from "../../src/index.js";
 import { organiserFrom, type Organiser } from "../../src/index.js";
 import { each } from "../agent.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import { S as facts } from "./facts.js";
 import { S as headers } from "./headers.js";
 import { S as long } from "./long.js";
@@ -32,11 +34,11 @@ async function tell(story: Scn): Promise<string> {
   });
   const script: unknown[] = [];
   const organiser: Organiser = {
-    ...model!,
-    name: model!.name,
+    ...must(model),
+    name: must(model).name,
     complete: async (input) => {
       if (script.length) return { json: script.shift(), inputTokens: 0, outputTokens: 0 };
-      const r = await model!.complete(input);
+      const r = await must(model).complete(input);
       used.calls++;
       used.tokensIn += r.inputTokens;
       used.tokensOut += r.outputTokens;

@@ -5,10 +5,12 @@
  *   tsx evals/orgmem/run.ts judge <questions.jsonl> <out.jsonl>...
  * The documents come from the benchmark's own loader, so every system gets the same text, date and author.
  */
+
 import { appendFile, readFile, rm } from "node:fs/promises";
 import { Brain, createBrain, openDb, organiserFrom } from "../../src/index.js";
 import { ask, each, mark } from "../agent.js";
 import { bench, idsOf, serveTo } from "../bench.js";
+import { must } from "../must.js";
 
 const [step, ...args] = process.argv.slice(2);
 const jsonl = async <T>(path: string) =>
@@ -78,7 +80,7 @@ if (step === "feed") {
   const [folder = "", file = "", out = "", model = "sonnet"] = args;
   const db = await openDb(folder);
   const server = await serveTo(db);
-  const brain = server.at((await idsOf(db)).get("Helix Logistics")!);
+  const brain = server.at(must((await idsOf(db)).get("Helix Logistics")));
   const done = new Set((await jsonl<{ id: string }>(out)).map((a) => a.id));
   const system =
     "You answer questions about Helix Logistics, a freight software company. Use only the brain, which holds its chats, emails, meetings and documents. Answer every part of the question directly, with exact names, dates, decisions and reasons. If the brain does not hold something, say so.";
@@ -99,7 +101,7 @@ if (step === "feed") {
   // The benchmark's own instructions and marks (orgmembench/judge.py), with today's Sonnet as the judge.
   const judge =
     "You are a rigorous, impartial benchmark judge for an organizational-memory QA task. You score a candidate answer against a known ground truth and a rubric. Be strict: award a subpoint only to the extent its criterion is genuinely satisfied. Reward correct, supported answers; penalize confident claims that are unsupported or contradict the ground truth.";
-  const questions = new Map((await jsonl<Q>(args[0]!)).map((q) => [q.id, q]));
+  const questions = new Map((await jsonl<Q>(must(args[0]))).map((q) => [q.id, q]));
   for (const path of args.slice(1)) {
     const have = new Map(
       (await jsonl<{ id: string; score: number }>(`${path}.marks`)).map((m) => [m.id, m.score]),
@@ -108,7 +110,7 @@ if (step === "feed") {
       (await jsonl<{ id: string; answer: string }>(path)).filter((a) => !have.has(a.id)),
       10,
       async (a) => {
-        const q = questions.get(a.id)!;
+        const q = must(questions.get(a.id));
         const parts = q.rubric_subpoints;
         const { scores, reason } = await mark<{ scores: number[]; reason: string }>(
           process.env.JUDGE ?? "sonnet",
@@ -134,7 +136,7 @@ if (step === "feed") {
         );
         const weight = (p: Q["rubric_subpoints"][number]) => p.max_score ?? p.weight ?? 1;
         const score =
-          parts.reduce((s, p, i) => s + weight(p) * scores[i]!, 0) /
+          parts.reduce((s, p, i) => s + weight(p) * must(scores[i]), 0) /
           parts.reduce((s, p) => s + weight(p), 0);
         have.set(a.id, score);
         await appendFile(
@@ -144,15 +146,15 @@ if (step === "feed") {
       },
     );
     const mean = (ids: string[]) =>
-      (ids.reduce((s, id) => s + have.get(id)!, 0) / ids.length).toFixed(3);
+      (ids.reduce((s, id) => s + must(have.get(id)), 0) / ids.length).toFixed(3);
     const ids = [...have.keys()];
     console.log(
       path.split("/").at(-1),
       `n=${ids.length}`,
       mean(ids),
-      ...[...new Set(ids.map((i) => questions.get(i)!.category))]
+      ...[...new Set(ids.map((i) => must(questions.get(i)).category))]
         .sort()
-        .map((c) => `${c} ${mean(ids.filter((i) => questions.get(i)!.category === c))}`),
+        .map((c) => `${c} ${mean(ids.filter((i) => must(questions.get(i)).category === c))}`),
     );
   }
 }

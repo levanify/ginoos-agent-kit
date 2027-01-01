@@ -1,3 +1,4 @@
+import { must } from "../must.js";
 import { headers, type ReadTool } from "../portfolio/mcp.js";
 import { hash } from "../scorecard/suites.js";
 import { budgets, type Question } from "./contract.js";
@@ -23,12 +24,12 @@ export async function replay(
   const checkpoint = () => {
     trials.push({
       id: q.id,
-      budget: budgets[trials.length]!,
+      budget: must(budgets[trials.length]),
       answer: answer(q, records),
       trace: [...trace],
     });
   };
-  const full = () => trace.length >= budgets.at(-1)!;
+  const full = () => trace.length >= must(budgets.at(-1));
   const read: ReadTool = async (tool, args, capture) => {
     if (full()) throw new Error("Out of budget");
     if (trace.length === budgets[trials.length]) checkpoint();
@@ -85,13 +86,14 @@ export async function replay(
         const chunk = selected.slice(i, i + width);
         const ids = chunk.map((c) => c.id);
         const bodies = new Map<string, string>();
-        if (width === 1) bodies.set(ids[0]!, await read("open", { id: ids[0] }));
+        if (width === 1) bodies.set(must(ids[0]), await read("open", { id: ids[0] }));
         else
           await read("open", { ids }, (data) => {
             for (const [id, text] of received(ids, data)) bodies.set(id, text);
           });
         for (const { id, issuer, scope, use } of chunk)
-          if (use && bodies.has(id)) records.push({ id, issuer, scope, text: bodies.get(id)! });
+          if (use && bodies.has(id))
+            records.push({ id, issuer, scope, text: must(bodies.get(id)) });
       }
       if (page >= inventory.pages || records.length - start >= want) break;
     }

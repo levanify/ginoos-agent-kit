@@ -1,6 +1,8 @@
 /** Same questions, inventory, order, financial calculations and stopping conditions. Only change open width. */
+
 import { deepStrictEqual } from "node:assert/strict";
 import { compare } from "../intelligence/pair.js";
+import { must } from "../must.js";
 import { withMcp } from "../portfolio/mcp.js";
 import type { Question } from "./contract.js";
 import { score, type Trial } from "./grade.js";
@@ -27,7 +29,7 @@ try {
       const text = await read(tool, args, (s) => {
         structured = s;
       });
-      const msg = { text, structured, ms: calls.at(-1)!.ms };
+      const msg = { text, structured, ms: must(calls.at(-1)).ms };
       cache.set(key, msg);
       return msg;
     };
@@ -51,11 +53,11 @@ try {
           answer: t.answer,
           ids: t.trace.flatMap((s) => s.ids ?? (s.id ? [s.id] : [])),
         }));
-    deepStrictEqual(end(single!), end(batch!));
-    const prior = score(study, "single", single!);
-    const grouped = score(study, "four", batch!);
+    deepStrictEqual(end(must(single)), end(must(batch)));
+    const prior = score(study, "single", must(single));
+    const grouped = score(study, "four", must(batch));
     const report = grouped.map((r, i) => {
-      const baseline = prior[i]!;
+      const baseline = must(prior[i]);
       const { overall, losses } = compare(baseline.run, r.run, "supported", ["coverage", "fields"]);
       return {
         budget: r.budget,

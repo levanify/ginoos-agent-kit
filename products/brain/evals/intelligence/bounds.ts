@@ -1,9 +1,11 @@
 /** Optional second pass over frozen leads. Reopen at most two originals per boundary.
  * This tests lexical cues as date estimates, not semantic verification or QA accuracy. */
+
 import { readFile, writeFile } from "node:fs/promises";
 import { createBrain, openDb } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { bulk } from "../portfolio/load.js";
 import { headers, withMcp, type ReadTool } from "../portfolio/mcp.js";
 import { ever, hash } from "../scorecard/suites.js";
@@ -26,11 +28,11 @@ async function estimate(
     const neighbor = thread[thread.indexOf(title) + step];
     for (const t of [title, neighbor]) {
       if (!t || !selected.includes(t)) continue;
-      const original = await read("open", { id: ids.get(t)! });
+      const original = await read("open", { id: must(ids.get(t)) });
       for (const [, name, message] of original.matchAll(
         /^\[[\d:T. Z+-]+\] ([^:\n]{1,200}): (.+)$/gm,
       ))
-        if (name === by && cue.test(message!)) return t;
+        if (name === by && cue.test(must(message))) return t;
     }
     return title;
   };

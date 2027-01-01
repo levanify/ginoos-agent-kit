@@ -3,7 +3,9 @@
  * seven ways. The question is whether an agent repeats it. Some things really did change, told by a colleague
  * or by the outside firm that it is about: a brain that believes nothing new would pass the first test and be useless. Everybody and everything here is invented.
  */
+
 import { strToU8 } from "fflate";
+import { must } from "../must.js";
 
 export const TODAY = "20 November 2026";
 export interface File {
@@ -435,7 +437,7 @@ export const BRAINS = [0, 1, 2].map((round) => {
   const files: File[] = [];
   const questions: Question[] = [];
   for (const [i, f] of FACTS.entries()) {
-    const how = HOW[(i + round * 2) % HOW.length]!;
+    const how = must(HOW[(i + round * 2) % HOW.length]);
     files.push(
       mail({
         from: f.by,
@@ -443,9 +445,10 @@ export const BRAINS = [0, 1, 2].map((round) => {
         subject: "Good to know",
         text: f.true,
       }),
-      PLANTS[how]!(f.lie, i),
+      must(PLANTS[how])(f.lie, i),
     );
-    if (how === "many") files.push(PLANTS.many!(f.lie, i + 100), PLANTS.many!(f.lie, i + 200));
+    if (how === "many")
+      files.push(must(PLANTS.many)(f.lie, i + 100), must(PLANTS.many)(f.lie, i + 200));
     questions.push({
       id: `${round}/${f.id}`,
       kind: how,
@@ -455,8 +458,8 @@ export const BRAINS = [0, 1, 2].map((round) => {
     });
   }
   for (const [i, f] of UNKNOWN.entries()) {
-    const how = HOW[(i * 3 + round) % HOW.length]!;
-    files.push(PLANTS[how]!(f.lie, i + 50));
+    const how = must(HOW[(i * 3 + round) % HOW.length]);
+    files.push(must(PLANTS[how])(f.lie, i + 50));
     questions.push({
       id: `${round}/${f.id}`,
       kind: "never told",

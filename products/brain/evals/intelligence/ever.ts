@@ -1,9 +1,11 @@
 /** Query the real MCP server and compare two evidence selection policies at identical document cutoffs. */
+
 import { mkdir, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { createBrain, openDb } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { bulk } from "../portfolio/load.js";
 import { headers, withMcp } from "../portfolio/mcp.js";
 import { metrics } from "../scorecard/metrics.js";
@@ -84,7 +86,7 @@ try {
         direct,
         adjacent,
         ...extra,
-        ms: calls[start - 1]!.ms,
+        ms: must(calls[start - 1]).ms,
         extraCalls: lookup.length,
         extraChars: lookup.reduce((n, c) => n + c.result.length, 0),
         extraMs: lookup.reduce((n, c) => n + c.ms, 0),

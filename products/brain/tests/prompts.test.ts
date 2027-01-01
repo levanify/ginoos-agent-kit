@@ -1,10 +1,12 @@
 /** What models are asked, byte for byte. Each word costs money and moves the answers, so a change here is meant or a mistake. */
+
 import { createHash } from "node:crypto";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import { embedderFrom, organiserFrom } from "../src/index.js";
@@ -49,14 +51,14 @@ beforeAll(async () => {
       void (async () => {
         let raw = "";
         for await (const part of req) raw += part;
-        asked.push({ path: req.url!, headers: req.headers, raw });
+        asked.push({ path: must(req.url), headers: req.headers, raw });
         const { system, user, input } = partsOf(raw);
         const json = () => JSON.stringify(reply(system, user));
         res.setHeader("content-type", "application/json").end(
           JSON.stringify(
             input
               ? { data: input.map((_, index) => ({ index, embedding: [1, index] })) }
-              : req.url!.endsWith("/messages")
+              : must(req.url).endsWith("/messages")
                 ? {
                     stop_reason: "end_turn",
                     content: [{ type: "text", text: json() }],
@@ -108,7 +110,7 @@ const organised = (system: string, user: string): unknown => {
     return { links: [{ new: "C1", old: "O1", how: "replaces" }] };
   const claims = [...user.matchAll(/ref="(S\d+)"[\s\S]*?\n(\w+) runs the (\w+)/g)].map((m, i) => ({
     ref: `C${i + 1}`,
-    source: m[1]!,
+    source: must(m[1]),
     subject: "E1",
     object: null,
     text: `${m[2]} runs the ${m[3]}.`,
@@ -292,7 +294,7 @@ process.stdin.setEncoding('utf8').on('data', (d) => { text += d; }).on('end', ()
   );
   await chmod(program, 0o755);
   const request = { system: "Read this.", user: "A text.", schema: { type: "object" } };
-  expect(await organiserFrom(`command:${program} --flag x`)!.complete(request)).toEqual({
+  expect(await must(organiserFrom(`command:${program} --flag x`)).complete(request)).toEqual({
     json: { a: 1 },
     inputTokens: 28,
     outputTokens: 4,
@@ -301,14 +303,14 @@ process.stdin.setEncoding('utf8').on('data', (d) => { text += d; }).on('end', ()
   const path = process.env.PATH;
   process.env.PATH = `${folder}${delimiter}${path}`;
   try {
-    expect(await organiserFrom("claude/some-model")!.complete(request)).toEqual({
+    expect(await must(organiserFrom("claude/some-model")).complete(request)).toEqual({
       json: { a: 1 },
       inputTokens: 3,
       outputTokens: 4,
     });
     await expect(await readFile(log, "utf8")).toMatchFileSnapshot("prompts/claude.txt");
     // An answer without the field for a checked answer has it in its text.
-    expect(await organiserFrom("claude/plain")!.complete(request)).toEqual({
+    expect(await must(organiserFrom("claude/plain")).complete(request)).toEqual({
       json: { a: 1 },
       inputTokens: 3,
       outputTokens: 4,

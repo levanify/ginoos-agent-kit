@@ -6,12 +6,14 @@
  *   recall      of the pairs that really are one, how many it put on one entity: below 100% it split people
  *   tsx evals/people.ts <organiser> [runs]        like claude/claude-haiku-5-5, which uses the Claude Code sign-in
  */
+
 import { writeFile } from "node:fs/promises";
 import { createBrain } from "../src/index.js";
 import { Brain } from "../src/index.js";
 import { openDb } from "../src/index.js";
 import { organiserFrom } from "../src/index.js";
 import { bench } from "./bench.js";
+import { must } from "./must.js";
 
 /**
  * In a text `{id|words}` is a mention of `id`, and ` @` after it becomes what that one is responsible for.
@@ -315,7 +317,7 @@ for (const [kind, all] of Object.entries(CASES))
         return `${words}${fact.replace(" @", ` ${is} responsible for crane ${n}`)}`;
       },
     );
-    if (m.by) owners.set(/[^\s<]+@[^\s>]+/.exec(m.from)![0], { who: m.by, kind });
+    if (m.by) owners.set(must(/[^\s<]+@[^\s>]+/.exec(m.from))[0], { who: m.by, kind });
     mails.push({ ...m, text, kind, step, title: `Cranes, ${kind.length}${step}` });
   }
 // As in a mailbox: every case spread out over the weeks, among all the others.
@@ -386,7 +388,7 @@ await Promise.all(
           )
         ).rows.map((r) => [r.id, r.merged_into]),
       );
-      const top = (id: string): string => (root.get(id) ? top(root.get(id)!) : id);
+      const top = (id: string): string => (root.get(id) ? top(must(root.get(id))) : id);
       const links = (
         await sql.query<{
           text: string;

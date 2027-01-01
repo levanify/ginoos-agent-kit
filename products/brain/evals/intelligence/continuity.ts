@@ -1,9 +1,11 @@
 /** Controlled transfer test. One personnel register, changing accounts, identical display names.
  * The register is authoritative by construction. The tiny event vocabulary is a fixture control. */
+
 import assert from "node:assert/strict";
 import { Brain, createBrain, openDb } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { headers, withMcp, type ReadTool } from "../portfolio/mcp.js";
 
 const cutoff = "2025-03-01T10:00:00Z";
@@ -20,7 +22,7 @@ async function next(read: ReadTool, staff: string, mode: Mode) {
       await read("open", { id: item.sourceId }),
     );
     if (!m) throw new Error("Bad register entry");
-    entries.push({ label: m[1]!, from: m[2]!, until: m[3]! });
+    entries.push({ label: must(m[1]), from: must(m[2]), until: must(m[3]) });
   }
   const start = cutoff.slice(0, 10);
   const events = [];
@@ -46,8 +48,8 @@ async function next(read: ReadTool, staff: string, mode: Mode) {
         for (const [, at, actor, task] of body.matchAll(
           /^\[([\dT:Z-]+)\] (\S+): I started (\w+)\.$/gm,
         ))
-          if (actor === label && at! > cutoff)
-            events.push({ at: at!, task, sourceId: item.sourceId });
+          if (actor === label && must(at) > cutoff)
+            events.push({ at: must(at), task, sourceId: item.sourceId });
       }
       if (page === batch.pages) break;
     }
@@ -104,7 +106,7 @@ try {
         text,
         at: day,
       });
-      return result.id!;
+      return must(result.id);
     };
     await send(
       "2025-03-01",
@@ -153,7 +155,7 @@ try {
       });
     }
     console.log(JSON.stringify(results, null, 2));
-    assert.equal(results.at(-1)!.exact, questions.length);
+    assert.equal(must(results.at(-1)).exact, questions.length);
   });
 } finally {
   await db.close();

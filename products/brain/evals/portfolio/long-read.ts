@@ -1,7 +1,9 @@
 /** Open retrieved LongMemEval sessions. Sample every fifth question first, then audit the remainder. */
+
 import { readFile, writeFile } from "node:fs/promises";
 import { openDb } from "../../src/index.js";
 import { idsOf } from "../bench.js";
+import { must } from "../must.js";
 import { withMcp } from "./mcp.js";
 import { root, dbUrl } from "./paths.js";
 import { hits } from "./policy.js";
@@ -18,7 +20,7 @@ try {
   const brains = await idsOf(db);
   for (let i = 0; i < results.length; i++) {
     if ((i % 5 !== 0) !== rest) continue;
-    const row = results[i]!;
+    const row = must(results[i]);
     const name = /"(longmem-\d+)" brain/.exec(row.result)?.[1];
     const brain = name && brains.get(name);
     if (!brain) throw new Error("Missing LongMemEval brain for " + i);

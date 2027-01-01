@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { readFileAs, type FeedInput } from "../../src/index.js";
+import { must } from "../must.js";
 
 export type Split = "dev" | "test";
 export interface Question {
@@ -29,7 +30,7 @@ export async function multi(folder: string, split: Split): Promise<Suite> {
     throw new Error("Unexpected MultiHop-RAG release");
   const keys = new Map(articles.map((a, i) => [a.url, "news-" + i]));
   const docs = articles.map((a) => ({
-    key: keys.get(a.url)!,
+    key: must(keys.get(a.url)),
     title: a.title,
     at: a.published_at,
     text: [a.title, a.source, a.published_at, a.body].join("\n"),
@@ -38,7 +39,7 @@ export async function multi(folder: string, split: Split): Promise<Suite> {
     id: hash(query).slice(0, 16),
     kind,
     query,
-    gold: [...new Set(evidence_list.map((e) => keys.get(e.url)!))],
+    gold: [...new Set(evidence_list.map((e) => must(keys.get(e.url))))],
   }));
   const questions = [...Map.groupBy(all, (q) => q.kind).values()].flatMap((group) =>
     split === "dev" ? ordered(group).slice(0, 40) : ordered(group).slice(40),
@@ -68,12 +69,17 @@ export async function scifact(folder: string, split: Split): Promise<Suite> {
     const [id, doc, score] = line.split("\t");
     if (!doc || !id || Number(score) !== 1) throw new Error("Expected binary SciFact qrels");
     if (!gold.has(id)) gold.set(id, new Set());
-    gold.get(id)!.add(doc);
+    must(gold.get(id)).add(doc);
   }
   if (docs.length !== 5183 || gold.size !== (split === "dev" ? 809 : 300))
     throw new Error("Unexpected SciFact release");
   const all = ordered(
-    [...gold].map(([id, ids]) => ({ id, kind: "claim", query: queries.get(id)!, gold: [...ids] })),
+    [...gold].map(([id, ids]) => ({
+      id,
+      kind: "claim",
+      query: must(queries.get(id)),
+      gold: [...ids],
+    })),
   );
   return { docs, questions: split === "dev" ? all.slice(0, 120) : all };
 }

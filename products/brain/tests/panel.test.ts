@@ -1,5 +1,7 @@
 /** The Brain panel in a real browser. The chat around it is a stand-in, and in the last test the server is not. */
+
 import { showPanel, type Shown, type ToolCall } from "@agent-kit/product/testing";
+import { must } from "@agent-kit/testing";
 import type { FrameLocator, Page } from "playwright";
 import { afterAll, expect, it } from "vitest";
 import { browser } from "./browser.js";
@@ -18,7 +20,7 @@ const { client } = await agent(keys.viewer);
 const { tools } = await client.listTools();
 const opens = ({ _meta }: (typeof tools)[number]) =>
   (_meta?.["ui"] as { resourceUri?: string } | undefined)?.resourceUri;
-const uri = opens(tools.find((t) => t.name === "search")!)!;
+const uri = must(opens(must(tools.find((t) => t.name === "search"))));
 const html = ((await client.readResource({ uri })).contents[0] as { text: string }).text;
 
 type Answers = Record<string, (args: Record<string, unknown>) => unknown>;
@@ -45,7 +47,7 @@ async function shown(
     return answers[name](given);
   };
   try {
-    await showPanel(tab, { html, args, result: await answers["search"]!(args), callTool });
+    await showPanel(tab, { html, args, result: await must(answers["search"])(args), callTool });
     await look(tab.frameLocator("iframe"), tab);
     expect(errors).toEqual([]);
   } finally {

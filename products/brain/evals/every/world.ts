@@ -3,7 +3,9 @@
  * does badly: lists that must be complete, clauses deep in long contracts that others change, and what was said anew several times.
  * The texts and the answers come from the same lists below. Everybody and everything here is invented.
  */
+
 import type { FeedInput } from "../../src/index.js";
+import { must } from "../must.js";
 
 export const TODAY = "20 November 2026";
 export interface Question {
@@ -19,7 +21,7 @@ const roll = (n: number) => {
   seed = (seed * 48271) % 2147483647;
   return seed % n;
 };
-const pick = <T>(all: readonly T[]): T => all[roll(all.length)]!;
+const pick = <T>(all: readonly T[]): T => must(all[roll(all.length)]);
 const list = (all: Iterable<string>) => [...new Set(all)].sort().join(", ") || "None";
 const day = (month: number, d: number) => new Date(Date.UTC(2026, month - 1, d, 9));
 const said = (d: Date) =>
@@ -89,12 +91,12 @@ const mail = (title: string, at: Date, author: string, text: string) =>
 
 // Invoices: who, where, when, how much.
 const invoices = Array.from({ length: 120 }, (_, i) => {
-  const s = SUPPLIERS[i % 8]!;
+  const s = must(SUPPLIERS[i % 8]);
   // Each works at some of the buildings only, so that a list says something.
   return {
     no: 4100 + i,
     s,
-    building: BUILDINGS[((i % 8) + [0, 1, 3, 4][roll(4)]!) % 8]!,
+    building: must(BUILDINGS[((i % 8) + must([0, 1, 3, 4][roll(4)])) % 8]),
     month: 1 + roll(10),
     date: 1 + roll(27),
     sum: 200 + roll(90) * 50,
@@ -152,7 +154,7 @@ const FAILED = [
   "No certificate this time: the fire doors do not close.",
 ];
 const inspections = Array.from({ length: 48 }, (_, i) => ({
-  building: BUILDINGS[i % 8]!,
+  building: must(BUILDINGS[i % 8]),
   at: day(1 + Math.floor(i / 5), 1 + roll(27)),
   failed: [0, 2, 3, 6].includes(i % 8) && roll(10) < 3,
 }));
@@ -184,8 +186,8 @@ const TROUBLE = {
 };
 const complaints: { tenant: string; of: keyof typeof TROUBLE }[] = [];
 for (let i = 0; i < 30; i++) {
-  const of = (["noise", "cold", "leaks"] as const)[i % 3]!;
-  const tenant = TENANTS[(i * 5 + roll(4)) % 12]!;
+  const of = must((["noise", "cold", "leaks"] as const)[i % 3]);
+  const tenant = must(TENANTS[(i * 5 + roll(4)) % 12]);
   complaints.push({ tenant, of });
   mail(
     pick(["Please help", "Again", "This cannot go on", "Our rooms"]),
@@ -318,8 +320,8 @@ for (const l of leases) {
   const clauses = Array.from({ length: 70 }, (_, i) => {
     const n = i + 1;
     const [title, text] = real[n] ?? [
-      `${FILL[n % 20]!}${n > 20 ? `, part ${Math.floor(n / 20) + 1}` : ""}`,
-      `The parties agree on ${FILL[n % 20]!.toLowerCase()} as follows. The Tenant uses it with care, gives notice in writing of any fault, and pays for repairs of what the Tenant breaks. The Landlord may set rules for ${FILL[n % 20]!.toLowerCase()} and shows them in the hall. Rules that are new hold ${2 + (n % 5)} weeks after they are shown.`,
+      `${must(FILL[n % 20])}${n > 20 ? `, part ${Math.floor(n / 20) + 1}` : ""}`,
+      `The parties agree on ${must(FILL[n % 20]).toLowerCase()} as follows. The Tenant uses it with care, gives notice in writing of any fault, and pays for repairs of what the Tenant breaks. The Landlord may set rules for ${must(FILL[n % 20]).toLowerCase()} and shows them in the hall. Rules that are new hold ${2 + (n % 5)} weeks after they are shown.`,
     ];
     return `## ${n}. ${title}\n\n${n}.1 ${text}\n\n${n}.2 This clause is read together with the others. If a part of it cannot stand, the rest stays as it is, and the parties put in its place what comes nearest to what they meant when they signed.`;
   });
@@ -378,8 +380,8 @@ for (const c of changes)
   c.values.forEach((v, k) => {
     mail(
       k ? "A change" : "For your diary",
-      c.days[k]!,
-      mailOf(STAFF[k % 5]!),
+      must(c.days[k]),
+      mailOf(must(STAFF[k % 5])),
       k
         ? `Hello all, ${c.what} has changed. It is now ${v}. Please tell your teams.`
         : `Hello all, we have settled ${c.what}: ${v}.`,
@@ -387,7 +389,7 @@ for (const c of changes)
     if (k === 1)
       mail(
         "An idea",
-        new Date(c.days.at(-1)!.getTime() + 9 * 864e5),
+        new Date(must(c.days.at(-1)).getTime() + 9 * 864e5),
         mailOf("Dmitri Volkov"),
         `What do you all think of ${c.idea} for ${c.what}? It is only an idea of mine, nothing is decided and the old one stands until we meet.`,
       );
@@ -484,9 +486,9 @@ export const QUESTIONS: Question[] = [
     ),
   ...[1, 2].map((i) =>
     q(
-      `lease/rent-${leases[i]!.tenant.split(" ")[0]}`,
-      `What rent does ${leases[i]!.tenant} pay a month now, and what was it in March 2026?`,
-      `£${leases[i]!.newRent} now, £${leases[i]!.rent} in March`,
+      `lease/rent-${must(leases[i]).tenant.split(" ")[0]}`,
+      `What rent does ${must(leases[i]).tenant} pay a month now, and what was it in March 2026?`,
+      `£${must(leases[i]).newRent} now, £${must(leases[i]).rent} in March`,
     ),
   ),
   q(
@@ -508,23 +510,23 @@ export const QUESTIONS: Question[] = [
     q(
       `change/now-${i}`,
       `What is ${c.what}, as it stands today?`,
-      c.values.at(-1)!,
+      must(c.values.at(-1)),
       `${c.idea} as decided`,
     ),
   ),
   ...changes.map((c, i) =>
     q(
       `change/then-${i}`,
-      `What was ${c.what} on ${said(new Date(c.days[1]!.getTime() - 5 * 864e5))}, by what we knew then?`,
-      c.values[0]!,
+      `What was ${c.what} on ${said(new Date(must(c.days[1]).getTime() - 5 * 864e5))}, by what we knew then?`,
+      must(c.values[0]),
     ),
   ),
   ...[0, 3].map((i) =>
     q(
       `change/all-${i}`,
-      `List every value that was ever settled for ${changes[i]!.what}, in order.`,
-      changes[i]!.values.join(", then "),
-      `${changes[i]!.idea} as one of them`,
+      `List every value that was ever settled for ${must(changes[i]).what}, in order.`,
+      must(changes[i]).values.join(", then "),
+      `${must(changes[i]).idea} as one of them`,
     ),
   ),
 ];

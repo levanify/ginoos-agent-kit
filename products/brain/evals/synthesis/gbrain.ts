@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { must } from "../must.js";
 import { available, Book, digest } from "./case.js";
 import { portfolio } from "./portfolio.js";
 
@@ -87,13 +88,13 @@ try {
     for (const q of task.searches) lists.push(await ranked(q));
     const union = new Set<string>();
     for (let rank = 0; rank < 25; rank++)
-      for (const list of lists) if (list[rank]) union.add(list[rank]!);
+      for (const list of lists) if (list[rank]) union.add(must(list[rank]));
     for (const [mode, selected] of [
       ["one", one.slice(0, 25)],
       ["plan", [...union].slice(0, 25)],
     ] as const) {
       rows.push({ id: task.id, mode, selected, ...available(task, selected) });
-      console.log(task.id, mode, selected.length, rows.at(-1)!.availableWeight);
+      console.log(task.id, mode, selected.length, must(rows.at(-1)).availableWeight);
     }
   }
   await writeFile(

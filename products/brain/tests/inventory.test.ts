@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import { newBrain, testDb } from "./helpers.js";
@@ -49,7 +50,7 @@ it("uses sender, direct recipient, cc and attachment on the same message", async
   });
   expect(
     new Set(
-      (await brain.every({ subject: "foreCAST", threadOf: first.id! })).sources.map(
+      (await brain.every({ subject: "foreCAST", threadOf: must(first.id) })).sources.map(
         (p) => p.sourceId,
       ),
     ),
@@ -83,7 +84,7 @@ it("uses sender, direct recipient, cc and attachment on the same message", async
   expect((await brain.search({ cc: "bob@example.com" })).passages.map((p) => p.sourceId)).toEqual([
     second.id,
   ]);
-  await brain.erase(file.id!);
+  await brain.erase(must(file.id));
   expect((await brain.every({ ...filters, attachment: ["*"] })).total).toBe(0);
 });
 
@@ -134,9 +135,9 @@ it("reads real MIME roles and follows a file back to its message", async () => {
     before: "2025-01-01",
   });
   expect(result.total).toBe(1);
-  const parent = result.sources[0]!;
+  const parent = must(result.sources[0]);
   expect(parent.author).toContain("jane@example.com");
-  const child = await brain.open(parent.attachments[0]!.id);
+  const child = await brain.open(must(parent.attachments[0]).id);
   expect(child).toMatchObject({ kind: "source", cameWith: [{ id: parent.sourceId }] });
   if (child.kind === "source") expect(child.text).toContain("Twilight");
 });
@@ -165,5 +166,5 @@ it("preserves separate connector IDs and versions corrected email headers even w
   expect(
     (await brain.every({ to: "committee@acme.example" })).sources.map((s) => s.sourceId),
   ).toEqual([version.id]);
-  expect(await brain.open(first.id!)).toMatchObject({ source: { replacedBy: version.id } });
+  expect(await brain.open(must(first.id))).toMatchObject({ source: { replacedBy: version.id } });
 });

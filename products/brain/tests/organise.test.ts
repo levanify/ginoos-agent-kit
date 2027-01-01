@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import { answer, newBrain, refOf, Scripted, testDb } from "./helpers.js";
@@ -290,7 +291,7 @@ describe("claims", () => {
         ),
     ];
     await brain.tend();
-    expect(model.asked[1]!.user).toContain("OUTSIDE");
+    expect(must(model.asked[1]).user).toContain("OUTSIDE");
     // Whoever reads the outsider's own words is told that the team says otherwise.
     const passages = (await brain.search({ query: "Kestrel scored" })).passages;
     expect(passages.map((p) => [p.trust, p.disputed])).toEqual(
@@ -299,7 +300,7 @@ describe("claims", () => {
         ["internal", []],
       ]),
     );
-    const opened = await brain.open(passages.find((p) => p.trust === "external")!.sourceId);
+    const opened = await brain.open(must(passages.find((p) => p.trust === "external")).sourceId);
     expect(opened.kind === "source" && opened.disputed).toEqual([
       { quote: "5 out of 5", now: "Kestrel scored 2 out of 5." },
     ]);
@@ -308,10 +309,10 @@ describe("claims", () => {
     ).toEqual(["current", "disputed"]);
     const [item] = await brain.review();
     expect(item).toMatchObject({ kind: "conflict" });
-    await expect(as("editor").decide({ id: item!.id, approve: true })).rejects.toThrow(
+    await expect(as("editor").decide({ id: must(item).id, approve: true })).rejects.toThrow(
       /Only an owner/,
     );
-    await brain.decide({ id: item!.id, approve: false });
+    await brain.decide({ id: must(item).id, approve: false });
     expect(await claims(brain, "Kestrel")).toEqual([
       { text: "Kestrel scored 2 out of 5.", status: "current" },
       { text: "Pat says Kestrel scored 5 out of 5.", status: "past" },
@@ -345,11 +346,11 @@ describe("claims", () => {
         ),
     ];
     await brain.tend();
-    await brain.erase(first.id!);
+    await brain.erase(must(first.id));
     expect(await claims(brain, "Kestrel")).toEqual([
       { text: "Kestrel is in Singapore.", status: "current" },
     ]);
-    await brain.erase(second.id!);
+    await brain.erase(must(second.id));
     await expect(brain.open("Kestrel")).rejects.toThrow(/Nothing here/);
   });
 
@@ -447,8 +448,8 @@ describe("who is who", () => {
     const both = await brain.open("Daniel Wong");
     expect(both.kind === "several" && both.entities).toHaveLength(2);
     const [item] = await brain.review();
-    expect(item!.detail).toContain("different address");
-    await brain.decide({ id: item!.id, approve: false });
+    expect(must(item).detail).toContain("different address");
+    await brain.decide({ id: must(item).id, approve: false });
     expect(await brain.review()).toEqual([]);
   });
 
@@ -605,13 +606,13 @@ describe("who is who", () => {
     await brain.tend();
     const [a, b] = await brain.entities();
     await db.inBrain(brain.caller.brain.id, async (sql) =>
-      (await import("./inside.js")).suggestMerge(sql, a!.id, b!.id, "test", id!),
+      (await import("./inside.js")).suggestMerge(sql, must(a).id, must(b).id, "test", must(id)),
     );
-    await brain.decide({ id: (await brain.review())[0]!.id, approve: true });
+    await brain.decide({ id: must((await brain.review())[0]).id, approve: true });
     expect(await brain.entities()).toHaveLength(1);
     expect(await claims(brain, "Orbis")).toHaveLength(2);
     const [kept] = await brain.entities();
-    await brain.separate((await brain.merged(kept!.id))[0]!.id);
+    await brain.separate(must((await brain.merged(must(kept).id))[0]).id);
     expect(await brain.entities()).toHaveLength(2);
   });
 });
@@ -632,7 +633,7 @@ describe("the worker", () => {
     });
     await expect(brain.tend({ skills: false, signal: stop.signal })).rejects.toThrow(/abort/i);
     expect(model.asked).toHaveLength(1);
-    expect((await brain.tend({ skills: false })).organised!.sources).toBeGreaterThan(3);
+    expect(must((await brain.tend({ skills: false })).organised).sources).toBeGreaterThan(3);
     expect((await brain.look()).sources.every((s) => s.organised)).toBe(true);
   });
   it("keeps everything pending when the model fails, and waits before trying again", async () => {
@@ -656,7 +657,7 @@ describe("the worker", () => {
     const complete = model.complete.bind(model);
     model.complete = async (r) => {
       if (!r.system.includes("ways of working") && !model.asked.length) {
-        await brain.erase(id!);
+        await brain.erase(must(id));
       }
       return complete(r);
     };
@@ -681,7 +682,7 @@ describe("the worker", () => {
     });
     const r = await brain.tend();
     expect(r.organised).toMatchObject({ sources: 1 });
-    expect(r.organised!.calls).toBeGreaterThan(1);
+    expect(must(r.organised).calls).toBeGreaterThan(1);
   });
   it("offers a new kind of thing only once it keeps coming up", async () => {
     const model = new Scripted();
@@ -696,7 +697,7 @@ describe("the worker", () => {
       await brain.tend();
     }
     const [item] = await brain.review();
-    await brain.decide({ id: item!.id, approve: true });
+    await brain.decide({ id: must(item).id, approve: true });
     expect((await brain.terms()).find((t) => t.name === "permit")).toMatchObject({
       status: "active",
     });
@@ -962,7 +963,9 @@ describe("a long document", () => {
     expect(
       reads(model)
         .slice(before)
-        .some((p) => /\]\n\nFIRST|\n\nFIRST\n\nClause/.test(p.split("[END OF CONTEXT]").at(-1)!)),
+        .some((p) =>
+          /\]\n\nFIRST|\n\nFIRST\n\nClause/.test(must(p.split("[END OF CONTEXT]").at(-1))),
+        ),
     ).toBe(false);
   });
 
@@ -971,7 +974,7 @@ describe("a long document", () => {
     const { brain } = await newBrain(db, { organiser: model, callsAtOnce: 1 });
     const whole = model.complete.bind(model);
     model.complete = async (r) => {
-      const own = r.user.split("[END OF CONTEXT]").at(-1)!;
+      const own = must(r.user.split("[END OF CONTEXT]").at(-1));
       if (own.includes("POISON")) {
         model.asked.push(r);
         return { json: { no: 1 }, inputTokens: 1, outputTokens: 1 };

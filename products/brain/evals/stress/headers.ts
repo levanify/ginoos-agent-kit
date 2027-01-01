@@ -1,3 +1,4 @@
+import { must } from "../must.js";
 import type { Scn, State, M } from "./types.js";
 const MEI = "Mei Lin <mei@acme.example>",
   DT = "David Tan <david.tan@acme.example>",
@@ -72,8 +73,8 @@ export const S: Scn[] = [
     group: "headers",
     what: 'Two Davids known, body says "David", To shows which',
     rounds: [
-      [intro[0]!],
-      [intro[1]!],
+      [must(intro[0])],
+      [must(intro[1])],
       [
         m(
           MEI,
@@ -97,8 +98,8 @@ export const S: Scn[] = [
     group: "headers",
     what: "Two Davids known, body has no name at all",
     rounds: [
-      [intro[0]!],
-      [intro[1]!],
+      [must(intro[0])],
+      [must(intro[1])],
       [m(MEI, [DL], "You are the owner of the crane test on 5 May.", "03-10")],
     ],
     check: (s) => {
@@ -115,7 +116,7 @@ export const S: Scn[] = [
     group: "headers",
     what: "To is only a known address, no name",
     rounds: [
-      [intro[0]!],
+      [must(intro[0])],
       [
         m(
           MEI,
@@ -239,7 +240,7 @@ export const S: Scn[] = [
     group: "headers",
     what: "Same person written to at a private address",
     rounds: [
-      [intro[0]!],
+      [must(intro[0])],
       [
         m(
           MEI,

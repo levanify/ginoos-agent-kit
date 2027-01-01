@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { available, Book, type Task } from "../evals/synthesis/case.js";
 import { Review, score } from "../evals/synthesis/grading.js";
@@ -42,7 +43,7 @@ it("requires a complete supported review, with a separate block on material erro
   expect(() => score(task, "Omitted.", review, all)).toThrow();
   expect(() => score(task, answer, { ...review, marks: review.marks.slice(1) }, all)).toThrow();
   const partial = structuredClone(review);
-  partial.marks[0]!.citations = ["D002"];
+  must(partial.marks[0]).citations = ["D002"];
   expect(score(task, answer, partial, all)).toMatchObject({
     content: 87.5,
     grounded: 12.5,
@@ -55,10 +56,10 @@ it("provides two different portfolios and complete, resolvable rubrics", () => {
     test = Book.parse(portfolio("test"));
   expect(dev.sources.length).toBe(55);
   expect(dev.tasks.length).toBe(5);
-  expect(dev.tasks[0]!.points.find((p) => p.id === "ranking")!.criterion).toContain(
+  expect(must(must(dev.tasks[0]).points.find((p) => p.id === "ranking")).criterion).toContain(
     "concentration 22m",
   );
-  expect(test.tasks[0]!.points.find((p) => p.id === "ranking")!.criterion).toContain(
+  expect(must(must(test.tasks[0]).points.find((p) => p.id === "ranking")).criterion).toContain(
     "integration 20m",
   );
   for (const t of [...dev.tasks, ...test.tasks])
@@ -79,22 +80,24 @@ it("reconciles the worked memo against the original signed vote, decision and ca
     const [, project, risk, exception, plan, cash, gap, loss, refs] = line
       .split("|")
       .map((x) => x.trim());
-    const [warning, vote, exit] = [...refs!.matchAll(/\[(D\d+)\]/g)].map((m) => docs.get(m[1]!)!);
-    expect(warning!.title).toBe(project + " diligence");
-    expect(vote!.title).toBe(project + " signed vote");
-    expect(vote!.text.includes("waived")).toBe(exception === "Yes");
-    expect(vote!.text).toContain("USD " + plan + "m");
-    expect(docs.get("D001")!.text).toContain(
-      project + " = " + exit!.title.replace(" settlement", ""),
+    const [warning, vote, exit] = [...must(refs).matchAll(/\[(D\d+)\]/g)].map((m) =>
+      must(docs.get(must(m[1]))),
     );
-    expect(exit!.text).toContain("USD " + cash + "m");
+    expect(must(warning).title).toBe(project + " diligence");
+    expect(must(vote).title).toBe(project + " signed vote");
+    expect(must(vote).text.includes("waived")).toBe(exception === "Yes");
+    expect(must(vote).text).toContain("USD " + plan + "m");
+    expect(must(docs.get("D001")).text).toContain(
+      project + " = " + must(exit).title.replace(" settlement", ""),
+    );
+    expect(must(exit).text).toContain("USD " + cash + "m");
     expect(Number(gap)).toBe(Math.max(0, Number(plan) - Number(cash)));
     expect(Number(loss)).toBe(Math.max(0, 10 - Number(cash)));
     [plan, cash, gap, loss].forEach((v, i) => {
-      totals[i] = totals[i]! + Number(v);
+      totals[i] = must(totals[i]) + Number(v);
     });
-    if (exception === "Yes") waived.set(risk!, (waived.get(risk!) ?? 0) + Number(gap));
-    seen.add(project!);
+    if (exception === "Yes") waived.set(must(risk), (waived.get(must(risk)) ?? 0) + Number(gap));
+    seen.add(must(project));
   }
   expect(seen.size).toBe(12);
   expect(totals).toEqual([199, 161, 51, 10]);

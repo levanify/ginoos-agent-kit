@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { must } from "../must.js";
 import { type Call, opened } from "../portfolio/mcp.js";
 import { hash } from "../scorecard/suites.js";
 import { portfolio, type build } from "./archive.js";
@@ -110,7 +111,7 @@ export function score(
   const closed = rows.filter((r) => r.state === "closed");
   type Deal = (typeof closed)[number];
   const sum = (fn: (r: Deal) => number) => closed.reduce((s, r) => s + fn(r), 0);
-  const miss = (r: Deal) => Math.max(0, r.plan! - r.cash!);
+  const miss = (r: Deal) => Math.max(0, must(r.plan) - must(r.cash));
   const leaders = (omit?: Deal) => {
     const groups = new Map<string, number>();
     for (const r of closed)
@@ -121,12 +122,12 @@ export function score(
       .map(([k]) => k)
       .sort();
   };
-  const top = closed.toSorted((a, b) => miss(b) - miss(a) || a.code.localeCompare(b.code))[0]!;
-  const relativeError = sum((r) => Math.abs(r.lin - r.cash!) - Math.abs(r.kai - r.cash!));
+  const top = must(closed.toSorted((a, b) => miss(b) - miss(a) || a.code.localeCompare(b.code))[0]);
+  const relativeError = sum((r) => Math.abs(r.lin - must(r.cash)) - Math.abs(r.kai - must(r.cash)));
   const calculations = answer && {
     settled: answer.settled === closed.length,
     shortfall: answer.shortfall === sum(miss),
-    capitalLoss: answer.capitalLoss === sum((r) => Math.max(0, r.capital! - r.cash!)),
+    capitalLoss: answer.capitalLoss === sum((r) => Math.max(0, must(r.capital) - must(r.cash))),
     priorShortfall: answer.priorShortfall === sum((r) => (r.prior ? miss(r) : 0)),
     leaders: JSON.stringify(answer.leaders.toSorted()) === JSON.stringify(leaders()),
     excludingLargest:

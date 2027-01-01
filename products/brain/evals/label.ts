@@ -3,15 +3,17 @@
  *   tsx evals/label.ts <db> <model, like claude/claude-haiku-5-5> [join]
  * With `join` it says yes when asked whether two names are one thing, except for people with different addresses.
  */
+
 import { openDb } from "../src/index.js";
 import { organiserFrom } from "../src/index.js";
 import { LabelWorker } from "../tests/inside.js";
 import { each } from "./agent.js";
 import { idsOf, openAs } from "./bench.js";
+import { must } from "./must.js";
 
 const [folder = "", spec = "", join] = process.argv.slice(2);
 const db = await openDb(folder);
-const model = organiserFrom(spec)!;
+const model = must(organiserFrom(spec));
 const used = { calls: 0, tokensIn: 0, tokensOut: 0, sources: 0, labels: 0, dropped: 0, asked: 0 };
 const t = Date.now();
 const failed = await each([...(await idsOf(db)).values()], 4, async (id) => {

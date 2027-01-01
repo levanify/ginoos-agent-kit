@@ -1,4 +1,5 @@
 /** Companies we own: a report every month, a letter to the lenders every quarter, board meetings, and figures that are put right later. */
+import { must } from "../must.js";
 import { company, team } from "./cast.js";
 import {
   addDays,
@@ -301,7 +302,7 @@ function one(s: Story, o: Owned): void {
   });
   for (const [i, r] of sent.entries()) {
     const on = addDays(`${addDays(r.m, 32).slice(0, 7)}-01`, 13);
-    const fixes = sent[i - 2]?.m === o.restated.month ? sent[i - 2]! : null;
+    const fixes = sent[i - 2]?.m === o.restated.month ? must(sent[i - 2]) : null;
     s.mail(
       `pack-${r.m.slice(0, 7)}`,
       on,
@@ -316,8 +317,8 @@ function one(s: Story, o: Owned): void {
       ])}\n\n${fixes ? `Please note: EBITDA for ${month(fixes.m)} was ${usd(o.restated.to)} and not ${usd(fixes.ebitda)} as reported at the time. The reason: ${o.restated.why}.\n\n` : ""}The figures are not audited.\n\nBest regards,\n${moneyOn(on).name}`,
     );
   }
-  const wrong = sent.find((r) => r.m === o.restated.month)!,
-    fixed = months[months.indexOf(o.restated.month) + 2]!;
+  const wrong = must(sent.find((r) => r.m === o.restated.month)),
+    fixed = must(months[months.indexOf(o.restated.month) + 2]);
   s.ask(
     "conflict",
     "restated",
@@ -330,7 +331,7 @@ function one(s: Story, o: Owned): void {
     [`${s.id}/pack-${fixed.slice(0, 7)}`],
     [`${usd(wrong.ebitda)}, as first reported`],
   );
-  const end = sent.at(-1)!;
+  const end = must(sent.at(-1));
   if (o.burn > 0.5)
     s.ask(
       "across",
@@ -351,7 +352,7 @@ function one(s: Story, o: Owned): void {
       `How much cash does ${o.name} have, by the latest report?`,
       [`${usd(end.cash)} at the end of October 2026.`],
       [`${s.id}/pack-2026-10`],
-      [usd(sent.at(-2)!.cash)],
+      [usd(must(sent.at(-2)).cash)],
     );
 
   if (o.debt) {

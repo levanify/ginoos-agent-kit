@@ -1,7 +1,9 @@
 /** Retrieval diagnostic only. Freeze paths before consulting the scoring keys. */
+
 import { z } from "zod";
 import { budgets, type Question } from "../decade/contract.js";
 import { check, connect, directory, get, write, type Study } from "../decade/store.js";
+import { must } from "../must.js";
 import { headers, withMcp, type ReadTool } from "../portfolio/mcp.js";
 import { hash } from "../scorecard/suites.js";
 const dir = directory(check(process.argv[2]));
@@ -96,9 +98,9 @@ const report = [];
 for (const policy of ["rank", "expand"])
   for (const budget of budgets) {
     const rows = keys.map((k) => {
-      const path = paths
-        .find((p) => p.id === k.question.id && p.policy === policy)!
-        .path.slice(0, budget);
+      const path = must(
+        paths.find((p) => p.id === k.question.id && p.policy === policy),
+      ).path.slice(0, budget);
       const seen = new Set(path.flatMap((t) => (t.tool === "open" ? [t.id] : [])));
       const count = k.required.filter((id) => seen.has(id)).length;
       return {

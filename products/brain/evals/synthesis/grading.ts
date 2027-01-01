@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { must } from "../must.js";
 import { percent, supported, type Task } from "./case.js";
 
 const text = z.string().trim().min(1);
@@ -19,7 +20,7 @@ export type Review = z.infer<typeof Review>;
 
 /** The reviewer decides whether the cited text entails a conclusion. Code checks the receipt. */
 export function score(task: Task, answer: string, review: Review, allowed: string[]) {
-  const cited = new Set([...answer.matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => m[1]!));
+  const cited = new Set([...answer.matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => must(m[1])));
   const seen = new Set(allowed);
   const invalid = [...cited].filter((id) => !seen.has(id));
   const marks = new Map(review.marks.map((m) => [m.id, m]));

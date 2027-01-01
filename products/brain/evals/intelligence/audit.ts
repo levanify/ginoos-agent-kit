@@ -1,5 +1,7 @@
 /** Replay the original headings experiment while protecting the first ten results. No extra oracle lookups. */
+
 import { readFile, writeFile } from "node:fs/promises";
+import { must } from "../must.js";
 import { metrics } from "../scorecard/metrics.js";
 import { hash } from "../scorecard/suites.js";
 import { compare, runSchema } from "./pair.js";
@@ -23,7 +25,7 @@ const guarded = {
   ...direct,
   variant: "guarded",
   rows: direct.rows.map((r, i) => {
-    const q = rows[i]!;
+    const q = must(rows[i]);
     if (hash(q.id) !== r.id || r.size !== q.gold.length || q.direct.length !== q.adjacent.length)
       throw new Error("Incorrect replay row");
     const ranked = [...new Set([...q.direct.slice(0, 10), ...q.adjacent, ...q.direct])].slice(
@@ -31,7 +33,7 @@ const guarded = {
       q.direct.length,
     );
     const m = metrics({ ...q, query: "", weak: false, ms: 0, ranked });
-    return { ...r, values: { ...r.values, recall25: m.recall25!, all25: m.all25! } };
+    return { ...r, values: { ...r.values, recall25: must(m.recall25), all25: must(m.all25) } };
   }),
 };
 const dimensions = (rs: typeof rows) => {
@@ -76,16 +78,16 @@ function episodes(items: typeof rows) {
       for (const t of group.toSorted()) {
         const day = Date.parse(t.slice(0, 10)) / 86400000;
         if (day - last > 7) windows.push([]);
-        windows.at(-1)!.push(t);
+        must(windows.at(-1)).push(t);
         last = day;
       }
     }
     if (windows.length < 2) continue;
     count++;
-    windows.sort((a, b) => a[0]!.localeCompare(b[0]!));
+    windows.sort((a, b) => must(a[0]).localeCompare(must(b[0])));
     const hit = (w: string[], k: number) => w.some((t) => row.direct.slice(0, k).includes(t));
-    const first = windows[0]!,
-      last = windows.at(-1)!;
+    const first = must(windows[0]),
+      last = must(windows.at(-1));
     if (hit(first, 10) && hit(last, 10)) both10++;
     else if (hit(first, 10)) firstOnly10++;
     else if (hit(last, 10)) lastOnly10++;

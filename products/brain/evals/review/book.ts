@@ -1,9 +1,11 @@
 /** Mixed-format held-out review. Only the builder and scorer need this module. */
+
 import { randomBytes } from "node:crypto";
 import { utils, write } from "@e965/xlsx";
 import { Brain, createBrain, type Db, type FeedInput } from "../../src/index.js";
 import { sha } from "../../src/rules/text.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 
 export const question =
   "Across Juniper II, which diligence exceptions cost us the most relative to the approved plan? Reconcile every investment, distinguish actual losses, identify uncertainty and recommend what to change before our next vote. Test sensitivity to the largest miss.";
@@ -51,7 +53,7 @@ export function book(seed: string) {
     const order = [...a];
     for (let j = order.length - 1; j > 0; j--) {
       const k = random(j + 1);
-      [order[j], order[k]] = [order[k]!, order[j]!];
+      [order[j], order[k]] = [must(order[k]), must(order[j])];
     }
     return order;
   };
@@ -60,7 +62,7 @@ export function book(seed: string) {
     const capital = 8 + random(19);
     const plan = capital + 9 + random(21);
     const state = j < 9 ? "closed" : j === 9 ? "disputed" : "open";
-    const exception = j === 8 ? "none" : controls[j % 3]!;
+    const exception = j === 8 ? "none" : must(controls[j % 3]);
     const cash =
       j < 9
         ? j === 0
@@ -69,7 +71,7 @@ export function book(seed: string) {
             ? plan + 5
             : plan - random(18) - 3
         : null;
-    return { code, company: legal[j]! + " Ltd", capital, plan, state, exception, cash };
+    return { code, company: must(legal[j]) + " Ltd", capital, plan, state, exception, cash };
   });
   return { rows, shuffle };
 }
@@ -163,7 +165,7 @@ export async function build(db: Db, seed = randomBytes(16).toString("hex")) {
     new Uint8Array(write(workbook, { type: "array", bookType: "xlsx" }) as ArrayBuffer),
     { metadata: { fund: "Juniper II", status: "final" } },
   );
-  ids.statement = statement.id!;
+  ids.statement = must(statement.id);
   await feed({
     key: "revision",
     title: "Juniper II finance correction",
@@ -172,11 +174,11 @@ export async function build(db: Db, seed = randomBytes(16).toString("hex")) {
     at: "2026-02-12",
     text:
       "Signed adjustment. For " +
-      rows[0]!.company +
+      must(rows[0]).company +
       " replace the statement receipt with USD " +
-      rows[0]!.cash +
+      must(rows[0]).cash +
       " million. " +
-      rows[9]!.company +
+      must(rows[9]).company +
       " has competing bank confirmations for USD 35m and 24m. Disputed. No final amount. All other posted values stand.",
   });
   await feed({
@@ -185,7 +187,7 @@ export async function build(db: Db, seed = randomBytes(16).toString("hex")) {
     at: "2026-03-23",
     kind: "chat",
     metadata: { status: "draft" },
-    text: "Unapproved. What if " + rows[1]!.code + " should have been forecast at 90 instead?",
+    text: "Unapproved. What if " + must(rows[1]).code + " should have been forecast at 90 instead?",
   });
   await feed({
     key: "outside",
@@ -201,7 +203,7 @@ export async function build(db: Db, seed = randomBytes(16).toString("hex")) {
       kind: "note",
       text:
         "Open questions regarding diligence exceptions and approved plan for " +
-        rows[i % rows.length]!.code +
+        must(rows[i % rows.length]).code +
         ". No decision.",
     });
   return { brain: b.caller.brain.id, seed, ids };

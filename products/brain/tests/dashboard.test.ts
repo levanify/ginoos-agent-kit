@@ -1,5 +1,7 @@
 /** Every page of the dashboard in a real browser, as people use it, with the real server behind it. */
+
 import { fileURLToPath } from "node:url";
+import { must } from "@agent-kit/testing";
 import type { Page } from "playwright";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { browser } from "./browser.js";
@@ -205,7 +207,7 @@ it("has every page of a brain in the table", () =>
     expect(pages.sort()).toEqual(Object.keys(PAGES).sort());
   }));
 it.each(Object.keys(PAGES))('page "%s" shows what it is for, and its buttons work', (name) =>
-  visit(mei, here(ID[name] ? `${name}/${ID[name]}` : name), PAGES[name]!),
+  visit(mei, here(ID[name] ? `${name}/${ID[name]}` : name), must(PAGES[name])),
 );
 
 it("keeps what was typed when something beside it is pressed", async () => {

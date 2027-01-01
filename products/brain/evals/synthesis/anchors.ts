@@ -1,7 +1,9 @@
 /** Controlled mechanism test. The only cross-name mapping comes from the signed register. */
+
 import { Brain, createBrain, openDb, searchVariants } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { portfolio } from "./portfolio.js";
 const { sources } = portfolio("dev");
 const db = await openDb(await benchmarkDatabase());
@@ -32,13 +34,13 @@ try {
     );
     if (gold.length !== 3) throw new Error("Invalid scoring key");
     const trials = {
-      project: [project!],
+      project: [must(project)],
       register: [project + " " + company],
-      separate: [project!, company!],
+      separate: [must(project), must(company)],
       records: [project + " diligence", project + " signed vote", company + " settlement"],
     };
     for (const [mode, queries] of Object.entries(trials)) {
-      const candidates = await searchVariants(brain, { query: queries[0]! }, queries.slice(1));
+      const candidates = await searchVariants(brain, { query: must(queries[0]) }, queries.slice(1));
       const found = candidates.map((c) => ids.get(c.id));
       const hits = (k: number) => gold.filter((d) => found.slice(0, k).includes(d.id)).length;
       rows.push({

@@ -1,5 +1,7 @@
 /** Post-study working paper. Only recorded open responses and the public prompts are used. */
+
 import { equal, ok } from "node:assert/strict";
+import { must } from "../must.js";
 import type { Question } from "./contract.js";
 import type { Trial } from "./grade.js";
 import { ledger } from "./reader.js";
@@ -18,21 +20,21 @@ const receipts = await get<{ request: [string, { id?: string }]; reply: Message 
   "receipts",
 );
 const opened = new Map(
-  receipts.filter((r) => r.request[0] === "open").map((r) => [r.request[1].id!, r.reply.text]),
+  receipts.filter((r) => r.request[0] === "open").map((r) => [must(r.request[1].id), r.reply.text]),
 );
 const trials = await get<Trial[]>(folder, "focus");
 const tables = new Map<string, Map<string, { text: string; id: string }>>();
 for (const q of prompts.filter((t) => t.fields.includes("signalControl"))) {
-  const path = trials.find((t) => t.id === q.id && t.budget === 100)!;
+  const path = must(trials.find((t) => t.id === q.id && t.budget === 100));
   for (const step of path.trace) {
     if (!step.id) continue;
-    const text = opened.get(step.id)!;
+    const text = must(opened.get(step.id));
     const issuer = /^From: (\w+)@aster\.example$/m.exec(text)?.[1];
     const name = /(\w+) FY(\d{4}) \| /.exec(text);
-    ok(issuer && name && name[1] === q.scope[0]!.mandate);
+    ok(issuer && name && name[1] === must(q.scope[0]).mandate);
     const group = name[1] + "/" + name[2];
     if (!tables.has(group)) tables.set(group, new Map());
-    const row = tables.get(group)!;
+    const row = must(tables.get(group));
     ok(!row.has(issuer));
     row.set(issuer, { text, id: step.id });
   }

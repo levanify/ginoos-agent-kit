@@ -1,8 +1,10 @@
 /** Files that take a document parser, read through the client that ships, against a service that behaves badly. */
+
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { docParser } from "@agent-doc-parser/client";
+import { must } from "@agent-kit/testing";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { Brain } from "../src/index.js";
@@ -39,14 +41,14 @@ class Service {
     if (pathname === "/ready") return new Response("ok");
     if (new Headers(init?.headers).get("x-api-key") !== this.key)
       return new Response("no", { status: 401 });
-    const id = pathname.split("/").at(-1)!;
+    const id = must(pathname.split("/").at(-1));
     if (pathname.startsWith("/v1/result/"))
       return Response.json({
         status: "success",
         document: { md_content: this.texts.get(id) },
         errors: [],
       });
-    const form = init!.body as FormData;
+    const form = must(init).body as FormData;
     const file = form.get("files") as File;
     const text = await file.text();
     const task = `t${this.sent.push(file.name)}`;
@@ -85,7 +87,8 @@ const picture = (text: string) =>
   new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...strToU8(`:${text}`)]);
 const scan = (text: string) => new Uint8Array([0x49, 0x49, 0x2a, 0x00, ...strToU8(`:${text}`)]);
 const poison = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...strToU8("POISON")]);
-const open = async (id: string | null) => (await brain.open(id!)) as Opened & { kind: "source" };
+const open = async (id: string | null) =>
+  (await brain.open(must(id))) as Opened & { kind: "source" };
 const finds = async (query: string) => (await brain.search({ query })).passages.map((p) => p.title);
 /** The parser reads something else in between, so it is not the parser. */
 const works = async (n: number) => {
@@ -171,7 +174,7 @@ it("a file it never finishes holds up none behind it, is tried less and less, an
   await later();
   await brain.tend();
   expect(service.sent).toHaveLength(all);
-  expect((await brain.file(bad.id!)).bytes).toEqual(poison);
+  expect((await brain.file(must(bad.id))).bytes).toEqual(poison);
   // Whoever feeds it again asks for another try.
   service.healed = true;
   expect(await brain.feedFile("budget.ods", poison)).toMatchObject({
@@ -192,7 +195,7 @@ it("a file it never finishes waits longer each time, also in a brain where nothi
       "select extract(epoch from reading_until - now())::float / 60 as minutes from sources where id = $1",
       [bad.id],
     );
-    waits.push(r!.minutes);
+    waits.push(must(r).minutes);
     await later();
   }
   for (const [n, least] of [10, 60, 360, 2160, 2160].entries()) {
@@ -259,7 +262,7 @@ it("an original that the store does not give holds up nothing, waits, and can be
     brain.caller,
   );
   const r = await brain.feedFile("scan.png", picture("Permit PX-7731"));
-  bad = r.id!;
+  bad = must(r.id);
   for (let n = 0; n < 9; n++) await brain.feedFile(`scan ${n}.png`, picture(`Number ${n}`));
   fault = "refused";
   expect(await brain.tend()).toMatchObject({

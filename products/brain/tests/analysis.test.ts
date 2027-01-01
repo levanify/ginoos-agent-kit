@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, it, expect } from "vitest";
 import { analysisWorkspace, searchVariants, type AnalysisTemplate, type Db } from "../src/index.js";
 import { passages } from "../src/rules/text.js";
@@ -52,7 +53,7 @@ it("validates quotations and never collapses conflicting or missing cells into a
   expect(result.rows[0]?.cells.cost?.value).toBeNull();
   expect(result.rows[0]?.cells.cost?.evidence).toHaveLength(2);
   expect((await work.run(scope, { maxDocuments: 1 })).complete).toBe(false);
-  await brain.erase(second.id!);
+  await brain.erase(must(second.id));
   expect((await work.run(scope)).rows[0]?.cells.cost?.value).toBe(4);
   expect(() =>
     analysisWorkspace(

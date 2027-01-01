@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { book } from "../evals/review/book.js";
 import { evaluate, type Submission } from "../evals/review/grade.js";
@@ -44,7 +45,7 @@ it("grades a retrospective against the records opened at submission", () => {
   reply.calls.pop();
   for (const row of reply.answer.cases) row.cite = row.cite.filter((id) => id !== ids.revision);
   expect(evaluate(reply, key)).toMatchObject({ exact: 60, completeEvidence: 10, supported: 10 });
-  const one = reply.answer.cases[0]!;
+  const one = must(reply.answer.cases[0]);
   one.plan += 1;
   expect(evaluate(reply, key)).toMatchObject({ exact: 59 });
   reply.answer.cases.push(one);

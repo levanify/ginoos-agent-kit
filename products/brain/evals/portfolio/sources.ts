@@ -1,7 +1,9 @@
 /** Input visibility checks, not claim-graph or organiser grades. */
+
 import { readFile, writeFile } from "node:fs/promises";
 import { openDb, Brain, createBrain, type FeedInput } from "../../src/index.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import { S as facts } from "../stress/facts.js";
 import { S as headers } from "../stress/headers.js";
 import { S as long } from "../stress/long.js";
@@ -38,19 +40,23 @@ async function people() {
     const search = async (query: string) => {
       if (!cache.has(query))
         cache.set(query, [...hits(await read("search", { query })).keys()].slice(0, 10));
-      return cache.get(query)!;
+      return must(cache.get(query));
     };
     for (const m of mentions) {
       const id = byCrane.get(m.n);
       if (!id) throw new Error("Missing source label");
       const direct = await search("crane " + m.n);
       if (direct.includes(id)) found++;
-      const home = docs.find((d) => d.text.includes("crane " + m.n))!;
+      const home = must(docs.find((d) => d.text.includes("crane " + m.n)));
       const person =
-        m.words === "You" ? home.to![0]! : /^(I|我)$/.test(m.words) ? home.author! : m.words;
-      const named = await search(person.split("<")[0]!.trim());
+        m.words === "You"
+          ? must(must(home.to)[0])
+          : /^(I|我)$/.test(m.words)
+            ? must(home.author)
+            : m.words;
+      const named = await search(must(person.split("<")[0]).trim());
       const others = new Set(
-        mentions.filter((other) => other.who === m.who).map((other) => byCrane.get(other.n)!),
+        mentions.filter((other) => other.who === m.who).map((other) => must(byCrane.get(other.n))),
       );
       others.delete(id);
       for (const source of others) {

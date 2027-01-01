@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -41,7 +42,7 @@ class Labels implements Organiser {
 }
 async function fresh(input: { facts?: boolean; labels?: boolean } = {}) {
   const { people, join } = crew();
-  const caller = await createBrain(db, (await people.identity(join("Mei").id))!, {
+  const caller = await createBrain(db, must(await people.identity(join("Mei").id)), {
     name: "Test",
     domains: ["acme.example"],
     ...input,
@@ -231,7 +232,7 @@ describe("the switches", () => {
       `insert into claims (brain_id, id, subject, relation, text, trust, length, terms) values ($1, 'c_1', 'e_1', 'risk', 'Late.', 2, 1, '')`,
       [facts],
     );
-    await old.exec(MIGRATIONS[at]!);
+    await old.exec(must(MIGRATIONS[at]));
     expect((await old.query("select facts, labels from brains order by id")).rows).toEqual([
       { facts: true, labels: null },
       { facts: false, labels: true },

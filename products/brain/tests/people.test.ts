@@ -1,4 +1,5 @@
 /** Who is who when mail is as messy as it is. Each of these went wrong with a real model before it was a test. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import type { Brain } from "../src/index.js";
@@ -87,16 +88,17 @@ describe("a reply", () => {
       "Sam <sam@lifts.example>",
       "ops@acme.example",
     );
-    const reply = (
-      await send("RE: AW: Safety audit", "Yes, I will do it.", "2026-03-02", DAVID, MEI)
-    ).id!;
-    const late = (await send("Re: Safety audit", "Yes, next year too.", "2026-12-02", DAVID, MEI))
-      .id!;
+    const reply = must(
+      (await send("RE: AW: Safety audit", "Yes, I will do it.", "2026-03-02", DAVID, MEI)).id,
+    );
+    const late = must(
+      (await send("Re: Safety audit", "Yes, next year too.", "2026-12-02", DAVID, MEI)).id,
+    );
     expect((await brain.linked(reply)).around.map((x) => x.title)).toEqual(["Safety audit"]);
     // A subject comes back in other years, for something else.
     expect((await brain.linked(late)).around).toEqual([]);
     await brain.tend({ skills: false });
-    const seen = model.asked[0]!.user;
+    const seen = must(model.asked[0]).user;
     expect(seen.slice(seen.indexOf("RE: AW: Safety audit"))).toMatch(
       /CONTEXT[\s\S]*Can you own the crane safety audit\?[\s\S]*END OF CONTEXT\][\s\S]*Yes, I will do it\./,
     );
@@ -205,7 +207,7 @@ describe("people", () => {
           ...leaves(name),
           claims: leaves(name).claims.map((c) => ({
             ...c,
-            quote: m.text.split(".")[0]!,
+            quote: must(m.text.split(".")[0]),
             text: `${name}: ${m.text}`,
           })),
         }),
@@ -378,7 +380,7 @@ describe("people", () => {
     await brain.tend({ skills: false });
     await brain.feed(mail("David, who leads Project Lantern, ordered twelve cranes."));
     await brain.tend({ skills: false });
-    expect(model.asked.at(-1)!.user).toMatch(/^K\d+\. David Tan/m);
+    expect(must(model.asked.at(-1)).user).toMatch(/^K\d+\. David Tan/m);
   });
 });
 
@@ -393,11 +395,11 @@ describe('what an email says about "you" and "I"', () => {
       }),
     );
     await brain.tend({ skills: false });
-    const asked = model.asked[0]!.user;
+    const asked = must(model.asked[0]).user;
     expect(asked).toContain(
       "From: Mei Lin <mei@acme.example>\nTo: David Tan <david@acme.example>\nCc: Priya Nair <priya@acme.example>",
     );
-    const o = await brain.open(id!);
+    const o = await brain.open(must(id));
     expect(o.kind === "source" && [o.source.to, o.source.cc, o.source.people.length]).toEqual([
       ["David Tan <david@acme.example>"],
       ["Priya Nair <priya@acme.example>"],
@@ -728,9 +730,9 @@ describe("a claim", () => {
     expect((await brain.related("Fund Capital")).links).toHaveLength(1);
     expect((await brain.related("Fund Capital", { to: "Kestrel" })).links).toHaveLength(1);
     expect((await brain.graph()).nodes).toHaveLength(4);
-    const c = (await brain.search({ query: "Kestrel sale" })).claims[0]!;
+    const c = must((await brain.search({ query: "Kestrel sale" })).claims[0]);
     const right = await brain.correct(c.id, { text: "Acme bought Borealis from Kestrel in cash." });
-    const now = await brain.open(right.claimId!);
+    const now = await brain.open(must(right.claimId));
     expect(now.kind === "claim" && now.claim.also.map((e) => e.name)).toEqual([
       "Kestrel",
       "Fund Capital",
@@ -792,7 +794,9 @@ describe("a claim", () => {
     const names = (g: Awaited<ReturnType<Brain["graph"]>>) => {
       const of = new Map(g.nodes.map((n) => [n.id, n.name]));
       return g.links.map((l) => [
-        [of.get(l.from), of.get(l.to)].toSorted((a, b) => a!.localeCompare(b!)).join(" and "),
+        [of.get(l.from), of.get(l.to)]
+          .toSorted((a, b) => must(a).localeCompare(must(b)))
+          .join(" and "),
         l.sources,
       ]);
     };
@@ -810,9 +814,11 @@ describe("a claim", () => {
     expect(await brain.graph({ sources: 3 })).toMatchObject({ nodes: [], links: [] });
     expect((await brain.graph({ crowded: true })).links).toHaveLength(26);
     // A claim that no longer holds is no link.
-    const old = (await brain.search({ query: "Corvid rents" })).claims.find((c) =>
-      c.text.startsWith("Corvid"),
-    )!;
+    const old = must(
+      (await brain.search({ query: "Corvid rents" })).claims.find((c) =>
+        c.text.startsWith("Corvid"),
+      ),
+    );
     await brain.correct(old.id, { wrong: true });
     expect(names(await brain.graph())).toEqual([["Acme and Borealis", 2]]);
   });
@@ -946,7 +952,7 @@ it("someone of a customer does not lose their job to whoever looks after that cu
   const page = await brain.open("Corvane");
   const claims = page.kind === "entity" ? page.claims : [];
   expect(
-    claims.map((c) => [c.text, c.status]).toSorted((a, b) => a[0]!.localeCompare(b[0]!)),
+    claims.map((c) => [c.text, c.status]).toSorted((a, b) => must(a[0]).localeCompare(must(b[0]))),
   ).toEqual([
     ["I now buy transport for Corvane.", "current"],
     ["Mei looks after Corvane now.", "past"],
@@ -964,7 +970,7 @@ it("a mail with an empty entry among those it went to is still taken", async () 
       thread: [""],
     }),
   );
-  expect(await brain.open(fed.id!)).toMatchObject({
+  expect(await brain.open(must(fed.id))).toMatchObject({
     kind: "source",
     source: {
       people: [MEI, "Tom Berg <tom@acme.example>"],

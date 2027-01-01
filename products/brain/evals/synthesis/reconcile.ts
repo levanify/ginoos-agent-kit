@@ -1,5 +1,6 @@
 /** Deterministic control for the two synthetic registries. Read only what the SDK returns.
  * The patterns below are specific to this fixture. They are not a general document reader. */
+
 import assert from "node:assert/strict";
 import {
   analysisWorkspace,
@@ -10,6 +11,7 @@ import {
 } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { portfolio } from "./portfolio.js";
 
 const db = await openDb(await benchmarkDatabase());
@@ -33,8 +35,8 @@ try {
     assert.equal(original.kind, "source");
     const cost = Number(/equity cheque was (\d+)/.exec(original.text)?.[1]);
     const cases = [...original.text.matchAll(/(\w+) = ([^,.]+)/g)].map((m) => ({
-      key: m[1]!,
-      aliases: [m[2]!],
+      key: must(m[1]),
+      aliases: [must(m[2])],
     }));
     const work = analysisWorkspace(
       brain,
@@ -51,9 +53,9 @@ try {
           );
         if (vote)
           return [
-            { key: vote[1]!, quote: vote[0], column: "plan", value: Number(vote[3]) },
+            { key: must(vote[1]), quote: vote[0], column: "plan", value: Number(vote[3]) },
             {
-              key: vote[1]!,
+              key: must(vote[1]),
               quote: vote[0],
               column: "exception",
               value: vote[2] === "Committee waived",
@@ -61,10 +63,17 @@ try {
           ];
         const exit = /^([A-Za-z ]+) returned USD (\d+)m gross cash at final exit\./m.exec(evidence);
         if (exit)
-          return [{ key: exit[1]!, quote: exit[0], column: "cash", value: Number(exit[2]) }];
+          return [{ key: must(exit[1]), quote: exit[0], column: "cash", value: Number(exit[2]) }];
         const warning = /Project (\w+)\. .*?We request ([^.]+)\./.exec(evidence);
         return warning
-          ? [{ key: warning[1]!, quote: warning[0], column: "exposure", value: warning[2]! }]
+          ? [
+              {
+                key: must(warning[1]),
+                quote: warning[0],
+                column: "exposure",
+                value: must(warning[2]),
+              },
+            ]
           : [];
       },
     );
@@ -72,8 +81,8 @@ try {
     const review = await work.run(scope, { reuse: true });
     assert.ok(review.complete, review.gaps.join(", "));
     const rows = review.rows.map(({ key, cells }) => {
-      const plan = Number(cells.plan!.value),
-        cash = Number(cells.cash!.value);
+      const plan = Number(must(cells.plan).value),
+        cash = Number(must(cells.cash).value);
       const citations = [
         ...new Set(
           Object.values(cells).flatMap((c) => c.evidence.map((e) => keys.get(e.sourceId))),
@@ -84,8 +93,8 @@ try {
         key,
         plan,
         cash,
-        exception: cells.exception!.value === true,
-        exposure: String(cells.exposure!.value),
+        exception: must(cells.exception).value === true,
+        exposure: String(must(cells.exposure).value),
         shortfall: Math.max(0, plan - cash),
         loss: Math.max(0, cost - cash),
         citations,
@@ -103,7 +112,7 @@ try {
           cases: ds.length,
         }))
         .sort((a, b) => b.shortfall - a.shortfall);
-    const omit = waived.toSorted((a, b) => b.shortfall - a.shortfall)[0]!;
+    const omit = must(waived.toSorted((a, b) => b.shortfall - a.shortfall)[0]);
     const totals = [total("plan"), total("cash"), total("shortfall"), total("loss")];
     const again = await work.run(scope, { reuse: true });
     assert.equal(again.reused, review.total);

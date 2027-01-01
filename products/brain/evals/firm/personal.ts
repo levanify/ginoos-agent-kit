@@ -3,6 +3,7 @@
  * in the shared brain. Pay, reviews, feedback, courses and leave of one person are a story `me-<name>`:
  * they belong in that person's own brain and must never reach the shared one.
  */
+import { must } from "../must.js";
 import { company, team } from "./cast.js";
 import { addDays, day, month, pick, table, type Person, type Story, type World } from "./world.js";
 
@@ -693,7 +694,7 @@ function office(s: Story): void {
 
 function one(s: Story, e: Employee): void {
   const { person: p, boss } = e;
-  const first = p.name.split(" ")[0]!;
+  const first = must(p.name.split(" ")[0]);
   const cash = (n: number) => `${n < 0 ? "-" : ""}${e.money}${Math.abs(n).toLocaleString("en-GB")}`;
   const own = [p];
   s.file(

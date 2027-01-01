@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { must } from "../must.js";
 import { handoffs } from "../scorecard/handoffs.js";
 import { ever, multi, scifact, harbour, type Suite } from "../scorecard/suites.js";
 import { Book, type Task } from "../synthesis/case.js";
@@ -46,7 +47,7 @@ export async function suite(name: string, data: string): Promise<Suite & { tasks
       return {
         docs: articles.map((d) => ({
           key: d.id,
-          title: d.contents.split("\n")[0]!.slice(0, 300) || d.url,
+          title: must(d.contents.split("\n")[0]).slice(0, 300) || d.url,
           text: d.contents,
         })),
         questions,
@@ -156,7 +157,7 @@ export async function suite(name: string, data: string): Promise<Suite & { tasks
           id: String(q.id),
           kind: "mail",
           query: q.question,
-          gold: [...new Set(q.message_ids.map((id) => key.get(id)!))],
+          gold: [...new Set(q.message_ids.map((id) => must(key.get(id))))],
         })),
       };
     }

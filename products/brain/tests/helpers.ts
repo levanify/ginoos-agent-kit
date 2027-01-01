@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import { must } from "@agent-kit/testing";
 import { inject } from "vitest";
 import { openDb, type Db } from "../src/index.js";
 import { hostedDatabase } from "./pooler.js";
@@ -115,7 +116,7 @@ export async function newBrain(
   models: Partial<Models> = {},
 ): Promise<{ brain: Brain; caller: Caller; as: (role: Role) => Brain }> {
   const { people, join } = crew();
-  const caller = await createBrain(db, (await people.identity(join("Mei").id))!, {
+  const caller = await createBrain(db, must(await people.identity(join("Mei").id)), {
     name: "Test",
     domains: ["acme.example"],
     facts: !!models.organiser,

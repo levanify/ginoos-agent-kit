@@ -1,7 +1,9 @@
 /** Independent scale probe on short normalized mail and chat originals, no question keys. */
+
 import { Brain, createBrain, openDb, type FeedInput } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { bulk } from "../portfolio/load.js";
 
 function* messages(start: number, end: number): Generator<FeedInput> {
@@ -41,11 +43,13 @@ try {
     if (count !== n - prior) throw new Error("Missing inputs");
     const ingestMs = Math.round(performance.now() - start);
     await db.admin.query("analyze sources");
-    const size = (
-      await db.admin.query<{ bytes: string }>(
-        "select pg_database_size(current_database())::text as bytes",
-      )
-    ).rows[0]!.bytes;
+    const size = must(
+      (
+        await db.admin.query<{ bytes: string }>(
+          "select pg_database_size(current_database())::text as bytes",
+        )
+      ).rows[0],
+    ).bytes;
     console.log(
       JSON.stringify({
         n,
@@ -76,7 +80,9 @@ try {
               result.total !== (task === "sender" ? 0.8 : 1) * (n / 1000) ||
               result.missing.length ||
               (task === "timeline" &&
-                result.sources.some((s, j) => j > 0 && s.at! < result.sources[j - 1]!.at!))
+                result.sources.some(
+                  (s, j) => j > 0 && must(s.at) < must(must(result.sources[j - 1]).at),
+                ))
             )
               throw new Error("Wrong population or order at " + n);
           }
@@ -95,8 +101,8 @@ try {
             task,
             concurrency,
             samples: times.length,
-            medianMs: Math.round((times[9]! + times[10]!) / 2),
-            p95Ms: Math.round(times[18]!),
+            medianMs: Math.round((must(times[9]) + must(times[10])) / 2),
+            p95Ms: Math.round(must(times[18])),
           }),
         );
       }

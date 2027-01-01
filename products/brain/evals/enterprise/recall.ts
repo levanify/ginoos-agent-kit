@@ -3,8 +3,10 @@
  * are shown as passages and the rest, up to 25, in one line each.
  *   tsx evals/enterprise/recall.ts <db> <questions.jsonl> <dev|test> [show]
  */
+
 import { readFile } from "node:fs/promises";
 import { Brain, openDb, type Caller } from "../../src/index.js";
+import { must } from "../must.js";
 
 const [url = "", file = "", part = "dev", show] = process.argv.slice(2);
 interface Q {
@@ -61,7 +63,7 @@ const line = (name: string, rs: typeof rows) =>
   console.log(
     name.padEnd(28),
     String(rs.length).padStart(4),
-    ...cuts.map((k, i) => `@${k} ${(100 * mean(rs.map((r) => r.found[i]!))).toFixed(1)}`),
+    ...cuts.map((k, i) => `@${k} ${(100 * mean(rs.map((r) => must(r.found[i])))).toFixed(1)}`),
   );
 for (const t of [...new Set(rows.map((r) => r.q.question_type))].sort())
   line(
@@ -71,10 +73,10 @@ for (const t of [...new Set(rows.map((r) => r.q.question_type))].sort())
 line("ALL", rows);
 const ms = rows.map((r) => r.ms).sort((a, b) => a - b);
 console.log(
-  `median ${Math.round(ms[ms.length >> 1]!)} ms, slowest ${Math.round(ms.at(-1)!)} ms; ${mean(rows.map((r) => r.shown)).toFixed(1)} shown as passages`,
+  `median ${Math.round(must(ms[ms.length >> 1]))} ms, slowest ${Math.round(must(ms.at(-1)))} ms; ${mean(rows.map((r) => r.shown)).toFixed(1)} shown as passages`,
 );
 if (show)
-  for (const r of rows.filter((r) => r.found.at(-1)! < 1))
+  for (const r of rows.filter((r) => must(r.found.at(-1)) < 1))
     console.log(
       r.q.question_id,
       r.q.question_type,

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { must } from "../must.js";
 import { opened, type Call } from "./mcp.js";
 import { root } from "./paths.js";
 import { groups, validate, type Answer } from "./questions.js";
@@ -7,19 +8,21 @@ import { controls, type Fund, type Deal } from "./world.js";
 const miss = (d: Deal) => Math.max(0, d.plan - d.cash);
 const sum = (rows: Deal[], field: (d: Deal) => number) => rows.reduce((n, d) => n + field(d), 0);
 const rank = (rows: Deal[]) =>
-  controls
-    .map((control) => {
-      const cases = rows.filter((d) => d.control === control);
-      return { control, total: sum(cases, miss), count: cases.filter((d) => miss(d) > 0).length };
-    })
-    .sort((a, b) => b.total - a.total || a.control.localeCompare(b.control))[0]!;
+  must(
+    controls
+      .map((control) => {
+        const cases = rows.filter((d) => d.control === control);
+        return { control, total: sum(cases, miss), count: cases.filter((d) => miss(d) > 0).length };
+      })
+      .sort((a, b) => b.total - a.total || a.control.localeCompare(b.control))[0],
+  );
 
 export function expected(deals: Deal[]) {
   const live = deals.filter((d) => d.status === "realised"),
     waived = live.filter((d) => d.waived);
-  const worst = waived.toSorted(
-    (a, b) => miss(b) - miss(a) || a.project.localeCompare(b.project),
-  )[0]!;
+  const worst = must(
+    waived.toSorted((a, b) => miss(b) - miss(a) || a.project.localeCompare(b.project))[0],
+  );
   const main = rank(waived),
     next = rank(waived.filter((d) => d !== worst));
   const action = new Map([
@@ -47,14 +50,14 @@ export function expected(deals: Deal[]) {
       live.filter((d) => d.lead === lead).length,
     ]),
     limits: ["unknown", "unknown", "unknown"],
-    decision: [next.control, action.get(next.control)!],
+    decision: [next.control, must(action.get(next.control))],
   };
 }
 
 export function score(fund: Fund, keys: Record<string, string>, calls: Call[], answer?: Answer) {
   const gold = expected(fund.deals),
     seen = opened(calls);
-  const byName = (key: string) => keys[fund.name + "-" + key]!;
+  const byName = (key: string) => must(keys[fund.name + "-" + key]);
   const every = ["register", "minutes", "settlement", "warnings"];
   if (every.some((key) => !byName(key)) || new Set(every.map(byName)).size !== 4)
     throw new Error("Missing or duplicate source ids");

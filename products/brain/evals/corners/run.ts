@@ -4,6 +4,7 @@
  *   HAY=1 tsx evals/corners/run.ts feed <folder>              among the thousands of papers of the investment firm of evals/firm
  *   tsx evals/corners/run.ts ask <folder> <agent model> <label> [only cases that start with, ...]
  */
+
 import { readFile, rm } from "node:fs/promises";
 import { createBrain } from "../../src/index.js";
 import { Brain } from "../../src/index.js";
@@ -12,6 +13,7 @@ import { organiserFrom } from "../../src/index.js";
 import { sha } from "../../src/rules/text.js";
 import { bench, idsOf } from "../bench.js";
 import { build } from "../firm/build.js";
+import { must } from "../must.js";
 import { quiz } from "../quiz.js";
 import { CASES, TODAY } from "./world.js";
 
@@ -31,7 +33,7 @@ if (act === "feed") {
   });
   const brain = new Brain(
     db,
-    { organiser: rest[0] ? organiserFrom(rest[0])! : null, embedder: null },
+    { organiser: rest[0] ? must(organiserFrom(rest[0])) : null, embedder: null },
     caller,
   );
   if (process.env.HAY) {
@@ -48,7 +50,7 @@ if (act === "feed") {
         key: `hay:${d.id}`,
         kind: d.kind,
         title: d.title,
-        text: d.text ?? texts.get(d.id)!,
+        text: d.text ?? must(texts.get(d.id)),
         author: d.author,
         people: d.people,
         at: d.at,
@@ -75,7 +77,7 @@ if (act === "ask") {
   const questions = chosen(only).flatMap(([, c]) => c.questions);
   await quiz(
     db,
-    questions.map((q) => ({ ...q, brain: brain!, system })),
+    questions.map((q) => ({ ...q, brain: must(brain), system })),
     { model, label },
   );
   await db.close();

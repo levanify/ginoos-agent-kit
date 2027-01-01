@@ -1,16 +1,17 @@
 /** Model-free reader policies. Only MCP output, never the corpus, reference labels or expected answers. */
+
 import { words } from "../../src/rules/text.js";
+import { must } from "../must.js";
 import type { ReadTool } from "./mcp.js";
 
 export function hits(result: string) {
   const matches = [...result.matchAll(/^(?:--- .*?\(.*?\b|- )(s_[a-f0-9]{16})(?=#|,|\))/gm)];
   const texts = new Map<string, string>();
   for (const [i, m] of matches.entries()) {
-    const body = result
-      .slice(m.index, matches[i + 1]?.index)
-      .split("\nMORE THAT MATCHES")[0]!
-      .replace(/s_[0-9a-f]+(#\d+)?/g, "");
-    texts.set(m[1]!, (texts.get(m[1]!) ?? "") + body);
+    const body = must(
+      result.slice(m.index, matches[i + 1]?.index).split("\nMORE THAT MATCHES")[0],
+    ).replace(/s_[0-9a-f]+(#\d+)?/g, "");
+    texts.set(must(m[1]), (texts.get(must(m[1])) ?? "") + body);
   }
   return texts;
 }

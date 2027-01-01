@@ -1,4 +1,5 @@
 /** Operator-only scoring key. No values or evidence paths are available in the prompt. */
+import { must } from "../must.js";
 import { hash } from "../scorecard/suites.js";
 import { fileKey, mandates, random, type Batch, type Cohort } from "./archive.js";
 import type { Answer, Period, Question } from "./contract.js";
@@ -12,8 +13,8 @@ export type Key = {
 };
 type Deal = Cohort["deals"][number] & { c: Cohort; ref: string };
 const sum = (a: Deal[], f: (r: Deal) => number) => a.reduce((n, r) => n + f(r), 0);
-const short = (r: Deal) => Math.max(0, r.plan - r.cash!);
-const loss = (r: Deal) => Math.max(0, r.capital - r.cash!);
+const short = (r: Deal) => Math.max(0, r.plan - must(r.cash));
+const loss = (r: Deal) => Math.max(0, r.capital - must(r.cash));
 const prior = (r: Deal) => !!r.warning && r.warning < r.c.voted;
 const waived = (r: Deal) => r.waiver !== "None";
 const ratio = (n: number, d: number) => (d ? Math.round((n * 100) / d) / 100 : null);
@@ -23,7 +24,7 @@ const rows = (cohorts: Cohort[]): Deal[] =>
 const settled = (ds: Deal[]) => ds.filter((d) => d.state === "settled");
 const funded = (ds: Deal[]) => ds.filter((d) => d.state !== "declined");
 const top = (ds: Deal[], f = short) =>
-  ds.toSorted((a, b) => f(b) - f(a) || a.ref.localeCompare(b.ref))[0]!;
+  must(ds.toSorted((a, b) => f(b) - f(a) || a.ref.localeCompare(b.ref))[0]);
 function leaders(ds: Deal[], group: (d: Deal) => string, metric: (ds: Deal[]) => number) {
   return [...Map.groupBy(ds, group)]
     .map(([name, page]) => ({ name, score: metric(page), n: page.length }))
@@ -45,8 +46,8 @@ export function questions(cohorts: Cohort[], seed: string) {
   for (const [i, book] of mandates.entries()) {
     const { mix } = random(seed + "/brief/" + book);
     const years = mix(cohorts.filter((c) => c.mandate === book));
-    const at = (n: number) => period(book, years[n]!.year);
-    const other = mandates[(i + 1) % mandates.length]!;
+    const at = (n: number) => period(book, must(years[n]).year);
+    const other = must(mandates[(i + 1) % mandates.length]);
     const decade = period(book, 2015, 2024);
     const pair = [decade, period(other, 2015, 2024)];
     const span = (offset: number, count: number) => {
@@ -84,7 +85,8 @@ export function questions(cohorts: Cohort[], seed: string) {
       };
       keys.push({ family, group: book, question, expected, required });
     };
-    const pick = (n: number, state: string) => rows([years[n]!]).find((d) => d.state === state)!;
+    const pick = (n: number, state: string) =>
+      must(rows([must(years[n])]).find((d) => d.state === state));
     const one = pick(0, "settled");
     add(
       "dossier",
@@ -113,7 +115,7 @@ export function questions(cohorts: Cohort[], seed: string) {
       }),
       two.project,
     );
-    const three = rows([years[2]!]).find((r) => r.state === "settled" && r.corrected)!;
+    const three = must(rows([must(years[2])]).find((r) => r.state === "settled" && r.corrected));
     add(
       "dossier",
       at(2),
@@ -122,12 +124,12 @@ export function questions(cohorts: Cohort[], seed: string) {
       () => ({
         obligor: three.legal,
         finalCash: three.cash,
-        adjustment: three.cash! - three.preliminary,
+        adjustment: must(three.cash) - three.preliminary,
         capitalLoss: loss(three),
       }),
       three.project,
     );
-    const four = rows(years).find((d) => d.state === (i % 2 ? "open" : "disputed"))!;
+    const four = must(rows(years).find((d) => d.state === (i % 2 ? "open" : "disputed")));
     add(
       "dossier",
       period(book, four.c.year),
@@ -151,7 +153,7 @@ export function questions(cohorts: Cohort[], seed: string) {
       five.project,
     );
     for (const k of [3, 5, 7]) {
-      const c = years[k]!,
+      const c = must(years[k]),
         s = c.shift;
       add(
         "handoff",
@@ -159,7 +161,7 @@ export function questions(cohorts: Cohort[], seed: string) {
         "Who completed the operations review? Trace that employee across any handle change. Identify the first later actual start on this channel, its date and elapsed calendar days. Exclude requests, plans and work by the next account holder.",
         ["Closure", "Directory", "Dispatch"],
         () => ({ staff: s.person, nextTask: s.task, startDate: s.start, days: s.gap }),
-        c.deals.find((r) => r.state !== "declined")!.project,
+        must(c.deals.find((r) => r.state !== "declined")).project,
       );
     }
     add(
@@ -173,7 +175,7 @@ export function questions(cohorts: Cohort[], seed: string) {
         settled: s.length,
         open: a.filter((d) => d.state === "open").length,
         disputed: a.filter((d) => d.state === "disputed").length,
-        proceeds: sum(s, (d) => d.cash!),
+        proceeds: sum(s, (d) => must(d.cash)),
       }),
     );
     add(
@@ -183,8 +185,8 @@ export function questions(cohorts: Cohort[], seed: string) {
       cash,
       (_, s) => ({
         originalSum: sum(s, (r) => r.preliminary),
-        correctedSum: sum(s, (r) => r.cash!),
-        delta: sum(s, (r) => r.cash! - r.preliminary),
+        correctedSum: sum(s, (r) => must(r.cash)),
+        delta: sum(s, (r) => must(r.cash) - r.preliminary),
         revisions: s.filter((d) => d.corrected).length,
       }),
     );
@@ -206,8 +208,8 @@ export function questions(cohorts: Cohort[], seed: string) {
       "Did the downside forecast beat the central case? Give total absolute errors for each model, the better model and number of comparable outcomes.",
       research,
       (_, s) => {
-        const centralError = sum(s, (r) => Math.abs(r.base - r.cash!)),
-          downsideError = sum(s, (r) => Math.abs(r.stress - r.cash!));
+        const centralError = sum(s, (r) => Math.abs(r.base - must(r.cash))),
+          downsideError = sum(s, (r) => Math.abs(r.stress - must(r.cash)));
         return {
           centralError,
           downsideError,
@@ -239,8 +241,8 @@ export function questions(cohorts: Cohort[], seed: string) {
       cash,
       (_, s) => ({
         grossMiss: sum(s, short),
-        upside: sum(s, (d) => Math.max(0, d.cash! - d.plan)),
-        netVariance: sum(s, (d) => d.cash! - d.plan),
+        upside: sum(s, (d) => Math.max(0, must(d.cash) - d.plan)),
+        netVariance: sum(s, (d) => must(d.cash) - d.plan),
         loss: sum(s, loss),
       }),
     );
@@ -251,7 +253,12 @@ export function questions(cohorts: Cohort[], seed: string) {
       cash,
       (_, s) => {
         const [a, b] = controls(s);
-        return { control: a!.name, burden: a!.score, exposures: a!.n, runnerUp: b?.name ?? null };
+        return {
+          control: must(a).name,
+          burden: must(a).score,
+          exposures: must(a).n,
+          runnerUp: b?.name ?? null,
+        };
       },
     );
     add(
@@ -260,12 +267,12 @@ export function questions(cohorts: Cohort[], seed: string) {
       "Challenge the argument that every waiver failed. How many waived positions met or beat plan? Give the strongest counterexample, its excess and control. Return null if absent.",
       cash,
       (_, s) => {
-        const good = s.filter((d) => waived(d) && d.cash! >= d.plan);
-        const example = top(good, (r) => r.cash! - r.plan);
+        const good = s.filter((d) => waived(d) && must(d.cash) >= d.plan);
+        const example = top(good, (r) => must(r.cash) - r.plan);
         return {
           successCount: good.length,
           counterexample: example?.ref ?? null,
-          excess: example ? example.cash! - example.plan : null,
+          excess: example ? must(example.cash) - example.plan : null,
           control: example?.waiver ?? null,
         };
       },
@@ -316,11 +323,11 @@ export function questions(cohorts: Cohort[], seed: string) {
       "If underwriting had used the lower of central and downside, what total absolute error would result? Compare with the approved plan and count strict improvements.",
       research,
       (_, s) => {
-        const err = (d: Deal) => Math.abs(Math.min(d.base, d.stress) - d.cash!);
+        const err = (d: Deal) => Math.abs(Math.min(d.base, d.stress) - must(d.cash));
         return {
           floorError: sum(s, err),
-          planError: sum(s, (d) => Math.abs(d.plan - d.cash!)),
-          improved: s.filter((d) => err(d) < Math.abs(d.plan - d.cash!)).length,
+          planError: sum(s, (d) => Math.abs(d.plan - must(d.cash))),
+          improved: s.filter((d) => err(d) < Math.abs(d.plan - must(d.cash))).length,
         };
       },
     );
@@ -332,8 +339,8 @@ export function questions(cohorts: Cohort[], seed: string) {
       (a) => {
         const old = funded(a).filter((d) => d.c.year < 2020),
           recent = funded(a).filter((d) => d.c.year >= 2020);
-        const earlyWaivers = pct(old.filter(waived).length, old.length)!,
-          lateWaivers = pct(recent.filter(waived).length, recent.length)!;
+        const earlyWaivers = must(pct(old.filter(waived).length, old.length)),
+          lateWaivers = must(pct(recent.filter(waived).length, recent.length));
         return { earlyWaivers, lateWaivers, change: lateWaivers - earlyWaivers };
       },
     );
@@ -343,11 +350,13 @@ export function questions(cohorts: Cohort[], seed: string) {
       "Which lead partner most consistently overestimated receipts? Rank by fraction of settled deals missing plan. Supply the leader, misses, denominator and positive shortfall.",
       cash,
       (_, s) => {
-        const lead = leaders(
-          s,
-          (d) => d.lead,
-          (a) => a.filter(short).length / a.length,
-        )[0]!.name;
+        const lead = must(
+          leaders(
+            s,
+            (d) => d.lead,
+            (a) => a.filter(short).length / a.length,
+          )[0],
+        ).name;
         const part = s.filter((d) => d.lead === lead);
         return {
           partner: lead,
@@ -363,9 +372,9 @@ export function questions(cohorts: Cohort[], seed: string) {
       "Which safeguard would you review first? Rank named waivers by total shortfall and test whether the leader changes after removing the single worst waived investment. Include a memo on a competing explanation and a practical safeguard.",
       cash,
       (_, s) => {
-        const first = controls(s)[0]!,
+        const first = must(controls(s)[0]),
           worst = top(s.filter(waived)),
-          next = controls(s.filter((d) => d !== worst))[0]!;
+          next = must(controls(s.filter((d) => d !== worst))[0]);
         return {
           priority: first.name,
           exposureMiss: first.score,
@@ -400,14 +409,14 @@ export function questions(cohorts: Cohort[], seed: string) {
       (_, s) => {
         const bias = (a: Deal[]) =>
           ratio(
-            sum(a, (r) => r.base - r.cash!),
+            sum(a, (r) => r.base - must(r.cash)),
             a.length,
           );
         return {
           earlyBias: bias(s.filter((d) => d.c.year < 2020)),
           lateBias: bias(s.filter((d) => d.c.year >= 2020)),
-          totalCentral: sum(s, (r) => Math.abs(r.base - r.cash!)),
-          totalDownside: sum(s, (r) => Math.abs(r.stress - r.cash!)),
+          totalCentral: sum(s, (r) => Math.abs(r.base - must(r.cash))),
+          totalDownside: sum(s, (r) => Math.abs(r.stress - must(r.cash))),
         };
       },
     );
@@ -418,7 +427,7 @@ export function questions(cohorts: Cohort[], seed: string) {
       cash,
       (a, s) => {
         const cost = sum(s, (d) => d.capital),
-          receipts = sum(s, (d) => d.cash!);
+          receipts = sum(s, (d) => must(d.cash));
         return {
           cost,
           receipts,
@@ -439,7 +448,7 @@ export function questions(cohorts: Cohort[], seed: string) {
           vetoed: f.length,
           historicalLoss: sum(f, loss),
           met: f.filter((d) => !short(d)).length,
-          foregoneUpside: sum(f, (d) => Math.max(0, d.cash! - d.plan)),
+          foregoneUpside: sum(f, (d) => Math.max(0, must(d.cash) - d.plan)),
         };
       },
     );
@@ -451,13 +460,13 @@ export function questions(cohorts: Cohort[], seed: string) {
       (_, s) => {
         const p = s.filter(prior);
         return {
-          priorCentral: sum(p, (d) => Math.abs(d.base - d.cash!)),
-          priorDownside: sum(p, (d) => Math.abs(d.stress - d.cash!)),
-          priorApproved: sum(p, (d) => Math.abs(d.plan - d.cash!)),
+          priorCentral: sum(p, (d) => Math.abs(d.base - must(d.cash))),
+          priorDownside: sum(p, (d) => Math.abs(d.stress - must(d.cash))),
+          priorApproved: sum(p, (d) => Math.abs(d.plan - must(d.cash))),
           bothBetter: p.filter(
             (d) =>
-              Math.max(Math.abs(d.base - d.cash!), Math.abs(d.stress - d.cash!)) <
-              Math.abs(d.plan - d.cash!),
+              Math.max(Math.abs(d.base - must(d.cash)), Math.abs(d.stress - must(d.cash))) <
+              Math.abs(d.plan - must(d.cash)),
           ).length,
         };
       },
@@ -468,11 +477,13 @@ export function questions(cohorts: Cohort[], seed: string) {
       "Across all five mandates which book bore the largest aggregate loss below cost? Give its loss, firmwide total, and largest single contributor across the firm.",
       cash,
       (_, s) => {
-        const winner = leaders(
-          s,
-          (r) => r.c.mandate,
-          (a) => sum(a, loss),
-        )[0]!;
+        const winner = must(
+          leaders(
+            s,
+            (r) => r.c.mandate,
+            (a) => sum(a, loss),
+          )[0],
+        );
         return {
           book: winner.name,
           bookLoss: winner.score,
@@ -497,11 +508,11 @@ export function questions(cohorts: Cohort[], seed: string) {
         return {
           firstBurden: a,
           secondBurden: b,
-          higher: a === b ? [book, other].sort()[0]! : a > b ? book : other,
+          higher: a === b ? must([book, other].sort()[0]) : a > b ? book : other,
           exception:
             top(
-              s.filter((d) => waived(d) && d.cash! >= d.plan),
-              (d) => d.cash! - d.plan,
+              s.filter((d) => waived(d) && must(d.cash) >= d.plan),
+              (d) => must(d.cash) - d.plan,
             )?.ref ?? null,
         };
       },
@@ -512,18 +523,20 @@ export function questions(cohorts: Cohort[], seed: string) {
       "Across the two mandates name the lead with the largest aggregate net overforecast by the committee (approved minus cash). Give their signed bias in dollars, deal count and combined absolute error using independent central forecasts. Report in USD millions.",
       research,
       (_, s) => {
-        const leader = leaders(
-          s,
-          (d) => d.lead,
-          (part) => sum(part, (d) => d.plan - d.cash!),
-        )[0]!;
+        const leader = must(
+          leaders(
+            s,
+            (d) => d.lead,
+            (part) => sum(part, (d) => d.plan - must(d.cash)),
+          )[0],
+        );
         return {
           mostOptimistic: leader.name,
           netBias: leader.score,
           observations: leader.n,
           researchError: sum(
             s.filter((d) => d.lead === leader.name),
-            (d) => Math.abs(d.base - d.cash!),
+            (d) => Math.abs(d.base - must(d.cash)),
           ),
         };
       },

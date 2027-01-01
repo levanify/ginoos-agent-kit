@@ -1,5 +1,7 @@
 /** Only publish statistics, never third-party questions, document ids, search text or payroll data. */
+
 import { readFile, readdir } from "node:fs/promises";
+import { must } from "../must.js";
 import { delta, mean, metrics, type Row } from "../scorecard/metrics.js";
 import { root } from "./paths.js";
 import { preserve } from "./policy.js";
@@ -35,13 +37,13 @@ for (const label of batches) {
     const { name, calls, hash, docs, n, results } = record;
     const depth = record.depth ?? (label === "measure" ? 3 : 5);
     if (runs.base.length !== n || !n) throw new Error("Incomplete collection");
-    if (results.base!.coverage10 !== undefined) {
+    if (must(results.base).coverage10 !== undefined) {
       comparisons.push({ name, depth, calls, hash, docs, n, coverage: results });
       continue;
     }
     const stats = (variant: keyof typeof runs, keep = false) => {
       const pairs = runs.base.map((base, i) => {
-        const other = runs[variant][i]!;
+        const other = must(runs[variant][i]);
         if (other.id !== base.id) throw new Error("Unmatched rankings");
         const score = (r: Row) => {
           const s = metrics(r);
@@ -61,8 +63,13 @@ for (const label of batches) {
       return { before, after, low, high, up, down };
     };
     const ranks = ["base", "phrase", "follow", "twoHop"]
-      .map((arm) => results[arm]!)
-      .map((s) => [pct(s.recall10!), pct(s.all10!), pct(s.all25!), pct(s.ndcg10!)]);
+      .map((arm) => must(results[arm]))
+      .map((s) => [
+        pct(must(s.recall10)),
+        pct(must(s.all10)),
+        pct(must(s.all25)),
+        pct(must(s.ndcg10)),
+      ]);
     comparisons.push({
       name,
       depth,
@@ -70,7 +77,7 @@ for (const label of batches) {
       hash,
       docs,
       n,
-      withGold: results.base!.withGold,
+      withGold: must(results.base).withGold,
       ranks,
       phrase: stats("phrase"),
       twoHop: stats("twoHop"),

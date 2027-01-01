@@ -1,5 +1,7 @@
 /** Paired, case-level regression checks. Reports contain no questions, messages or answers. */
+
 import { z } from "zod";
+import { must } from "../must.js";
 import { delta } from "../scorecard/metrics.js";
 
 const id = z.string().regex(/^[a-zA-Z0-9_.-]+$/);
@@ -27,7 +29,7 @@ export function compare(before: unknown, after: unknown, primary: string, protec
   for (const key of ["suite", "split", "protocol", "fingerprint"] as const)
     if (a[key] !== b[key]) throw new Error("Incompatible " + key);
   const other = new Map(b.rows.map((r) => [r.id, r]));
-  const names = fields(a.rows[0]!.values).split(",");
+  const names = fields(must(a.rows[0]).values).split(",");
   if (!primary || ![primary, ...protect].every((k) => names.includes(k)))
     throw new Error("Unknown measure");
   if (other.size !== b.rows.length || a.rows.length !== b.rows.length)
@@ -57,10 +59,10 @@ export function compare(before: unknown, after: unknown, primary: string, protec
   const guards = [...new Set([primary, ...protect])];
   const drops = [["overall", overall] as const, ...Object.entries(slices)].flatMap(
     ([kind, stats]) =>
-      guards.filter((key) => stats.measures[key]!.delta < 0).map((key) => kind + "/" + key),
+      guards.filter((key) => must(stats.measures[key]).delta < 0).map((key) => kind + "/" + key),
   );
   // Enforce per-slice guardrails even when a macro average would hide a regression.
-  const main = overall.measures[primary]!;
+  const main = must(overall.measures[primary]);
   const verdict = drops.length
     ? "regression"
     : main.groups < 5 || main.low <= 0
@@ -69,7 +71,7 @@ export function compare(before: unknown, after: unknown, primary: string, protec
         ? "confirmation-gain"
         : "development-gain";
   const losses = Object.fromEntries(
-    guards.map((k) => [k, pairs.filter((p) => p.b[k]! < p.a[k]!).map((p) => p.id)]),
+    guards.map((k) => [k, pairs.filter((p) => must(p.b[k]) < must(p.a[k])).map((p) => p.id)]),
   );
   return {
     suite: a.suite,

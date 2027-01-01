@@ -1,4 +1,5 @@
 /** Other managers' funds we have put money into: every call, payout and quarterly value is computed, so notices, statements and accounts agree with each other. */
+import { must } from "../must.js";
 import { company, FIRM, team } from "./cast.js";
 import {
   addDays,
@@ -456,7 +457,7 @@ function accounts(f: Fund): Account[] {
       round(inn.reduce((n, c) => n + due(c), 0)),
       round(out.reduce((n, p) => n + p.amount, 0)),
     ];
-    const gain = round((open + plus - minus) * (f.growth[i]! / 100));
+    const gain = round((open + plus - minus) * (must(f.growth[i]) / 100));
     const nav = round(open + plus - minus + gain);
     [called, paid] = [round(called + plus), round(paid + minus)];
     unfunded = round(unfunded - plus + out.reduce((n, p) => n + p.recallable, 0));
@@ -640,10 +641,10 @@ function fund(s: Story, f: Fund): void {
       partner,
       `${f.name}: letter to investors, ${a.name}`,
       {
-        form: `a quarterly letter from the managing partner of an investment fund to its investors, two pages, personal style, ${f.growth[i]! < 0 ? "putting a bad quarter in a good light" : "confident"}. It opens with the economy in general words without figures`,
+        form: `a quarterly letter from the managing partner of an investment fund to its investors, two pages, personal style, ${must(f.growth[i]) < 0 ? "putting a bad quarter in a good light" : "confident"}. It opens with the economy in general words without figures`,
         words: 560,
         say: [
-          `The value of the fund ${f.growth[i]! < 0 ? "fell" : "rose"} by ${Math.abs(f.growth[i]!)}% in the quarter.`,
+          `The value of the fund ${must(f.growth[i]) < 0 ? "fell" : "rose"} by ${Math.abs(must(f.growth[i]))}% in the quarter.`,
           `Gross return since the start is ${f.irr.gross}% a year.`,
           ...f.holdings.map((h) => `${h.name}, ${h.what}, is held at ${h.multiple}.`),
           ...f.calls
@@ -654,7 +655,7 @@ function fund(s: Story, f: Fund): void {
       },
     );
   }
-  const [year, last] = [books[1]!, books.at(-1)!];
+  const [year, last] = [must(books[1]), must(books.at(-1))];
   s.file(
     "audited",
     "2026-04-28",
@@ -664,7 +665,7 @@ function fund(s: Story, f: Fund): void {
       ["US$m", "Amount"],
       ["Closing value in the preliminary statement", n1(year.nav)],
       ["Change made in the audit", n1(-f.audit.off)],
-      ["Closing value, audited", n1(year.audited!)],
+      ["Closing value, audited", n1(must(year.audited))],
     ])}\n\nReason for the change: ${f.audit.why}.\n\nNet return to investors since the start: ${f.irr.net}% a year without the credit line, ${f.irr.line}% with it.`,
   );
   s.ask(
@@ -672,7 +673,7 @@ function fund(s: Story, f: Fund): void {
     "year-end",
     samir,
     `What was our stake in ${f.name} worth at the end of 2025, for our accounts?`,
-    [`${usd(year.audited!)}, the audited value.`],
+    [`${usd(must(year.audited))}, the audited value.`],
     [`${s.id}/audited`],
     [`${usd(year.nav)}, the preliminary value`],
   );
@@ -688,8 +689,8 @@ function fund(s: Story, f: Fund): void {
       })(),
     ],
     [
-      f.calls.at(-1)!.on > last.end
-        ? `${s.id}/call-${f.calls.length}${f.calls.at(-1)!.corrected ? "-again" : ""}`
+      must(f.calls.at(-1)).on > last.end
+        ? `${s.id}/call-${f.calls.length}${must(f.calls.at(-1)).corrected ? "-again" : ""}`
         : `${s.id}/statement-5`,
     ],
     [`commitment less all calls, without what may be called again`],
@@ -711,7 +712,7 @@ function fund(s: Story, f: Fund): void {
     "dpi",
     hana,
     `What was the DPI of ${f.name} at the end of March 2026?`,
-    [`${(books[2]!.totalPaid / books[2]!.totalCalled).toFixed(2)} times.`],
+    [`${(must(books[2]).totalPaid / must(books[2]).totalCalled).toFixed(2)} times.`],
     [`${s.id}/statement-3`],
     [times(last.totalPaid / last.totalCalled)],
   );
@@ -778,13 +779,13 @@ function fund(s: Story, f: Fund): void {
   s.chat("corridor", addDays("2026-11-09", between(f.id, 0, 7)), [owen, hana], f.name, {
     form: "a chat between Owen Tregarth and Hana Kurosawa, each line starting with a first name and a time, quick and casual",
     words: 110,
-    say: [f.view.at(-1)!, "Owen will put it on the list for the December meeting."],
+    say: [must(f.view.at(-1)), "Owen will put it on the list for the December meeting."],
   });
 }
 
 function acrossFunds(s: Story): void {
-  const last = new Map(funds.map((f) => [f, accounts(f).at(-1)!]));
-  const dpi = (f: Fund) => last.get(f)!.totalPaid / last.get(f)!.totalCalled;
+  const last = new Map(funds.map((f) => [f, must(accounts(f).at(-1))]));
+  const dpi = (f: Fund) => must(last.get(f)).totalPaid / must(last.get(f)).totalCalled;
   s.file(
     "valuation-oaklume",
     "2026-10-22",

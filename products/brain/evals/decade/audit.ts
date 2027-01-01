@@ -1,6 +1,8 @@
 /** Operator-side, offline. Reconstruct the recorded decisions before estimating possible batching. */
+
 import { deepStrictEqual, equal } from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { must } from "../must.js";
 import { hash } from "../scorecard/suites.js";
 import { budgets, type Question } from "./contract.js";
 import { score, type Trial } from "./grade.js";
@@ -58,7 +60,7 @@ for (const policy of policies) {
   });
 }
 equal(used.size, catalog.size);
-const focus = score(study, "focus", await get<Trial[]>(folder, "focus")).at(-1)!;
+const focus = must(score(study, "focus", await get<Trial[]>(folder, "focus")).at(-1));
 const traces = (await get<Trial[]>(folder, "focus")).filter((t) => t.budget === 100);
 const complete = new Set(focus.details.filter((d) => d.values.supported).map((d) => d.id));
 // Packing only consecutive opens preserves discovery order. This is a cost model, never a live score.

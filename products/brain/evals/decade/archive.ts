@@ -1,6 +1,8 @@
 /** Operator only. Generate economic events first. Documents and answers are separate projections. */
+
 import { createHash } from "node:crypto";
 import type { FeedInput } from "../../src/index.js";
+import { must } from "../must.js";
 
 export const mandates = ["Northlake", "Bayfield", "Granite", "Juniper", "Westhaven"];
 const sectors = ["hospitals", "logistics", "energy", "software", "specialty retail"];
@@ -33,7 +35,7 @@ export function random(seed: string) {
     const a = [...input];
     for (let i = a.length - 1; i > 0; i--) {
       const j = draw(i + 1);
-      [a[i], a[j]] = [a[j]!, a[i]!];
+      [a[i], a[j]] = [must(a[j]), must(a[i])];
     }
     return a;
   };
@@ -81,7 +83,7 @@ export function events(seed: string) {
       const order = mix([0, 1, 2, 3, 4]);
       let pos = 0;
       const deals = labels.slice(0, 6).map((project, i) => {
-        const k = cancelled === i ? -1 : order[pos++]!;
+        const k = cancelled === i ? -1 : must(order[pos++]);
         const state =
           k < 0
             ? "declined"
@@ -93,7 +95,7 @@ export function events(seed: string) {
         const capital = 10 + draw(28),
           plan = capital + 2 + draw(10),
           waiver = flags[k] ?? "None";
-        const lead = leads[(i + t) % leads.length]!;
+        const lead = must(leads[(i + t) % leads.length]);
         const notice = day(year, 6, Number(voted.slice(-2)) + draw(17) - 8);
         const warning = draw(5) !== 0;
         const drag = (waiver === policies[lane % 4] ? 4 : 0) + (warning && notice < voted ? 3 : 0);
@@ -102,7 +104,7 @@ export function events(seed: string) {
         const preliminary = corrected ? cash + (draw(2) ? 1 : -1) * (1 + draw(5)) : cash;
         return {
           project,
-          legal: entities[i]! + " " + suffix[draw(suffix.length)]! + " Ltd",
+          legal: must(entities[i]) + " " + must(suffix[draw(suffix.length)]) + " Ltd",
           capital,
           plan,
           waiver,
@@ -114,14 +116,14 @@ export function events(seed: string) {
           corrected,
           base: plan + draw(7) - 6,
           stress: plan - 5 - draw(7),
-          sector: sectors[lane]!,
+          sector: must(sectors[lane]),
         };
       });
-      const handle = mix(["sol", "mai", "ren", "sam", "nik"])[0]!;
+      const handle = must(mix(["sol", "mai", "ren", "sam", "nik"])[0]);
       const person = "S" + (100 + t * 10 + lane);
       const finish = 2 + draw(6),
         gap = draw(16);
-      const task = mix(["Hydra", "Lynx", "Pavo", "Corvus", "Volans"])[0]!;
+      const task = must(mix(["Hydra", "Lynx", "Pavo", "Corvus", "Volans"])[0]);
       const shift = {
         person,
         handle,
@@ -143,7 +145,7 @@ function originals(c: Cohort, seed: string) {
   const { mix, draw } = random(seed + "/render/" + c.tag);
   const result: FeedInput[] = [];
   const send = (batch: Batch, at: string, title: string, text: string, attachment = false) => {
-    const author = mailbox(origin[batches.indexOf(batch)]!);
+    const author = mailbox(must(origin[batches.indexOf(batch)]));
     const key = fileKey(c, batch);
     const head = {
       kind: "email" as const,
@@ -272,7 +274,7 @@ function originals(c: Cohort, seed: string) {
     s.finish,
     "Operations sign-off",
     "Review " +
-      funded[0]!.project +
+      must(funded[0]).project +
       " completed by staff " +
       s.person +
       " at " +
@@ -321,14 +323,14 @@ export function documents(cohorts: Cohort[], seed: string) {
     ];
     const family: FeedInput[] = [...primary];
     for (const [i, title] of drafts.entries()) {
-      const d = c.deals[draw(6)]!;
+      const d = must(c.deals[draw(6)]);
       const subject = topic + " | " + title;
       family.push({
         kind: "email",
         key: c.tag + "/copy" + i,
         at: c.year + "-12-29",
         title: subject,
-        author: mailbox(origin[i]!).replace("@aster.", "@aster-services."),
+        author: mailbox(must(origin[i])).replace("@aster.", "@aster-services."),
         to: [board],
         external: true,
         text:
@@ -345,7 +347,7 @@ export function documents(cohorts: Cohort[], seed: string) {
         key: c.tag + "/draft" + i,
         at: c.year + "-05-02",
         title: subject + " (pre-read)",
-        author: mailbox(origin[i]!),
+        author: mailbox(must(origin[i])),
         to: [mailbox("reviewers")],
         cc: [board],
         text:
@@ -362,10 +364,10 @@ export function documents(cohorts: Cohort[], seed: string) {
     while (family.length < 200) {
       const i = family.length,
         n = draw(6),
-        d = c.deals[n]!,
+        d = must(c.deals[n]),
         tag = c.tag + "/item" + i;
-      const name = mix(names)[0]!,
-        signer = mix(partners)[0]!;
+      const name = must(mix(names)[0]),
+        signer = must(mix(partners)[0]);
       const target = d.plan + draw(15) - 8,
         month = 1 + draw(12),
         due = day(c.year, month, 1 + draw(28));
@@ -449,10 +451,10 @@ export function documents(cohorts: Cohort[], seed: string) {
             "m with the signed committee minutes. Exclude duplicate forwards.",
         ],
       ];
-      const [title, body] = forms[draw(forms.length)]!;
-      const kind = (["document", "meeting", "chat", "email", "email", "email", "note"] as const)[
-        draw(7)
-      ]!;
+      const [title, body] = must(forms[draw(forms.length)]);
+      const kind = must(
+        (["document", "meeting", "chat", "email", "email", "email", "note"] as const)[draw(7)],
+      );
       const outside = kind === "email" && draw(5) === 0;
       family.push({
         key: tag,

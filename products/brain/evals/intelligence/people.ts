@@ -1,9 +1,11 @@
 /** Transfer the identity lead to the existing People benchmark. Measure related
  * originals returned in ten slots, plus the unrelated originals a reader must reject. */
+
 import { readFile } from "node:fs/promises";
 import { Brain, createBrain, openDb, type FeedInput } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { headers, withMcp } from "../portfolio/mcp.js";
 import { hits } from "../portfolio/policy.js";
 
@@ -38,14 +40,15 @@ try {
     const search = async (query: string) => {
       if (!queries.has(query))
         queries.set(query, [...hits(await read("search", { query })).keys()].slice(0, 10));
-      return queries.get(query)!;
+      return must(queries.get(query));
     };
-    const names = (s: string) => s.split("<")[0]!.trim();
+    const names = (s: string) => must(s.split("<")[0]).trim();
     const limit = (ids: string[]) => [...new Set(ids)].slice(0, 10);
     // No person labels or related-source IDs enter this reader.
     const leads = async (home: string, word: string) => {
-      const header = index.get(home)!;
-      const seed = word === "You" ? header.to[0]! : /^(I|我)$/.test(word) ? header.author! : word;
+      const header = must(index.get(home));
+      const seed =
+        word === "You" ? must(header.to[0]) : /^(I|我)$/.test(word) ? must(header.author) : word;
       const name = names(seed);
       const base = await search(name);
       const address = /[^\s<>]+@[^\s<>]+/.exec(seed)?.[0];
@@ -53,14 +56,14 @@ try {
         ? (await headers(read, { by: address, order: "oldest", limit: 50 })).sources
         : [];
       const mailbox = limit([...linked.map((d) => d.sourceId), ...base]);
-      const variants = new Set(linked.map((d) => names(d.author!)));
+      const variants = new Set(linked.map((d) => names(must(d.author))));
       // A signature or explicit rename can point to another search. The surrounding
       // record still has to be read, especially when a mailbox changes hands.
       const original = await read("open", { id: home });
       const signatures = /^([\p{Lu}][\p{L}'’-]+ [\p{Lu}][\p{L}'’-]+)(?=,|$)/gmu;
       const changes = /\b(?:my name is now|it was) ([\p{Lu}][\p{L}'’-]+ [\p{Lu}][\p{L}'’-]+)/gu;
       for (const re of [signatures, changes])
-        for (const m of original.matchAll(re)) variants.add(m[1]!);
+        for (const m of original.matchAll(re)) variants.add(must(m[1]));
       const extra = [];
       for (const alias of [...variants].filter((a) => a && a !== name).slice(0, 3))
         extra.push(...(await search(alias)));
@@ -69,10 +72,10 @@ try {
     type Score = { found: number; unrelated: number };
     const results: { n: number; base: Score; mailbox: Score; expanded: Score }[] = [];
     for (const m of mentions) {
-      const home = byCrane.get(m.n)!;
+      const home = must(byCrane.get(m.n));
       const ranked = await leads(home, m.words);
       const expected = new Set(
-        mentions.filter((x) => x.who === m.who).map((x) => byCrane.get(x.n)!),
+        mentions.filter((x) => x.who === m.who).map((x) => must(byCrane.get(x.n))),
       );
       expected.delete(home);
       const measure = (ids: string[]) => ({

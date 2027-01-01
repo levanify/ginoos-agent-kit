@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { LabelAnswer } from "../src/core/labeller.js";
 import { UnusableAnswer } from "../src/core/models.js";
@@ -23,12 +24,12 @@ class Labeller extends Scripted {
     this.asked.push(input);
     const documents = [...input.user.matchAll(/<source ref="(D\d+)">\nTitle: (.*)/g)].map(
       ([, ref, title]) => ({
-        ref: ref!,
+        ref: must(ref),
         labels: [],
         same: [],
         new_topic: null,
         written: null,
-        ...this.by[title!],
+        ...this.by[must(title)],
       }),
     );
     return { json: { documents }, inputTokens: 10, outputTokens: 1 };
@@ -38,7 +39,7 @@ async function told(by: Record<string, Doc>) {
   const model = new Labeller(by);
   const made = await newBrain(db, { labeller: model });
   const feed = async (title: string, text: string, more: object = {}) =>
-    (await made.brain.feed({ key: `d:${title}`, title, text, at: "2026-03-01", ...more })).id!;
+    must((await made.brain.feed({ key: `d:${title}`, title, text, at: "2026-03-01", ...more })).id);
   return { ...made, model, feed };
 }
 const about = async (brain: Brain, name: string | string[]) =>
@@ -62,7 +63,7 @@ describe("what a model says about a text", () => {
     });
     await feed("Offer", "Kestrel Robotics, the Supplier, offers four drones for Lantern.");
     expect((await brain.tend()).labelled).toMatchObject({ sources: 1, dropped: 4 });
-    expect((await brain.search({ query: "drones" })).passages[0]!.labels).toEqual([
+    expect(must((await brain.search({ query: "drones" })).passages[0]).labels).toEqual([
       "organisation: Kestrel Robotics",
       "project: Lantern",
     ]);
@@ -151,7 +152,7 @@ describe("the kinds of label", () => {
     });
     await feed("Lease", "Both parties have put their names under the lease of the quay.");
     await brain.tend();
-    expect(model.asked[0]!.system).toContain("- stage: How far a contract is");
+    expect(must(model.asked[0]).system).toContain("- stage: How far a contract is");
     expect(await about(brain, "stage: signed")).toEqual(["Lease"]);
     expect(await names(brain, "stage")).toEqual(["signed"]);
   });
@@ -168,7 +169,7 @@ describe("the kinds of label", () => {
     await expect(as("editor").relabel()).rejects.toThrow(/Only an owner/);
     expect(await brain.relabel()).toBe(3);
     await brain.tend();
-    expect(model.asked.at(-1)!.system).toContain(
+    expect(must(model.asked.at(-1)).system).toContain(
       "Only these, at most 3 for a document, and none if none fits: hiring.",
     );
     expect(await about(brain, "hiring")).toEqual(["A", "B", "C"]);
@@ -283,8 +284,8 @@ describe("one thing under several names", () => {
     );
     const waiting = await brain.review();
     expect(waiting).toHaveLength(1);
-    expect(waiting[0]!.detail).toContain(quote);
-    await brain.decide({ id: waiting[0]!.id, approve: true });
+    expect(must(waiting[0]).detail).toContain(quote);
+    await brain.decide({ id: must(waiting[0]).id, approve: true });
     // Nothing is labelled again: the labels stay, the names are one.
     expect(await about(brain, "Project Falcon")).toEqual(["Call", "Key", "Site"]);
     expect(await brain.every({ about: "Veridane Diagnostics" })).toMatchObject({
@@ -294,7 +295,7 @@ describe("one thing under several names", () => {
     const all = await brain.every({ query: "Veridane Diagnostics" });
     expect(all.total).toBe(3);
     expect(Object.entries(all.aliases)).toHaveLength(1);
-    expect((await brain.search({ query: "answers day" })).passages[0]!.labels.join()).toMatch(
+    expect(must((await brain.search({ query: "answers day" })).passages[0]).labels.join()).toMatch(
       /Project Falcon/,
     );
   });
@@ -339,7 +340,7 @@ describe("everything that fits", () => {
       ...(await brain.every({ query: "harbour crane bills", limit: 10, page: 3 })).sources,
     ];
     expect(new Set(all.map((s) => s.sourceId)).size).toBe(23);
-    expect(all[0]!.title).toBe("Invoice 22");
+    expect(must(all[0]).title).toBe("Invoice 22");
     expect(
       await brain.every({
         query: "harbour crane bills",
@@ -377,7 +378,7 @@ describe("everything that fits", () => {
     });
     const r = await brain.every({ query: "zebra walrus" });
     expect(r).toMatchObject({ total: 1, partly: 0, missing: [] });
-    expect(r.sources[0]!.text).toMatch(/zebra|walrus/);
+    expect(must(r.sources[0]).text).toMatch(/zebra|walrus/);
   });
 });
 

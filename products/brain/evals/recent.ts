@@ -3,13 +3,15 @@
  *   tsx evals/recent.ts <db folder, fed by mailbox.ts> [agent model]
  * The right day comes from the mails themselves: the last one with X on it, or the last with ten people on it at most.
  */
+
 import { openDb } from "../src/index.js";
 import { ask, each } from "./agent.js";
 import { idsOf, openAs, serveTo } from "./bench.js";
+import { must } from "./must.js";
 
 const [folder = "", model = "haiku"] = process.argv.slice(2);
 const db = await openDb(folder);
-const id = [...(await idsOf(db)).values()][0]!;
+const id = must([...(await idsOf(db)).values()][0]);
 const brain = await openAs(db, id);
 const { rows } = await db.admin.query<{ mail: string; last: Date; near: Date | null }>(
   `select p as mail, max(at) as last, max(at) filter (where cardinality(people) <= 10) as near from sources, unnest(people) p
@@ -19,10 +21,9 @@ const people = rows
   .filter((_, i) => i % Math.ceil(rows.length / 24) === 0)
   .map((r) => ({
     ...r,
-    name: r.mail
-      .split("@")[0]!
+    name: must(r.mail.split("@")[0])
       .split(".")
-      .map((w) => w[0]!.toUpperCase() + w.slice(1))
+      .map((w) => must(w[0]).toUpperCase() + w.slice(1))
       .join(" "),
   }));
 const dayOf = (at: Date) => new Date(at).toISOString().slice(0, 10);

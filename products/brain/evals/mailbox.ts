@@ -7,6 +7,7 @@
  * <mail> is a folder that pull.ts made, like evals/data/enron/vince.kaminski-1000. <db> is a folder, or a Postgres server.
  * Uses the Claude Code sign-in. Making facts of 1,000 mails takes Haiku about 7.4 million tokens; "none" takes nothing.
  */
+
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBrain } from "../src/index.js";
@@ -15,6 +16,7 @@ import { organiserFrom, type Organiser } from "../src/index.js";
 import { feed } from "../tests/inside.js";
 import { OrganiseWorker } from "../tests/inside.js";
 import { bench, idsOf } from "./bench.js";
+import { must } from "./must.js";
 import { quiz } from "./quiz.js";
 
 interface Mail {
@@ -40,11 +42,10 @@ const mails = (await readFile(join(mail, "mails.jsonl"), "utf8"))
   .trim()
   .split("\n")
   .map((l) => JSON.parse(l) as Mail);
-const address = questions[0]!.inbox_address;
-const owner = `${address
-  .split("@")[0]!
+const address = must(questions[0]).inbox_address;
+const owner = `${must(address.split("@")[0])
   .split(".")
-  .map((w) => w[0]!.toUpperCase() + w.slice(1))
+  .map((w) => must(w[0]).toUpperCase() + w.slice(1))
   .join(" ")} <${address}>`;
 const db = await openDb(where);
 const keyOf = (m: Mail) => `mail:${m.ids[0]}`;
@@ -61,8 +62,9 @@ if (act === "feed") {
         domains: ["enron.com"],
       })
     ).brain.id;
-  const of = async (sql: string) => (await db.admin.query<Record<string, number>>(sql)).rows[0]!;
-  const model = spec === "none" ? null : organiserFrom(spec)!;
+  const of = async (sql: string) =>
+    must((await db.admin.query<Record<string, number>>(sql)).rows[0]);
+  const model = spec === "none" ? null : must(organiserFrom(spec));
   const used = { calls: 0, tokensIn: 0, tokensOut: 0 };
   const counted: Organiser | null = model && {
     ...model,
@@ -113,7 +115,7 @@ if (act === "ask") {
       .filter((q) => q.message_ids.every((i) => inside.has(i)))
       .map((q) => ({
         id: String(q.id),
-        brain: brain!,
+        brain: must(brain),
         ask: q.question,
         expect: q.answer,
         system: `You answer the questions of ${owner} from their own mail. "I" and "we" in a question are them. Today is ${q.query_date}. Use the brain tools. Answer in one or two sentences. If it is not in there, say so.`,
@@ -140,12 +142,14 @@ if (act === "who") {
     if ((p.mails ?? []).length > 1 || (p.names ?? []).length > 2) console.log(`  ${show(p)}`);
   console.log("\nTWO THAT SHARE A SURNAME, OR A NAME AND NOTHING THAT TELLS THEM APART");
   const last = (n: string) =>
-    n
-      .toLowerCase()
-      .replace(/[^\p{L}\s]/gu, "")
-      .trim()
-      .split(/\s+/)
-      .at(-1)!;
+    must(
+      n
+        .toLowerCase()
+        .replace(/[^\p{L}\s]/gu, "")
+        .trim()
+        .split(/\s+/)
+        .at(-1),
+    );
   for (const [, same] of Map.groupBy(people, (p) => last(p.name)))
     if (same.length > 1) console.log(`  ${same.map(show).join("\n    ")}`);
 }

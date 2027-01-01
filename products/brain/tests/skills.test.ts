@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import { newBrain, Scripted, testDb } from "./helpers.js";
@@ -46,7 +47,7 @@ async function team(
       key: `doc:${i}`,
       title: `Check ${i}`,
       author,
-      at: days[i]!,
+      at: must(days[i]),
       text: text(`Vendor ${i}`),
     });
   model.complete = async (input) => ({
@@ -63,14 +64,14 @@ it("proposes a way of working, serves it only once an owner approves, and stops 
   const { brain, as, result } = await team(draft());
   expect(result.skillsProposed).toBe(1);
   expect(await brain.skills()).toEqual([]);
-  const item = (await brain.review()).find((i) => i.kind === "skill")!;
+  const item = must((await brain.review()).find((i) => i.kind === "skill"));
   await expect(as("editor").decide({ id: item.id, approve: true })).rejects.toThrow(
     /Only an owner/,
   );
   await expect(as("viewer").open(item.id)).rejects.toThrow(/no approved skill/);
   await brain.decide({ id: item.id, approve: true });
   const [skill] = await brain.skills();
-  expect(skill!.body).toContain("1. Ask for the safety certificate. [1][2][3]");
+  expect(must(skill).body).toContain("1. Ask for the safety certificate. [1][2][3]");
   await brain.feed({
     key: "doc:1",
     title: "Check 1",
@@ -83,7 +84,7 @@ it("proposes a way of working, serves it only once an owner approves, and stops 
 });
 it("does not ask again once an owner has said no", async () => {
   const { brain } = await team(draft());
-  await brain.decide({ id: (await brain.review())[0]!.id, approve: false });
+  await brain.decide({ id: must((await brain.review())[0]).id, approve: false });
   await brain.feed({
     key: "note:x",
     title: "Other",

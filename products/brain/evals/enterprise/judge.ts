@@ -5,16 +5,18 @@
  * The criteria follow the benchmark's own prompts: facts are checked without showing the question. The
  * judge is Claude, not GPT-5.4, so mark published answers with it too and compare only within one judge.
  */
+
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { each, mark } from "../agent.js";
+import { must } from "../must.js";
 
 const [file = "", part = "dev", ...answers] = process.argv.slice(2);
 const split = JSON.parse(await readFile(new URL("split.json", import.meta.url), "utf8")) as Record<
   string,
   string[]
 >;
-const ids = new Set(part === "all" ? [...split.dev!, ...split.test!] : split[part]);
+const ids = new Set(part === "all" ? [...must(split.dev), ...must(split.test)] : split[part]);
 interface Q {
   question_id: string;
   question_type: string;
@@ -58,7 +60,7 @@ for (const path of answers) {
     rows.filter((a) => !have.has(a.question_id)),
     10,
     async (a) => {
-      const q = questions.get(a.question_id)!;
+      const q = must(questions.get(a.question_id));
       const n = q.answer_facts.length;
       const [whole, parts] = await Promise.all([
         mark<{ reason: string; aligned: boolean }>(
@@ -84,7 +86,7 @@ for (const path of answers) {
   );
   const marked = rows.flatMap((a) => {
     const m = have.get(a.question_id);
-    return m ? [{ ...a, m, q: questions.get(a.question_id)! }] : [];
+    return m ? [{ ...a, m, q: must(questions.get(a.question_id)) }] : [];
   });
   const mean = (xs: number[]) =>
     (xs.length ? (100 * xs.reduce((s, x) => s + x, 0)) / xs.length : 0).toFixed(1);

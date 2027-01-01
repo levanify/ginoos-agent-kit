@@ -4,12 +4,14 @@
  *   tsx evals/every/run.ts ask <folder> <agent model> <label>     ONLY=list for one kind
  *   tsx evals/every/run.ts show                               the questions and their answers
  */
+
 import { rm } from "node:fs/promises";
 import { createBrain } from "../../src/index.js";
 import { Brain } from "../../src/index.js";
 import { openDb } from "../../src/index.js";
 import { organiserFrom } from "../../src/index.js";
 import { bench, idsOf } from "../bench.js";
+import { must } from "../must.js";
 import { quiz } from "../quiz.js";
 import { DOCS, QUESTIONS, TODAY } from "./world.js";
 
@@ -45,12 +47,12 @@ if (act === "ask") {
     QUESTIONS.filter((q) => !process.env.ONLY || q.id.startsWith(process.env.ONLY)).map((q) => ({
       ...q,
       not: q.not,
-      brain: brain!,
+      brain: must(brain),
       system,
     })),
     { model, label },
   );
-  for (const [kind, of] of Map.groupBy(done, (d) => d.q.id.split("/")[0]!))
+  for (const [kind, of] of Map.groupBy(done, (d) => must(d.q.id.split("/")[0])))
     console.log(
       `  ${kind.padEnd(7)} ${of.filter((d) => d.mark === "right").length} of ${of.length} right`,
     );

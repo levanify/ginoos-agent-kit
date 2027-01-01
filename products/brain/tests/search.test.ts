@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Brain } from "../src/index.js";
 import type { Db } from "../src/index.js";
@@ -68,8 +69,8 @@ afterAll(() => db.close());
 
 it("finds a thing by a name the text does not use", async () => {
   const r = await brain.search({ query: "who does sales for Skylark?" });
-  expect(r.claims[0]!.text).toBe("Priya Nair is head of sales at Kestrel Robotics.");
-  expect(r.claims[0]!.evidence[0]).toMatchObject({
+  expect(must(r.claims[0]).text).toBe("Priya Nair is head of sales at Kestrel Robotics.");
+  expect(must(r.claims[0]).evidence[0]).toMatchObject({
     title: "Vendors",
     quote: "Priya Nair, head of sales at Kestrel Robotics",
   });
@@ -87,7 +88,7 @@ it("finds how two things are connected", async () => {
   expect((await brain.related("Priya Nair", { hops: 2 })).links).toHaveLength(3);
 });
 it("gives back the original, whole", async () => {
-  const id = (await brain.search({ query: "canteen Friday" })).passages[0]!.sourceId;
+  const id = must((await brain.search({ query: "canteen Friday" })).passages[0]).sourceId;
   expect(await brain.open(id)).toMatchObject({
     kind: "source",
     text: "The canteen closes early on Friday.",
@@ -119,7 +120,7 @@ it("finds a document whose parts answer together, ahead of one that repeats a si
       text: `crane crane crane ${i}`,
     });
   const r = await own.search({ query: "crane permit" });
-  expect(r.passages[0]!.title).toBe("Site handbook");
+  expect(must(r.passages[0]).title).toBe("Site handbook");
   // Up to three parts of one document, and never a second time as one of the others.
   const parts = r.passages.filter((p) => p.title === "Site handbook");
   expect(parts.length).toBeGreaterThan(1);
@@ -140,31 +141,33 @@ it("shows what is found in a long document with the rest of its section", async 
   const { brain: b } = await newBrain(db);
   await b.feed({ key: "d:c", title: "Harbour contract", text: contract("Harbour", "S$9,000") });
   const [p] = (await b.search({ query: "cancellation fee" })).passages;
-  expect(p!.parts).toBeGreaterThan(90);
-  expect(p!.last).toBeGreaterThan(p!.n);
-  expect(p!.text).toContain("in the first year, when leaving is free");
-  expect(p!.text).not.toContain("rule 59");
+  expect(must(p).parts).toBeGreaterThan(90);
+  expect(must(p).last).toBeGreaterThan(must(p).n);
+  expect(must(p).text).toContain("in the first year, when leaving is free");
+  expect(must(p).text).not.toContain("rule 59");
 });
 it("searches inside the documents that are named, one or several, and shows some of each", async () => {
   const { brain: b } = await newBrain(db);
   const ids: string[] = [];
   for (const [i, name] of ["Harbour", "Kestrel", "Lantern", "Orchard"].entries())
     ids.push(
-      (
-        await b.feed({
-          key: `d:${i}`,
-          title: `${name} contract`,
-          text: contract(name, `S$${i + 1},000`),
-        })
-      ).id!,
+      must(
+        (
+          await b.feed({
+            key: `d:${i}`,
+            title: `${name} contract`,
+            text: contract(name, `S$${i + 1},000`),
+          })
+        ).id,
+      ),
     );
-  const two = await b.search({ query: "cancellation fee", within: [ids[1]!, ids[3]!] });
+  const two = await b.search({ query: "cancellation fee", within: [must(ids[1]), must(ids[3])] });
   expect(new Set(two.passages.map((p) => p.title))).toEqual(
     new Set(["Kestrel contract", "Orchard contract"]),
   );
   const one = await b.search({
     query: "good faith in writing",
-    within: ids[0]!,
+    within: must(ids[0]),
     limit: 9,
     budget: 20_000,
   });

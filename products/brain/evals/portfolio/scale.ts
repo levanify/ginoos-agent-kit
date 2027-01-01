@@ -1,9 +1,11 @@
 /** Run against the disposable full portfolio DB, optionally alternating a trusted local baseline build. */
+
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Brain, openBrain, openDb } from "../../src/index.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import { dbUrl, root } from "./paths.js";
 
 const { brain: id, funds } = JSON.parse(await readFile(new URL("manifest.json", root), "utf8")) as {
@@ -49,7 +51,7 @@ try {
         if (Math.floor(i / parallel) % 2) order.reverse();
         const selected = Array.from(
           { length: i < 0 ? 1 : Math.min(parallel, samples - i) },
-          (_, j) => funds[(i + 1 + j) % funds.length]!,
+          (_, j) => must(funds[(i + 1 + j) % funds.length]),
         );
         let last: string | undefined;
         for (const [label, b] of order) {
@@ -74,7 +76,7 @@ try {
       for (const [key, data] of times)
         if (key.startsWith(task + "/" + parallel + "/")) {
           data.sort((a, b) => a - b);
-          const at = (p: number) => Math.round(data[Math.ceil(p * data.length) - 1]!);
+          const at = (p: number) => Math.round(must(data[Math.ceil(p * data.length) - 1]));
           console.log(JSON.stringify({ key, n: data.length, medianMs: at(0.5), p95Ms: at(0.95) }));
         }
     }

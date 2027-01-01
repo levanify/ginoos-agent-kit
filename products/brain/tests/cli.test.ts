@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { freePort } from "./helpers.js";
 
@@ -38,17 +39,17 @@ it("makes a brain, serves it, takes in a file and finds it again", async () => {
     stdio: ["ignore", "pipe", "inherit"],
   });
   const greeting = await new Promise<string>((ready, fail) => {
-    server!.stdout!.once("data", (d: Buffer) => ready(d.toString()));
-    server!.once("exit", (code) => fail(new Error(`The server ended with ${code}.`)));
+    must(must(server).stdout).once("data", (d: Buffer) => ready(d.toString()));
+    must(server).once("exit", (code) => fail(new Error(`The server ended with ${code}.`)));
   });
-  const key = (await readFile(join(env.AGENT_BRAIN_HOME!, "owner-key"), "utf8")).trim();
+  const key = (await readFile(join(must(env.AGENT_BRAIN_HOME), "owner-key"), "utf8")).trim();
   expect(greeting).toContain(key);
-  expect((await stat(join(env.AGENT_BRAIN_HOME!, "owner-key"))).mode & 0o777).toBe(0o600);
+  expect((await stat(join(must(env.AGENT_BRAIN_HOME), "owner-key"))).mode & 0o777).toBe(0o600);
   await expect(cli("gaps")).rejects.toMatchObject({
     stderr: expect.stringContaining("agent-brain create") as string,
   });
   expect(await cli("create", "Team")).toMatch(/^Made the brain "Team"/);
-  const file = join(env.AGENT_BRAIN_HOME!, "crane.md");
+  const file = join(must(env.AGENT_BRAIN_HOME), "crane.md");
   await writeFile(file, "# Crane permit\n\nThe permit for the harbour crane is due in May.");
   const tags = ["--metadata", '{"site":"Port","effectiveAt":"2025-01-01"}'];
   expect(await cli("feed", file, ...tags)).toMatch(/^added {5}Crane permit {2}s_/);
@@ -71,7 +72,7 @@ it("makes a brain, serves it, takes in a file and finds it again", async () => {
   });
   expect(await cli("search", "crane", "--brain", "second")).toContain("has nothing on this");
   // An agent's key, as for a server elsewhere: enough to ask and feed, and not to decide.
-  const agentKey = /export AGENT_BRAIN_KEY=(\S+)/.exec(await cli("connect"))![1]!;
+  const agentKey = must(must(/export AGENT_BRAIN_KEY=(\S+)/.exec(await cli("connect")))[1]);
   expect(agentKey).not.toBe(key);
   const elsewhere = { ...env, AGENT_BRAIN_KEY: agentKey, AGENT_BRAIN_HOME: "/nowhere" };
   expect(await run(elsewhere, "search", "crane", "--brain", "team")).toContain("is due in May");

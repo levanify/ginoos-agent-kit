@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import type { FeedInput } from "../src/index.js";
@@ -41,7 +42,7 @@ describe("feeding", () => {
   });
   it("erases every version and refuses to take it back", async () => {
     const { id } = await give({ key: "doc:1", title: "Plan", text: "Version two." });
-    const gone = await db.inBrain(A, (sql) => erase(sql, id!));
+    const gone = await db.inBrain(A, (sql) => erase(sql, must(id)));
     expect(gone.sources).toHaveLength(2);
     expect(await count("sources")).toBe(0);
     expect(await count("passages")).toBe(0);

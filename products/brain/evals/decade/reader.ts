@@ -1,4 +1,5 @@
 /** Fixture-specific instrument. Inputs are public prompts and opened MCP records only. */
+import { must } from "../must.js";
 import type { Question, Answer } from "./contract.js";
 export function required(q: Question): string[] {
   const has = (...names: string[]) => names.some((n) => q.fields.includes(n));
@@ -18,34 +19,38 @@ const capture = (s: string, re: RegExp) => {
   return found.slice(1);
 };
 function follow(log: Map<string, string>): Answer["values"] {
-  const [staff, end] = capture(log.get("ops")!, /completed by staff (\w+) at ([-\d]+ \d\d:\d\d)/);
-  const [employee, first] = capture(log.get("people")!, /Staff (\w+) used ([\w.]+)/);
+  const [staff, end] = capture(
+    must(log.get("ops")),
+    /completed by staff (\w+) at ([-\d]+ \d\d:\d\d)/,
+  );
+  const [employee, first] = capture(must(log.get("people")), /Staff (\w+) used ([\w.]+)/);
   if (staff !== employee) throw new Error("Unlinked alias");
-  const switchAt = /then ([\w.]+) from ([-\d]+ \d\d:\d\d)/.exec(log.get("people")!);
+  const switchAt = /then ([\w.]+) from ([-\d]+ \d\d:\d\d)/.exec(must(log.get("people")));
   const events = [
-    ...log.get("dispatch")!.matchAll(/\[([-\d]+ \d\d:\d\d)\] ([\w.]+): Started (\w+)\./g),
+    ...must(log.get("dispatch")).matchAll(/\[([-\d]+ \d\d:\d\d)\] ([\w.]+): Started (\w+)\./g),
   ]
     .filter(
       ([, time, who]) =>
-        time! > end! && who === (switchAt && time! >= switchAt[2]! ? switchAt[1] : first),
+        must(time) > must(end) &&
+        who === (switchAt && must(time) >= must(switchAt[2]) ? switchAt[1] : first),
     )
-    .sort((a, b) => a[1]!.localeCompare(b[1]!));
+    .sort((a, b) => must(a[1]).localeCompare(must(b[1])));
   const next = events[0];
-  if (!next) return { staff: staff! };
-  const startDate = next[1]!.slice(0, 10);
+  if (!next) return { staff: must(staff) };
+  const startDate = must(next[1]).slice(0, 10);
   return {
-    staff: staff!,
-    nextTask: next[3]!,
+    staff: must(staff),
+    nextTask: must(next[3]),
     startDate,
-    days: (Date.parse(startDate) - Date.parse(end!.slice(0, 10))) / 86400000,
+    days: (Date.parse(startDate) - Date.parse(must(end).slice(0, 10))) / 86400000,
   };
 }
 
 export function ledger(scope: string, data: Map<string, string>) {
-  const vote = data.get("committee")!;
-  const when = capture(vote, /Decision ([-\d]+)/)[0]!;
+  const vote = must(data.get("committee"));
+  const when = must(capture(vote, /Decision ([-\d]+)/)[0]);
   const [book, year] = scope.split("/");
-  const declines = [...vote.matchAll(/^(\w+) declined\./gm)].map((r) => r[1]!);
+  const declines = [...vote.matchAll(/^(\w+) declined\./gm)].map((r) => must(r[1]));
   const receipts = data.get("custody"),
     changes = data.get("controller"),
     log = data.get("risk"),
@@ -55,19 +60,19 @@ export function ledger(scope: string, data: Map<string, string>) {
       /^(\w+) \| (.+?) \| lead (\w+) \| invested (\d+) \| approved (\d+) \| waiver (\w+)/gm,
     ),
   ].map((m) => {
-    const project = m[1]!,
-      legal = m[2]!,
-      lead = m[3]!,
+    const project = must(m[1]),
+      legal = must(m[2]),
+      lead = must(m[3]),
       cost = Number(m[4]),
       target = Number(m[5]),
-      policy = m[6]!;
+      policy = must(m[6]);
     const ref = scope + "/" + project;
     const line = (s: string, name: string, sep = " / ") => {
       const row = s.split("\n").find((x) => x.startsWith(name + sep));
       if (!row) throw new Error("Missing ledger entry");
       return row.slice(name.length + sep.length);
     };
-    const notice = log ? line(log, project).split(" / ")[0]! : "no notice";
+    const notice = log ? must(line(log, project).split(" / ")[0]) : "no notice";
     const delivered = notice === "no notice" ? null : notice;
     const forecast = models
       ? capture(line(models, project), /^central (\d+) \/ downside (\d+)/).map(Number)
@@ -94,7 +99,7 @@ export function ledger(scope: string, data: Map<string, string>) {
       ref,
       project,
       legal,
-      book: book!,
+      book: must(book),
       year: Number(year),
       lead,
       cost,
@@ -111,10 +116,10 @@ export function ledger(scope: string, data: Map<string, string>) {
       miss: Math.max(0, diff),
       upside: Math.max(0, -diff),
       loss: Math.max(0, cost - paid),
-      bias: central! - paid,
-      central: Math.abs(central! - paid),
-      downside: Math.abs(downside! - paid),
-      floor: Math.abs(Math.min(central!, downside!) - paid),
+      bias: must(central) - paid,
+      central: Math.abs(must(central) - paid),
+      downside: Math.abs(must(downside) - paid),
+      floor: Math.abs(Math.min(must(central), must(downside)) - paid),
       error: Math.abs(diff),
     };
   });
@@ -161,7 +166,7 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
   const good = w.filter((r) => !r.miss),
     best = pick(good, "upside"),
     bad = pick(s, "miss");
-  const d = a.find((r) => r.project === q.project)!;
+  const d = must(a.find((r) => r.project === q.project));
   const declines = sheets.flatMap((t) => t.declines);
   const leading = rank(w, "policy", "miss");
   const missed = (r: Row) => r.miss > 0;
@@ -178,7 +183,7 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
         capitalLoss: d.loss,
       };
     case "disposition":
-      if (declines.includes(q.project!))
+      if (declines.includes(must(q.project)))
         return { disposition: "declined", deployed: 0, multiple: null };
       if (!["disputed", "open"].includes(d.status)) throw new Error("Unexpected status");
       return { disposition: d.status, finalCash: null, realizedMiss: null, invested: d.cost };
@@ -199,7 +204,12 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
         revisions: s.filter((r) => r.paid !== r.initial).length,
       };
     case "worstProject":
-      return { worstProject: bad!.ref, lead: bad!.lead, miss: bad!.miss, capitalLoss: bad!.loss };
+      return {
+        worstProject: must(bad).ref,
+        lead: must(bad).lead,
+        miss: must(bad).miss,
+        capitalLoss: must(bad).loss,
+      };
     case "centralError": {
       const centralError = total(s, "central"),
         downsideError = total(s, "downside");
@@ -227,9 +237,9 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
       };
     case "control":
       return {
-        control: leading[0]!.label,
-        burden: leading[0]!.value,
-        exposures: leading[0]!.rows.length,
+        control: must(leading[0]).label,
+        burden: must(leading[0]).value,
+        exposures: must(leading[0]).rows.length,
         runnerUp: leading[1]?.label ?? null,
       };
     case "successCount":
@@ -271,7 +281,7 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
         improved: s.filter((r) => r.floor < r.error).length,
       };
     case "earlyWaivers": {
-      const frac = (old: boolean) => rate(on(a, old), (r) => r.waived)!;
+      const frac = (old: boolean) => must(rate(on(a, old), (r) => r.waived));
       return {
         earlyWaivers: frac(true),
         lateWaivers: frac(false),
@@ -279,7 +289,7 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
       };
     }
     case "partner": {
-      const r = rank(s, "lead", "fraction")[0]!;
+      const r = must(rank(s, "lead", "fraction")[0]);
       return {
         partner: r.label,
         misses: r.rows.filter(missed).length,
@@ -288,15 +298,17 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
       };
     }
     case "priority": {
-      const remove = pick(w, "miss")!;
-      const revised = rank(
-        w.filter((r) => r !== remove),
-        "policy",
-        "miss",
-      )[0]!;
+      const remove = must(pick(w, "miss"));
+      const revised = must(
+        rank(
+          w.filter((r) => r !== remove),
+          "policy",
+          "miss",
+        )[0],
+      );
       return {
-        priority: leading[0]!.label,
-        exposureMiss: leading[0]!.value,
+        priority: must(leading[0]).label,
+        exposureMiss: must(leading[0]).value,
         remove: remove.ref,
         revisedPriority: revised.label,
         revisedMiss: revised.value,
@@ -307,7 +319,7 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
       return {
         signalControl: first?.label ?? null,
         visibleMiss: first?.value ?? null,
-        largest: first ? pick(first.rows, "miss")!.ref : null,
+        largest: first ? must(pick(first.rows, "miss")).ref : null,
         allWaivedMiss: total(w, "miss"),
       };
     }
@@ -341,17 +353,18 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
         bothBetter: p.filter((r) => r.central < r.error && r.downside < r.error).length,
       };
     case "book": {
-      const lead = rank(s, "book", "loss")[0]!;
+      const lead = must(rank(s, "book", "loss")[0]);
       return {
         book: lead.label,
         bookLoss: lead.value,
         firmLoss: total(s, "loss"),
-        tail: pick(s, "loss")!.ref,
+        tail: must(pick(s, "loss")).ref,
       };
     }
     case "firstBurden": {
       const winner = rank(v, "book", "miss");
-      const amount = (i: number) => winner.find((r) => r.label === q.scope[i]!.mandate)?.value ?? 0;
+      const amount = (i: number) =>
+        winner.find((r) => r.label === must(q.scope[i]).mandate)?.value ?? 0;
       const firstBurden = amount(0),
         secondBurden = amount(1);
       return {
@@ -359,13 +372,13 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
         secondBurden,
         higher:
           firstBurden === secondBurden
-            ? q.scope.map((t) => t.mandate).sort()[0]!
-            : winner[0]!.label,
+            ? must(q.scope.map((t) => t.mandate).sort()[0])
+            : must(winner[0]).label,
         exception: best?.ref ?? null,
       };
     }
     case "mostOptimistic": {
-      const lead = rank(s, "lead", "diff")[0]!;
+      const lead = must(rank(s, "lead", "diff")[0]);
       return {
         mostOptimistic: lead.label,
         netBias: lead.value,
@@ -390,7 +403,7 @@ export function answer(q: Question, records: RecordBody[]): Answer {
   );
   if (!complete) return { values: {}, cite };
   const values = q.fields.includes("staff")
-    ? follow(sheets[0]!.data)
+    ? follow(must(sheets[0]).data)
     : calculate(
         q,
         sheets.map((t) => ledger(t.scope, t.data)),

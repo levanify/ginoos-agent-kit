@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { Brain, createBrain, openDb } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 import { handoffs, lifecycle } from "./handoffs.js";
 import { summary, type Row } from "./metrics.js";
 import { ever, harbour, hash, multi, scifact, smoke, type Suite } from "./suites.js";
@@ -36,7 +37,7 @@ const suites: Record<string, () => Suite | Promise<Suite>> = {
   scifact: () => scifact(folder, split),
   ever: () => ever(folder, split),
 };
-const full = await suites[suite]!();
+const full = await must(suites[suite])();
 const data = mode === "smoke" ? smoke(full) : full;
 const { docs, questions } = data;
 const keys = new Set(docs.map((d) => d.key));
@@ -72,7 +73,7 @@ try {
     const result = await brain.search({ query: q.query });
     const ms = +(performance.now() - start).toFixed(2);
     const ranked = [
-      ...new Set([...result.passages, ...result.more].map((p) => ids.get(p.sourceId)!)),
+      ...new Set([...result.passages, ...result.more].map((p) => must(ids.get(p.sourceId)))),
     ];
     if (ranked.some((k) => !k)) throw new Error("Unrecognised source");
     rows.push({ ...q, ranked, weak: result.weak, ms });

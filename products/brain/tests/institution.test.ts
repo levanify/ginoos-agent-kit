@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { institution } from "../evals/institution/casebook.js";
 import { deferred } from "../evals/institution/combine.js";
@@ -16,7 +17,7 @@ it("builds a portable, temporally bounded office casebook with checkable evidenc
     const d = FeedInput.parse(raw);
     if (d.attachedTo) expect(known.has(d.attachedTo)).toBe(true);
     known.add(d.key);
-    expect(new Date(d.at!).getUTCFullYear()).toBeLessThan(2026);
+    expect(new Date(must(d.at)).getUTCFullYear()).toBeLessThan(2026);
   }
   expect(known.size).toBe(documents.length);
   const ids = new Set<string>();
@@ -59,18 +60,17 @@ it("recalculates net performance from the actual LP attachment, checks governanc
     const { documents, cases } = institution(seed);
     for (const c of cases.filter((t) => t.question.fields.includes("dpi"))) {
       const docs = documents.filter((d) => c.required.includes(d.key));
-      const schedule = docs.find((d) => d.attachedTo)!;
-      const [commit, paid, dist, nav] = schedule.text
-        .split("\n")[1]!
+      const schedule = must(docs.find((d) => d.attachedTo));
+      const [commit, paid, dist, nav] = must(schedule.text.split("\n")[1])
         .split(",")
         .slice(1, 5)
         .map(Number);
-      const gov = docs.find((d) => d.kind === "meeting")!.text;
-      const net = (dist! + nav!) / paid!;
+      const gov = must(docs.find((d) => d.kind === "meeting")).text;
+      const net = (must(dist) + must(nav)) / must(paid);
       expect(c.expected.tvpi).toBe(Math.round(net * 100) / 100);
-      expect(c.expected.unfunded).toBe(commit! - paid!);
+      expect(c.expected.unfunded).toBe(must(commit) - must(paid));
       expect(c.expected.eligible).toBe(
-        net >= 1.3 && dist! / paid! >= 0.5 && !/active|unresolved/.test(gov),
+        net >= 1.3 && must(dist) / must(paid) >= 0.5 && !/active|unresolved/.test(gov),
       );
     }
     expect(

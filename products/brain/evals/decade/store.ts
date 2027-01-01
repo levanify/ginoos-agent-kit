@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { Brain, createBrain, openDb } from "../../src/index.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 import { bulk } from "../portfolio/load.js";
 import { hash } from "../scorecard/suites.js";
 import { batches, documents, events, fileKey } from "./archive.js";
@@ -58,7 +59,7 @@ export async function initialize(name: string, split: Study["split"]) {
     const ids = new Map<string, string>();
     const background = [];
     for (const [i, d] of material.entries()) {
-      const key = all[i]!.key;
+      const key = must(all[i]).key;
       if (primary.has(key) || key.endsWith("/mail")) {
         const result = await b.feed(d);
         if (!result.id || result.status !== "added") throw new Error("Unexpected duplicate " + key);

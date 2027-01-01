@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { z } from "zod";
 import { openDb } from "../../src/index.js";
+import { must } from "../must.js";
 import { withMcp, type Call } from "../portfolio/mcp.js";
 import { brief, build } from "./archive.js";
 import { budget, response, score, type Key, type Answer } from "./score.js";
@@ -34,7 +35,7 @@ async function submit(input: unknown) {
   await put("submission", { answer, calls });
 }
 if (cmd === "submit") {
-  await submit(JSON.parse(await readFile(args[0]!, "utf8")));
+  await submit(JSON.parse(await readFile(must(args[0]), "utf8")));
 } else if (cmd === "grade") {
   const { answer, calls } = await get<{ answer: Answer; calls: Call[] }>("submission");
   const { split } = await get<Manifest>("manifest");
@@ -136,7 +137,7 @@ if (cmd === "submit") {
               emit({ error: "Read failed. Check the arguments and assigned source." });
               continue;
             }
-            calls.push(session.at(-1)!);
+            calls.push(must(session.at(-1)));
             await put("calls", calls, true);
             emit({ result, remaining: budget - calls.length });
           }
@@ -150,7 +151,7 @@ if (cmd === "submit") {
               ? z.record(z.string(), z.unknown()).parse(JSON.parse(arg))
               : { id: arg === "guide" ? uri : arg };
             const result = await read(search ? "search" : "open", params);
-            calls.push(session.at(-1)!);
+            calls.push(must(session.at(-1)));
             await put("calls", calls, true);
             console.log("Call", calls.length, arg, result);
           }

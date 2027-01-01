@@ -6,6 +6,7 @@
  * Feeding one by one would take hours, so this copies rows in bulk. Cleaning, cutting and word
  * handling are the brain's own functions, so the rows are the ones `feed` would write.
  */
+
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createReadStream } from "node:fs";
@@ -23,6 +24,7 @@ import {
   wordPrefix,
 } from "../../src/rules/text.js";
 import { bench } from "../bench.js";
+import { must } from "../must.js";
 
 const [step, url = "", file = ""] = process.argv.slice(2);
 const state = new URL("brain.local.json", import.meta.url);
@@ -33,7 +35,7 @@ const unescape = (t: string) =>
 const readable = (t: string) => {
   if (/^\[['"][^]*['"]\]$/.test(t.trim()))
     t = [...t.matchAll(/'((?:[^'\\]|\\[^])*)'|"((?:[^"\\]|\\[^])*)"/g)]
-      .map((m) => unescape(m[1] ?? m[2]!))
+      .map((m) => unescape(m[1] ?? must(m[2])))
       .join("\n\n");
   return t.split("\\n").length > t.split("\n").length ? unescape(t) : t;
 };
@@ -88,9 +90,8 @@ if (step === "init") {
   const counted = copy("source_words (brain_id, source_id, words, counts)");
   const parts = copy("passages (brain_id, source_id, n, id, heading, text, terms, length)");
   const esc = (v: string | number) =>
-    String(v).replace(
-      /[\\\n\t\r]/g,
-      (c) => ({ "\\": "\\\\", "\n": "\\n", "\t": "\\t", "\r": "\\r" })[c]!,
+    String(v).replace(/[\\\n\t\r]/g, (c) =>
+      must({ "\\": "\\\\", "\n": "\\n", "\t": "\\t", "\r": "\\r" }[c]),
     );
   const put = async (to: Writable, row: (string | number)[]) => {
     if (!to.write(`${row.map(esc).join("\t")}\n`)) await once(to, "drain");
@@ -112,7 +113,7 @@ if (step === "init") {
     const searched: string[] = [];
     for (const p of passages(text)) {
       searched.push([title, p.heading, "", p.text].join("\n"));
-      const { vector, length } = toVector(prefix, searched.at(-1)!);
+      const { vector, length } = toVector(prefix, must(searched.at(-1)));
       await put(parts.in, [brain, id, p.n, `${id}#${p.n}`, p.heading, p.text, vector, length]);
     }
     const whole = toVector(prefix, searched.join("\n"), Infinity);

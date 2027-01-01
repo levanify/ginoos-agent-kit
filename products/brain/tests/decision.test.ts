@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import type { Case } from "../evals/institution/casebook.js";
 import { prepare, evaluateDecision, template } from "../evals/institution/decision.js";
@@ -59,7 +60,7 @@ it("keeps the key and unavailable items out of review, and verifies captured tex
   expect(() =>
     prepare(given, "Test only", {
       ...checkpoint,
-      transcript: [{ m, reply: { text: "different" } }, checkpoint.transcript[1]!],
+      transcript: [{ m, reply: { text: "different" } }, must(checkpoint.transcript[1])],
     }),
   ).toThrow();
   expect(() =>
@@ -73,8 +74,8 @@ it("blocks on either reviewer flag and requires reconciliation even on equal tot
   const a = ballot("First"),
     b = ballot("Second");
   expect(evaluateDecision(packet, [a, b])).toMatchObject({ status: "scored", agreed: 14 });
-  a.scores.choice!.points = 1;
-  b.scores.execution!.points = 1;
+  must(a.scores.choice).points = 1;
+  must(b.scores.execution).points = 1;
   expect(evaluateDecision(packet, [a, b])).toMatchObject({
     status: "reconcile",
     agreed: null,
@@ -99,7 +100,7 @@ it("rejects repeat reviewers, incomplete ballots, changes, mismatched packets an
     expect(() => evaluateDecision(packet, invalid)).toThrow();
   }
   expect(() => evaluateDecision({ ...packet, id: "0".repeat(64) }, [a, b])).toThrow();
-  a.scores.choice!.ids = [file];
+  must(a.scores.choice).ids = [file];
   expect(() => evaluateDecision(packet, [a, b])).toThrow(/Unobserved/);
 });
 it("uses comparable records across the roster and insists on the LP attachment", () => {

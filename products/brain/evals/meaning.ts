@@ -3,6 +3,7 @@
  * the BEIR layout (corpus.jsonl, queries.jsonl, test.tsv), asked once with words only and once with both.
  *   tsx evals/meaning.ts <folder> [database]      with AGENT_BRAIN_EMBED set, like openai/text-embedding-3-small
  */
+
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBrain } from "../src/index.js";
@@ -10,6 +11,7 @@ import { Brain, type Models } from "../src/index.js";
 import { openDb } from "../src/index.js";
 import { embedderFrom } from "../src/index.js";
 import { bench } from "./bench.js";
+import { must } from "./must.js";
 
 const [folder = ".", url = "memory:"] = process.argv.slice(2);
 const lines = async (name: string) =>
@@ -42,7 +44,7 @@ const since = () => {
   return `${s} s`;
 };
 for (const d of docs)
-  docOf.set((await both.feed({ key: `d:${d.id}`, title: d.title, text: d.text })).id!, d.id);
+  docOf.set(must((await both.feed({ key: `d:${d.id}`, title: d.title, text: d.text })).id), d.id);
 console.log(`${docs.length} documents fed in ${since()}`);
 console.log(
   `${(await both.tend({ skills: false })).embedded} passages and claims embedded in ${since()}`,
@@ -57,8 +59,8 @@ for (const [name, brain] of [
   for (const q of questions) {
     const from = performance.now();
     const r = await brain.search({ query: q.text, limit: 20 });
-    const got = [...new Set([...r.passages, ...r.more].map((p) => docOf.get(p.sourceId)!))];
-    const want = right.get(q.id)!;
+    const got = [...new Set([...r.passages, ...r.more].map((p) => must(docOf.get(p.sourceId))))];
+    const want = must(right.get(q.id));
     const gain =
       got.slice(0, 10).reduce((sum, d, i) => sum + (want.has(d) ? 1 / Math.log2(i + 2) : 0), 0) /
       Array.from({ length: Math.min(10, want.size) }, (_, i) => 1 / Math.log2(i + 2)).reduce(
@@ -72,7 +74,7 @@ for (const [name, brain] of [
     });
   }
   console.log(
-    `${name.padEnd(20)} found in the first 1, 5, 10: ${[0, 1, 2].map((i) => `${(100 * mean(rows.map((r) => r.found[i]!))).toFixed(1)}%`).join(", ")}   nDCG@10 ${mean(rows.map((r) => r.gain)).toFixed(3)}   ${Math.round(mean(rows.map((r) => r.ms)))} ms`,
+    `${name.padEnd(20)} found in the first 1, 5, 10: ${[0, 1, 2].map((i) => `${(100 * mean(rows.map((r) => must(r.found[i])))).toFixed(1)}%`).join(", ")}   nDCG@10 ${mean(rows.map((r) => r.gain)).toFixed(3)}   ${Math.round(mean(rows.map((r) => r.ms)))} ms`,
   );
 }
 await db.close();

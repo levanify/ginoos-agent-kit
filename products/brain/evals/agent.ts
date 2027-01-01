@@ -1,10 +1,12 @@
 /** A real agent (Claude Code, with its own sign-in) that has nothing but a brain, for the benchmarks. */
+
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { must } from "./must.js";
 
 const run = promisify(execFile);
 const cwd = await mkdtemp(join(tmpdir(), "brain-bench-"));
@@ -46,7 +48,7 @@ async function claude(args: string[], prompt: string, timeout: number): Promise<
     ["-p", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", ...args],
     { cwd, maxBuffer: 1e8, timeout, env: { ...process.env, MCP_TIMEOUT: "120000" } },
   );
-  p.child.stdin!.end(prompt);
+  must(p.child.stdin).end(prompt);
   return (await p).stdout;
 }
 

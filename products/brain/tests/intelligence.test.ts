@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { portfolio } from "../evals/intelligence/archive.js";
 import { timeline } from "../evals/intelligence/context.js";
@@ -15,12 +16,12 @@ it("keeps chronological context in the right group, deduplicates and respects th
     "2024-01-06/C",
     "2024-01-08/D",
   ];
-  const ranked = [days[1]!, ...days.slice(3), days[2]!];
+  const ranked = [must(days[1]), ...days.slice(3), must(days[2])];
   const result = timeline(days)(ranked);
   expect(result.slice(0, 4)).toEqual(ranked.slice(0, 4));
   expect(result.at(-1)).toBe(days[0]);
   expect(result).toHaveLength(ranked.length);
-  expect(() => timeline([...days, days[0]!])).toThrow(/unique/);
+  expect(() => timeline([...days, must(days[0])])).toThrow(/unique/);
 });
 
 const sample: Run = {
@@ -44,7 +45,7 @@ it("compares by question ID and blocks an overall win that regresses a protected
   improved.rows.reverse();
   for (const row of improved.rows) row.values.recall = 1;
   expect(compare(sample, improved, "recall", ["any"]).verdict).toBe("development-gain");
-  improved.rows.at(-1)!.values.any = 0;
+  must(improved.rows.at(-1)).values.any = 0;
   const result = compare(sample, improved, "recall", ["any"]);
   expect(result.verdict).toBe("regression");
   expect(result.drops).toContain("rare/any");
@@ -55,7 +56,7 @@ it("compares by question ID and blocks an overall win that regresses a protected
     /fingerprint/,
   );
   expect(() => compare(sample, improved, "recall", ["bogus"])).toThrow(/measure/);
-  improved.rows[0]!.id = "q0";
+  must(improved.rows[0]).id = "q0";
   expect(() => compare(sample, improved, "recall", [])).toThrow(/duplicate/);
 });
 
@@ -84,7 +85,7 @@ it("scores the full roster and separates opened evidence from invented or missin
     result: "evidence",
     ms: 1,
   }));
-  const pass = rows.find((r) => r.state === "passed")!;
+  const pass = must(rows.find((r) => r.state === "passed"));
   const answer: Answer = {
     cases: [
       {
@@ -114,11 +115,13 @@ it("scores the full roster and separates opened evidence from invented or missin
     1,
   );
   expect(grade().available).toBe(27);
-  answer.cases[0]!.cite.push("cash-0");
+  must(answer.cases[0]).cite.push("cash-0");
   expect(grade().supported).toBe(0);
-  answer.cases.push(answer.cases[0]!);
+  answer.cases.push(must(answer.cases[0]));
   expect(grade).toThrow(/Duplicate/);
-  expect(() => score(key, Array<Call>(33).fill(calls[0]!), "dev", "over")).toThrow(/call count/);
+  expect(() => score(key, Array<Call>(33).fill(must(calls[0])), "dev", "over")).toThrow(
+    /call count/,
+  );
 });
 
 it("uses attributed turns for leads, leaves ties unresolved, and separates parallel activity", () => {
@@ -136,6 +139,6 @@ it("uses attributed turns for leads, leaves ties unresolved, and separates paral
   expect(speaker("sensor grid", notes)).toBeUndefined();
   const days = ["2024-01-01/A", "2024-01-01/B", "2024-01-04/A", "2024-01-05/A", "2024-01-09/A"];
   const active = new Set(days);
-  active.delete(days[3]!);
+  active.delete(must(days[3]));
   expect(stretches(days, active)).toEqual([[days[0], days[2]], [days[1]], [days[4]]]);
 });

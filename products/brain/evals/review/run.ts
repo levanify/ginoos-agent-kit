@@ -1,8 +1,10 @@
 /** A fresh directory separates the grader's inputs from a read-only MCP transcript. */
+
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { openDb } from "../../src/index.js";
+import { must } from "../must.js";
 import { withMcp, type Call } from "../portfolio/mcp.js";
 import { dbUrl, root } from "../portfolio/paths.js";
 import { build, question } from "./book.js";
@@ -29,7 +31,7 @@ async function grade(compare = false) {
 if (cmd === "grade") console.log(JSON.stringify(await grade(), null, 2));
 else if (cmd === "coverage") console.log(JSON.stringify(await grade(true), null, 2));
 else if (cmd === "submit") {
-  const answer = response.parse(JSON.parse(await readFile(args[0]!, "utf8")));
+  const answer = response.parse(JSON.parse(await readFile(must(args[0]), "utf8")));
   await put("submission", { answer, calls: await get<Call[]>("calls") });
 } else {
   if (cmd !== "control" && existsSync(new URL("submission.json", root)))

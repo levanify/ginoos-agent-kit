@@ -1,13 +1,15 @@
 /** What the benchmarks share: one owner of every brain, and a server on this computer for real agents. */
+
 import { readPeople } from "@agent-access/client";
 import { Brain, createApp, listBrains, openBrain, projectOf } from "../src/index.js";
 import type { Db } from "../src/index.js";
 import { embedderFrom } from "../src/index.js";
 import { listen } from "../tests/listen.js";
+import { must } from "./must.js";
 
 const peopleAt = (origin: string) =>
   readPeople({ OWNER_KEY: "only for this computer" }, projectOf(origin));
-export const bench = (await peopleAt("http://127.0.0.1").identity("me"))!;
+export const bench = must(await peopleAt("http://127.0.0.1").identity("me"));
 
 // Search by words, and by meaning too if AGENT_BRAIN_EMBED is set as in the settings of the server.
 const search = { organiser: null, embedder: embedderFrom(process.env.AGENT_BRAIN_EMBED) };
@@ -32,5 +34,8 @@ export async function serveTo(
     await createApp({ db, models: search, people, origin, webDir: "web" }),
     port,
   );
-  return { at: (id) => ({ address: `${address}/${id}`, key: key! }), close: () => server.close() };
+  return {
+    at: (id) => ({ address: `${address}/${id}`, key: must(key) }),
+    close: () => server.close(),
+  };
 }

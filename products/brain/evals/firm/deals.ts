@@ -1,4 +1,5 @@
 /** Direct deals: what a bank says, what the data room says, what our advisers find, what we decide and why. */
+import { must } from "../must.js";
 import { company, FIRM, linden, quill, room, team, thorne } from "./cast.js";
 import { deals, type Deal } from "./deal-book.js";
 import {
@@ -337,7 +338,7 @@ function deal(s: Story, d: Deal): void {
 }
 
 function decline(s: Story, d: Deal, founder: Person): void {
-  const p = d.passed!;
+  const p = must(d.passed);
   s.mail("pass-internal", p.on, d.second, [d.lead, d.analyst, team.dana], `${d.code}: we are out`, {
     form: "an email from a colleague for the file, plain, to the point",
     words: 110,
@@ -366,7 +367,7 @@ function decline(s: Story, d: Deal, founder: Person): void {
     "why-pass",
     d.analyst,
     `Why did we really pass on ${d.real}?`,
-    p.real.map((r) => `${r[0]!.toUpperCase()}${r.slice(1)}.`),
+    p.real.map((r) => `${must(r[0]).toUpperCase()}${r.slice(1)}.`),
     [`${s.id}/pass-internal`],
     [`the reason given to the bank, that ${p.told}, presented as the true reason`],
   );
@@ -418,7 +419,7 @@ function dataRoom(s: Story, d: Deal, q: (n: number) => string, cfo: Person): voi
     [
       "3.1",
       "Contracts that end or need consent on a change of ownership",
-      `# Change of control schedule\n\nPrepared by company counsel.\n\n${(d.changeOfControl ?? ["none identified"]).map((c, i) => `${i + 1}. ${c[0]!.toUpperCase()}${c.slice(1)}`).join("\n")}\n\nAll other contracts reviewed (${between(`${d.id}con`, 40, 90)}) have no such clause.`,
+      `# Change of control schedule\n\nPrepared by company counsel.\n\n${(d.changeOfControl ?? ["none identified"]).map((c, i) => `${i + 1}. ${must(c[0]).toUpperCase()}${c.slice(1)}`).join("\n")}\n\nAll other contracts reviewed (${between(`${d.id}con`, 40, 90)}) have no such clause.`,
     ],
     [
       "3.2",
@@ -558,7 +559,7 @@ function dataRoom(s: Story, d: Deal, q: (n: number) => string, cfo: Person): voi
       "change-of-control",
       team.fiona,
       `Which contracts of ${d.real} need consent or can end if the company changes hands?`,
-      d.changeOfControl.map((c) => `${c[0]!.toUpperCase()}${c.slice(1)}.`),
+      d.changeOfControl.map((c) => `${must(c[0]).toUpperCase()}${c.slice(1)}.`),
       [`${s.id}/room-3.1`],
     );
   s.ask(
@@ -628,7 +629,7 @@ function voices(s: Story, d: Deal, q: (n: number) => string): void {
       `expert-${i + 1}`,
       d.second,
       `What did the outside expert ${e.name} tell us on the ${d.real} call?`,
-      e.says.map((x) => `${x[0]!.toUpperCase()}${x.slice(1)}.`),
+      e.says.map((x) => `${must(x[0]).toUpperCase()}${x.slice(1)}.`),
       [`${s.id}/expert-${i + 1}`],
     );
   }
@@ -674,7 +675,7 @@ function earnings(s: Story, d: Deal, on: string): void {
     on,
     linden,
     `${d.code}: quality of earnings report`,
-    `# Quality of earnings: ${d.real}\n\nPrepared by Linden Marsh LLP for ${FIRM}. Period: last twelve months.\n\n## Adjusted EBITDA\n\n${table([["US$m", "Seller", "Our view"], ["EBITDA before adjustments", n1(d.reported), n1(d.reported)], ...d.addBacks.map((a) => [a.what[0]!.toUpperCase() + a.what.slice(1), n1(a.amount), a.no ? "0.0" : n1(a.amount)]), ["Adjusted EBITDA", n1(d.bankEbitda), n1(adjusted(d))]])}\n\n${yes.length ? `We accept: ${yes.map((a) => a.what).join("; ")}. We saw invoices or payroll records for each.\n\n` : ""}${no.map((a) => `We do not accept "${a.what}": ${a.no}.`).join("\n\n")}\n\n## Net debt\n\n${table([["US$m", "Amount"], ["As shown by the seller", n1(d.bankDebt)], ...d.debtLike.map((x) => [x.what[0]!.toUpperCase() + x.what.slice(1), n1(x.amount)]), ["Net debt with debt-like items", n1(netDebt(d))]])}\n\n## Limits\n\nWe relied on records given to us by the company and have not audited them.`,
+    `# Quality of earnings: ${d.real}\n\nPrepared by Linden Marsh LLP for ${FIRM}. Period: last twelve months.\n\n## Adjusted EBITDA\n\n${table([["US$m", "Seller", "Our view"], ["EBITDA before adjustments", n1(d.reported), n1(d.reported)], ...d.addBacks.map((a) => [must(a.what[0]).toUpperCase() + a.what.slice(1), n1(a.amount), a.no ? "0.0" : n1(a.amount)]), ["Adjusted EBITDA", n1(d.bankEbitda), n1(adjusted(d))]])}\n\n${yes.length ? `We accept: ${yes.map((a) => a.what).join("; ")}. We saw invoices or payroll records for each.\n\n` : ""}${no.map((a) => `We do not accept "${a.what}": ${a.no}.`).join("\n\n")}\n\n## Net debt\n\n${table([["US$m", "Amount"], ["As shown by the seller", n1(d.bankDebt)], ...d.debtLike.map((x) => [must(x.what[0]).toUpperCase() + x.what.slice(1), n1(x.amount)]), ["Net debt with debt-like items", n1(netDebt(d))]])}\n\n## Limits\n\nWe relied on records given to us by the company and have not audited them.`,
   );
   s.mail("earnings-mail", on, linden, [d.second, d.analyst], `${d.code}: our report`, {
     form: "an email from a transaction services partner at an accounting firm: precise, dry",
@@ -682,7 +683,7 @@ function earnings(s: Story, d: Deal, on: string): void {
     say: [
       `The report on ${d.code} is attached.`,
       `Adjusted EBITDA is ${usd(adjusted(d))} against ${usd(d.bankEbitda)} in the seller's papers.`,
-      no.length ? `The main difference is ${no[0]!.what}.` : "There are no differences.",
+      no.length ? `The main difference is ${must(no[0]).what}.` : "There are no differences.",
     ],
   });
   s.mail("banker-pushback", addDays(on, 4), d.banker, [d.second], `RE: ${d.code}: EBITDA`, {
@@ -741,7 +742,7 @@ function earnings(s: Story, d: Deal, on: string): void {
 }
 
 function conditions(s: Story, d: Deal, ic: string): void {
-  const all = d.committee!.conditions;
+  const all = must(d.committee).conditions;
   for (const [i, c] of all.entries())
     if (c.met)
       s.mail(
@@ -774,7 +775,7 @@ function conditions(s: Story, d: Deal, ic: string): void {
     `Which conditions did the committee attach to ${d.real}, and which of them are still open according to our files?`,
     all.map(
       (c) =>
-        `${c.text[0]!.toUpperCase()}${c.text.slice(1)}: ${c.met ? "met" : "still open, nothing shows that it was met"}.`,
+        `${must(c.text[0]).toUpperCase()}${c.text.slice(1)}: ${c.met ? "met" : "still open, nothing shows that it was met"}.`,
     ),
     [
       `${s.id}/minutes-final`,
@@ -785,8 +786,8 @@ function conditions(s: Story, d: Deal, ic: string): void {
 }
 
 function lost(s: Story, d: Deal, founder: Person): void {
-  const o = d.outbid!;
-  const on = d.movedTo!.day;
+  const o = must(d.outbid);
+  const on = must(d.movedTo).day;
   s.mail(
     "binding-bid",
     on,
@@ -842,7 +843,7 @@ function lost(s: Story, d: Deal, founder: Person): void {
 }
 
 function signing(s: Story, d: Deal, ic: string, founder: Person, cfo: Person): void {
-  const x = d.terms!;
+  const x = must(d.terms);
   s.mail(
     "letter",
     addDays(ic, 2),
@@ -1005,7 +1006,7 @@ function signing(s: Story, d: Deal, ic: string, founder: Person, cfo: Person): v
       `Which of the things the management of ${d.real} promised us before we invested have they not delivered on time?`,
       missed.map(
         (p) =>
-          `${p.what[0]!.toUpperCase()}${p.what.slice(1)}, promised by ${day(p.by)}: it ${p.outcome}.`,
+          `${must(p.what[0]).toUpperCase()}${p.what.slice(1)}, promised by ${day(p.by)}: it ${p.outcome}.`,
       ),
       d.promises.flatMap((p, i) => [
         `${s.id}/promise-${i + 1}`,
@@ -1033,7 +1034,7 @@ function again(s: Story, d: Deal, q: (n: number) => string): void {
     words: 120,
     say: [
       "Linden Marsh can start in the first week of December.",
-      `The seller's adjustments include ${d.addBacks[1]!.what}, ${usd(d.addBacks[1]!.amount)}, which will need a close look.`,
+      `The seller's adjustments include ${must(d.addBacks[1]).what}, ${usd(must(d.addBacks[1]).amount)}, which will need a close look.`,
     ],
   });
   s.ask(
@@ -1112,7 +1113,7 @@ function acrossDeals(s: Story): void {
     "passed-2026",
     ingrid,
     "Which deals did we pass on ourselves in 2026, and what was the true reason each time?",
-    of(["screen", "first bid"]).map((d) => `${d.real}: ${d.passed!.real[0]}.`),
+    of(["screen", "first bid"]).map((d) => `${d.real}: ${must(d.passed).real[0]}.`),
     of(["screen", "first bid"]).map((d) => `${d.id}/pass-internal`),
   );
   s.ask(
@@ -1156,7 +1157,7 @@ function acrossDeals(s: Story): void {
     greta,
     "Which deals that we completed had someone voting against them at the final committee? Who, and on what grounds?",
     of(["closed"]).map(
-      (d) => `${d.real}: ${d.committee!.against.name}, because ${d.committee!.because}.`,
+      (d) => `${d.real}: ${must(d.committee).against.name}, because ${must(d.committee).because}.`,
     ),
     of(["closed"]).map((d) => `${d.id}/minutes-final`),
   );

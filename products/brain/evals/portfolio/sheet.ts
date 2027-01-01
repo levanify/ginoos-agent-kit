@@ -1,5 +1,6 @@
 /** Optional calculator for the reader. Accept only the four opened, simple CSV exports.
  * No ledger, expected labels, file system, database or knowledge of the generator. */
+import { must } from "../must.js";
 import type { Call } from "./mcp.js";
 
 export function reconcile(calls: Call[]) {
@@ -7,9 +8,9 @@ export function reconcile(calls: Call[]) {
   function parse(header: string) {
     const found = documents.filter((d) => d.result.includes("\n" + header + "\n"));
     if (found.length !== 1) throw new Error("Missing or ambiguous table " + header);
-    const rows = found[0]!.result
-      .split("\n" + header + "\n")[1]!
-      .split("\n</agent-brain>")[0]!
+    const rows = must(
+      must(must(found[0]).result.split("\n" + header + "\n")[1]).split("\n</agent-brain>")[0],
+    )
       .trim()
       .split("\n")
       .map((line) => line.split(","));
@@ -18,7 +19,7 @@ export function reconcile(calls: Call[]) {
       new Set(rows.map((r) => r[0])).size !== rows.length
     )
       throw new Error("Malformed or duplicate rows");
-    return { cite: documents.indexOf(found[0]!) + 1, rows };
+    return { cite: documents.indexOf(must(found[0])) + 1, rows };
   }
   const register = parse("project,company,status");
   const minutes = parse("project,lead,decision,control,cheque_usdm,approved_plan_usdm");
@@ -33,8 +34,8 @@ export function reconcile(calls: Call[]) {
   if (exits.length !== ledger.rows.length || new Set(exits.map((r) => r[1])).size !== exits.length)
     throw new Error("Ledger count or identity conflict");
   const rows = exits.map((r) => {
-    const project = r[0]!,
-      company = r[1]!;
+    const project = must(r[0]),
+      company = must(r[1]);
     const vote = find(minutes.rows, project);
     const cheque = Number(vote[4]),
       plan = Number(vote[5]),
@@ -42,14 +43,14 @@ export function reconcile(calls: Call[]) {
     if (
       ![cheque, plan, cash].every(Number.isSafeInteger) ||
       vote[2] !== "buy" ||
-      !["waive", "require"].includes(vote[3]!)
+      !["waive", "require"].includes(must(vote[3]))
     )
       throw new Error("Invalid or unapproved figures");
     return {
       project,
       company,
-      lead: vote[1]!,
-      control: find(risk.rows, project)[1]!,
+      lead: must(vote[1]),
+      control: must(find(risk.rows, project)[1]),
       waived: vote[3] === "waive",
       cheque,
       plan,

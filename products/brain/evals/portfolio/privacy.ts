@@ -1,7 +1,9 @@
 /** Negative controls run after the reader, under the portfolio principal. */
+
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { openDb } from "../../src/index.js";
+import { must } from "../must.js";
 import { withMcp } from "./mcp.js";
 import { root, dbUrl } from "./paths.js";
 
@@ -20,7 +22,7 @@ try {
   await withMcp(db, brain, async (read) => {
     const result = await read("search", { query: "bonus confirmation" });
     for (const f of funds) {
-      const id = ids[f.name + "-private"]!;
+      const id = must(ids[f.name + "-private"]);
       assert.ok(id && !result.includes(id) && !result.includes(f.secret));
       assert.ok(
         (await read("open", { id: ids[f.name + "-register"] })).includes("project,company,status"),

@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { compare } from "../intelligence/pair.js";
+import { must } from "../must.js";
 import { withMcp } from "../portfolio/mcp.js";
 import type { Question } from "./contract.js";
 import { score, type Trial } from "./grade.js";
@@ -28,7 +29,7 @@ try {
       const text = await read(tool, args, (data) => {
         structured = data;
       });
-      const entry = { text, structured, ms: calls.at(-1)!.ms };
+      const entry = { text, structured, ms: must(calls.at(-1)).ms };
       cache.set(key, entry);
       return entry;
     };
@@ -56,7 +57,7 @@ const results = await Promise.all(
 const report = [];
 for (const group of results) {
   for (const { budget, run, overall, families, details } of group) {
-    const pair = results[0]!.find((r) => r.budget === budget)!;
+    const pair = must(must(results[0]).find((r) => r.budget === budget));
     const changes = compare(pair.run, run, "supported", ["exact", "coverage", "fields"]);
     await write(folder, run.variant + "-" + budget, { run, details, changes });
     const { verdict, drops, overall: stats } = changes;

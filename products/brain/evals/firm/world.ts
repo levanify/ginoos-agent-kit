@@ -3,8 +3,10 @@
  * written. A document is either laid out by code (`text`) or written by a model from a brief that lists
  * exactly what it must say (`brief`), so the right answer to every question is known beforehand.
  */
+
 import { createHash } from "node:crypto";
 import type { SourceKind } from "../../src/index.js";
+import { must } from "../must.js";
 
 export interface Person {
   name: string;
@@ -69,7 +71,8 @@ export interface Question {
 
 const digest = (seed: string): number => createHash("sha256").update(seed).digest().readUInt32BE(0);
 /** Chance that is the same on every run. */
-export const pick = <T>(seed: string, from: readonly T[]): T => from[digest(seed) % from.length]!;
+export const pick = <T>(seed: string, from: readonly T[]): T =>
+  must(from[digest(seed) % from.length]);
 export const between = (seed: string, low: number, high: number, digits = 0): number =>
   Number((low + (digest(seed) / 2 ** 32) * (high - low)).toFixed(digits));
 
@@ -180,7 +183,9 @@ export class Story {
     });
   }
   chat(slug: string, date: string, people: Person[], title: string, body: Body): string {
-    return this.add(slug, "chat", date, title, who(people[0]!), body, { people: people.map(who) });
+    return this.add(slug, "chat", date, title, who(must(people[0])), body, {
+      people: people.map(who),
+    });
   }
   ask(
     type: Type,

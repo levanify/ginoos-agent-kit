@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { analysisWorkspace, searchLinked, type Db } from "../src/index.js";
 import { newBrain, testDb } from "./helpers.js";
@@ -37,10 +38,10 @@ it("keeps approval, validity, authorship and version history separate from autho
       })
     ).status,
   ).toBe("unchanged");
-  expect(await brain.open(award.id!)).toMatchObject({
+  expect(await brain.open(must(award.id))).toMatchObject({
     source: { previousId: draft.id, trust: "external", metadata: { lot: 42 } },
   });
-  expect(await brain.open(draft.id!)).toMatchObject({
+  expect(await brain.open(must(draft.id))).toMatchObject({
     source: { replacedBy: award.id, metadata: { status: "draft" } },
   });
   const scope = { metadata: { lot: 42, active: true }, effectiveOn: "2025-01-01" };
@@ -70,7 +71,7 @@ it("includes unique direct files, flags partial coverage and catches attachments
   const mail = { kind: "email" as const, title: "Tender", text: "See file" };
   const parents = new Map<string, string>();
   for (const key of ["mail:a", "mail:b"]) {
-    parents.set((await brain.feed({ ...mail, key })).id!, key);
+    parents.set(must((await brain.feed({ ...mail, key })).id), key);
     await brain.feed({ key: "shared", title: "Tender.csv", text: "Bid 7", attachedTo: key });
   }
   const plan = {
@@ -101,7 +102,7 @@ it("includes unique direct files, flags partial coverage and catches attachments
     if (!changed)
       await brain.feed({
         key: "extra",
-        attachedTo: parents.get(id)!,
+        attachedTo: must(parents.get(id)),
         title: "Another",
         text: "Bid 8",
       });
@@ -138,8 +139,8 @@ it("follows bounded references without trusting invented identifiers or widening
   }));
   expect(linked.direct).toEqual([from.id]);
   expect(linked.steps).toHaveLength(1);
-  expect(linked.steps[0]!.sources).toContain(to.id);
-  expect(linked.steps[0]!.sources).not.toContain(wrong.id);
+  expect(must(linked.steps[0]).sources).toContain(to.id);
+  expect(must(linked.steps[0]).sources).not.toContain(wrong.id);
   await expect(
     searchLinked(brain, scope, async () => ({ from: from.id, reference: "invented" })),
   ).rejects.toThrow(/occur/);
@@ -174,17 +175,17 @@ it("versions identical file bytes when their metadata changes and scopes metadat
     metadata: { tranche: 1, status: "approved" },
   });
   expect(second.status).toBe("updated");
-  expect(await brain.open(second.id!)).toMatchObject({
+  expect(await brain.open(must(second.id))).toMatchObject({
     source: { previousId: start.id, version: 2 },
   });
   await brain.feedFile("second.csv", file, { metadata: { tranche: 2, status: "approved" } });
   const filter = { metadataOnly: true, metadata: { status: "approved" } };
   expect((await brain.every(filter)).total).toBe(2);
   expect((await other.every(filter)).total).toBe(0);
-  await expect(other.open(start.id!)).rejects.toMatchObject({ code: "not_found" });
-  await brain.erase(second.id!);
+  await expect(other.open(must(start.id))).rejects.toMatchObject({ code: "not_found" });
+  await brain.erase(must(second.id));
   expect((await brain.every(filter)).total).toBe(1);
-  await expect(brain.open(start.id!)).rejects.toMatchObject({ code: "not_found" });
+  await expect(brain.open(must(start.id))).rejects.toMatchObject({ code: "not_found" });
 });
 
 it("never promotes explicitly external files attached to an internal message", async () => {
@@ -203,7 +204,7 @@ it("never promotes explicitly external files attached to an internal message", a
     text: "Paid 9",
     external: true,
   });
-  expect(await brain.open(attachment.id!)).toMatchObject({ source: { trust: "external" } });
+  expect(await brain.open(must(attachment.id))).toMatchObject({ source: { trust: "external" } });
   const work = analysisWorkspace(
     brain,
     { question: "How much?", version: "1", cases: [{ key: "p" }], columns: { paid: "number" } },

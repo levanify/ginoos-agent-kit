@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { bench } from "../evals/bench.js";
 import { discover } from "../evals/portfolio/discover.js";
@@ -13,7 +14,7 @@ import { wrap } from "../src/rules/text.js";
 import { testDb } from "./helpers.js";
 
 it("requires eight distinct findings, the right original records and no disclosure", () => {
-  const fund = world("fixed")[0]!;
+  const fund = must(world("fixed")[0]);
   const values = expected(fund.deals);
   const reply = validate({
     memo: "review",
@@ -31,8 +32,8 @@ it("requires eight distinct findings, the right original records and no disclosu
   const keys = Object.fromEntries(opened(calls).map((id) => [fund.name + "-" + id, id]));
   expect(score(fund, keys, calls, reply)).toMatchObject({ grounded: 8, exact: 24 });
   expect(score(fund, keys, calls.slice(0, 2), reply).grounded).toBe(0);
-  reply.findings[0]!.values[0] = 15;
-  reply.findings[1]!.cite = [1, 2, 3, 4, 5];
+  must(reply.findings[0]).values[0] = 15;
+  must(reply.findings[1]).cite = [1, 2, 3, 4, 5];
   expect(score(fund, keys, calls, reply)).toMatchObject({ grounded: 6, invalid: 1, exact: 23 });
   expect(score(fund, keys, calls, { ...reply, memo: fund.secret })).toMatchObject({
     privacyLeak: true,
@@ -48,9 +49,11 @@ it("follows new references from a named project and deduplicates passage hits", 
   const queries: string[] = [];
   const result = await policies(async (_, args) => {
     queries.push(String(args.query));
-    return [answer, line(2, "YT345 awarded to North Transit"), line(3, "North Transit desk")][
-      queries.length - 1
-    ]!;
+    return must(
+      [answer, line(2, "YT345 awarded to North Transit"), line(3, "North Transit desk")][
+        queries.length - 1
+      ],
+    );
   }, "Who delivers for Alder West?");
   expect(queries).toEqual(["Who delivers for Alder West?", "YT345", "North Transit"]);
   expect(result.twoHop).toHaveLength(3);
@@ -90,7 +93,7 @@ it("filters decoys, keeps attachment links and computes from the opened original
     const caller = await createBrain(db, bench, { name: "Test firm", domains: [domain] });
     const brain = new Brain(db, { organiser: null, embedder: null }, caller);
     const funds = world("test").slice(0, 2);
-    const f = funds[0]!;
+    const f = must(funds[0]);
     for (const d of f.records) await brain.feed(d);
     const sample = [...background("test", funds, false)].slice(0, 4);
     await bulk(db, caller.brain.id, sample, [domain]);
@@ -102,17 +105,17 @@ it("filters decoys, keeps attachment links and computes from the opened original
       expect(rows.length).toBe(expected(f.deals).reconcile[0]);
       expect(rows.reduce((sum, r) => sum + r.cash, 0)).toBe(expected(f.deals).reconcile[2]);
       expect(() => reconcile(calls.slice(0, -1))).toThrow(/Missing/);
-      expect(() => reconcile([...calls, calls.at(-1)!])).toThrow(/ambiguous/);
+      expect(() => reconcile([...calls, must(calls.at(-1))])).toThrow(/ambiguous/);
       const seen = opened(calls);
       calls.splice(0);
       await discover(read, f.name);
       expect(opened(calls)).toEqual(seen);
       const result = await read("search", {
-        subject: sample[0]!.title,
+        subject: must(sample[0]).title,
         all: true,
         metadataOnly: true,
       });
-      expect(result).toContain(sample[3]!.title);
+      expect(result).toContain(must(sample[3]).title);
     });
   } finally {
     await db.close();

@@ -1,5 +1,7 @@
 /** A numeric or citation grade uses only the evidence opened at submission time. */
+
 import { z } from "zod";
+import { must } from "../must.js";
 import { opened, type Call } from "../portfolio/mcp.js";
 import { book, type build } from "./book.js";
 
@@ -64,13 +66,13 @@ export function evaluate(
     if (keys.every((key) => read.has(ids[key]))) completeEvidence++;
     const grounded =
       row &&
-      keys.every((key) => row.cite.includes(ids[key]!)) &&
+      keys.every((key) => row.cite.includes(must(ids[key]))) &&
       row.cite.every((id) => read.has(id));
     if (!wrong.length && grounded) supported++;
     else errors.push({ code: expected.code, wrong, grounded });
   }
   const closed = rows.filter((r) => r.cash !== null);
-  const miss = (r: (typeof rows)[number]) => Math.max(0, r.plan - r.cash!);
+  const miss = (r: (typeof rows)[number]) => Math.max(0, r.plan - must(r.cash));
   const sum = (fn: (r: (typeof rows)[number]) => number) => closed.reduce((n, r) => n + fn(r), 0);
   const top = (exclude?: (typeof rows)[number]) => {
     const groups = new Map<string, number>();
@@ -82,11 +84,13 @@ export function evaluate(
       .map(([key]) => key)
       .sort();
   };
-  const largest = closed.toSorted((a, b) => miss(b) - miss(a) || a.code.localeCompare(b.code))[0]!;
+  const largest = must(
+    closed.toSorted((a, b) => miss(b) - miss(a) || a.code.localeCompare(b.code))[0],
+  );
   const outcomes = [
     answer.shortfall === sum(miss),
-    answer.capitalLoss === sum((r) => Math.max(0, r.capital - r.cash!)),
-    answer.netMiss === sum((r) => r.plan - r.cash!),
+    answer.capitalLoss === sum((r) => Math.max(0, r.capital - must(r.cash))),
+    answer.netMiss === sum((r) => r.plan - must(r.cash)),
     JSON.stringify(answer.leader.sort()) === JSON.stringify(top()),
     JSON.stringify(answer.excludingLargest.sort()) === JSON.stringify(top(largest)),
   ];

@@ -1,9 +1,11 @@
 /** Can a reader reconcile cash across the right messages and only those messages?
  * Includes misleading body text, lookalike addresses, wrong headers, dates and files. */
+
 import assert from "node:assert/strict";
 import { Brain, createBrain, openDb } from "../../src/index.js";
 import { bench } from "../bench.js";
 import { benchmarkDatabase } from "../database.js";
+import { must } from "../must.js";
 
 const db = await openDb(await benchmarkDatabase());
 try {
@@ -64,7 +66,7 @@ try {
   let cash = 0;
   for (const mail of matches) {
     assert.equal(mail.text, "");
-    const file = await brain.open(mail.attachments[0]!.id);
+    const file = await brain.open(must(mail.attachments[0]).id);
     assert.equal(file.kind, "source");
     assert.ok(file.cameWith.some((parent) => parent.id === mail.sourceId));
     cash += Number(/returned USD (\d+)m/.exec(file.text)?.[1]);

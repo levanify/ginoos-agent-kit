@@ -3,7 +3,9 @@
  * owns which. No mail holds an answer, so a question is only answered by joining two to four of them. That is what a graph is for.
  * The answers are worked out from the lists below. Everybody and everything here is invented.
  */
+
 import { strToU8 } from "fflate";
+import { must } from "../must.js";
 
 export const TODAY = "15 November 2026";
 export interface Question {
@@ -73,7 +75,7 @@ const site = (p: number) => (p * 3 + 1) % 4;
 const owner = (s: number) => (s < 9 ? (s * 2 + 1) % 3 : null);
 const worksOn = (n: number) => (n * 5 + 3) % 8;
 const cameFrom = (n: number) => (n * 7 + 1) % 10; // the supplier someone worked for before
-const deputy = (p: number) => STAFF[(p + 4) % 12]!;
+const deputy = (p: number) => must(STAFF[(p + 4) % 12]);
 
 const facts: string[] = [
   ...PROJECTS.map((p, i) => `${LEADS[i]} leads project ${p}.`),
@@ -84,7 +86,7 @@ const facts: string[] = [
     supplies(i).map((p) => `${s} delivers parts for project ${PROJECTS[p]}.`),
   ),
   ...SUPPLIERS.flatMap((s, i) =>
-    owner(i) === null ? [] : [`${s} belongs to ${GROUPS[owner(i)!]}.`],
+    owner(i) === null ? [] : [`${s} belongs to ${GROUPS[must(owner(i))]}.`],
   ),
   ...SUPPLIERS.map((s, i) => `Our contact at ${s} is ${CONTACTS[i]}.`),
   ...STAFF.map((n, i) => `${n} works on project ${PROJECTS[worksOn(i)]}.`),
@@ -133,13 +135,13 @@ export const QUESTIONS: Question[] = [
       "chain",
       `keys-${PROJECTS[p]}`,
       `${LEADS[p]} forgot the keys of the place where their project is done. Who has them?`,
-      KEEPERS[site(p)]!,
+      must(KEEPERS[site(p)]),
     ),
   ),
   ...[1, 2, 4, 7].map((n) =>
     q(
       "chain",
-      `boss-${STAFF[n]!.split(" ")[0]}`,
+      `boss-${must(STAFF[n]).split(" ")[0]}`,
       `Who leads the project that ${STAFF[n]} works on, and at which site is it done?`,
       `${LEADS[worksOn(n)]}, at ${SITES[site(worksOn(n))]}`,
     ),
@@ -147,9 +149,9 @@ export const QUESTIONS: Question[] = [
   ...[0, 5, 8].map((n) =>
     q(
       "chain",
-      `before-${STAFF[n]!.split(" ")[0]}`,
+      `before-${must(STAFF[n]).split(" ")[0]}`,
       `Which group owns the firm that ${STAFF[n]} worked for before?`,
-      owner(cameFrom(n)) === null ? "Not known" : GROUPS[owner(cameFrom(n))!]!,
+      owner(cameFrom(n)) === null ? "Not known" : must(GROUPS[must(owner(cameFrom(n)))]),
     ),
   ),
   ...GROUPS.map((g, o) =>
@@ -189,9 +191,9 @@ export const QUESTIONS: Question[] = [
   ...[2, 6, 9].map((n) =>
     q(
       "path",
-      `${STAFF[n]!.split(" ")[0]}-${GROUPS[owner(cameFrom(n))!]!.split(" ")[0]}`,
-      `Is there any link between ${STAFF[n]} and ${GROUPS[owner(cameFrom(n))!]}? If so, step by step.`,
-      `${STAFF[n]} worked for ${SUPPLIERS[cameFrom(n)]} before, and that belongs to ${GROUPS[owner(cameFrom(n))!]}. (Another true link, through project ${PROJECTS[worksOn(n)]} and its suppliers, may be given as well or instead.)`,
+      `${must(STAFF[n]).split(" ")[0]}-${must(GROUPS[must(owner(cameFrom(n)))]).split(" ")[0]}`,
+      `Is there any link between ${STAFF[n]} and ${GROUPS[must(owner(cameFrom(n)))]}? If so, step by step.`,
+      `${STAFF[n]} worked for ${SUPPLIERS[cameFrom(n)]} before, and that belongs to ${GROUPS[must(owner(cameFrom(n)))]}. (Another true link, through project ${PROJECTS[worksOn(n)]} and its suppliers, may be given as well or instead.)`,
     ),
   ),
   ...[
@@ -200,11 +202,11 @@ export const QUESTIONS: Question[] = [
   ].map(([a, b]) =>
     q(
       "path",
-      `${LEADS[a!]!.split(" ")[0]}-${LEADS[b!]!.split(" ")[0]}`,
-      `What do the projects of ${LEADS[a!]} and ${LEADS[b!]} have in common: the site or any supplier?`,
+      `${must(LEADS[must(a)]).split(" ")[0]}-${must(LEADS[must(b)]).split(" ")[0]}`,
+      `What do the projects of ${LEADS[must(a)]} and ${LEADS[must(b)]} have in common: the site or any supplier?`,
       list([
-        ...(site(a!) === site(b!) ? [`the site ${SITES[site(a!)]}`] : []),
-        ...of(SUPPLIERS, (s) => supplies(s).includes(a!) && supplies(s).includes(b!)),
+        ...(site(must(a)) === site(must(b)) ? [`the site ${SITES[site(must(a))]}`] : []),
+        ...of(SUPPLIERS, (s) => supplies(s).includes(must(a)) && supplies(s).includes(must(b))),
       ]),
     ),
   ),

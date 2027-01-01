@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { groupsOf, ring, spread } from "../web/layout.js";
 import type { Graph, Spot } from "../web/model.js";
@@ -28,7 +29,7 @@ it("groups what is linked most, and draws each group together", () => {
   const pairs = teams.nodes.flatMap((n, i) =>
     teams.nodes
       .slice(i + 1)
-      .map((m) => ({ same: n.id[0] === m.id[0], d: far(at.get(n.id)!, at.get(m.id)!) })),
+      .map((m) => ({ same: n.id[0] === m.id[0], d: far(must(at.get(n.id)), must(at.get(m.id))) })),
   );
   const mean = (same: boolean) => {
     const d = pairs.filter((p) => p.same === same).map((p) => p.d);
