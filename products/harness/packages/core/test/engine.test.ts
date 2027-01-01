@@ -251,10 +251,12 @@ it("logs nothing after the end of a turn, whatever a harness still says", async 
         ...store,
         async append(...event) {
           const isEnd = event[2].type === "turn.ended";
-          if (isEnd) late();
-          const saved = await store.append(...event);
-          if (isEnd) late();
-          return saved;
+          // While the end is being saved, what is said late would have all it needs to be saved too.
+          for (let round = 0; isEnd && round < 5; round++) {
+            late();
+            await new Promise((done) => setImmediate(done));
+          }
+          return store.append(...event);
         },
       },
     },
