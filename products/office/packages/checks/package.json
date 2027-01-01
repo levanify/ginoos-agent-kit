@@ -7,7 +7,7 @@
     ".": "./src/public.ts"
   },
   "dependencies": {
-    "@agent-access/client": "file:../../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@office/pdf": "workspace:*",
     "@office/core": "workspace:*",

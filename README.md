@@ -16,7 +16,7 @@ Claude, Codex or ChatGPT yet: see the [checklist](docs/pilot.md#desktop-acceptan
 - [Try it on your computer](docs/pilot.md#try-it-locally) with temporary data.
 - [Connect a product of your own](docs/product-contract.md).
 
-It needs [Agent Access](https://github.com/levanify/agent-access-sdk), which knows who people are, which products
+It needs [Agent Access](products/access), which knows who people are, which products
 exist, who may use them, and what agents did.
 
 ## How it works

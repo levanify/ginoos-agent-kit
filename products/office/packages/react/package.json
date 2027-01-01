@@ -12,7 +12,7 @@
     "./in-chat.css": "./src/in-chat/in-chat.css"
   },
   "dependencies": {
-    "@agent-access/client": "file:../../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@office/core": "workspace:*",
     "@office/deck": "workspace:*",

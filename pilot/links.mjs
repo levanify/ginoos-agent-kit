@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { readPeople } from "../../agent-access-sdk/packages/client/src/index.ts";
+import { readPeople } from "@agent-access/client";
 import { startGateway } from "../../agent-harness-sdk/packages/harnesses/src/gateway.ts";
 import { projectOf } from "../../agent-harness-sdk/packages/server/src/people.ts";
 import { connectedProducts } from "../../agent-harness-sdk/packages/server/src/products.ts";

@@ -12,7 +12,7 @@
     "./effect": "./src/effect.ts"
   },
   "dependencies": {
-    "@agent-access/client": "file:../../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@embedpdf/pdfium": "2.15.1",
     "@napi-rs/canvas": "1.2.1",

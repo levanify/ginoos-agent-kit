@@ -1,0 +1,42 @@
+{
+  "name": "@agent-access/cli",
+  "version": "0.5.1",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Connects products to Agent Access from a terminal or a program.",
+  "private": true,
+  "bin": {
+    "agent-access": "./dist/main.js"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/main.js",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@agent-access/client": "workspace:*",
+    "@clack/prompts": "1.9.0"
+  },
+  "peerDependencies": {
+    "effect": "4.2.3"
+  },
+  "devDependencies": {
+    "@agent-access/node": "workspace:*",
+    "effect": "4.2.3",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

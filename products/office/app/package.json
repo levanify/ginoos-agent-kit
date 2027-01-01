@@ -8,7 +8,7 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@agent-access/client": "file:../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@office/core": "workspace:*",
     "@office/draw": "workspace:*",
     "@office/react": "workspace:*",

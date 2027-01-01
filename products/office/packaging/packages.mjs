@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
-import { readFileSync, realpathSync, rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { access, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { create } from 'tar'
@@ -9,8 +9,8 @@ import { about } from './about.ts'
 import { script, withJs } from './compile.mjs'
 import { buildEngine } from './engine.mjs'
 import { version } from './image-tag.mjs'
-import { compilerConfig, stopAtStrangers } from './only-this-copy.mjs'
-import { publicPackages, thirdParty } from './third-party.mjs'
+import { compilerConfig, sharedPackages, stopAtStrangers } from './only-this-copy.mjs'
+import { licenceFiles, publicPackages, thirdParty } from './third-party.mjs'
 
 const run = promisify(execFile),
   root = fileURLToPath(new URL('..', import.meta.url)),
@@ -80,15 +80,11 @@ async function keepWhatIsReached(folder, entries) {
   for (const file of await inside(join(folder, 'dist'))) if (!reached.has(file)) await rm(file)
 }
 const vendored = new Map(),
-  shared = new Map()
-function pinOf(name, dependency, wants) {
-  if (wants === 'workspace:*') {
-    if (dependency.startsWith('@office/')) return version
-    const folder = realpathSync(join(root, 'packages', name, 'node_modules', dependency)),
-      its = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).version
-    shared.set(dependency, folder)
-    return its
-  }
+  shared = await sharedPackages(root, names)
+function pinOf(dependency, wants) {
+  const folder = shared.get(dependency)
+  if (folder !== undefined) return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).version
+  if (wants === 'workspace:*') return version
   const [, file, archive, its] = /^file:..\/..\/(vendor\/([a-z-]+-(\d+\.\d+\.\d+))(?:-[0-9a-f]+)?\.tgz)$/.exec(wants) ?? []
   if (file === undefined) return wants
   vendored.set(`${archive}.tgz`, file)
@@ -114,7 +110,7 @@ function card(name, { exports, dependencies }) {
       ...Object.fromEntries(Object.entries(exports).map(([entry, path]) => [entry, entryOf(path)])),
       './package.json': './package.json',
     },
-    dependencies: Object.fromEntries(Object.entries(others).map(([dependency, wants]) => [dependency, pinOf(name, dependency, wants)])),
+    dependencies: Object.fromEntries(Object.entries(others).map(([dependency, wants]) => [dependency, pinOf(dependency, wants)])),
     ...(react === undefined ? {} : { peerDependencies: { react: '^19.2.0' } }),
     ...(isEngine ? { peerDependenciesMeta: { react: { optional: true } } } : {}),
   }
@@ -186,10 +182,10 @@ const config = await compilerConfig(root, names)
 process.once('exit', () => {
   rmSync(dirname(config), { recursive: true, force: true })
 })
-await stopAtStrangers(root, config)
+await stopAtStrangers(root, config, shared)
 if (!(await exists(join(root, 'app/dist/in-chat.html'))))
   throw new Error('The app is not built yet. Run pnpm --filter @office/app build first')
-for (const part of ['packages', 'types', 'archives']) await rm(join(out, part), { recursive: true, force: true })
+for (const part of ['packages', 'types', 'archives', 'shared']) await rm(join(out, part), { recursive: true, force: true })
 await mkdir(join(out, 'archives'), { recursive: true })
 await writeFile(join(out, 'THIRD-PARTY-LICENCES.txt'), await thirdParty(root))
 if (hasEngine) await buildEngine(root)
@@ -211,21 +207,26 @@ for (const name of names) {
 for (const [name, file] of vendored) await cp(join(root, file), join(out, 'archives', name))
 for (const [name, folder] of shared) {
   const its = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')),
-    parts = [...new Set([...(its.files ?? []), 'LICENSE'])]
+    to = join(out, 'shared', basename(folder))
   if (Object.values({ ...its.dependencies }).some((wants) => wants.startsWith('workspace:')))
     throw new Error(`${name} needs a package that nobody can install. Say here how it gets into the archives`)
-  for (const part of parts)
+  for (const part of ['package.json', ...its.files]) {
     if (!(await exists(join(folder, part)))) throw new Error(`${join(folder, part)} is missing. Run pnpm build:packages`)
+    await cp(join(folder, part), join(to, part), { recursive: true })
+  }
+  const readme = (await readdir(folder)).filter((file) => /^readme\b/i.test(file)).map((file) => join(folder, file))
+  for (const file of [...readme, ...(await licenceFiles(folder))]) await cp(file, join(to, basename(file)))
   await create(
     {
       file: join(out, 'archives', `${name.slice(1).replace('/', '-')}-${its.version}.tgz`),
-      cwd: folder,
+      cwd: to,
       prefix: 'package',
       gzip: true,
       portable: true,
     },
-    ['package.json', ...parts],
+    (await inside(to)).map((path) => relative(to, path)),
   )
 }
 await rm(types, { recursive: true })
+await rm(join(out, 'shared'), { recursive: true, force: true })
 process.stdout.write(`Packed ${names.length} packages into ${relative(process.cwd(), join(out, 'archives'))}\n`)

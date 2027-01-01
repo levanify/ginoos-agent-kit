@@ -1,6 +1,6 @@
 import { readdir, readFile, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const allowed = new Set([
@@ -40,12 +40,17 @@ async function folderOf(name, from) {
   }
   return undefined
 }
-async function textsIn(folder) {
-  const files = (await readdir(folder))
-    .filter((f) => /^(licen[cs]e|copying|notice)/i.test(f) && !/\.(js|ts|json)$/i.test(f))
-    .sort()
-  return (await Promise.all(files.map((f) => readFile(join(folder, f), 'utf8')))).map((t) => t.trim())
+const namesOfLicences = async (folder) =>
+  (await readdir(folder)).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f) && !/\.(js|ts|json)$/i.test(f)).sort()
+export async function licenceFiles(folder) {
+  const isOfThisRepository = !folder.includes(`${sep}node_modules${sep}`)
+  for (let at = folder; ; at = dirname(at)) {
+    const names = await namesOfLicences(at)
+    if (names.length > 0 || !isOfThisRepository || at === dirname(at)) return names.map((name) => join(at, name))
+  }
 }
+const textsIn = async (folder) =>
+  (await Promise.all((await licenceFiles(folder)).map((file) => readFile(file, 'utf8')))).map((t) => t.trim())
 const mit = (who) =>
   `MIT License\n\nCopyright (c) ${who}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`
 

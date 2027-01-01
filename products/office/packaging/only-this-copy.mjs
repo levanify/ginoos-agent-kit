@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve, sep } from 'node:path'
+import { join, sep } from 'node:path'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
@@ -30,7 +30,17 @@ export async function compilerConfig(root, names) {
   )
   return file
 }
-export async function stopAtStrangers(root, config) {
+export async function sharedPackages(root, names) {
+  const found = new Map()
+  for (const name of names) {
+    const { dependencies } = JSON.parse(await readFile(join(root, 'packages', name, 'package.json'), 'utf8'))
+    for (const [dependency, wants] of Object.entries({ ...dependencies }))
+      if (wants === 'workspace:*' && !dependency.startsWith('@office/'))
+        found.set(dependency, await realpath(join(root, 'packages', name, 'node_modules', dependency)))
+  }
+  return found
+}
+export async function stopAtStrangers(root, config, shared) {
   const { stdout } = await run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', config, '--listFilesOnly'], {
     cwd: root,
     maxBuffer: 1e8,
@@ -44,10 +54,10 @@ export async function stopAtStrangers(root, config) {
         .split('\n')
         .map((file) => realpath(join(file))),
     ),
-    shared = `${resolve(here, '../../packages')}${sep}`,
+    built = [...shared.values()].map((folder) => `${join(folder, 'dist')}${sep}`),
     isLibrary = (file) =>
       /\.d\.[cm]?ts$/.test(file) &&
-      (file.includes(`${sep}node_modules${sep}`) || (file.startsWith(shared) && file.includes(`${sep}dist${sep}`)))
+      (file.includes(`${sep}node_modules${sep}`) || built.some((folder) => file.startsWith(folder)))
   const strangers = files.filter((file) => !file.startsWith(here) && !isLibrary(file))
   if (strangers.length > 0)
     throw new Error(
