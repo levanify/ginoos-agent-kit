@@ -242,7 +242,7 @@ if (isNew) {
   for (const [path, manifest] of manifests)
     for (const name of ["@biomejs/biome", "prettier", "eslint"]) if ({ ...manifest.dependencies, ...manifest.devDependencies }[name]) report("lint", path, `Remove ${name}. oxlint and oxfmt at the top do its work.`);
   const now = jsonc(read(lintSettings));
-  for (const key of Object.keys(now)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
+  for (const key of Object.keys(now)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "settings", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
   for (const rule of newWay.looseIn(now, topRules)) report("lint", lintSettings, `Do not loosen ${rule}. Write another way, or silence one line with the reason.`);
   if (!isInside) {
     const before = onMain(lintSettings) === undefined ? {} : jsonc(onMain(OXLINT) ?? "{}");
