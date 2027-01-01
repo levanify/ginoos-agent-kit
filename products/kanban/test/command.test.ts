@@ -159,6 +159,38 @@ test("the command says which setting it cannot use", async (t) => {
   assert.match(said(), /DATABASE_POOL: It is a number/);
 });
 
+test("a setting that is empty is one that is not set, as in a .env file that nobody filled in", async (t) => {
+  const empty = Object.fromEntries(
+    [
+      "AGENT_ACCESS_URL",
+      "AGENT_ACCESS_ID",
+      "AGENT_ACCESS_SECRET",
+      "DATABASE_URL",
+      "DATABASE_POOL",
+      "KANBAN_MANAGED",
+      "ORIGIN",
+      "HOST",
+      "OWNER_KEY",
+      "SQLITE_FILE",
+    ].map((name) => [name, ""]),
+  );
+  const cwd = folder(t);
+  const alone = await start(t, cwd, { ...empty, KANBAN_DB: "work" });
+  const [, key = ""] = /Temporary owner key: (\S+)/.exec(alone.said()) ?? [];
+  assert(key, alone.said());
+  // It is not open to somebody without the key.
+  const ask = await fetch(alone.origin, { redirect: "manual" });
+  assert.equal(ask.status, 303);
+  const page = await fetch(alone.origin, { headers: await signIn(alone, key) });
+  assert.equal(page.status, 200);
+  assert(existsSync(join(cwd, "work")));
+  assert.equal(await alone.stop(), 0);
+  // One of them alone is still a mistake.
+  const half = { ...empty, AGENT_ACCESS_URL: "http://127.0.0.1:1" };
+  const { ended, said } = await start(t, cwd, half);
+  assert.notEqual((await ended)[0], 0, said());
+});
+
 test("the command does not start open when it should be managed", async (t) => {
   const cwd = folder(t);
   for (const settings of [

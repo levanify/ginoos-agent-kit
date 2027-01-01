@@ -38,8 +38,9 @@ export const readSettings = Effect.fnUntraced(function* (demo: boolean) {
       message: "Managed Kanban requires Agent Access",
       names: ["KANBAN_MANAGED"],
     });
-  const isAlone = !Object.keys(process.env).some((name) =>
-    /^(AGENT_ACCESS|HOST_APP)_/.test(name),
+  // An empty one is one that is not set, as in a `.env` file that nobody filled in.
+  const isAlone = !Object.entries(process.env).some(
+    ([name, value]) => value && /^(AGENT_ACCESS|HOST_APP)_/.test(name),
   );
   return {
     ...rest,

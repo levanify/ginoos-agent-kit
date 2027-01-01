@@ -1,3 +1,9 @@
+# v0.5.1 · Empty settings are not set · 1 January 2027
+
+Kanban starts for one person with a temporary key when `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` are there and empty, as in a `.env` file that nobody filled in. It refused to start until now. One of them that is filled in alone is still a mistake that ends the start.
+
+Nothing else changes, so you can go back to v0.5.0 at any time.
+
 # v0.5.0 · Built with Effect · 1 January 2027
 
 Kanban is built with Effect now. The tools, the addresses, the board and the database stay as they were.
