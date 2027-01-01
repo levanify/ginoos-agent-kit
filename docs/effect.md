@@ -99,7 +99,7 @@ export class Notes extends Context.Service<
 - **A change that may be sent twice.** `once` of the database package, with the `changeId` of the caller.
 - **What must stay after a refusal**, such as a count of tries, is written outside of the transaction. A refusal undoes all of it.
 - **Slow work that must survive a restart.** `Jobs.offer` in the same transaction as the change. A handler may run twice.
-  Sending mail and turns of an agent are never jobs.
+  Sending mail and turns of an agent are never jobs. What only repeats is `repeating(name, { every, longest }, work)`, which no error ends.
 - **Many at once.** Always say how many: `Effect.forEach(ids, read, { concurrency: 4 })`.
 
 ## What people and agents can do (`actions`)

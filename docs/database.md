@@ -41,7 +41,8 @@ const move = Effect.fn("Cards.move")(
 | `Database.about(organization)` | Statements that must name `organization` and `$1` |
 | `once` | A change that may be sent twice, with the table of `ONCE_STEP` or one of the product |
 | `Jobs` | Slow work that survives a restart. Needs `JOBS_STEP` |
-| `Files` | Large files. Needs `FILES_STEP` |
+| `Files` | Large files. Needs `FILES_STEP`. The layer `Files.sweeping` clears up every hour |
+| `repeating` | Work that a server does by itself every so often |
 | `databaseSettings`, `bucketSettings` | The settings below |
 
 - **A transaction inside a transaction joins it** as a savepoint. The connection belongs to the fiber, so an inner one
@@ -60,12 +61,18 @@ const move = Effect.fn("Cards.move")(
 - **A handler of a job may run twice**, also at the same moment and also with `tries: 1`. Look first whether the work is
   done, and give the ID of the job to other systems as their idempotency key. Mail and turns of agents are never jobs.
   A worker that dies loses its job after half a minute, and that uses up a try. A stop gives the job back and does not.
-- **A dead job** is in the log, in `jobs.dead()`, and `onDead` can note it in the product. `jobs.revive` starts it again.
+- **A dead job** is in the log, in `jobs.dead()`, and `onDead` can note it in the product. If the note fails or takes
+  longer than `longestNote` (30 seconds), it is tried again, and later jobs are told of meanwhile. `jobs.revive` starts a dead
+  job again.
 - **Waiting for jobs does not keep a process alive**, only a job that is at work does, until its end is saved. A server
   stays up because it listens. A process that has nothing but workers needs `Layer.launch` with `NodeRuntime.runMain`.
   A job that waits for its next try runs after the next start.
 - **The payload of a job stays for 30 days** after it is done, so put only IDs into it, and use `jobs.forget` when
   what it was about is erased.
+
+- **Work in the background goes through `repeating`**: `yield* repeating("Looking for news", { every: "1 minute", longest:
+  "30 seconds" }, look)` in a layer. After any error, and after a round that hangs, the next round comes, and the log has the
+  error. A loop of your own ends at the first error that nobody expected, without a word.
 
 Old and new code can share one open database: `Database.layerFrom(db)` makes the services from `openDatabase`, and
 `db.promises` is the way back. `db.withPromises` runs old code in a transaction of new code, `db.join` new code in one of
@@ -112,7 +119,8 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
   `"Infinity"`, look that nothing in a transaction waits for work outside of it, because then both would wait for ever.
 - **Numbers** of type `bigint` and `numeric` come back as JavaScript numbers, which are exact up to 2^53.
 - **Large files** go through `openFiles`: `upload` before the transaction, `save` in it. Without a bucket a file can have
-  at most 200 MB. Call `sweep` now and then.
+  at most 200 MB. Call `sweep` now and then, or with Effect add the layer `Files.sweeping`. A file that cannot be removed is left
+  for the next day, and the others go.
 
 Test on both: `testDatabase()` from `@agent-kit/database/testing` gives `memory:`, or a new database on the server in
 `TEST_DATABASE_URL` with a login that has no special rights.
