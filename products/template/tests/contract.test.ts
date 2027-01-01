@@ -1,10 +1,10 @@
 /** What agents, Kit and programs were promised, and that all of it is listed. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { test } from "node:test";
 import { itemsOf } from "@agent-kit/product";
 import { checkContract } from "@agent-kit/product/check";
 import { Schema } from "effect";
+import { test } from "vitest";
 import { must, setup } from "./support.ts";
 
 const root = new URL("../", import.meta.url);

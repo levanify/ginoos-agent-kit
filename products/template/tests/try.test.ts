@@ -1,7 +1,8 @@
 /** The commands that show a change at work have to work themselves. tests/browser has the one with a picture. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { test } from "vitest";
 import { must } from "./support.ts";
 
 const attempt = (...args: string[]) =>
@@ -24,7 +25,7 @@ test("pnpm try calls a tool as different people", () => {
 
 test("pnpm try starts a server, and an address signs somebody in", async (t) => {
   const child = spawn("node", ["scripts/try.ts"], { stdio: ["ignore", "pipe", "inherit"] });
-  t.after(() => child.kill());
+  atEnd(t, () => child.kill());
   let printed = "";
   for await (const part of child.stdout) {
     printed += part;

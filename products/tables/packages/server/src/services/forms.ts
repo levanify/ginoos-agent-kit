@@ -33,7 +33,8 @@ import { Time } from './time.ts'
 import { turnFor } from './turn-for.ts'
 
 const minute = 60_000,
-  hour = 60 * minute
+  hour = 60 * minute,
+  longestTidy = '10 minutes'
 /** How long the right password lasts. */
 const passLasts = 2 * hour
 /** In a quarter of an hour. The one for the form is for guesses that come from many places. */
@@ -156,7 +157,9 @@ export class Forms extends Context.Service<
       )
       const tidy: Effect.Effect<void> = Effect.andThen(
         plan,
-        going.watch(files.tidy).pipe(Effect.ignoreCause({ log: 'Error', message: 'Something that was due failed:' })),
+        going
+          .watch(Effect.timeout(files.tidy, longestTidy))
+          .pipe(Effect.ignoreCause({ log: 'Error', message: 'Something that was due failed:' })),
       )
       yield* plan
       yield* Effect.addFinalizer(() => Effect.suspend(() => callOff))

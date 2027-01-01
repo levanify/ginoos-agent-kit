@@ -6,14 +6,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { atEnd, freePort } from "@agent-kit/testing";
+import { test } from "vitest";
 import manifest from "../package.json" with { type: "json" };
 import { product } from "../src/product.ts";
-import { freePort } from "./support.ts";
 
 test("the package starts alone with an owner key, stops when asked, and keeps what was saved", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "package-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  atEnd(t, () => rmSync(folder, { recursive: true, force: true }));
   // As the Dockerfile does it.
   execFileSync(process.execPath, ["../../scripts/deploy.mjs", manifest.name, folder], {
     stdio: "pipe",
@@ -38,7 +38,7 @@ test("the package starts alone with an owner key, stops when asked, and keeps wh
       env,
       stdio: ["ignore", "pipe", "inherit"],
     });
-    t.after(() => child.kill("SIGKILL"));
+    atEnd(t, () => child.kill("SIGKILL"));
     const [line] = await once(child.stdout, "data");
     assert.match(String(line), new RegExp(`${product.title} is at ${origin}`));
     const signIn = {
@@ -60,7 +60,7 @@ test("the package starts alone with an owner key, stops when asked, and keeps wh
     assert.equal(found.length, 1);
     // Whoever sends half a request and then nothing must not keep the server from stopping.
     const half = connect(port, "127.0.0.1").on("error", () => {});
-    t.after(() => half.destroy());
+    atEnd(t, () => half.destroy());
     await once(half, "connect");
     half.write("POST /mcp HTTP/1.1\r\nHost: local");
     // The next answer comes after the server has read that.

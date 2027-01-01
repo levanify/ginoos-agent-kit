@@ -34,10 +34,33 @@ const readJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json))
 /** Null also for what is no JSON. */
 export const jsonIn = (text: string): Json => Option.getOrNull(readJson(text))
 
-/** The code of a refusal that trying again does not change, such as an address that is not there. */
-export function refusedFor(error: unknown): number | undefined {
-  const code = typeof error === 'object' && error !== null && 'responseCode' in error ? error.responseCode : undefined
-  return typeof code === 'number' && code >= 500 ? code : undefined
+/** Once an email may have been taken, another one could be the second. */
+export const unknownMail: Answer = {
+  problem: 'It is not known whether the mail server took this, so it is not sent again',
+}
+/** Errors before there is a connection or before anything of an email is sent, by their codes in nodemailer and Node. */
+const beforeSending =
+  /^(E(DNS|TLS|REQUIRETLS|PROXY|CONFIG|AUTH|NOAUTH|OAUTH2|ENVELOPE|MESSAGE|CONNREFUSED|NOTFOUND|AI_AGAIN|HOSTUNREACH|NETUNREACH)|(CONNECTION|GREETING|DNS)_TIMEOUT)$/
+const partOf = (error: unknown, name: string): unknown =>
+  typeof error === 'object' && error !== null ? Reflect.get(error, name) : undefined
+/**
+ * What an error says of an email. A code of the mail server means that it did not take it, and from 500 on that it never
+ * will. Without any code, whoever sends says so. What broke off or took too long says nothing.
+ */
+export function answerToMail(error: unknown): Answer {
+  const response = partOf(error, 'responseCode')
+  if (typeof response === 'number' && response >= 500)
+    return { problem: `The mail server refused this, with the code ${response}` }
+  const notTaken: Answer = { problem: 'The mail server did not take this', tryAgain: true }
+  if (typeof response === 'number' && response >= 400) return notTaken
+  const cause = partOf(error, 'cause'),
+    codes = [partOf(error, 'code'), partOf(error, 'originalCode'), partOf(error, 'timeoutType'), partOf(cause, 'code')]
+  if (codes.some((code) => typeof code === 'string' && beforeSending.test(code))) return notTaken
+  const isUnclear =
+    partOf(error, 'maybeTaken') === true ||
+    codes.some((code) => typeof code === 'string') ||
+    ['AbortError', 'TimeoutError'].includes(String(partOf(error, 'name')))
+  return isUnclear ? unknownMail : notTaken
 }
 /**
  * The headers and the signature follow https://www.standardwebhooks.com, for which there are libraries: the HMAC

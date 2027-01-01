@@ -17,7 +17,8 @@ export interface Context {
   readonly options: readonly unknown[];
   readonly sourceCode: {
     readonly ast: Node;
-    getText(node: Node): string;
+    /** Of the whole file without a node. */
+    getText(node?: Node): string;
     getScope(node: Node): Scope;
   };
   report(problem: { readonly node: Node; readonly message: string }): void;

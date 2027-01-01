@@ -97,6 +97,8 @@
     "react/jsx-no-target-blank": "error",
     "react/jsx-no-comment-textnodes": "error",
     "react/button-has-type": "error",
+    // The standard turns it off for pages with the JSX of the Kit, so it is named here.
+    "react/jsx-key": "error",
     "eslint/eqeqeq": ["error", "always", { "null": "ignore" }],
     "eslint/no-unused-vars": [
       "error",
