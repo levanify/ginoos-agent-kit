@@ -20,15 +20,12 @@ describe.skipIf(spawnSync("agy", ["--version"]).status !== 0)("agy", () => {
       .flatMap(({ body }) => body.tools ?? [])
       .flatMap((tool) => tool.functionDeclarations ?? [])
       .map(({ name }) => name);
-    expect([...new Set(tools)].sort()).toEqual([
-      "ask_question",
-      "list_resources",
-      "manage_task",
+    const expected = [
+      ...["ask_question", "list_resources", "manage_task", "read_file", "read_resource"],
       // As a tool of its own, so that the model knows its arguments.
       "mcp_probe_add",
-      "read_file",
-      "read_resource",
-    ]);
+    ];
+    expect(new Set(tools)).toEqual(new Set(expected));
     await world.close();
   });
 

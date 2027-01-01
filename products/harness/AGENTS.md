@@ -10,9 +10,9 @@ Read `docs/design.md` for the reasons, and `docs/extending.md` before you add a 
 | Command                   | What it does                                                                            |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `pnpm check`              | The standard, lint and format, types, tests                                             |
-| `pnpm vitest run <file>`  | One test file, while you work                                                           |
+| `pnpm test <file>`        | One test file, while you work                                                           |
 | `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called  |
-| `pnpm format`             | Formats, and fixes what is safe to fix                                                  |
+| `pnpm format`             | Formats                                                                                 |
 | `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                           |
 | `pnpm start`, `pnpm chat` | The server, and the example chat in front of it                                         |
 | `pnpm test:image`         | Builds the server as an image and starts it. Never publish it: it has Claude Code in it |
@@ -23,7 +23,7 @@ On a Mac, the tests leave out the labs' own programs, because those may open the
 The tests of the server use a Postgres that is built in. With `TEST_DATABASE_URL=postgres://...` they use a server, where calls
 really run at the same moment, so do that after a change to `store.ts` or `vault.ts`. CI does both: `pnpm test:postgres`.
 
-The browser tests use Google Chrome, or the browser that `CHROMIUM` names. `RANDOM_RUNS=50` tries 50 times as many random cases.
+The browser tests use Google Chrome, or the browser that `CHROMIUM` names. `RUNS=50` tries 50 times as many random cases.
 At night CI runs `nightly:random`, with many more of them, and `nightly:sandbox`: what depends on the moment, such as stopping a
 program as it starts, fails only now and then, so that one runs five times.
 
@@ -31,72 +31,19 @@ program as it starts, fails only now and then, so that one runs five times.
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path                                            | Kind     | Holds                                                     |
-| ----------------------------------------------- | -------- | --------------------------------------------------------- |
-| `packages/core/src/contracts.ts`                | data     | the words that every part shares                          |
-| `packages/core/src/errors.ts`                   | data     | what can go wrong, as values                              |
-| `packages/core/src/api.ts`                      | data     | what goes over HTTP                                       |
-| `packages/core/src/ports.ts`                    | data     | what programs with promises give the engine               |
-| `packages/core/src/events.ts`                   | rules    | what an event does to an item                             |
-| `packages/core/src/view.ts`                     | rules    | a conversation as a page shows it                         |
-| `packages/core/src/models.ts`                   | rules    | the models and who runs them                              |
-| `packages/core/src/policy.ts`                   | rules    | which tools run without a question                        |
-| `packages/core/src/handoff.ts`                  | rules    | what the next harness is told                             |
-| `packages/core/src/results.ts`                  | rules    | how a turn ended, in words                                |
-| `packages/core/src/promises.ts`                 | runtime  | the engine for programs with promises                     |
-| `packages/core/src/index.ts`                    | index    | what programs with promises import                        |
-| `packages/core/src/effect.ts`                   | index    | what programs on Effect import                            |
-| `packages/core/src/pages.ts`                    | index    | what pages import                                         |
-| `packages/core/src/`                            | services | conversations, turns and sessions                         |
-| `packages/harnesses/src/errors.ts`              | data     | what can go wrong between us and a program                |
-| `packages/harnesses/src/antigravity-binary.ts`  | data     | which version of Google's program                         |
-| `packages/harnesses/src/settings.ts`            | settings | what programs take from the environment                   |
-| `packages/harnesses/src/promises.ts`            | runtime  | the harnesses for programs with promises                  |
-| `packages/harnesses/src/index.ts`               | index    | what programs with promises import                        |
-| `packages/harnesses/src/effect.ts`              | index    | what programs on Effect import                            |
-| `packages/harnesses/src/sandbox/worker.ts`      | start    | the program inside a sandbox                              |
-| `packages/harnesses/src/install-antigravity.ts` | script   | the command that fetches Google's program                 |
-| `packages/harnesses/src/`                       | services | what one lab's program says, the gateway and the sandbox  |
-| `packages/server/src/bodies.ts`                 | data     | what HTTP lets in, and its limits                         |
-| `packages/server/src/names.ts`                  | data     | the endpoints, and what Agent Access calls them           |
-| `packages/server/src/people.ts`                 | rules    | who may do what                                           |
-| `packages/server/src/prices.ts`                 | data     | what a turn on shared keys costs                          |
-| `packages/server/src/settings.ts`               | settings | everything that the server is told from outside           |
-| `packages/server/src/asking.ts`                 | actions  | who asks, whether they may, and what is reported          |
-| `packages/server/src/endpoints.ts`              | actions  | what each endpoint does                                   |
-| `packages/server/src/app.ts`                    | edge     | the endpoints over HTTP                                   |
-| `packages/server/src/live.ts`                   | start    | which services belong together                            |
-| `packages/server/src/main.ts`                   | start    | the start of the server                                   |
-| `packages/server/src/promises.ts`               | runtime  | the server for programs with promises                     |
-| `packages/server/src/index.ts`                  | index    | what programs with promises import                        |
-| `packages/server/src/effect.ts`                 | index    | what programs on Effect import                            |
-| `packages/server/src/`                          | services | storage, keys, products, credits and what the engine asks |
-| `packages/client/src/calls.ts`                  | client   | the client for programs on Effect                         |
-| `packages/client/src/effect.ts`                 | index    | what programs on Effect import                            |
-| `packages/client/src/requests.ts`               | client   | the calls of the server, for pages too                    |
-| `packages/client/src/`                          | pages    | the client for browsers, and its hooks                    |
-| `examples/`                                     | script   | programs that use this                                    |
-| `evals/`                                        | script   | how much the next model still knows                       |
-| `scripts/`                                      | script   | packs a release, and tries the package and the image      |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `packages/core/src/contracts.ts`, `packages/core/src/errors.ts`, `packages/core/src/api.ts`, `packages/core/src/ports.ts` and 5 more | schemas, IDs and errors | data |
+| rules | `packages/core/src/events.ts`, `packages/core/src/view.ts`, `packages/core/src/models.ts`, `packages/core/src/policy.ts` and 3 more | product logic and calculations, as plain functions | rules, data |
+| settings | `packages/harnesses/src/settings.ts`, `packages/server/src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
+| services | `packages/core/src/`, `packages/harnesses/src/`, `packages/server/src/` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | `packages/server/src/asking.ts`, `packages/server/src/endpoints.ts` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | `packages/server/src/app.ts` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| client | `packages/client/src/calls.ts`, `packages/client/src/requests.ts` | what other programs import to call the product | client, rules, data |
+| pages | `packages/client/src/` | what runs in a browser | pages, client, rules, data |
+| start, runtime | `packages/core/src/promises.ts`, `packages/harnesses/src/promises.ts`, `packages/harnesses/src/sandbox/worker.ts`, `packages/server/src/live.ts` and 2 more | starts the program and puts all services together | everything |
 
-| Stays without Effect              | Why                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------- |
-| `packages/client/src/requests.ts` | pages load it, and they should not have to load Effect for a few requests |
-
-| Kind     | What it is                                                                         | May import                                   |
-| -------- | ---------------------------------------------------------------------------------- | -------------------------------------------- |
-| data     | schemas, IDs and errors                                                            | data                                         |
-| rules    | product logic and calculations, as plain functions                                 | rules, data                                  |
-| runtime  | the one bridge between promises and Effect, and the public functions with promises | everything                                   |
-| index    | what a package shows to others: only export lines                                  | what it shows                                |
-| services | rights, transactions, jobs and calls to other systems                              | services, rules, data, settings              |
-| settings | what the program is told from outside, read once with Config                       | settings, data                               |
-| start    | starts the program and puts all services together                                  | everything                                   |
-| script   | tools for the people and agents who work here                                      | everything                                   |
-| actions  | one definition for each thing that an agent or a program can do                    | actions, services, rules, data               |
-| edge     | MCP, HTTP and commands: takes a call and gives it to an action                     | edge, actions, data, settings, views, client |
-| client   | what other programs import to call the product                                     | client, rules, data                          |
-| pages    | what runs in a browser                                                             | pages, client, rules, data                   |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 
@@ -116,18 +63,18 @@ program as it starts, fails only now and then, so that one runs five times.
 | A setting of the server                   | `packages/server/src/main.ts`, `.env.example`      | `packages/server/test/main.test.ts`                          |
 | The browser client and its hooks          | `packages/client/src/`                             | `packages/server/test/client.test.ts`, `examples/chat/test/` |
 
-Every endpoint, exported function and command is in `catalogue.json` with the tests that prove it.
+Every endpoint, exported function and command is in `catalogue.json`.
 
 ## Rules
 
 | Rule                                                                                              | Enforced by                                             |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `core` uses no other package of ours, `client` and `harnesses` only `core`, `server` not `client` | lint: `noRestrictedImports`                             |
-| `core` and `client` use web APIs only                                                             | lint: `noNodejsModules`                                 |
-| Only `turn.ts` asks the policy. Only `process.ts` and `docker.ts` start programs                  | lint: `noRestrictedImports`                             |
-| Only `store.ts` writes conversations, and only `vault.ts` secrets                                 | lint: `noRestrictedImports` on `@agent-kit/database`    |
+| `core` uses no other package of ours, `client` and `harnesses` only `core`, `server` not `client` | lint: `no-restricted-imports`                           |
+| `core` and `client` use web APIs only                                                             | lint: `no-nodejs-modules`                               |
+| Only `turn.ts` asks the policy. Only `process.ts` and `docker.ts` start programs                  | lint: `no-restricted-imports`                           |
+| Only `store.ts` writes conversations, and only `vault.ts` secrets                                 | lint: `no-restricted-imports` on `@agent-kit/database`  |
 | What is written because of what was read has a lock. Nothing else is waited for inside            | `store-contract.ts`, `store.test.ts` with calls at once |
-| Settings come from the environment in `main.ts` only                                              | lint: `noProcessEnv`                                    |
+| Settings come from the environment in `main.ts` only                                              | lint: `effecttsgo/process-env`                          |
 | No `any`, no lost promise, no import cycle, no forgotten case                                     | lint, and `../../scripts/standard.mjs --prove`          |
 | A tool runs only when the policy or the user allows it                                            | `approvals.test.ts`, `random.test.ts`, `conformance.ts` |
 | Whoever may not open something gets the same answer as when it is not there                       | `endpoints.test.ts`                                     |
@@ -135,7 +82,7 @@ Every endpoint, exported function and command is in `catalogue.json` with the te
 | Agent Access hears of every call of an agent, with ids and no text                                | `endpoints.test.ts`                                     |
 | No real key reaches a harness, its files or a reply                                               | `conformance.ts`, `gateway.test.ts`, `server.test.ts`   |
 | A released step of the database never changes                                                     | `store.test.ts` with their hashes                       |
-| Every endpoint, function and command has a test                                                   | `repository.test.ts` with `catalogue.json`              |
+| Every endpoint, exported function and command is in the catalogue                                 | `repository.test.ts` with `catalogue.json`              |
 | One version everywhere, with an entry in `CHANGELOG.md`                                           | `repository.test.ts`                                    |
 
 ## Judgment

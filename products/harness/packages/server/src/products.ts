@@ -1,5 +1,5 @@
 /** The products that share our people. */
-import { People, type Reachable } from "@agent-access/client/effect";
+import { People } from "@agent-access/client/effect";
 import { dropping, newId } from "@agent-kit/product/effect";
 import { Forbidden, type McpServer, PartFailed, type Product } from "@levanify/harness-core/effect";
 import { Clock, Effect, Schema } from "effect";
@@ -57,10 +57,10 @@ export const connectedProducts = Effect.fn("Products.connected")(function* (
   if (!passes) return [];
   const products = yield* productsOf(person, "", kit);
   const began = yield* Clock.currentTimeMillis;
-  const isFor = (one: Reachable | undefined) =>
-    !!one?.allowed && one.allowed.organization === organization;
+  const isFor = (one: Pick<Product, "allowed"> | undefined) =>
+    one?.allowed?.organization === organization;
   return products
-    .filter(({ allowed }) => allowed && allowed.organization === organization)
+    .filter((one) => isFor(one))
     .map(({ name, label, url }): McpServer => {
       let allowedAt = began;
       /** A pass works for the organization that the person chose last, which may be another by now. */

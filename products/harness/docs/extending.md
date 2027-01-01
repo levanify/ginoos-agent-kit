@@ -1,6 +1,6 @@
 # Extending
 
-Where to start for each kind of change. In every case, change the type first and run `pnpm typecheck`. It then lists the places that need a decision.
+Where to start for each kind of change. In every case, change the type first and run `pnpm lint`. It then lists the places that need a decision.
 
 ## Where things are
 
@@ -52,7 +52,7 @@ Read its file in `docs/research`, raise the version, and run `pnpm test:sandbox`
 
 ## What guards this
 
-- `pnpm typecheck` finds each `switch` and `Record` that does not know a new name.
+- `pnpm lint` finds each `switch` and `Record` that does not know a new name.
 - `pnpm lint` refuses Node in `core` and `client`, an import that the table above does not allow, `any`, a promise that nobody waits for, import cycles, and code that nothing uses.
 - `rules.test.ts` in `core` has one test for each promise of the engine. To check a new one, take its rule out and see that the test fails.
 - `conformance.ts` has what all harnesses must do alike.

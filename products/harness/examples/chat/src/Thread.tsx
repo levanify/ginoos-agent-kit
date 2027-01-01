@@ -174,7 +174,7 @@ function Ask({ request, onAnswer }: { request: Request; onAnswer: OnAnswer }) {
   };
   if (request.type === "approval") {
     const decide = (decision: "allow" | "allow_always" | "deny") => () =>
-      answer({ type: "approval", decision });
+      void answer({ type: "approval", decision });
     return (
       <fieldset className="ask" disabled={busy}>
         <legend>{request.title}</legend>

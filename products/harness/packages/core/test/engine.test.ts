@@ -103,6 +103,7 @@ describe("a turn", () => {
   });
 
   it("does not count a person's thinking time as silence", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const { harness } = fakeHarness("claude", async (_, turn) => {
       await turn.question([]);
       return completed;
@@ -112,7 +113,7 @@ describe("a turn", () => {
     await engine.send(id, { ...claude, text: "hi" });
     const opened = (await until(engine, id, "request.opened")).at(-1);
     if (opened?.type !== "request.opened") throw new Error("Expected a question.");
-    await new Promise((done) => setTimeout(done, 1_200));
+    await vi.advanceTimersByTimeAsync(1_200);
     await engine.answer(id, opened.request.id, { type: "question", answers: {} });
     expect((await until(engine, id, "turn.ended")).at(-1)).toMatchObject({
       result: { status: "completed" },
@@ -236,12 +237,9 @@ describe("following", () => {
 
 it("logs nothing after the end of a turn, whatever a harness still says", async () => {
   const store = memoryStore();
+  let late = () => {};
   const { harness } = fakeHarness("claude", async (_, turn) => {
-    let count = 0;
-    const late = setInterval(() => {
-      turn.notice("late");
-      if (++count === 20) clearInterval(late);
-    }, 1);
+    late = () => turn.notice("late");
     say(turn, "answer");
     return completed;
   });
@@ -252,17 +250,28 @@ it("logs nothing after the end of a turn, whatever a harness still says", async 
       store: {
         ...store,
         async append(...event) {
-          await new Promise((resolve) => setTimeout(resolve, 5));
+          const isEnd = event[2].type === "turn.ended";
+          // While the end is being saved, what is said late would have all it needs to be saved too.
+          for (let round = 0; isEnd && round < 5; round++) {
+            late();
+            await new Promise((done) => setImmediate(done));
+          }
           return store.append(...event);
         },
       },
     },
   );
   const { id } = await engine.createConversation(me);
-  await engine.send(id, { ...claude, text: "hi" });
-  await engine.idle(id);
-  await new Promise((resolve) => setTimeout(resolve, 60));
-  expect((await store.readLog(id, 0)).at(-1)?.type).toBe("turn.ended");
+  // What is still on its way after the first turn would be there by the end of the second one.
+  for (const text of ["hi", "more"]) {
+    await engine.send(id, { ...claude, text });
+    await engine.idle(id);
+    late();
+  }
+  const log = await store.readLog(id, 0);
+  expect(log.filter(({ type }) => type === "turn.ended")).toHaveLength(2);
+  expect(log.filter(({ type }) => type === "notice")).toEqual([]);
+  expect(log.at(-1)?.type).toBe("turn.ended");
 });
 
 it("shows nothing as running in a turn that a restart ended", async () => {

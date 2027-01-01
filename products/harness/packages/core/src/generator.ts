@@ -4,7 +4,7 @@ export function generatorOf<A>(events: AsyncIterable<A>): AsyncGenerator<A> {
   const end = () => Promise.resolve(all.return?.());
   const generator: AsyncGenerator<A> = {
     next: () => all.next(),
-    return: (value) => end().then(() => ({ done: true, value })),
+    return: (value: unknown) => end().then(() => ({ done: true, value })),
     throw: (error) => end().then(() => Promise.reject(error)),
     [Symbol.asyncIterator]: () => generator,
     [Symbol.asyncDispose]: () => end().then(() => {}),
