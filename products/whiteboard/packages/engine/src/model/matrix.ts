@@ -131,7 +131,6 @@ const lines = record({
   bottom: Schema.optional(line),
   left: Schema.optional(line),
 }).check(Schema.makeFilter((sides) => Object.values(sides).some((side) => side !== undefined)))
-export type Lines = typeof lines.Type
 /** How one cell looks. What looks as usual is not in it. */
 export const lookFields = {
   fill: Schema.optional(colour),
@@ -150,7 +149,6 @@ const look = record({ column: columnId, ...lookFields })
 export type Look = typeof look.Type
 /** Cells that are one, from the first to the last. What is written stands in the first, and the others are empty. */
 const merge = record({ row: rowId, column: columnId, toRow: rowId, toColumn: columnId })
-export type Merge = typeof merge.Type
 export const mostMerges = 512
 export const filterTests = Schema.Literals(['contains', 'is', 'empty', 'larger', 'smaller'])
 /** Rows that do not match are out of sight for everyone. They stay in the table and in its sums. */

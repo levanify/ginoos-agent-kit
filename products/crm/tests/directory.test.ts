@@ -106,6 +106,30 @@ test("many open pages read the list of everybody once, and a failure is not kept
   assert.equal((await api.workspace()).members.length, 3);
 });
 
+test("an answer that is older than somebody's leaving does not bring them back", async (t) => {
+  const { id, pat, api, access, agent } = await team(t, 3);
+  const { members } = await api.workspace();
+  const ownerId = members.find(({ name }) => name === "Pat")?.id ?? "";
+  const theirs = agent(pat, id).api;
+  const asked = Promise.withResolvers<void>();
+  const late = Promise.withResolvers<void>();
+  const { call } = access;
+  access.call = async (operation, input) => {
+    const answer = await call(operation, input);
+    access.call = call;
+    asked.resolve();
+    await late.promise;
+    return answer;
+  };
+  const waiting = theirs.list("tasks");
+  await asked.promise;
+  access.leave(pat.id, id);
+  const given = api.create("tasks", { name: "Theirs", due, ownerId });
+  await assert.rejects(given, { code: "invalid" });
+  late.resolve();
+  await assert.rejects(waiting, { code: "forbidden" });
+});
+
 test("whoever left is out and gets nothing new, even while Agent Access still remembers them", async (t) => {
   const { id, pat, api, access, agent, browser } = await team(t, 3);
   const theirs = agent(pat, id);

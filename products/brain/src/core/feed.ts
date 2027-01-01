@@ -271,10 +271,6 @@ export const screenLater = Effect.fn('feed.screenLater')(function* (id: SourceId
     `${WITH_ALL_INSIDE} update sources set read_tries = read_tries + 1, reading_until = now() + interval '10 minutes' * power(6, least(read_tries, 3)) where brain_id = $1 and id = any(array(select id from inside)) and to_screen and replaced_by is null`, [sql.brainId, id]);
 });
 
-export interface Erased { sources: SourceId[]; claims: ClaimId[]; skills: SkillId[] }
-/** What hangs together with a source: what it brought along, what it came with, and the rest of its conversation. */
-export interface Linked { brought: SourceId[]; around: SourceId[] }
-
 /**
  * `brought` always goes when the source goes: files that came with nothing else, and what was inside those.
  * `around` goes with it unless someone wants only the one: the mail a file came with, the other mails of the conversation, and what they brought.

@@ -60,6 +60,14 @@ interface Asked<Path extends string, Body, Query> extends At<Path> {
 /** Data for whoever asked, or nothing where it is done. */
 type Said<E, R> = Effect.Effect<object, E, R> | Effect.Effect<void, E, R>
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Address = `/${string}`
+interface TakesBody<Body> {
+  /** What the body has to be. Fields that are not known are left out. */
+  readonly body: Schema.ConstraintDecoder<Body>
+}
+interface TakesQuery<Query> {
+  readonly query: Schema.ConstraintDecoder<Query>
+}
 interface Definition<Path extends string, Body, Query, By, First, Limits, R> {
   readonly method: Method
   readonly path: Path
@@ -67,17 +75,34 @@ interface Definition<Path extends string, Body, Query, By, First, Limits, R> {
   readonly first?: (at: At<Path>, by: By) => Effect.Effect<unknown, Fails, First>
   /** How large the body may be, where it is not what is usual for a page. */
   readonly limit?: Effect.Effect<Limit, never, Limits>
-  /** What the body has to be. Fields that are not known are left out. */
-  readonly body?: Schema.ConstraintDecoder<Body>
   /** Refuses fields of the body that are not known. */
   readonly isExact?: true
-  readonly query?: Schema.ConstraintDecoder<Query>
   readonly run: (asked: Asked<Path, Body, Query>, by: By) => Said<Fails, R>
+}
+type Without<Name extends string> = { readonly [one in Name]?: undefined }
+/**
+ * One form for each of the cases with and without a body and a query. If there were one form with parts that may be
+ * missing, nothing would say what type a missing part has until `run` is read. Then TypeScript drops all that it knows of
+ * the arguments of `run` and takes `any` for them, without a word.
+ */
+interface AskingBy<By, Who> {
+  <const Path extends Address, First = never, Limits = never, R = never>(
+    definition: Definition<Path, undefined, undefined, By, First, Limits, R> & Without<'body' | 'query'>,
+  ): Asking<Who | First | Limits | R>
+  <const Path extends Address, Body, First = never, Limits = never, R = never>(
+    definition: Definition<Path, Body, undefined, By, First, Limits, R> & TakesBody<Body> & Without<'query'>,
+  ): Asking<Who | First | Limits | R>
+  <const Path extends Address, Query, First = never, Limits = never, R = never>(
+    definition: Definition<Path, undefined, Query, By, First, Limits, R> & TakesQuery<Query> & Without<'body'>,
+  ): Asking<Who | First | Limits | R>
+  <const Path extends Address, Body, Query, First = never, Limits = never, R = never>(
+    definition: Definition<Path, Body, Query, By, First, Limits, R> & TakesBody<Body> & TakesQuery<Query>,
+  ): Asking<Who | First | Limits | R>
 }
 /** One thing that can be asked, ready for the edge. */
 export interface Asking<R> {
   readonly method: Method
-  readonly path: `/${string}`
+  readonly path: Address
   readonly answer: (given: Given) => Said<Fails | Broken, R>
 }
 type Needs<Asks extends readonly Asking<unknown>[]> = Asks[number] extends Asking<infer R> ? R : never
@@ -91,9 +116,11 @@ const paramsIn = <Path extends string>(path: Path, params: Texts) =>
   ) as At<Path>['params']
 
 const askingBy =
-  <By, Who>(who: Effect.Effect<By, never, Who>) =>
-  <const Path extends `/${string}`, Body = undefined, Query = undefined, First = never, Limits = never, R = never>(
-    definition: Definition<Path, Body, Query, By, First, Limits, R>,
+  <By, Who>(who: Effect.Effect<By, never, Who>): AskingBy<By, Who> =>
+  <const Path extends Address, Body, Query, First, Limits, R>(
+    definition: Definition<Path, Body, Query, By, First, Limits, R> &
+      (TakesBody<Body> | Without<'body'>) &
+      (TakesQuery<Query> | Without<'query'>),
   ): Asking<Who | First | Limits | R> => {
     const { method, path, first, limit, body, isExact, query, run } = definition
     const bodyIn = (text: string) =>

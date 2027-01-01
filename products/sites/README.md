@@ -59,7 +59,8 @@ claude plugin marketplace add levanify/ginoos-agent-kit
 claude plugin install agent-sites@ginoos
 ```
 
-For Codex and Antigravity, `<source>` in that guide is the folder `products/sites` of your clone.
+For Codex it is `codex plugin marketplace add levanify/ginoos-agent-kit`, then `codex plugin add agent-sites@ginoos`. For
+Antigravity, `<source>` in that guide is the folder `products/sites` of your clone.
 
 To look at a finished site first, import the example:
 

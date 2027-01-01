@@ -23,6 +23,8 @@
     "modern-tar": "0.8.7"
   },
   "devDependencies": {
-    "es-module-lexer": "2.3.2"
+    "@modelcontextprotocol/client": "2.6.0",
+    "es-module-lexer": "2.3.2",
+    "playwright": "^1.66.1"
   }
 }

@@ -1,18 +1,20 @@
 # Working on Notes
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 ```sh
-pnpm install
-pnpm check          # standard, the linter with types, and tests: run this before you finish. CI runs the same
+pnpm check          # standard, the linter with types, and tests
 pnpm fix            # formats and sorts imports
 pnpm test:browser   # after a change in public/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
+pnpm test:failures  # what goes wrong with every server one day. Needs TEST_DATABASE_URL=postgres://... of an empty Postgres
 pnpm try            # your change at work, without secrets: calls, pictures, or a server. scripts/try.ts has examples
 pnpm bench          # does search find the right note? Compares with evals/baselines, and --against main
 pnpm test:update    # records new tools and database steps in tests/released
 pnpm test:kit       # with the real Agent Access and Kit, from this repository
-node --test tests/store.test.ts   # one file
+pnpm test tests/store.test.ts   # one file
 ```
 
-You need the Node version in `.node-version`. There is no build: Node and the browser get the files as they are.
+There is no build: Node and the browser get the files as they are.
 <!-- <only-template> -->
 
 New products start from this folder, so every line here is copied into all of them. Add only what every product needs, and
@@ -51,7 +53,8 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 3. If it needs a new query, add a method to `src/store.ts` with `reads(role, …)` or `changes(role, …)`. A calculation goes
    into `src/rules.ts`, as a plain function.
 4. The compiler now asks for an example in `tests/actions.test.ts` and a role in `tests/store.test.ts`. The example runs over
-   MCP, HTTP and the page, as every role, twice, and against an old revision.
+   MCP, HTTP and the page, as every role, twice, and against an old revision. `tests/failures/failures.test.ts` asks for
+   one too: how it is called, and how often it happened.
 5. Add the tool and its two addresses to `catalogue.json`, and a line to the table in `README.md`.
 6. Run `pnpm test:update` and commit what it wrote.
 
@@ -70,6 +73,7 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 | No text is lost, whatever is done in whatever order | random steps in `tests/store.test.ts` |
 | What somebody types on the page stays until it is saved, whatever they click and whoever else saves | random steps in `tests/state.test.ts`, `tests/browser/page.test.ts` |
 | Each call that an agent chose is reported once, also when it was refused, and without anything that somebody wrote | `tests/actions.test.ts`, `tests/contract.test.ts` |
+| A server that is killed, stopped or cut off, or runs eight times at once, loses nothing and does nothing twice | `tests/failures/failures.test.ts` |
 | A released tool keeps its name. If it changes, its `actionVersion` rises | `tests/contract.test.ts` |
 | A released database step never changes | `tests/schema.test.ts` |
 | Everything that others can call is in `catalogue.json` with a test | `tests/contract.test.ts`, `../../scripts/standard.mjs` |
@@ -83,10 +87,5 @@ These need judgment:
 - Name a test in the catalogue only if it fails when the entry breaks. Break it once to find out.
 - The page decides in `update` of `public/state.ts`, which asks nobody and draws nothing. So a test can try it without a browser.
 - A second way to do the same thing gets copied. Change the first one, or delete it.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the
-  check.
 - A benchmark never fails a change. If `pnpm bench` says WORSE, say in the pull request why that is worth it.
 - Look at what you built: call it as each person with `pnpm try`, and take a picture after a change of the page or panel.
-- A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
-- Releases are plain numbers. Raise `version` in `package.json`, merge, and publish a GitHub release `notes-v0.2.0`. The first part is the name of the folder.
-- `../../scripts/standard.mjs` judges every product.

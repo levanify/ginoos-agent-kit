@@ -6,7 +6,9 @@ import { keyOf, mostTime, type ScriptAsked } from '../rules/scripts.ts'
 const workers = 2,
   /** For all scripts of one run together, in milliseconds. */
   mostForARun = 5_000,
-  mostInARun = 1_000
+  mostInARun = 1_000,
+  /** For a thread to start, also on a busy computer. */
+  longestStart = '30 seconds'
 /** What came of a script, and whether its thread can take the next one. */
 interface Ended {
   readonly answer: ScriptAnswer
@@ -62,7 +64,7 @@ export class Scripts extends Context.Service<
         Effect.callback<boolean>((resume) => {
           worker.once('message', () => resume(Effect.succeed(true)))
           worker.once('exit', () => resume(Effect.succeed(false)))
-        })
+        }).pipe(Effect.timeoutOrElse({ duration: longestStart, orElse: () => Effect.succeed(false) }))
       const ask = (worker: Worker, asked: ScriptAsked) =>
         Effect.callback<Ended>((resume) => {
           const heard = (answer: ScriptAnswer) => end({ answer, isWell: true }),

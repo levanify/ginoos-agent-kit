@@ -182,13 +182,19 @@
     "@agent-kit/testing guard",
     "@agent-kit/testing listening",
     "@agent-kit/testing misbehaving",
+    "@agent-kit/testing must",
     "@agent-kit/testing pooled",
     "@agent-kit/testing pretendStorage",
+    "@agent-kit/testing recorded",
     "@agent-kit/testing until",
     "@agent-kit/testing/browser openBrowser",
     "@agent-kit/testing/browser openTab",
     "@agent-kit/testing/effect heard",
-    "@agent-kit/testing/effect sweep"
+    "@agent-kit/testing/effect sweep",
+    "@agent-kit/testing/failures STUBBORN",
+    "@agent-kit/testing/failures failureTests",
+    "@agent-kit/testing/program ready",
+    "@agent-kit/testing/vitest tests"
   ],
   "commands": [
     "pnpm plugins"

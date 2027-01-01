@@ -3,6 +3,9 @@ import { Deferred, Effect } from 'effect'
 import { Going } from './going.ts'
 import { Time } from './time.ts'
 
+/** A look that takes longer is given up, and so is the question what is due next. */
+const longestLook = '5 minutes'
+
 /** Looks after what is due, one look at a time, and wakes up for the next. */
 export interface Alarm {
   /**
@@ -18,8 +21,8 @@ export interface Alarm {
   readonly wait: Effect.Effect<void>
 }
 /**
- * `look` deals with its own errors. `next` gives when something is due that is not due yet, or never. It stops with
- * the scope.
+ * `next` gives when something is due that is not due yet, or never. Whatever goes wrong in a look, or in `next`, another
+ * look comes. It stops with the scope.
  */
 export const makeAlarm = Effect.fnUntraced(function* (
   look: Effect.Effect<void>,
@@ -57,7 +60,7 @@ export const makeAlarm = Effect.fnUntraced(function* (
     if (isClosed) return
     const mine = ++plan
     let due: number | undefined
-    yield* next.pipe(
+    yield* Effect.timeout(next, longestLook).pipe(
       Effect.tap((at) =>
         Effect.sync(() => {
           due = at
@@ -71,7 +74,9 @@ export const makeAlarm = Effect.fnUntraced(function* (
   const lookUntilDone = Effect.gen(function* () {
     do {
       isAskedAgain = false
-      yield* look
+      yield* Effect.timeout(look, longestLook).pipe(
+        Effect.ignoreCause({ log: 'Error', message: 'What is due could not be looked after:' }),
+      )
       yield* wait
     } while (isAskedAgain && !isClosed)
   })

@@ -1,7 +1,8 @@
 /** The page as a person uses it. */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
-import { listen, openTab } from "./support.ts";
+import { openTab } from "@agent-kit/testing/browser";
+import { type TestContext, test } from "vitest";
+import { listen } from "./support.ts";
 
 async function signedIn(t: TestContext) {
   const world = await listen(t);

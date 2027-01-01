@@ -11,9 +11,10 @@
  */
 import { parseArgs } from "node:util";
 import { route } from "@agent-kit/product/effect";
+import { openTab } from "@agent-kit/testing/browser";
 import { Effect } from "effect";
 import { pageOf } from "../src/product.ts";
-import { listen, openTab, showTool } from "../tests/browser/support.ts";
+import { listen, showTool } from "../tests/browser/support.ts";
 import { must } from "../tests/support.ts";
 
 const text = { type: "string" } as const;

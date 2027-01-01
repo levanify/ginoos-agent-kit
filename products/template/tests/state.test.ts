@@ -1,8 +1,8 @@
 /** What the page decides, without a browser. `tests/browser/page.test.ts` tries the rest of it. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Schema } from "effect";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import {
   empty,
   isNewer,

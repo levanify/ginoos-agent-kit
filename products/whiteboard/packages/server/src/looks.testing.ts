@@ -7,7 +7,6 @@ import { asPromised } from './promised.testing.ts'
 import type { Cut, FileAsked, FileMade, Findings, Jobs, OfficeRead, Picture } from './rules/looks.ts'
 import { Looks as LooksService, Patience } from './services/looks.ts'
 
-export type { Area } from '@agent-whiteboard/engine'
 export type { Cut, Findings, OfficeRead, Picture } from './rules/looks.ts'
 
 type Board = () => Uint8Array | Refusal | Promise<Uint8Array | Refusal>

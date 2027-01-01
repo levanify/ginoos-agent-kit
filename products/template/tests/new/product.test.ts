@@ -4,17 +4,22 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 
 /** The whole repository, because a product is made beside the template and uses the shared packages. */
 const root = new URL("../../../../", import.meta.url).pathname;
-/** As on GitHub, but without the mark of this run, or `node --test` in there would run nothing. */
-const { NODE_TEST_CONTEXT: _, ...rest } = process.env;
-const env = { ...rest, CI: "true" };
+/** As on GitHub, but without the marks of this run, or Vitest in there would take itself for a part of it. */
+const env = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !/^(VITEST|TEST$|FORCE_COLOR$)/.test(name)),
+  ),
+  ...{ CI: "true", NO_COLOR: "1" },
+};
 
 function copy(t: TestContext) {
   const folder = mkdtempSync(join(tmpdir(), "new-product-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  atEnd(t, () => rmSync(folder, { recursive: true, force: true }));
   const runIn =
     (cwd: string) =>
     (command: string, ...args: string[]) =>
@@ -52,7 +57,7 @@ for (const [name, item, ...options] of [
     make("pnpm", "new", name, ...options);
     const folder = join(repository, "products", name);
     const run = runIn(`products/${name}`);
-    assert.match(run("pnpm", "check"), /pass \d{2,}[\s\S]*fail 0/);
+    assert.match(run("pnpm", "check"), /Tests +\d{2,} passed \(\d+\)/);
     const files = run("git", "ls-files", "--deduplicate").split("\n");
     for (const path of files) {
       if (!path || /^LICENSE/.test(path) || !existsSync(join(folder, path))) continue;
@@ -81,7 +86,7 @@ for (const name of ["layers", "prints"])
     const run = runIn(`products/${name}`);
     run("pnpm", "lint");
     const tests = ["actions", "contract", "state", "store"].map((each) => `tests/${each}.test.ts`);
-    assert.match(run("node", "--test", ...tests), /pass \d{2,}[\s\S]*fail 0/);
+    assert.match(run("pnpm", "test", ...tests), /Tests +\d{2,} passed \(\d+\)/);
   });
 
 test("pnpm new refuses a name that Agent Kit or the code could not use", (t) => {

@@ -17,6 +17,10 @@
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"
     },
+    "./own-temp": {
+      "types": "./dist/own-temp.d.ts",
+      "default": "./dist/own-temp.js"
+    },
     "./effect": {
       "types": "./dist/effect.d.ts",
       "default": "./dist/effect.js"
@@ -24,6 +28,22 @@
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./failures": {
+      "types": "./dist/failures/index.d.ts",
+      "default": "./dist/failures/index.js"
+    },
+    "./program": {
+      "types": "./dist/program.d.ts",
+      "default": "./dist/program.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    },
+    "./setup": {
+      "types": "./dist/setup.d.ts",
+      "default": "./dist/setup.js"
     }
   },
   "files": [
@@ -39,13 +59,17 @@
   },
   "peerDependencies": {
     "effect": "4.2.3",
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "vitest": "5.1.2"
   },
   "peerDependenciesMeta": {
     "effect": {
       "optional": true
     },
     "playwright": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },

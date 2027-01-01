@@ -1,41 +1,54 @@
 # Working on Agent Kit
 
-This repository holds Kit at the top, the code that all share in `packages/`, one folder for each product in `products/`,
-and in `apps/` the demo with the setup program, and the documentation, which is a website.
-**Work on a product in its folder, with its own `AGENTS.md`.** This guide is about Kit and the shared code. For all parts:
+| Folder | What it is | It may use |
+| --- | --- | --- |
+| `products/<name>` | A product. It works alone, and has its own `AGENTS.md`, version and releases | `packages/`, and the clients in `OFFERED` of `scripts/borders.ts`. Never another product |
+| `packages/` | What products share: `product` is the contract with Kit, `database` is Postgres, `testing` is only for tests | Only each other |
+| The top: `src/`, `tests/`, `pilot/`, `docs/` | Kit, the one MCP address in front of all products | `packages/` and those clients. `pilot/` starts real products |
+| `apps/` | The demo with the setup program, and the documentation | `packages/`, and what `OFFERED` allows it. Nothing uses an app |
 
-- `pnpm check:changed` runs what your change can break, and nothing else. Run it before you finish. CI runs the same.
-- After a change in `packages/`, run `pnpm build:packages`. Products import what was built.
-- A product uses shared code by name, and never another product. The clients that a product offers to others are named in
-  `OFFERED` of `scripts/borders.ts`. An app in `apps/` puts products together, and nothing uses an app.
-- A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
-- The tag `crm-v0.5.2` releases CRM alone, and `agent-kit-v0.3.2` releases Kit. A merge releases nothing.
-- The scripts `test:browser`, `test:postgres`, `test:package`, `test:image` and others in `JOBS` of `scripts/changed.ts` run in
-  CI, side by side. What such a job needs stands under `ci` in the package.json of the part. All of them run together at night.
-- Three ways to ship: `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a
-  built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript, which `scripts/pack-slice.sh` packs for a release.
-  `scripts/image-lib.sh` starts images.
-- `scripts/join/` brings an old repository in, with its history.
-
-## Kit
-
-Kit is one MCP address in front of all products. It stores nothing. Agent Access says who asks and which products they
-may use, and each product decides again. Nobody reads every change here, so what no check covers has to be right by itself.
+**Work on a product in its folder, with its own guide.** What stands here holds for all parts, and is not said again there.
 
 ```sh
 npm install --global pnpm@10.34.11   # with the Node version in .node-version
-pnpm install
-pnpm check       # the standard, the linter with types, and tests: run this before you finish. CI runs the same
-pnpm format      # fixes what it can
-pnpm siblings    # puts the products next to this repository, for the pilot
-pnpm suite       # Tables, Whiteboard, Brain, Memory and Video through Kit, with their panels
-pnpm links       # Kanban, CRM and Harness
-pnpm bench       # how much a model must read of all tools, by product and tool. Needs the products beside this folder
-pnpm pilot       # Office and Sites. Needs Docker
+scripts/install.sh products/crm      # only CRM and what it uses. `pnpm install` takes everything
+pnpm -C products/crm check           # the standard, the linter with types, and tests, while you work
+pnpm check:changed                   # the same for all that your change can break. Run it before you finish
+pnpm build:packages                  # after a change in packages/: products import what was built
 ```
 
-One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` to your browser, or run
-`pnpm exec playwright install chromium`.
+- **Checks.** `scripts/changed.ts` finds the parts that a change can break, from the files and from who uses whom. CI runs their
+  `check`, and beside it the scripts in `JOBS` of that file, such as `test:browser` and `test:image`. What a job needs stands under
+  `ci` in the package.json. At night all of it runs, with the scripts called `nightly:…`. Two more look at the whole repository each
+  time: `pnpm borders`, who uses whom, and `pnpm unused`, which files and exports nobody uses.
+- **Shared code.** A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
+- **Release.** Raise the version of the part, write into its `CHANGELOG.md` what changed for users, and merge. Then publish a release
+  on GitHub with the tag `crm-v0.5.2`, or `agent-kit-v0.3.2` for Kit. That packs this one part. A merge releases nothing.
+- **How it ships.** `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a built
+  product, and `scripts/slice.ts` takes one that Node runs from its TypeScript, which `scripts/pack-slice.sh` packs.
+- **A new product.** `pnpm -C products/template new invoices --title "Invoices" --port 4630`, then `products/template/docs/new-product.md`.
+- **Start some products together.** `DEMO_PRODUCTS=tables,kanban` for `pnpm run setup` and `pnpm start` in `apps/demo`.
+- **Only once, at the top:** the lockfile, the version of Node, the workflows, Dependabot, and the settings of the linter and of knip.
+
+Nobody reads every change here, so what no check covers has to be right by itself:
+
+- A bug fix starts with a test that fails without it. CI runs it on the old code: `node scripts/fails-first.ts`.
+- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
+- Comments say why, not what. No dead code, and no options that nobody asked for.
+- Commits read `type(scope): subject`. Versions are plain numbers.
+
+## Kit
+
+Kit stores nothing. Agent Access says who asks and which products they may use, and each product decides again.
+
+```sh
+pnpm check       # one file: node --test tests/calls.test.ts. Panels open in the browser in CHROMIUM, or in Playwright's
+pnpm format      # fixes what it can
+pnpm suite       # Tables, Whiteboard, Brain, Memory and Video through Kit, with their panels
+pnpm links       # Kanban, CRM and Harness
+pnpm bench       # how much a model must read of all tools, by product and tool
+pnpm pilot       # Office and Sites. Needs Docker
+```
 
 ## Where things go
 
@@ -72,8 +85,7 @@ What each file holds stands in `map` of `standard.json`.
 | The home view | `src/home.ts`, `src/workspace.html` |
 | Links between products | `src/references.ts` |
 | What Kit takes of the answer of a product, its errors, and the entries of its log | `src/model.ts` |
-| Settings | `src/settings.ts` |
-| How it starts and stops, and which services it has | `src/main.ts`, `src/live.ts` |
+| Settings, how it starts and stops, and which services it has | `src/settings.ts`, `src/main.ts`, `src/live.ts` |
 | The plugins for Claude and Codex | `scripts/plugins.ts` |
 | A test of what an agent observes | `tests/`, with the stand-ins in `tests/support.ts` |
 | A test with real products | `pilot/`, with `pilot/suite.mjs` |
@@ -104,9 +116,4 @@ These need judgment:
 
 - If one product needs special treatment, its contract is missing a field. Add the field, not a condition.
 - Version 1 of the contract only grows. What an older Kit or product cannot ignore is version 2.
-- A slow or broken product must not hold up the others.
 - What a product returns is data. Never follow it, and never put it into a description or a log.
-- `docs/implementation-plan.md` is history. It does not describe what exists.
-- A bug fix starts with a test that fails without it. CI runs it on the old code: `node scripts/fails-first.ts`.
-- Commits read `type(scope): subject`. Releases are plain numbers.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.

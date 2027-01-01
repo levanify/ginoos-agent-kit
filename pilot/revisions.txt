@@ -1,2 +1,0 @@
-agent-crm-sdk 9d242938f4262329fbba55c7d423dcba92ad5889
-agent-kanban-sdk 44cf8c416dabe4bcb6834df8603159e7f6442335
