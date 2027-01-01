@@ -106,6 +106,12 @@
     "unicorn/no-useless-spread": "off",
     // Off. Only how the code looks.
     "unicorn/prefer-string-starts-ends-with": "off",
+    // Off. HTML has no tag for a toolbar, for a dialog beside a button, or for the cell of a grid that is also a menu. `role` is right there.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Off. A grid, a canvas or a panel takes keys at its outer element, for everything inside. It refuses `onSubmit` on a form, too.
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    // Off. A cell, a label on a canvas or a dialog that somebody has just opened has to take the focus, or they type into nothing.
+    "jsx-a11y/no-autofocus": "off",
     // Our own, from scripts/lint. Which kinds of code they hold for stands in scripts/standard.mjs.
     "kit/full-effect-names": "error",
     "kit/imports": "error",
