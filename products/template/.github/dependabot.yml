@@ -1,0 +1,22 @@
+# Once a month and in one pull request for each kind, so that updates cost little attention.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    groups: { npm: { patterns: ["*"] } }
+    ignore:
+      # The same in every repository of Agent Kit. scripts/standard.mjs says which version.
+      - dependency-name: typescript
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
