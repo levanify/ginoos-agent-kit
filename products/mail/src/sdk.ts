@@ -15,26 +15,29 @@ export class MailError extends Error {
 interface Promised extends Way {
   readonly Given: Promise<this["Answer"]>;
 }
+/** Whether Mail refused, and not a proxy or a sign-in page before it. */
+const isRefusal = (data: unknown): data is { code: string; message: string } =>
+  typeof data === "object" &&
+  data !== null &&
+  "code" in data &&
+  typeof data.code === "string" &&
+  "message" in data &&
+  typeof data.message === "string";
+
 export function createMail(options: Options = {}) {
   /**
    * Asks at once, so what the caller changes after the call is not in the request. Whatever goes wrong rejects, also
    * what goes wrong before there is a request.
    */
-  const ask = (path: string, body: unknown) => {
-    try {
-      return Promise.resolve(
-        (options.fetch ?? globalThis.fetch)(...requestOf(path, body, options)),
-      );
-    } catch (cause) {
-      return Promise.reject(cause);
-    }
+  // oxlint-disable-next-line effecttsgo/async-function -- This file is published alone, for programs without Effect.
+  const ask = async <Answer>(path: string, body: unknown): Promise<Answer> => {
+    const res = await (options.fetch ?? globalThis.fetch)(...requestOf(path, body, options));
+    const data: unknown = await res.json();
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The server has the same types, and src/calls.ts says which call gives what.
+    if (res.ok) return data as Answer;
+    if (isRefusal(data)) throw new MailError(data.code, data.message, res.status);
+    // As when there is no answer: without a code, because nobody knows whether Mail did what was asked.
+    throw new MailError("", "The answer is not from Agent Mail.", res.status);
   };
-  return callsOf<Promised>((path, body) =>
-    ask(path, body).then((res) =>
-      res.json().then((data) => {
-        if (!res.ok) throw new MailError(data.code, data.message, res.status);
-        return data;
-      }),
-    ),
-  );
+  return callsOf<Promised>(ask);
 }

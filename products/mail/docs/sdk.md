@@ -52,7 +52,7 @@ Only on explicit user submission, persist a fresh intent ID and pass it to `box.
 | `account(id).sync()` | Run one change pass, including part of any initial backfill. |
 | `account(id).disconnect()` | Disconnect, cancel notification leases where possible and delete local account state. |
 
-Use `createMail({baseUrl, fetch})` for tests or an authenticated server-side transport. The base URL excludes the trailing slash and the API prefix. The default transport sends same-origin cookies. This release provides no agent bearer-token API. Failed HTTP requests raise `MailError` with a code, status and safe message. Network failures may also throw transport errors. A call makes its request before it returns, so you may empty your form right after it.
+Use `createMail({baseUrl, fetch})` for tests or an authenticated server-side transport. The base URL excludes the trailing slash and the API prefix. The default transport sends same-origin cookies. This release provides no agent bearer-token API. Failed HTTP requests raise `MailError` with a code, status and safe message. The code is empty when something in front of Agent Mail answered, such as a proxy, and then what was asked may have happened. Network failures may also throw transport errors. A call makes its request before it returns, so you may empty your form right after it.
 
 ## With Effect
 

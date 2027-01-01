@@ -114,3 +114,28 @@ test("an effect asks when it runs, with what its input is then, and again each t
     ["Later", "Last"],
   );
 });
+
+test("an answer that is not from Agent Mail says so, and has no code", async () => {
+  const proxy = [
+    null,
+    "Bad gateway",
+    { error: "Bad gateway" },
+    { code: 502, message: "Bad gateway" },
+  ];
+  for (const answer of proxy) {
+    const fetch = async () => Response.json(answer, { status: 502 });
+    await assert.rejects(createMail({ baseUrl: origin, fetch }).overview(), {
+      name: "Error",
+      message: "The answer is not from Agent Mail.",
+      code: "",
+      status: 502,
+    });
+  }
+  const fetch = async () =>
+    Response.json({ code: "missing", message: "Not found." }, { status: 404 });
+  await assert.rejects(createMail({ baseUrl: origin, fetch }).overview(), {
+    message: "Not found.",
+    code: "missing",
+    status: 404,
+  });
+});
