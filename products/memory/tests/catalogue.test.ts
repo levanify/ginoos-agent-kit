@@ -71,10 +71,12 @@ it("lists everything the package exports", () => {
 });
 
 it("lists every command", () => {
-  // The first name of each `case` is the command, and the rest are other ways to write it.
+  // The first of some `case` lines in a row is the command, and the rest are other ways to write it.
   const source = read("src/cli.ts");
   const commands = [
-    ...source.slice(source.indexOf("switch (command)")).matchAll(/^ {4}case "([^"]+)"/gm),
+    ...source
+      .slice(source.indexOf("switch (command)"))
+      .matchAll(/(?<!case "[^"]+":\n)^ {4}case "([^"]+)"/gm),
   ].map((m) => must(m[1]));
   expect(listed("commands")).toEqual([...commands, "hook"].sort());
 });
