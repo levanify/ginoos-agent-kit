@@ -1,0 +1,30 @@
+{
+  "name": "@agent-sites/node",
+  "version": "0.7.0",
+  "description": "Agent Sites server for Docker, AWS and Azure.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node26 --format=esm --outfile=dist/main.js --sourcemap=linked --external:pg-native \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "start": "node --enable-source-maps dist/main.js",
+    "test:containers": "tsx test/containers.ts"
+  },
+  "dependencies": {
+    "@agent-access/client": "file:../../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-kit/product": "file:../../vendor/agent-kit-product-0.2.0.tgz",
+    "@agent-sites/core": "workspace:*",
+    "@agent-sites/format": "workspace:*",
+    "@azure/identity": "^4.14.1",
+    "@azure/storage-blob": "^12.34.0",
+    "@effect/platform-node": "4.2.3",
+    "aws4fetch": "1.0.20",
+    "effect": "4.2.3",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16"
+  }
+}
