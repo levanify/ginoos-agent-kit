@@ -52,6 +52,10 @@ const unreadable = (status: number) => (cause: unknown) =>
     cause,
     status,
   });
+/** Longer than the server lets one statement take, so that its own answer comes first. */
+const LONGEST = "2 minutes";
+const SILENT =
+  "CRM did not answer within 2 minutes. If you sent a change, it may have been saved.";
 const Json = Schema.fromJsonString(Schema.Unknown);
 const Said = Schema.Struct({
   code: Schema.optional(Schema.Unknown),
@@ -76,18 +80,22 @@ export const call = Effect.fn("crm.call")(function* <
       ...(member && { "X-Member": member }),
     }),
   };
-  const response = yield* Effect.tryPromise({
+  const { response, text } = yield* Effect.tryPromise({
+    // The signal ends the reading too, because an answer can stop in the middle.
     try: (signal) =>
       fetch(`${url}/v1/${path}`, {
         ...{ method, headers, signal },
         ...(hasBody && { body: JSON.stringify(data) }),
-      }),
+      }).then((response) =>
+        response.text().then((text) => ({ response, text })),
+      ),
     catch: noAnswer,
-  });
-  const text = yield* Effect.tryPromise({
-    try: () => response.text(),
-    catch: noAnswer,
-  });
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: LONGEST,
+      orElse: () => Effect.fail(noAnswer(new Error(SILENT))),
+    }),
+  );
   const { ok, status } = response;
   const read = Effect.mapError(unreadable(status));
   const value = yield* read(Schema.decodeUnknownEffect(Json)(text));
