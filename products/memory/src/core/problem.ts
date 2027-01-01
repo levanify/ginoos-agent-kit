@@ -44,7 +44,7 @@ export class RejectedInput extends Schema.TaggedError<
 export type ModelFailure = Problem | UnusableAnswer | RejectedInput;
 export const MODEL_FAILURES = ["Problem", "UnusableAnswer", "RejectedInput"] as const;
 const isOurs = (e: unknown): e is ModelFailure =>
-  e instanceof Problem || e instanceof UnusableAnswer || e instanceof RejectedInput;
+  Schema.is(Problem)(e) || Schema.is(UnusableAnswer)(e) || Schema.is(RejectedInput)(e);
 
 /** Whatever went wrong in something that others wrote. */
 export const failure = (what: string, e: unknown): ModelFailure =>

@@ -229,7 +229,7 @@ export const distil = (model: Distils, { people, price, monthlyTokenLimit }: Dis
         done.facts += r.facts;
       }
       if (pass.suspects.size) {
-        if (!pass.worked && pass.lastError) return yield* Effect.fail(pass.lastError);
+        if (!pass.worked && pass.lastError) return yield* pass.lastError;
         yield* asUser(userId)(
           query(
             "update events set distilled_at = now() where user_id = $1 and distilled_at is null and (id, text_hash) in (select * from unnest($2::text[], $3::text[]))",
@@ -293,7 +293,7 @@ export const distil = (model: Distils, { people, price, monthlyTokenLimit }: Dis
               onSuccess: cost,
               onFailure: (cause) => {
                 const e = Cause.squash(cause);
-                return e instanceof UnusableAnswer ? cost(e) : 0;
+                return Schema.is(UnusableAnswer)(e) ? cost(e) : 0;
               },
             }),
           ),

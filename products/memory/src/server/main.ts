@@ -20,7 +20,7 @@ import { crossEncoder } from "../core/cross-encoder.js";
 import { databaseAt } from "../core/db.js";
 import { modelsFrom } from "../core/models.js";
 import { logTo } from "../core/problem.js";
-import { Memories } from "../core/service.js";
+import { Memories, memoriesLayer } from "../core/service.js";
 import { readProviders, readSettings, type ServerSettings } from "../settings.js";
 import { SCOPES } from "./callers.js";
 import { memoryApp } from "./http.js";
@@ -72,7 +72,7 @@ const memories = (s: ServerSettings, env: NodeJS.ProcessEnv) =>
       const reranker = s.rerankFolder
         ? yield* crossEncoder({ folder: s.rerankFolder, environment: env })
         : undefined;
-      return Memories.layer({
+      return memoriesLayer({
         people,
         distiller,
         embedder,

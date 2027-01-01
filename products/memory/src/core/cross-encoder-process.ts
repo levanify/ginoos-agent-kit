@@ -215,7 +215,7 @@ process.on("disconnect", () => process.exit());
 process.on("SIGINT", () => {});
 // The server starts another one. A graphics chip that was lost, for example, does not come back in this process.
 const end = (e: unknown): never => {
-  const kind = e instanceof NotRead ? e.kind : e instanceof Error ? e.name : "Error";
+  const kind = Schema.is(NotRead)(e) ? e.kind : e instanceof Error ? e.name : "Error";
   process.stderr.write(
     `reranker: ${reading ? kind : e instanceof Error ? e.message : String(e)}\n`,
   );

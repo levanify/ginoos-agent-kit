@@ -57,7 +57,8 @@ export const readWeb = Effect.fnUntraced(function* (dir: string) {
           ] satisfies [string, WebFile],
         ];
       if (!type) return [];
-      const body = new Uint8Array(yield* reading(() => readFile(path)));
+      const file = yield* reading(() => readFile(path));
+      const body = new Uint8Array(file);
       return [[name, { body, type }] satisfies [string, WebFile]];
     }),
     { concurrency: 1 },

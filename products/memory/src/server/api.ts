@@ -237,7 +237,8 @@ const ADDRESSES: readonly Route<
 
   route("GET", "/stats", () =>
     Effect.gen(function* () {
-      return Response.json(yield* (yield* Memories).stats((yield* owner).userId));
+      const stats = yield* (yield* Memories).stats((yield* owner).userId);
+      return Response.json(stats);
     }),
   ),
   route("POST", "/consolidate", () => consolidate),

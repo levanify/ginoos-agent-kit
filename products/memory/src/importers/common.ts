@@ -45,7 +45,7 @@ export class NotReadable extends Schema.TaggedError<
 >()("NotReadable", { message: Schema.String, why: Schema.String }) {}
 export const broken = (message: string): NotReadable => new NotReadable({ message, why: message });
 export const notReadable = (e: unknown): NotReadable => {
-  if (e instanceof NotReadable) return e;
+  if (Schema.is(NotReadable)(e)) return e;
   if (!(e instanceof Error)) return broken("unknown error");
   return new NotReadable({
     message: e.message,

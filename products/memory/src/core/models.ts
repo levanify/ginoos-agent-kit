@@ -411,9 +411,7 @@ const post = Effect.fnUntraced(function* <S extends Schema.ConstraintDecoder<unk
   const { host } = new URL(url);
   if (!ok) {
     const said = { ours: `${host} answered ${status}`, theirs: text.slice(0, 300) };
-    return yield* Effect.fail(
-      REJECTED.includes(status) ? new RejectedInput(said) : new Problem(said),
-    );
+    return yield* REJECTED.includes(status) ? new RejectedInput(said) : new Problem(said);
   }
   const answer = Result.getOrUndefined(readJson(text));
   const parsed = Schema.decodeUnknownResult(shape)(answer);

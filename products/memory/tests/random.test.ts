@@ -723,7 +723,7 @@ it("a damaged or foreign file never stops an import, and yields only what the se
             importers[kind].read(file, { stats: newStats() }),
           ))
             for (const e of batch.events ?? [])
-              expect(Schema.decodeUnknownResult(EventInput)(e)).toMatchObject({ _tag: "Success" });
+              expect(Schema.decodeResult(EventInput)(e)).toMatchObject({ _tag: "Success" });
         } catch (e) {
           expect((e as Error).name, String((e as Error).stack)).toBe("NotReadable");
         } finally {

@@ -824,7 +824,8 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
   /** What goes wrong later than the first page ends the stream. */
   const exportLines = Effect.gen(function* () {
     yield* mustBeOwner;
-    return Stream.provideService(yield* linesOf(who.userId, (yield* seen).muted), Database, db);
+    const lines = yield* linesOf(who.userId, (yield* seen).muted);
+    return Stream.provideService(lines, Database, db);
   }).pipe(here);
   const restore = Effect.fn("Memory.restore")(function* (input: Given<SavedRecord[]>) {
     yield* mustBeOwner;

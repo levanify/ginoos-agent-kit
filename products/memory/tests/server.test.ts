@@ -13,6 +13,7 @@ import {
   databaseAt,
   logTo,
   Memories,
+  memoriesLayer,
   memoryApp,
   modelsFrom,
   readProviders,
@@ -147,7 +148,7 @@ it("a program that is written with Effect can have it inside too", async () => {
   const log: string[] = [];
   const program = Effect.gen(function* () {
     const { distiller } = yield* modelsFrom({ llm: "command:none" }, readProviders({}));
-    const memories = yield* Layer.build(Memories.layer({ people: yield* People, distiller }));
+    const memories = yield* Layer.build(memoriesLayer({ people: yield* People, distiller }));
     const all = Context.get(memories, Memories);
     expect(all.canDistil).toBe(true);
     // Without HTTP too.

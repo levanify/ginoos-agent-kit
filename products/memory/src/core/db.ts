@@ -52,7 +52,7 @@ const FAILING = [
 
 /** Of whom the rows are that a statement sees. Only `asUser` gives it, so what is written with `query` cannot run outside of it. */
 class OneMemory extends Context.Service<OneMemory, { readonly userId: string }>()(
-  "agent-memory/OneMemory",
+  "agent-memory-sdk/core/db/OneMemory",
 ) {}
 
 /** What work inside `asUser` may need. */

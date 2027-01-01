@@ -16,7 +16,7 @@ import type { Principal } from "./core/connections.js";
 import { databaseAt, type Value } from "./core/db.js";
 import { bring, type Distiller, type Embedder, modelsFrom, type Reranker } from "./core/models.js";
 import { logTo } from "./core/problem.js";
-import { Memories, type MemoriesOptions } from "./core/service.js";
+import { Memories, memoriesLayer, type MemoriesOptions } from "./core/service.js";
 import type { Whose } from "./core/whose.js";
 import { SCOPES } from "./server/callers.js";
 import { memoryApp } from "./server/http.js";
@@ -82,7 +82,7 @@ const layerOf = ({
       };
       return Layer.unwrap(
         Effect.map(People, (asked) =>
-          Memories.layer({
+          memoriesLayer({
             people: asked,
             monthlyTokenLimit,
             price,
@@ -194,7 +194,9 @@ export class Service {
     const made = bridge(layerOf(options));
     return made.run(
       Effect.gen(function* () {
-        return new Service(made, yield* Memories, yield* Database);
+        const memories = yield* Memories;
+        const database = yield* Database;
+        return new Service(made, memories, database);
       }),
     );
   }

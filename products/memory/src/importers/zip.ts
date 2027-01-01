@@ -139,7 +139,8 @@ const contentOf = (path: string, e: Packed, maxInflated: number) =>
         if (e.method !== 0 && e.method !== 8)
           return yield* broken("zip entry uses an unsupported compression");
         if (e.size > maxInflated) return yield* broken("zip entry is too large");
-        const header = yield* readAt(yield* opened(path), e.offset, 30);
+        const file = yield* opened(path);
+        const header = yield* readAt(file, e.offset, 30);
         if (header.readUInt32LE(0) !== 0x04034b50) return yield* broken("zip entry is damaged");
         // The local name and extra field may differ in length from the ones in the directory.
         const start = e.offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);

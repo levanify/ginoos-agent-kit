@@ -184,7 +184,10 @@ const stats = Effect.fn("Memories.stats")(function* (
 
 /** All memories of a server. What one agent may do with one of them is in `memory`. */
 export class Memories extends Context.Service<Memories, Effect.Success<ReturnType<typeof make>>>()(
-  "agent-memory/Memories",
+  "agent-memory-sdk/core/service/Memories",
 ) {
-  static readonly layer = (options: MemoriesOptions) => Layer.effect(Memories, make(options));
+  /** The old name of `memoriesLayer`, for programs that have this package. It goes with the next big version. */
+  // oxlint-disable-next-line effecttsgo/no-static-layer-on-service -- a name that other programs use
+  static readonly layer = (options: MemoriesOptions) => memoriesLayer(options);
 }
+export const memoriesLayer = (options: MemoriesOptions) => Layer.effect(Memories, make(options));

@@ -50,7 +50,7 @@ export class Here extends Context.Service<
     /** For a door that says by itself what was done. */
     readonly tell: (done: Done) => Effect.Effect<void>;
   }
->()("agent-memory/Here") {}
+>()("agent-memory-sdk/server/callers/Here") {}
 
 /** The same answer whether there is no such memory or it is not theirs. */
 const allowed = Effect.fnUntraced(function* (identity: Identity, whose: Whose) {
@@ -81,7 +81,8 @@ export const enterPerson = Effect.fn("Callers.person")(function* (
     person: identity.person.id,
     organization: organization || only,
   });
-  return yield* here(yield* forPerson(whose), identity, whose, () => Effect.void);
+  const memory = yield* forPerson(whose);
+  return yield* here(memory, identity, whose, () => Effect.void);
 });
 
 /** The agent that sent this, in the one memory it was allowed. Fails with `Respond`, which has the answer that makes it sign in. */

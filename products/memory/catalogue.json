@@ -45,6 +45,7 @@
     "effect: databaseAt",
     "effect: logTo",
     "effect: Memories",
+    "effect: memoriesLayer",
     "effect: memoryApp",
     "effect: modelsFrom",
     "effect: readProviders",
