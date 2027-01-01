@@ -136,12 +136,16 @@ test("A product can take the package anywhere: no dependencies, and none of Node
       `${name} imports ${foreign}`,
     );
   }
-  // Cloudflare Workers run the rest.
-  for (const name of files("effect/").filter((each) => each !== "node.ts" && each !== "testing.ts"))
+  // Cloudflare Workers run the rest, so that takes nothing from the entries that only Node has.
+  const onlyNode = new Set(["node.ts", "outbound.ts", "testing.ts"]);
+  for (const name of files("effect/").filter((each) => !onlyNode.has(each))) {
     assert.ok(
       foreignOf(`effect/${name}`).every((from) => /^effect(\/|$)/.test(from)),
       `effect/${name} imports ${foreignOf(`effect/${name}`)}`,
     );
+    const text = readFileSync(new URL(`src/effect/${name}`, folder), "utf8");
+    assert.doesNotMatch(text, / from "\.\/(node|outbound|testing)\.ts"/, name);
+  }
 });
 
 test("A changed definition is noticed, also when it is called `title`", () => {
