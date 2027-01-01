@@ -1,7 +1,8 @@
 /** What other apps import, from the client and for React. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { Effect, type Schema } from "effect";
+import { Effect, Fiber, type Schema } from "effect";
+import { TestClock } from "effect/testing";
 import {
   createElement,
   type FunctionComponent,
@@ -168,6 +169,37 @@ test("a program on Effect gets records, typed refusals and lost connections", as
   assert.ok(hidden._tag === "NoAnswer");
   assert.equal(hidden.status, 502);
 });
+
+for (const [what, answer] of [
+  ["nothing", () => new Promise<Response>(() => {})],
+  [
+    "half an answer",
+    async () =>
+      new Response(
+        new ReadableStream({ start: (half) => half.enqueue(Buffer.from("{")) }),
+      ),
+  ],
+] as const)
+  test(`a program does not wait without end for ${what}`, async (t) => {
+    let signal: AbortSignal | null | undefined;
+    t.mock.method(globalThis, "fetch", (_: string, init: RequestInit) => {
+      signal = init.signal;
+      return answer();
+    });
+    const asked = Effect.gen(function* () {
+      const me = { method: "GET", path: "me" };
+      const waiting = yield* Effect.forkChild(
+        Effect.flip(call({ url: "http://crm" }, me, Myself)),
+      );
+      yield* TestClock.adjust("2 minutes");
+      return yield* Fiber.join(waiting);
+    });
+    const late = await Effect.runPromise(
+      Effect.provide(asked, TestClock.layer()),
+    );
+    assert.match(late.message, /did not answer within 2 minutes/);
+    assert.ok(signal?.aborted);
+  });
 
 test("a day is the date in a time zone, some days from now", (t) => {
   t.mock.timers.enable({
