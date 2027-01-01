@@ -1,5 +1,5 @@
 /** For programs with promises: the same boards, with the names that they have had since 0.1.0. */
-import { Database } from "@agent-kit/database/effect";
+import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { bridge, explain, isRefusal, reading, sayRefusal } from "@agent-kit/product/effect";
 import { DateTime, Effect, Layer, type Redacted, Result, Schema } from "effect";
 import {
@@ -158,7 +158,9 @@ export class Kanban {
     const s = structuredClone(session);
     now(membership(s));
     const run = <A>(
-      work: (workspace: WorkspaceOfEffects) => Effect.Effect<A, Refused | KanbanError>,
+      work: (
+        workspace: WorkspaceOfEffects,
+      ) => Effect.Effect<A, Refused | KanbanError | DatabaseError>,
     ): Promise<A> =>
       this.#run(Effect.flatMap(Boards, (boards) => Effect.flatMap(boards.in(s), work)));
     return {

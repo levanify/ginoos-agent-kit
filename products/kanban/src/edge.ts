@@ -96,7 +96,11 @@ export const kanban = product({
       isError: true,
       _meta: {
         kit:
-          no.status < 500 ? { refused: "request" } : no.status === 500 ? { unconfirmed: true } : {},
+          no.status < 500
+            ? { refused: "request" }
+            : no.status === 500 || ("maybeSaved" in no && no.maybeSaved)
+              ? { unconfirmed: true }
+              : {},
         error: { code: no.code },
       },
       content: [{ type: "text", text: JSON.stringify(answerOf(no)) }],

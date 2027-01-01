@@ -61,5 +61,7 @@ async function answerTo(
   // An error page of something in between does not say what the server did.
   if (!error && r.status >= 500) throw Error("The server cannot be reached. Try again soon.");
   const words = typeof message === "string" && message ? message : "Cannot access this workspace";
+  // Without its database, the server does not know either whether it was saved.
+  if (error === "unavailable") throw Error(words);
   throw refused(words, typeof error === "string" && error ? error : "refused");
 }

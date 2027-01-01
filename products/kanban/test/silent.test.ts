@@ -51,3 +51,17 @@ for (const [name, silence] of Object.entries(silences))
       });
     },
   );
+
+test("without its database the server does not know what it did, so the page is not told no", async () => {
+  const says = (status: number, error: string) =>
+    vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ status, error, message: "No" }, { status }));
+  says(503, "unavailable");
+  await assert.rejects(whoAmI(), (error) => {
+    assert(error instanceof Error && !("code" in error));
+    return error.message === "No";
+  });
+  says(409, "conflict");
+  await assert.rejects(whoAmI(), { code: "conflict", message: "No" });
+});

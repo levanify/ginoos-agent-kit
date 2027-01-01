@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { failOnce } from "@agent-kit/database/testing";
 import { atEnd } from "@agent-kit/testing";
 import { test, vi } from "vitest";
 import { Kanban } from "../src/index.ts";
@@ -26,6 +27,39 @@ test("everybody gets the files of the page, and only who is signed in the page",
   assert.equal(page.headers.get("cache-control"), "no-store");
   const rules = page.headers.get("content-security-policy") ?? "";
   assert.match(rules, /default-src 'self'.*frame-ancestors 'none'/);
+});
+
+test("when the database is away for a moment, the answer says so, and the same change is saved once", async (t) => {
+  const { post, a, agent, db, org } = await setup(t);
+  const as = { cookie: a.cookie };
+  const change = { ...create(null), expectedRevision: 0, requestId: "one" };
+  const list = async () => (await (await post("/api/projects", {}, as)).json()).projects.length;
+
+  failOnce(t, /INSERT INTO projects/);
+  const before = await post("/api/commit", change, as);
+  assert.equal(before.status, 503);
+  const said = await before.json();
+  assert.deepEqual([said.status, said.error], [503, "unavailable"]);
+  assert.equal(await list(), 0);
+
+  // It is saved, and only the answer is lost. An agent hears that nobody knows. The first COMMIT is of looking whom it concerns.
+  const { call } = agent(["read", "write"]);
+  failOnce(t, /^COMMIT$/, { when: "after", nth: 2 });
+  const { _meta: about } = await call("commit", change);
+  assert.deepEqual(about, { kit: { unconfirmed: true }, error: { code: "unavailable" } });
+  assert.equal(await list(), 1);
+  const { isError } = await call("commit", change);
+  assert.equal(isError, undefined);
+  assert.equal(await list(), 1);
+
+  failOnce(t, /FROM projects/);
+  const member = { id: a.id, name: "Anna" };
+  const session = { organization: org, actor: member, members: [member] };
+  const { _meta: reading } = await call("project", { project });
+  assert.deepEqual(reading, { kit: {}, error: { code: "unavailable" } });
+  failOnce(t, /FROM projects/);
+  const board = db.for({ ...session, admin: true, write: true });
+  await assert.rejects(board.get(project), { code: "unavailable", maybeSaved: false });
 });
 
 test("another spelling of an address leads nowhere", async (t) => {

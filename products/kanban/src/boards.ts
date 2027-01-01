@@ -2,7 +2,6 @@
 import {
   Database,
   type DatabaseError,
-  DatabaseErrors,
   type DatabaseService,
   once,
 } from "@agent-kit/database/effect";
@@ -15,27 +14,29 @@ import { select } from "./select.js";
 
 export type Listed = Pick<Project, "key" | "name" | "archived" | "revision">;
 
+/** What needs the database, which can be away for a moment. Every action says so by itself. */
+type Stored<A, E = never> = Effect.Effect<A, E | DatabaseError>;
 /** What one visitor can do in one organization. */
 export interface Workspace {
-  readonly get: (project: string) => Effect.Effect<Project, Missing>;
-  readonly commit: (change: Change) => Effect.Effect<Event, Refused>;
+  readonly get: (project: string) => Stored<Project, Missing>;
+  readonly commit: (change: Change) => Stored<Event, Refused>;
   /**
    * The IDs of everybody whom a change can assign or notify. A host with a large directory needs only these people,
    * and the actor, as `members` of the session that commits it, and names in `asked` for whom it looked.
    */
-  readonly concerns: (change: Change) => Effect.Effect<string[]>;
-  readonly unread: Effect.Effect<number>;
+  readonly concerns: (change: Change) => Stored<string[]>;
+  readonly unread: Stored<number>;
   /** The latest 100 before this ID. */
-  readonly inbox: (before?: number) => Effect.Effect<Notice[], Invalid>;
+  readonly inbox: (before?: number) => Stored<Notice[], Invalid>;
   /** Up to this ID and with it. */
-  readonly markRead: (through: number) => Effect.Effect<{ updated: number }, Invalid | Forbidden>;
-  readonly list: Effect.Effect<Listed[]>;
-  readonly search: (filter: Filter, project?: string) => Effect.Effect<Task[], Missing>;
+  readonly markRead: (through: number) => Stored<{ updated: number }, Invalid | Forbidden>;
+  readonly list: Stored<Listed[]>;
+  readonly search: (filter: Filter, project?: string) => Stored<Task[], Missing>;
   readonly history: (
     project: string,
     after?: number,
     limit?: number,
-  ) => Effect.Effect<Event[], Invalid | Missing>;
+  ) => Stored<Event[], Invalid | Missing>;
 }
 
 /** JSON that this file wrote. It was checked before, so that old projects open whatever is asked of new ones. */
@@ -62,20 +63,15 @@ export const membership = (s: Session) =>
     "Organization membership required",
   );
 
-const isFault = (error: unknown): error is DatabaseError =>
-  DatabaseErrors.some((Kind) => Schema.is(Kind)(error));
 function workspaceOf(db: DatabaseService, s: Session): Workspace {
   const org = s.organization;
   /** As the role that sees the rows of this organization and no others. */
   const own = {
     as: { role: ROLE, settings: { "app.org": org } },
   };
-  /**
-   * The only way to the database. Callers can do nothing about a fault of it: they hear that it failed, and the log
-   * has the rest.
-   */
+  /** The only way to the database. */
   const inOrg = <A, E, R>(work: Effect.Effect<A, E, R>, lock?: string) =>
-    db.transaction(work, { ...own, lock }).pipe(Effect.catchIf(isFault, Effect.die));
+    db.transaction(work, { ...own, lock });
   const inboxLock = JSON.stringify(["inbox", org]);
   const outcome = Effect.fnUntraced(function* (operation: string, at: string, revision?: number) {
     yield* db.run(
@@ -217,7 +213,6 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
               message: "Request ID already used with different edits",
             }),
         ),
-        Effect.catchIf(isFault, Effect.die),
         Effect.provideService(Database, db),
       );
     }),
