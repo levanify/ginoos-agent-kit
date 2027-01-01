@@ -27,7 +27,7 @@
     "siblings": "node scripts/siblings.mjs",
     "borders": "node scripts/borders.ts",
     "check:changed": "node scripts/changed.ts",
-    "test:postgres": "node --import @agent-kit/testing/node --test \"packages/database/test/*.test.ts\"",
+    "test:postgres": "node --import @agent-kit/testing/node --test \"packages/database/test/*.test.ts\" packages/testing/test/failures.test.ts",
     "test:package": "scripts/pack.sh dist/files",
     "test:image": "docker build --tag agent-kit . && scripts/image.sh agent-kit"
   },

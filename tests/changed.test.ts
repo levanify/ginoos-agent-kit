@@ -235,6 +235,7 @@ test("a job can be split, and say what it needs", () => {
         a: "x",
         b: "x",
         "test:postgres": "x",
+        "test:failures": "x",
         "nightly:long": "x",
       },
       ci: {
@@ -250,6 +251,7 @@ test("a job can be split, and say what it needs", () => {
     "office b 1/2",
     "office b 2/2",
     "office test:postgres",
+    "office test:failures",
   ]);
   assert.deepEqual(names(office, "products/office", "check"), [
     "office a",
@@ -257,10 +259,11 @@ test("a job can be split, and say what it needs", () => {
     "office b 2/2",
   ]);
   assert.deepEqual(names(office, "products/office", "all", true), ["office nightly:long"]);
-  const [, first, , last] = jobs(office, [["products/office", all]]);
+  const [, first, , last, failures] = jobs(office, [["products/office", all]]);
   assert.equal(first?.needs, "poppler history");
   assert.equal(first?.reports, "office-b-1-2");
   assert.equal(last?.postgres, "pgvector/pgvector:pg18");
+  assert.equal(failures?.postgres, "pgvector/pgvector:pg18");
 });
 test("more jobs than GitHub takes, and a need of a script that is not there, are refused", () => {
   const scripts = { check: "x" };

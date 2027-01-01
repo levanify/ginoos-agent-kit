@@ -7,6 +7,7 @@ import { createServer, Socket } from "node:net";
 import pg from "pg";
 import { atEnd, type Ending } from "./ending.ts";
 import { portOf } from "./ports.ts";
+import { firstIn, kindOf, messagesIn, statementIn } from "./wire.ts";
 
 /** Connections to the server. Fewer than a product has, so that some of its transactions wait. */
 const TO_SERVER = 3;
@@ -14,19 +15,6 @@ const STARTUP = new Set(["user", "database", "client_encoding", "application_nam
 const NEEDS_A_SESSION =
   /(?:^|;)\s*(?:set\s+(?!local\b|transaction\b|constraints\b)|listen\b|prepare\b|create\s+(?:local\s+)?temp|discard\b)|\bpg_(?:try_)?advisory_lock(?:_shared)?\b|\bset_config\([^)]*,\s*false\s*\)/i;
 
-/** The whole messages in some bytes, and what is left of the next one. Each starts with a letter and its length. */
-function messagesIn(bytes: Buffer): { whole: Buffer[]; rest: Buffer } {
-  const whole: Buffer[] = [];
-  let at = 0;
-  while (bytes.length - at >= 5) {
-    const end = at + 1 + bytes.readUInt32BE(at + 1);
-    if (end > bytes.length) break;
-    whole.push(bytes.subarray(at, end));
-    at = end;
-  }
-  return { whole, rest: bytes.subarray(at) };
-}
-const kindOf = (message: Buffer) => message.toString("latin1", 0, 1);
 /** No password is asked for, and the connection is ready. */
 const SIGNED_IN = Buffer.from("R\0\0\0\x08\0\0\0\0Z\0\0\0\x05I", "latin1");
 function refusal(why: string): Buffer {
@@ -112,9 +100,8 @@ async function serve(client: Socket, servers: Servers): Promise<void> {
     if (!(chunk instanceof Buffer)) continue;
     sent = Buffer.concat([sent, chunk]);
     if (!isKnown) {
-      // The first message has a length and no letter.
-      if (sent.length < 8 || sent.length < sent.readUInt32BE(0)) continue;
-      const first = sent.subarray(0, sent.readUInt32BE(0));
+      const first = firstIn(sent);
+      if (!first) continue;
       sent = sent.subarray(first.length);
       const names = first.toString("utf8", 8).split("\0");
       const strange = names.find((name, at) => at % 2 === 0 && name && !STARTUP.has(name));
@@ -127,8 +114,7 @@ async function serve(client: Socket, servers: Servers): Promise<void> {
     for (const message of whole) {
       const kind = kindOf(message);
       if (kind === "X") return;
-      const words = kind === "Q" || kind === "P" ? message.toString("utf8", 5).split("\0") : [];
-      const [name, text = ""] = kind === "Q" ? ["", words[0]] : words;
+      const { name = "", text = "" } = statementIn(message) ?? {};
       if (name) throw new Error(`a named prepared statement: ${name}`);
       if (NEEDS_A_SESSION.test(text))
         throw new Error(`what needs a session: ${text.slice(0, 200)}`);
