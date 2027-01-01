@@ -42,13 +42,13 @@ await withSuite(19770, async (suite) => {
   });
   let memory;
   await add("memory", async ({ origin, people }) => {
-    const { createApp, Service } = await import("../../agent-memory-sdk/src/server/index.ts");
+    const { createApp, Service } = await import("../products/memory/src/server/index.ts");
     memory = await Service.open({ database: "memory:", people });
     const app = await createApp({
       service: memory,
       origin,
       people,
-      webDir: resolve("../agent-memory-sdk/web"),
+      webDir: resolve("products/memory/web"),
     });
     return { app, stop: () => memory.close() };
   });

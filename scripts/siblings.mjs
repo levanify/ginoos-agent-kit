@@ -20,7 +20,7 @@ const BUILD = {
   "agent-office-sdk": ["bun", "--bun", "run", "--filter", "@office/app", "build"],
 };
 const NEEDS = {
-  suite: ["whiteboard", "memory", "video"],
+  suite: ["whiteboard", "video"],
   links: ["harness", "kanban", "crm"],
   pilot: ["office", "sites"],
 };
