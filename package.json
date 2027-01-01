@@ -12,7 +12,7 @@
     "start": "node src/main.ts",
     "build:packages": "pnpm --filter \"{packages/*}\" --filter \"@agent-access/client\" --filter \"@agent-access/cli\" --filter \"@agent-doc-parser/client\" run build",
     "prepare": "[ -n \"$ONE_PART\" ] || pnpm run build:packages",
-    "test": "node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
+    "test": "node --test --test-global-setup=scripts/own-temp.ts \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
     "build:products": "pnpm --filter agent-kanban-sdk --filter agent-crm-sdk run build",
     "bench": "node scripts/bench.mjs sh -c 'pnpm build:products >&2 && tsx evals/tools.ts'",
     "check": "pnpm run build:packages && pnpm run borders && pnpm run standard && node scripts/bench.mjs --check && oxfmt --check \"!products\" \"!apps\" && pnpm run lint && pnpm run test",
@@ -27,7 +27,7 @@
     "format": "oxfmt \"!products\" \"!apps\"",
     "borders": "node scripts/borders.ts",
     "check:changed": "node scripts/changed.ts",
-    "test:postgres": "node --test \"packages/database/test/*.test.ts\"",
+    "test:postgres": "node --test --test-global-setup=scripts/own-temp.ts \"packages/database/test/*.test.ts\"",
     "test:products": "pnpm install --frozen-lockfile --prefer-offline && pnpm suite && pnpm links",
     "test:package": "scripts/pack.sh dist/files",
     "test:image": "docker build --tag agent-kit . && scripts/image.sh agent-kit"
