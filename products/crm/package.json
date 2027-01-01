@@ -16,10 +16,9 @@
   },
   "scripts": {
     "bench": "node ../../scripts/bench.mjs sh -c 'npm run build >&2 && node evals/find.ts'",
-    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
-    "lint": "prettier --check . && biome lint --error-on-warnings",
-    "typecheck": "effect-tsgo tsc --noEmit",
-    "format": "prettier --write . && biome lint --write",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm test",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
     "test": "node --test \"tests/*.test.ts\"",
     "test:browser": "pnpm build && node --test \"tests/browser/*.ts\"",
     "build": "effect-tsgo tsc -p tsconfig.build.json && vite build app --outDir ../dist/web --emptyOutDir",
@@ -68,15 +67,12 @@
   },
   "devDependencies": {
     "@agent-kit/testing": "workspace:*",
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.3",
     "typescript": "7.1.2",
     "vite": "^8.4.6"
   }

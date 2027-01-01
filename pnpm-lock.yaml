@@ -543,12 +543,6 @@ importers:
       '@agent-kit/testing':
         specifier: workspace:*
         version: link:../../packages/testing
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
       '@modelcontextprotocol/client':
         specifier: 2.6.0
         version: 2.6.0
@@ -567,9 +561,6 @@ importers:
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
       typescript:
         specifier: 7.1.2
         version: 7.1.2

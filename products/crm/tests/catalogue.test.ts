@@ -14,7 +14,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const catalogue = JSON.parse(read("catalogue.json"));
 const manifest = JSON.parse(read("package.json"));
 const same = (kind: string, names: string[]) =>
-  assert.deepEqual(Object.keys(catalogue[kind]).sort(), names.sort());
+  assert.deepEqual(catalogue[kind].toSorted(), names.sort());
 
 test("the catalogue has every tool and panel", async (t) => {
   const { access, agent } = await organizations(t);
