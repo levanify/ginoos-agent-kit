@@ -121,11 +121,16 @@ const firstAnswer = Effect.fnUntraced(function* (
   const next = piecesOf(reader);
   const decoder = new TextDecoder();
   const events: string[] = [];
-  const parser = createParser({ onEvent: ({ data }) => void (data && events.push(data)) });
+  const parser = createParser({
+    onEvent: ({ data }) => {
+      if (data) events.push(data);
+    },
+  });
   for (let piece = yield* next(); piece; piece = yield* next()) {
     parser.feed(decoder.decode(piece, { stream: true }));
     for (const data of events.splice(0)) {
-      const found = isEnvelope(yield* jsonIn(data));
+      const said = yield* jsonIn(data);
+      const found = isEnvelope(said);
       if (Result.isSuccess(found)) return found.success;
     }
   }

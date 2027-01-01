@@ -71,6 +71,22 @@ test("the tests of such a package, and words, reach nobody else", () => {
   // A skill is a text that ships.
   assert.deepEqual(hit(["packages/words/skills/a.md"]), [".", "products/crm", "products/tables"]);
 });
+test("the documentation is checked when the words of anything change, because it links to them", () => {
+  const withDocs = graph({ "apps/docs": { name: "docs", scripts: check } });
+  const found = (path: string) => [...affected({ files: [path], now: withDocs })];
+  assert.deepEqual(found("products/crm/docs/api.md"), [
+    ["apps/docs", { why: "products/crm/docs/api.md", only: "check" }],
+    ["products/crm", { why: "products/crm/docs/api.md", only: "check" }],
+  ]);
+  assert.deepEqual(
+    found("docs/effect.md").map(([part]) => part),
+    ["apps/docs", "."],
+  );
+  assert.deepEqual(
+    found("products/crm/src/a.ts").map(([part]) => part),
+    ["products/crm"],
+  );
+});
 test("code after words runs every job", () => {
   assert.equal(
     hits(["products/crm/README.md", "products/crm/src/a.ts"]).get("products/crm")?.only,

@@ -18,11 +18,16 @@ import { type Content, NoteId } from "../src/model.ts";
 import { must, runs } from "./support.ts";
 
 const [plan, other] = [1, 2].map((n) =>
-  Schema.decodeUnknownSync(NoteId)(`00000000-0000-4000-8000-00000000000${n}`),
+  Schema.decodeSync(NoteId)(`00000000-0000-4000-8000-00000000000${n}`),
 ) as [NoteId, NoteId];
 const me: Me = {
   organizations: [
-    { id: "studio", name: "Studio", role: "member", rules: { shareOutside: false, sharePublicly: false } },
+    {
+      id: "studio",
+      name: "Studio",
+      role: "member",
+      rules: { shareOutside: false, sharePublicly: false },
+    },
   ],
   connecting: { address: "", key: null, page: null },
 };
@@ -87,7 +92,9 @@ test("a second click on Save asks once, and a new note that did not work is trie
   tell({ is: "failed", wanted: must(wanted), problem: { message: "Away" } });
   assert.deepEqual(tell({ is: "create", changeId: "two" }), [wanted]);
   tell({ is: "created", id: other });
-  assert.deepEqual(tell({ is: "create", changeId: "three" }), [{ do: "create", changeId: "three" }]);
+  assert.deepEqual(tell({ is: "create", changeId: "three" }), [
+    { do: "create", changeId: "three" },
+  ]);
 });
 
 test("an answer that comes too late changes nothing", () => {
@@ -108,7 +115,10 @@ test("a note that cannot be opened leaves the one before", () => {
   tell({ is: "chosen", id: other });
   const wanted = must(waiting.pop());
   tell({ is: "failed", wanted, problem: { message: "Away" } });
-  assert.deepEqual([model().chosen, model().open?.id, model().status], [plan, plan, { message: "Away" }]);
+  assert.deepEqual(
+    [model().chosen, model().open?.id, model().status],
+    [plan, plan, { message: "Away" }],
+  );
 });
 
 const step = fc.oneof(

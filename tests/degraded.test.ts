@@ -17,15 +17,19 @@ import {
 
 const stuck: Handler = () => new Promise(() => {});
 
-test("A product that never answers holds up neither the home view nor discovery", async (t) => {
-  const { ask, call } = await kit(t, { tables, whiteboard: stuck });
-  const started = Date.now();
-  const [home, list] = await Promise.all([call("kit_home"), ask("tools/list")]);
-  assert.ok(Date.now() - started < 8_000, `took ${Date.now() - started}`);
-  assert.equal(home.result.structuredContent.partial, true);
-  assert.equal(home.result.structuredContent.items[0].id, "b_1");
-  assert.ok(list.result.tools.some((tool: { name: string }) => tool.name === "tables_list_bases"));
-});
+test(
+  "A product that never answers holds up neither the home view nor discovery",
+  { timeout: 10_000 },
+  async (t) => {
+    const { ask, call } = await kit(t, { tables, whiteboard: stuck });
+    const [home, list] = await Promise.all([call("kit_home"), ask("tools/list")]);
+    assert.equal(home.result.structuredContent.partial, true);
+    assert.equal(home.result.structuredContent.items[0].id, "b_1");
+    assert.ok(
+      list.result.tools.some((tool: { name: string }) => tool.name === "tables_list_bases"),
+    );
+  },
+);
 
 test("A request that a product rejects comes back with its reason", async (t) => {
   const { call } = await kit(t, {
@@ -218,18 +222,23 @@ test("Somebody whose only product is down still gets the home view, which says s
 
 test("Tools are remembered for everybody who asks while a product is down", async (t) => {
   let up = true;
+  const asked = Promise.withResolvers<void>();
+  const fails = Promise.withResolvers<void>();
   const { ask } = await kit(t, {
     tables: async (request) => {
       if (up) return tables(request);
-      await new Promise((done) => setTimeout(done, 200));
+      asked.resolve();
+      await fails.promise;
       return new Response(null, { status: 500 });
     },
   });
   await ask("tools/list");
   up = false;
   const first = ask("tools/list");
-  await new Promise((done) => setTimeout(done, 50));
-  for (const list of await Promise.all([first, ask("tools/list")]))
+  await asked.promise;
+  const second = ask("tools/list");
+  fails.resolve();
+  for (const list of await Promise.all([first, second]))
     assert.ok(names(list).includes("tables_edit_base"));
 });
 

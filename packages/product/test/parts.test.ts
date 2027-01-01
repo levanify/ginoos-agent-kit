@@ -59,7 +59,9 @@ test("settings name everything that is wrong at once, and no value", async () =>
 });
 
 test("the bridge gives promises, with the same errors, and closes what it opened", async () => {
-  class Store extends Context.Service<Store, { readonly name: string }>()("test/Store") {}
+  class Store extends Context.Service<Store, { readonly name: string }>()(
+    "@agent-kit/product/test/parts.test/Store",
+  ) {}
   let closed = false;
   const layer = Layer.effect(
     Store,

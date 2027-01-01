@@ -5,7 +5,9 @@ import { test } from "node:test";
 import { must } from "./support.ts";
 
 const attempt = (...args: string[]) =>
-  JSON.parse(execFileSync("node", ["scripts/try.ts", ...args], { encoding: "utf8", stdio: "pipe" }));
+  JSON.parse(
+    execFileSync("node", ["scripts/try.ts", ...args], { encoding: "utf8", stdio: "pipe" }),
+  );
 
 test("pnpm try calls a tool as different people", () => {
   assert.equal(attempt("read_note", "--as", "viewer")._meta.kit.writable, false);
@@ -13,7 +15,10 @@ test("pnpm try calls a tool as different people", () => {
     attempt("edit_note", '{"revision":1,"title":"New"}', "--as", "editor").structuredContent.title,
     "New",
   );
-  assert.match(attempt("add_to_note", '{"text":"No"}', "--as", "viewer").content[0].text, /not_allowed/);
+  assert.match(
+    attempt("add_to_note", '{"text":"No"}', "--as", "viewer").content[0].text,
+    /not_allowed/,
+  );
   assert.match(attempt("read_note", "--as", "stranger").content[0].text, /not_found/);
 });
 

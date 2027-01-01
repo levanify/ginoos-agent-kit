@@ -13,11 +13,11 @@ beforeEach(() => s.back());
 afterAll(() => o.db.close());
 
 const TODAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date());
-/** Ids and times are new each time. Their order is not. */
+/** Ids and times are new each time. Their order is not. The address of a panel follows its page, and the shared part of that changes without this product. */
 function plain(text: string): string {
   const names = new Map<string, string>();
   const name = (id: string) => names.get(id) ?? names.set(id, `<${id.slice(0, 2).endsWith('_') ? id[0]! : 'id'}${names.size + 1}>`).get(id)!;
-  return text.replaceAll(VERSION, '<version>').replaceAll(TODAY, '<today>').replace(/(?<=\\n|\b)[a-z]_[0-9a-f]{16}\b/g, name).replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, name)
+  return text.replaceAll(VERSION, '<version>').replace(/(ui:\/\/[\w-]+\/)[0-9a-f]{16}\.html/g, '$1<page>.html').replaceAll(TODAY, '<today>').replace(/(?<=\\n|\b)[a-z]_[0-9a-f]{16}\b/g, name).replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, name)
     .replace(/\/files\/[\w-]{20,}/g, '/files/<link>').replace(/20(?:2[6-9]|[3-9]\d)-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d)?(?:\.\d+)?(?:Z| UTC)/g, (t) => (/-(?:03-01|01-01)T00:00:00/.test(t) ? t : '<time>'))
     .replace(/"snapshot":"[0-9a-f]{64}"/g, '"snapshot":"<sha>"').replace(/([?&]token=|"key":")(?:ak|ag)_[\w-]+/g, '$1<key>');
 }

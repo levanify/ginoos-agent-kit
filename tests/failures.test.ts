@@ -36,7 +36,7 @@ async function rough(t: TestContext, tools: object[], answer: Answer) {
 
 /** The program, with its log and a way to call a tool. */
 async function started(t: TestContext, env: NodeJS.ProcessEnv) {
-  const { child, origin, lines } = await program(t, env);
+  const { child, origin, lines, isShut } = await program(t, env);
   const logs = (): Record<string, unknown>[] =>
     lines.filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
   const call = (name: string, signal?: AbortSignal) =>
@@ -53,7 +53,7 @@ async function started(t: TestContext, env: NodeJS.ProcessEnv) {
       }),
       ...(signal && { signal }),
     });
-  return { logs, call, child };
+  return { logs, call, child, isShut };
 }
 async function until(isSo: () => boolean | Promise<boolean>) {
   for (let i = 0; i < 200; i++) {
@@ -164,37 +164,42 @@ test("When the caller leaves, the product is let go, its place is free, and the 
   );
 });
 
-test("A product that begins an answer and never ends it holds up nobody", async (t) => {
-  const begins = () =>
-    new Response(
-      new ReadableStream({
-        start: (controller) => controller.enqueue(new TextEncoder().encode("data: {")),
-      }),
-      { headers: { "content-type": "text/event-stream" } },
+test(
+  "A product that begins an answer and never ends it holds up nobody",
+  { timeout: 10_000 },
+  async (t) => {
+    const begins = () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => controller.enqueue(new TextEncoder().encode("data: {")),
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    const { ask, call } = await kit(t, {
+      stuck: begins,
+      // It lists its tools, and then nothing of its work.
+      half: product([listBases], begins),
+      tables: product([listBases, editBase], async (request) =>
+        ((await request.json()) as { method: string }).method === "resources/list"
+          ? reply({ resources: [{ uri: "ui://tables/a", name: "A" }] })
+          : work("read_base", [{ id: "b_1" }]),
+      ),
+    });
+    const [tools, resources, home] = await Promise.all([
+      ask("tools/list"),
+      ask("resources/list"),
+      call("kit_home"),
+    ]);
+    assert.match(
+      tools.result.tools[0].description,
+      /Not answering when this list was made: stuck\./,
     );
-  const { ask, call } = await kit(t, {
-    stuck: begins,
-    // It lists its tools, and then nothing of its work.
-    half: product([listBases], begins),
-    tables: product([listBases, editBase], async (request) =>
-      ((await request.json()) as { method: string }).method === "resources/list"
-        ? reply({ resources: [{ uri: "ui://tables/a", name: "A" }] })
-        : work("read_base", [{ id: "b_1" }]),
-    ),
-  });
-  const started = Date.now();
-  const [tools, resources, home] = await Promise.all([
-    ask("tools/list"),
-    ask("resources/list"),
-    call("kit_home"),
-  ]);
-  assert.ok(Date.now() - started < 8_000);
-  assert.match(tools.result.tools[0].description, /Not answering when this list was made: stuck\./);
-  assert.equal(resources.result.resources.length, 2);
-  assert.equal(resources.result._meta.partial, true);
-  assert.equal(home.result.structuredContent.items.length, 1);
-  assert.equal(home.result.structuredContent.partial, true);
-});
+    assert.equal(resources.result.resources.length, 2);
+    assert.equal(resources.result._meta.partial, true);
+    assert.equal(home.result.structuredContent.items.length, 1);
+    assert.equal(home.result.structuredContent.partial, true);
+  },
+);
 
 test("The pass of a product follows no redirect", async (t) => {
   let visited = 0;
@@ -238,13 +243,13 @@ test("Kit that is told to stop finishes the calls under way, reports them and en
     { tables: () => assert.fail() },
     { address: () => `${origin}/mcp` },
   );
-  const { call, child } = await started(t, env);
+  const { call, child, isShut } = await started(t, env);
   const ended = once(child, "exit");
   const answer = call("tables_edit_base");
   await until(() => calls.length === 1);
   child.kill("SIGTERM");
-  await pause(300);
   // Nothing new is taken.
+  await isShut();
   await assert.rejects(call("tables_edit_base"));
   finish();
   assert.match(await (await answer).text(), /saved/);

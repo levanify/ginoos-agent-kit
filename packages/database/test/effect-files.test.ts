@@ -11,7 +11,7 @@ import {
   Files,
 } from "../src/effect/index.ts";
 import { bucketFrom, openFiles } from "../src/index.ts";
-import { newUrl, runtimeOf, use } from "./effect-support.ts";
+import { newUrl, runtimeOf, until, use } from "./effect-support.ts";
 import { storage } from "./storage.ts";
 
 async function opened(t: TestContext, bucket?: Bucket) {
@@ -160,23 +160,22 @@ test("Old files are removed every hour, also after a round that failed", async (
     Files.layer(bucketFrom(env)).pipe(Layer.provideMerge(database), Layer.provideMerge(log)),
   );
   await forgotten(app, 2);
-  const hour = Effect.gen(function* () {
-    yield* TestClock.adjust("1 hour");
-    // The clock is that of the test, and the database and the bucket take their own time.
-    yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 300)));
-  });
+  const hour = TestClock.adjust("1 hour");
   await app.runPromise(
     Effect.gen(function* () {
       yield* Layer.build(Files.sweeping);
       const db = yield* Database;
       yield* db.run("ALTER TABLE files_unused RENAME TO away");
       yield* hour;
+      // The clock is that of the test, and the database and the bucket take their own time.
+      yield* Effect.promise(() => until(() => logs.length > 0));
       assert.equal(objects.size, 2);
       assert.equal(logs.length, 1);
       assert.match(logs[0] ?? "", /Removing old files failed/);
       yield* db.run("ALTER TABLE away RENAME TO files_unused");
       yield* hour;
-      assert.equal(objects.size, 0);
+      yield* Effect.promise(() => until(() => objects.size === 0));
+      assert.equal(logs.length, 1);
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
   );
 });
@@ -186,9 +185,7 @@ test("The settings of a product, and those that are empty or half there", async 
     Effect.runPromise(
       Effect.provide(config, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
     );
-  const settings = Effect.gen(function* () {
-    return yield* databaseSettings("data/boards");
-  });
+  const settings = databaseSettings("data/boards");
   assert.deepEqual(await given(settings, { DATABASE_URL: "" }), {
     url: "data/boards",
     pool: undefined,

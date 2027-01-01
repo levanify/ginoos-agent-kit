@@ -31,6 +31,8 @@ export function listener(url: string) {
       })
       .replace(MOMENT, "<now>")
       .replace(/\b[0-9a-f]{64}\b/g, "<token>")
+      // The address of a panel follows its page, and the shared part of that changes without this product.
+      .replace(/(ui:\/\/[\w-]+\/)[0-9a-f]{16}\.html/g, "$1<page>.html")
       .replace(LONG, (all, part) => `<${part} ${all.length / part.length}x>`);
   const ask = async (
     route: string,

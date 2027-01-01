@@ -185,8 +185,10 @@ export interface ProductAbout<
   /** The last word on the result of a tool. */
   readonly result?: (made: ToolResult, reply: Reply<unknown>, action: AnyAction) => ToolResult;
 }
-export interface Product<R, Name extends string = string>
-  extends Omit<ProductAbout<readonly Action<R, Name>[], R, R, R, R, R, R>, "tool" | "refusals"> {
+export interface Product<R, Name extends string = string> extends Omit<
+  ProductAbout<readonly Action<R, Name>[], R, R, R, R, R, R>,
+  "tool" | "refusals"
+> {
   readonly refusals: Refusals;
   /** Each action with its tool, except those that are only for HTTP. */
   readonly tools: readonly { readonly tool: Tool; readonly action: Action<R> }[];
@@ -212,6 +214,7 @@ export function product<
 > {
   type One = Action<NeedOf<Actions[number]>, NameOf<Actions[number]>>;
   const { tool: dress, ...rest } = about;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an action needs what `NeedOf` reads from its type
   const actions = rest.actions as readonly AnyAction[] as readonly One[];
   const names = new Set<string>();
   let tools: readonly { readonly tool: Tool; readonly action: One }[] | undefined;
@@ -358,7 +361,8 @@ const resultOf = Effect.fnUntraced(function* <A>(
   if (error) return Result.fail(refusals.invalid(error.problems));
   // The server stops, or who asked went away. That is no mistake of ours.
   if (Cause.hasInterruptsOnly(exit.cause)) return Result.fail(quoting(refusals.broken, undefined));
-  return Result.fail(quoting(refusals.broken, yield* logDefect(name, exit.cause, trace)));
+  const reference = yield* logDefect(name, exit.cause, trace);
+  return Result.fail(quoting(refusals.broken, reference));
 });
 
 const PLACE = / ?[^.]*\{reference\}[^.]*\.?/;
@@ -375,10 +379,10 @@ function quoting(broken: Refusal, reference: string | undefined): Refusal {
     ...{ message: say(message) || "That was stopped.", reference },
     ...(next !== undefined && { next: say(next) }),
   });
-  return Object.create(Object.getPrototypeOf(broken), {
-    ...Object.getOwnPropertyDescriptors(broken),
-    ...own,
-  });
+  const all = { ...Object.getOwnPropertyDescriptors(broken), ...own };
+  const quoted: unknown = Object.create(Reflect.getPrototypeOf(broken), all);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has the class and all fields of `broken`
+  return quoted as Refusal;
 }
 
 export const isRespond = (error: unknown): error is Respond =>

@@ -1,7 +1,6 @@
 /** What happens at the same moment in one transaction, and what comes after its end. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { Deferred, Effect, Exit, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
 import { Database } from "../src/effect/index.ts";
@@ -138,10 +137,14 @@ test("Promise code beside new code in its transaction does not fall into that pa
   const old = await openDatabase({ url: await newUrl(t), name: "boards", migrations: [CARDS] });
   atEnd(t, () => old.close());
   const app = await runtimeOf(t, Database.layerFrom(old));
-  const failing = Effect.andThen(Effect.sleep("60 millis"), Effect.die(new Error("no")));
+  const isInPart = Promise.withResolvers<void>();
+  const failing = Effect.sync(isInPart.resolve).pipe(
+    Effect.andThen(Effect.sleep("60 millis")),
+    Effect.andThen(Effect.die(new Error("no"))),
+  );
   await old.transaction(async (sql) => {
     const part = assert.rejects(app.runPromise(use((db) => db.join(sql, failing))));
-    await pause(20);
+    await isInPart.promise;
     await Promise.all([part, sql.run(ADD, ["kept"])]);
   });
   assert.deepEqual(await app.runPromise(titles), ["kept"]);

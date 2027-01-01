@@ -37,6 +37,7 @@ boot(async (text) => {
   shown = JSON.parse(text);
   await refresh();
   watch(read, (now) => {
-    if (blank || stale || now.revision !== shown.revision || now.writable !== shown.writable) display(now);
+    if (blank || stale || now.revision !== shown.revision || now.writable !== shown.writable)
+      display(now);
   });
 }, refresh);

@@ -65,7 +65,8 @@ export const empty = (organization: string): Model => ({
 });
 const list = ({ text, after }: Model): Wanted => ({ do: "list", text, after });
 /** What the fields hold. */
-export const shown = ({ drafts, open }: Model): Content | undefined => open && (drafts.get(open.id) ?? open);
+export const shown = ({ drafts, open }: Model): Content | undefined =>
+  open && (drafts.get(open.id) ?? open);
 /** Whether somebody else saved it since something was typed into it. */
 export function isNewer({ drafts, open }: Model): boolean {
   const draft = open && drafts.get(open.id);
@@ -117,7 +118,11 @@ export function update(before: Model, message: Message): Next {
   switch (message.is) {
     case "started": {
       const { me, id } = message;
-      const next = { ...model, me, organization: model.organization || (me.organizations[0]?.id ?? "") };
+      const next = {
+        ...model,
+        me,
+        organization: model.organization || (me.organizations[0]?.id ?? ""),
+      };
       return id ? choose(next, id) : [next, [list(next)]];
     }
     case "chosen":
@@ -133,12 +138,23 @@ export function update(before: Model, message: Message): Next {
       const { id, revision } = open;
       const draft = before.drafts.get(id);
       const { title, body } = draft ?? open;
-      return write(before, { do: "write", what: "edits", id, input: { title, body, revision }, draft });
+      return write(before, {
+        do: "write",
+        what: "edits",
+        id,
+        input: { title, body, revision },
+        draft,
+      });
     }
     case "restore": {
       if (!open) return [before, []];
       const { id, revision } = open;
-      return write(before, { do: "write", what: "restore", id, input: { revision, from: message.from } });
+      return write(before, {
+        do: "write",
+        what: "restore",
+        id,
+        input: { revision, from: message.from },
+      });
     }
     case "discarded":
       if (!open) return [before, []];
@@ -157,7 +173,8 @@ export function update(before: Model, message: Message): Next {
     }
     case "listed": {
       const { wanted, found } = message;
-      const isLate = wanted.do !== "list" || wanted.text !== before.text || wanted.after !== before.after;
+      const isLate =
+        wanted.do !== "list" || wanted.text !== before.text || wanted.after !== before.after;
       return [isLate ? before : { ...before, found }, []];
     }
     case "viewed": {

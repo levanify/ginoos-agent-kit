@@ -27,7 +27,7 @@ export interface RefusalClass extends Schema.Constraint, Said {
 
 const said = { message: Schema.String, next: Schema.optionalKey(Schema.String) };
 /** Lets the class that comes out have what every one of its errors has. */
-// biome-ignore lint/suspicious/noExplicitAny: TypeScript takes a mixin only with `any[]`.
+// oxlint-disable-next-line typescript/no-explicit-any -- TypeScript takes a mixin only with `any[]`
 export type Mixin<T> = new (...given: any[]) => T;
 
 /**
@@ -42,15 +42,19 @@ export const refusal =
     tag: Tag,
     { status, code, fields }: Said & { readonly fields?: Fields },
   ) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript does not know what comes of two objects when one has any fields
     const own = { ...said, ...fields } as typeof said & Fields;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `httpApiStatus` is a note, and the type of the notes needs all `Fields`
     const Class = Schema.TaggedError<Self>()(tag, own, { httpApiStatus: status } as never);
     Object.defineProperties(Class, {
       ...{ tag: { value: tag }, status: { value: status }, code: { value: code } },
     });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- its type can also be a text that says what is missing
     Object.defineProperties((Class as unknown as { prototype: object }).prototype, {
       status: { value: status },
       code: { value: code },
     });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the lines above gave it these fields
     return Class as typeof Class & Mixin<Said> & Said & { readonly tag: Tag };
   };
 

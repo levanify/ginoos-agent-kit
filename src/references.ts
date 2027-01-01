@@ -73,58 +73,53 @@ type Use = (
 export class Links extends Context.Service<
   Links,
   { readonly tools: readonly Tool[]; readonly issue: Use; readonly resolve: Use }
->()("kit/Links") {
-  static readonly layer = (hidden: readonly Redacted.Redacted[], resource: string) =>
-    Layer.sync(Links, () => {
-      const keys = hidden.map((key) => Buffer.from(Redacted.value(key), "hex"));
-      const boundTo = (organization: string) =>
-        Buffer.from(JSON.stringify(["kitref.v1", resource, organization]));
-      return {
-        tools: keys.length ? TOOLS : [],
-        issue: Effect.fn("Links.issue")(
-          function* (
-            session,
-            organization,
-            input,
-            began,
-          ): Effect.fn.Return<ToolResult | undefined, Unanswered> {
-            const [key] = keys;
-            const intent = Option.getOrUndefined(wantedIn(input));
-            if (!intent || !key) return undefined;
-            const found = yield* follow(session, intent, began);
-            if (!found) return undefined;
-            const { version, address } = found;
-            const link = seal(key, boundTo(organization), {
-              ...intent,
-              version,
-              resource: address,
-            });
-            // One that is too long could not be opened again.
-            if (Option.isNone(encodedIn(link))) return undefined;
-            return {
-              content: [{ type: "text", text: JSON.stringify(link) }],
-              structuredContent: link,
-            };
-          },
-        ),
-        resolve: Effect.fn("Links.resolve")(
-          function* (
-            session,
-            organization,
-            input,
-            began,
-          ): Effect.fn.Return<ToolResult | undefined, Unanswered> {
-            const link = Option.getOrUndefined(encodedIn(input));
-            const prior = link && unseal(keys, boundTo(organization), link.reference);
-            const found = prior && (yield* follow(session, prior, began, prior));
-            if (!found) return undefined;
-            const { content, structuredContent } = found.result;
-            return { content, ...(structuredContent && { structuredContent }) };
-          },
-        ),
-      };
-    });
-}
+>()("@agent-kit/server/references/Links") {}
+export const linksLayer = (hidden: readonly Redacted.Redacted[], resource: string) =>
+  Layer.sync(Links, () => {
+    const keys = hidden.map((key) => Buffer.from(Redacted.value(key), "hex"));
+    const boundTo = (organization: string) =>
+      Buffer.from(JSON.stringify(["kitref.v1", resource, organization]));
+    return {
+      tools: keys.length ? TOOLS : [],
+      issue: Effect.fn("Links.issue")(function* (
+        session: Session,
+        organization: string,
+        input: unknown,
+        began: Began,
+      ): Effect.fn.Return<ToolResult | undefined, Unanswered> {
+        const [key] = keys;
+        const intent = Option.getOrUndefined(wantedIn(input));
+        if (!intent || !key) return undefined;
+        const found = yield* follow(session, intent, began);
+        if (!found) return undefined;
+        const { version, address } = found;
+        const link = seal(key, boundTo(organization), {
+          ...intent,
+          version,
+          resource: address,
+        });
+        // One that is too long could not be opened again.
+        if (Option.isNone(encodedIn(link))) return undefined;
+        return {
+          content: [{ type: "text", text: JSON.stringify(link) }],
+          structuredContent: link,
+        };
+      }),
+      resolve: Effect.fn("Links.resolve")(function* (
+        session: Session,
+        organization: string,
+        input: unknown,
+        began: Began,
+      ): Effect.fn.Return<ToolResult | undefined, Unanswered> {
+        const link = Option.getOrUndefined(encodedIn(input));
+        const prior = link && unseal(keys, boundTo(organization), link.reference);
+        const found = prior && (yield* follow(session, prior, began, prior));
+        if (!found) return undefined;
+        const { content, structuredContent } = found.result;
+        return { content, ...(structuredContent && { structuredContent }) };
+      }),
+    };
+  });
 
 const follow = Effect.fnUntraced(function* (
   session: Session,

@@ -1,0 +1,39 @@
+{
+  "extends": "./effect.json",
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedSideEffectImports": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "@agent-kit/product/html",
+    "types": ["node"]
+  },
+  "include": [
+    "types.d.ts",
+    "packages/*/*.ts",
+    "packages/*/src",
+    "packages/*/test",
+    "targets/*/src",
+    "targets/*/test",
+    "*.ts",
+    "scripts/*.ts",
+    "evals"
+  ]
+}
