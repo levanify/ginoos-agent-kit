@@ -40,6 +40,11 @@ export const ending = defineTogether(['organisation', 'plan'], {
   askToLook: { run: sql`select door.ask_to_look(${given('organisation')})` },
   endPlan: { run: sql`select door.end_plan(${given('at')})` },
   noteLetter: { run: sql`select door.note_letter(${given('which')}, ${given('at')})` },
+  unclear: {
+    gives: Schema.Struct({ letters: Schema.Finite, last_at: Schema.NullOr(date) }),
+    run: sql`select * from door.unclear_letters()`,
+  },
+  noteUnclear: { run: sql`select door.note_unclear(${given('many')}, ${given('at')})` },
   close: { run: sql`select door.close_organisation(${given('why')}, ${given('at')})` },
   reopen: { run: sql`select door.reopen(${given('organisation')}, ${given('at')})` },
   askToDelete: { run: sql`select door.ask_to_delete(${given('at')})` },

@@ -4,7 +4,8 @@
 
 ### Changed
 
-- A letter about the end of a trial is sent again only if the service surely did not take it. Otherwise the log says that nobody knows. Before, an administrator could get the same letter up to five times. If you bring `letters` of your own, it still throws when a letter was not taken. Where nobody knows, give the error `maybeTaken: true`. A letter has ten seconds, or `plans.secondsForAnAnswer`.
+- A letter about the end of a trial counts as sent only when the service said that it took it. Until then no file is locked or deleted, and the dates in the next letter move with it. When nobody knows, because the service answered with 500 or the line was cut, the letter goes again about a day later, and not five times at once. After three such days in a row it counts as sent, and the log says so with the name of the organisation. If you bring `letters` of your own, it still throws when a letter was not taken. Where nobody knows, give the error `maybeTaken: true`. A letter has ten seconds, or `plans.secondsForAnAnswer`.
+- The database gets one new step, `050-unclear-letters.sql`. It adds two columns to the plans.
 
 ### Fixed
 

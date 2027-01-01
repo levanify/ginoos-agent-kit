@@ -1719,7 +1719,7 @@
     },
     {
       "path": "packages/server/src/plans/looking.ts",
-      "digest": "60bf6b0321c62f9aa351e49b599dd243040c09ac80e8138ac26f1fbe58ab1799",
+      "digest": "3c3aa3dbe95212408689452f3ece91f6f2449692247e3a9b6d59dcf8d184b064",
       "reason": "accounts-left"
     },
     {
@@ -1774,7 +1774,7 @@
     },
     {
       "path": "packages/server/src/store/together/ending.ts",
-      "digest": "c8e2bfbee468882092a16657fee1727f941afa566f7a348d0fb03192aa5c806f",
+      "digest": "52dba8e61a0abe06d6846a160e2c496916e49fe863c08eaf5ce446724f1ba627",
       "reason": "accounts-left"
     },
     {
