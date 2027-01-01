@@ -1,11 +1,5 @@
-import { Effect } from "effect";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Browser, type TestApp, testApp } from "./http-support.ts";
-
-vi.mock("../src/mcp/index.ts", () => ({ handleMcp: () => Effect.sync(() => new Response("mcp")) }));
-vi.mock("../src/console/index.tsx", () => ({
-  handleConsole: () => Effect.sync(() => new Response("console")),
-}));
 
 let test: TestApp;
 let get: (path: string, init?: RequestInit) => Promise<Response>;
