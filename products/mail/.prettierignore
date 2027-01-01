@@ -1,6 +1,0 @@
-# Documents are formatted by hand. Fixtures are written by a program.
-*.md
-dist/
-tests/fixtures/
-evals/baselines/
-effect.json

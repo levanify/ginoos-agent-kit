@@ -1,52 +1,58 @@
-import { Bold, ChevronDown, Italic, List, Paperclip, Send, Trash2, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { Modal } from './common.tsx'
-import { type Composing, type ComposingMessage, isBusy } from './composing.ts'
-import { useModel, useSend } from './page.ts'
-import { addresses, size } from './words.ts'
+import { Bold, ChevronDown, Italic, List, Paperclip, Send, Trash2, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Modal } from "./common.tsx";
+import { type Composing, type ComposingMessage, isBusy } from "./composing.ts";
+import { useModel, useSend } from "./page.ts";
+import { addresses, size } from "./words.ts";
 
-const kinds = { new: 'New message', reply: 'Reply', replyAll: 'Reply all', forward: 'Forward' }
-type Tell = (message: ComposingMessage) => void
+const kinds = { new: "New message", reply: "Reply", replyAll: "Reply all", forward: "Forward" };
+const STYLES = [
+  ["bold", Bold],
+  ["italic", Italic],
+  ["insertUnorderedList", List],
+] as const;
+type Tell = (message: ComposingMessage) => void;
 export function Compose({ composer, model: c }: { composer: number; model: Composing }) {
   const { accounts } = useModel().info,
-    send = useSend()
+    send = useSend();
   const { original: m, kind } = c.start,
     { account: a, from, files, reviewed, blocked, first, loading, dirty } = c,
     busy = !!c.waiting,
-    editing = !!m?.draftId
-  const tell: Tell = (message) => send({ is: 'composing', composer, message })
-  const editor = useRef<HTMLDivElement>(null)
+    editing = !!m?.draftId;
+  const tell: Tell = (message) => send({ is: "composing", composer, message });
+  const editor = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = editor.current
-    if (!el) return
-    // biome-ignore lint/plugin: `safe` on the server has cleaned the draft, and it must be editable
-    if (first.html) el.innerHTML = first.html
-    else el.innerText = first.text
-    if (kind.startsWith('reply') || editing) el.focus()
-  }, [])
+    const el = editor.current;
+    if (!el) return;
+    // oxlint-disable-next-line mail/html-sinks -- `safe` on the server has cleaned the draft, and it must be editable
+    if (first.html) el.innerHTML = first.html;
+    else el.innerText = first.text;
+    if (kind.startsWith("reply") || editing) el.focus();
+  }, [first, kind, editing]);
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty) return;
     const before = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = true
-    }
-    window.addEventListener('beforeunload', before)
-    return () => window.removeEventListener('beforeunload', before)
-  }, [dirty])
-  const close = () => tell({ is: 'closed' }),
-    typed = (field: 'to' | 'cc' | 'bcc' | 'subject') => ({
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", before);
+    return () => window.removeEventListener("beforeunload", before);
+  }, [dirty]);
+  const close = () => tell({ is: "closed" }),
+    typed = (field: "to" | "cc" | "bcc" | "subject") => ({
       value: c[field],
-      onChange: (e: { target: { value: string } }) => tell({ is: 'typed', field, value: e.target.value }),
-    })
+      onChange: (e: { target: { value: string } }) =>
+        tell({ is: "typed", field, value: e.target.value }),
+    });
   function format(command: string) {
-    editor.current?.focus()
-    document.execCommand(command)
-    tell({ is: 'written' })
+    editor.current?.focus();
+    document.execCommand(command);
+    tell({ is: "written" });
   }
   return (
     <Modal wide title="Composer" close={close}>
       <div className="modalhead">
-        <h2>{reviewed ? 'Review message' : editing ? 'Edit draft' : kinds[kind]}</h2>
+        <h2>{reviewed ? "Review message" : editing ? "Edit draft" : kinds[kind]}</h2>
         <button type="button" aria-label="Close composer" disabled={isBusy(c)} onClick={close}>
           <X />
         </button>
@@ -57,16 +63,16 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
             From
             <select
               aria-label="From"
-              value={a.id + '|' + from}
+              value={a.id + "|" + from}
               onChange={(e) => {
-                const [id, sender] = e.target.value.split('|')
-                const account = accounts.find((ac) => ac.id === id)
-                if (account && sender) tell({ is: 'senderChosen', account, from: sender })
+                const [id, sender] = e.target.value.split("|");
+                const account = accounts.find((ac) => ac.id === id);
+                if (account && sender) tell({ is: "senderChosen", account, from: sender });
               }}
             >
               {(m ? [a] : accounts).map((ac) =>
                 ac.aliases.map((email) => (
-                  <option key={ac.id + email} value={ac.id + '|' + email}>
+                  <option key={ac.id + email} value={ac.id + "|" + email}>
                     {email}
                   </option>
                 )),
@@ -78,12 +84,12 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
             <span>To</span>
             <input
               aria-label="To"
-              // biome-ignore lint/a11y/noAutofocus: whoever opens an empty message types the recipient first
-              autoFocus={!m || kind === 'forward'}
+              // Whoever opens an empty message types the recipient first.
+              autoFocus={!m || kind === "forward"}
               placeholder="Recipients"
-              {...typed('to')}
+              {...typed("to")}
             />
-            <button type="button" onClick={() => tell({ is: 'ccToggled' })}>
+            <button type="button" onClick={() => tell({ is: "ccToggled" })}>
               Cc / Bcc
             </button>
           </div>
@@ -91,19 +97,19 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
             <>
               <label className="field">
                 Cc
-                <input aria-label="Cc" {...typed('cc')} />
+                <input aria-label="Cc" {...typed("cc")} />
               </label>
               <label className="field">
                 Bcc
-                <input aria-label="Bcc" {...typed('bcc')} />
+                <input aria-label="Bcc" {...typed("bcc")} />
               </label>
             </>
           )}
           <label className="field">
-            <input placeholder="Subject" aria-label="Subject" {...typed('subject')} />
+            <input placeholder="Subject" aria-label="Subject" {...typed("subject")} />
           </label>
         </fieldset>
-        {/* biome-ignore lint/a11y/useSemanticElements: a textarea cannot hold bold text and lists */}
+        {/* No textarea, because that cannot hold bold text and lists. */}
         <div
           className="editor"
           contentEditable={!busy}
@@ -113,11 +119,11 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
           tabIndex={0}
           aria-label="Message body"
           aria-multiline
-          onInput={() => tell({ is: 'written' })}
+          onInput={() => tell({ is: "written" })}
           onDrop={(e) => e.preventDefault()}
           onPaste={(e) => {
-            e.preventDefault()
-            document.execCommand('insertText', false, e.clipboardData.getData('text/plain'))
+            e.preventDefault();
+            document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
           }}
         />
         <div className="files">
@@ -126,7 +132,7 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
               type="button"
               key={i}
               disabled={isBusy(c)}
-              onClick={() => tell({ is: 'fileRemoved', index: i })}
+              onClick={() => tell({ is: "fileRemoved", index: i })}
             >
               {f.name} · {size(f.size)} <X />
             </button>
@@ -138,14 +144,14 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
           <p>
             From <b>{reviewed.from.email}</b>
           </p>
-          {(['to', 'cc', 'bcc'] as const).map((k) =>
+          {(["to", "cc", "bcc"] as const).map((k) =>
             reviewed[k].length ? (
               <p key={k}>
                 {k.toUpperCase()} <b>{addresses(reviewed[k])}</b>
               </p>
             ) : null,
           )}
-          <h2>{reviewed.subject || '(No subject)'}</h2>
+          <h2>{reviewed.subject || "(No subject)"}</h2>
           <div className="plaintext">{reviewed.text}</div>
           {reviewed.files.map((f, i) => (
             <p key={i}>
@@ -163,16 +169,16 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
       <footer>
         {reviewed ? (
           <>
-            <button type="button" disabled={busy} onClick={() => tell({ is: 'edited' })}>
+            <button type="button" disabled={busy} onClick={() => tell({ is: "edited" })}>
               Edit
             </button>
             <button
               type="button"
               className="primary"
               disabled={busy}
-              onClick={() => tell({ is: 'sendAsked' })}
+              onClick={() => tell({ is: "sendAsked" })}
             >
-              <Send /> {busy ? 'Sending…' : 'Send now'}
+              <Send /> {busy ? "Sending…" : "Send now"}
             </button>
           </>
         ) : (
@@ -182,12 +188,12 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
               aria-label="Discard draft"
               disabled={isBusy(c)}
               onClick={() => {
-                if (confirm('Discard this draft and its attachments?')) tell({ is: 'discarded' })
+                if (confirm("Discard this draft and its attachments?")) tell({ is: "discarded" });
               }}
             >
               <Trash2 />
             </button>
-            {(['bold', 'italic', 'insertUnorderedList'] as const).map((cmd, i) => (
+            {STYLES.map(([cmd, Picture]) => (
               <button
                 type="button"
                 key={cmd}
@@ -196,7 +202,7 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => format(cmd)}
               >
-                {[<Bold />, <Italic />, <List />][i]}
+                <Picture />
               </button>
             ))}
             <label className="attach" title="Attach files">
@@ -207,21 +213,21 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
                 multiple
                 disabled={isBusy(c)}
                 onChange={(e) => {
-                  if (e.target.files) tell({ is: 'attached', files: [...e.target.files] })
-                  e.target.value = ''
+                  if (e.target.files) tell({ is: "attached", files: [...e.target.files] });
+                  e.target.value = "";
                 }}
               />
             </label>
             <span className="grow" role="status">
-              {loading ? 'Reading files…' : c.status}
+              {loading ? "Reading files…" : c.status}
             </span>
             {blocked ? (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  if (confirm('Save a separate draft? The provider may already have a copy.'))
-                    tell({ is: 'copyWanted' })
+                  if (confirm("Save a separate draft? The provider may already have a copy."))
+                    tell({ is: "copyWanted" });
                 }}
               >
                 Save as copy
@@ -231,7 +237,7 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
                 type="button"
                 className="primary"
                 disabled={isBusy(c)}
-                onClick={() => tell({ is: 'reviewAsked' })}
+                onClick={() => tell({ is: "reviewAsked" })}
               >
                 Review <Send />
               </button>
@@ -240,5 +246,5 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
         )}
       </footer>
     </Modal>
-  )
+  );
 }

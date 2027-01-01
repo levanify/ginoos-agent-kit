@@ -857,12 +857,6 @@ importers:
         specifier: ^2.19.0
         version: 2.19.0
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -887,12 +881,12 @@ importers:
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
       typescript:
         specifier: 7.1.2
         version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       yaml:
         specifier: 2.9.1
         version: 2.9.1

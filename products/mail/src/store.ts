@@ -1,22 +1,30 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import type { DatabaseSync } from 'node:sqlite'
-import { Database, type DatabaseError, type Options, repeating } from '@agent-kit/database/effect'
-import { Clock, Context, Effect, Layer, Result, Schema, type Scope } from 'effect'
-import { isOpen, itself, summary, type Who } from './accounts.ts'
-import { type Missing, missing, otherMailbox, searchChanged, sentBefore } from './failures.ts'
-import type { AccountId, MessageId, Search, SendKey } from './inputs.ts'
-import { type Key, type Seal, sealWith, type Unreadable } from './seal.ts'
-import { orderOf, wanted } from './search.ts'
-import { Connecting, Cursor, type Kept, Local, Message, Submission, type Summary } from './stored.ts'
-import type { Page } from './types.ts'
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import type { DatabaseSync } from "node:sqlite";
+import { Database, type DatabaseError, type Options, repeating } from "@agent-kit/database/effect";
+import { Clock, Context, Effect, Layer, Result, Schema, type Scope } from "effect";
+import { isOpen, itself, summary, type Who } from "./accounts.ts";
+import { type Missing, missing, otherMailbox, searchChanged, sentBefore } from "./failures.ts";
+import type { AccountId, MessageId, Search, SendKey } from "./inputs.ts";
+import { type Key, type Seal, sealWith, type Unreadable } from "./seal.ts";
+import { orderOf, wanted } from "./search.ts";
+import {
+  Connecting,
+  Cursor,
+  type Kept,
+  Local,
+  Message,
+  Submission,
+  type Summary,
+} from "./stored.ts";
+import type { Page } from "./types.ts";
 
-export { Database, type DatabaseError, repeating }
+export { Database, type DatabaseError, repeating };
 
-type Fields = Partial<Omit<Local, 'id' | 'owner' | 'organization' | 'provider' | 'demo'>>
+type Fields = Partial<Omit<Local, "id" | "owner" | "organization" | "provider" | "demo">>;
 /** The encryption of each shape that is stored. */
 const sealed = (seal: Seal) => {
-  const local = { encode: seal.encode(Local), decode: seal.decode(Local) }
+  const local = { encode: seal.encode(Local), decode: seal.decode(Local) };
   return {
     ...{ local, fingerprint: seal.fingerprint },
     message: { encode: seal.encode(Message), decode: seal.decode(Message) },
@@ -30,11 +38,12 @@ const sealed = (seal: Seal) => {
      */
     draft: (a: Local, id: string) =>
       seal.fingerprint(JSON.stringify([a.provider, a.grant?.subject || a.id, id])),
-  }
-}
-type Sealed = ReturnType<typeof sealed>
+  };
+};
+type Sealed = ReturnType<typeof sealed>;
 /** Stops the move. What it says reaches whoever starts the server. */
-const orStop = <A>(read: Result.Result<A, Unreadable>) => Result.getOrThrowWith(read, (error) => error)
+const orStop = <A>(read: Result.Result<A, Unreadable>) =>
+  Result.getOrThrowWith(read, (error) => error);
 /** Brings a copy of the SQLite file of any earlier version to the last one. A wrong key stops here. */
 const upgradeWith = (seal: Sealed) => (old: DatabaseSync) => {
   old.exec(`
@@ -43,19 +52,19 @@ const upgradeWith = (seal: Sealed) => (old: DatabaseSync) => {
  CREATE TABLE IF NOT EXISTS submissions(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,draft TEXT,revision TEXT,body TEXT,PRIMARY KEY(account,id),UNIQUE(account,draft,revision));
  CREATE TABLE IF NOT EXISTS meta(id TEXT PRIMARY KEY,body TEXT);
  CREATE TABLE IF NOT EXISTS sends(draft TEXT PRIMARY KEY);
- CREATE TABLE IF NOT EXISTS doubted(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,PRIMARY KEY(account,id));`)
-  const probe = old.prepare("SELECT body FROM meta WHERE id='key'").get()
-  if (probe) orStop(seal.probe.decode(String(probe.body)))
+ CREATE TABLE IF NOT EXISTS doubted(account TEXT REFERENCES accounts ON DELETE CASCADE,id TEXT,PRIMARY KEY(account,id));`);
+  const probe = old.prepare("SELECT body FROM meta WHERE id='key'").get();
+  if (probe) orStop(seal.probe.decode(String(probe.body)));
   // A database from before the table `sends` has these notes only with its accounts.
-  for (const { body } of old.prepare('SELECT body FROM accounts').all()) {
-    const a = { organization: null, ...orStop(seal.local.decode(String(body))) }
-    for (const row of old.prepare('SELECT body FROM submissions WHERE account=?').all(a.id)) {
-      const s = orStop(seal.submission.decode(String(row.body)))
-      if (s.state !== 'rejected')
-        old.prepare('INSERT OR IGNORE INTO sends VALUES(?)').run(seal.draft(a, s.draftId))
+  for (const { body } of old.prepare("SELECT body FROM accounts").all()) {
+    const a = { organization: null, ...orStop(seal.local.decode(String(body))) };
+    for (const row of old.prepare("SELECT body FROM submissions WHERE account=?").all(a.id)) {
+      const s = orStop(seal.submission.decode(String(row.body)));
+      if (s.state !== "rejected")
+        old.prepare("INSERT OR IGNORE INTO sends VALUES(?)").run(seal.draft(a, s.draftId));
     }
   }
-}
+};
 // Bodies are encrypted. What stands beside one is what its row is found by. `number` keeps the order in which rows were
 // made, and ids are in the order of their bytes.
 const MIGRATIONS = [
@@ -76,105 +85,117 @@ const MIGRATIONS = [
    CREATE TABLE sends(draft text PRIMARY KEY);
    CREATE TABLE meta(id text PRIMARY KEY, body text NOT NULL);
    CREATE TABLE connecting(state text PRIMARY KEY, body text NOT NULL, expires bigint NOT NULL);`,
-]
+];
 /** One person, and only what they connected for themselves or for an organization that they are in now. */
-const allowed = 'owner = $1 AND (organization IS NULL OR organization = ANY($2))'
-const Row = Schema.Struct({ body: Schema.String, organization: Schema.NullOr(Schema.String) })
-const Listed = Schema.Struct({ ...Row.fields, id: Schema.String })
-const Body = Schema.Struct({ body: Schema.String })
+const allowed = "owner = $1 AND (organization IS NULL OR organization = ANY($2))";
+const Row = Schema.Struct({ body: Schema.String, organization: Schema.NullOr(Schema.String) });
+const Listed = Schema.Struct({ ...Row.fields, id: Schema.String });
+const Body = Schema.Struct({ body: Schema.String });
 
 /** What the server keeps. Nothing else reads or writes the database. */
-export class Store extends Context.Service<Store>()('agent-mail/Store', {
+export class Store extends Context.Service<Store>()("agent-mail-sdk/store", {
   make: Effect.fnUntraced(function* (key: Key) {
-    const db = yield* Database
-    const seal = sealed(sealWith(key))
-    /** What was stored with our own key has our own shape. Anything else is a bug, or a database of somebody else. */
+    const db = yield* Database;
+    const seal = sealed(sealWith(key));
     const sure = <A>(read: Result.Result<A, Unreadable>) =>
-      Effect.catchTag(Effect.fromResult(read), 'Unreadable', (error) =>
+      Effect.catchTag(Effect.fromResult(read), "Unreadable", (error) =>
+        // oxlint-disable-next-line kit/no-or-die -- What our own key wrote has our own shape. Anything else is a bug, or a database of somebody else.
         Effect.andThen(Effect.logError(error.message), Effect.die(error)),
-      )
-    const unreadable = new Set<string>()
+      );
+    const unreadable = new Set<string>();
     const rows = db.rows(Row),
       listed = db.rows(Listed),
-      bodies = db.rows(Body)
+      bodies = db.rows(Body);
     const read = ({ body, organization }: typeof Row.Type) =>
-      Result.map(seal.local.decode(body), (a): Local => ({ ...a, organization }))
-    const accountIn = (row: typeof Row.Type) => sure(read(row))
-    const accountsIn = (found: readonly (typeof Row.Type)[]) => sure(Result.all(found.map(read)))
+      Result.map(seal.local.decode(body), (a): Local => ({ ...a, organization }));
+    const accountIn = (row: typeof Row.Type) => sure(read(row));
+    const accountsIn = (found: readonly (typeof Row.Type)[]) => sure(Result.all(found.map(read)));
     const messagesIn = (found: readonly { readonly body: string }[]) =>
-      sure(Result.all(found.map(({ body }) => seal.message.decode(body))))
+      sure(Result.all(found.map(({ body }) => seal.message.decode(body))));
 
     /** Those that this person may use now. */
-    const accounts = Effect.fn('Store.accounts')(function* ({ owner, organizations }: Who) {
-      const mine = 'SELECT body, organization FROM accounts WHERE ' + allowed + ' ORDER BY number'
-      return yield* accountsIn(yield* rows.all(mine, [owner, [...organizations]]))
-    })
+    const accounts = Effect.fn("Store.accounts")(function* ({ owner, organizations }: Who) {
+      const mine = "SELECT body, organization FROM accounts WHERE " + allowed + " ORDER BY number";
+      const value = yield* rows.all(mine, [owner, [...organizations]]);
+      return yield* accountsIn(value);
+    });
     /**
      * Those of everybody, for the work that no request asked for. One that cannot be read is left out, so that the mail of
      * all others still comes, and the log names it once.
      */
     const everyAccount = Effect.gen(function* () {
-      const found: Local[] = []
-      for (const row of yield* listed.all('SELECT id, body, organization FROM accounts ORDER BY number')) {
-        const account = read(row)
-        if (Result.isSuccess(account)) found.push(account.success)
+      const found: Local[] = [];
+      for (const row of yield* listed.all(
+        "SELECT id, body, organization FROM accounts ORDER BY number",
+      )) {
+        const account = read(row);
+        if (Result.isSuccess(account)) found.push(account.success);
         else if (!unreadable.has(row.id)) {
-          unreadable.add(row.id)
+          unreadable.add(row.id);
           yield* Effect.logError(
-            'An account cannot be read, so it is not synced',
+            "An account cannot be read, so it is not synced",
             account.failure.message,
-          ).pipe(Effect.annotateLogs({ account: row.id }))
+          ).pipe(Effect.annotateLogs({ account: row.id }));
         }
       }
-      return found
-    }).pipe(Effect.withSpan('Store.everyAccount'))
-    const one = Effect.fnUntraced(function* ({ owner, organizations }: Who, id: AccountId, end = '') {
-      const statement = 'SELECT body, organization FROM accounts WHERE ' + allowed + ' AND id = $3' + end
-      const row = yield* rows.one(statement, [owner, [...organizations], id])
-      if (!row) return yield* missing()
-      return yield* accountIn(row)
-    })
-    const account = Effect.fn('Store.account')((who: Who, id: AccountId) => one(who, id))
-    const insert = Effect.fn('Store.insert')(function* (a: Local) {
-      const values = [a.id, a.owner, a.organization, yield* sure(seal.local.encode(a))]
-      yield* db.run('INSERT INTO accounts(id, owner, organization, body) VALUES($1, $2, $3, $4)', values)
-    })
+      return found;
+    }).pipe(Effect.withSpan("Store.everyAccount"));
+    const one = Effect.fnUntraced(function* (
+      { owner, organizations }: Who,
+      id: AccountId,
+      end = "",
+    ) {
+      const statement =
+        "SELECT body, organization FROM accounts WHERE " + allowed + " AND id = $3" + end;
+      const row = yield* rows.one(statement, [owner, [...organizations], id]);
+      if (!row) return yield* missing();
+      return yield* accountIn(row);
+    });
+    const account = Effect.fn("Store.account")((who: Who, id: AccountId) => one(who, id));
+    const insert = Effect.fn("Store.insert")(function* (a: Local) {
+      const values = [a.id, a.owner, a.organization, yield* sure(seal.local.encode(a))];
+      yield* db.run(
+        "INSERT INTO accounts(id, owner, organization, body) VALUES($1, $2, $3, $4)",
+        values,
+      );
+    });
     /**
      * Finds the account of the mailbox that `a` stands for, or stores `a`. Two that connect the same mailbox at the
      * same moment get one account. `accountId` is the one that has to be found.
      */
-    const connect = Effect.fn('Store.connect')((who: Who, a: Local, accountId?: AccountId) =>
+    const connect = Effect.fn("Store.connect")((who: Who, a: Local, accountId?: AccountId) =>
       db.transaction(
         Effect.gen(function* () {
           const same = (yield* accounts(who)).filter(
             (x) => x.provider === a.provider && x.grant?.subject === a.grant?.subject,
-          )
+          );
           // One from before organizations were noted stays the person's own.
           const prior = accountId
             ? same.find((x) => x.id === accountId)
             : (same.find((x) => x.organization === a.organization) ??
-              same.find((x) => x.organization === null))
-          if (accountId && !prior) return yield* otherMailbox()
-          if (!prior) yield* insert(a)
-          return prior ?? a
+              same.find((x) => x.organization === null));
+          if (accountId && !prior) return yield* otherMailbox();
+          if (!prior) yield* insert(a);
+          return prior ?? a;
         }),
-        { lock: 'connect:' + who.owner },
+        { lock: "connect:" + who.owner },
       ),
-    )
+    );
     /**
      * Waits until nobody works with this account, on any server that shares the database, and then keeps others away
      * until the scope closes. No connection is held meanwhile. When a server ends in the middle of its work, the
      * account is free again after 30 seconds.
      */
-    const claim = Effect.fn('Store.claim')(function* (
+    const claim = Effect.fn("Store.claim")(function* (
       who: Who,
       id: AccountId,
     ): Effect.fn.Return<Local, Missing | DatabaseError, Scope.Scope> {
-      const by = yield* Effect.sync(() => randomUUID())
+      const by = yield* Effect.sync(() => randomUUID());
       const keep =
-        "UPDATE accounts SET busy_by = $1, busy_until = now() + interval '30 seconds' WHERE id = $2 AND "
-      const take = keep + '(busy_until IS NULL OR busy_until < now()) RETURNING body, organization'
-      const free = 'UPDATE accounts SET busy_by = NULL, busy_until = NULL WHERE id = $1 AND busy_by = $2'
+        "UPDATE accounts SET busy_by = $1, busy_until = now() + interval '30 seconds' WHERE id = $2 AND ";
+      const take = keep + "(busy_until IS NULL OR busy_until < now()) RETURNING body, organization";
+      const free =
+        "UPDATE accounts SET busy_by = NULL, busy_until = NULL WHERE id = $1 AND busy_by = $2";
       const attempt = Effect.uninterruptible(
         Effect.tap(rows.one(take, [by, id]), (row) =>
           // The work is done by then, so a failure here must not look like a failure of the work.
@@ -182,45 +203,51 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
             ? Effect.addFinalizer(() => db.run(free, [id, by]).pipe(Effect.ignore({ log: true })))
             : Effect.void,
         ),
-      )
-      let row = yield* Effect.andThen(one(who, id), attempt)
+      );
+      let row = yield* Effect.andThen(one(who, id), attempt);
       while (!row)
-        row = yield* Effect.sleep('100 millis').pipe(Effect.andThen(one(who, id)), Effect.andThen(attempt))
+        row = yield* Effect.sleep("100 millis").pipe(
+          Effect.andThen(one(who, id)),
+          Effect.andThen(attempt),
+        );
       // One that fails is made up for by the next, and that still comes within the 30 seconds.
-      const again = { every: '10 seconds', longest: '5 seconds' } as const
-      yield* repeating('Keeping a mailbox', again, db.run(keep + 'busy_by = $1', [by, id]))
-      return yield* accountIn(row)
-    })
+      const again = { every: "10 seconds", longest: "5 seconds" } as const;
+      yield* repeating("Keeping a mailbox", again, db.run(keep + "busy_by = $1", [by, id]));
+      return yield* accountIn(row);
+    });
     /**
      * Writes these fields, here and in the database, and no others: `a` may be as old as a long sync,
      * and somebody else may have written the rest since. A function gets the account as it is now.
      */
-    const change = Effect.fn('Store.change')(function* (a: Local, fields: Fields | ((now: Local) => Fields)) {
+    const change = Effect.fn("Store.change")(function* (
+      a: Local,
+      fields: Fields | ((now: Local) => Fields),
+    ) {
       const written = yield* db.transaction(
         Effect.gen(function* () {
-          const now = yield* one(itself(a), a.id, ' FOR NO KEY UPDATE')
-          const some = typeof fields === 'function' ? fields(now) : fields
-          const body = yield* sure(seal.local.encode({ ...now, ...some }))
-          yield* db.run('UPDATE accounts SET body = $1 WHERE id = $2', [body, a.id])
-          return some
+          const now = yield* one(itself(a), a.id, " FOR NO KEY UPDATE");
+          const some = typeof fields === "function" ? fields(now) : fields;
+          const body = yield* sure(seal.local.encode({ ...now, ...some }));
+          yield* db.run("UPDATE accounts SET body = $1 WHERE id = $2", [body, a.id]);
+          return some;
         }),
-      )
-      Object.assign(a, written)
-    })
-    const remove = Effect.fn('Store.remove')((a: Local) =>
-      Effect.asVoid(db.run('DELETE FROM accounts WHERE id = $1', [a.id])),
-    )
+      );
+      Object.assign(a, written);
+    });
+    const remove = Effect.fn("Store.remove")((a: Local) =>
+      Effect.asVoid(db.run("DELETE FROM accounts WHERE id = $1", [a.id])),
+    );
 
-    const put = Effect.fn('Store.put')(function* (a: Local, m: Kept) {
-      if (m.accountId !== a.id) return yield* missing()
-      const body = yield* sure(seal.message.encode(a.demo ? m : summary(m)))
+    const put = Effect.fn("Store.put")(function* (a: Local, m: Kept) {
+      if (m.accountId !== a.id) return yield* missing();
+      const body = yield* sure(seal.message.encode(a.demo ? m : summary(m)));
       yield* db.run(
         `WITH seen AS (DELETE FROM doubted WHERE account = $1 AND id = $2)
          INSERT INTO messages VALUES($1, $2, $3) ON CONFLICT (account, id) DO UPDATE SET body = excluded.body`,
         [a.id, m.id, body],
-      )
-    })
-    const drop = Effect.fn('Store.drop')((a: Local, id: MessageId) =>
+      );
+    });
+    const drop = Effect.fn("Store.drop")((a: Local, id: MessageId) =>
       Effect.asVoid(
         db.run(
           `WITH seen AS (DELETE FROM doubted WHERE account = $1 AND id = $2)
@@ -228,98 +255,113 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
           [a.id, id],
         ),
       ),
-    )
+    );
     /**
      * Notes that these messages may be gone, because the provider lost count of what changed and everything
      * has to be read again. They stay in the list until then. Whatever is seen again is no longer doubted.
      */
-    const doubt = Effect.fn('Store.doubt')((a: Local, messages: readonly Summary[]) =>
+    const doubt = Effect.fn("Store.doubt")((a: Local, messages: readonly Summary[]) =>
       Effect.asVoid(
-        db.run('INSERT INTO doubted SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING', [
+        db.run("INSERT INTO doubted SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING", [
           a.id,
           messages.map((m) => m.id),
         ]),
       ),
-    )
-    const keep = Effect.fn('Store.keep')((a: Local, id: MessageId) =>
-      Effect.asVoid(db.run('DELETE FROM doubted WHERE account = $1 AND id = $2', [a.id, id])),
-    )
-    const doubted = Effect.fn('Store.doubted')((a: Local) => {
-      const some = 'account = $1 AND id IN (SELECT id FROM doubted WHERE account = $1)'
+    );
+    const keep = Effect.fn("Store.keep")((a: Local, id: MessageId) =>
+      Effect.asVoid(db.run("DELETE FROM doubted WHERE account = $1 AND id = $2", [a.id, id])),
+    );
+    const doubted = Effect.fn("Store.doubted")((a: Local) => {
+      const some = "account = $1 AND id IN (SELECT id FROM doubted WHERE account = $1)";
       return Effect.flatMap(
-        bodies.all('SELECT body FROM messages WHERE ' + some + ' ORDER BY id', [a.id]),
+        bodies.all("SELECT body FROM messages WHERE " + some + " ORDER BY id", [a.id]),
         messagesIn,
-      )
-    })
-    const find = Effect.fn('Store.find')(function* (a: Local, id: MessageId) {
-      const row = yield* bodies.one('SELECT body FROM messages WHERE account = $1 AND id = $2', [a.id, id])
-      return row && (yield* sure(seal.message.decode(row.body)))
-    })
-    const get = Effect.fn('Store.get')(function* (a: Local, id: MessageId) {
-      return (yield* find(a, id)) ?? (yield* missing())
-    })
+      );
+    });
+    const find = Effect.fn("Store.find")(function* (a: Local, id: MessageId) {
+      const row = yield* bodies.one("SELECT body FROM messages WHERE account = $1 AND id = $2", [
+        a.id,
+        id,
+      ]);
+      return row && (yield* sure(seal.message.decode(row.body)));
+    });
+    const get = Effect.fn("Store.get")(function* (a: Local, id: MessageId) {
+      return (yield* find(a, id)) ?? (yield* missing());
+    });
     /** With its body and files, which only a sample account has. */
-    const whole = Effect.fn('Store.whole')(function* (a: Local, id: MessageId) {
-      const { text = '', html = '', files = [], ...m } = yield* get(a, id)
-      return { ...m, text, html, files }
-    })
+    const whole = Effect.fn("Store.whole")(function* (a: Local, id: MessageId) {
+      const { text = "", html = "", files = [], ...m } = yield* get(a, id);
+      return { ...m, text, html, files };
+    });
     /** All that is stored of an account. */
-    const all = Effect.fn('Store.all')((a: Local) =>
+    const all = Effect.fn("Store.all")((a: Local) =>
       Effect.flatMap(
-        bodies.all('SELECT body FROM messages WHERE account = $1 ORDER BY id', [a.id]),
+        bodies.all("SELECT body FROM messages WHERE account = $1 ORDER BY id", [a.id]),
         messagesIn,
       ),
-    )
-    const list = Effect.fn('Store.list')((a: Local) => Effect.map(all(a), (found) => found.map(summary)))
+    );
+    const list = Effect.fn("Store.list")((a: Local) =>
+      Effect.map(all(a), (found) => found.map(summary)),
+    );
 
-    const pending = Effect.fn('Store.pending')(function* (a: Local) {
-      const last = 'SELECT body FROM submissions WHERE account = $1 ORDER BY number DESC LIMIT 100'
-      const noted = (yield* bodies.all(last, [a.id])).map(({ body }) => seal.submission.decode(body))
-      return (yield* sure(Result.all(noted))).filter(isOpen)
-    })
-    const submission = Effect.fn('Store.submission')(function* (a: Local, id: SendKey) {
-      const row = yield* bodies.one('SELECT body FROM submissions WHERE account = $1 AND id = $2', [a.id, id])
-      return row && (yield* sure(seal.submission.decode(row.body)))
-    })
+    const pending = Effect.fn("Store.pending")(function* (a: Local) {
+      const last = "SELECT body FROM submissions WHERE account = $1 ORDER BY number DESC LIMIT 100";
+      const noted = (yield* bodies.all(last, [a.id])).map(({ body }) =>
+        seal.submission.decode(body),
+      );
+      return (yield* sure(Result.all(noted))).filter(isOpen);
+    });
+    const submission = Effect.fn("Store.submission")(function* (a: Local, id: SendKey) {
+      const row = yield* bodies.one("SELECT body FROM submissions WHERE account = $1 AND id = $2", [
+        a.id,
+        id,
+      ]);
+      return row && (yield* sure(seal.submission.decode(row.body)));
+    });
     /**
      * Notes a send before it is asked for. A draft gets one, whatever its revision: the provider may have
      * delivered it although it still shows the draft. Only what the provider refused can be tried again.
      */
-    const reserve = Effect.fn('Store.reserve')((a: Local, s: Submission) =>
+    const reserve = Effect.fn("Store.reserve")((a: Local, s: Submission) =>
       db.transaction(
         Effect.gen(function* () {
-          const note = 'INSERT INTO sends VALUES($1) ON CONFLICT DO NOTHING'
-          if (!(yield* db.run(note, [seal.draft(a, s.draftId)]))) return yield* sentBefore()
+          const note = "INSERT INTO sends VALUES($1) ON CONFLICT DO NOTHING";
+          if (!(yield* db.run(note, [seal.draft(a, s.draftId)]))) return yield* sentBefore();
           // In place of a try that was refused.
-          const what = [a.id, s.draftId, s.revision]
-          yield* db.run('DELETE FROM submissions WHERE account = $1 AND draft = $2 AND revision = $3', what)
+          const what = [a.id, s.draftId, s.revision];
           yield* db.run(
-            'INSERT INTO submissions(account, draft, revision, id, body) VALUES($1, $2, $3, $4, $5)',
+            "DELETE FROM submissions WHERE account = $1 AND draft = $2 AND revision = $3",
+            what,
+          );
+          yield* db.run(
+            "INSERT INTO submissions(account, draft, revision, id, body) VALUES($1, $2, $3, $4, $5)",
             [...what, s.id, yield* sure(seal.submission.encode(s))],
-          )
+          );
         }),
       ),
-    )
-    const record = Effect.fn('Store.record')(function* (a: Local, s: Submission) {
-      const body = yield* sure(seal.submission.encode(s))
+    );
+    const record = Effect.fn("Store.record")(function* (a: Local, s: Submission) {
+      const body = yield* sure(seal.submission.encode(s));
       yield* db.run(
         `WITH refused AS (DELETE FROM sends WHERE draft = $4 AND $5)
          UPDATE submissions SET body = $3 WHERE account = $1 AND id = $2`,
-        [a.id, s.id, body, seal.draft(a, s.draftId), s.state === 'rejected'],
-      )
-    })
+        [a.id, s.id, body, seal.draft(a, s.draftId), s.state === "rejected"],
+      );
+    });
 
     /** Keeps what a sign-in at a provider needs when the browser comes back, to whichever server that is. */
-    const begin = Effect.fn('Store.begin')(function* (state: string, p: Connecting) {
-      const body = yield* sure(seal.connecting.encode(p))
-      yield* db.run('DELETE FROM connecting WHERE expires < $1', [yield* Clock.currentTimeMillis])
-      yield* db.run('INSERT INTO connecting VALUES($1, $2, $3)', [state, body, p.expires])
-    })
+    const begin = Effect.fn("Store.begin")(function* (state: string, p: Connecting) {
+      const body = yield* sure(seal.connecting.encode(p));
+      yield* db.run("DELETE FROM connecting WHERE expires < $1", [yield* Clock.currentTimeMillis]);
+      yield* db.run("INSERT INTO connecting VALUES($1, $2, $3)", [state, body, p.expires]);
+    });
     /** Gives it only once. */
-    const finish = Effect.fn('Store.finish')(function* (state: string) {
-      const row = yield* bodies.one('DELETE FROM connecting WHERE state = $1 RETURNING body', [state])
-      return row && (yield* sure(seal.connecting.decode(row.body)))
-    })
+    const finish = Effect.fn("Store.finish")(function* (state: string) {
+      const row = yield* bodies.one("DELETE FROM connecting WHERE state = $1 RETURNING body", [
+        state,
+      ]);
+      return row && (yield* sure(seal.connecting.decode(row.body)));
+    });
 
     /** Where the page before ended, if this is the same search of the same person. */
     const placeIn = (cursor: string, owner: string, params: object) =>
@@ -329,62 +371,64 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
           searchChanged,
         ),
         Result.mapBoth({ onSuccess: (c) => c.after, onFailure: searchChanged }),
-      )
-    const search = Effect.fn('Store.search')(function* (who: Who, q: Search) {
-      const { owner } = who
-      const some = q.accountId ? [yield* one(who, q.accountId)] : yield* accounts(who)
-      const lists = yield* Effect.forEach(some, list, { concurrency: 'unbounded' })
+      );
+    const search = Effect.fn("Store.search")(function* (who: Who, q: Search) {
+      const { owner } = who;
+      const some = q.accountId ? [yield* one(who, q.accountId)] : yield* accounts(who);
+      const lists = yield* Effect.forEach(some, list, { concurrency: "unbounded" });
       const found = lists
         .flat()
         .filter(wanted(q))
         .map((m) => ({ m, order: orderOf(m) }))
-        .sort((a, b) => (a.order > b.order ? -1 : 1))
-      const { cursor, limit = 40, ...params } = q
-      const after = cursor ? yield* Effect.fromResult(placeIn(cursor, owner, params)) : ''
+        .sort((a, b) => (a.order > b.order ? -1 : 1));
+      const { cursor, limit = 40, ...params } = q;
+      const after = cursor ? yield* Effect.fromResult(placeIn(cursor, owner, params)) : "";
       const available = after ? found.filter(({ order }) => order < after) : found,
         items = available.slice(0, limit),
-        last = items.at(-1)
+        last = items.at(-1);
       const next =
         last && available.length > limit
           ? yield* sure(seal.cursor.encode({ owner, params, after: last.order }))
-          : undefined
+          : undefined;
       return {
         items: items.map(({ m }) => m),
         total: found.length,
         next,
         unavailable: some.filter((a) => a.error).map((a) => a.id),
         partial: some.filter((a) => a.partial).map((a) => a.id),
-      } satisfies Page
-    })
+      } satisfies Page;
+    });
 
     // The first server on a new database writes this. A wrong key stops the start here.
     yield* db.run("INSERT INTO meta VALUES('key', $1) ON CONFLICT DO NOTHING", [
-      yield* sure(seal.probe.encode('agent-mail')),
-    ])
-    const probe = yield* bodies.one("SELECT body FROM meta WHERE id = 'key'")
-    yield* Effect.fromResult(seal.probe.decode(probe?.body ?? ''))
+      yield* sure(seal.probe.encode("agent-mail")),
+    ]);
+    const probe = yield* bodies.one("SELECT body FROM meta WHERE id = 'key'");
+    yield* Effect.fromResult(seal.probe.decode(probe?.body ?? ""));
     return {
       ...{ accounts, everyAccount, account, insert, connect, claim, change, remove },
       ...{ put, drop, doubt, keep, doubted, find, get, whole, all, list },
       ...{ pending, submission, reserve, record, begin, finish, search },
       /** All of it or nothing. Never wait for a provider inside. */
       transaction: <A, E, R>(work: Effect.Effect<A, E, R>) => db.transaction(work),
-    }
+    };
   }),
-}) {
-  /** `url` is a server, a folder, `memory:` or the SQLite file of 0.1.0. `file` fills a new database on a server. */
-  static readonly layer = ({ key, file, ...where }: Place) => {
-    const seal = sealed(sealWith(key))
-    const tables = ['accounts', 'messages', 'submissions', 'meta', 'sends', 'doubted']
-    const sqlite = { file, tables, upgrade: upgradeWith(seal) }
-    const database = Database.layer({ ...where, name: 'mail', migrations: MIGRATIONS, sqlite })
-    return Layer.effect(Store, Store.make(key)).pipe(Layer.provideMerge(database))
-  }
-}
-type Place = Pick<Options, 'url' | 'pool'> & { readonly key: Key; readonly file?: string | undefined }
+}) {}
+/** `url` is a server, a folder, `memory:` or the SQLite file of 0.1.0. `file` fills a new database on a server. */
+export const storeLayer = ({ key, file, ...where }: Place) => {
+  const seal = sealed(sealWith(key));
+  const tables = ["accounts", "messages", "submissions", "meta", "sends", "doubted"];
+  const sqlite = { file, tables, upgrade: upgradeWith(seal) };
+  const database = Database.layer({ ...where, name: "mail", migrations: MIGRATIONS, sqlite });
+  return Layer.effect(Store, Store.make(key)).pipe(Layer.provideMerge(database));
+};
+type Place = Pick<Options, "url" | "pool"> & {
+  readonly key: Key;
+  readonly file?: string | undefined;
+};
 /** The file of 0.1.0 moves into the folder with its name and `.postgres`. After that it is not needed any more. */
 export const placeInFolder = Effect.sync(
   () =>
-    ['data/mail.sqlite.postgres', 'data/mail.sqlite'].find((path) => existsSync(path)) ??
-    'data/mail.postgres',
-)
+    ["data/mail.sqlite.postgres", "data/mail.sqlite"].find((path) => existsSync(path)) ??
+    "data/mail.postgres",
+);
