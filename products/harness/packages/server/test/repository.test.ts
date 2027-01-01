@@ -72,7 +72,9 @@ it("has one version, in every package, in what it tells the harnesses and in the
   const { client } = await import("../../harnesses/src/words.ts");
   expect(client.version).toBe(version);
   const changelog = await readFile(new URL("CHANGELOG.md", root), "utf8");
-  expect(changelog.split("\n")[0]).toMatch(new RegExp(`^# v${version.replaceAll(".", "\\.")}\\b`));
+  // What comes next may stand above it.
+  const [newest] = [...changelog.matchAll(/^# v(\d+\.\d+\.\d+)\b/gm)];
+  expect(newest?.[1]).toBe(version);
 });
 
 it("names in the README the files that a release has", async () => {
