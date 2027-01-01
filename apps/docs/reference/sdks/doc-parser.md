@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: b4320e424015459a -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 09b94b894345383c -->
 
 # Doc Parser: everything it offers
 
 Version 0.4.0: 11 functions. [About Doc Parser](/sdks/doc-parser)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-doc-parser-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/doc-parser/catalogue.json) names them.
 
 ## Functions
 

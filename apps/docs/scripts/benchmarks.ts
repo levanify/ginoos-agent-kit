@@ -1,11 +1,11 @@
 /**
  * Writes the table of benchmarks from the results that each release keeps in evals/baselines.
- *   node scripts/benchmarks.ts           from GitHub, at the versions in versions.json
+ *   node scripts/benchmarks.ts           from GitHub, at the releases in versions.json
  *   node scripts/benchmarks.ts --check   writes nothing, and fails if the table would change
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Id, nameOf, repositoryOf, versionOf } from "../.vitepress/sdks.ts";
+import { type Id, nameOf, releaseOf } from "../.vitepress/sdks.ts";
 import { type Benchmark, benchmarkTable, TABLE } from "./benchmark-table.ts";
 import { root } from "./catalogue.ts";
 
@@ -26,8 +26,8 @@ const RESULTS: Partial<Record<Id, string>> = {
 
 const rows = await Promise.all(
   (Object.entries(RESULTS) as [Id, string][]).map(async ([id, file]) => {
-    const at = `levanify/${repositoryOf(id)}/v${versionOf(id)}/evals/baselines/${file}.json`;
-    const answer = await fetch(`https://raw.githubusercontent.com/${at}`);
+    const at = releaseOf(id).raw(`evals/baselines/${file}.json`);
+    const answer = await fetch(at);
     if (!answer.ok) throw new Error(`${at} answered ${answer.status}.`);
     return { id, name: nameOf(id), result: (await answer.json()) as Benchmark };
   }),

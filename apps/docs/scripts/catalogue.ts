@@ -2,19 +2,20 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type Id, isInKit, nameOf, repositoryOf } from "../.vitepress/sdks.ts";
+import { folderOf, type Id, isInKit, nameOf, releaseOf, sourceOf } from "../.vitepress/sdks.ts";
 
 export const KINDS = ["tools", "endpoints", "functions", "commands", "panels"] as const;
 export type Kind = (typeof KINDS)[number];
-/** The names of everything, by kind. Which tests prove each stays in the repository of the SDK. */
+/** The names of everything, by kind. Which tests prove each stays in the folder of the SDK. */
 export type Catalogue = Record<Kind, string[]>;
 /** What an entry does, in a sentence, by its name. */
 export type Texts = Record<string, string>;
 
 export const root = resolve(import.meta.dirname, "..");
 export const PAGES = "reference/sdks";
-/** The checkouts of the SDKs are next to this one. */
-export const checkout = (repository: string): string => resolve(root, "..", repository);
+/** The whole repository, and the folder of an SDK in it. */
+export const whole = resolve(root, "../..");
+export const checkout = (id: Id): string => resolve(whole, folderOf(id));
 
 export function readCatalogue(text: string): Catalogue {
   const given: unknown = JSON.parse(text);
@@ -38,17 +39,12 @@ export function readCatalogue(text: string): Catalogue {
 }
 
 /** Undefined if that version has none. */
-export async function catalogueOf(
-  id: Id,
-  version: string,
-  released: boolean,
-): Promise<Catalogue | undefined> {
-  const repository = repositoryOf(id);
-  if (!released && existsSync(checkout(repository))) {
-    const file = join(checkout(repository), "catalogue.json");
+export async function catalogueOf(id: Id, released: boolean): Promise<Catalogue | undefined> {
+  if (!released && existsSync(checkout(id))) {
+    const file = join(checkout(id), "catalogue.json");
     return existsSync(file) ? readCatalogue(readFileSync(file, "utf8")) : undefined;
   }
-  const url = `https://raw.githubusercontent.com/levanify/${repository}/v${version}/catalogue.json`;
+  const url = releaseOf(id).raw("catalogue.json");
   const answer = await fetch(url);
   if (answer.status === 404) return undefined;
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}.`);
@@ -70,7 +66,7 @@ export function isSealed(page: string): boolean {
   return given !== undefined && body !== undefined && given === sealOf(body);
 }
 
-/** Texts come from other repositories, so nothing in them may become markup, or a version. */
+/** Texts come from the products, so nothing in them may become markup, or a version. */
 const plain = (text: string) =>
   text.replace(/[&<>|*_`[\]{}\\%]/g, (sign) => `&#${sign.charCodeAt(0)};`).replace(/\s+/g, " ");
 const code = (name: string) => `\`${name.replaceAll("`", "'")}\``;
@@ -110,7 +106,7 @@ export function page(id: Id, version: string, offers: Catalogue | undefined, tex
   if (!offers)
     return seal(`# ${name}: everything it offers
 
-Version ${version} has no list yet. [Its repository](https://github.com/levanify/${repositoryOf(id)}) says what it offers. [About ${name}](${about(id)})
+Version ${version} has no list yet. [Its guide](${sourceOf(id, "README.md")}) says what it offers. [About ${name}](${about(id)})
 `);
   const intro: Record<Kind, string> = {
     tools: isInKit(id)
@@ -127,7 +123,7 @@ Version ${version} has no list yet. [Its repository](https://github.com/levanify
       kind === "functions" ? functions(names, texts) : table(names, kind === "panels" ? {} : texts);
     return `## ${TITLES[kind]}\n\n${intro[kind]}\n\n${list}`;
   });
-  const proof = `https://github.com/levanify/${repositoryOf(id)}/blob/main/catalogue.json`;
+  const proof = sourceOf(id, "catalogue.json");
   const top = `# ${name}: everything it offers
 
 Version ${version}: ${summary(offers)}. [About ${name}](${about(id)})

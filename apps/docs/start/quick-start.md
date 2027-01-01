@@ -7,14 +7,14 @@ The demo bundles a chat interface alongside the workspace products, preloaded wi
 | Requirement | Why |
 | --- | --- |
 | [Node](https://nodejs.org) 26 and [pnpm](https://pnpm.io) | Runs almost every product |
-| Git | Clones the repositories |
+| Git | Gets the code |
 | [Docker](https://www.docker.com) (running) | Runs Office's database and Doc Parser |
 | ~8 GB of free RAM | Mostly for Doc Parser |
 
 ## Start the demo
 
 ```sh
-git clone --branch v%demo% https://github.com/levanify/agent-kit-demo-app.git
+git clone --branch %demo-tag% https://github.com/levanify/agent-kit-demo-app.git
 cd agent-kit-demo-app
 pnpm install
 pnpm run setup

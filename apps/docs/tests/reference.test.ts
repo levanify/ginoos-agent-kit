@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fillVersions, SDKS, versionOf } from "../.vitepress/sdks.ts";
+import { fillVersions, releaseOf, SDKS, versionOf } from "../.vitepress/sdks.ts";
 import {
   type Catalogue,
   firstSentence,
@@ -11,7 +11,7 @@ import {
   readCatalogue,
   versionIn,
 } from "../scripts/catalogue.ts";
-import { newest } from "../scripts/newest.ts";
+import { latest, newest } from "../scripts/newest.ts";
 import { read, sources } from "./site.ts";
 
 const pages = sources.filter((path) => path.startsWith(PAGES));
@@ -84,6 +84,20 @@ test("the latest release is the highest plain number", () => {
   assert.equal(newest(["v0.9.0", "v0.10.0", "v0.10.0-beta.2", "v0.11.0-beta.1", "docs"]), "0.10.0");
   assert.equal(newest(["1.2.3", "v1.2.10"]), "1.2.10");
   assert.equal(newest(["v0.1.0-beta.1"]), undefined);
+});
+test("a release can be here or in the old repository, and the old one counts when both have it", () => {
+  const here = ["crm-v0.5.0", "crm-v0.5.2", "crm-v0.6.0-beta.1", "tables-v9.0.0"];
+  assert.deepEqual(latest(["v0.5.0", "v0.5.1"], here, "crm-v"), {
+    ...{ version: "0.5.2", repository: "ginoos-agent-kit" },
+  });
+  assert.deepEqual(latest(["v0.5.2"], here, "crm-v"), { version: "0.5.2" });
+  assert.equal(latest([], here, "mail-v"), undefined);
+});
+test("a release that is here has the files of its product in a folder", () => {
+  assert.match(
+    releaseOf("crm").raw("catalogue.json"),
+    /\/ginoos-agent-kit\/crm-v[\d.]+\/products\/crm\/catalogue\.json$/,
+  );
 });
 test("a page gets versions from versions.json, and a wrong name is a mistake", () => {
   assert.equal(fillVersions("v%tables% 5% 10%"), `v${versionOf("tables")} 5% 10%`);

@@ -2,11 +2,11 @@
 
 Lightweight websites that any of your agents can create and update—complete with a URL, built-in storage, and version history, running on your own server.
 
-[Source](https://github.com/levanify/agent-sites-sdk) · [v%sites%](https://github.com/levanify/agent-sites-sdk/releases/tag/v%sites%) · Node 26, Docker, or Cloudflare · port 8787 · [Full reference](/reference/sdks/sites)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/sites) · [v%sites%](%sites-release%) · Node 26, Docker, or Cloudflare · port 8787 · [Full reference](/reference/sdks/sites)
 
 **Use Sites when** you want a quick page or shared tool—a trip itinerary, a sign-up form, or a status tracker. If you need custom server logic, payments, or email, build a full app instead.
 
-[Get started](https://github.com/levanify/agent-sites-sdk#try-it) · [Self-hosting](https://github.com/levanify/agent-sites-sdk/blob/main/docs/self-hosting.md) · [What has been tested](https://github.com/levanify/agent-sites-sdk/blob/main/docs/status.md)
+[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/sites#try-it) · [Self-hosting](https://github.com/levanify/ginoos-agent-kit/blob/main/products/sites/docs/self-hosting.md) · [What has been tested](https://github.com/levanify/ginoos-agent-kit/blob/main/products/sites/docs/status.md)
 
 Try asking an agent: *"Use Agent Sites to make a packing list for our trip that my family can tick off on their phones."*
 

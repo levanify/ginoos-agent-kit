@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fillVersions } from "./sdks.ts";
+import { SOURCE } from "./site.ts";
 
 export interface MenuItem {
   text?: string;
@@ -53,7 +54,7 @@ export function llmsTxt(menu: MenuItem[], site: string): string {
 
 To set up Agent Kit for someone, follow this guide from top to bottom: https://raw.githubusercontent.com/levanify/agent-kit-demo-app/main/SETUP.md
 
-To modify a product, read AGENTS.md in its repository first. To build a new one, start from https://github.com/levanify/agent-kit-new-template.
+Everything is in one repository: ${SOURCE}. To modify a product, read AGENTS.md in its folder below products/ first. To build a new one, start from ${SOURCE}/tree/main/products/template.
 
 Every page on this site is also available as Markdown—just append .md to its URL. Here is the full list:
 

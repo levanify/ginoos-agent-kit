@@ -48,15 +48,15 @@ https://raw.githubusercontent.com/levanify/agent-kit-demo-app/main/SETUP.md
 ```txt
 In our app, add a button that makes a table in Agent Tables
 from the current order, for the person who is signed in.
-Read integrate/your-app.md in
-https://github.com/levanify/agent-kit-docs first.
+Read apps/docs/integrate/your-app.md in
+https://github.com/levanify/ginoos-agent-kit first.
 ```
 
 **Build your own product:**
 
 ```txt
 Make a product for invoices that works in our Agent Kit. Start from
-https://github.com/levanify/agent-kit-new-template
+products/template in https://github.com/levanify/ginoos-agent-kit
 and read its AGENTS.md first.
 ```
 

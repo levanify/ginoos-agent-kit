@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 11b54b67dadae4dd -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 292ee94560c4db77 -->
 
 # CRM: everything it offers
 
-Version 0.5.1: 16 tools, 14 endpoints, 55 functions, 11 commands, 1 panel. [About CRM](/sdks/crm)
+Version 0.5.2: 16 tools, 14 endpoints, 55 functions, 11 commands, 1 panel. [About CRM](/sdks/crm)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-crm-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/crm/catalogue.json) names them.
 
 ## Tools for agents
 

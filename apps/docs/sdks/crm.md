@@ -2,11 +2,11 @@
 
 Contacts, companies, deals, conversations, and follow-ups built for investment and sales teams.
 
-[Source](https://github.com/levanify/agent-crm-sdk) · [v%crm%](https://github.com/levanify/agent-crm-sdk/releases/tag/v%crm%) · Node 26 · port 4620 · [Full reference](/reference/sdks/crm)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm) · [v%crm%](%crm-release%) · Node 26 · port 4620 · [Full reference](/reference/sdks/crm)
 
 **Use CRM when** your team tracks relationships and needs to stay on top of every follow-up and commitment.
 
-[Get started](https://github.com/levanify/agent-crm-sdk#try-it) · [Tools and HTTP API](https://github.com/levanify/agent-crm-sdk/blob/main/docs/integrations.md) · [Organization setup](https://github.com/levanify/agent-crm-sdk#work-with-your-organization) · [Upgrade from 0.2](https://github.com/levanify/agent-crm-sdk#upgrading)
+[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm#try-it) · [Tools and HTTP API](https://github.com/levanify/ginoos-agent-kit/blob/main/products/crm/docs/integrations.md) · [Organization setup](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm#work-with-your-organization) · [Upgrade from 0.2](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm#upgrading)
 
 ## Visibility and permissions
 

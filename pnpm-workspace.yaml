@@ -17,3 +17,6 @@ strictDepBuilds: true
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude: [effect, "@effect/*"]
 blockExoticSubdeps: true
+overrides:
+  # Sign-in can do without it. Otherwise pnpm gives it the one of the documentation, also in images.
+  better-auth>vue: "-"

@@ -1,7 +1,7 @@
 /**
  * Writes a page for each SDK from its catalogue.json, and an overview of all.
- *   pnpm reference              from the checkouts next to this one, or GitHub where there is none
- *   pnpm reference --released   from GitHub, at the versions in versions.json
+ *   pnpm reference              from the products in this repository, or GitHub where there is none
+ *   pnpm reference --released   from GitHub, at the releases in versions.json
  *   pnpm reference --check      writes nothing, and fails if a page would change
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const texts = JSON.parse(readFileSync(join(root, PAGES, "texts.json"), "utf8")) 
 const found: Listed[] = [];
 for (const id of SDKS) {
   const version = versionOf(id);
-  const offers = await catalogueOf(id, version, released);
+  const offers = await catalogueOf(id, released);
   found.push({ id, version, offers });
   if (!offers) console.log(`${nameOf(id)} ${version} has no catalogue.json yet.`);
 }

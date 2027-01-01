@@ -11,7 +11,7 @@ If your agent already ran [the setup guide](/start/set-up), you can skip this st
 ```sh
 mkdir -p vendor
 curl -fL -o vendor/agent-access-client-%access%.tgz \
-  https://github.com/levanify/agent-access-sdk/releases/download/v%access%/agent-access-client-%access%.tgz
+  %access-files%/agent-access-client-%access%.tgz
 pnpm add ./vendor/agent-access-client-%access%.tgz
 pnpm add --save-exact effect@4.2.3
 ```
@@ -20,7 +20,7 @@ The client needs `effect`, in exactly this version, and nothing else. You don't 
 
 ## Register your app in Access
 
-From your `agent-access-sdk` folder:
+From the folder of Access, `products/access`:
 
 ```sh
 pnpm agent-access connect --server http://localhost:8788 \
@@ -53,7 +53,7 @@ export async function handle(request: Request): Promise<Response> {
 
 Call `people.who` on every request instead of caching the result yourself. The client caches it for one minute, ensuring that removing a user in Access takes effect within a minute.
 
-The client uses standard Web `Request` and `Response` objects, matching Hono, Next.js, and Cloudflare Workers. If you use Node's built-in `http` server or Express, copy the short adapter at the bottom of [`examples/app/server.js`](https://github.com/levanify/agent-kit-docs/blob/main/examples/app/server.js).
+The client uses standard Web `Request` and `Response` objects, matching Hono, Next.js, and Cloudflare Workers. If you use Node's built-in `http` server or Express, copy the short adapter at the bottom of [`examples/app/server.js`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js).
 
 **Signing out** works via a `POST` form to `/access/signout` from your own page. It ends the session in your app only and redirects to `/`. Make sure `/` is viewable without signing in—otherwise the browser bounces back to Access (where the user is still signed in) and logs them right back in.
 
@@ -154,7 +154,7 @@ export async function launch(person: string): Promise<void> {
 }
 ```
 
-Browse the [full SDK reference](/reference/sdks/) for every available tool and endpoint, or read [`examples/app/server.js`](https://github.com/levanify/agent-kit-docs/blob/main/examples/app/server.js) for a complete working example.
+Browse the [full SDK reference](/reference/sdks/) for every available tool and endpoint, or read [`examples/app/server.js`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js) for a complete working example.
 
 ## Good to know
 

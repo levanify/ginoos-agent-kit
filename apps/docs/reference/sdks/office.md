@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: ad5185ebe2364892 -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 963b24e8e42f1610 -->
 
 # Office: everything it offers
 
-Version 0.5.0: 14 tools, 39 endpoints, 873 functions, 16 commands, 1 panel. [About Office](/sdks/office)
+Version 0.6.0: 14 tools, 39 endpoints, 873 functions, 16 commands, 1 panel. [About Office](/sdks/office)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-office-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/catalogue.json) names them.
 
 ## Tools for agents
 
@@ -1008,7 +1008,7 @@ What the packages export.
 What you can run in a terminal.
 
 - `backup.sh`
-- `bun run start`
+- `pnpm start`
 - `packaging/licence.mjs pair`
 - `packaging/licence.mjs sign`
 - `restore.sh`

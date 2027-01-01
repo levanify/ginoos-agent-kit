@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 85ef387f27732ca0 -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: f0b5b114f0d14b14 -->
 
 # Sites: everything it offers
 
 Version 0.7.0: 15 tools, 48 endpoints, 47 functions, 10 commands, 1 panel. [About Sites](/sdks/sites)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-sites-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/sites/catalogue.json) names them.
 
 ## Tools for agents
 

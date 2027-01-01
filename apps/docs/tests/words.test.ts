@@ -24,13 +24,13 @@ const GONE: readonly Gone[] = [
     word: /\bCRM_ACCESS_ORGANIZATION\b|\/kit\/mcp\b/,
     why: "CRM takes organizations from Agent Access, and has one address: /mcp.",
   },
-  { word: /docs\/managed\.md/, why: "It is gone. Link to docs/installation.md of agent-kit." },
+  { word: /docs\/managed\.md/, why: "It is gone. Link to docs/installation.md." },
   { word: /\bbeta\b/i, why: "Releases have plain numbers." },
-  { word: /\bcorepack\b/i, why: "Node 26 does not have it: npm install --global pnpm@10.11.1" },
+  { word: /\bcorepack\b/i, why: "Node 26 does not have it: npm install --global pnpm@10.34.11" },
   { word: /\bNode(\.js)? (1\d|2[0-5])\b/, why: "Everything needs Node 26." },
   {
-    word: /levanify\/[\w-]+\/(releases\/tag|releases\/download|blob|tree)\/v\d|--branch v\d|-\d+\.\d+\.\d+\.tgz|\[v\d+\.\d+\.\d+\]/,
-    why: "Write %tables% for the version of Tables, so that `pnpm versions` changes it.",
+    word: /levanify\/[\w-]+\/(releases\/tag|releases\/download|blob|tree)\/([a-z-]+-)?v\d|--branch ([a-z-]+-)?v\d|-\d+\.\d+\.\d+\.tgz|\[v\d+\.\d+\.\d+\]/,
+    why: "Write %tables% for the version of Tables, and %tables-release% for its address, so that `pnpm versions` changes it.",
   },
   {
     word: /\b(six|seven|eight|nine|ten|eleven|twelve|thirteen)\b[\w -]{0,20}\b(SDKs|products)\b/i,
@@ -38,7 +38,7 @@ const GONE: readonly Gone[] = [
   },
   {
     word: /repository access|authorized to clone/i,
-    why: "All repositories are public, also the one of CRM.",
+    why: "The repository is public.",
   },
 ];
 

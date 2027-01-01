@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: ab38967db6bce73a -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: c0df933350d7b88b -->
 
 # Harness: everything it offers
 
 Version 0.6.0: 21 endpoints, 61 functions, 4 commands. [About Harness](/sdks/harness)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-harness-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/harness/catalogue.json) names them.
 
 ## HTTP endpoints
 

@@ -1,6 +1,6 @@
 # Known issues
 
-Rough edges you might hit when running multiple SDKs together, along with current workarounds. For issues specific to one SDK, check the end of its README and its GitHub Issues.
+Rough edges you might hit when running multiple SDKs together, along with current workarounds. For issues specific to one SDK, check the end of its README.
 
 ## Installation
 
@@ -8,7 +8,7 @@ Rough edges you might hit when running multiple SDKs together, along with curren
 | --- | --- | --- |
 | **All** | Packages aren't published to npm yet | Install tarballs from GitHub Releases or from a local checkout. Don't install `create-agent-kit` from npm—that package belongs to someone else |
 | **Clients of Access and Doc Parser** | They need `effect` in exactly one version, which is a problem if your app uses another one | `pnpm add --save-exact effect@4.2.3` |
-| **Office** | Requires Bun and a Postgres server, while other products only need Node | The demo, the setup program, and Office's own container bring both |
+| **Office** | Requires a Postgres server, while the other products have one built in | The demo, the setup program, and Office's own container bring it |
 | **Doc Parser** | Downloads several gigabytes and needs ~8 GB RAM; strict corporate proxies can cause the download to hang silently | Set `HF_HUB_DISABLE_XET=1`, or point at a Doc Parser running elsewhere |
 
 ## Data
@@ -28,7 +28,7 @@ Rough edges you might hit when running multiple SDKs together, along with curren
 | **All products** | Even when already signed in to Access, users still click **Sign in** once per product | [Link through `/access/signin`](/integrate/embed#a-link) |
 | **All products** | Products block iframe embedding and don't expose an allowlist setting yet | Put a [lightweight proxy](/integrate/embed#a-frame) in front |
 | **Access** | Signing out redirects to `/`; if `/` requires authentication, the user is immediately signed back in | Keep `/` publicly viewable |
-| **Access** | `@agent-access/client` uses Web `Request`/`Response`, not Node `http` or Express | Use the [small adapter](https://github.com/levanify/agent-kit-docs/blob/main/examples/app/server.js) |
+| **Access** | `@agent-access/client` uses Web `Request`/`Response`, not Node `http` or Express | Use the [small adapter](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js) |
 | **Harness** | Local products are silently ignored unless explicitly allowed | Add them to `HARNESS_TRUSTED_HOSTS` |
 
 ## Building integrations
@@ -49,4 +49,4 @@ Rough edges you might hit when running multiple SDKs together, along with curren
 | **Tables** | Number fields hide decimals by default (`118.50` displays as `119`) | Set `decimals: 2` or `format: "money"` |
 | **Office** | Using `"size": "fit"` on columns with new formulas in the same request makes columns too narrow | Pass an explicit point width, such as `80` |
 
-Spot something else? Open an issue in the relevant SDK repository, or [in the docs repo](https://github.com/levanify/agent-kit-docs/issues) if it spans multiple products.
+Spot something else? [Open an issue](https://github.com/levanify/ginoos-agent-kit/issues) and name the product.

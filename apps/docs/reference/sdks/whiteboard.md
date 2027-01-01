@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: d6f16c689729a26a -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: f0be4684019c2247 -->
 
 # Whiteboard: everything it offers
 
 Version 0.9.1: 45 tools, 97 endpoints, 347 functions, 1 command, 1 panel. [About Whiteboard](/sdks/whiteboard)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-whiteboard-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/whiteboard/catalogue.json) names them.
 
 ## Tools for agents
 

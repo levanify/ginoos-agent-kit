@@ -33,10 +33,10 @@ Two requirements apply for sign-in to work inside an iframe:
 
 | Package | Component | Guide |
 | --- | --- | --- |
-| `@agent-tables/react` | `BaseEditor` | [In your own app](https://github.com/levanify/agent-tables-sdk#in-your-own-app) |
-| `@agent-whiteboard/react` | `BoardEditor` | [For developers](https://github.com/levanify/agent-whiteboard-sdk/blob/main/docs/developers.md#the-editor) |
-| `@office/react` | Full document workspace | [Put it in your app](https://github.com/levanify/agent-office-sdk/blob/main/docs/guide/put-it-in-your-app.md) |
-| `agent-crm-sdk/react` | Queue, timeline, and board | [README](https://github.com/levanify/agent-crm-sdk#develop) |
+| `@agent-tables/react` | `BaseEditor` | [In your own app](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#in-your-own-app) |
+| `@agent-whiteboard/react` | `BoardEditor` | [For developers](https://github.com/levanify/ginoos-agent-kit/blob/main/products/whiteboard/docs/developers.md#the-editor) |
+| `@office/react` | Full document workspace | [Put it in your app](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/guide/put-it-in-your-app.md) |
+| `agent-crm-sdk/react` | Queue, timeline, and board | [README](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm#develop) |
 
 The Tables and Whiteboard editors can run standalone without a backend. When connected to a server, they must be served from the same origin as that server. Office lets you configure allowed origins.
 

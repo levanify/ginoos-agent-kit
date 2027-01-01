@@ -4,26 +4,26 @@ Each SDK is versioned and released independently. Here are the versions covered 
 
 | Component | Version | Summary |
 | --- | --- | --- |
-| [Agent Kit](/integrate/kit) | [%kit%](https://github.com/levanify/agent-kit/releases/tag/v%kit%) | Single MCP address for agents |
-| [Access](/sdks/access) | [%access%](https://github.com/levanify/agent-access-sdk/releases/tag/v%access%) | Single sign-in, products, and permits |
-| [Harness](/sdks/harness) | [%harness%](https://github.com/levanify/agent-harness-sdk/releases/tag/v%harness%) | Claude, GPT, and Gemini in one conversation |
-| [Brain](/sdks/brain) | [%brain%](https://github.com/levanify/agent-brain-sdk/releases/tag/v%brain%) | Shared team knowledge with citations |
-| [Memory](/sdks/memory) | [%memory%](https://github.com/levanify/agent-memory-sdk/releases/tag/v%memory%) | Personal agent memory |
-| [Tables](/sdks/tables) | [%tables%](https://github.com/levanify/agent-tables-sdk/releases/tag/v%tables%) | Records, views, forms, and workflows |
-| [Office](/sdks/office) | [%office%](https://github.com/levanify/agent-office-sdk/releases/tag/v%office%) | Spreadsheets, documents, and slides |
-| [Whiteboard](/sdks/whiteboard) | [%whiteboard%](https://github.com/levanify/agent-whiteboard-sdk/releases/tag/v%whiteboard%) | Collaborative canvases |
-| [Sites](/sdks/sites) | [%sites%](https://github.com/levanify/agent-sites-sdk/releases/tag/v%sites%) | Lightweight websites |
-| [Kanban](/sdks/kanban) | [%kanban%](https://github.com/levanify/agent-kanban-sdk/releases/tag/v%kanban%) | Project boards and tasks |
-| [CRM](/sdks/crm) | [%crm%](https://github.com/levanify/agent-crm-sdk/releases/tag/v%crm%) | Contacts, companies, and deals |
-| [Video](/sdks/video) | [%video%](https://github.com/levanify/agent-video-sdk/releases/tag/v%video%) | Short video editing and review |
-| [Doc Parser](/sdks/doc-parser) | [%doc-parser%](https://github.com/levanify/agent-doc-parser-sdk/releases/tag/v%doc-parser%) | Document-to-text extraction |
-| [Mail](/sdks/mail) | [%mail%](https://github.com/levanify/agent-mail-sdk/releases/tag/v%mail%) | Gmail and Outlook client (no agents) |
-| [Demo](/start/quick-start) | [%demo%](https://github.com/levanify/agent-kit-demo-app/releases/tag/v%demo%) | All products wired into one app |
+| [Agent Kit](/integrate/kit) | [%kit%](%kit-release%) | Single MCP address for agents |
+| [Access](/sdks/access) | [%access%](%access-release%) | Single sign-in, products, and permits |
+| [Harness](/sdks/harness) | [%harness%](%harness-release%) | Claude, GPT, and Gemini in one conversation |
+| [Brain](/sdks/brain) | [%brain%](%brain-release%) | Shared team knowledge with citations |
+| [Memory](/sdks/memory) | [%memory%](%memory-release%) | Personal agent memory |
+| [Tables](/sdks/tables) | [%tables%](%tables-release%) | Records, views, forms, and workflows |
+| [Office](/sdks/office) | [%office%](%office-release%) | Spreadsheets, documents, and slides |
+| [Whiteboard](/sdks/whiteboard) | [%whiteboard%](%whiteboard-release%) | Collaborative canvases |
+| [Sites](/sdks/sites) | [%sites%](%sites-release%) | Lightweight websites |
+| [Kanban](/sdks/kanban) | [%kanban%](%kanban-release%) | Project boards and tasks |
+| [CRM](/sdks/crm) | [%crm%](%crm-release%) | Contacts, companies, and deals |
+| [Video](/sdks/video) | [%video%](%video-release%) | Short video editing and review |
+| [Doc Parser](/sdks/doc-parser) | [%doc-parser%](%doc-parser-release%) | Document-to-text extraction |
+| [Mail](/sdks/mail) | [%mail%](%mail-release%) | Gmail and Outlook client (no agents) |
+| [Demo](/start/quick-start) | [%demo%](%demo-release%) | All products wired into one app |
 
 Each SDK's README covers installation. To check out a specific release, clone its tag:
 
 ```sh
-git clone --branch v%tables% --depth 1 https://github.com/levanify/agent-tables-sdk.git
+git clone --branch %crm-tag% --depth 1 https://github.com/levanify/ginoos-agent-kit.git   # CRM is in products/crm
 ```
 
 ## The demo {#the-demo}
@@ -39,9 +39,13 @@ To update a setup, stop it with `--stop`, get the new setup program, and start i
 3. After each one, sign in and open something that was there before.
 4. If something is wrong, [go back to the version before](/integrate/data#go-back).
 
+### Upgrading to Office 0.6
+
+Office runs on Node 26 now, in place of Bun. Files, databases, settings, and addresses stay as they were. If you run our container, take the new `compose.yaml` and update as always. If your own program uses the packages, install them with npm and start it with `node`: they no longer run on Bun.
+
 ### Upgrading to the releases of 1 January 2027 {#january-2027}
 
-**Update Access before everything else.** It repairs a security fault. [Its release notes](https://github.com/levanify/agent-access-sdk/releases/tag/v%access%) say whom that concerns and what to do. Products that you have not updated yet go on working with it.
+**Update Access before everything else.** It repairs a security fault. [Its release notes](%access-release%) say whom that concerns and what to do. Products that you have not updated yet go on working with it.
 
 Everything is now written with [Effect](https://effect.website). Tools, documented addresses, settings, and stored data stay as they were. What is different when you run them:
 
@@ -59,12 +63,12 @@ If your own code uses the packages:
 | `@agent-access/client`, `@agent-access/cli`, `@agent-doc-parser/client` | Install `effect` beside them, in exactly the version 4.2.3. The functions that you call are the same |
 | Tables, Whiteboard, Video, Brain, Memory | The `app` that you get is no longer a Hono app. It has `fetch` and `request`. Put your own routes in an app of yours, and pass it the rest |
 | Office | `morePages` is a list of `{ method, path, answer }` and no longer a function that gets a Hono app. `office.http` has `fetch`, `request`, and `routes`. Call `readAs(schema, value)` instead of `parse` or `safeParse`. The classes of the server are in `@office/server/effect` |
-| Harness | `harness.app` is no longer a Hono app. Call `harness.app.fetch(request)`, from any framework. Name one more file of the release in your `package.json`, `agent-kit-product`, as its [README](https://github.com/levanify/agent-harness-sdk#put-it-in-your-app) shows. Shapes such as `Message` are no longer from Zod, and keep `parse` and `safeParse` |
+| Harness | `harness.app` is no longer a Hono app. Call `harness.app.fetch(request)`, from any framework. Name one more file of the release in your `package.json`, `agent-kit-product`, as its [README](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#put-it-in-your-app) shows. Shapes such as `Message` are no longer from Zod, and keep `parse` and `safeParse` |
 | Tables, Whiteboard, Kanban, CRM, Video, Brain, Memory | Input that doesn't fit no longer gives a `ZodError`, and schemas are no longer from Zod |
 | `@agent-sites/core` | It is used with Effect now. `createPlatform`, `connectPeople`, and `expected` are gone |
 | `@agent-kit/database` | A stand-in of your own for the database, as in a test, needs the method `query` |
 
-Most packages also have a new entry that ends in `/effect`, for programs that use Effect themselves. The [reference](/reference/sdks/) lists them. The release notes of each repository have the rest.
+Most packages also have a new entry that ends in `/effect`, for programs that use Effect themselves. The [reference](/reference/sdks/) lists them. The release notes of each product have the rest.
 
 ### Upgrading to the releases of 31 December 2026
 
@@ -89,7 +93,7 @@ If your own code uses the packages, some calls now give a promise or take an ope
 | Kanban | `await Kanban.open(place)` instead of `new Kanban(place)`. Write `await` before each call of a workspace |
 | Harness | `createHarnessServer` takes an opened `database`. `sqliteStore` is now `postgresStore`. Install `agent-kit-database` from the release too |
 
-The changelog of each repository has the rest.
+The changelog of each product has the rest.
 
 ### Upgrading to Office 0.3
 
@@ -104,11 +108,11 @@ Access now stores all product registrations and permits centrally, replacing the
 3. Mark Memory as a personal product (`pnpm agent-access update memory --kind personal`), otherwise it will be exposed to every agent granted access to work products.
 4. Recreate [permits](/integrate/kit#start-it) for each product and organization.
 
-Existing user app connections stay intact. Follow the full upgrade guides for [Access](https://github.com/levanify/agent-access-sdk/blob/main/docs/self-hosting.md#from-02-to-03) and [Kit](https://github.com/levanify/agent-kit/blob/main/docs/installation.md#upgrade).
+Existing user app connections stay intact. Follow the full upgrade guides for [Access](https://github.com/levanify/ginoos-agent-kit/blob/main/products/access/docs/self-hosting.md#from-02-to-03) and [Kit](https://github.com/levanify/ginoos-agent-kit/blob/main/docs/installation.md#upgrade).
 
 ### Upgrading to CRM 0.3
 
-CRM now reads organizations and users directly from Access and exposes its MCP endpoint at `/mcp` on port 4620. Link every existing user who needs to keep their records **before** upgrading—the new version can't perform that migration. See the [CRM upgrade steps](https://github.com/levanify/agent-crm-sdk#upgrading).
+CRM now reads organizations and users directly from Access and exposes its MCP endpoint at `/mcp` on port 4620. Link every existing user who needs to keep their records **before** upgrading—the new version can't perform that migration. See the [CRM upgrade steps](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm#upgrading).
 
 ### Upgrading from older versions
 

@@ -9,8 +9,8 @@ Agent Access provides one sign-in across every product and your own app. Registe
 ## Start Access
 
 ```sh
-git clone https://github.com/levanify/agent-access-sdk.git
-cd agent-access-sdk
+git clone --depth 1 https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/access
 pnpm install
 pnpm dev
 ```
@@ -19,10 +19,10 @@ Open [localhost:8788](http://localhost:8788), click **I run this server**, paste
 
 ## Connect a product
 
-In a second terminal, from the same `agent-access-sdk` folder:
+In a second terminal, from the same folder:
 
 ```sh
-pnpm agent-access connect tables --server http://localhost:8788 --out ../agent-tables-sdk/tables.env
+pnpm agent-access connect tables --server http://localhost:8788 --out ../tables/tables.env
 ```
 
 The command prompts for your owner key and uses each product's default local URL. On a server, pass `--url https://tables.example.com`. If you omit the product name, it asks which product you're connecting.

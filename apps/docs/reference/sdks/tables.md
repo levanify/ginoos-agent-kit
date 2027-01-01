@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 88eeeb3b3f59001b -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: b9bf17c8853e3734 -->
 
 # Tables: everything it offers
 
 Version 0.11.0: 60 tools, 128 endpoints, 407 functions, 3 commands, 1 panel. [About Tables](/sdks/tables)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-tables-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/tables/catalogue.json) names them.
 
 ## Tools for agents
 

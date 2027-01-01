@@ -3,12 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { llmsTxt, pageAsText } from "../.vitepress/for-agents.ts";
-import { versionOf } from "../.vitepress/sdks.ts";
+import { releaseOf, versionOf } from "../.vitepress/sdks.ts";
+import { SITE } from "../.vitepress/site.ts";
 import { benchmarkTable, summary } from "../scripts/benchmark-table.ts";
 import { root } from "../scripts/catalogue.ts";
 import { sources } from "./site.ts";
 
-const site = "https://levanify.github.io/agent-kit-docs/";
+const site = SITE.href;
 const dist = join(root, ".vitepress/dist");
 const built = (path: string) => readFileSync(join(dist, path), "utf8");
 
@@ -22,7 +23,8 @@ test("llms.txt names every page, and each address has its Markdown", () => {
 });
 test("a link in the Markdown leads to Markdown that is there", () => {
   const dead: string[] = [];
-  for (const [, page = ""] of built("llms.txt").matchAll(/\]\(.*?agent-kit-docs\/(.*?)\)/g)) {
+  for (const [, link = ""] of built("llms.txt").matchAll(/\]\((.*?)\)/g)) {
+    const page = link.replace(site, "");
     const text = built(page);
     assert.doesNotMatch(text, /@include|^<<<|<script|<svg|:href/m, page);
     const prose = text.replace(/^ *```[\s\S]*?^ *```/gm, "").replace(/`[^`\n]+`/g, "");
@@ -41,12 +43,12 @@ test("a page for agents has its versions, its included table and whole addresses
     "a/b.md":
       '---\nx: 1\n---\n# B {#b}\n\n<FitMap label="A map" />\n<!--@include: ./t.md-->[c](./c#d) [e](/e/) [f](/f.png)\n<<< ./x.js',
     "a/x.js": "go();\n",
-    "a/t.md": "<!-- by hand -->\nv%tables%\n",
+    "a/t.md": "<!-- by hand -->\nv%tables% %crm-release% %crm-files% %doc-parser-tag%\n",
   };
   const text = pageAsText("a/b.md", (path) => files[path] ?? "", "https://x.example/");
   assert.equal(
     text,
-    `# B\n\nPicture: A map\nv${versionOf("tables")}\n[c](https://x.example/a/c.md#d) [e](https://x.example/e/index.md) [f](https://x.example/f.png)\n\`\`\`js\ngo();\n\`\`\``,
+    `# B\n\nPicture: A map\nv${versionOf("tables")} ${releaseOf("crm").page} ${releaseOf("crm").files} ${releaseOf("doc-parser").tag}\n[c](https://x.example/a/c.md#d) [e](https://x.example/e/index.md) [f](https://x.example/f.png)\n\`\`\`js\ngo();\n\`\`\``,
   );
   const menu = [{ text: "One", items: [{ text: "E", link: "/e/" }] }];
   assert.match(

@@ -1,6 +1,7 @@
-/** What several tests need to know about the files of this repository and of its neighbours. */
+/** What several tests need to know about the pages, and about the products beside them. */
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Id } from "../.vitepress/sdks.ts";
 import { checkout, PAGES, root } from "../scripts/catalogue.ts";
 
 export const read = (path: string): string => readFileSync(join(root, path), "utf8");
@@ -12,7 +13,7 @@ export const sources = globSync(["*.md", "{start,integrate,sdks,reference,projec
 /** What `pnpm reference` wrote says what others wrote. */
 export const written = sources.filter((path) => !path.startsWith(PAGES));
 
-export const hasNeighbour = (repository: string): boolean => existsSync(checkout(repository));
+export const isHere = (id: Id): boolean => existsSync(checkout(id));
 
 /** The addresses that GitHub gives the headings of a Markdown file. */
 export function headings(markdown: string): Set<string> {

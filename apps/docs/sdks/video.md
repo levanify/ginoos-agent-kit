@@ -2,11 +2,11 @@
 
 Cut, caption, and review short videos in the browser alongside agents, then export them as MP4.
 
-[Source](https://github.com/levanify/agent-video-sdk) · [v%video%](https://github.com/levanify/agent-video-sdk/releases/tag/v%video%) · Node 26, FFmpeg, and Chromium · port 4800 · [Full reference](/reference/sdks/video)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/video) · [v%video%](%video-release%) · Node 26, FFmpeg, and Chromium · port 4800 · [Full reference](/reference/sdks/video)
 
 **Use Video when** people and agents are collaborating on a short clip with titles, voiceover, and subtitles.
 
-[Get started](https://github.com/levanify/agent-video-sdk#run-locally) · [Edit and review](https://github.com/levanify/agent-video-sdk#edit-and-review) · [API, limits, and servers](https://github.com/levanify/agent-video-sdk/blob/main/docs/api.md)
+[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/video#run-locally) · [Edit and review](https://github.com/levanify/ginoos-agent-kit/tree/main/products/video#edit-and-review) · [API, limits, and servers](https://github.com/levanify/ginoos-agent-kit/blob/main/products/video/docs/api.md)
 
 ## Typical agent workflow
 

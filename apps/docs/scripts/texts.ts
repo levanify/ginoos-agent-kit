@@ -1,15 +1,15 @@
 /**
- * Starts each product next to this repository for a moment, asks what its tools do, and keeps the first
+ * Starts each product of this repository for a moment, asks what its tools do, and keeps the first
  * sentence of each answer in reference/sdks/texts.json. Then run `pnpm reference`.
  *   pnpm texts [tables video ...]
- * A product that is not there, not installed or not listed below keeps the texts it had.
+ * A product that is not built or not listed below keeps the texts it had.
  */
 import { spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Id, nameOf, repositoryOf } from "../.vitepress/sdks.ts";
+import { type Id, nameOf } from "../.vitepress/sdks.ts";
 import { checkout, firstSentence, PAGES, root, type Texts } from "./catalogue.ts";
 import { freePort } from "./port.ts";
 
@@ -103,7 +103,7 @@ async function toolsAt(mcp: string, key: string): Promise<Texts> {
 }
 
 async function textsOf(id: Id, start: Start): Promise<Texts> {
-  const cwd = join(checkout(repositoryOf(id)), start.cwd ?? "");
+  const cwd = join(checkout(id), start.cwd ?? "");
   const data = mkdtempSync(join(tmpdir(), "agent-kit-docs-"));
   const port = await freePort();
   const origin = `http://localhost:${port}`;
@@ -156,7 +156,7 @@ if (import.meta.main) {
   const wanted = process.argv.slice(2);
   const isWanted = (id: Id) => !wanted.length || wanted.includes(id);
   for (const [id, start] of Object.entries(START) as [Id, Start][]) {
-    if (!isWanted(id) || !existsSync(checkout(repositoryOf(id)))) continue;
+    if (!isWanted(id) || !existsSync(checkout(id))) continue;
     try {
       const found = await textsOf(id, start);
       // CRM has its own prefix outside Kit. And a tool that is not offered right now keeps its text.

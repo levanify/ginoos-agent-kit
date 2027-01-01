@@ -2,11 +2,11 @@
 
 Structured records, views, forms, dashboards, and workflows that people and agents build together. If you've used Airtable, you'll feel right at home.
 
-[Source](https://github.com/levanify/agent-tables-sdk) · [v%tables%](https://github.com/levanify/agent-tables-sdk/releases/tag/v%tables%) · Node 26 · port 4500 · [Full reference](/reference/sdks/tables)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables) · [v%tables%](%tables-release%) · Node 26 · port 4500 · [Full reference](/reference/sdks/tables)
 
 **Use Tables when** you're tracking many items of the same kind as they move through stages—customers, applicants, orders, or assets.
 
-[Get started](https://github.com/levanify/agent-tables-sdk#try-it) · [HTTP API](https://github.com/levanify/agent-tables-sdk#for-programs) · [Embed in your app](https://github.com/levanify/agent-tables-sdk#in-your-own-app) · [Settings](https://github.com/levanify/agent-tables-sdk#run-it-for-real) · [Custom views and widgets](https://github.com/levanify/agent-tables-sdk/blob/main/docs/extensions.md)
+[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#try-it) · [HTTP API](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#for-programs) · [Embed in your app](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#in-your-own-app) · [Settings](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#run-it-for-real) · [Custom views and widgets](https://github.com/levanify/ginoos-agent-kit/blob/main/products/tables/docs/extensions.md)
 
 ## Core concepts
 

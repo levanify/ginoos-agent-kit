@@ -2,11 +2,11 @@
 
 A shared canvas for people and agents: boxes, arrows, sticky notes, charts, mind maps, and editable diagrams generated from text.
 
-[Source](https://github.com/levanify/agent-whiteboard-sdk) · [v%whiteboard%](https://github.com/levanify/agent-whiteboard-sdk/releases/tag/v%whiteboard%) · Node 26 · port 4400 · [Full reference](/reference/sdks/whiteboard)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/whiteboard) · [v%whiteboard%](%whiteboard-release%) · Node 26 · port 4400 · [Full reference](/reference/sdks/whiteboard)
 
 **Use Whiteboard when** an idea is easier to map visually than explain in prose—workflows, architectures, plans, or team workshops.
 
-[Get started](https://github.com/levanify/agent-whiteboard-sdk#try-it) · [For agents and code](https://github.com/levanify/agent-whiteboard-sdk/blob/main/docs/agents.md) · [Embed in your app](https://github.com/levanify/agent-whiteboard-sdk/blob/main/docs/developers.md) · [Self-hosting](https://github.com/levanify/agent-whiteboard-sdk/blob/main/docs/running-a-server.md) · [Import and export](https://github.com/levanify/agent-whiteboard-sdk/blob/main/docs/files.md)
+[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/whiteboard#try-it) · [For agents and code](https://github.com/levanify/ginoos-agent-kit/blob/main/products/whiteboard/docs/agents.md) · [Embed in your app](https://github.com/levanify/ginoos-agent-kit/blob/main/products/whiteboard/docs/developers.md) · [Self-hosting](https://github.com/levanify/ginoos-agent-kit/blob/main/products/whiteboard/docs/running-a-server.md) · [Import and export](https://github.com/levanify/ginoos-agent-kit/blob/main/products/whiteboard/docs/files.md)
 
 ## How agents draw
 

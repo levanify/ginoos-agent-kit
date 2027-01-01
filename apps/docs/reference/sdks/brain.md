@@ -2,13 +2,13 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: f8265108abb99f35 -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 545b5d341eab90dc -->
 
 # Brain: everything it offers
 
 Version 0.7.1: 7 tools, 51 endpoints, 94 functions, 20 commands, 14 panels. [About Brain](/sdks/brain)
 
-Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/agent-brain-sdk/blob/main/catalogue.json) names them.
+Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/brain/catalogue.json) names them.
 
 ## Tools for agents
 

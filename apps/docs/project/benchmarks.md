@@ -4,7 +4,7 @@ Tests verify whether a product is correct. Benchmarks measure how effectively it
 
 ## Results
 
-These numbers come straight from the latest released versions in each repository, generated automatically with no manual entry.
+These numbers come straight from the latest release of each product, generated automatically with no manual entry.
 
 <!--@include: ./benchmarks.table.md-->
 
@@ -26,7 +26,7 @@ The existing benchmarks also run deterministically without a live LLM. Evaluatin
 
 ## Run a benchmark yourself
 
-From any product's repository:
+In the folder of any product:
 
 ```sh
 pnpm install

@@ -1,4 +1,4 @@
-/** The film on the first page. A new film needs its files in public/ and changes here, and nowhere else. */
+/** The film on the first page. A new film needs its picture and captions in public/ and changes here, and nowhere else. */
 export interface Chapter {
   /** Seconds from the start. The first one is 0, and each is later than the one before. */
   at: number;
@@ -6,6 +6,9 @@ export interface Chapter {
 }
 interface Film {
   src: string;
+  /** Git does not keep the film. `pnpm film` takes it from this address, which never changes, and compares the checksum. */
+  from: string;
+  sha256: string;
   poster: string;
   captions: string;
   /** Change it with the files, so that nobody sees an old copy from their browser. */
@@ -20,6 +23,8 @@ interface Film {
 
 export const film: Film = {
   src: "/film.mp4",
+  from: "https://raw.githubusercontent.com/levanify/agent-kit-docs/1be63ac6e58aa566e9f97e0d00c7c783c16988fb/public/film.mp4",
+  sha256: "1500cd25d2babc0cd88ac38ef0c9adc6e94e9994c28453dda5c810187efa9895",
   poster: "/film.jpg",
   captions: "/launch.vtt",
   version: "020",

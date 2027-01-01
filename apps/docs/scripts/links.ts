@@ -3,6 +3,7 @@
  * down, so it runs at night: pnpm links
  */
 import { fillVersions } from "../.vitepress/sdks.ts";
+import { SITE } from "../.vitepress/site.ts";
 import { read, written } from "../tests/site.ts";
 
 /** Addresses of examples, and of the reader's own computer. */
@@ -13,8 +14,9 @@ const found = new Map<string, string>();
 for (const page of written)
   for (const [link] of fillVersions(read(page)).matchAll(/https?:\/\/[^\s)"'`<>\]\\|]+/g)) {
     const url = (link.split("#")[0] ?? link).replace(/[.,:]$/, "");
-    // With `$` or `…` it is a pattern.
-    if (!MADE_UP.test(url) && !/[$…{]/.test(url)) found.set(url, page);
+    // With `$` or `…` it is a pattern. What is on this site is looked at before it is published.
+    if (!url.startsWith(SITE.href) && !MADE_UP.test(url) && !/[$…{]/.test(url))
+      found.set(url, page);
   }
 
 async function problem(url: string): Promise<string | undefined> {

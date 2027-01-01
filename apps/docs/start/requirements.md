@@ -7,18 +7,16 @@ To try Agent Kit locally, a laptop with Node, pnpm, and Git is all you need. Doc
 | Requirement | Why | Verify |
 | --- | --- | --- |
 | macOS, Linux, or Windows with WSL | Native Windows without WSL hasn't been tested | |
-| [Node](https://nodejs.org) 26 | Runs every product except Office | `node --version` |
+| [Node](https://nodejs.org) 26 | Runs every product except Doc Parser | `node --version` |
 | [pnpm](https://pnpm.io) 10 | Installs packages | `pnpm --version` |
-| Git | Clones the product repositories | `git --version` |
+| Git | Gets the code | `git --version` |
 | [Docker](https://www.docker.com) (running) | Required for Office's database and Doc Parser | `docker info` |
 
 Node 26 doesn't include pnpm, so install it once globally:
 
 ```sh
-npm install --global pnpm@10.11.1
+npm install --global pnpm@10.34.11
 ```
-
-Office runs on [Bun](https://bun.sh), which the demo and setup script install automatically—you don't need to install it yourself.
 
 You don't need an account with us or an AI model key to get started. Adding a model key enables chat in Harness and automatic extraction in Brain and Memory.
 
@@ -40,7 +38,7 @@ Disk figures were measured on macOS with the demo. Memory numbers are recommenda
 | Tables, Whiteboard, Kanban, CRM, Harness, Mail | Node | Built-in Postgres | No |
 | Video | Node, FFmpeg, and Chromium | Built-in Postgres | No |
 | Brain, Memory | Node | Built-in Postgres | No |
-| Office | Bun | Postgres 16 | Locally, for the database |
+| Office | Node | Postgres 16 | Locally, for the database |
 | Doc Parser | Python (in Docker) | Stateless | Yes |
 | Agent Kit | Node | Stateless | No |
 

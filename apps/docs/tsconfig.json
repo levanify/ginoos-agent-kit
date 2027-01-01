@@ -22,6 +22,5 @@
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true
   },
-  "include": [".vitepress/*.ts", ".vitepress/theme/*.ts", "scripts", "tests", "examples"],
-  "exclude": ["scripts/standard.mjs", "scripts/bench.mjs"]
+  "include": [".vitepress/*.ts", ".vitepress/theme/*.ts", "scripts", "tests", "examples"]
 }

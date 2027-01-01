@@ -2,11 +2,11 @@
 
 Extracts clean, structured text from PDFs (preserving layout and tables), scanned pages, photos of documents, and Office files—ready for models and search indexes. Powered by [Docling](https://docling.ai) running locally on your own hardware.
 
-[Source](https://github.com/levanify/agent-doc-parser-sdk) · [v%doc-parser%](https://github.com/levanify/agent-doc-parser-sdk/releases/tag/v%doc-parser%) · Docker (~8 GB RAM) · port 5001 · [Full reference](/reference/sdks/doc-parser)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser) · [v%doc-parser%](%doc-parser-release%) · Docker (~8 GB RAM) · port 5001 · [Full reference](/reference/sdks/doc-parser)
 
 **Use Doc Parser when** you need reliable text extraction from uploaded files. It is completely stateless and stores nothing.
 
-[Get started](https://github.com/levanify/agent-doc-parser-sdk#start-it) · [Call from code](https://github.com/levanify/agent-doc-parser-sdk#use-it) · [Sizing, workers, and error handling](https://github.com/levanify/agent-doc-parser-sdk/blob/main/docs/self-hosting.md)
+[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser#start-it) · [Call from code](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser#use-it) · [Sizing, workers, and error handling](https://github.com/levanify/ginoos-agent-kit/blob/main/products/doc-parser/docs/self-hosting.md)
 
 The client for your code needs `effect` beside it, in exactly the version 4.2.3.
 

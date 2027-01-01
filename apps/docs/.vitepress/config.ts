@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { defineConfig } from "vitepress";
 import { writeForAgents } from "./for-agents.ts";
 import { fillVersions, type Id, nameOf, SDKS } from "./sdks.ts";
+import { SITE, SOURCE } from "./site.ts";
 
 /** Pages that are gone, and where their readers go now. Pages of 2026 and other sites link to them. */
 const MOVED = {
@@ -12,8 +13,7 @@ const MOVED = {
   "reference/tools": "reference/sdks/",
 };
 const sdk = (id: Id) => ({ text: nameOf(id), link: `/sdks/${id}` });
-/** The address on GitHub Pages is https://<owner>.github.io/<repository>/. */
-const base = process.env.DOCS_BASE ?? "/agent-kit-docs/";
+const base = SITE.pathname;
 const MENU = [
   {
     text: "Get started",
@@ -92,7 +92,7 @@ export default defineConfig({
     },
   },
   buildEnd: ({ srcDir, outDir }) => {
-    writeForAgents(MENU, srcDir, outDir, `https://levanify.github.io${base}`);
+    writeForAgents(MENU, srcDir, outDir, SITE.href);
     for (const [from, to] of Object.entries(MOVED)) {
       const file = join(outDir, `${from}.html`);
       if (existsSync(file)) throw new Error(`${from} moved, but there is a page again.`);
@@ -123,9 +123,9 @@ export default defineConfig({
       { text: "Project", link: "/project/releases", activeMatch: "^/project/" },
     ],
     sidebar: MENU,
-    socialLinks: [{ icon: "github", link: "https://github.com/levanify/agent-kit-demo-app" }],
+    socialLinks: [{ icon: "github", link: SOURCE }],
     editLink: {
-      pattern: "https://github.com/levanify/agent-kit-docs/edit/main/:path",
+      pattern: `${SOURCE}/edit/main/apps/docs/:path`,
       text: "Improve this page",
     },
   },

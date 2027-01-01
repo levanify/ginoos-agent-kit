@@ -1,6 +1,7 @@
 # Working on Agent Kit
 
-This repository holds Kit at the top, the code that all share in `packages/`, and one folder for each product in `products/`.
+This repository holds Kit at the top, the code that all share in `packages/`, one folder for each product in `products/`,
+and in `apps/` the documentation, which is a website.
 **Work on a product in its folder, with its own `AGENTS.md`.** This guide is about Kit and the shared code. For all parts:
 
 - `pnpm check:changed` runs what your change can break, and nothing else. Run it before you finish. CI runs the same.
