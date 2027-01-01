@@ -46,8 +46,8 @@ export function readSettings(env: Env): Settings {
   throw errorOf(Cause.squash(read.cause));
 }
 
-export function createOutbound(options: { allowPrivateHostsForTests?: string[] } = {}): Outbound {
-  return (request) => start(outbound(request, options.allowPrivateHostsForTests ?? []));
+export function createOutbound(): Outbound {
+  return (request) => start(outbound(request));
 }
 
 export function openMail(settings: MailSettings): SendMail {

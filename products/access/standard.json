@@ -444,11 +444,6 @@
       "holds": "our SQL as Postgres takes it"
     },
     {
-      "path": "targets/node/src/parts/addresses.ts",
-      "kind": "services",
-      "holds": "which addresses are on the internet"
-    },
-    {
       "path": "targets/node/src/http.ts",
       "kind": "index",
       "holds": "the HTTP server"
