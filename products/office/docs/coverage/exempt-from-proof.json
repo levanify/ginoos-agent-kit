@@ -379,12 +379,12 @@
     },
     {
       "path": "app/src/server/serve.ts",
-      "digest": "8c364e811b96e3359ea8d94c47c5b58a0090ee1d98506ac8c6aa9dfbce3aeecf",
+      "digest": "807407464891a85d574cc5a6823c6a00a6063b8e039d8cb24099ddbe37cc9c73",
       "reason": "accounts-left"
     },
     {
       "path": "app/src/server/trial.ts",
-      "digest": "e9712e0d9903510b4ec1b14b8395439f01d197053a0e3fdbdace944db8e15b94",
+      "digest": "11302011a7d175e34fe2bb7b12042f7813c2b385f3d18aecf7a9d0a6f3b2a2a5",
       "reason": "accounts-left"
     },
     {
@@ -1714,12 +1714,12 @@
     },
     {
       "path": "packages/server/src/plans/letters.ts",
-      "digest": "25288d7051ec87e2d29c6b451ab773b691364662f1e5b507af7290ff687810bd",
+      "digest": "0e5dc855532660bee3d2babb94529620f08d3e5e637ba03e675c74035b72348c",
       "reason": "accounts-left"
     },
     {
       "path": "packages/server/src/plans/looking.ts",
-      "digest": "f7177fbef9672f8d09c122583e8eb50c3373d5dc207df2a4dde4a295445addae",
+      "digest": "60bf6b0321c62f9aa351e49b599dd243040c09ac80e8138ac26f1fbe58ab1799",
       "reason": "accounts-left"
     },
     {

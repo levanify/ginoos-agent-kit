@@ -147,6 +147,7 @@ A restore opens first for us alone. A script goes through the list, reports ever
 
 - `agentWork` is for one organisation and one day, `agentWorkOfAllTrials` for all trials together and one day, and `requests` for one minute. `null` means without a limit, except for `agentWorkOfAllTrials`.
 - The server sends `{ "from", "to", "subject", "text" }` to the address, with the secret as a bearer token. `"letters": "print"` writes each letter to the terminal instead, to try it on this Mac: `OFFICE_TRIAL_FILE=trial.json pnpm start`.
+- A letter has ten seconds. It is sent again when the service surely did not take it: the service cannot be reached, or answers with a status such as 400, 429 or 503. After 408, 500, 502, 504 or a line that was cut, nobody knows. Then it is not sent again, and the log says so. A letter is written down as sent before it goes, so one is missing if the server is ended by force in that moment.
 - The letters go to the administrators, at the addresses that Agent Access knows.
 - Not tried yet: a real service for letters. Not built yet: payment. Without a payment company, a trial that has ended can be read and downloaded, and nothing is deleted.
 
