@@ -374,15 +374,16 @@ test("the look at who is here goes on after a database that never answers", asyn
   await expect.poll(isSilent).toBe(true);
   await kept.run("DELETE FROM shares WHERE principal = $1", [ben.in(team.home)]);
   await expect.poll(open.kinds, { timeout: 20_000 }).toContain("closed");
-}, 40_000);
+});
 
 test("the look at who is here goes on also while nobody can say who somebody is", async () => {
   const team = crew(origin),
     [ben, cy] = [team.join("ben"), team.join("cy")];
-  let isSilent = false;
+  let isSilent = false,
+    unanswered = 0;
   const who: Settings["people"]["who"] = (request) =>
     isSilent && request.headers.get("Cookie") === cy.cookie
-      ? new Promise(() => undefined)
+      ? new Promise(() => unanswered++)
       : team.people.who(request);
   const { share, line, kept } = await office(
     { checkEvery: 50, people: { ...team.people, who } },
@@ -392,13 +393,13 @@ test("the look at who is here goes on also while nobody can say who somebody is"
   const [open, silent] = [await line(ben), await line(cy)];
   await expect.poll(open.kinds).toContain("people");
   isSilent = true;
-  // A round that began before has heard of him already.
-  await new Promise((done) => setTimeout(done, 300));
+  // A round that began before has heard of him already, so it has to be one that gets no answer.
+  await expect.poll(() => unanswered).toBeGreaterThan(0);
   await kept.run("DELETE FROM shares WHERE principal = $1", [ben.in(team.home)]);
   await expect.poll(open.kinds).toContain("closed");
   // Their page opens the line again by itself.
   expect(silent.kinds()).toContain("closed");
-}, 30_000);
+});
 
 test("AI that never answers is asked again, and holds up no other question", async () => {
   let asked = 0;

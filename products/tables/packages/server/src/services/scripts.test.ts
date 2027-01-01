@@ -68,7 +68,7 @@ test("a script has no way out and cannot hold up the server, however it goes abo
   expect(await run("output = input.a", { a: "</script>\u2028`" })).toEqual({
     output: "</script>\u2028`",
   });
-}, 30_000);
+});
 test("all scripts of one run together have a limit", async () => {
   const runtime = ManagedRuntime.make(scriptsLayer);
   closing.push(() => runtime.dispose());
@@ -81,4 +81,4 @@ test("all scripts of one run together have a limit", async () => {
   expect(answers.answer(wants[8] ?? { code: "", input: null })).toEqual({
     problem: "The scripts of one run take at most 5 seconds together",
   });
-}, 30_000);
+});

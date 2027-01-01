@@ -502,7 +502,7 @@ test("an email that is taken while the server stops is not sent again", async ()
   await server.clock.pass(minute);
   expect(await server.runs()).toMatchObject([{ waiting: 0, problem: null }]);
   expect(sent).toHaveLength(1);
-}, 30_000);
+});
 test("one base cannot flood the server with runs or messages", async () => {
   const { host } = await listen();
   const server = await setUp({ sendTo: [host] });
@@ -527,7 +527,7 @@ test("one base cannot flood the server with runs or messages", async () => {
     waiting: 0,
     problem: expect.stringContaining("at most 1000 messages"),
   });
-}, 60_000);
+});
 
 test("an agent tries a workflow, runs it, reads its runs and sets up a webhook", async () => {
   const server = await setUp();

@@ -799,7 +799,7 @@ test("no action gives somebody anything that is hidden from them, whatever they 
   ]);
   for (;;) if (JSON.stringify(await next()).includes("The end")) break;
   expectNothingHeard();
-}, 60_000);
+});
 
 test("no page of the app gets anything that is hidden", async () => {
   const { app, ann, ben, base, at, hidden, shown, addFile } = await withSecrets();
@@ -880,7 +880,7 @@ test("no page of the app gets anything that is hidden", async () => {
   expect((await ben.edit(base, at(), [setDeal("r_one", { Papers: [own] })])).status).toBe(200);
   const { records: seen } = (await ben.send("GET", `/api/bases/${base}`)).body.base.tables.t_deals;
   expect(Object.keys(seen).toSorted()).toEqual(["r_one", "r_three"]);
-}, 120_000);
+});
 
 test("hears of changes only what is theirs, with every revision, and loads anew when the rules are others", async () => {
   const { give, ann, ben, base, change, at, idOf, expectNothingHeard } = await withSecrets();
@@ -1169,7 +1169,6 @@ test.each([1, 2, 3])(
       isRefusal(page.edit("last-edit", "Last", [{ edit: "deleteTable", table: "t_zebra" }])),
     ).toBe(true);
   },
-  60_000,
 );
 
 const minute = 60_000;

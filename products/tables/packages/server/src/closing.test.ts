@@ -93,7 +93,7 @@ test("a server far away that never answers holds it up for ten seconds, and no l
   const next = await start();
   expect((await next.ask("GET", `/${id}`)).said.revision).toBe(0);
   await next.close();
-}, 30_000);
+});
 
 /** As a program does it that has the package. */
 const program = `
@@ -142,4 +142,4 @@ test("a program that never closes finishes its work, a script too, and then ends
     { workflow: "w_1", problem: null },
   ]);
   expect(await store.all("SELECT id FROM script_runs")).toEqual([]);
-}, 60_000);
+});

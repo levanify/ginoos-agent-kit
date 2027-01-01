@@ -4,6 +4,7 @@
  */
 import type { Pretender } from "@agent-access/client/testing";
 import type { Role } from "@agent-tables/engine";
+import { vi } from "vitest";
 import { crew } from "./crew.ts";
 import { tables } from "./data/tables.ts";
 import type { Clock } from "./server.ts";
@@ -55,6 +56,8 @@ export async function stockroom() {
     zoe = team.people.person("Zoe", team.people.organization("Elsewhere"));
 
   function open(database: Database) {
+    // Nobody that the shop sends something to ever answers, and nothing leaves this computer.
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
     const { app, close } = tablesFor({
       ...{ people: team.people, database, origin, secret, clock: standing },
       sendTo: ["hooks.example.com", "hooks.slack.com"],
