@@ -1,16 +1,3 @@
-import type { Lifetime } from './lifetime.ts'
-
-export function oncePerFrame(lifetime: Lifetime, draw: () => void): () => void {
-  let asked = false
-  return () => {
-    if (asked) return
-    asked = true
-    lifetime.frame(() => {
-      asked = false
-      draw()
-    })
-  }
-}
 export interface Surface {
   readonly context: CanvasRenderingContext2D
   readonly width: number

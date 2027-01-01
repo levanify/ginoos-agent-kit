@@ -1,7 +1,8 @@
 # Working on Agent Access
 
-Read `docs/design.md` first. Then make the change, and run `pnpm check` until it passes. It is what CI runs, and it
-decides whether a change is done. Nobody reads every change, so what it does not check has to be right by itself.
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
+Read `docs/design.md` first.
 
 ## Where things go
 
@@ -66,8 +67,6 @@ What each file holds stands in `map` of `standard.json`.
 
 Nothing fails when you skip these, so read them.
 
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not
-  change the check.
 - Behaviour belongs in `packages/core`. If a fix is only needed on one database, the port is leaking.
 - A server and its projects are upgraded apart. A new field of the API is optional for the reader.
 - What servers have stored keeps working. Append a migration step, never edit one that was released.
@@ -77,8 +76,7 @@ Nothing fails when you skip these, so read them.
 - Expected failures are tagged errors with a message that says what to do next. `promises.ts` makes the `AccessError` of
   them that others know. A function names in its type the services that it touches, so keep those few.
 - Never log or store: tokens, secrets, passwords, or what somebody typed.
-- Comments say why, not what. No dead code, no speculative options.
-- Releases are plain numbers. `package.json` here and all packages have the same one.
+- `package.json` here and all packages have the same version.
 - Other products import the client by name, from its `dist`. What they call stays as it is. After a change of it, run
   `pnpm build` before you check a product that uses it.
 

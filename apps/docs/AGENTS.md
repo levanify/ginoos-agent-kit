@@ -1,12 +1,12 @@
 # Agent Kit documentation
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 The website about Agent Kit, for people who use it and for their agents. It says what is true now, in plain words.
 
 ```sh
-npm install --global pnpm@10.34.11   # once
-pnpm install
 pnpm dev                            # look at a page while you write
-pnpm check                          # before you are done. CI runs the same
+pnpm check                          # the same as in CI
 ```
 
 `pnpm check` runs the standard, lint and format, types, the build of the site, and the tests. The tests read the built site.
@@ -62,4 +62,3 @@ These need judgment:
 
 - Short sentences and ordinary words. Say what a reader can do, not how it was built.
 - Do not claim what nobody tried. Say so on the page.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.

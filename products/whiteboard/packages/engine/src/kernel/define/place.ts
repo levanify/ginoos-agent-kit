@@ -1,16 +1,12 @@
 import { Schema } from 'effect'
-import { type Permanent, Place, record } from './ids.ts'
+import { Place, record } from './ids.ts'
 import { mustBe } from './must-be.ts'
 
 export type { Place }
-export const placeOf = (...ids: readonly [string & Permanent, ...(string & Permanent)[]]): Place =>
-  mustBe(Place, ids.join('/'))
 export const placeFrom = (text: string): Place => mustBe(Place, text)
-export const placesIn = (place: Place): readonly string[] => place.split('/')
 
 export type Gap = readonly [Place | 'start', Place | 'end']
 export const what = ['content', 'format', 'existence', 'meaning'] as const
-export type What = (typeof what)[number]
 
 export const Touch = Schema.Union([
   record({ writes: Place, what: Schema.Literals(what) }),

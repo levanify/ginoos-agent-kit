@@ -84,7 +84,7 @@ export class Browser {
     }
   }
 }
-export let turn = 0
+let turn = 0
 /** Works a change out as a browser does, on its own copy. */
 export class Copy {
   readonly #browser: Browser

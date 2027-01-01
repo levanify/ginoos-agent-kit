@@ -52,7 +52,7 @@ export class Post extends Context.Service<
     readonly sendTo: readonly string[]
     /**
      * Sends one request. `wrong` looks for a problem in the answer of a service that says 200 to everything. It gives
-     * nothing if the server stopped before there was an answer.
+     * nothing if the server stopped before it was taken. Then it waits as it was.
      */
     readonly send: (request: Request, wrong?: (answer: Json) => string | undefined) => Effect.Effect<Answer | undefined>
     readonly read: (url: string, headers: Headers) => Effect.Effect<string, Refused>
@@ -101,6 +101,7 @@ export class Post extends Context.Service<
                 Effect.timeoutOrElse({ duration: longestSend, orElse: () => new NoAnswer() }),
                 Effect.catchTag('NoAnswer', () => Effect.succeed(noAnswer(host))),
                 untilStop,
+                Effect.map((answer) => (isStopping && answer?.problem !== undefined ? undefined : answer)),
               )
             }),
           read: (url, headers) =>

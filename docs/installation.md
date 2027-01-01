@@ -1,5 +1,8 @@
 # Install Agent Kit
 
+The [setup program](../apps/demo/SETUP.md) does all of this on one computer, or connects products on servers. By hand it goes
+like this.
+
 ## Start with one product
 
 1. Start [Agent Access](../products/access/docs/self-hosting.md) and the product you

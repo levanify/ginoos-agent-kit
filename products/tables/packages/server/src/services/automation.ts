@@ -257,9 +257,13 @@ export class Automation extends Context.Service<
       // What was missed or still waits from before the server stopped.
       const callOff = yield* time.after(
         0,
-        going
-          .watch(Effect.andThen(runner.goOn(settled), alarm.look))
-          .pipe(Effect.ignoreCause({ log: 'Error', message: 'Runs that waited:' })),
+        going.watch(
+          runner.goOn(settled).pipe(
+            // The look takes them up too, a minute later, and it is what keeps all else going.
+            Effect.ignoreCause({ log: 'Error', message: 'Runs that waited:' }),
+            Effect.andThen(alarm.look),
+          ),
+        ),
       )
       yield* Effect.addFinalizer(() => callOff)
 

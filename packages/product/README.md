@@ -1,6 +1,6 @@
 # @agent-kit/product
 
-What a product needs to be part of Agent Kit. [What a product tells Kit](https://github.com/levanify/agent-kit/blob/main/docs/product-contract.md)
+What a product needs to be part of Agent Kit. [What a product tells Kit](../../docs/product-contract.md)
 explains the contract itself.
 
 | Entry | Holds | Runs in |

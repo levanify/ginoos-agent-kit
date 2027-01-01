@@ -74,9 +74,16 @@ test("a change of one letter breaks the seal", () => {
   assert.ok(!isSealed(text.replace("makeOne", "makeOnes")));
   assert.ok(!isSealed("# No seal\n"));
 });
+test("a catalogue has a list of names, or the names of an older one with their tests", () => {
+  const { functions } = readCatalogue('{"functions": ["a", "b"]}');
+  assert.deepEqual(functions, ["a", "b"]);
+  assert.deepEqual(readCatalogue('{"functions": {"a": [], "b": ["a test"]}}').functions, functions);
+  assert.throws(() => readCatalogue('{"functions": ["a", 1]}'), /functions/);
+});
+
 test("a catalogue with a kind that nobody knows is refused, so that nothing is left out in silence", () => {
   assert.throws(() => readCatalogue('{"tool": {}}'), /unknown kinds: tool/);
-  assert.throws(() => readCatalogue('{"tools": ["a"]}'), /"tools".*no object/);
+  assert.throws(() => readCatalogue('{"tools": "a"}'), /"tools".*no list/);
   assert.throws(() => readCatalogue("[]"), /no object/);
 });
 

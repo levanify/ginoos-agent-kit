@@ -2,7 +2,7 @@
 import { Effect } from 'effect';
 import { InBrain } from './db.js';
 import { isId } from '../ids.js';
-import type { Claim, ClaimId, EntityId, EntityRef } from '../types.js';
+import type { ClaimId, EntityId } from '../types.js';
 import { claimTime, loadClaims } from './claims.js';
 import { written } from '../rules/dates.js';
 import { describe, groups, mentioned } from './entities.js';
@@ -25,7 +25,6 @@ export const toEntities = Effect.fn('graph.toEntities')(function* (known: Known[
   return known.map((e) => { const h = held.get(e.id); return { id: e.id, type: e.type, name: e.name, also: [...e.names, ...e.mails], claims: h?.claims ?? 0, sources: h?.sources ?? 0, latest: h?.latest?.toISOString() ?? null }; });
 });
 
-export interface Link { claim: Claim; hop: number }
 const PER_ENTITY = 25;
 /** That two are linked through a city, or through something with more claims than this, such as the owner of the mailbox, says nothing about them. */
 const CROWDED = 150;
@@ -104,16 +103,6 @@ export const listEntities = Effect.fn('graph.listEntities')(function* ({ type, w
   return { total: rows[0]?.total ?? 0, entities: yield* toEntities(yield* describe(rows.map((r) => r.id))) };
 });
 
-export interface Drawing {
-  /** How many sources a link needs to be here. */
-  sources: number;
-  /** Linked to so much of the brain that a map with them shows nothing else. They are left out unless asked for. */
-  crowded: EntityRef[];
-  nodes: { id: EntityId; type: string; name: string; links: number }[];
-  links: { from: EntityId; to: EntityId; sources: number; claims: number }[];
-  /** Of the whole brain, also what is not drawn. */
-  all: { nodes: number; links: number };
-}
 /** With fewer things than this left, a map of only the well-supported links says too little. */
 const ENOUGH_TO_DRAW = 30;
 

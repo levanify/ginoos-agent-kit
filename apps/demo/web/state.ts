@@ -18,10 +18,6 @@ export interface Place {
   /** Of a conversation. */
   readonly id: string | undefined;
 }
-export interface Goal {
-  readonly product: ProductId;
-  readonly path: string;
-}
 /** From an account's address bar. */
 export function placeOf(hash: string): Place {
   const [page, id] = hash.slice(1).split("/");

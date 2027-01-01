@@ -30,6 +30,7 @@
     "backup": "node dist/src/backup.js",
     "privacy": "node dist/src/privacy.js",
     "test:postgres": "pnpm test",
+    "test:failures": "node --import @agent-kit/testing/node --test \"tests/failures/*.test.ts\"",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-crm ../.. && scripts/image.sh agent-crm",
     "test:nightly": "FC_RUNS=3000 node --test tests/random.test.ts"
@@ -45,6 +46,11 @@
     "@agent-kit/database",
     "@agent-kit/product"
   ],
+  "ci": {
+    "test:failures": {
+      "shards": 2
+    }
+  },
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
@@ -61,6 +67,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@agent-kit/testing": "workspace:*",
     "@biomejs/biome": "2.6.12",
     "@effect/tsgo": "0.81.1",
     "@modelcontextprotocol/client": "2.6.0",
