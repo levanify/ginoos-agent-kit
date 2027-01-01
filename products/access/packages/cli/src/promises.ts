@@ -6,7 +6,7 @@ import {
   type Scope,
 } from "@agent-access/client";
 import { AccessRefused, AccessUnreachable } from "@agent-access/client/effect";
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Schema } from "effect";
 import { serverOf } from "./address.ts";
 import type { Task } from "./arguments.ts";
 import { only, settingsIn } from "./env.ts";
@@ -30,9 +30,9 @@ export class SecretMissing extends Error {
 }
 
 const errorOf = (failure: unknown): unknown => {
-  if (failure instanceof SystemFailed) return failure.cause;
-  if (failure instanceof SecretNeeded) return new SecretMissing(failure.project);
-  if (failure instanceof AccessRefused || failure instanceof AccessUnreachable)
+  if (Schema.is(SystemFailed)(failure)) return failure.cause;
+  if (Schema.is(SecretNeeded)(failure)) return new SecretMissing(failure.project);
+  if (Schema.is(AccessRefused)(failure) || Schema.is(AccessUnreachable)(failure))
     return new AccessError(failure.code, failure.message);
   return failure;
 };

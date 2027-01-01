@@ -29,6 +29,13 @@ const Refusal = Schema.Struct({
   }),
 });
 
+/** What went wrong, without its words: those can quote a header, and so the owner key. */
+const nameOf = (cause: unknown) => {
+  if (!(cause instanceof Error)) return "unknown reason";
+  const { cause: inner } = cause;
+  return inner instanceof Error && "code" in inner ? String(inner.code) : cause.name;
+};
+
 export const operatorAt = (
   address: string,
   given: () => { ownerKey: string; fetch?: typeof fetch | undefined },
@@ -51,14 +58,19 @@ export const operatorAt = (
             signal: AbortSignal.timeout(PATIENCE_MS),
           }),
         ),
-      catch: () =>
-        new AccessUnreachable({ message: `Agent Access does not answer at ${address}.` }),
+      catch: (cause) =>
+        new AccessUnreachable({
+          message: `Agent Access does not answer at ${address}.`,
+          cause: nameOf(cause),
+        }),
     });
     const body = yield* Effect.tryPromise({
       try: (): Promise<unknown> => response.json(),
       catch: failed,
     }).pipe(Effect.catchTag("SystemFailed", () => Effect.succeed(null)));
-    if (response.ok && body) return body as OperatorApi[Name]["output"];
+    if (response.ok && body)
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it may be an older server, and the types say what those leave out
+      return body as OperatorApi[Name]["output"];
     const refusal = Option.getOrNull(Schema.decodeUnknownOption(Refusal)(body))?.error;
     // Older servers know no operator, and say of its address that it is not there.
     const isUnknown = operation === "server" && refusal?.code === "not_found";
