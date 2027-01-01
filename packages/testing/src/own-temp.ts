@@ -1,6 +1,7 @@
 /**
  * Gives one run of tests a temporary folder of its own, and removes it with all that tests and the programs they
- * killed left in it. Vitest takes this file as `globalSetup`, and Node with `--test-global-setup`.
+ * killed left in it. `tests` of `./vitest` has it. Another Vitest takes this file
+ * as `globalSetup`, and Node with `--test-global-setup`.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

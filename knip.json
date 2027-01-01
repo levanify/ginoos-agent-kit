@@ -36,7 +36,7 @@
     ".": { "entry": ["scripts/**/*.{ts,mjs}", "{tests,evals,pilot}/*.{ts,mjs}"] },
     "packages/*": {
       "entry": [
-        "src/{index,contract,check,panel,page,testing,node,effect,browser,child}.ts",
+        "src/{index,contract,check,panel,page,testing,node,own-temp,setup,vitest,effect,browser,child}.ts",
         "src/effect/{index,node,schema,testing}.ts",
         "src/html/jsx-runtime.ts",
         "assets/*.js",

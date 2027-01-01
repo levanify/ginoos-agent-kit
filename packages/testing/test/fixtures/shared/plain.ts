@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, vi } from "vitest";
 
 test("bad: reaches out and hides it", () => fetch("https://service.example").catch(() => {}));
@@ -6,6 +9,7 @@ test("good: has no setting of this computer", () => {
   assert.equal(process.env.PRODUCT_ORIGIN, undefined);
   assert.equal(process.env.OPENAI_API_KEY, undefined);
 });
+test("good: leaves a file behind", () => writeFileSync(join(tmpdir(), "left"), ""));
 const clock = Date.now;
 test("good: stops the clock, and puts a spy in", () => {
   vi.useFakeTimers();
