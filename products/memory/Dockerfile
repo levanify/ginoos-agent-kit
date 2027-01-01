@@ -3,8 +3,10 @@ FROM node:26-slim AS build
 WORKDIR /repository
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json effect.json ./
 COPY scripts/deploy.mjs scripts/
-COPY vendor/ vendor/
 COPY packages/ packages/
+# The client of Agent Access, with the settings that its build uses.
+COPY products/access/package.json products/access/tsconfig.json products/access/effect.json products/access/
+COPY products/access/packages/client/ products/access/packages/client/
 COPY products/memory/ products/memory/
 # A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
 RUN --mount=type=secret,id=ca \
