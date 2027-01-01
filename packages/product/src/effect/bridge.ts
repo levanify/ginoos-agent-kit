@@ -50,12 +50,19 @@ export function bridge<R, E>(
     try {
       await atWork.end(longestClose);
       const left = Duration.toMillis(longestClose) - (performance.now() - began);
-      const isClosed = await within(runtime.dispose(), Math.max(left, LEAST_FOR_LAYER));
+      // The runtime does not know the requests of a web handler, and they wait for an answer.
+      const all = Promise.all([runtime.dispose(), atWork.isEmpty]);
+      const isClosed = await within(all, Math.max(left, LEAST_FOR_LAYER));
       if (isClosed) return;
       const count = atWork.leaveBehind();
-      const said = `It is closed, but something cannot be stopped and goes on. Work left behind: ${count}.`;
-      Effect.runForkWith(context)(Effect.logWarning(said));
+      // What a layer began, or is slow to close, is known to nobody here.
+      const what = count
+        ? `something cannot be stopped and goes on. Work left behind: ${count}.`
+        : "what it works with has not ended, such as a database or a loop.";
+      Effect.runForkWith(atWork.told ?? context)(Effect.logWarning(`It is closed, but ${what}`));
     } finally {
+      // Nobody waits for an answer for ever, also when the layer fails to close.
+      atWork.leaveBehind();
       letGo();
     }
   };

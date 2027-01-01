@@ -25,9 +25,7 @@ await withSuite(19770, async (suite) => {
     return { app, stop: close };
   });
   await add("brain", async ({ origin, people }) => {
-    const { openDb } = await import("../../agent-brain-sdk/src/core/db.ts");
-    const { createBrain } = await import("../../agent-brain-sdk/src/core/access.ts");
-    const { createApp } = await import("../../agent-brain-sdk/src/server/http.ts");
+    const { createApp, createBrain, openDb } = await import("../../agent-brain-sdk/src/index.ts");
     const db = await openDb("memory:");
     await createBrain(db, await people.identity(person), {
       name: "Research",
@@ -44,8 +42,7 @@ await withSuite(19770, async (suite) => {
   });
   let memory;
   await add("memory", async ({ origin, people }) => {
-    const { Service } = await import("../../agent-memory-sdk/src/core/service.ts");
-    const { createApp } = await import("../../agent-memory-sdk/src/server/http.ts");
+    const { createApp, Service } = await import("../../agent-memory-sdk/src/server/index.ts");
     memory = await Service.open({ database: "memory:", people });
     const app = await createApp({
       service: memory,

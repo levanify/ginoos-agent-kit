@@ -15,7 +15,7 @@ import {
   type Refusals,
   usualRefusals,
 } from "./product.ts";
-import { Underway } from "./underway.ts";
+import { IfCut, STOPPED, Underway } from "./underway.ts";
 
 /** One request, and what was read from it. */
 export interface Ask {
@@ -360,6 +360,7 @@ export function handlerOf<R>(
     return after ? after(response, ask) : response;
   });
 }
+/** For what was never let in, so nothing of it was done. */
 const CLOSED = {
   ...{ _tag: "Closed", status: 503, code: "closed" },
   message: "This server is stopping. Try again soon.",
@@ -372,22 +373,41 @@ export const webHandler = <R>(
     const handle = handlerOf(app);
     const run = Effect.runPromiseWith(context);
     if (!atWork) return (request, peer) => run(handle(request, peer));
+    atWork.told ??= context;
+    const open = finder(app.open ?? []);
+    const others = finder(app.routes);
+    /** The route as it is written. What else stands in an address can be a secret. */
+    const tell = ({ method, url }: Request, what: string) => {
+      const at = new URL(url);
+      const path = (open(method, at) ?? others(method, at))?.route.path ?? "(no route)";
+      Effect.runForkWith(context)(Effect.logWarning(`${method} ${path} ${what}`));
+    };
+    let isTold = false;
     return async (request, peer) => {
       const { promise, resolve, reject } = Promise.withResolvers<Response>();
-      const closed = () => resolve(turnAway(app, CLOSED));
-      const entry = atWork.enter(closed);
+      const ifCut: IfCut = {};
+      const stopped = () => {
+        const known = ifCut.answer?.(STOPPED);
+        resolve(known ? withHeaders(known, app.headers ?? {}) : turnAway(app, STOPPED));
+      };
+      const entry = atWork.enter(stopped);
       if (!entry) {
-        closed();
-        return promise;
+        if (!isTold) tell(request, "was refused: this is closed. Later ones are not listed.");
+        isTold = true;
+        return turnAway(app, CLOSED);
       }
       const { cut, leave } = entry;
-      run(handle(request, peer), { signal: cut })
+      // At that moment the log is still open, and before the answer it may be closed.
+      const onCut = () => tell(request, "was cut: this closed before it was done.");
+      cut.addEventListener("abort", onCut);
+      run(Effect.provideService(handle(request, peer), IfCut, ifCut), { signal: cut })
         .then((answer) => untilRead(answer, entry))
         .then(resolve, (error: unknown) => {
           leave();
-          if (cut.aborted) closed();
+          if (cut.aborted) stopped();
           else reject(error);
-        });
+        })
+        .finally(() => cut.removeEventListener("abort", onCut));
       return promise;
     };
   });

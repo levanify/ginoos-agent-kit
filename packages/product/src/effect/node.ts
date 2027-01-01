@@ -28,16 +28,12 @@ import { withLength } from "./length.ts";
 import { Logs, withoutWords } from "./logs.ts";
 import { answerLine } from "./mcp.ts";
 import type { Entered, Product } from "./product.ts";
-import { LONGEST_STOP } from "./underway.ts";
+import { LONGEST_STOP, STOPPED } from "./underway.ts";
 
 /** What was asked before gets this long, and the rest is for reports and the database. */
 const LAST_ANSWERS = Duration.seconds(5);
 /** For the answer that it is too late, in milliseconds. */
 const LAST_WORDS = 100;
-const STOPPED = {
-  ...{ _tag: "Stopped", status: 503, code: "stopped" },
-  message: "The server stopped before this was done. It may have been saved.",
-};
 
 /** Whether the program answers already. What goes wrong before is about the start, and what comes later can be about people. */
 const Answering = Context.Reference<{ is: boolean }>("@agent-kit/product/Answering", {

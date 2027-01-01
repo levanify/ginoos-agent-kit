@@ -91,8 +91,8 @@ restart, so several can run behind one address. One organization can have 64 cal
 
 ## Upgrade
 
-Back up Agent Access and the products. Upgrade Agent Access first, then the products one at a time, then Kit. Keep the
-keys of `KIT_REFERENCE_KEYS`.
+Back up Agent Access and the products. Upgrade Agent Access first, then Kit, then the products one at a time. Keep the
+keys of `KIT_REFERENCE_KEYS`. Kit stores nothing, so to go back you start the earlier version with the same settings.
 
 **From before 0.1.0.** Agent Access 0.3 keeps products and permissions itself. Kit and Agent Access do not start while an
 old setting is there, and say which.

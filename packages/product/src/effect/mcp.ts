@@ -15,6 +15,7 @@ import {
   type ToolResult,
   told,
 } from "./product.ts";
+import { IfCut } from "./underway.ts";
 
 type Json = Readonly<Record<string, unknown>>;
 type Id = string | number;
@@ -250,6 +251,32 @@ const respond = Effect.fnUntraced(function* <R, S>(
   return yield* whyNot(exit.cause, product as unknown as Product<never>, message, asked.trace);
 });
 
+/** From now on a request that is cut has an answer for each ID in it. The messages themselves are not kept. */
+const knowIds = Effect.fnUntraced(function* <R>(
+  { refusals, tools }: Product<R>,
+  messages: readonly Message[],
+  isNewest: boolean,
+) {
+  const ifCut = yield* IfCut;
+  const calls = messages.flatMap(({ id, method, params: { name } }) =>
+    id === undefined
+      ? []
+      : [{ id, call: method === "tools/call" && tools.find(({ tool }) => tool.name === name) }],
+  );
+  if (!ifCut || !calls.length) return;
+  ifCut.answer = (no) => {
+    const bodies = calls.map(({ id, call }) => {
+      if (!call) return failed(id, INTERNAL, no.message);
+      const result = {
+        ...refusals.tool(no, call.action),
+        ...(isNewest && { resultType: "complete" }),
+      };
+      return { jsonrpc: "2.0", id, result };
+    });
+    return Response.json(bodies.length === 1 ? bodies[0] : bodies);
+  };
+});
+
 const NAMED: Readonly<Record<string, string>> = {
   "tools/call": "name",
   "prompts/get": "name",
@@ -342,6 +369,7 @@ export const answerMcp = Effect.fnUntraced(function* <R, S>(
     if (wrong) return wrong;
   }
   const wrong = isNewest ? disagreement(headers, message) : undefined;
+  yield* knowIds(asked.product, [message], isNewest);
   const answer = wrong ?? (yield* respond(asked, message, isNewest));
   if (!answer) return new Response(null, { status: 202 });
   // Earlier clients read the error in the body.
@@ -384,6 +412,7 @@ const answerBatch = Effect.fnUntraced(function* <R, S>(
     );
   const wrong = unknownVersion(version);
   if (wrong) return wrong;
+  yield* knowIds(asked.product, real, false);
   const answers = yield* Effect.forEach(real, (each) => respond(asked, each, false), {
     concurrency: 4,
   });

@@ -1,7 +1,7 @@
 {
   "name": "@agent-kit/server",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -27,7 +27,7 @@
     "siblings": "node scripts/siblings.mjs"
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.5.0.tgz",
+    "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
     "@agent-kit/product": "workspace:*",
     "@effect/platform-node": "4.2.3",
     "effect": "4.2.3",
