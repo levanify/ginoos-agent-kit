@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/levanify/ginoos-agent-kit/blob/main/SECURITY.md
+    about: How to report it privately, and not in a public issue.
+  - name: Help with the start
+    url: https://levanify.github.io/ginoos-agent-kit/
+    about: The documentation, with the setup of each product.

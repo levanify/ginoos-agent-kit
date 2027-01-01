@@ -1,0 +1,46 @@
+name: An idea
+description: Something that you want to do and cannot do yet.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: product
+    attributes:
+      label: For which product?
+      options:
+        - "Kit, the one address in front of all products"
+        - Access
+        - Office
+        - Tables
+        - Whiteboard
+        - Sites
+        - Video
+        - Brain
+        - Memory
+        - Kanban
+        - CRM
+        - Mail
+        - Harness
+        - Doc Parser
+        - Template
+        - "The demo, the setup program or the documentation"
+        - "Something else, or I do not know"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Who does it, and what is in the way today. Use made-up examples, because everybody can read this.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would be a good result?
+      description: One example, and what has to keep working as it is.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried instead?
