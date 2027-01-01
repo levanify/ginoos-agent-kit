@@ -12,10 +12,10 @@ import { testDatabase } from "@agent-kit/database/testing";
 import { serve as listen } from "@agent-kit/product/effect/node";
 import { type Context, Effect, Exit, Layer, Redacted, Schema, Scope } from "effect";
 import { CrmClient, CrmError } from "../src/client.ts";
-import { Crm } from "../src/crm.ts";
+import { Crm, crmLayer } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
 import { seed } from "../src/demo.ts";
-import { Directory } from "../src/directory.ts";
+import { Directory, directoryLocal, directoryLayer } from "../src/directory.ts";
 import { alone, together } from "../src/live.ts";
 import { membersIn } from "../src/members.ts";
 import type { Kind } from "../src/model.ts";
@@ -122,7 +122,7 @@ export const membersOf = <T>(
         .write((rows) => step((run) => work(membersWaiting(rows, run)))),
     ),
   );
-const servicesHere = Crm.layer.pipe(Layer.provide(Directory.local));
+const servicesHere = crmLayer.pipe(Layer.provide(directoryLocal));
 /** What a member can do in one organization, without a server. */
 export function crmOf(db: Database, organization: string, id: string) {
   const session: Session = {
@@ -160,7 +160,7 @@ export const seeded = (db: Database, id: string) =>
 /** What one server knows of the people of an organization. Each call makes another server. */
 export async function directoryOf(db: Database, access: People, organization: string) {
   const id = OrganizationId.make(organization);
-  const layer = Directory.layer.pipe(Layer.provide(layerFrom(access)));
+  const layer = directoryLayer.pipe(Layer.provide(layerFrom(access)));
   const directory = await db.run(Effect.scoped(Effect.provide(Effect.service(Directory), layer)));
   return {
     readAll: () => db.run(directory.readAll(id)),

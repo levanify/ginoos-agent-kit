@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { type TestContext, test } from "node:test";
-import { setTimeout as after } from "node:timers/promises";
 import { pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
 import { Database } from "../src/database.ts";
@@ -85,7 +84,11 @@ test("the same import from two people at once adds each person and company once"
     const { added } = await crm.importPeople({ csv, commit: true });
     return added;
   });
-  assert.deepEqual(answers.sort(), [0, 0, 0, 0, 0, 50]);
+  assert.equal(answers.length, 6);
+  assert.deepEqual(
+    answers.filter((added) => added !== 0),
+    [50],
+  );
   assert.equal((await alex.list("people", {})).total, 50);
   assert.equal((await alex.list("companies", {})).total, 7);
 });
@@ -122,6 +125,7 @@ test("a write waits for another one of its organization, and for nobody else", a
     await members.add("First");
     started.resolve();
     await end.promise;
+    done.push("First");
   });
   await started.promise;
   const second = add(two, here, "Second");
@@ -134,13 +138,13 @@ test("a write waits for another one of its organization, and for nobody else", a
       );
       assert.deepEqual(list, []);
     }
-    await after(100);
-    assert.deepEqual(done, shared ? ["Elsewhere"] : []);
   } finally {
     end.resolve();
   }
   await first;
   await second;
+  // Elsewhere began after the second write, and had ended before the first one.
+  assert.deepEqual(done, [...(shared ? ["Elsewhere"] : []), "First", "Second"]);
   const all = await membersOf(one, here, (members) => members.list());
   assert.deepEqual(
     all.map(({ name }) => name),

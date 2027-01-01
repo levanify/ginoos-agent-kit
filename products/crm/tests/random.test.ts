@@ -270,7 +270,7 @@ test("a text is found by any part of it, in any case and Unicode form", async ()
   const text = fc.oneof(
     fc.string({ unit: "grapheme", maxLength: 20 }),
     fc.string({
-      unit: fc.constantFrom(..."aéßøŁİıςΣёй가각がｶﾞकि אָأ"),
+      unit: fc.constantFrom(...Array.from("aéßøŁİıςΣёй가각がｶﾞकि אָأ")),
       maxLength: 20,
     }),
   );

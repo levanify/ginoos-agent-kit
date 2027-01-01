@@ -173,7 +173,8 @@ test("a database that v0.2 bound becomes its organization's, and its linked peop
 
   // Casey was never linked. Their name stands in the history, and a person of that name is somebody new.
   const casey = seen.members.filter((member) => member.name === "Casey");
-  assert.deepEqual(casey.map((member) => member.id === ids.casey).sort(), [false, true]);
+  assert.equal(casey.length, 2);
+  assert.equal(casey.filter((member) => member.id === ids.casey).length, 1);
   assert.equal(casey.find((member) => member.id === ids.casey)?.former, true);
   assert.ok(!(await as("usr_new").workspace()).tasks.some((task) => task.name === "Casey private"));
 
