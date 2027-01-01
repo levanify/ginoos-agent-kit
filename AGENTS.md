@@ -3,7 +3,7 @@
 | Folder | What it is | It may use |
 | --- | --- | --- |
 | `products/<name>` | A product. It works alone, and has its own `AGENTS.md`, version and releases | `packages/`, and the clients in `OFFERED` of `scripts/borders.ts`. Never another product |
-| `packages/` | What products share: `product` is the contract with Kit, `database` is Postgres | Only each other |
+| `packages/` | What products share: `product` is the contract with Kit, `database` is Postgres, `testing` is only for tests | Only each other |
 | The top: `src/`, `tests/`, `pilot/`, `docs/` | Kit, the one MCP address in front of all products | `packages/` and those clients. `pilot/` starts real products |
 | `apps/` | The demo with the setup program, and the documentation | `packages/`, and what `OFFERED` allows it. Nothing uses an app |
 
