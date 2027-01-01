@@ -139,6 +139,45 @@ describe("a message with an ID that its sender chose", () => {
   });
 });
 
+it.each([
+  ["was not saved", false],
+  ["was saved and nobody heard", true],
+] as const)(
+  "tells whoever answers a request that this %s, and resolves it once",
+  async (_, isSaved) => {
+    const store = memoryStore();
+    let isLost = false;
+    const append: Store["append"] = async (conversationId, turnId, body) => {
+      if (body.type !== "request.resolved" || isLost)
+        return store.append(conversationId, turnId, body);
+      isLost = true;
+      if (isSaved) await store.append(conversationId, turnId, body);
+      throw new Error("Connection terminated unexpectedly");
+    };
+    const ran: boolean[] = [];
+    const { harness } = fakeHarness("claude", async (_, turn) => {
+      ran.push(await turn.approve({ kind: "mcp", name: "add", server: "office" }));
+      return completed;
+    });
+    const { engine } = engineWith([harness], {}, { store: { ...store, append } });
+    const { id } = await engine.createConversation(me);
+    await engine.send(id, { ...claude, text: "hi" });
+    const asked = (await until(engine, id, "request.opened")).at(-1);
+    const request = asked?.type === "request.opened" ? asked.request.id : "";
+    const answered = engine.answer(id, request, { type: "approval", decision: "allow" });
+    await expect(answered).rejects.toMatchObject({
+      ...{ code: "upstream", message: expect.stringContaining("may have been saved") },
+    });
+    await engine.idle(id);
+    expect(ran).toEqual([]);
+    const log = await store.readLog(id, 0);
+    expect(log.filter(({ type }) => type === "request.resolved")).toMatchObject([
+      { requestId: request, outcome: isSaved ? "allowed" : "cancelled" },
+    ]);
+    expect(log.at(-1)).toMatchObject({ type: "turn.ended", result: { status: "failed" } });
+  },
+);
+
 /** Asks for as many commands at once as it is told. */
 const asking = (count: number) =>
   fakeHarness("claude", async (_, turn) => {

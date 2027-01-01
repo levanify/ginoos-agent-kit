@@ -22,6 +22,8 @@ Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/lev
   steps. It was a 500 before.
 - **The server stops within ten seconds**, also when the database or an agent does not answer. It took up to 25, and Docker
   kills a server after ten: then the turns that ran ended only at the next start.
+- **An answer to a request is saved before you hear that it was taken.** When the database fails at that moment, the answer
+  fails, and the chat shows the request as cancelled. Before, it stayed open there, in a turn that had ended.
 - When the database breaks off in the middle of a change, the answer says that the change may have been saved.
 
 For programs on Effect there is `harnessLayer`. `Harness.layer` stays until the next big version.
