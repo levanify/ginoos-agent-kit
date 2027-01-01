@@ -4,6 +4,7 @@ export default tests({
   unit: ["tests/*.test.ts"],
   browser: ["tests/browser/*.test.ts"],
   // <only-template>
-  new: { include: ["tests/new/*.test.ts"], minutes: 60 },
+  // It installs the packages of a new product.
+  new: { include: ["tests/new/*.test.ts"], minutes: 60, allow: ["registry.npmjs.org"] },
   // </only-template>
 });
