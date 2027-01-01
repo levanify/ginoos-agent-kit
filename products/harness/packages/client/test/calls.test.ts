@@ -11,7 +11,9 @@ function serverOf(...answers: ((signal: AbortSignal | undefined) => Promise<Resp
   const heard = Deferred.makeUnsafe<void>();
   const fetch = async (url: string | URL | Request, init?: RequestInit) => {
     asked.push(String(url));
-    init?.signal?.addEventListener("abort", () => void ended++);
+    init?.signal?.addEventListener("abort", () => {
+      ended++;
+    });
     Deferred.doneUnsafe(heard, Effect.void);
     const answer = answers.length > 1 ? answers.shift() : answers[0];
     if (!answer) throw new Error("There is no answer.");

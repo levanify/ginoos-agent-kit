@@ -12,6 +12,8 @@ import { server } from "./support.ts";
 const root = new URL("../../../", import.meta.url);
 const read = async (path: string) => JSON.parse(await readFile(new URL(path, root), "utf8"));
 
+/** In one order on both sides, so that one that is there twice is seen. */
+const sorted = (names: Iterable<string>) => [...names].sort((a, b) => (a < b ? -1 : 1));
 const functionsOf = (name: string, module: object) =>
   Object.entries(module).flatMap(([key, value]) =>
     typeof value === "function" ? [`${name}: ${key}`] : [],
@@ -35,11 +37,11 @@ const ours = [
 
 it("lists in catalogue.json every endpoint, function and command, and nothing else", async () => {
   const catalogue = await read("catalogue.json");
-  const listed = (kind: string) => [...catalogue[kind]].sort();
+  const listed = (kind: string) => sorted(catalogue[kind]);
   const endpoints = server.app.routes
     .filter(({ method }) => method !== "ALL")
     .map(({ method, path }) => `${method} ${path}`);
-  expect(listed("endpoints")).toEqual([...new Set(endpoints)].sort());
+  expect(listed("endpoints")).toEqual(sorted(new Set(endpoints)));
 
   const functions = [
     ...functionsOf("harness-core", core),
@@ -55,11 +57,11 @@ it("lists in catalogue.json every endpoint, function and command, and nothing el
     ).map((name) => name.replace(": ", ": createHarnessClient().")),
     ...functionsOf("harness-client/react", react),
   ];
-  expect(listed("functions")).toEqual(functions.sort());
+  expect(listed("functions")).toEqual(sorted(functions));
 
   const { scripts } = await read("package.json");
   const commands = Object.keys(scripts).filter((name) => !ours.includes(name));
-  expect(listed("commands")).toEqual(commands.map((name) => `pnpm ${name}`).sort());
+  expect(listed("commands")).toEqual(sorted(commands.map((name) => `pnpm ${name}`)));
 });
 
 it("has one version, in every package, in what it tells the harnesses and in the changelog", async () => {
@@ -83,5 +85,5 @@ it("names in the README the files that a release has", async () => {
     files.push(`${name.replace("@", "").replace("/", "-")}-${version}.tgz`);
   }
   const named = readme.matchAll(/file:files\/([^"]+)/g);
-  expect([...new Set([...named].map(([, file]) => file))].sort()).toEqual(files.sort());
+  expect(sorted(new Set([...named].map(([, file = ""]) => file)))).toEqual(sorted(files));
 });

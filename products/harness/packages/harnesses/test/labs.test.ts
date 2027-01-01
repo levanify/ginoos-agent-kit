@@ -59,9 +59,13 @@ async function turn(text: string, changes: Partial<TurnContext> = {}) {
   const outcome = await session.run(
     { text, images: [] },
     {
-      start: (item) => void (item.type === "tool" && told.push(`begins ${item.id}`)),
+      start: (item) => {
+        if (item.type === "tool") told.push(`begins ${item.id}`);
+      },
       delta: () => {},
-      complete: (item) => void (item.type === "message" && told.push(item.text)),
+      complete: (item) => {
+        if (item.type === "message") told.push(item.text);
+      },
       notice: () => {},
       approve: async ({ input }) => {
         told.push(`asks ${(input as { command: string }).command}`);

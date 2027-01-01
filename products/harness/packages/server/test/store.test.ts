@@ -58,15 +58,15 @@ it("numbers events without a gap or a double when two servers write to one conve
   await postgresStore(db).createConversation(conversation);
   // The built-in database has one process, so there it is one server with two stores.
   const other = url === "memory:" ? db : await openDatabase({ url });
-  const stores = [postgresStore(db), postgresStore(other)];
+  const [one, two] = [postgresStore(db), postgresStore(other)];
   const saved = await Promise.all(
     Array.from({ length: 100 }, (_, i) =>
-      stores[i % 2]?.append("a", "t", { type: "notice", message: String(i) }),
+      (i % 2 ? one : two).append("a", "t", { type: "notice", message: String(i) }),
     ),
   );
   const log = await postgresStore(db).readLog("a", 0);
   expect(log.map(({ seq }) => seq)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
-  expect(saved.toSorted((x, y) => (x?.seq ?? 0) - (y?.seq ?? 0))).toEqual(log);
+  expect(saved.toSorted((x, y) => x.seq - y.seq)).toEqual(log);
   if (other !== db) await other.close();
 });
 
