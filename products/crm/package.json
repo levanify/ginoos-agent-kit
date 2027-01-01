@@ -46,6 +46,11 @@
     "@agent-kit/database",
     "@agent-kit/product"
   ],
+  "ci": {
+    "test:failures": {
+      "shards": 2
+    }
+  },
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
