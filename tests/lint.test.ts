@@ -163,11 +163,13 @@ const CASES: Readonly<Record<string, Cases>> = {
       "assert.ok(performance.now() - began < 2000);",
       "const took = Date.now() - began;",
       "assert.ok(end - Date.now() > 5);",
+      'test("one", () => { vi.useFakeTimers(); });\ntest("two", () => { const took = Date.now() - began; });',
     ],
     good: [
       "const at = Date.now();",
       "const due = Date.now() + 60_000;",
       "vi.useFakeTimers();\nconst took = Date.now() - began;",
+      "while (Date.now() - began < 5000) { if (seen()) break; await turn(); }",
     ],
   },
   "no-real-wait": {
@@ -178,6 +180,11 @@ const CASES: Readonly<Record<string, Cases>> = {
       'import { setTimeout as pause } from "node:timers/promises";\nvi.useFakeTimers();\nawait pause(50);',
       "await new Promise((done) => setTimeout(done, 50));",
       "await new Promise<void>((done) => { setTimeout(done, 50); });",
+      'await new Promise((done) => setTimeout(() => done("late"), 50));',
+      "await new Promise((done) => setTimeout(() => { done(1); }, 50));",
+      // Another test moves its own time, and this one waits.
+      'test("one", () => { vi.useFakeTimers(); });\ntest("two", async () => { await new Promise((done) => setTimeout(done, 50)); });',
+      'vi.useFakeTimers({ toFake: ["Date"] });\nawait new Promise((done) => setTimeout(done, 50));',
     ],
     good: [
       'import { setTimeout as pause } from "node:timers/promises";\nwhile (!seen()) await pause(5);',
@@ -185,6 +192,12 @@ const CASES: Readonly<Record<string, Cases>> = {
       'await TestClock.adjust("5 minutes");',
       "vi.useFakeTimers();\nawait new Promise((done) => setTimeout(done, 50));",
       "const stop = setTimeout(() => controller.abort(), 5000);",
+      // What a server of the test does late, on purpose.
+      "setTimeout(() => response.destroy(), 50);",
+      'await Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error("late")), 5000))]);',
+      'test("one", async () => { vi.useFakeTimers(); setTimeout(() => stop.abort(), 50); });',
+      'describe("all", () => { beforeEach(() => void vi.useFakeTimers()); test("one", async () => { await new Promise((done) => setTimeout(done, 50)); }); });',
+      'vi.useFakeTimers({ toFake: ["setTimeout"] });\nawait new Promise((done) => setTimeout(done, 50));',
     ],
   },
   "no-replaced-modules": {
