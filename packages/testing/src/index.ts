@@ -4,6 +4,7 @@ export { guard, type Hooks, type Surroundings } from "./guard.ts";
 export { attempted } from "./internet.ts";
 export { pooled } from "./pooler.ts";
 export { freePort } from "./ports.ts";
+export { type Recording, recorded } from "./recorded.ts";
 export {
   FAULTS,
   type Fault,

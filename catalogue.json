@@ -184,6 +184,7 @@
     "@agent-kit/testing misbehaving",
     "@agent-kit/testing pooled",
     "@agent-kit/testing pretendStorage",
+    "@agent-kit/testing recorded",
     "@agent-kit/testing until",
     "@agent-kit/testing/browser openBrowser",
     "@agent-kit/testing/browser openTab",
