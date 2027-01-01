@@ -4,7 +4,7 @@ import type { Tell } from "./program.ts";
 import { isUp, type Model } from "./state.ts";
 import type { Me, Step } from "./types.ts";
 
-const docs = "https://levanify.github.io/agent-kit-docs";
+const docs = "https://levanify.github.io/ginoos-agent-kit";
 const adds: Record<Step, string> = {
   tables: "Bases with records, views, forms and workflows",
   office: "Spreadsheets, documents and slides",
@@ -179,7 +179,11 @@ const Links = ({ id }: { id: Step }) => (
     <a href={`${docs}/sdks/${id}`} target="_blank" rel="noreferrer">
       Guide
     </a>
-    <a href={`https://github.com/levanify/agent-${id}-sdk`} target="_blank" rel="noreferrer">
+    <a
+      href={`https://github.com/levanify/ginoos-agent-kit/tree/main/products/${id}`}
+      target="_blank"
+      rel="noreferrer"
+    >
       Source
     </a>
   </>

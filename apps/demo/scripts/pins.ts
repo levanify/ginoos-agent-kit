@@ -10,15 +10,15 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pinned from "../kit/pins.json" with { type: "json" };
-import { repositoryOf, type SdkId } from "../kit/src/folders.ts";
-import type { Pin } from "../kit/src/pins.ts";
-import { newest, readTags } from "./tags.ts";
+import type { SdkId } from "../kit/src/folders.ts";
+import { ownRepository, type Pin, SHARED } from "../kit/src/pins.ts";
+import { newest, type Release, readTags, releasesOf } from "./tags.ts";
 
 const pins: Record<SdkId, Pin> = pinned;
 const ids = Object.keys(pins) as SdkId[];
 
-function tagsOf(id: SdkId): Map<string, string> {
-  const url = `https://github.com/levanify/${repositoryOf(id)}.git`;
+function tagsIn(repository: string): Map<string, string> {
+  const url = `https://github.com/levanify/${repository}.git`;
   const { status, stdout, stderr } = spawnSync("git", ["ls-remote", "--tags", url], {
     encoding: "utf8",
   });
@@ -26,9 +26,9 @@ function tagsOf(id: SdkId): Map<string, string> {
   return readTags(stdout);
 }
 /** The Office engine is built from Rust, so its release has it as a file. */
-async function engineOf(tag: string) {
+async function engineOf({ tag, repository = ownRepository("office") }: Release) {
   const release = await fetch(
-    `https://api.github.com/repos/levanify/${repositoryOf("office")}/releases/tags/${tag}`,
+    `https://api.github.com/repos/levanify/${repository}/releases/tags/${tag}`,
   );
   if (!release.ok) throw new Error(`Office has no release ${tag}: HTTP ${release.status}.`);
   const { assets } = (await release.json()) as {
@@ -55,20 +55,28 @@ function readChoice(text: string): [SdkId, string] {
   return [id, tag];
 }
 
+const shared = tagsIn(SHARED);
 const wrong: string[] = [];
 const next: Record<string, Pin> = {};
 for (const id of ids) {
   next[id] = pins[id];
   if (asked.size && !asked.has(id)) continue;
-  const tags = tagsOf(id);
-  const tag = isCheck ? `v${pins[id].version}` : (asked.get(id) ?? newest([...tags.keys()]));
-  const commit = tag && tags.get(tag);
-  if (!tag || !commit) wrong.push(`${id} has no release ${tag ?? "yet"}.`);
-  else if (commit !== pins[id].commit && isCheck)
-    wrong.push(`${id} ${tag} is ${commit}, and not ${pins[id].commit}.`);
-  else next[id] = { ...pins[id], version: tag.slice(1), commit };
-  if (id === "office" && tag && commit && !isCheck)
-    next[id] = Object.assign({}, next[id], { engine: await engineOf(tag) });
+  const releases = releasesOf(id, tagsIn(ownRepository(id)), shared);
+  const wanted = isCheck ? `v${pins[id].version}` : (asked.get(id) ?? newest([...releases.keys()]));
+  const release = wanted && releases.get(wanted);
+  if (!release) {
+    wrong.push(`${id} has no release ${wanted ?? "yet"}.`);
+    continue;
+  }
+  const { version, commit, repository } = release;
+  if (isCheck) {
+    if (commit !== pins[id].commit || repository !== pins[id].repository)
+      wrong.push(`${id} ${wanted} is ${commit} in ${repository ?? ownRepository(id)}.`);
+  } else
+    next[id] = {
+      ...{ version, commit, ...(repository && { repository }) },
+      ...(id === "office" && { engine: await engineOf(release) }),
+    };
 }
 if (wrong.length) {
   console.error(wrong.join("\n"));

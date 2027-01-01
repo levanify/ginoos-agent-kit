@@ -12,7 +12,8 @@ import { pretendAccess } from "../access.ts";
 const { env } = process;
 const home = env.HOME ?? "";
 const entry = process.argv[1] ?? "";
-const [, sdk = ""] = /agent-(\w+)(?:-sdk)?\//.exec(entry.slice(entry.lastIndexOf("/sdks/"))) ?? [];
+const [, sdk = ""] =
+  /^\/sdks\/(?:agent-)?(\w+)(?:-sdk)?\//.exec(entry.slice(entry.lastIndexOf("/sdks/"))) ?? [];
 const name = entry.endsWith("vite.js") ? "harness-chat" : sdk;
 const note = (what: string) => appendFileSync(join(home, "journal"), `${what} ${name}\n`);
 const isThere = (file: string) => existsSync(join(home, file));

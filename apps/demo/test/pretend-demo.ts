@@ -16,7 +16,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
-import { DOCKER, follow, PROGRAMS } from "./pretend-setup.ts";
+import { sdkFolder } from "../kit/src/pins.ts";
+import { asBefore, DOCKER, follow, programs } from "./pretend-setup.ts";
 
 const root = join(import.meta.dirname, "..");
 /** What the repository is, without what is built and fetched. */
@@ -37,10 +38,10 @@ export function pretendDemo(t: TestContext, port: number) {
       ...{ recursive: true, filter: (one) => !one.includes("node_modules") },
     });
   symlinkSync(join(root, "node_modules"), join(app, "node_modules"));
-  for (const [id, files] of Object.entries(PROGRAMS))
+  for (const [id, files] of programs)
     for (const file of files)
       put(
-        `app/sdks/${id === "kit" ? "agent-kit" : `agent-${id}-sdk`}/${file}`,
+        sdkFolder("app/sdks", id, file),
         `import ${JSON.stringify(join(root, "test/programs/pretend.ts"))};\n`,
       );
   put("app/dist/index.html", "<!doctype html><title>The demo</title>");
@@ -88,7 +89,7 @@ export function pretendDemo(t: TestContext, port: number) {
         clean = clean.replaceAll(read(`data/secrets/${name}`), `<${name}>`);
       const master = Buffer.from(read("data/secrets/access-master-key"), "hex").toString("base64");
       const password = read("data/secrets/colleague-password").slice(0, 16);
-      return clean
+      return asBefore(clean)
         .replaceAll(master, "<access-master-key, base64>")
         .replaceAll(password, "<colleague-password, 16 letters>")
         .replaceAll(

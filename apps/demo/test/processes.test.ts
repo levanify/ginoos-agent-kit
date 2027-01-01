@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -98,4 +99,24 @@ test("a key that a program prints is not in its log, also not from before", asyn
   assert.match(log, /Again: /);
   assert.match(log, /began/);
   assert.equal(log.includes(hidden), false);
+});
+
+test("an SDK is installed with its own settings of pnpm, and not with those of this repository", () => {
+  const ours = readFileSync(join(import.meta.dirname, "../../../pnpm-workspace.yaml"), "utf8");
+  const names = [...ours.matchAll(/^(\w+):/gm)]
+    .map(([, name = ""]) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`))
+    .filter((name) => name !== "packages");
+  assert.ok(names.includes("strict_dep_builds"));
+  const settings = join(import.meta.dirname, "../kit/src/settings.ts");
+  const code = `import { environment } from ${JSON.stringify(settings)}; console.log(JSON.stringify(environment))`;
+  const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+    encoding: "utf8",
+    env: {
+      ...{ PATH: process.env.PATH, npm_config_registry: "https://npm.example.com" },
+      ...Object.fromEntries(names.map((name) => [`npm_config_${name}`, "ours"])),
+    },
+  });
+  assert.equal(stderr, "");
+  const { PATH: _, ...given } = JSON.parse(stdout);
+  assert.deepEqual(given, { npm_config_registry: "https://npm.example.com" });
 });

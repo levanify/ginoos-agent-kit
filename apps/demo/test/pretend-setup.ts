@@ -14,13 +14,14 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
-import pins from "../kit/pins.json" with { type: "json" };
+import type { SdkId } from "../kit/src/folders.ts";
+import { checkoutFolder, PINS, sdkFolder } from "../kit/src/pins.ts";
 import manifest from "../package.json" with { type: "json" };
 import { outside } from "./outside.ts";
 
 const root = join(import.meta.dirname, "..");
 const main = join(root, "kit/src/main.ts");
-export const PROGRAMS: Record<string, readonly string[]> = {
+export const PROGRAMS: Record<SdkId, readonly string[]> = {
   access: ["targets/node/dist/main.js"],
   kit: ["src/main.ts"],
   sites: ["targets/node/dist/main.js"],
@@ -35,6 +36,12 @@ export const PROGRAMS: Record<string, readonly string[]> = {
   harness: ["packages/server/src/main.ts", "examples/chat/node_modules/vite/bin/vite.js"],
   "doc-parser": ["compose.yaml"],
 };
+export const programs = Object.entries(PROGRAMS) as [SdkId, readonly string[]][];
+/** The folders of SDKs that moved to the repository of all products, by the names that they had before. */
+export const asBefore = (text: string) =>
+  text
+    .replace(/\/sdks\/([a-z-]+)\/products\/\1\b/g, "/sdks/agent-$1-sdk")
+    .replaceAll("/sdks/kit/", "/sdks/agent-kit/");
 export const DOCKER = `#!/bin/sh
 echo "$* | \${POSTGRES_PASSWORD:-none} \${DOC_PARSER_KEY:-none}" >> "$HOME/docker"
 case "$*" in
@@ -80,11 +87,14 @@ export function pretendSetup(t: TestContext) {
   };
   const read = (file: string) =>
     existsSync(join(home, file)) ? readFileSync(join(home, file), "utf8") : "";
-  for (const [id, files] of Object.entries(PROGRAMS)) {
-    const sdk = `kit/.agent-kit/sdks/${id === "kit" ? "agent-kit" : `agent-${id}-sdk`}`;
+  const sdks = "kit/.agent-kit/sdks";
+  for (const [id, files] of programs) {
     for (const file of files)
-      put(`${sdk}/${file}`, `import ${JSON.stringify(join(root, "test/programs/pretend.ts"))};\n`);
-    put(`${sdk}/node_modules/.agent-kit`, pins[id as keyof typeof pins].commit);
+      put(
+        sdkFolder(sdks, id, file),
+        `import ${JSON.stringify(join(root, "test/programs/pretend.ts"))};\n`,
+      );
+    put(checkoutFolder(sdks, id, "node_modules/.agent-kit"), PINS[id].commit);
   }
   const tools = "kit/.agent-kit/tools/node_modules";
   putProgram(`${tools}/.bin/pnpm`, `#!/bin/sh\necho ${manifest.packageManager.slice(5)}`);
@@ -173,7 +183,7 @@ export function pretendSetup(t: TestContext) {
       for (const [value = "", name = ""] of secrets) clean = clean.replaceAll(value, name);
       for (const [value = "", name = ""] of ports)
         clean = clean.replace(new RegExp(`\\b${value}\\b`, "g"), name);
-      return clean.replace(/agent-kit-[0-9a-f]{8}-/g, "agent-kit-<mark>-");
+      return asBefore(clean).replace(/agent-kit-[0-9a-f]{8}-/g, "agent-kit-<mark>-");
     },
   };
 }

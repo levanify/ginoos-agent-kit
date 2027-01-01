@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { PRODUCTS, type Settings } from "@agent-access/cli";
 import type { ProjectInput } from "@agent-access/client";
 import type { Redacted } from "effect";
-import { type ProductId, sdkFolder } from "./folders.ts";
+import type { ProductId } from "./folders.ts";
+import { sdkFolder } from "./pins.ts";
 import type { Program, Reached } from "./program.ts";
 
 export interface Models {

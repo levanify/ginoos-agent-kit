@@ -32,7 +32,8 @@ const rows = Object.entries(OPTIONS).map(
 );
 export const HELP = `Sets up Agent Kit: asks a few questions, then connects and starts the products you want.
 
-  pnpm run kit [folder]     otherwise ./agent-kit
+  node dist/main.js [folder]   the file of a release. Without a folder it is ./agent-kit
+  pnpm run kit [folder]        the same, from apps/demo in the repository
 
 Run it again in the same folder to start it, or to change it. What you chose is in ${KIT}, without
 secrets: whoever has that file gets the same setup without the questions.

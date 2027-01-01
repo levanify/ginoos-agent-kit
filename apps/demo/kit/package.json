@@ -1,15 +1,25 @@
 {
   "name": "@levanify/create-agent-kit",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Sets up Agent Kit: asks a few questions, then connects and starts the products you want.",
   "type": "module",
   "license": "Apache-2.0",
-  "repository": "github:levanify/agent-kit-demo-app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "directory": "apps/demo/kit"
+  },
   "engines": {
     "node": ">=26"
   },
   "bin": "dist/main.js",
   "files": [
     "dist"
-  ]
+  ],
+  "devDependencies": {
+    "@agent-access/cli": "workspace:*",
+    "@agent-access/client": "workspace:*",
+    "@clack/prompts": "1.9.0",
+    "effect": "4.2.3"
+  }
 }

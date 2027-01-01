@@ -1,6 +1,6 @@
 /** Doc Parser runs in Docker, with its own compose file, as its README says. */
 import { Effect, Redacted } from "effect";
-import { sdkFolder } from "./folders.ts";
+import { sdkFolder } from "./pins.ts";
 import { docker, run } from "./processes.ts";
 
 /**

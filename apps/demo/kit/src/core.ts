@@ -2,7 +2,7 @@
 import { KIT_GATEWAY, type Settings } from "@agent-access/cli";
 import type { ProjectInput } from "@agent-access/client";
 import { Redacted } from "effect";
-import { sdkFolder } from "./folders.ts";
+import { sdkFolder } from "./pins.ts";
 import type { Program } from "./program.ts";
 
 export const accessProgram = (

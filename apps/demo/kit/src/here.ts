@@ -10,9 +10,10 @@ import { accessProgram, gatewayProgram, gatewaySettings, kitResource } from "./c
 import { startDocParser, stopDocParser } from "./doc-parser.ts";
 import { onFiles } from "./files.ts";
 import { allIn, chosenIn, newFolder, settingsIn } from "./folder.ts";
-import { type ProductId, type SdkId, sdkFolder } from "./folders.ts";
+import type { ProductId, SdkId } from "./folders.ts";
 import type { Kit, Who } from "./kit.ts";
 import { Operator, operatorAt } from "./operator.ts";
+import { sdkFolder } from "./pins.ts";
 import { keptPort } from "./ports.ts";
 import { dumpPostgres, startPostgres } from "./postgres.ts";
 import { allEnded, docker, run, startProgram } from "./processes.ts";

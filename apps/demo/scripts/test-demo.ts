@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startMockModel } from "../sdks/agent-harness-sdk/packages/harnesses/test/mock-model.ts";
+import { startMockModel } from "@levanify/harness-adapters/testing";
 import { nordvik } from "../test/nordvik.ts";
 import { pretendParser } from "../test/stand-ins.ts";
 

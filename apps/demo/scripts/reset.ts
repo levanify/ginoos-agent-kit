@@ -2,7 +2,7 @@
 import { rmSync } from "node:fs";
 import { NodeRuntime } from "@effect/platform-node";
 import { Console, Effect } from "effect";
-import { sdkFolder } from "../kit/src/folders.ts";
+import { sdkFolder } from "../kit/src/pins.ts";
 import { docker } from "../kit/src/processes.ts";
 import { aboutDemo } from "../server/demo.ts";
 import { sdks } from "../server/places.ts";

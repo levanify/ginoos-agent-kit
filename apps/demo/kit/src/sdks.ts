@@ -5,9 +5,9 @@ import { Effect, Result } from "effect";
 import manifest from "../../package.json" with { type: "json" };
 import { again } from "./again.ts";
 import { onFiles } from "./files.ts";
-import { isProduct, repositoryOf, type SdkId, sdkFolder } from "./folders.ts";
+import { isProduct, type SdkId } from "./folders.ts";
 import { installEngine } from "./office-engine.ts";
-import { PINS } from "./pins.ts";
+import { checkoutFolder, foldersOf, isShared, PINS, repositoryOf, sdkFolder } from "./pins.ts";
 import { run } from "./processes.ts";
 import { products, type Step } from "./products.ts";
 import { environment } from "./settings.ts";
@@ -36,6 +36,7 @@ const must = Effect.fnUntraced(function* (
 
 /** `tools`: a folder with `pnpm`, when it is not on the computer. */
 const buildSdk = Effect.fn("buildSdk")(function* (sdks: string, id: SdkId, tools: string) {
+  const top = checkoutFolder(sdks, id);
   const cwd = sdkFolder(sdks, id);
   if (id === "office") yield* again(installEngine(cwd));
   const env = {
@@ -44,17 +45,18 @@ const buildSdk = Effect.fn("buildSdk")(function* (sdks: string, id: SdkId, tools
     CI: "true",
   };
   // Some are not workspaces, and pnpm would otherwise look for one further up.
-  const alone = !existsSync(join(cwd, "pnpm-workspace.yaml"));
+  const alone = !existsSync(join(top, "pnpm-workspace.yaml"));
   for (const [command, ...args] of stepsFor(id))
     yield* must(
-      cwd,
+      // Installing at the top also builds the packages that the products share.
+      args[0] === "install" ? top : cwd,
       command === "pnpm" && alone ? [command, "--ignore-workspace", ...args] : [command, ...args],
       env,
     );
 });
 
 /** Written after everything worked, so that what was interrupted is done again. */
-const marker = (sdks: string, id: SdkId) => sdkFolder(sdks, id, "node_modules/.agent-kit");
+const marker = (sdks: string, id: SdkId) => checkoutFolder(sdks, id, "node_modules/.agent-kit");
 const builtCommit = (sdks: string, id: SdkId) =>
   onFiles(() => {
     const file = marker(sdks, id);
@@ -63,7 +65,7 @@ const builtCommit = (sdks: string, id: SdkId) =>
 
 /**
  * Brings one SDK to the pinned commit, or to what is committed in the checkout below `from`. That
- * checkout is only read. Gives the commit.
+ * checkout is only read. Of the repository of all products only this one arrives. Gives the commit.
  */
 const fetchSdk = Effect.fn("fetchSdk")(function* (
   sdks: string,
@@ -72,16 +74,23 @@ const fetchSdk = Effect.fn("fetchSdk")(function* (
 ) {
   const { commit } = PINS[id];
   if (!from && (yield* builtCommit(sdks, id)) === commit) return commit;
-  const cwd = sdkFolder(sdks, id);
+  const cwd = checkoutFolder(sdks, id);
   yield* onFiles(() => mkdirSync(cwd, { recursive: true }));
   if (!existsSync(join(cwd, ".git"))) yield* must(cwd, ["git", "init", "--quiet"]);
   const [source, wanted] = from
     ? [resolve(from, repositoryOf(id)), "HEAD"]
     : [`https://github.com/levanify/${repositoryOf(id)}.git`, commit];
-  yield* again(must(cwd, ["git", "fetch", "--quiet", "--depth", "1", source, wanted]));
+  // A folder on this computer cannot leave files out.
+  const less = isShared(id) && !from ? ["--filter=blob:none"] : [];
+  yield* again(must(cwd, ["git", "fetch", "--quiet", "--depth", "1", ...less, source, wanted]));
   // Somebody can have changed something here, and an install can too. `git stash pop` has it back.
   if (yield* must(cwd, ["git", "status", "--porcelain", "--untracked-files=no"]))
     yield* must(cwd, ["git", "stash", "push", "--quiet"]);
+  if (isShared(id)) {
+    // In two steps, because `set --cone` is not in the Git of Ubuntu 22.04.
+    yield* must(cwd, ["git", "sparse-checkout", "init", "--cone"]);
+    yield* must(cwd, ["git", "sparse-checkout", "set", ...foldersOf(id)]);
+  }
   yield* must(cwd, ["git", "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"]);
   return yield* must(cwd, ["git", "rev-parse", "HEAD"]);
 });

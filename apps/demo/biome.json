@@ -6,14 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/dist",
-      "!**/vendor",
-      "!**/*.md",
-      "!**/scripts/standard.mjs",
-      "!**/scripts/bench.mjs"
-    ]
+    "includes": ["**", "!**/dist", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",

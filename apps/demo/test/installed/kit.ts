@@ -1,4 +1,4 @@
-/** Runs the installer as people do: as a command, in a folder of its own. */
+/** Runs the installer as people do: the program of a release, in a folder of its own. */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,9 +7,11 @@ import { outside } from "../outside.ts";
 import { operatorOf } from "../person.ts";
 import { connectAgent } from "./agent.ts";
 
-const main = join(import.meta.dirname, "../../kit/src/main.ts");
+/** This version, as a release has it. */
+export const thisOne = join(import.meta.dirname, "../../kit/dist/main.js");
 
-export function newKit() {
+export function newKit(first = thisOne) {
+  let main = first;
   const folder = mkdtempSync(join(tmpdir(), "agent-kit-"));
   const read = (file: string) => readFileSync(join(folder, file), "utf8");
   function run(...options: string[]) {
@@ -21,6 +23,10 @@ export function newKit() {
   const chosen = () =>
     JSON.parse(read("agent-kit.json")) as { access: string; products: Record<string, string> };
   return {
+    /** Uses another version of the program from now on. */
+    upgrade(to: string) {
+      main = to;
+    },
     folder,
     read,
     run,

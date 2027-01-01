@@ -9,6 +9,7 @@ import { after, type TestContext, test } from "node:test";
 import { Effect, Fiber, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import catalogue from "../catalogue.json" with { type: "json" };
+import kit from "../kit/package.json" with { type: "json" };
 import { again } from "../kit/src/again.ts";
 import { ending } from "../kit/src/background.ts";
 import { kitText } from "../kit/src/chosen.ts";
@@ -17,6 +18,7 @@ import { chosenIn, keepChosen } from "../kit/src/folder.ts";
 import { KIT, productIds } from "../kit/src/folders.ts";
 import type { Kit } from "../kit/src/kit.ts";
 import { OPTIONS } from "../kit/src/options.ts";
+import { sdkFolder } from "../kit/src/pins.ts";
 import { freePort } from "../kit/src/ports.ts";
 import { products, projectFor } from "../kit/src/products.ts";
 import { running } from "../kit/src/running.ts";
@@ -212,9 +214,23 @@ test("the guide says how agents connect, and how an app links to a product", () 
 test("the guide for agents names only what the program knows", () => {
   const { stdout } = run("--help");
   const guide = readFileSync(join(root, "SETUP.md"), "utf8");
-  const commands = [...guide.matchAll(/run kit[\s\S]*?```/g)].join("\n");
-  for (const [flag] of commands.matchAll(/--[a-z][a-z-]*/g))
-    if (flag !== "--dir") assert.ok(stdout.includes(flag), flag);
+  const commands = [...guide.matchAll(/node \.\.\/create-agent-kit[\s\S]*?```/g)].join("\n");
+  for (const [flag] of commands.matchAll(/--[a-z][a-z-]*/g)) assert.ok(stdout.includes(flag), flag);
+});
+
+test("the guide downloads this version, and both programs of it have one number", () => {
+  const { name, version } = kit;
+  assert.equal(version, manifest.version);
+  const guide = readFileSync(join(root, "SETUP.md"), "utf8");
+  const file = `${name.slice(1).replace("/", "-")}-${version}.tgz`;
+  assert.ok(
+    guide.includes(`/levanify/ginoos-agent-kit/releases/download/demo-v${version}/${file} `),
+  );
+});
+
+test("the setup program installs with the pnpm of this repository", () => {
+  const top = JSON.parse(readFileSync(join(root, "../../package.json"), "utf8"));
+  assert.equal(manifest.packageManager, top.packageManager);
 });
 
 test("the guide names what the client of Agent Access needs beside it", () => {
@@ -224,6 +240,9 @@ test("the guide names what the client of Agent Access needs beside it", () => {
   const guide = readFileSync(join(root, "SETUP.md"), "utf8");
   for (const [name, version] of needed)
     assert.ok(guide.includes(`--save-exact ${name}@${version}`), `${name} ${version}`);
+  const access = sdkFolder("../agent-kit/.agent-kit/sdks", "access");
+  assert.ok(guide.includes(`pnpm --dir ${access} --filter @agent-access/client pack`));
+  assert.ok(guide.includes(`${access}/docs/connect.md`));
 });
 
 test("the catalogue has every command that people have", () => {

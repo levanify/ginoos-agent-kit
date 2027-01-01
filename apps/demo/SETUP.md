@@ -43,20 +43,20 @@ They need Node 26 or later, pnpm 10 and Git, on macOS, Linux or WSL. The program
 Put it beside their project and not inside it:
 
 ```sh
-git clone --depth 1 https://github.com/levanify/agent-kit-demo-app.git ../agent-kit-demo-app
-pnpm --dir ../agent-kit-demo-app install
-git clone --depth 1 --filter=blob:none --sparse https://github.com/levanify/agent-kit-docs.git ../agent-kit-docs
-git -C ../agent-kit-docs sparse-checkout set examples integrate reference sdks start
+mkdir -p ../create-agent-kit
+curl -fL https://github.com/levanify/ginoos-agent-kit/releases/download/demo-v0.7.0/levanify-create-agent-kit-0.7.0.tgz | tar xz -C ../create-agent-kit
+git clone --depth 1 --filter=blob:none --sparse https://github.com/levanify/ginoos-agent-kit.git ../ginoos-agent-kit
+git -C ../ginoos-agent-kit sparse-checkout set apps/docs/examples apps/docs/integrate apps/docs/reference apps/docs/sdks apps/docs/start
 ```
 
 Do not use `create-agent-kit` from npm. That is somebody else's package.
 
-All documentation is now on this computer, in `../agent-kit-docs`, without its film and pictures.
+The program is one small download, and gets only the products that they want. All documentation is now on this computer, in `../ginoos-agent-kit/apps/docs`, without its pictures.
 
 ## 3. Run it on this computer
 
 ```sh
-pnpm --dir ../agent-kit-demo-app run kit "$(cd .. && pwd)/agent-kit" \
+node ../create-agent-kit/package/dist/main.js "$(cd .. && pwd)/agent-kit" \
   --organization "Acme Bikes" --products tables,memory,harness \
   --name "Mia Holm" --email mia@example.com \
   --app "Shop=http://localhost:3000" --app-env "$PWD/.env" \
@@ -70,7 +70,7 @@ pnpm --dir ../agent-kit-demo-app run kit "$(cd .. && pwd)/agent-kit" \
 
 Run it again at any time. It changes only what differs:
 
-| To | Run `pnpm --dir ../agent-kit-demo-app run kit <folder>` with |
+| To | Run `node ../create-agent-kit/package/dist/main.js <folder>` with |
 | --- | --- |
 | Start it again, or use what you changed in `agent-kit.json` | `--background` |
 | Stop it | `--stop` |
@@ -82,10 +82,10 @@ Run it again at any time. It changes only what differs:
 
 ## 3b. Or connect products on a server
 
-Agent Access must run there already: `../agent-kit-docs/integrate/deploy.md`. The person puts its owner key in the variable `AGENT_ACCESS_OWNER_KEY` where you run commands. Set `KIT_ORIGIN` to the public address of Agent Kit, such as `https://kit.example.com`. Without it, the products are connected and Agent Kit is left out.
+Agent Access must run there already: `../ginoos-agent-kit/apps/docs/integrate/deploy.md`. The person puts its owner key in the variable `AGENT_ACCESS_OWNER_KEY` where you run commands. Set `KIT_ORIGIN` to the public address of Agent Kit, such as `https://kit.example.com`. Without it, the products are connected and Agent Kit is left out.
 
 ```sh
-pnpm --dir ../agent-kit-demo-app run kit "$(cd .. && pwd)/agent-kit" \
+node ../create-agent-kit/package/dist/main.js "$(cd .. && pwd)/agent-kit" \
   --organization "Acme Bikes" --products tables,brain --name "Mia Holm" --email mia@example.com \
   --access https://access.example.com \
   --addresses tables=https://tables.example.com,brain=https://brain.example.com
@@ -116,10 +116,10 @@ npm install --save-exact effect@4.2.3 ./vendor/agent-access-client-*.tgz
 
 pnpm has `pnpm add --save-exact` for the same. Their own code does not have to use `effect`. Then follow the way their app is built, with these:
 
-- `../agent-kit-docs/examples/app/server.js`: a whole app with sign-in and a button that works in Tables. It shows how to use the client with Node's own server or Express
-- `../agent-kit-docs/examples/app/products.js`: copy this to work in the products for a person
-- `../agent-kit-docs/integrate/your-app.md`: the same, explained. You have installed the client already
-- `../agent-kit-docs/sdks/<id>.md` for each product, and `../agent-kit-docs/reference/sdks/<id>.md` for every tool that agents have
+- `../ginoos-agent-kit/apps/docs/examples/app/server.js`: a whole app with sign-in and a button that works in Tables. It shows how to use the client with Node's own server or Express
+- `../ginoos-agent-kit/apps/docs/examples/app/products.js`: copy this to work in the products for a person
+- `../ginoos-agent-kit/apps/docs/integrate/your-app.md`: the same, explained. You have installed the client already
+- `../ginoos-agent-kit/apps/docs/sdks/<id>.md` for each product, and `../ginoos-agent-kit/apps/docs/reference/sdks/<id>.md` for every tool that agents have
 - `../agent-kit/.agent-kit/sdks/agent-access-sdk/docs/connect.md`: only if their app has items that people share with each other
 
 **A link to what the app made** goes through the sign-in of the product. Whoever is signed in to Agent Access then sees it at once, and not a page to sign in. For the address `http://localhost:4500/#a_9b88`, that is `http://localhost:4500/access/signin?return=%2F%23a_9b88`: the path and what follows it, encoded.
@@ -167,5 +167,5 @@ codex mcp login agent-kit
 
 - Each product writes to `<folder>/.agent-kit/logs/<product>.log`.
 - **"Something else already answers"**: another program uses that port. Stop it, or change the port of that product in `agent-kit.json`. Then run the setup program with `--background` again, also while the other products run.
-- More in `../agent-kit-docs/integrate/troubleshooting.md`.
+- More in `../ginoos-agent-kit/apps/docs/integrate/troubleshooting.md`.
 - If a product itself is broken, say so with the lines from its log. Do not change the code in `.agent-kit/sdks`: it is replaced with the next version.

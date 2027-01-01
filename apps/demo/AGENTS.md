@@ -5,29 +5,29 @@ tour. `kit/` is the setup program, which installs the products that somebody wan
 Nobody reads every change here, so what no check covers has to be right by itself.
 
 ```sh
-npm install --global pnpm@10.11.1        # with the Node version in .node-version
-pnpm install
-pnpm run setup harness                   # the SDK whose code this app is built with
+npm install --global pnpm@10.34.11       # with the Node version in .node-version of the repository
+../../scripts/install.sh apps/demo       # this app, and the packages that it uses
 pnpm check                               # the standard, lint, types and tests: run this before you finish. CI runs the same
 pnpm format                              # fixes what it can
 pnpm test:installed                      # installs four products and uses them through Kit, 2 minutes. CI runs it too
-pnpm run setup && pnpm build && pnpm test:demo   # the whole demo. Needs Docker. Runs every night
+pnpm test:nightly                        # the pins, the whole demo, and an upgrade. Needs Docker. Runs every night
 ```
 
-One file: `node --test test/setup.test.ts`. With `--from ..`, `pnpm run setup` and `pnpm run kit` take what is committed in
-the checkouts beside this one. `SDKS_FROM=.. pnpm test:installed` does too.
+One file: `node --test test/setup.test.ts`. With `--from ../../..`, `pnpm run setup` and `pnpm run kit` take what is
+committed in the checkouts in that folder, the one above this repository. `SDKS_FROM=../../.. pnpm test:installed` does too.
+It takes `ginoos-agent-kit` for a product whose pin names it, and the old checkout of the product for the others.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
-| `kit/src/folders.ts` | data | the list of products in their order, and where each SDK is |
+| `kit/src/folders.ts` | data | the list of products in their order |
 | `kit/src/kit.ts` | data | what somebody chose |
 | `kit/src/program.ts` | data | what is told about a program that is started |
 | `kit/src/options.ts` | data | the options of the command, and its help |
-| `kit/src/pins.ts` | data | the release of each SDK, from `kit/pins.json` |
+| `kit/src/pins.ts` | data | the release of each SDK, from `kit/pins.json`, and where it is |
 | `kit/src/stop.ts` | data | what can go wrong, with what to do about it |
 | `kit/src/products.ts` | rules | the one list of products: what each is for, how it is built and started |
 | `kit/src/core.ts` | rules | how Agent Access and Kit are started |
@@ -103,7 +103,7 @@ the checkouts beside this one. `SDKS_FROM=.. pnpm test:installed` does too.
 | There is one list of products | `test/architecture.test.ts`, the type `Record<ProductId, Product>` |
 | Adding or removing a product restarts neither Agent Access nor Kit | `test/installed/installed.test.ts` |
 | What an admin changed on the page Products stays | `test/setup.test.ts` |
-| The first start of another version copies the data before anything opens it | `test/backup.test.ts` |
+| The first start of another version copies the data before anything opens it | `test/backup.test.ts`, `test/installed/upgrade.test.ts` every night |
 | A pin is a plain release and the commit of its tag | `test/pins.test.ts`, `pnpm pins --check` every night |
 | A product gets its own settings, and never the keys of another | `test/processes.test.ts` |
 | A secret is in a file for its owner only, and is not printed | `test/kit.test.ts`, `test/elsewhere.test.ts` |

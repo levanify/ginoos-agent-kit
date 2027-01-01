@@ -27,7 +27,7 @@ const setup = Effect.gen(function* () {
       message: `"${unknown}" is not one of ${Object.keys(PINS).join(", ")}.`,
     });
   const chosen = Effect.map(aboutDemo(), ({ products }) => [
-    ...(["access", "kit", "harness", "doc-parser"] as const),
+    ...(["access", "kit", "doc-parser"] as const),
     ...products.map(({ id }) => id),
   ]);
   const ids = positionals.length ? positionals.filter(isSdk) : yield* chosen;

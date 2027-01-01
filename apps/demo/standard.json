@@ -3,7 +3,7 @@
     {
       "path": "kit/src/folders.ts",
       "kind": "data",
-      "holds": "the list of products in their order, and where each SDK is"
+      "holds": "the list of products in their order"
     },
     {
       "path": "kit/src/kit.ts",
@@ -23,7 +23,7 @@
     {
       "path": "kit/src/pins.ts",
       "kind": "data",
-      "holds": "the release of each SDK, from `kit/pins.json`"
+      "holds": "the release of each SDK, from `kit/pins.json`, and where it is"
     },
     {
       "path": "kit/src/stop.ts",
