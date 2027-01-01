@@ -106,6 +106,8 @@ export interface RunningServer {
 const now = () => DateTime.toDateUtc(DateTime.nowUnsafe());
 const print = (line: string) => Effect.runSync(Console.log(line));
 
+/** For what the database still works on. One that is gone would never say that it is done. */
+const LAST_ANSWERS = "2 seconds";
 const databaseOf = ({ databaseUrl, databasePool, dataDir }: Settings) =>
   Effect.acquireRelease(
     Effect.try({
@@ -115,7 +117,11 @@ const databaseOf = ({ databaseUrl, databasePool, dataDir }: Settings) =>
           : openSqlite(join(dataDir, "agent-access.db")),
       catch: failed,
     }),
-    (db) => Effect.promise(() => Promise.resolve(db.close())),
+    (db) =>
+      Effect.timeoutOption(
+        Effect.promise(() => Promise.resolve(db.close())),
+        LAST_ANSWERS,
+      ),
   );
 
 /** Runs until its scope closes, which undoes this from the last line to the first. */

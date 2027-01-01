@@ -22,7 +22,7 @@ import type { Account, Invitation, InvitationListed } from "./types.ts";
 const store = Effect.fnUntraced(function* (
   by: Account,
   invitation: Pick<Invitation, "organization" | "email" | "role" | "about" | "returnTo">,
-  replacing: Statement[] = [],
+  before: Statement[] = [],
   waiting?: string,
 ) {
   const { organization, email, role, about, returnTo } = invitation;
@@ -30,14 +30,17 @@ const store = Effect.fnUntraced(function* (
     return yield* refused("too_many", "This organization invited 200 times today. Try tomorrow.");
   const id = waiting ?? (yield* newId("inv"));
   const token = yield* newToken("invite");
-  yield* batch([
-    ...replacing,
+  const statements = [
+    ...before,
     sql`INSERT INTO invitations (id, token_hash, organization_id, email, role, about, return_to,
           invited_by, by_operator, created_at, expires_at)
         VALUES (${id}, ${yield* hashToken(token)}, ${organization}, ${email}, ${role}, ${about},
           ${returnTo}, ${by.id}, ${by.operator ? 1 : 0}, ${(yield* currentTime).toISOString()}, ${yield* after(14 * DAY)})`,
     yield* logged(organization, by.id, "invitation.created", { email, about, role }),
-  ]);
+  ];
+  yield* guarded(statements, () =>
+    refused("conflict", "Somebody invited them at the same moment. Try again."),
+  );
   return { id, url: `${(yield* Settings).appOrigin}/invitations/${token}` };
 });
 
@@ -71,7 +74,7 @@ export const inviteMember = Effect.fn("invitations.inviteMember")(function* (
  * proved their address once keeps the principal they got then. Nobody else is found by an address:
  * that would tell strangers who has an account here.
  */
-export const inviteToItem = Effect.fn("invitations.inviteToItem")(function* (
+const inviteOnce = Effect.fn("invitations.inviteToItem")(function* (
   by: Account,
   input: { organization: string; email: string; about: string; returnTo: string },
 ) {
@@ -110,15 +113,20 @@ export const inviteToItem = Effect.fn("invitations.inviteToItem")(function* (
       url: null,
     } satisfies Invited;
   // Invited to this item before, and the link was lost or ran out: a new link for the same principal.
-  const waiting = yield* first<{ id: string }>(
-    sql`SELECT id FROM invitations WHERE organization_id = ${organization.id} AND email = ${email}
-        AND role IS NULL AND accepted_by IS NULL AND return_to = ${input.returnTo} LIMIT 1`,
-  );
+  const same = sql`SELECT id FROM invitations WHERE organization_id = ${organization.id}
+      AND email = ${email} AND role IS NULL AND accepted_by IS NULL AND return_to = ${input.returnTo}`;
+  const waiting = yield* first<{ id: string }>(same);
+  const unused = sql`FROM invitations WHERE id = ${waiting?.id ?? ""} AND accepted_by IS NULL`;
   const about = input.about.replace(/\p{C}/gu, "").trim().slice(0, 200) || "something";
   const { id, url } = yield* store(
     by,
     { organization: organization.id, email, role: null, about, returnTo: input.returnTo },
-    waiting ? [sql`DELETE FROM invitations WHERE id = ${waiting.id} AND accepted_by IS NULL`] : [],
+    waiting
+      ? [
+          guard({ ...unused, sql: `EXISTS (SELECT 1 ${unused.sql})` }),
+          { ...unused, sql: `DELETE ${unused.sql}` },
+        ]
+      : [guard({ ...same, sql: `NOT EXISTS (${same.sql})` })],
     waiting?.id,
   );
   const mail = { email, organizationName: organization.name, about, url };
@@ -132,6 +140,12 @@ export const inviteToItem = Effect.fn("invitations.inviteToItem")(function* (
     emailed: yield* mailInvitation(by, mail),
   } satisfies Invited;
 });
+/** Again, when somebody else invited them at the same moment or they accepted: then there is one to use. */
+export const inviteToItem = (...given: Parameters<typeof inviteOnce>) =>
+  Effect.retry(inviteOnce(...given), {
+    times: 2,
+    while: (error) => error._tag === "AccessRefused" && error.code === "conflict",
+  });
 
 /** What an unused link is for. */
 export const invitationOf = Effect.fn("invitations.invitationOf")(function* (token: string) {
