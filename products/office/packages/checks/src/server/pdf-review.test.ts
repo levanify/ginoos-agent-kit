@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { pdfPages } from '@office/server'
 import { expect, it } from 'vitest'
 import { sent } from './changed-in-office.ts'
@@ -7,9 +8,7 @@ import { company, idIn, makePlace, openOffice } from './test-office.ts'
 
 it('F11 keeps PDF exports outside stale spreadsheet reviews [cap:WORK-R1]', async () => {
   const place = await makePlace(),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const office = openOffice(place, { types: [pdfPages(), notes], origin: 'http://127.0.0.1:' + port })
   try {
     await office.listen({ port })

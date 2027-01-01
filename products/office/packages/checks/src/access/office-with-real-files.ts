@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { joinedTypes, picturePainter, type Office, type ServerOptions } from '@office/server'
 import { makePlace, openOffice, somePeople, type Place } from '../server/test-office.ts'
 
@@ -12,8 +13,7 @@ export interface RealOffice {
 }
 export async function realOffice(wishes: Partial<ServerOptions> = {}): Promise<RealOffice> {
   const found = await makePlace(),
-    first = openOffice(found),
-    { port } = await first.listen({ port: 0 }),
+    port = await freePort(),
     noted: unknown[] = [],
     time = { ahead: 0 },
     clock = {
@@ -24,7 +24,6 @@ export async function realOffice(wishes: Partial<ServerOptions> = {}): Promise<R
         time.ahead += milliseconds
       },
     }
-  await first.close()
   const origin = `http://127.0.0.1:${port}`,
     place = { ...found, people: somePeople(origin) }
   const office = openOffice(place, {

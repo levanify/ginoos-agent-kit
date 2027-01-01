@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { freePort } from '@agent-kit/testing'
 import { outsideListIn, type Office, type OutsidePlace } from '@office/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fillEveryKind } from '../access/both-filled.ts'
@@ -171,10 +172,8 @@ describe('deleting an organisation', () => {
 describe('the pages around deleting an organisation', () => {
   it('V09 is asked for on a page, and undone with a button on another, and tells everybody who closed it and until when', async () => {
     const place = await makePlace(),
-      first = openOffice(place),
-      { port } = await first.listen({ port: 0 }),
+      port = await freePort(),
       origin = `http://127.0.0.1:${port}`
-    await first.close()
     const office = openOffice(place, { origin })
     await office.listen({ port })
     const its = await company(office, 'Acme & Co'),

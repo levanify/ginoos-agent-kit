@@ -59,9 +59,7 @@ describe('a letter about the end of a trial', () => {
   }
   const unclear = (): Promise<void> =>
     Promise.reject(Object.assign(new Error('The service answered with 500'), { maybeTaken: true }))
-  const planOf = async (
-    its: Company,
-  ): Promise<{ readonly first: unknown; readonly last: unknown; readonly closed: unknown } | undefined> =>
+  const planOf = async (its: Company): Promise<unknown> =>
     (
       await place.database.ask(
         'select l.first_letter_at as first, l.last_letter_at as last, o.closed_for as closed from plan l join organisation o on o.id = l.organisation_id where o.id = $1',

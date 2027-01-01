@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { type Refusal, giving } from '@office/core'
 import { OfficePackage } from '@office/ooxml'
 import { fileWorkers, joinedTypes, type Office, type Reply } from '@office/server'
@@ -37,9 +38,7 @@ export type Files = Awaited<ReturnType<typeof openFiles>>
 export async function openFiles() {
   const place: Place = await makePlace(),
     types = await joinedTypes(fontFolder),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const origin = `http://127.0.0.1:${port}`
   const office: Office = openOffice(place, {
     types,

@@ -1,4 +1,5 @@
 import { request } from 'node:http'
+import { freePort } from '@agent-kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { justMe } from '@agent-access/client'
 import { createServer, limits, type Office } from '@office/server'
@@ -12,9 +13,7 @@ describe('what another website, or a request that lies, can do', () => {
   let place: Place, office: Office, web: Browser, origin: string, acme: Company
   beforeAll(async () => {
     place = await makePlace()
-    const first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+    const port = await freePort()
     origin = `http://127.0.0.1:${port}`
     office = openOffice(place, { origin })
     await office.listen({ port })
@@ -47,9 +46,7 @@ describe('what another website, or a request that lies, can do', () => {
     return { who, page: await who.post('/access/signin', new URLSearchParams({ return: next, key }), headers) }
   }
   beforeAll(async () => {
-    const first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+    const port = await freePort()
     at = `http://127.0.0.1:${port}`
     mine = createServer({
       database: { owner: place.database.owner, password: place.database.password },

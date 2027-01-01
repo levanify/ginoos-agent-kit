@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { keyFrom, type Office } from '@office/server'
 import { Browser, type Page } from '../server/browser.ts'
@@ -27,9 +28,7 @@ describe('who sees what an organisation uses, and who brings a closed one back',
   let place: Place, office: Office, origin: string, acme: Company, rival: Company, ben: Caller, former: Caller
   beforeAll(async () => {
     place = await makePlace()
-    const first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+    const port = await freePort()
     origin = `http://127.0.0.1:${port}`
     office = openOffice(place, { origin })
     await office.listen({ port })
