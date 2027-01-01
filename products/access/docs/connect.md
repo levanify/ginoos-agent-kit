@@ -6,7 +6,7 @@ of it in one small app.
 ## Install the client
 
 It is not on npm yet. Take `agent-access-client-<version>.tgz` from the
-[latest release](https://github.com/levanify/agent-access-sdk/releases/latest), and put the file into yours:
+[latest release](https://github.com/levanify/agent-access-sdk/releases/tag/v0.5.1), and put the file into yours:
 
 ```bash
 pnpm add ./vendor/agent-access-client-0.5.1.tgz
@@ -23,7 +23,7 @@ above.
 
 ## 1. Register it
 
-In this repository, with the address of your Agent Access:
+In `products/access` of this repository, with the address of your Agent Access:
 
 ```bash
 pnpm agent-access connect --server https://access.example.com

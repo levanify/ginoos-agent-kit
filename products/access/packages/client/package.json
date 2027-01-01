@@ -10,39 +10,30 @@
     "./dist/share-element.js"
   ],
   "exports": {
-    ".": "./src/index.ts",
-    "./share-element": "./src/share-element.ts",
-    "./testing": "./src/testing.ts",
-    "./effect": "./src/effect/index.ts",
-    "./effect/testing": "./src/effect/testing.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./share-element": {
+      "types": "./dist/share-element.d.ts",
+      "default": "./dist/share-element.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./effect": {
+      "types": "./dist/effect/index.d.ts",
+      "default": "./dist/effect/index.js"
+    },
+    "./effect/testing": {
+      "types": "./dist/effect/testing.d.ts",
+      "default": "./dist/effect/testing.js"
+    }
   },
   "files": [
     "dist"
   ],
-  "publishConfig": {
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "./share-element": {
-        "types": "./dist/share-element.d.ts",
-        "default": "./dist/share-element.js"
-      },
-      "./testing": {
-        "types": "./dist/testing.d.ts",
-        "default": "./dist/testing.js"
-      },
-      "./effect": {
-        "types": "./dist/effect/index.d.ts",
-        "default": "./dist/effect/index.js"
-      },
-      "./effect/testing": {
-        "types": "./dist/effect/testing.d.ts",
-        "default": "./dist/effect/testing.js"
-      }
-    }
-  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "pnpm run build"
@@ -51,6 +42,7 @@
     "effect": "4.2.3"
   },
   "devDependencies": {
-    "effect": "4.2.3"
+    "effect": "4.2.3",
+    "typescript": "7.1.2"
   }
 }

@@ -14,9 +14,10 @@ const run = (command: string, ...args: string[]) =>
 
 beforeAll(async () => {
   product = await mkdtemp(join(tmpdir(), "agent-access-product-"));
-  // One after the other: the second builds the first again.
+  // Without building them again, because other tests read `dist` at the same time.
+  const pack = ["pack", "--config.ignore-scripts=true", "--pack-destination", product];
   for (const name of NAMES)
-    execFileSync("pnpm", ["pack", "--pack-destination", product], {
+    execFileSync("pnpm", pack, {
       cwd: join(ROOT, "packages", name),
     });
   const files = await readdir(product);

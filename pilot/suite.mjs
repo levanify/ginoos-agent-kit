@@ -13,7 +13,7 @@ import {
   join as invite,
   organization,
   World,
-} from "../../agent-access-sdk/packages/core/test/support.ts";
+} from "../products/access/packages/core/test/support.ts";
 import { gateway } from "../tests/gateway.ts";
 
 export const host = (port) => `http://127.0.0.1:${port}`;

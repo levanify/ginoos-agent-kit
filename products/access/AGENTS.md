@@ -1,11 +1,11 @@
-# Working in this repository
+# Working on Agent Access
 
 Read `docs/design.md` first. Then make the change, and run `pnpm check` until it passes. It is what CI runs, and it
 decides whether a change is done. Nobody reads every change, so what it does not check has to be right by itself.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | `targets/node/src/sqlite.ts` | index | SQLite as the database |
 | `targets/node/test/` | tests | the tests of the server on Node |
 | `examples/` | script | a project with everything in it |
-| `scripts/` | script | the standard and the benchmark |
+| `scripts/` | script | what a release attaches, and a look at the image |
 
 | Kind | What it is | May import |
 | --- | --- | --- |
@@ -164,14 +164,14 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | Who gets which products in Kit is what a short model says, for every combination | `packages/core/test/permitted.test.ts`, more of it at night |
 | What somebody had begun with an account is over once the address is proved, and what is taken away is gone when we say so | `packages/core/test/taking-back.ts`, `packages/core/test/ending.ts` |
 | Released migration steps never change, and a database of 0.2.3 opens | `packages/core/test/upgrade.ts` |
-| At most 500 lines in a file. Longer ones only shrink | `scripts/standard.mjs`, `standard.json` |
+| At most 500 lines in a file. Longer ones only shrink | `../../scripts/standard.mjs`, `standard.json` |
 
 ## Judgment
 
 Nothing fails when you skip these, so read them.
 
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not
-  change the check. `scripts/standard.mjs` and `guard.yml` are copies from agent-kit.
+  change the check.
 - Behaviour belongs in `packages/core`. If a fix is only needed on one database, the port is leaking.
 - A server and its projects are upgraded apart. A new field of the API is optional for the reader.
 - What servers have stored keeps working. Append a migration step, never edit one that was released.
@@ -182,8 +182,10 @@ Nothing fails when you skip these, so read them.
   them that others know. A function names in its type the services that it touches, so keep those few.
 - Never log or store: tokens, secrets, passwords, or what somebody typed.
 - Comments say why, not what. No dead code, no speculative options.
-- Releases are plain numbers. All packages have the same one.
+- Releases are plain numbers. `package.json` here and all packages have the same one.
+- Other products import the client by name, from its `dist`. What they call stays as it is. After a change of it, run
+  `pnpm build` before you check a product that uses it.
 
-Commands: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm format`
-fixes what it can, `pnpm dev` starts the server. After a change of SQL also run
-`pnpm --filter @agent-access/node test:containers packages/core targets`, which needs Docker.
+Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`.
+`pnpm format` fixes what it can, `pnpm dev` starts the server. The tests read the client from `dist`, so `pnpm test` builds
+first. After a change of SQL also run `pnpm test:containers`, which starts its own Postgres in Docker.

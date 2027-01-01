@@ -87,7 +87,7 @@ network, it answers nobody there for 15 minutes.
 
 ## Agent Kit
 
-[Agent Kit](https://github.com/levanify/agent-kit) is one address through which agents use several products. Connect
+[Agent Kit](../../../README.md) is one address through which agents use several products. Connect
 it like any project, once for a server:
 
 ```bash

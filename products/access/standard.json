@@ -496,7 +496,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "the standard and the benchmark"
+      "holds": "what a release attaches, and a look at the image"
     }
   ],
   "old": []

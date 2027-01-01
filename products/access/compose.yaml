@@ -6,9 +6,12 @@
 #
 # For production, put NODE_ENV=production, APP_ORIGIN, MASTER_KEY and OWNER_KEY in `.env`
 # and a proxy that ends TLS in front.
+name: agent-access-sdk
 services:
   server:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/access/Dockerfile
     image: agent-access
     ports: ["127.0.0.1:${PORT:-8788}:${PORT:-8788}"]
     environment:

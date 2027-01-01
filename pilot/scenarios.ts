@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Schema } from "effect";
-import type { Browser } from "../../agent-access-sdk/packages/core/test/support.ts";
+import type { Browser } from "../products/access/packages/core/test/support.ts";
 import { editText, panelEdit, picker, sitePreview } from "./editor.ts";
 
 interface Scenario {
