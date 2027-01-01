@@ -2,7 +2,7 @@
 
 Every product keeps its data in Postgres, through `@agent-kit/database` (`packages/database`). The same SQL runs in two
 places: on a server, or built into the process ([PGlite](https://pglite.dev)) for people who run one product by
-themselves. A product adds the packed file to `vendor/`, as it does with `@agent-access/client`.
+themselves. A product names it in its package.json as `workspace:*`, as it does with `@agent-access/client`.
 
 ```ts
 const db = await openDatabase({ url, name: "kanban", migrations: MIGRATIONS, pool, sqlite: OLD });

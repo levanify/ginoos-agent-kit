@@ -51,7 +51,7 @@ delete `tests/released/contract.json` and write it again.
 
 ## 3. Connect it
 
-1. In the `agent-access-sdk` folder, with the server running, `pnpm agent-access connect` asks for the name, address and handle.
+1. In the folder `products/access`, with the server running, `pnpm agent-access connect` asks for the name, address and handle.
    Put the three settings into `.env` in place of `OWNER_KEY`.
 2. `pnpm agent-access permit "<name>" --to "<organization>" --scopes read,write` lets an organization use it through Kit. Kit
    itself needs no change.

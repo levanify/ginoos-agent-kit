@@ -8,7 +8,7 @@ pnpm test:browser   # after a change in public/. Set CHROMIUM to your browser, o
 pnpm try            # your change at work, without secrets: calls, pictures, or a server. scripts/try.ts has examples
 pnpm bench          # does search find the right note? Compares with evals/baselines, and --against main
 pnpm test:update    # records new tools and database steps in tests/released
-pnpm test:kit       # with the real Agent Access and Kit, if agent-access-sdk and agent-kit are next to this folder
+pnpm test:kit       # with the real Agent Access and Kit, from this repository
 node --test tests/store.test.ts   # one file
 ```
 

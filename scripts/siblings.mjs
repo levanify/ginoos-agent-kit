@@ -20,9 +20,9 @@ const BUILD = {
   "agent-office-sdk": ["bun", "--bun", "run", "--filter", "@office/app", "build"],
 };
 const NEEDS = {
-  suite: ["access", "tables", "whiteboard", "brain", "memory", "video"],
-  links: ["access", "harness", "kanban", "crm"],
-  pilot: ["access", "office", "sites"],
+  suite: ["tables", "whiteboard", "brain", "memory", "video"],
+  links: ["harness", "kanban", "crm"],
+  pilot: ["office", "sites"],
 };
 const part = NEEDS[process.argv.slice(2).find((word) => Object.hasOwn(NEEDS, word))];
 const pinned = readFileSync(join(here, "pilot/revisions.txt"), "utf8")

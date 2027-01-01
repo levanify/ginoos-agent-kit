@@ -19,18 +19,18 @@ Open [localhost:4610](http://localhost:4610) and enter the temporary owner key p
 
 ## Work with your organization
 
-1. Start [Agent Access](https://github.com/levanify/agent-access-sdk) and sign in as its operator. Create an organization and invite your colleagues.
-2. In **the Agent Access checkout**, register this product with the address people will visit. Use HTTPS outside local development.
+1. Start [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) and sign in as its operator. Create an organization and invite your colleagues.
+2. In `products/access`, register this product with the address people will visit. Use HTTPS outside local development.
 
    ```sh
    pnpm agent-access connect --server http://localhost:8788 --name Kanban --handle kanban --url http://localhost:4610 --scopes read,write --out kanban.env
    ```
 
-3. In **this checkout**, build the app and start it with the generated file. Keep the file outside the repository. Leave OWNER_KEY and HOST_APP settings unset.
+3. In this folder, build the app and start it with the generated file. Keep the file outside the repository. Leave OWNER_KEY and HOST_APP settings unset.
 
    ```sh
    pnpm build
-   node --env-file=../agent-access-sdk/kanban.env dist/server.js
+   node --env-file=../access/kanban.env dist/server.js
    ```
 
    The connection uses `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET`. For a reverse proxy set `ORIGIN` to the registered public origin. The server listens on `HOST` (default 127.0.0.1) and `PORT` (default 4610). Where the boards are kept is [below](#where-the-boards-are-kept).

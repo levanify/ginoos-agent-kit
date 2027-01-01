@@ -3,5 +3,4 @@ data/
 .env
 *.log
 *.tgz
-!vendor/*.tgz
 .DS_Store
