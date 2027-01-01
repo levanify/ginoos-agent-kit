@@ -12,6 +12,12 @@
       "category": "Productivity"
     },
     {
+      "name": "agent-memory",
+      "source": "./products/memory/plugins/agent-memory",
+      "description": "One memory you own, shared by every AI agent you use. Recalls what matters and saves each turn to your own agent-memory server.",
+      "category": "Productivity"
+    },
+    {
       "name": "agent-sites",
       "source": "./products/sites/plugin",
       "description": "Build and edit small websites that keep their data and that any of your AI agents can open and change.",
