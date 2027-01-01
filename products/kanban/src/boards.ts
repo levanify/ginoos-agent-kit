@@ -2,66 +2,41 @@
 import {
   Database,
   type DatabaseError,
-  DatabaseErrors,
   type DatabaseService,
   once,
 } from "@agent-kit/database/effect";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
-import {
-  apply,
-  concerned,
-  emptyProject,
-  need,
-  told,
-  validate,
-} from "./engine.js";
-import type {
-  Change,
-  Event,
-  Filter,
-  Notice,
-  Project,
-  Session,
-  Task,
-} from "./model.js";
-import {
-  Conflict,
-  Forbidden,
-  Invalid,
-  Missing,
-  type Refused,
-} from "./refusals.js";
+import { apply, concerned, emptyProject, need, told, validate } from "./engine.js";
+import type { Change, Event, Filter, Notice, Project, Session, Task } from "./model.js";
+import { Conflict, Forbidden, Invalid, Missing, type Refused } from "./refusals.js";
 import { ROLE } from "./schema.js";
 import { select } from "./select.js";
 
 export type Listed = Pick<Project, "key" | "name" | "archived" | "revision">;
 
+/** What needs the database, which can be away for a moment. Every action says so by itself. */
+type Stored<A, E = never> = Effect.Effect<A, E | DatabaseError>;
 /** What one visitor can do in one organization. */
 export interface Workspace {
-  readonly get: (project: string) => Effect.Effect<Project, Missing>;
-  readonly commit: (change: Change) => Effect.Effect<Event, Refused>;
+  readonly get: (project: string) => Stored<Project, Missing>;
+  readonly commit: (change: Change) => Stored<Event, Refused>;
   /**
    * The IDs of everybody whom a change can assign or notify. A host with a large directory needs only these people,
    * and the actor, as `members` of the session that commits it, and names in `asked` for whom it looked.
    */
-  readonly concerns: (change: Change) => Effect.Effect<string[]>;
-  readonly unread: Effect.Effect<number>;
+  readonly concerns: (change: Change) => Stored<string[]>;
+  readonly unread: Stored<number>;
   /** The latest 100 before this ID. */
-  readonly inbox: (before?: number) => Effect.Effect<Notice[], Invalid>;
+  readonly inbox: (before?: number) => Stored<Notice[], Invalid>;
   /** Up to this ID and with it. */
-  readonly markRead: (
-    through: number,
-  ) => Effect.Effect<{ updated: number }, Invalid | Forbidden>;
-  readonly list: Effect.Effect<Listed[]>;
-  readonly search: (
-    filter: Filter,
-    project?: string,
-  ) => Effect.Effect<Task[], Missing>;
+  readonly markRead: (through: number) => Stored<{ updated: number }, Invalid | Forbidden>;
+  readonly list: Stored<Listed[]>;
+  readonly search: (filter: Filter, project?: string) => Stored<Task[], Missing>;
   readonly history: (
     project: string,
     after?: number,
     limit?: number,
-  ) => Effect.Effect<Event[], Invalid | Missing>;
+  ) => Stored<Event[], Invalid | Missing>;
 }
 
 /** JSON that this file wrote. It was checked before, so that old projects open whatever is asked of new ones. */
@@ -88,28 +63,17 @@ export const membership = (s: Session) =>
     "Organization membership required",
   );
 
-const isFault = (error: unknown): error is DatabaseError =>
-  DatabaseErrors.some((Kind) => error instanceof Kind);
 function workspaceOf(db: DatabaseService, s: Session): Workspace {
   const org = s.organization;
   /** As the role that sees the rows of this organization and no others. */
   const own = {
     as: { role: ROLE, settings: { "app.org": org } },
   };
-  /**
-   * The only way to the database. Callers can do nothing about a fault of it: they hear that it failed, and the log
-   * has the rest.
-   */
+  /** The only way to the database. */
   const inOrg = <A, E, R>(work: Effect.Effect<A, E, R>, lock?: string) =>
-    db
-      .transaction(work, { ...own, lock })
-      .pipe(Effect.catchIf(isFault, Effect.die));
+    db.transaction(work, { ...own, lock });
   const inboxLock = JSON.stringify(["inbox", org]);
-  const outcome = Effect.fnUntraced(function* (
-    operation: string,
-    at: string,
-    revision?: number,
-  ) {
+  const outcome = Effect.fnUntraced(function* (operation: string, at: string, revision?: number) {
     yield* db.run(
       "INSERT INTO outcomes(org,actor,connection,trace,operation,revision,at) VALUES($1,$2,$3,$4,$5,$6,$7)",
       [
@@ -129,10 +93,7 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
   const stored = (project: string) =>
     db
       .rows(Snapshot)
-      .one("SELECT snapshot FROM projects WHERE org=$1 AND project=$2", [
-        org,
-        project,
-      ])
+      .one("SELECT snapshot FROM projects WHERE org=$1 AND project=$2", [org, project])
       .pipe(Effect.map((row) => row?.snapshot));
   const find = (project: string) => inOrg(stored(project));
   const get = Effect.fn("Boards.get")(function* (project: string) {
@@ -148,19 +109,12 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
     );
 
   /** Makes the change, in the transaction that holds the lock of its project. */
-  const change = Effect.fnUntraced(function* (
-    cmd: Change,
-    token: string | null,
-  ) {
+  const change = Effect.fnUntraced(function* (cmd: Change, token: string | null) {
     const { project, edits, expectedRevision } = cmd;
     const isNew = edits[0]?.type === "createProject";
     const current = yield* stored(project);
-    if (!current && !isNew)
-      return yield* new Missing({ message: "Unknown project" });
-    if (
-      expectedRevision !== undefined &&
-      expectedRevision !== (current?.revision ?? 0)
-    )
+    if (!current && !isNew) return yield* new Missing({ message: "Unknown project" });
+    if (expectedRevision !== undefined && expectedRevision !== (current?.revision ?? 0))
       return yield* new Conflict(
         isNew
           ? { message: "Project key already in use" }
@@ -178,9 +132,7 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
     const changes: Event["edits"] = [];
     for (const action of edits) {
       const previous =
-        "task" in action
-          ? p.tasks.find((t) => t.id === action.task)?.assignee
-          : null;
+        "task" in action ? p.tasks.find((t) => t.id === action.task)?.assignee : null;
       const item = yield* Effect.fromResult(apply(p, action, s, at));
       changes.push(item ? { action, task: item.id } : { action });
       if (!item) continue;
@@ -194,10 +146,7 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
         reason,
       });
       for (const recipient of to)
-        if (
-          recipient !== s.actor.id &&
-          s.members.some((m) => m.id === recipient)
-        )
+        if (recipient !== s.actor.id && s.members.some((m) => m.id === recipient))
           notices.push({ to: recipient, notice });
     }
     yield* Effect.fromResult(validate(p));
@@ -210,14 +159,7 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
     );
     yield* db.run(
       "INSERT INTO history(org,project,revision,token,payload,event) VALUES($1,$2,$3,$4,$5,$6)",
-      [
-        org,
-        project,
-        revision,
-        token,
-        token ? JSON.stringify(cmd) : null,
-        JSON.stringify(event),
-      ],
+      [org, project, revision, token, token ? JSON.stringify(cmd) : null, JSON.stringify(event)],
     );
     yield* outcome("commit", at, revision);
     if (notices.length) {
@@ -240,9 +182,7 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
         return yield* new Invalid({
           message: "A Kit commit needs requestId and expectedRevision",
         });
-      const token = requestId
-        ? JSON.stringify([s.actor.id, s.actor.agent?.id, requestId])
-        : null;
+      const token = requestId ? JSON.stringify([s.actor.id, s.actor.agent?.id, requestId]) : null;
       return yield* once(
         {
           ...own,
@@ -255,15 +195,12 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
             find: () =>
               db
                 .rows(Done)
-                .one(
-                  "SELECT payload,event FROM history WHERE org=$1 AND project=$2 AND token=$3",
-                  [org, project, token],
-                )
-                .pipe(
-                  Effect.map(
-                    (row) => row && { print: row.payload, answer: row.event },
-                  ),
-                ),
+                .one("SELECT payload,event FROM history WHERE org=$1 AND project=$2 AND token=$3", [
+                  org,
+                  project,
+                  token,
+                ])
+                .pipe(Effect.map((row) => row && { print: row.payload, answer: row.event })),
             keep: () => Effect.void,
           },
         },
@@ -276,25 +213,21 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
               message: "Request ID already used with different edits",
             }),
         ),
-        Effect.catchIf(isFault, Effect.die),
         Effect.provideService(Database, db),
       );
     }),
-    concerns: ({ project, edits }) =>
-      Effect.map(find(project), (p) => concerned(p, edits)),
+    concerns: ({ project, edits }) => Effect.map(find(project), (p) => concerned(p, edits)),
     unread: db
       .rows(Count)
-      .one(
-        "SELECT count(*) AS n FROM inbox WHERE org=$1 AND recipient=$2 AND NOT seen",
-        [org, s.actor.id],
-      )
+      .one("SELECT count(*) AS n FROM inbox WHERE org=$1 AND recipient=$2 AND NOT seen", [
+        org,
+        s.actor.id,
+      ])
       .pipe(
         Effect.map((row) => row?.n ?? 0),
         (work) => inOrg(work),
       ),
-    inbox: Effect.fn("Boards.inbox")(function* (
-      before = Number.MAX_SAFE_INTEGER,
-    ) {
+    inbox: Effect.fn("Boards.inbox")(function* (before = Number.MAX_SAFE_INTEGER) {
       if (!Number.isSafeInteger(before))
         return yield* new Invalid({ message: "Invalid notification ID" });
       const rows = yield* inOrg(
@@ -316,7 +249,8 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
           "UPDATE inbox SET seen=true WHERE org=$1 AND recipient=$2 AND id<=$3 AND NOT seen",
           [org, s.actor.id, through],
         );
-        if (updated) yield* outcome("markRead", yield* now);
+        const at = yield* now;
+        if (updated) yield* outcome("markRead", at);
         return { updated };
       });
       return yield* inOrg(mark, inboxLock);
@@ -329,21 +263,12 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
         revision,
       })),
     ),
-    search: Effect.fn("Boards.search")(function* (
-      filter: Filter,
-      project?: string,
-    ) {
-      const all = project
-        ? [yield* get(project)]
-        : (yield* projects).filter((p) => !p.archived);
+    search: Effect.fn("Boards.search")(function* (filter: Filter, project?: string) {
+      const all = project ? [yield* get(project)] : (yield* projects).filter((p) => !p.archived);
       const today = (yield* now).slice(0, 10);
       return all.flatMap((p) => select(p, filter, today));
     }),
-    history: Effect.fn("Boards.history")(function* (
-      project: string,
-      after = 0,
-      limit = 100,
-    ) {
+    history: Effect.fn("Boards.history")(function* (project: string, after = 0, limit = 100) {
       yield* get(project);
       if (
         !Number.isSafeInteger(after) ||
@@ -373,17 +298,14 @@ export class Boards extends Context.Service<
     readonly ping: Effect.Effect<void, DatabaseError>;
     readonly in: (session: Session) => Effect.Effect<Workspace, Forbidden>;
   }
->()("agent-kanban/Boards") {
-  static readonly layer = Layer.effect(
-    Boards,
-    Effect.map(Database, (db) =>
-      Boards.of({
-        ping: Effect.asVoid(db.one("SELECT 1")),
-        in: (session) =>
-          Effect.fromResult(membership(session)).pipe(
-            Effect.map(() => workspaceOf(db, session)),
-          ),
-      }),
-    ),
-  );
-}
+>()("agent-kanban-sdk/boards") {}
+export const boardsLayer = Layer.effect(
+  Boards,
+  Effect.map(Database, (db) =>
+    Boards.of({
+      ping: Effect.asVoid(db.one("SELECT 1")),
+      in: (session) =>
+        Effect.fromResult(membership(session)).pipe(Effect.map(() => workspaceOf(db, session))),
+    }),
+  ),
+);

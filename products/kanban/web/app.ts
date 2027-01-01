@@ -1,5 +1,5 @@
-import { select } from "../src/select.js";
 import type { Project } from "../src/model.js";
+import { select } from "../src/select.js";
 import type { Action } from "./actions.ts";
 import { whoAmI } from "./api.ts";
 import { btn, taskButton } from "./controls.ts";
@@ -21,14 +21,11 @@ import { apiIn, react } from "./perform.ts";
 import { dispatch, now, onChange, warn } from "./store.ts";
 import { card, tabs, today } from "./views.ts";
 
-const orElse = <T>(list: T[], none: string) =>
-  list.length ? list : html`<p>${none}</p>`;
+const orElse = <T>(list: T[], none: string) => (list.length ? list : html`<p>${none}</p>`);
 const list = (title: string, content: Html) => open({ title, content });
 const api = () => apiIn(now().organization);
-const isIn = <T extends object>(
-  list: T,
-  name: string,
-): name is string & keyof T => Object.hasOwn(list, name);
+const isIn = <T extends object>(list: T, name: string): name is string & keyof T =>
+  Object.hasOwn(list, name);
 
 /** On a phone, the menu is over the board. */
 const showBoard = () => document.body.classList.remove("show");
@@ -57,10 +54,7 @@ const anywhere = {
     dispatch({ type: "project", key });
   },
   async inbox(before: string) {
-    const notes = await api()(
-      "inbox",
-      before ? { before: Number(before) } : {},
-    );
+    const notes = await api()("inbox", before ? { before: Number(before) } : {});
     const [latest] = notes,
       oldest = notes.at(-1);
     list(
@@ -69,9 +63,7 @@ const anywhere = {
         notes.map((n) =>
           taskButton(
             n.task,
-            html`<span
-                >${!n.seen && "● "}${n.author.name} · ${n.reason} ·
-                ${n.at.slice(0, 10)}</span
+            html`<span>${!n.seen && "● "}${n.author.name} · ${n.reason} · ${n.at.slice(0, 10)}</span
               ><b>${n.task} ${n.title}</b>`,
           ),
         ),
@@ -89,10 +81,7 @@ const anywhere = {
     const tasks = await api()("search", {
       filter: { assignee: now().space.actor.id, closed: false },
     });
-    list(
-      "My open tasks",
-      html`${orElse(tasks.map(card), "No open tasks assigned to you.")}`,
-    );
+    list("My open tasks", html`${orElse(tasks.map(card), "No open tasks assigned to you.")}`);
   },
   archive() {
     const { project, space } = now();
@@ -195,8 +184,7 @@ document.onclick = (e) => {
 /** The task that is being dragged. */
 let drag = "";
 function unmark() {
-  for (const el of document.querySelectorAll(".over"))
-    el.classList.remove("over");
+  for (const el of document.querySelectorAll(".over")) el.classList.remove("over");
 }
 document.ondragstart = (e) => {
   const task = closest(e, ".card")?.dataset.value;
@@ -243,19 +231,12 @@ document.onchange = (e) => {
 /** Shows what others changed, unless that would disturb what somebody is doing. */
 async function refresh() {
   const { dialog, run } = now();
-  if (
-    dialog ||
-    drag ||
-    document.hidden ||
-    document.activeElement?.tagName === "INPUT"
-  )
-    return;
+  if (dialog || drag || document.hidden || document.activeElement?.tagName === "INPUT") return;
   const space = await api()("workspace", {});
   dispatch({ type: "looked", run, space });
 }
 /** Every 15 seconds, and never two at once: a server that is silent would get more and more of them. */
-const watch = () =>
-  setTimeout(() => void refresh().catch(warn).finally(watch), 15_000);
+const watch = () => setTimeout(() => void refresh().catch(warn).finally(watch), 15_000);
 onChange(react);
 whoAmI().then((me) => {
   dispatch({ type: "started", me });

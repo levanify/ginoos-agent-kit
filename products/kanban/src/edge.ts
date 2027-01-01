@@ -1,11 +1,6 @@
 /** The two doors: HTTP for the page and for programs, and MCP for agents. The order of the checks matters. */
 import { createHash } from "node:crypto";
-import {
-  type AgentIdentity,
-  type Identity,
-  People,
-  traceOf,
-} from "@agent-access/client/effect";
+import { type AgentIdentity, type Identity, People, traceOf } from "@agent-access/client/effect";
 import {
   type Ask,
   type Entered,
@@ -22,24 +17,15 @@ import { files, textFile } from "@agent-kit/product/effect/node";
 import { Context, Effect, Result, Schema } from "effect";
 import type { Me } from "./calls.js";
 import { key } from "./model.js";
-import {
-  accessFailures,
-  Forbidden,
-  Invalid,
-  Missing,
-  sayProblems,
-} from "./refusals.js";
+import { accessFailures, Forbidden, Invalid, Missing, sayProblems } from "./refusals.js";
 import { isWell, tools } from "./tools.js";
 import { Visitor } from "./visitor.js";
 
-const web = (name: string) => new URL("./web/" + name, import.meta.url);
-const Version = Schema.fromJsonString(
-  Schema.Struct({ version: Schema.String }),
-);
+/** What the build made of `web/`, also for a test, which runs the source. */
+const web = (name: string) => new URL("../dist/web/" + name, import.meta.url);
+const Version = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const { version } = Result.getOrThrow(
-  Schema.decodeUnknownResult(Version)(
-    textFile(new URL("../package.json", import.meta.url)),
-  ),
+  Schema.decodeResult(Version)(textFile(new URL("../package.json", import.meta.url))),
 );
 const html = textFile(web("panel.html"));
 const mimeType = "text/html;profile=mcp-app";
@@ -68,9 +54,7 @@ const About = Schema.Struct({
   task: Schema.optional(Schema.Unknown),
 });
 const isKey = Schema.is(key);
-const isTask = Schema.is(
-  Schema.String.check(Schema.isPattern(/^[A-Z][A-Z0-9]{0,11}-\d+$/)),
-);
+const isTask = Schema.is(Schema.String.check(Schema.isPattern(/^[A-Z][A-Z0-9]{0,11}-\d+$/)));
 
 export const kanban = product({
   name: "agent-kanban",
@@ -114,7 +98,7 @@ export const kanban = product({
         kit:
           no.status < 500
             ? { refused: "request" }
-            : no.status === 500
+            : no.status === 500 || ("maybeSaved" in no && no.maybeSaved)
               ? { unconfirmed: true }
               : {},
         error: { code: no.code },
@@ -141,30 +125,20 @@ const signedIn = Effect.fnUntraced(function* (ask: Ask) {
     ? yield* people.agent(request).pipe(Effect.catchTags(accessFailures))
     : yield* people.who(request).pipe(Effect.catchTags(accessFailures));
   if (!who)
-    return yield* respond(
-      url.pathname === "/" ? people.ask(request) : text("Sign in", 401),
-    );
+    return yield* respond(url.pathname === "/" ? people.ask(request) : text("Sign in", 401));
   // What somebody typed is not saved for somebody else, who signed in in another tab.
   const member = header("x-member");
-  if (member && member !== who.person.id)
-    return yield* respond(text("Sign in", 401));
+  if (member && member !== who.person.id) return yield* respond(text("Sign in", 401));
   return who;
 });
 
 function visitorFrom(who: Who, organization: string, trace: string | null) {
   const membership = who.organizations.find((o) => o.id === organization);
   if (!membership || !who.principals.includes(`organization:${organization}`))
-    return Result.fail(
-      new Forbidden({ message: "Select an organization you belong to" }),
-    );
+    return Result.fail(new Forbidden({ message: "Select an organization you belong to" }));
   const agent = agentOf(who);
-  if (
-    agent &&
-    (agent.organization !== organization || !agent.scopes.includes("read"))
-  )
-    return Result.fail(
-      new Forbidden({ message: "Agent cannot access this organization" }),
-    );
+  if (agent && (agent.organization !== organization || !agent.scopes.includes("read")))
+    return Result.fail(new Forbidden({ message: "Agent cannot access this organization" }));
   const { id, name } = who.person;
   return Result.succeed(
     Visitor.of({
@@ -182,8 +156,7 @@ export const kanbanApp = (origin: string) => {
   /** From here on everything is a POST, and a page of another place cannot send one. */
   const asking = Effect.fnUntraced(function* (ask: Ask) {
     const who = yield* signedIn(ask);
-    if (ask.request.method !== "POST")
-      return yield* respond(text("POST required", 405));
+    if (ask.request.method !== "POST") return yield* respond(text("POST required", 405));
     if (!isAgent(ask) && ask.header("origin") !== origin)
       return yield* respond(text("Origin required", 403));
     return who;
@@ -196,9 +169,7 @@ export const kanbanApp = (origin: string) => {
       ("organization" in who ? who.organization : who.organizations[0]?.id);
     if (typeof organization !== "string")
       return yield* new Forbidden({ message: "An organization is required" });
-    const visitor = yield* Effect.fromResult(
-      visitorFrom(who, organization, traceOf(ask.request)),
-    );
+    const visitor = yield* Effect.fromResult(visitorFrom(who, organization, traceOf(ask.request)));
     const agent = agentOf(who);
     const entered: Entered<Visitor> = {
       scopes: visitor.write ? ["read", "write"] : ["read"],
@@ -210,8 +181,7 @@ export const kanbanApp = (origin: string) => {
     };
     return entered;
   });
-  const missing = (ask: Ask) =>
-    Effect.as(enter(ask), text("404 Not Found", 404));
+  const missing = (ask: Ask) => Effect.as(enter(ask), text("404 Not Found", 404));
 
   const page = textFile(web("index.html"));
   return httpApp({
@@ -219,13 +189,9 @@ export const kanbanApp = (origin: string) => {
     refusals: kanban.refusals,
     open: [
       route("GET", "/healthz", () =>
-        Effect.map(isWell, (ok) =>
-          Response.json({ ok }, { status: ok ? 200 : 503 }),
-        ),
+        Effect.map(isWell, (ok) => Response.json({ ok }, { status: ok ? 200 : 503 })),
       ),
-      route("GET", "/favicon.ico", () =>
-        Effect.succeed(new Response(null, { status: 204 })),
-      ),
+      route("GET", "/favicon.ico", () => Effect.succeed(new Response(null, { status: 204 }))),
     ],
     before: Effect.fnUntraced(function* ({ request, header }) {
       const source = header("origin");
@@ -278,11 +244,9 @@ export const kanbanApp = (origin: string) => {
           `/api/${action.name}`,
           Effect.fnUntraced(function* (ask) {
             const entered = yield* enter(ask);
-            if (action.tool === false && isAgent(ask))
-              return text("404 Not Found", 404);
-            const body = Schema.decodeUnknownResult(
-              Schema.fromJsonString(Schema.Unknown),
-            )(yield* ask.text);
+            if (action.tool === false && isAgent(ask)) return text("404 Not Found", 404);
+            const sent = yield* ask.text;
+            const body = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(sent);
             const { data } = yield* perform(
               kanban,
               action,
@@ -314,9 +278,7 @@ export const cutOff = Effect.fnUntraced(function* (
   const { pathname } = new URL(url);
   // Another path could be somebody's words.
   const path = paths.includes(pathname) ? pathname : "another address";
-  yield* Effect.logError(
-    `${method} ${path} was cut: the boards closed before it was done`,
-  );
+  yield* Effect.logError(`${method} ${path} was cut: the boards closed before it was done`);
   const no =
     path === "/mcp"
       ? {

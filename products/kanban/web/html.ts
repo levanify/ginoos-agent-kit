@@ -10,8 +10,7 @@ class Markup {
 }
 export type Html = Markup;
 /** `false`, `null` and `undefined` show nothing. */
-type Value =
-  Html | string | number | false | null | undefined | readonly Value[];
+type Value = Html | string | number | false | null | undefined | readonly Value[];
 
 const escaped = (text: string) =>
   text
@@ -28,9 +27,7 @@ function shown(value: Value): string {
 }
 /** Escapes every value that is not markup itself. */
 export const html = (parts: TemplateStringsArray, ...values: Value[]) =>
-  new Markup(
-    parts.reduce((text, part, i) => text + shown(values[i - 1]) + part),
-  );
+  new Markup(parts.reduce((text, part, i) => text + shown(values[i - 1]) + part));
 
 export function show(place: Element, content: Html) {
   place.innerHTML = content.toString();

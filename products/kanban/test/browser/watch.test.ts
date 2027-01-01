@@ -1,7 +1,7 @@
 /** An open page goes on looking for what others changed, whatever one look ends with. */
 import assert from "node:assert/strict";
-import test from "node:test";
 import type { Route } from "@playwright/test";
+import { test } from "vitest";
 import { board } from "./board.ts";
 import { chrome } from "./chrome.ts";
 
@@ -39,9 +39,7 @@ for (const [name, [fault, said]] of Object.entries(faults))
     await page.clock.runFor(40_000);
     if (name === "never answers") assert.equal(asked, 1);
     // What the page says goes away after some seconds of its clock, so it is looked for after each one.
-    const words = page
-      .locator("#toast")
-      .filter({ hasText: said, visible: true });
+    const words = page.locator("#toast").filter({ hasText: said, visible: true });
     for (let second = 0; second < 60 && !(await words.count()); second++)
       await page.clock.runFor(1_000);
     assert.equal(await words.count(), 1);

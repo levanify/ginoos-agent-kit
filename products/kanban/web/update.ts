@@ -28,10 +28,7 @@ const load =
   (model: Model): Next => {
     const { organization, current } = model;
     const run = model.run + 1;
-    return [
-      { ...model, run },
-      [{ type: "load", run, key: key ?? current, organization, task }],
-    ];
+    return [{ ...model, run }, [{ type: "load", run, key: key ?? current, organization, task }]];
   };
 const switchTo = (key: string, task?: string) => (model: Model) =>
   load(key, task)({ ...model, tab: "Board", filter: {} });
@@ -45,8 +42,7 @@ const close =
 /** The session is over: whoever is here now may not see this workspace. A form keeps what was typed in it. */
 function fail({ message, code }: Failure, title = "") {
   return (model: Model): Next => {
-    if (code !== "signedOut")
-      return [model, [{ type: "warn", text: title + message }]];
+    if (code !== "signedOut") return [model, [{ type: "warn", text: title + message }]];
     const { name } = model.me.person;
     return [
       { ...model, ended: true },
@@ -86,8 +82,7 @@ function giveUp(model: Model, job: Job, error: Failure): Next {
   const title = isClosed && !model.ended ? job.title + ": " : "";
   return fail(error, title)(withoutJob(model, job));
 }
-const finish = (model: Model, job: Job) =>
-  then(close(job.dialog)(withoutJob(model, job)), load());
+const finish = (model: Model, job: Job) => then(close(job.dialog)(withoutJob(model, job)), load());
 
 /** Where a task is, for a click, which counts if that is still so. */
 const placeOf = (project: Project, edit: Edit) => {
@@ -136,15 +131,10 @@ function changed(
 }
 
 /** An answer to a change that this page sent. */
-function answered(
-  model: Model,
-  job: Job,
-  message: Extract<Message, { job: number }>,
-): Next {
+function answered(model: Model, job: Job, message: Extract<Message, { job: number }>): Next {
   switch (message.type) {
     case "saved": {
-      if (job.work.type !== "project" || !isOpen(model, job.dialog))
-        return finish(model, job);
+      if (job.work.type !== "project" || !isOpen(model, job.dialog)) return finish(model, job);
       const next = close(job.dialog)(withoutJob(model, job));
       return then(next, switchTo(job.change.project));
     }
@@ -171,17 +161,11 @@ function answered(
       return changed(withPeople(model, message.people), job, message);
   }
 }
-const withPeople = (
-  model: Model,
-  more: readonly { id: string; name: string }[],
-) =>
+const withPeople = (model: Model, more: readonly { id: string; name: string }[]) =>
   more.length
     ? {
         ...model,
-        people: new Map([
-          ...model.people,
-          ...more.map(({ id, name }) => [id, name] as const),
-        ]),
+        people: new Map([...model.people, ...more.map(({ id, name }) => [id, name] as const)]),
       }
     : model;
 
@@ -222,9 +206,7 @@ export function update(model: Model, message: Message): Next {
         project: message.project,
         current: message.project?.key ?? "",
         // The page shows now whether a click without an answer was done. The same click later is a new one.
-        jobs: model.jobs.filter(
-          ({ work, state }) => work.type !== "click" || state !== "lost",
-        ),
+        jobs: model.jobs.filter(({ work, state }) => work.type !== "click" || state !== "lost"),
       };
       return [next, task === undefined ? [] : [{ type: "openTask", id: task }]];
     }
@@ -233,9 +215,7 @@ export function update(model: Model, message: Message): Next {
         model.stage === "starting" ? { ...model, stage: "failed" } : model,
       );
     case "looked":
-      return message.run !== model.run ||
-        dialog ||
-        same(message.space, model.space)
+      return message.run !== model.run || dialog || same(message.space, model.space)
         ? stay(model)
         : load()(model);
     case "tab":
@@ -254,9 +234,7 @@ export function update(model: Model, message: Message): Next {
     case "task": {
       const { id } = message;
       const [key = ""] = id.split("-");
-      return key === model.current
-        ? [model, [{ type: "openTask", id }]]
-        : switchTo(key, id)(model);
+      return key === model.current ? [model, [{ type: "openTask", id }]] : switchTo(key, id)(model);
     }
     case "organization":
       return switchTo("")({
@@ -286,8 +264,7 @@ export function update(model: Model, message: Message): Next {
       if (waiting) return waiting;
       const { draft, requestId } = message;
       const { edits } = plan(draft, shown, draft.before);
-      if (typeof edits === "string")
-        return [model, [{ type: "warn", text: edits }]];
+      if (typeof edits === "string") return [model, [{ type: "warn", text: edits }]];
       const hushed: Next = [model, [{ type: "hush" }]];
       if (!edits.length) return then(then(hushed, close(id)), load());
       return then(hushed, (model) =>
@@ -321,9 +298,7 @@ export function update(model: Model, message: Message): Next {
       const { id, edit, requestId } = message;
       const before = model.jobs.find(
         ({ work, change }) =>
-          work.type === "click" &&
-          change.project === project.key &&
-          same(work.edit, edit),
+          work.type === "click" && change.project === project.key && same(work.edit, edit),
       );
       return (
         repeat(model, before) ??

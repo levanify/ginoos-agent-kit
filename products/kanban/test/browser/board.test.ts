@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { board, on } from "./board.ts";
 import { chrome } from "./chrome.ts";
 
@@ -19,21 +19,12 @@ test("a task is made, moved, filtered and seen by its assignee", async (t) => {
   await button("Create task").click();
   const card = page.locator(".card").filter({ hasText: "First issue" });
   await card.dragTo(page.locator('[data-column="doing"] header'));
-  await page
-    .locator('[data-column="doing"] .card')
-    .filter({ hasText: "First issue" })
-    .click();
+  await page.locator('[data-column="doing"] .card').filter({ hasText: "First issue" }).click();
   await page.getByText("From browser").waitFor();
   const [task] = await w.search({ text: "First issue" });
   assert.deepEqual(
     [task?.column, task?.assignee, task?.priority, task?.due, task?.checklist],
-    [
-      "doing",
-      ben.id,
-      "urgent",
-      "2030-01-02",
-      [{ title: "Update guide", done: false }],
-    ],
+    ["doing", ben.id, "urgent", "2030-01-02", [{ title: "Update guide", done: false }]],
   );
   await button("Close").click();
   await button("Filter").click();

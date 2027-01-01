@@ -2,11 +2,12 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buffer } from "node:stream/consumers";
-import type { TestContext } from "node:test";
-import type { Browser, Page } from "@playwright/test";
 import { pretendPeople } from "@agent-access/client/testing";
-import { demoBoard } from "../../dist/demo.js";
-import { application } from "../../dist/http.js";
+import { atEnd } from "@agent-kit/testing";
+import type { Browser, Page } from "@playwright/test";
+import type { TestContext } from "vitest";
+import { demoBoard } from "../../src/demo.ts";
+import { application } from "../../src/http.ts";
 import { openKanban } from "../support.ts";
 import { newPage } from "./chrome.ts";
 
@@ -18,9 +19,10 @@ const serverOf = (answer: Answer) =>
     const said = await answer(
       new Request(`http://${headers.host}${url}`, {
         method,
-        headers: Object.entries(headers).map(
-          ([name, value]): [string, string] => [name, String(value)],
-        ),
+        headers: Object.entries(headers).map(([name, value]): [string, string] => [
+          name,
+          String(value),
+        ]),
         ...(method === "POST" ? { body: await buffer(asked) } : {}),
       }),
     );
@@ -53,11 +55,8 @@ export async function board(t: TestContext, browser: Browser) {
   const forBen = db.for({ ...session, actor: { id: ben.id, name: "Ben Lee" } });
   await w.commit(demoBoard(Date.now(), ana.id));
   answer = application(db, people, origin).fetch;
-  t.after(() => server.close());
-  async function as(
-    person: { cookie: string },
-    prepare = async (_page: Page) => {},
-  ) {
+  atEnd(t, () => server.close());
+  async function as(person: { cookie: string }, prepare = async (_page: Page) => {}) {
     const page = await newPage(t, browser);
     await prepare(page);
     const [name = "", value = ""] = person.cookie.split("=");

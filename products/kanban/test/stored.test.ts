@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { roleStep } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
-import { type Change, Kanban, type Session } from "../dist/index.js";
-import { MIGRATIONS, ROLE } from "../dist/schema.js";
+import { atEnd } from "@agent-kit/testing";
+import { test } from "vitest";
+import { type Change, Kanban, type Session } from "../src/index.ts";
+import { MIGRATIONS, ROLE } from "../src/schema.ts";
 
 const released = new URL("released/", import.meta.url);
 const ana = { id: "a", name: "Ana" },
@@ -23,10 +24,7 @@ const session: Session = {
 
 const versions = readdirSync(released)
   .filter((x) => x.endsWith(".sql"))
-  .map((file) => [
-    file.replace(".sql", ""),
-    readFileSync(new URL(file, released), "utf8"),
-  ]);
+  .map((file) => [file.replace(".sql", ""), readFileSync(new URL(file, released), "utf8")]);
 /** Each file is a SQLite database as a release left it, and moves to Postgres. Never edit one. */
 for (const [version, content] of [
   ...versions,
@@ -40,13 +38,11 @@ for (const [version, content] of [
     old.close();
     const { url, remove } = await testDatabase();
     const open = () =>
-      url === "memory:"
-        ? Kanban.open(path)
-        : Kanban.open(url, { sqliteFile: path });
+      url === "memory:" ? Kanban.open(path) : Kanban.open(url, { sqliteFile: path });
     // It moves once. The second time there is nothing to move.
     await (await open()).close();
     const db = await open();
-    t.after(async () => {
+    atEnd(t, async () => {
       await db.close();
       await remove();
       rmSync(folder, { recursive: true });
@@ -79,11 +75,7 @@ for (const [version, content] of [
         },
       ],
     };
-    assert.equal(
-      (await w.commit(first)).revision,
-      1,
-      "The retry is not a new change",
-    );
+    assert.equal((await w.commit(first)).revision, 1, "The retry is not a new change");
     assert.equal((await w.get("WEB")).revision, 2);
     const [task] = await w.search((await w.get("WEB")).views[0]?.filter);
     assert.equal(task?.title, "Old");
