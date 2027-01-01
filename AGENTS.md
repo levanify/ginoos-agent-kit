@@ -85,8 +85,8 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `src/address.ts` | data | which address of a product Kit takes |
 | `src/model.ts` | data | what Kit takes of the answer of a product, its errors, and the entries of its log |
 | `src/settings.ts` | settings | the settings of Kit |
-| `scripts/` | script | the plugins for Claude and Codex, the fleet, and what agents run |
-| `standard/` | script | what all repositories must have |
+| `scripts/` | script | the plugins for Claude and Codex, the standard, and what agents run |
+| `standard/` | script | examples of settings that meet the standard |
 
 | Kind | What it is | May import |
 | --- | --- | --- |
@@ -125,7 +125,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | The plugins for Claude and Codex | `scripts/plugins.ts` |
 | A test of what an agent observes | `tests/`, with the stand-ins in `tests/support.ts` |
 | A test with real products | `pilot/`, with `pilot/suite.mjs` |
-| What all repositories must have | `standard/standard.mjs`, then `pnpm fleet --write` |
+| What Kit and all products must have | `scripts/standard.mjs` |
 
 ## Rules
 
@@ -141,7 +141,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | Tools that only a panel may call never reach a model | `tests/gateway.test.ts` |
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
 | `packages/product` has no dependencies and runs in a browser, but for `check.ts`. Only `src/effect/` uses Effect, and only its `node.ts` uses Node | `packages/product/test/check.test.ts` |
-| All repositories have the same standard | the guard on each pull request, and `pnpm fleet` every night |
+| Kit and all products meet the same standard, the one on `main` | the guard on each pull request |
 | No known way around the standard works | `tests/standard.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
 | The examples of `docs/effect.md` compile and meet the standard | `tests/effect-guide.test.ts` |
 | Folders that have moved to Effect stay moved, and imports go only where the map allows | the standard, from `standard.json` |

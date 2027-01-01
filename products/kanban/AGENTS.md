@@ -118,7 +118,7 @@ the shortest story that breaks a rule.
 These need judgment:
 
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check. `../../scripts/standard.mjs` judges every product: its original is `../../standard/standard.mjs`.
+  the check. `../../scripts/standard.mjs` judges every product.
 - A change goes through `commit`: one transaction, all or nothing, with history and notices. Never wait for Agent Access in it. Do not add a second way to write a project.
 - An agent acts as its person, never with more rights, and its changes carry its name.
 - Refuse with a class of `src/refusals.ts` and a message that says what to do. Anything else that fails is a bug, and its text is not shown.

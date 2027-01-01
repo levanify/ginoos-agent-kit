@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * What every Agent Kit repository must have so that an agent can work in it unsupervised.
- * The original is standard/standard.mjs in the repository of Agent Kit. Its copy in scripts/ is the one that judges.
  * A product in products/ or apps/ of that repository is judged alone, as if it were a repository: node ../../scripts/standard.mjs
  * What the whole repository has once stands at the top: the lockfile, the version of Node, the workflows and this file.
  * Run: node scripts/standard.mjs [folder] [--prove] [--write]. Exceptions live in standard.json, each with a reason and an end date.
@@ -37,7 +36,7 @@ const today = new Date().toISOString().slice(0, 10);
 const DAY = 86_400_000;
 const latest = new Date(Date.now() + 92 * DAY).toISOString().slice(0, 10);
 for (const { rule, path, reason, until } of settings.exceptions ?? [])
-  if (["settings", "copies", "exceptions", "ci", "check", "lint", "proof", "map", "effect"].includes(rule))
+  if (["settings", "guard", "exceptions", "ci", "check", "lint", "proof", "map", "effect"].includes(rule))
     problems.push(["exceptions", path, `There is no exception from "${rule}". It guards the other rules.`]);
   else if (!rule || !path || !reason || !/^\d{4}-\d\d-\d\d$/.test(until ?? ""))
     problems.push(["exceptions", path, "Give each exception in standard.json a rule, a path, a reason and an `until` date."]);
@@ -85,7 +84,7 @@ const skipped = [/(^|\/)(vendor|dist|node_modules|reference|fixtures|generated)\
 const ours = files.filter(
   (path) => !skipped.some((pattern) => pattern.test(path)) && !(settings.skip ?? []).some((start) => path.startsWith(start)),
 );
-const code = ours.filter((path) => /\.[cm]?[jt]sx?$/i.test(path) && !path.endsWith("scripts/standard.mjs") && !path.endsWith("standard/standard.mjs"));
+const code = ours.filter((path) => /\.[cm]?[jt]sx?$/i.test(path) && !path.endsWith("scripts/standard.mjs"));
 const isTest = (path) => /(^|\/)(tests?|e2e|evals|checks|pilot)\/|\.(test|spec)\./.test(path);
 
 // 1. An agent reads one guide, and it says where things go and what enforces each rule.
@@ -179,18 +178,14 @@ else if (gate) {
   if (when && !/^(\$\{\{\s*)?(always\(\)|!cancelled\(\))(\s*\}\})?$/.test(when.replace(/^["']|["']$/g, "").trim())) report("ci", ".github/workflows", "Remove `if` from the job `check`. A job that is left out counts as passed.");
 }
 
-// 4. The rules themselves are the same everywhere. The workflow `guard` runs the copy on `main` against a pull request.
-const COPIES = { "scripts/standard.mjs": "standard/standard.mjs", ".github/workflows/guard.yml": ".github/workflows/guard.yml" };
-const judge = resolve(import.meta.dirname, "..");
-for (const [path, original] of isInside ? [] : Object.entries(COPIES)) {
-  if (!files.includes(path)) report("copies", path, "Copy it unchanged from agent-kit: `pnpm fleet --write` there.");
-  // Git keeps a link as a line of its own. Read through it, any file could look like the original.
-  else if (tracked.some((line) => line.startsWith("120000") && line.endsWith(`\t${path}`))) report("copies", path, "Put the file itself here, and not a link to it.");
-  // agent-kit has the originals.
-  else if (onMain("standard/standard.mjs") === undefined && judge !== root && ![onMain(path), readFileSync(join(judge, original), "utf8")].includes(read(path))) {
-    const latest = await fetch(`https://raw.githubusercontent.com/levanify/ginoos-agent-kit/main/${original}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
-    if (!latest?.ok || (await latest.text()) !== read(path)) report("copies", path, "Put the original from agent-kit back. A repository cannot change the rules that judge it.");
-  }
+// 4. The workflow `guard` runs the standard of `main` against a pull request. So a change cannot change what judges it.
+const GUARD = ".github/workflows/guard.yml";
+if (!isInside) {
+  if (!files.includes(GUARD)) report("guard", GUARD, "Put it back. It lets the standard of `main` judge a pull request.");
+  // Git keeps a link as a line of its own. Read through it, any file could look right.
+  else if (tracked.some((line) => line.startsWith("120000") && line.endsWith(`\t${GUARD}`))) report("guard", GUARD, "Put the file itself here, and not a link to it.");
+  else if (!/^on:\s*\n {2}pull_request:\s*$/m.test(read(GUARD)) || !/^ {4}uses: levanify\/ginoos-agent-kit\/\.github\/workflows\/judge\.yml@main\s*$/m.test(read(GUARD)) || /^\s*(if|paths|paths-ignore|branches|types|continue-on-error):/m.test(read(GUARD)))
+    report("guard", GUARD, "Let it call `judge.yml@main` for every pull request, without a condition.");
 }
 
 // 3. The compiler refuses what an agent gets wrong most often.
@@ -819,7 +814,7 @@ const MISTAKES = [
 ];
 const NEEDS = 'import { Effect } from "effect";\n';
 const WORK = `${NEEDS}declare const work: Effect.Effect<number, "no">;\n`;
-/** The rules of Effect, one mistake for each kind of rule. Each goes into every folder and file of the map where the rule holds. */
+/** The rules of Effect, one mistake for each kind of rule. Each goes into every folder and file of the map where the rule holds. The last word is a name that a folder can leave out of its types. Then nobody can use it there, and that is as good as the rule. */
 const EFFECT_MISTAKES = [
   ["floatingEffect", `${NEEDS}Effect.log("lost");\nexport const planted = 1;\n`, "an Effect that never runs"],
   ["missingEffectError", `${WORK}export const planted: Effect.Effect<number> = work;\n`, "an error that is left out"],
@@ -827,10 +822,10 @@ const EFFECT_MISTAKES = [
   ["tryCatchInEffectGen", `${NEEDS}export const planted = Effect.gen(function* () {\n  try {\n    return yield* Effect.succeed(1);\n  } catch {\n    return 0;\n  }\n});\n`, "try and catch in an Effect"],
   ["globalErrorInEffectFailure", `${NEEDS}export const planted = Effect.fail(new Error("no"));\n`, "a failure without a type"],
   ["asyncFunction", "export const planted = async () => 1;\n", "an async function"],
-  ["globalFetch", 'export const planted = () => fetch("https://example.com");\n', "a plain fetch"],
-  ["globalTimers", "export const planted = () => setTimeout(() => {}, 10);\n", "a timer"],
+  ["globalFetch", 'export const planted = () => fetch("https://example.com");\n', "a plain fetch", "fetch"],
+  ["globalTimers", "export const planted = () => setTimeout(() => {}, 10);\n", "a timer", "setTimeout"],
   ["globalDate", "export const planted = () => Date.now();\n", "the clock of the computer"],
-  ["processEnv", "export const planted = process.env.PORT;\n", "a setting that is read anywhere"],
+  ["processEnv", "export const planted = process.env.PORT;\n", "a setting that is read anywhere", "process"],
   ["missingConcurrencyOption", `${NEEDS}export const planted = Effect.forEach([1, 2], (n) => Effect.succeed(n));\n`, "many things at once without a limit"],
   ["unstableApiUsage", 'import { HttpClient } from "effect/http";\nexport const planted = HttpClient.get("https://example.com");\n', "an unstable part of Effect"],
 ];
@@ -838,7 +833,7 @@ const scriptsOnMain = JSON.parse(onMain("package.json") ?? "{}").scripts;
 const changed =
   JSON.stringify(scriptsOnMain) !== JSON.stringify(scripts) ||
   files.some((path) => /(^|\/)(tsconfig[^/]*\.json|biome\.jsonc?|\.oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
-if (process.argv.includes("--prove") || (judge === top && !problems.length && changed)) {
+if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === top && !problems.length && changed)) {
   /** One folder of each part that has code of the product. */
   const places = new Map();
   for (const path of code.filter((each) => /\.tsx?$/.test(each) && !/\.d\.ts$/.test(each) && !isTest(each) && !/^(scripts|examples?)\//.test(each) && each.includes("/")))
@@ -870,7 +865,7 @@ if (process.argv.includes("--prove") || (judge === top && !problems.length && ch
     if (by === "typecheck")
       left.push(...[...moved].flatMap(([part, { folder, kind }], at) => {
         const off = [...(LOOSE[kind] ?? []), ...(isPlain(join(folder, "planted-by-standard.ts")) ? PLAIN_RULE : []), ...(isShared(join(folder, "x")) ? ["unstableApiUsage", ...WRAPPED] : [])];
-        return EFFECT_MISTAKES.filter(([rule]) => !off.includes(rule)).map(([rule, text, what], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`\\(${rule}(InEffect)?\\)`), path: join(folder, `planted-effect-${at}-${index}.ts`) }));
+        return EFFECT_MISTAKES.filter(([rule]) => !off.includes(rule)).map(([rule, text, what, name], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`\\(${rule}(InEffect)?\\)${name ? `|Cannot find name '${name}'` : ""}`), path: join(folder, `planted-effect-${at}-${index}.ts`) }));
       }));
     const all = left.length;
     // One command can hide the next, so what was noticed is taken out and the rest is tried again.

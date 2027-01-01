@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { promisify } from "node:util";
 
-const CHECK = "standard/standard.mjs";
+const CHECK = "scripts/standard.mjs";
 type Settings = Record<string, unknown>;
 
 /** This repository as if it were on `main`. */
@@ -38,7 +38,6 @@ const asOnMain = () => {
   git("update-ref refs/remotes/origin/main HEAD");
 };
 asOnMain();
-// The copy in scripts/ and effect.json follow the original in a pull request of their own.
 execFileSync(process.execPath, [CHECK, main, "--write"], { stdio: "pipe" });
 asOnMain();
 
@@ -61,21 +60,10 @@ async function judge(
     };
     const remove = (path: string) => rmSync(join(folder, path));
     const link = (to: string, path: string) => symlinkSync(join(folder, to), join(folder, path));
-    /** Every other repository has only a copy of the standard. */
-    const product = () => {
-      remove("standard/standard.mjs");
-      inside(folder)("add -A");
-      inside(folder)(
-        "-c user.name=Test -c user.email=test@example.com commit -qm product --no-gpg-sign",
-      );
-      inside(folder)("update-ref refs/remotes/origin/main HEAD");
-      mkdirSync(join(folder, "standard"), { recursive: true });
-    };
     change({
       edit,
       remove,
       link,
-      product,
       settings: (now) => edit("standard.json", () => JSON.stringify(now)),
     });
     inside(folder)("add -A");
@@ -95,7 +83,6 @@ type Change = (folder: {
   edit: Edit;
   remove: (path: string) => void;
   link: (to: string, path: string) => void;
-  product: () => void;
   settings: (now: Settings) => void;
 }) => void;
 type Edit = (path: string, by: (text: string) => string) => void;
@@ -304,27 +291,33 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     ({ link }) => link("README.md", "docs/readme.md"),
   ],
   "no guard": [
-    /guard\.yml[\s\S]*Copy it unchanged/,
+    /guard\.yml\s+Put it back/,
     ({ edit, remove }) => {
       edit("README.md", (text) => `${text}\n`);
       remove(".github/workflows/guard.yml");
     },
   ],
-  "a link in place of the standard": [
-    /scripts\/standard\.mjs\s+Put the file itself here, and not a link to it\.\s/,
-    ({ link, product, remove }) => {
-      product();
-      remove("scripts/standard.mjs");
-      link("standard/standard.mjs", "scripts/standard.mjs");
+  "a link in place of the guard": [
+    /guard\.yml\s+Put the file itself here, and not a link to it\.\s/,
+    ({ edit, link, remove }) => {
+      edit("other.yml", () => "name: Guard\n");
+      remove(".github/workflows/guard.yml");
+      link("other.yml", ".github/workflows/guard.yml");
     },
   ],
-  "a standard of its own": [
-    /cannot change the rules that judge it/,
-    ({ edit, product }) => {
-      product();
-      edit("scripts/standard.mjs", () => "console.log('All good');\n");
-      edit("standard/standard.mjs", () => "// As if this were agent-kit.\n");
-    },
+  "a guard that calls another judge": [
+    /guard\.yml\s+Let it call `judge\.yml@main`/,
+    ({ edit }) =>
+      edit(".github/workflows/guard.yml", (text) =>
+        text.replace("judge.yml@main", "judge.yml@mine"),
+      ),
+  ],
+  "a guard that does not always run": [
+    /guard\.yml\s+Let it call `judge\.yml@main`/,
+    ({ edit }) =>
+      edit(".github/workflows/guard.yml", (text) =>
+        text.replace("  pull_request:", '  pull_request:\n    paths: ["src/**"]'),
+      ),
   ],
 };
 

@@ -1,7 +1,6 @@
 name: Judge
 # guard.yml calls this at `main`. So a pull request cannot change what judges it.
-# It takes the standard that the repository has on `main` and runs it over the files of the change. It never runs those files.
-# Only a change that brings the newest standard, exactly as it is here on `main`, is judged by that one.
+# It takes the standard of `main` and runs it over the files of the change. It never runs those files.
 on:
   workflow_call:
 permissions:
@@ -24,13 +23,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: rules/.node-version
+      # The program that judges is the one of `main`. The one of the change is only looked at.
       - run: |
           git -C change fetch --quiet --depth=1 origin main:refs/remotes/origin/main
-          # The original counts for a change that takes it, because it can differ from the one before in what it asks for, and before `main` has any.
-          # A link is no copy of it, whatever it leads to.
-          if { [ -L change/scripts ] || [ -L change/scripts/standard.mjs ] || ! cmp --silent change/scripts/standard.mjs rules/standard/standard.mjs; } && git -C change show origin/main:scripts/standard.mjs > standard.mjs; then mv standard.mjs rules/standard/standard.mjs; fi
           failed=0
           for folder in change change/products/* change/apps/*; do
-            if [ "$folder" = change ] || [ -f "$folder/package.json" ]; then node rules/standard/standard.mjs "$folder" || failed=1; fi
+            if [ "$folder" = change ] || [ -f "$folder/package.json" ]; then node rules/scripts/standard.mjs "$folder" || failed=1; fi
           done
           exit "$failed"

@@ -18,7 +18,7 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 
 const here = resolve(import.meta.dirname, "..");
-export const STANDARD = join(here, "standard/standard.mjs");
+export const STANDARD = join(here, "scripts/standard.mjs");
 export type Line = { path: string; kind: string; holds: string };
 export const MAP: Line[] = [
   { path: "src/note.ts", kind: "data", holds: "a note, and what can go wrong with it" },

@@ -313,6 +313,24 @@ describe("The standard for Effect", { concurrency: 6 }, () => {
     const { passed, says } = await product.standard("--prove");
     assert.ok(passed, says);
   });
+  test("takes a name that a folder has no types for as a mistake that was noticed", async () => {
+    await using product = copyOf(main);
+    product.write("words/count.ts", "export const count = (text: string) => text.length;\n");
+    line(product, { path: "words/", kind: "rules", holds: "counting, without Node and a browser" });
+    product.write(
+      "words/tsconfig.json",
+      JSON.stringify({
+        ...{ extends: ["../tsconfig.json", "../effect.json"], include: ["."] },
+        compilerOptions: { lib: ["ES2024"], types: [] },
+      }),
+    );
+    product.edit("package.json", (text) =>
+      text.replace("effect-tsgo tsc -p .", "effect-tsgo tsc -p . && effect-tsgo tsc -p words"),
+    );
+    await product.standard("--write");
+    const { passed, says } = await product.standard("--prove");
+    assert.ok(passed, says);
+  });
   test("says when a check cannot run at all, and does not blame the code", async () => {
     const broken = '#!/bin/sh\necho "Error: Cannot find module effect-tsgo"\nexit 1\n';
     const { says } = await judged(

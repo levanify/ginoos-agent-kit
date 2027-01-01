@@ -107,4 +107,4 @@ These need judgment:
 - Look at what you built: call it as each person with `pnpm try`, and take a picture after a change of the page or panel.
 - A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
 - Releases are plain numbers. Raise `version` in `package.json`, merge, and publish a GitHub release `notes-v0.2.0`. The first part is the name of the folder.
-- `../../scripts/standard.mjs` judges every product. Its original is `../../standard/standard.mjs`.
+- `../../scripts/standard.mjs` judges every product.

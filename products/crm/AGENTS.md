@@ -130,7 +130,7 @@ memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI d
 - What people wrote is never in a log. An unexpected error is logged by its name and its place only.
 - Members are never deleted, because records and history name them. Whoever left is `former`.
 - The digest of a receipt is made from the method, the path and the data. Old keys stop working if that changes.
-- `../../scripts/standard.mjs` judges every product. Its original is `../../standard/standard.mjs`.
+- `../../scripts/standard.mjs` judges every product.
 - Tests run on the source, and say what a person or an agent can observe. Start with one that fails.
 - Releases are plain numbers. Write what changed for users in `CHANGELOG.md`. The tag `crm-v0.5.2` releases CRM alone.
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
