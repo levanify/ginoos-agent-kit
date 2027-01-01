@@ -22,7 +22,7 @@ one, as CI does each night.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
