@@ -9,7 +9,6 @@
 !packages
 !products/access/package.json
 !products/access/tsconfig.json
-!products/access/effect.json
 !products/access/packages/client
 !products/doc-parser/package.json
 !products/doc-parser/tsconfig.json

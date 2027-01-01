@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /** In place of `codex app-server`: opens a thread, begins a turn, and says what the message asks it to say. */
 import { createInterface } from "node:readline";
 
@@ -20,6 +21,11 @@ for await (const line of createInterface({ input: process.stdin })) {
       { method: "item/started", params: { threadId, item } },
       { method: "item/completed", params: { threadId, item: { ...item, text: "hello" } } },
       ends,
+    );
+  if (text === "text wait")
+    say(
+      { method: "item/started", params: { threadId, item } },
+      { method: "item/completed", params: { threadId, item: { ...item, text } } },
     );
   // The second one has another shape than we know.
   if (text === "nonsense") say({ method: "item/started", params: { threadId } }, ends);

@@ -15,6 +15,7 @@ import { roleFrom } from "../roles.ts";
 import type { Added, Share, Sharing } from "../types.ts";
 import { type AccessFailure, AccessRefused, AccessUnreachable, refused } from "./errors.ts";
 import type { Directory } from "./people.ts";
+import { isPrincipal } from "./schemas.ts";
 
 /**
  * Whether the change may still be made to these shares. Refuses when it may not: it would take away the
@@ -94,7 +95,8 @@ const run = Effect.fnUntraced(function* <E, R>(
     const own = roleFrom(shares, by, { sharePublicly: false });
     return own ? ROLES.indexOf(own) : -1;
   };
-  const rank = rankOf(yield* item.list);
+  const shares = yield* item.list;
+  const rank = rankOf(shares);
   const input = yield* readChange(request, item);
   const { role } = input;
   if (request.method === "POST" && !(role && item.roles.includes(role)))
@@ -177,7 +179,10 @@ const overview = Effect.fnUntraced(function* <E, R>(
     organization: mine ? { id: mine.id, name: mine.name } : null,
     rules: { ...rules, sharePublicly: rules.sharePublicly && item.publicly !== false },
     warning: item.warning,
-    shares: listed.map((each) => ({ ...each, role: roles.get(each.principal) as Role })),
+    shares: listed.flatMap((each) => {
+      const role = roles.get(each.principal);
+      return role ? [{ ...each, role }] : [];
+    }),
   };
 });
 
@@ -194,11 +199,14 @@ const readChange = Effect.fnUntraced(function* (
     return yield* refused("forbidden", "Open the page again and share from there.");
   if (request.method !== "POST" && request.method !== "DELETE")
     return yield* refused("invalid", "Use GET, POST or DELETE.");
-  const body = Option.getOrNull(
-    changeIn(yield* Effect.promise((): Promise<unknown> => request.json().catch(() => null))),
-  );
+  const sent = yield* Effect.tryPromise({
+    try: (): Promise<unknown> => request.json(),
+    catch: (cause) =>
+      new AccessRefused({ code: "invalid", message: "Say whom to share with.", cause }),
+  });
+  const body = Option.getOrNull(changeIn(sent));
   const role = ROLES.find((each) => each === body?.role);
-  if (typeof body?.principal === "string") return { principal: body.principal as Principal, role };
+  if (isPrincipal(body?.principal)) return { principal: body.principal, role };
   if (typeof body?.email === "string" && request.method === "POST")
     return { email: body.email, role };
   return yield* refused("invalid", "Say whom to share with.");

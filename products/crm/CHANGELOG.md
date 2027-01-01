@@ -1,5 +1,12 @@
 # Unreleased
 
+Agent CRM is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/crm`. New releases are there, under names such as `crm-v1.2.3`. Older ones stay where they are.
+
+- After "Sign out", the page loads again after a minute at most, whatever the server does, and shows whether somebody is
+  still signed in. Before, it could stay as it was without a word.
+- A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
+  steps. It was a 500 before.
 - `compose.yaml` has a fixed name, `agent-crm-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 - Of two answers of Agent Access about the members, the newer one counts, also when the older one comes later.
 

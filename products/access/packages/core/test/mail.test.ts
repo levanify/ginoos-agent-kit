@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { Browser, idOf, join, location, organization, shown, World } from "./support.ts";
 
 const LINK = /https?:\/\/\S+/;
@@ -53,17 +53,21 @@ test("a mail server that never answers does not keep the link from whoever share
   const { world, olive, id } = await start();
   const boards = await world.project();
   await idOf(olive, boards);
-  world.ports.mail = () => new Promise(() => {});
-  const began = Date.now();
-  const answer = await world.call(boards, "invite", {
+  const mail = vi.fn(() => new Promise<never>(() => {}));
+  world.ports.mail = mail;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => void vi.useRealTimers());
+  const answering = world.call(boards, "invite", {
     ...{ person: olive.id, organization: id, email: "leo@client.example", about: "Plan" },
     returnTo: `${boards.origin}/b/1`,
   });
+  while (!mail.mock.calls.length) await new Promise((next) => setImmediate(next));
   // Projects wait ten seconds for any answer.
-  expect(Date.now() - began).toBeLessThan(7_000);
+  await vi.advanceTimersByTimeAsync(7_000);
+  const answer = await answering;
   expect(answer).toMatchObject({ emailed: false });
   expect(answer.url).toMatch(LINK);
-}, 12_000);
+});
 
 test.each([
   "i❤.ws/claim",

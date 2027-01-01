@@ -4,7 +4,7 @@
  */
 import { AccessError } from "@agent-access/client";
 import { AccessRefused, AccessUnreachable } from "@agent-access/client/effect";
-import { Cause, Clock, Context, Effect, Exit, Result, Scheduler } from "effect";
+import { Cause, Clock, Context, Effect, Exit, Result, Scheduler, Schema } from "effect";
 import { broken, route, secured } from "./access.ts";
 import * as better from "./auth/better.ts";
 import { createAuth } from "./auth/index.ts";
@@ -42,17 +42,21 @@ const clockOf = (now: () => Date): Clock.Clock => ({
 
 /** What nobody expected comes back as it was. */
 const causeOf = (failure: unknown): unknown =>
-  failure instanceof DatabaseFailed || failure instanceof SignInFailed ? failure.cause : failure;
+  Schema.is(DatabaseFailed)(failure) || Schema.is(SignInFailed)(failure) ? failure.cause : failure;
 /** A refusal, as the class that everybody without Effect knows. */
 const errorOf = (failure: unknown): unknown =>
-  failure instanceof AccessRefused || failure instanceof AccessUnreachable
+  Schema.is(AccessRefused)(failure) || Schema.is(AccessUnreachable)(failure)
     ? new AccessError(failure.code, failure.message)
     : causeOf(failure);
 
 /** Not the whole error: it can quote the address. */
 const whyNotSent = (error: unknown) => {
-  const { code, name } = error as { code?: string; name?: string };
-  return new MailFailed({ reason: String(code ?? name ?? "unknown reason") });
+  const known = typeof error === "object" && error !== null ? error : {};
+  const said = [
+    "code" in known ? known.code : undefined,
+    "name" in known ? known.name : undefined,
+  ].find((each) => typeof each === "string" || typeof each === "number");
+  return new MailFailed({ reason: String(said ?? "unknown reason") });
 };
 
 /** Rejects with the error as it was, or as `to` has it. */
@@ -76,7 +80,7 @@ const databaseOf = (host: { readonly db: Sql }) =>
         // Without types some give the value itself. The same goes for the other ports.
         try: () => Promise.resolve(host.db.batch(statements)),
         catch: (cause) =>
-          cause instanceof GuardFailed || cause instanceof errors.GuardFailed
+          cause instanceof GuardFailed || Schema.is(errors.GuardFailed)(cause)
             ? new errors.GuardFailed({ cause })
             : new DatabaseFailed({ cause }),
       }),
@@ -149,7 +153,8 @@ const lazy = <S extends { $context: Promise<unknown> }>(
   let ready: S | undefined;
   return Effect.gen(function* () {
     if (ready) return ready;
-    const server = make(yield* better.authSecret(config));
+    const secret = yield* better.authSecret(config);
+    const server = make(secret);
     yield* Effect.tryPromise({
       try: () => server.$context,
       catch: (cause) => new SignInFailed({ cause }),

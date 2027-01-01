@@ -194,7 +194,7 @@ test("guessing a password or registering apps ends for that network, and only th
     (await eve.post("/signin", { email: "mia@example.com", password })).status;
   // At once, because counting after looking would let all of them through.
   const guesses = await Promise.all(Array.from({ length: 23 }, () => signIn("a guess at it")));
-  expect(guesses.sort()).toEqual([...Array(20).fill(403), 429, 429, 429]);
+  expect(guesses.sort((a, b) => a - b)).toEqual([...Array(20).fill(403), 429, 429, 429]);
   // Or the guess that is right would still show.
   expect(await signIn("a long password")).toBe(429);
   eve.address = "198.51.100.7";

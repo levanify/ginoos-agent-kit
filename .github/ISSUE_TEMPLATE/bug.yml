@@ -1,0 +1,62 @@
+name: Something does not work
+description: A problem that others can see too, with made-up data.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read this. Take out names, passwords, keys, sign-in links and private files.
+        Please report a security problem privately, as [SECURITY.md](https://github.com/levanify/ginoos-agent-kit/blob/main/SECURITY.md) says, and not here.
+  - type: dropdown
+    id: product
+    attributes:
+      label: Which product?
+      options:
+        - "Kit, the one address in front of all products"
+        - Access
+        - Office
+        - Tables
+        - Whiteboard
+        - Sites
+        - Video
+        - Brain
+        - Memory
+        - Kanban
+        - CRM
+        - Mail
+        - Harness
+        - Doc Parser
+        - Template
+        - "The demo, the setup program or the documentation"
+        - "Something else, or I do not know"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version?
+      description: The release, or what `git rev-parse --short HEAD` says.
+      placeholder: office-v0.6.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it?
+      description: Step by step, from an empty file or database, or with a small example.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happens, and what did you expect?
+      description: Add the words of the error, without private data.
+    validations:
+      required: true
+  - type: textarea
+    id: surroundings
+    attributes:
+      label: Where does it run?
+      description: What applies of the operating system, browser, Node, Docker, and the chat app, such as Claude or ChatGPT.
+    validations:
+      required: true

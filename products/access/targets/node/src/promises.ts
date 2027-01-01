@@ -17,7 +17,7 @@ import {
 } from "@agent-access/core";
 import * as core from "@agent-access/core/effect";
 import { DatabaseFailed, SettingsWrong } from "@agent-access/core/effect";
-import { Cause, Console, DateTime, Effect, Exit, FiberSet, Scope } from "effect";
+import { Cause, Console, DateTime, Effect, Exit, FiberSet, Schema, Scope } from "effect";
 import { environment } from "./environment.ts";
 import { failed, SystemFailed } from "./errors.ts";
 import { broken, type HttpOptions, IDLE_MS, respond } from "./parts/http.ts";
@@ -29,10 +29,10 @@ import * as sqlite from "./parts/sqlite.ts";
 
 /** As it was, or as the class that everybody without Effect knows. */
 const errorOf = (failure: unknown): unknown => {
-  if (failure instanceof SystemFailed || failure instanceof DatabaseFailed) return failure.cause;
-  if (failure instanceof AccessUnreachable) return new AccessError("upstream", failure.message);
-  if (failure instanceof core.GuardFailed) return new GuardFailed();
-  if (failure instanceof SettingsWrong) return new ConfigError(failure.message);
+  if (Schema.is(SystemFailed)(failure) || Schema.is(DatabaseFailed)(failure)) return failure.cause;
+  if (Schema.is(AccessUnreachable)(failure)) return new AccessError("upstream", failure.message);
+  if (Schema.is(core.GuardFailed)(failure)) return new GuardFailed();
+  if (Schema.is(SettingsWrong)(failure)) return new ConfigError(failure.message);
   return failure;
 };
 const start = <A, E>(work: Effect.Effect<A, E>): Promise<A> =>

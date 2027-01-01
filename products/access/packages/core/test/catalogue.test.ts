@@ -48,9 +48,9 @@ test("every address, page, button, function and command is in the catalogue", as
     ]),
   ];
 
-  expect(keys(catalogue.endpoints)).toEqual([...new Set(endpoints)].sort());
+  expect(catalogue.endpoints).toEqual([...new Set(endpoints)].sort());
 
-  vi.stubGlobal("HTMLElement", class {});
+  vi.stubGlobal("HTMLElement", EventTarget);
   vi.stubGlobal("customElements", { define() {}, get() {} });
   const element = await import("../../client/src/share-element.ts");
   vi.unstubAllGlobals();
@@ -62,6 +62,6 @@ test("every address, page, button, function and command is in the catalogue", as
     "@agent-access/client/share-element": element,
     "@agent-access/cli": cli,
   }).flatMap(([from, all]) => Object.keys(all).map((name) => `${from} ${name}`));
-  expect(keys(catalogue.functions)).toEqual(functions.sort());
-  expect(keys(catalogue.commands)).toEqual(keys(COMMANDS).map((name) => `agent-access ${name}`));
+  expect(catalogue.functions).toEqual(functions.sort());
+  expect(catalogue.commands).toEqual(keys(COMMANDS).map((name) => `agent-access ${name}`));
 });

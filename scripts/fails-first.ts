@@ -144,6 +144,7 @@ export function onOldCode(
     });
   } finally {
     git("worktree", "remove", "--force", tree);
+    rmSync(dirname(tree), { recursive: true, force: true });
   }
 }
 

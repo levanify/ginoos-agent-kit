@@ -15,6 +15,7 @@ import {
   foldersThat,
   logOf,
   me,
+  passing,
   say,
   until,
 } from "./fake.ts";
@@ -67,6 +68,7 @@ describe("when things go wrong at a bad moment", () => {
   });
 
   it("repeats nothing for someone who joins while a slow store is writing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const store = memoryStore();
     const append = store.append.bind(store);
     store.append = async (...event) => {
@@ -79,13 +81,13 @@ describe("when things go wrong at a bad moment", () => {
       return completed;
     });
     const { engine } = engineWith([harness], {}, { store });
-    const { id } = await engine.createConversation(me);
-    await engine.send(id, { ...claude, text: "hi" });
+    const { id } = await passing(engine.createConversation(me));
+    await passing(engine.send(id, { ...claude, text: "hi" }));
     const joins = Array.from({ length: 15 }, async (_, index) => {
       await new Promise((resolve) => setTimeout(resolve, index * 4));
       return until(engine, id, "turn.ended");
     });
-    for (const events of await Promise.all(joins)) {
+    for (const events of await passing(Promise.all(joins))) {
       const seqs = events.flatMap((event) => ("seq" in event ? [event.seq] : []));
       expect(seqs).toEqual(seqs.map((_, index) => index + 1));
       const view = events.reduce(applyEvent, emptyView);
@@ -376,6 +378,7 @@ describe("when something cannot be saved", () => {
 
 describe("a process", () => {
   it("has ended before its session and folder are used again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const order: string[] = [];
     const { harness } = fakeHarness("claude", async () => completed);
     const start: typeof harness.start = async (options) => {
@@ -394,12 +397,12 @@ describe("a process", () => {
     );
     const { id } = await engine.createConversation(me);
     for (const text of ["one", "two"]) {
-      await engine.send(id, { ...claude, text });
-      await engine.idle(id);
+      await passing(engine.send(id, { ...claude, text }));
+      await passing(engine.idle(id));
       // The idle limit has passed, and the process is on its way out.
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await vi.advanceTimersByTimeAsync(20);
     }
-    await engine.deleteConversation(id);
+    await passing(engine.deleteConversation(id));
     expect(order).toEqual(["start", "ended", "start", "ended", "folder removed"]);
   });
 
@@ -421,6 +424,7 @@ describe("a process", () => {
   }, 2_000);
 
   it("can be stopped while it waits for the one before it to end", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const { harness, log } = echo();
     const start: typeof harness.start = async (options) => ({
       ...(await harness.start(options)),
@@ -430,14 +434,13 @@ describe("a process", () => {
     const { id } = await engine.createConversation(me);
     await engine.send(id, { ...claude, text: "one" });
     await engine.idle(id);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.advanceTimersByTimeAsync(20);
     await engine.send(id, { ...claude, text: "two" });
-    const asked = Date.now();
+    // No time goes by here, so nothing waits until it is late.
     await engine.interrupt(id);
     await engine.idle(id);
-    expect(Date.now() - asked).toBeLessThan(1_000);
     expect(log.starts).toHaveLength(1);
-  });
+  }, 20_000);
 
   it("is not told, nor is the log read for, what it already knows", async () => {
     const { harness } = echo();

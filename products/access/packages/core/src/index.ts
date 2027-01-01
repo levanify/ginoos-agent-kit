@@ -3,11 +3,4 @@ export { AccessError } from "@agent-access/client";
 export type { Env } from "./config.ts";
 export { isLocalHost } from "./network.ts";
 export * from "./ports.ts";
-export {
-  ConfigError,
-  createAccess,
-  GuardFailed,
-  migrate,
-  PLACES,
-  readConfig,
-} from "./promises.ts";
+export { ConfigError, createAccess, GuardFailed, migrate, PLACES, readConfig } from "./promises.ts";

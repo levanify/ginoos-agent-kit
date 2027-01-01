@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import {
   type Credential,
   Engine,
@@ -114,6 +115,17 @@ export async function until(
   return events;
 }
 
+/** Lets time go by until it is done. For a test with `vi.useFakeTimers`, where a slow part is slow and the test is not. */
+export async function passing<T>(work: Promise<T>): Promise<T> {
+  let isDone = false;
+  const done = () => {
+    isDone = true;
+  };
+  work.then(done, done);
+  while (!isDone) await vi.advanceTimersByTimeAsync(1);
+  return work;
+}
+
 export const say = (turn: TurnContext, text: string) => {
   const id = crypto.randomUUID();
   turn.start({ type: "message", id, role: "assistant", text: "" });
@@ -136,5 +148,5 @@ export const echo = () =>
     return completed;
   });
 
-/** For checks with random input: a few cases each time, and many at night with `RANDOM_RUNS=50`. */
-export const cases = (few: number) => ({ numRuns: few * Number(process.env.RANDOM_RUNS ?? 1) });
+/** For checks with random input: a few cases each time, and many at night with `RUNS=50`. */
+export const cases = (few: number) => ({ numRuns: few * Number(process.env.RUNS ?? 1) });

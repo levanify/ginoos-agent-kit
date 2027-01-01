@@ -42,6 +42,6 @@ export function connecting(open: () => World) {
       return answer.status;
     };
     const answers = await Promise.all([1, 2, 3, 4].map(connect));
-    expect(answers.sort()).toEqual([200, 409, 409, 409]);
+    expect(answers.sort((a, b) => a - b)).toEqual([200, 409, 409, 409]);
   });
 }

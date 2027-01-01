@@ -1,3 +1,24 @@
+# Unreleased
+
+Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/harness`. New releases are there, under names such as `harness-v1.2.3`. Older ones stay where they are.
+
+- **The end of a turn is saved, however long the database is away.** After about 12 seconds without it, a turn showed
+  "running" until a restart, Stop did nothing, and the chat took no new message. Now it is tried until it is saved.
+- **A message is accepted once it is saved.** When the database fails before that, `send` fails, nothing is charged, and you
+  can send the same message again. If only the answer of the database got lost, the text is in the conversation, with a
+  failed turn.
+- **The client gives up after 2 minutes** without a whole answer, or 5 for a message with images. The error is a
+  `TimeoutError` and says that what was asked for may have been done. In the client for Effect it is `NoAnswer`.
+- Commands that Claude Code leaves running end with their session, on Linux. On a Mac they still go on.
+- Old files are removed every hour, also after a round that went wrong. Before, such a round was the last one.
+- When a server answers an error with `null` as its JSON, the client says what the status was. It crashed before.
+- A large file that is saved while old ones are removed always stays. Before, it could be lost in a rare moment.
+- A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
+  steps. It was a 500 before.
+
+For programs on Effect there is `harnessLayer`. `Harness.layer` stays until the next big version.
+
 # v0.6.0 · Runs on Effect
 
 - **Stop** during the start of an agent's program ends that program too. Before, one that gave no answer went on running with its commands, even after the server had closed.

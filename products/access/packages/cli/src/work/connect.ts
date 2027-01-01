@@ -14,7 +14,8 @@ export const connect = Effect.fn("connect")(function* (task: Task) {
   const operator = yield* open(task);
   const { projects, url } = yield* operator.ask("server", {});
   const known = projectAt(projects, wanted);
-  if (known && known.resource === (wanted.resource && new URL(wanted.resource).href))
+  const resource = wanted.resource && new URL(wanted.resource).href;
+  if (known?.resource === resource && known)
     return yield* told(
       `${known.name} is connected already, at ${known.url}\n` +
         `If its secret was lost: agent-access new-secret ${known.id}`,
@@ -34,13 +35,12 @@ const whatToConnect = Effect.fnUntraced(function* ({ named, flags, isAsking }: T
     );
   if (named === undefined && !flags.url) {
     if (!isAsking) return yield* told("Say what to connect: a product, or --name and --url.");
-    product = productOf(
-      yield* questions.choice("What do you want to connect?", [
-        { value: "kit", label: KIT_GATEWAY.name },
-        ...Object.entries(PRODUCTS).map(([value, { name }]) => ({ value, label: name })),
-        { value: "", label: "An app of my own" },
-      ]),
-    );
+    const chosen = yield* questions.choice("What do you want to connect?", [
+      { value: "kit", label: KIT_GATEWAY.name },
+      ...Object.entries(PRODUCTS).map(([value, { name }]) => ({ value, label: name })),
+      { value: "", label: "An app of my own" },
+    ]);
+    product = productOf(chosen);
   }
   if (product) return yield* aProduct(product, flags, isAsking);
   // With a name, `name` is what people see, unless --name says something else.

@@ -284,7 +284,7 @@ The built-in database is for one process at a time. A second server on the same 
 | Load, several servers                                                | No. One copy of the server                                                                                                                                                                                                                                                                                                                                            |
 | Windows                                                              | No. macOS on Apple silicon, and Linux in Docker                                                                                                                                                                                                                                                                                                                       |
 
-So before you ship, try one real turn with tools on each key you plan to offer. `HARNESS_TEST_LIVE=claude-haiku-5-5,gemini-4-hydrogen pnpm vitest run live` does a small one on this machine's login. On a Mac, add `HARNESS_TEST_KEYCHAIN=1`: the programs may then ask for your keychain.
+So before you ship, try one real turn with tools on each key you plan to offer. `HARNESS_TEST_LIVE=claude-haiku-5-5,gemini-4-hydrogen pnpm test live` does a small one on this machine's login. On a Mac, add `HARNESS_TEST_KEYCHAIN=1`: the programs may then ask for your keychain.
 
 ## Before you offer this to others
 

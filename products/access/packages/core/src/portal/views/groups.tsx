@@ -83,6 +83,7 @@ export function groupsPage(
                 <form method="post" class="row">
                   <input type="hidden" name="group" value={group.id} />
                   <div class="field">
+                    {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the pages of the Kit write `for`, and the rule knows only `htmlFor` */}
                     <label for={`add-${group.id}`}>Add someone</label>
                     <select id={`add-${group.id}`} name="person">
                       {others.map((member) => (
