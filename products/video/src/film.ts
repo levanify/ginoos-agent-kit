@@ -60,6 +60,8 @@ export const projectFiles = Effect.fn("projectFiles")(function* <E>(
   return files;
 });
 
+/** For Chromium and FFmpeg to end. Without it, one that hangs would keep every later film waiting. */
+const longestEnd = "1 minute";
 /**
  * Films a folder. Who does not want it any more waits until Chromium and FFmpeg are gone, because the renderer still
  * uses the folder until then.
@@ -81,9 +83,13 @@ const produce = (project: string, out: string) =>
         () => resume(job.status === "complete" ? Effect.void : failed(job.error ?? "Incomplete render")),
         (cause) => resume(failed(cause)),
       );
-      return Effect.callback<void>((gone) => {
+      const gone = Effect.callback<void>((resume) => {
         stop.abort();
-        ended.then(() => gone(Effect.void));
+        ended.then(() => resume(Effect.void));
+      });
+      return Effect.timeoutOrElse(Effect.interruptible(gone), {
+        duration: longestEnd,
+        orElse: () => Effect.logWarning("HyperFrames goes on, although nobody wants the film any more"),
       });
     });
   });
