@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parse } from 'yaml'
 import { backgroundSync } from './promised.ts'
 import { safe } from '../src/content.ts'
 import type { Detail, Message, Overview, Submission } from '../src/sdk.ts'
@@ -33,7 +34,7 @@ test('nothing takes the parts of Effect that talk to models', () => {
   const files = ['src', 'web', 'evals', 'scripts'].flatMap((folder) =>
     readdirSync(folder, { recursive: true }).map((name) => join(folder, String(name))),
   )
-  const code = files.filter((name) => /\.(ts|tsx|mjs)$/.test(name) && name !== 'scripts/standard.mjs')
+  const code = files.filter((name) => /\.(ts|tsx|mjs)$/.test(name))
   assert.ok(code.length > 30)
   const talks = /['"](effect\/ai|@effect\/ai|effect\/unstable\/ai)[/'"-]/
   assert.deepEqual(
@@ -42,12 +43,45 @@ test('nothing takes the parts of Effect that talk to models', () => {
     "Mail has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md.",
   )
 })
+type Needs = Record<string, string>
+type Kind = 'dependencies' | 'devDependencies' | 'optionalDependencies'
+interface Lock {
+  importers: Record<string, { [kind in Kind]?: Record<string, { version: string }> }>
+  snapshots: Record<string, { dependencies?: Needs; optionalDependencies?: Needs }>
+}
+/** What a folder gets from the lockfile, which the whole repository shares: packages by name, and other folders. */
+function given(lock: Lock, start: string) {
+  const names = new Set<string>()
+  const folders = new Set<string>()
+  const seen = new Set<string>()
+  const takes = (name: string, version: string, from: string) => {
+    names.add(name)
+    if (version.startsWith('link:')) return enters(join(from, version.slice('link:'.length)))
+    const key = lock.snapshots[version] ? version : name + '@' + version
+    if (seen.has(key)) return
+    seen.add(key)
+    // A package can be installed under another name.
+    names.add(key.slice(0, key.indexOf('@', 1)))
+    const { dependencies, optionalDependencies } = must(lock.snapshots[key])
+    for (const [next, wanted] of Object.entries({ ...dependencies, ...optionalDependencies }))
+      takes(next, wanted, from)
+  }
+  const enters = (folder: string) => {
+    if (folders.has(folder)) return
+    folders.add(folder)
+    const { dependencies, devDependencies, optionalDependencies } = must(lock.importers[folder])
+    for (const kind of [dependencies, devDependencies, optionalDependencies])
+      for (const [name, { version }] of Object.entries(kind ?? {})) takes(name, version, folder)
+  }
+  enters(start)
+  return { names: [...names], folders: [...folders] }
+}
 test('there is no MCP address, and no package for MCP or for models', async () => {
   const { app, one } = await setup()
   assert.equal((await app.request(origin + '/mcp', post({}, { cookie: one.cookie }))).status, 404)
-  const packages = readFileSync('pnpm-lock.yaml', 'utf8').matchAll(/^ {2}'?(@?[^@'\s]+)@[^\s]+:/gm)
-  const names = [...new Set([...packages].map((m) => must(m[1])))]
-  assert.ok(names.includes('effect'))
+  const { names, folders } = given(parse(readFileSync('../../pnpm-lock.yaml', 'utf8')), 'products/mail')
+  assert.ok(names.includes('effect') && names.includes('mailparser') && names.includes('pg'))
+  assert.deepEqual(folders.sort(), ['packages/database', 'products/access/packages/client', 'products/mail'])
   const forbidden =
     /mcp|modelcontextprotocol|^@agent-kit\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/
   assert.deepEqual(

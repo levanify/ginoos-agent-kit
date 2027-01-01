@@ -1,5 +1,5 @@
 // catalogue.json lists what others can call. The names come from the code, so nothing can be added or
-// lost without the list, and `scripts/standard.mjs` checks that each names a test.
+// lost without the list, and `pnpm standard` at the top checks that each names a test.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -48,6 +48,8 @@ test('the catalogue has everything that the package exports, and every function 
 
 test('the catalogue has every command that is not for work on this repository', () => {
   const ours = ['bench', 'build', 'check', 'dev', 'format', 'lint', 'test', 'typecheck']
+  // And the jobs of CI.
+  ours.push('test:postgres', 'test:package', 'test:image', 'test:nightly')
   const commands = Object.keys(read('package.json').scripts).filter((name) => !ours.includes(name))
   assert.deepEqual(listed('commands'), commands.map((name) => 'pnpm ' + name).sort())
 })

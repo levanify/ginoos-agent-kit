@@ -168,7 +168,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "checks and measurements"
+      "holds": "packs a release, and tries the package and the image"
     },
     {
       "path": "evals/",

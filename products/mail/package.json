@@ -4,7 +4,6 @@
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
-  "packageManager": "pnpm@10.11.1",
   "engines": {
     "node": ">=26"
   },
@@ -17,9 +16,13 @@
     "lint": "biome lint --error-on-warnings . && prettier --check .",
     "typecheck": "effect-tsgo tsc -p .",
     "test": "pnpm build && node --test --test-timeout=300000 \"tests/*.test.ts\"",
-    "bench": "node scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
-    "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
-    "pack:sdk": "pnpm build && node pack.mjs"
+    "bench": "node ../../scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
+    "pack:sdk": "pnpm build && node pack.mjs",
+    "test:postgres": "pnpm test",
+    "test:package": "scripts/pack.sh ../../dist/files",
+    "test:image": "docker build --file Dockerfile --tag agent-mail ../.. && scripts/image.sh agent-mail",
+    "test:nightly": "RANDOM_RUNS=2000 pnpm test"
   },
   "exports": {
     ".": {
@@ -32,8 +35,8 @@
     }
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
-    "@agent-kit/database": "file:vendor/agent-kit-database-0.2.0.tgz",
+    "@agent-access/client": "workspace:*",
+    "@agent-kit/database": "workspace:*",
     "@effect/atom-react": "4.2.3",
     "@effect/platform-node": "4.2.3",
     "effect": "4.2.3",
@@ -59,6 +62,7 @@
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "yaml": "2.9.1"
   }
 }

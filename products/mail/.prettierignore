@@ -1,11 +1,6 @@
-# Documents are formatted by hand. scripts/standard.mjs and scripts/bench.mjs are unchanged copies.
-# Fixtures are written by a program.
+# Documents are formatted by hand. Fixtures are written by a program.
 *.md
 dist/
 tests/fixtures/
-vendor/
-pnpm-lock.yaml
-scripts/standard.mjs
-scripts/bench.mjs
 evals/baselines/
 effect.json

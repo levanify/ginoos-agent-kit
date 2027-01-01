@@ -4,7 +4,7 @@ The target is private use. Automated tests use synthetic fixtures. They do not c
 
 ## Reproduce
 
-Use Node.js 26 and `npm install --global pnpm@10.11.1`. Install dependencies with `pnpm install`. Point `CHROMIUM` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `pnpm exec playwright install chromium`.
+Use Node.js 26 and `npm install --global pnpm@10.34.11`. Install dependencies with `pnpm install`. Point `CHROMIUM` at a local Chromium executable, use the system Chromium at `/usr/bin/chromium`, or install a test browser with `pnpm exec playwright install chromium`.
 
 ```sh
 pnpm check
@@ -29,7 +29,7 @@ pnpm pack:sdk
 
 Set `TEST_DATABASE_URL` to a Postgres server to run the same tests there, each in its own database. CI runs both.
 
-[catalogue.json](../catalogue.json) names the tests of each endpoint, function and command. Publishing a GitHub release for a tag such as `v0.3.0` runs the check again and attaches the SDK package with its checksum.
+[catalogue.json](../catalogue.json) names the tests of each endpoint, function and command. Publishing a GitHub release for a tag such as `mail-v0.3.0` runs the check again and attaches the SDK package with its checksum.
 
 The Docker image was built as a separate non-root runtime. A client installed from the SDK tarball exercised a synthetic reply through Sent in both demo accounts over HTTP. The package uses browser sessions and contains no mail server or provider secrets.
 
