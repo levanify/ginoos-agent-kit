@@ -19,7 +19,9 @@ export function changedSince(repository: string, base: string): ReadonlySet<stri
   const git = (...args: readonly string[]): string => execFileSync('git', args, { cwd: repository, encoding: 'utf8' }),
     from = git('merge-base', base, 'HEAD').trim()
   return new Set(
-    (git('diff', '--relative', '--name-only', '-z', from) + git('ls-files', '--others', '--exclude-standard', '-z')).split('\0'),
+    (
+      git('diff', '--relative', '--name-only', '-z', from) + git('ls-files', '--others', '--exclude-standard', '-z')
+    ).split('\0'),
   )
 }
 export const quickOf = (files: readonly string[], seconds: Seconds, always: ReadonlySet<string>): readonly string[] =>

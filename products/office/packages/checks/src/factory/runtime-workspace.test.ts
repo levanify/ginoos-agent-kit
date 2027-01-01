@@ -18,9 +18,13 @@ it('M07 runs the workspace test command with the pinned Node and pnpm and nothin
   expect(packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/)
   expect(engines).toEqual({ node: '>=' + (pinned.split('.')[0] ?? '') })
   expect(process.versions.node).toBe(pinned)
-  const linked = await run('pnpm', ['list', '--recursive', '--depth=-1', '--parseable', '--filter={.}', '--filter={./**}'], {
-    in: ourRepository,
-  })
+  const linked = await run(
+    'pnpm',
+    ['list', '--recursive', '--depth=-1', '--parseable', '--filter={.}', '--filter={./**}'],
+    {
+      in: ourRepository,
+    },
+  )
   expect(linked.code).toBe(0)
   const its = linked.out.split('\n').flatMap((path) => (path === '' ? [] : [relative(ourRepository, path)]))
   const names = await readdir(join(ourRepository, 'packages'))

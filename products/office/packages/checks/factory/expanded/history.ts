@@ -126,7 +126,17 @@ export class ProofHistory {
     }
     if (pairs.length > 0) {
       const diff = await git(
-        ['diff-tree', '--stdin', '--always', '--format=%x00%H', '-r', '-z', '--name-only', '--no-renames', '--relative'],
+        [
+          'diff-tree',
+          '--stdin',
+          '--always',
+          '--format=%x00%H',
+          '-r',
+          '-z',
+          '--name-only',
+          '--no-renames',
+          '--relative',
+        ],
         pairs,
       )
       const entries = diff.slice(1, -1).split('\0\0')

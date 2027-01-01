@@ -85,7 +85,8 @@ function pinOf(dependency, wants) {
   const folder = shared.get(dependency)
   if (folder !== undefined) return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).version
   if (wants === 'workspace:*') return version
-  const [, file, archive, its] = /^file:..\/..\/(vendor\/([a-z-]+-(\d+\.\d+\.\d+))(?:-[0-9a-f]+)?\.tgz)$/.exec(wants) ?? []
+  const [, file, archive, its] =
+    /^file:..\/..\/(vendor\/([a-z-]+-(\d+\.\d+\.\d+))(?:-[0-9a-f]+)?\.tgz)$/.exec(wants) ?? []
   if (file === undefined) return wants
   vendored.set(`${archive}.tgz`, file)
   return its
@@ -110,7 +111,9 @@ function card(name, { exports, dependencies }) {
       ...Object.fromEntries(Object.entries(exports).map(([entry, path]) => [entry, entryOf(path)])),
       './package.json': './package.json',
     },
-    dependencies: Object.fromEntries(Object.entries(others).map(([dependency, wants]) => [dependency, pinOf(dependency, wants)])),
+    dependencies: Object.fromEntries(
+      Object.entries(others).map(([dependency, wants]) => [dependency, pinOf(dependency, wants)]),
+    ),
     ...(react === undefined ? {} : { peerDependencies: { react: '^19.2.0' } }),
     ...(isEngine ? { peerDependenciesMeta: { react: { optional: true } } } : {}),
   }
@@ -185,7 +188,8 @@ process.once('exit', () => {
 await stopAtStrangers(root, config, shared)
 if (!(await exists(join(root, 'app/dist/in-chat.html'))))
   throw new Error('The app is not built yet. Run pnpm --filter @office/app build first')
-for (const part of ['packages', 'types', 'archives', 'shared']) await rm(join(out, part), { recursive: true, force: true })
+for (const part of ['packages', 'types', 'archives', 'shared'])
+  await rm(join(out, part), { recursive: true, force: true })
 await mkdir(join(out, 'archives'), { recursive: true })
 await writeFile(join(out, 'THIRD-PARTY-LICENCES.txt'), await thirdParty(root))
 if (hasEngine) await buildEngine(root)
@@ -211,7 +215,8 @@ for (const [name, folder] of shared) {
   if (Object.values({ ...its.dependencies }).some((wants) => wants.startsWith('workspace:')))
     throw new Error(`${name} needs a package that nobody can install. Say here how it gets into the archives`)
   for (const part of ['package.json', ...its.files]) {
-    if (!(await exists(join(folder, part)))) throw new Error(`${join(folder, part)} is missing. Run pnpm build:packages`)
+    if (!(await exists(join(folder, part))))
+      throw new Error(`${join(folder, part)} is missing. Run pnpm build:packages`)
     await cp(join(folder, part), join(to, part), { recursive: true })
   }
   const readme = (await readdir(folder)).filter((file) => /^readme\b/i.test(file)).map((file) => join(folder, file))

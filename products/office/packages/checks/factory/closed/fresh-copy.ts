@@ -61,8 +61,7 @@ async function copyLinks(from: string, to: string, leftOut: RegExp | undefined, 
     if (leftOut?.test(entry.name) === true) continue
     const source = join(from, entry.name),
       target = join(to, entry.name)
-    if (entry.isSymbolicLink())
-      await symlink(relative(to, await moves(resolve(from, await readlink(source)))), target)
+    if (entry.isSymbolicLink()) await symlink(relative(to, await moves(resolve(from, await readlink(source)))), target)
     else if (entry.isDirectory()) await copyLinks(source, target, undefined, moves)
     else await cp(source, target)
   }
@@ -85,12 +84,7 @@ async function movesInto(repository: string, folder: string): Promise<Moves> {
 }
 async function linkLibraries(repository: string, folder: string, libraries: string): Promise<void> {
   const moves = await movesInto(repository, folder)
-  await copyLinks(
-    await realpath(join(repository, 'node_modules')),
-    join(folder, 'node_modules'),
-    /^\.(?!bin$)/,
-    moves,
-  )
+  await copyLinks(await realpath(join(repository, 'node_modules')), join(folder, 'node_modules'), /^\.(?!bin$)/, moves)
   await symlink(libraries, join(folder, 'node_modules/.pnpm'))
   const inside = await namesIn(join(folder, 'packages'))
   for (const part of ['app', 'plugin', ...inside.map((name) => `packages/${name}`)]) {
