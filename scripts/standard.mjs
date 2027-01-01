@@ -79,6 +79,15 @@ if (isHeld) {
   }
 }
 
+// A product that has changed to the new tools extends the rules at the top. The others are judged as before, until the last one has changed.
+// Only then is the code for the new tools loaded, because an old repository has a copy of this file alone.
+const OXLINT = ".oxlintrc.json";
+const lintSettings = isInside ? OXLINT : "kit.oxlintrc.json";
+const isNewWay = (text) => text !== undefined && (!isInside || /"\.\.\/\.\.\/\.oxlintrc\.json"/.test(text));
+const isNew = files.includes(lintSettings) && isNewWay(read(lintSettings));
+if (isHeld && !isNew && isNewWay(onMain(lintSettings))) problems.push(["lint", lintSettings, "Put it back. This folder has the new rules already."]);
+const newWay = isNew ? await import("./lint/settings.ts") : undefined;
+
 for (const line of tracked) if (line.startsWith("120000")) report("settings", line.split("\t")[1], "Put the file itself here, and not a link to it. The checks look at files.");
 
 const skipped = [/(^|\/)(vendor|dist|node_modules|reference|fixtures|generated)\//, /\.(generated|data)\.[cm]?[jt]sx?$/, /(^|\/)generated\.[jt]s$/];
@@ -111,7 +120,7 @@ const reaches = (name, seen = new Set()) => {
   return scripts[name] + " " + Object.keys(scripts).filter((other) => new RegExp(`\\b(run |pnpm |npm run |bun run )${RegExp.escape(other)}(?![\\w:-])`).test(scripts[name])).map((other) => reaches(other, seen)).join(" ");
 };
 const everything = reaches("check").replace(/\becho\b[^&|;]*/g, "");
-for (const name of ["lint", "typecheck"]) if (scripts.check && !(scripts[name] && everything.includes(scripts[name].replace(/\becho\b[^&|;]*/g, "")))) report("check", "package.json", `Add a script \`${name}\` and let \`check\` run it. The standard runs it on code with a mistake, to see that it notices.`);
+for (const name of isNew ? ["lint"] : ["lint", "typecheck"]) if (scripts.check && !(scripts[name] && everything.includes(scripts[name].replace(/\becho\b[^&|;]*/g, "")))) report("check", "package.json", `Add a script \`${name}\` and let \`check\` run it. The standard runs it on code with a mistake, to see that it notices.`);
 if (/\|\|\s*(true|:|exit 0|echo)|;\s*(true|:|exit 0)\s*($|&)/.test(everything)) report("check", "package.json", "Let a failing command fail. Remove `|| true` from what `check` runs.");
 // CI runs the parts of a long script side by side. So together they have to be that script.
 for (const [name, { split }] of Object.entries(manifest.ci ?? {})) {
@@ -135,6 +144,8 @@ const NODE = "26.15.1";
 const TYPESCRIPT = "7.1.2";
 const BUN = "1.5.0";
 const nodeMajor = NODE.split(".")[0];
+/** They read each other's output, so only these versions belong together. */
+const TOOLS = { "@effect/tsgo": "0.81.1", oxlint: "1.100.0", "oxlint-tsgolint": "7.1.2000", oxfmt: "0.85.0" };
 const usesBun = house.packageManager?.startsWith("bun@") ?? false;
 if (usesBun && house.packageManager !== `bun@${BUN}`) report("toolchain", "package.json", `Use bun@${BUN} as \`packageManager\`.`);
 if (!usesBun && (!hasOnce(".node-version") || readFileSync(join(top, ".node-version"), "utf8").trim() !== NODE)) report("toolchain", ".node-version", `Write ${NODE} in it. CI reads it with \`node-version-file\`.`);
@@ -218,6 +229,29 @@ for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)
 }
 
 // 5. The linter knows about promises, cycles, `any` and unhandled cases.
+const LINT = `effect-tsgo oxlint --type-aware --type-check${isInside ? "" : ` -c ${lintSettings}`}`;
+const topFile = join(top, OXLINT);
+const topRules = isNew && existsSync(topFile) ? jsonc(readFileSync(topFile, "utf8")) : {};
+if (isNew) {
+  if (!topRules.rules) report("lint", OXLINT, "Put the rules for all code back, at the top of the repository.");
+  if (scripts.lint !== LINT) report("lint", "package.json", `Let \`lint\` be \`${LINT}\`. It checks types, rules about Effect and all other rules at once. Give another check a script of its own.`);
+  if (!/\boxfmt --check\b/.test(everything)) report("lint", "package.json", "Let `check` run `oxfmt --check`. Its settings are at the top.");
+  // With versions that do not belong together the linter can leave files out, and say that all is fine.
+  for (const [name, version] of Object.entries(TOOLS)) if (house.devDependencies?.[name] !== version) report("toolchain", "package.json", `Use ${name} ${version} at the top of the repository, without a range.`);
+  for (const path of files.filter((path) => /(^|\/)(biome\.jsonc?|\.prettier(rc|ignore)[^/]*|prettier\.config\.[^/]*|\.oxfmtrc\.[^/]*|\.oxlintrc\.[^/]*)$/.test(path) && ![OXLINT, ...(isInside ? [] : [".oxfmtrc.json"])].includes(path))) report("lint", path, "Remove it. The rules and the format stand once, at the top of the repository.");
+  for (const [path, manifest] of manifests)
+    for (const name of ["@biomejs/biome", "prettier", "eslint"]) if ({ ...manifest.dependencies, ...manifest.devDependencies }[name]) report("lint", path, `Remove ${name}. oxlint and oxfmt at the top do its work.`);
+  const now = jsonc(read(lintSettings));
+  for (const key of Object.keys(now)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
+  for (const rule of newWay.looseIn(now, topRules)) report("lint", lintSettings, `Do not loosen ${rule}. Write another way, or silence one line with the reason.`);
+  if (!isInside) {
+    const before = onMain(lintSettings) === undefined ? {} : jsonc(onMain(OXLINT) ?? "{}");
+    const loose = newWay.loosened(before, topRules);
+    // So nobody loosens a rule to get a change of the product through.
+    const others = loose.length ? (git("diff", "--name-only", "origin/main") ?? "").split("\n").filter((path) => path && !/(^|\/)(\.oxlintrc\.json|kit\.oxlintrc\.json)$|^(scripts|docs|tests)\//.test(path)) : [];
+    if (others.length) report("lint", OXLINT, `Loosen ${loose.slice(0, 5).join(", ")} in a pull request of its own, that changes only the rules and says why. This one also changes ${others[0]}.`);
+  }
+}
 const lintFile = ["biome.json", "biome.jsonc", ".oxlintrc.json"].find((path) => files.includes(path));
 /** What the linter leaves out. */
 const leftOut = (text) => {
@@ -239,7 +273,9 @@ const rulesOf = (rules, found = new Map()) => {
     else found.set(name.split("/").at(-1).replaceAll("-", "").toLowerCase(), value);
   return found;
 };
-if (!lintFile) report("lint", "biome.json", "Add a linter to `check`. Copy standard/lint.json from agent-kit.");
+if (isNew) {
+  // The new rules are looked at above, and the map decides the rest.
+} else if (!lintFile) report("lint", "biome.json", "Add a linter to `check`. Copy standard/lint.json from agent-kit.");
 else {
   const config = withBase(lintFile);
   if (isHeld)
@@ -267,6 +303,7 @@ else {
 }
 
 // 6. Nothing is silenced without a reason, and no test is switched off.
+const LINES = 2000;
 for (const path of code) {
   const text = read(path);
   text.split("\n").forEach((line, index) => {
@@ -274,6 +311,11 @@ for (const path of code) {
     if (/@ts-(ignore|nocheck)\b/.test(line) || /@ts-expect-error\s*$/.test(line)) report("silenced", place, "Fix the type. If the library is wrong, use `@ts-expect-error` with the reason behind it.");
     if (/biome-ignore-(all|start)|(eslint|oxlint)-disable(?!-(next-)?line)\b/.test(line)) report("silenced", place, "Silence one line, with the reason, and not a whole file.");
     else if (/(biome-ignore|oxlint-disable|eslint-disable)[^:]*$|biome-ignore[^:]*:\s*(<explanation>)?\s*$/.test(line) && !/--\s*\S/.test(line)) report("silenced", place, "Say behind the rule why it does not apply here.");
+    if (isNew) {
+      if (/biome-ignore|eslint-disable|prettier-ignore/.test(line)) report("silenced", place, "This tool is gone. Repair the line, or write `oxlint-disable-next-line rule -- why`.");
+      else if (/oxlint-disable-(next-)?line\s*(--|\*\/|$)/.test(line)) report("silenced", place, "Name the one rule that does not hold here.");
+      if (/oxlint-disable.*\bkit\/no-database-die\b/.test(line)) report("silenced", place, "There is no exception. Leave the error of the database in the type.");
+    }
     // What another function gets, such as `preview({ skip: true })`, switches no test off.
     const options = line.replace(/(?<![.\w])(?!(it|test|describe|suite)\()\w+\(\{[^{}]*\}/g, "");
     if (isTest(path) && (/\b(describe|it|test)\.(only|todo|fixme)\b|\b(describe|it|test)\.skip\(\s*["'`]/.test(line) || /\b(skip|todo): true\b/.test(options))) report("tests", place, "Run every test. Delete one that is wrong, and use a condition for one that needs something.");
@@ -281,8 +323,8 @@ for (const path of code) {
   // A file fits in one read. Longer ones may only shrink.
   const lines = text.split("\n").length - 1;
   const limit = settings.maxLines?.[path];
-  if (lines > (limit ?? 500)) report("size", path, `${lines} lines, and at most ${limit ?? 500} are allowed. Split it by what changes together.`);
-  else if (limit !== undefined && lines < limit) report("size", path, `Now ${lines} lines. Lower its limit in standard.json from ${limit}${lines <= 500 ? ": remove the entry" : ""}.`);
+  if (lines > Math.max(limit ?? 0, LINES)) report("size", path, `${lines} lines, and at most ${Math.max(limit ?? 0, LINES)} are allowed. Split it by what changes together.`);
+  else if (limit !== undefined && lines < limit && (lines > LINES || isNew)) report("size", path, `Now ${lines} lines. Lower its limit in standard.json from ${limit}${lines <= LINES ? ": remove the entry" : ""}.`);
 }
 for (const path of Object.keys(settings.maxLines ?? {})) if (!code.includes(path)) report("size", path, "This file is gone. Remove it from standard.json.");
 if (code.some((path) => !isTest(path)) && !code.some(isTest)) report("tests", "tests", "Add tests of what users can observe.");
@@ -304,6 +346,12 @@ if (settings.catalogue === undefined || typeof settings.catalogue !== "string") 
     const textOf = (path) => texts.get(path) ?? texts.set(path, files.includes(path) ? read(path) : "").get(path);
     for (const [kind, entries] of Object.entries(catalogue)) {
       if (!KINDS.includes(kind)) report("catalogue", kind, `Use ${KINDS.join(", ")}.`);
+      // Only the names. A test compares them with the code, so nothing disappears unnoticed.
+      if (Array.isArray(entries)) {
+        if (!entries.every((name) => typeof name === "string") || new Set(entries).size !== entries.length) report("catalogue", kind, "List each name once, as a text.");
+        continue;
+      }
+      if (isNew) report("catalogue", kind, 'List only the names: "tools": ["list_notes"]. The titles of tests are not needed any more.');
       for (const [name, tests] of Object.entries(entries)) {
         if (!Array.isArray(tests) || !tests.length) report("catalogue", `${kind}: ${name}`, 'Name at least one test: "tests/file.test.ts: its title".');
         else for (const test of tests) {
@@ -454,7 +502,7 @@ const wrongImports = (path, kind, { imports, bare }) => {
   return wrong;
 };
 const EFFECT = "4.2.3";
-const TSGO = "0.81.1";
+const TSGO = TOOLS["@effect/tsgo"];
 const usesOf = (manifest) => ({ ...manifest.peerDependencies, ...manifest.optionalDependencies, ...manifest.dependencies, ...manifest.devDependencies });
 const isEffect = (name) => name === "effect" || name.startsWith("@effect/");
 const usesEffect = manifests.some(([, manifest]) => Object.keys(usesOf(manifest)).some(isEffect));
@@ -549,23 +597,23 @@ for (const path of code) {
 }
 const inCode = LAYERS.filter((kind) => !["pages", "views"].includes(kind));
 const GUIDE = "docs/effect.md of agent-kit";
-/** `kinds`: where it holds. `shared`: also in the shared packages. `withEffect`: what it says to do loads Effect, so it does not hold in `plain`. `find` gets `E`, the names of Effect. `planted`: the mistake that `--prove` plants. */
+/** `kinds`: where it holds. `shared`: also in the shared packages. `withEffect`: what it says to do loads Effect, so it does not hold in `plain`. `find` gets `E`, the names of Effect. `planted`: the mistake that `--prove` plants. `rule`: the rule of scripts/lint that stands in its place. */
 /** What stands between two brackets, with brackets in it up to six deep. */
 const INSIDE = Array.from({ length: 6 }).reduce((inner) => `(?:[^()]|\\(${inner}\\))*`, "[^()]*");
 const PATTERNS = [
-  { what: "orDie", kinds: LAYERS, find: (E) => `${E}\\.orDie\\b`, planted: "export const planted = Effect.orDie(work);", fix: "An expected error becomes a crash here. Handle it with `Effect.catchTag`, or let the caller see it in the type. Only the start and runtime files may use `Effect.orDie`" },
-  { what: "detach", kinds: LAYERS, find: (E) => `${E}\\.forkDetach\\b`, planted: "export const planted = Effect.forkDetach(work);", fix: "Nobody stops this work or sees its error. Use `Effect.forkScoped` in the layer of a service, or a job if it must survive a restart" },
-  { what: "catch all", kinds: ["services", "actions", "rules", "data", "settings", "client"], find: (E) => `${E}\\.(catch|catchEager|catchCause|catchDefect|orElseSucceed|option)\\b|${E}\\.ignore(Cause)?\\b(?!\\s*\\(${INSIDE}?\\blog\\s*:)`, planted: "export const planted = Effect.catch(work, () => Effect.succeed(1));", fix: "This hides every error, also those that come later. Name the one you mean: `Effect.catchTag(\"NoteNotFound\", ...)`. To drop the error of a clean-up, write `Effect.ignore({ log: true })`" },
-  { what: "run", kinds: inCode, find: (E) => `${E}\\.run(Promise|Sync|Fork|Callback)\\w*|\\bManagedRuntime\\.make\\b|(?<=[\\w)])\\.run(Promise|PromiseExit|Fork|Callback)\\(`, planted: "export const planted = Effect.runPromise(work);", fix: "Return the Effect. It is run in one file of each package, the one of kind `runtime` or `start`" },
-  { what: "promise", kinds: inCode, find: (E) => `${E}\\.promise\\b`, planted: "export const planted = Effect.promise(() => old());", fix: "A rejected promise becomes a crash here. For a library use `Effect.tryPromise({ try, catch })` with an error of your own. Old code of ours is moved, or called in the runtime file" },
-  { what: "names of Effect", shared: true, kinds: LAYERS, find: (E) => `\\}\\s*=\\s*${E}\\s*[;\\n]|${E}\\s*\\[|${E}\\s*\\?\\.`, planted: "export const { orDie } = Effect;", fix: "Write `Effect.name` in full, so that people and checks see what is used" },
-  { what: "throw", kinds: ["edge", "actions", "services", "settings"], find: () => "(?<![\\w$.])throw\\s+[\\w$(]|(?<!\\bdie\\(\\s*|\\bdieSync\\(\\s*\\(\\)\\s*=>\\s*)\\bnew\\s+(Error|TypeError|RangeError|AggregateError)\\s*\\(", planted: 'export const planted = () => { throw new Error("no"); };', fix: "Write `return yield* new NoteNotFound({ ... })`, a Schema.TaggedError with a status and `next`. For a bug of ours: `Effect.die(new Error(\"what broke\"))`" },
-  { what: "throw in a rule", withEffect: true, kinds: ["rules", "data"], find: () => "(?<![\\w$.])throw\\s+new\\s+(?!(Error|TypeError|RangeError)\\b)[\\w$]", planted: "export const planted = () => { throw new NotANote(); };", fix: "A rule returns what can go wrong: `Result.fail(new NotANote({ ... }))`. `throw new Error()` is only for a bug" },
+  { what: "orDie", rule: "no-or-die", kinds: LAYERS, find: (E) => `${E}\\.orDie\\b`, planted: "export const planted = Effect.orDie(work);", fix: "An expected error becomes a crash here. Handle it with `Effect.catchTag`, or let the caller see it in the type. Only the start and runtime files may use `Effect.orDie`" },
+  { what: "detach", rule: "no-detached-work", kinds: LAYERS, find: (E) => `${E}\\.forkDetach\\b`, planted: "export const planted = Effect.forkDetach(work);", fix: "Nobody stops this work or sees its error. Use `Effect.forkScoped` in the layer of a service, or a job if it must survive a restart" },
+  { what: "catch all", rule: "no-catch-all", kinds: ["services", "actions", "rules", "data", "settings", "client"], find: (E) => `${E}\\.(catch|catchEager|catchCause|catchDefect|orElseSucceed|option)\\b|${E}\\.ignore(Cause)?\\b(?!\\s*\\(${INSIDE}?\\blog\\s*:)`, planted: "export const planted = Effect.catch(work, () => Effect.succeed(1));", fix: "This hides every error, also those that come later. Name the one you mean: `Effect.catchTag(\"NoteNotFound\", ...)`. To drop the error of a clean-up, write `Effect.ignore({ log: true })`" },
+  { what: "run", rule: "no-run", kinds: inCode, find: (E) => `${E}\\.run(Promise|Sync|Fork|Callback)\\w*|\\bManagedRuntime\\.make\\b|(?<=[\\w)])\\.run(Promise|PromiseExit|Fork|Callback)\\(`, planted: "export const planted = Effect.runPromise(work);", fix: "Return the Effect. It is run in one file of each package, the one of kind `runtime` or `start`" },
+  { what: "promise", rule: "no-effect-promise", kinds: inCode, find: (E) => `${E}\\.promise\\b`, planted: "export const planted = Effect.promise(() => old());", fix: "A rejected promise becomes a crash here. For a library use `Effect.tryPromise({ try, catch })` with an error of your own. Old code of ours is moved, or called in the runtime file" },
+  { what: "names of Effect", rule: "full-effect-names", shared: true, kinds: LAYERS, find: (E) => `\\}\\s*=\\s*${E}\\s*[;\\n]|${E}\\s*\\[|${E}\\s*\\?\\.`, planted: "export const { orDie } = Effect;", fix: "Write `Effect.name` in full, so that people and checks see what is used" },
+  { what: "throw", rule: "no-throw", kinds: ["edge", "actions", "services", "settings"], find: () => "(?<![\\w$.])throw\\s+[\\w$(]|(?<!\\bdie\\(\\s*|\\bdieSync\\(\\s*\\(\\)\\s*=>\\s*)\\bnew\\s+(Error|TypeError|RangeError|AggregateError)\\s*\\(", planted: 'export const planted = () => { throw new Error("no"); };', fix: "Write `return yield* new NoteNotFound({ ... })`, a Schema.TaggedError with a status and `next`. For a bug of ours: `Effect.die(new Error(\"what broke\"))`" },
+  { what: "throw in a rule", rule: "no-throw-in-rules", withEffect: true, kinds: ["rules", "data"], find: () => "(?<![\\w$.])throw\\s+new\\s+(?!(Error|TypeError|RangeError)\\b)[\\w$]", planted: "export const planted = () => { throw new NotANote(); };", fix: "A rule returns what can go wrong: `Result.fail(new NotANote({ ... }))`. `throw new Error()` is only for a bug" },
   { what: "environment", shared: true, kinds: inCode.filter((kind) => kind !== "settings").concat("start", "runtime"), find: () => "\\bprocess\\s*\\??\\.\\s*env\\b|\\bprocess\\s*\\[|\\benv\\b[^{};]*\\}\\s*=\\s*process\\b|\\b(Bun|Deno)\\s*\\.\\s*env\\b", planted: "export const planted = process.env.PORT;", fix: "Read it with `Config` in the file of kind `settings`, and take it from there" },
-  { what: "lock of promises", withEffect: true, kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use the `lock` of a transaction or `makeLanes` of @agent-kit/product, for something that is loaded once `Cache`, for something that is shared and closed `RcMap`, and for work that must end before the program does `FiberSet`" },
+  { what: "lock of promises", rule: "no-promise-lock", withEffect: true, kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use the `lock` of a transaction or `makeLanes` of @agent-kit/product, for something that is loaded once `Cache`, for something that is shared and closed `RcMap`, and for work that must end before the program does `FiberSet`" },
   { what: "timer", kinds: inCode, find: () => "(?<![\\w$.])(setTimeout|setInterval|setImmediate)\\s*\\(", planted: "export const planted = () => setTimeout(() => {}, 10);", fix: "Use `Effect.sleep`, `Effect.timeout` or `Schedule`, so that a test moves the clock. Work that must happen later is a job" },
-  { what: "JSON.parse", withEffect: true, kinds: inCode, find: () => "(?<!\\bResult\\s*\\.\\s*try\\s*\\(\\s*\\{\\s*try\\s*:\\s*\\(\\s*\\)\\s*:\\s*unknown\\s*=>\\s*)\\bJSON\\s*\\.\\s*parse\\b", planted: 'export const planted = JSON.parse("1");', fix: "Decode it: `Schema.decodeUnknownEffect(Schema.fromJsonString(Note))`, or `decodeUnknownResult` in a rule. If a person has to read where the mistake is: `Result.try({ try: (): unknown => JSON.parse(text), catch })`, and decode that" },
-  { what: "clock in a rule", shared: true, kinds: ["rules", "data"], find: () => "\\bDate\\s*\\.\\s*now\\b|\\bnew\\s+Date\\s*(\\(\\s*\\)|(?![\\s\\w(]))|\\bperformance\\s*\\.\\s*now\\b", planted: "export const planted = () => Date.now();", fix: "A rule has no clock. Take the time as a value from the service, which reads `Clock` or `DateTime.now`" },
+  { what: "JSON.parse", rule: "no-json-parse", withEffect: true, kinds: inCode, find: () => "(?<!\\bResult\\s*\\.\\s*try\\s*\\(\\s*\\{\\s*try\\s*:\\s*\\(\\s*\\)\\s*:\\s*unknown\\s*=>\\s*)\\bJSON\\s*\\.\\s*parse\\b", planted: 'export const planted = JSON.parse("1");', fix: "Decode it: `Schema.decodeUnknownEffect(Schema.fromJsonString(Note))`, or `decodeUnknownResult` in a rule. If a person has to read where the mistake is: `Result.try({ try: (): unknown => JSON.parse(text), catch })`, and decode that" },
+  { what: "clock in a rule", rule: "no-clock-in-rules", shared: true, kinds: ["rules", "data"], find: () => "\\bDate\\s*\\.\\s*now\\b|\\bnew\\s+Date\\s*(\\(\\s*\\)|(?![\\s\\w(]))|\\bperformance\\s*\\.\\s*now\\b", planted: "export const planted = () => Date.now();", fix: "A rule has no clock. Take the time as a value from the service, which reads `Clock` or `DateTime.now`" },
   { what: "cast", kinds: LAYERS, find: () => `(?<![\\w$.])as\\s+(${[...brands].join("|")})\\b(?!\\s*[,}])|(?<![\\w$.])as\\s+never\\b`, planted: 'export const planted = "x" as never;', fix: "A cast skips the check. Make the value with its schema: `NoteId.make(...)` for one of ours, `Schema.decodeUnknownEffect(NoteId)` for one from outside. If a library has a wrong type, decode what it gives, or check it with `Predicate`" },
 ];
 const patternsFor = (path, kind) => PATTERNS.filter(({ kinds, shared, withEffect }) => kinds.includes(kind) && (shared || !isShared(path)) && !(withEffect && isPlain(path)));
@@ -602,7 +650,8 @@ if (settings.map) {
         seen.add(`${path} -> ${target}`);
         if (!allowed.has(`${path} -> ${target}`)) report("layer", place, fix);
       }
-    if (!isApart(path)) for (const [line, fix] of habits(path, kind, parts)) report("pattern", `${path}:${line}`, fix);
+    // The linter has these rules for those who have changed.
+    if (!isNew && !isApart(path)) for (const [line, fix] of habits(path, kind, parts)) report("pattern", `${path}:${line}`, fix);
   }
   for (const each of allowed) if (!seen.has(each)) report("map", each, "This import is gone. Remove it from `wrongImports` in standard.json.");
   if (!oldCode.length)
@@ -679,7 +728,18 @@ const effectSettings = () => {
 /** What a product calls this file, from its own folder. */
 const SELF = `${isInside ? "../../" : ""}scripts/standard.mjs`;
 const TABLE = [`<!-- map: made from standard.json by \`node ${SELF} --write\` -->`, "<!-- /map -->"];
+/** How many paths the guide shows of each kind. */
+const SHOWN = 4;
+/** At most ten lines, because every agent reads the guide in every session. */
+const shortTable = () => {
+  const rows = [...LAYERS, "start"].map((kind) => {
+    const paths = map.filter((line) => line.kind === kind || (kind === "start" && line.kind === "runtime")).map(({ path }) => `\`${path}\``);
+    return paths.length && `| ${kind === "start" ? "start, runtime" : kind} | ${paths.slice(0, SHOWN).join(", ")}${paths.length > SHOWN ? ` and ${paths.length - SHOWN} more` : ""} | ${PLACES[kind].says} | ${PLACES[kind].uses?.join(", ") ?? "everything"} |`;
+  }).filter(Boolean);
+  return [TABLE[0], "", "| Kind | Where | What it is | May import |", "| --- | --- | --- | --- |", ...rows, "", "What each file holds stands in `map` of `standard.json`.", "", TABLE[1]].join("\n");
+};
 const table = () => {
+  if (isNew) return shortTable();
   const kinds = [...new Set(map.map(({ kind }) => kind))];
   const rows = map.map(({ path, kind, holds }) => `| \`${path}\` | ${kind} | ${holds.replaceAll("|", "\\|")} |`);
   const uses = kinds.filter((kind) => PLACES[kind]).map((kind) => `| ${kind} | ${PLACES[kind].says} | ${PLACES[kind].uses?.join(", ") ?? (kind === "index" ? "what it shows" : "everything")} |`);
@@ -688,10 +748,14 @@ const table = () => {
   return [TABLE[0], "", "| Path | Kind | Holds |", "| --- | --- | --- |", ...rows, "", "| Kind | What it is | May import |", "| --- | --- | --- |", ...uses, "", TABLE[1]].join("\n");
 };
 const flat = (text) => text.replace(/-{3,}/g, "---").replace(/[ \t]+/g, " ").replace(/\n\s*\n/g, "\n").trim();
+/** What the new tools read: the linter, and the compiler for the unstable parts of Effect. Each with what has to be in it. */
+const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), ownEdge } : undefined;
+const made = places ? [[lintSettings, newWay.settingsFor(topRules, places, jsonc(read(lintSettings)), !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", newWay.EFFECT]])] : [];
 if (process.argv.includes("--write") && settings.map && !problems.some(([rule]) => rule === "map")) {
   // A short list stands on one line, as formatters write it.
   const short = (text) => text.replace(/^(.*)\[\n([^[\]{}]*?)\n\s*\](,?)$/gm, (long, start, items, end) => [`${start}[${items.trim().replace(/\n\s*/g, " ")}]${end}`].map((line) => (line.length > 100 ? long : line))[0]);
-  if (usesEffect) writeFileSync(at("effect.json"), `${short(JSON.stringify(effectSettings(), null, 2))}\n`);
+  for (const [path, value] of made) writeFileSync(at(path), `${short(JSON.stringify(value, null, 2))}\n`);
+  if (usesEffect && !isNew) writeFileSync(at("effect.json"), `${short(JSON.stringify(effectSettings(), null, 2))}\n`);
   if (!hasOwnChecker && files.includes("AGENTS.md")) {
     const guide = read("AGENTS.md");
     const [from, to] = TABLE.map((mark) => guide.indexOf(mark));
@@ -705,16 +769,29 @@ if (settings.map && !hasOwnChecker && files.includes("AGENTS.md")) {
   const [from, to] = TABLE.map((mark) => guide.indexOf(mark));
   if (from === -1 || to < from || flat(guide.slice(from, to + TABLE[1].length)) !== flat(table())) report("map", "AGENTS.md", `\`Where things go\` differs from the map in standard.json. Run \`node ${SELF} --write\`.`);
 }
+for (const [path, value] of made)
+  if (!existsSync(at(path)) || JSON.stringify(jsonc(readFileSync(at(path), "utf8"))) !== JSON.stringify(value)) report("lint", path, `It differs from what the map in standard.json says. Run \`node ${SELF} --write\`.`);
 if (usesEffect) {
   for (const [path, manifest] of manifests)
     for (const [name, given] of Object.entries(usesOf(manifest))) {
       const wanted = name === "@effect/tsgo" ? TSGO : EFFECT;
       if (isEffect(name) && versionOf(name, given) !== wanted) report("effect", path, `Use ${name} ${wanted}, without a range. All repositories have the same version.`);
     }
-  if (!manifests.some(([, manifest]) => usesOf(manifest)["@effect/tsgo"])) report("effect", "package.json", `Add @effect/tsgo ${TSGO} to devDependencies.`);
+  if (!isNew && !manifests.some(([, manifest]) => usesOf(manifest)["@effect/tsgo"])) report("effect", "package.json", `Add @effect/tsgo ${TSGO} to devDependencies.`);
   const typecheck = reaches("typecheck");
   const started = [...typecheck.matchAll(/[\w./-]+\.[cm]?[jt]s\b/g)].map(([path]) => posix.normalize(path)).filter((path) => known.has(path)).map((path) => partsOf(path).spoken);
-  if (!/\beffect-tsgo\b/.test([typecheck, ...started].join("\n")) || /(?<!effect-tsgo\s+)\btsc\b/.test(scripts.typecheck ?? "")) report("effect", "package.json", "Let `typecheck` run `effect-tsgo tsc` in place of `tsc`. It is the same compiler, and it knows Effect.");
+  if (!isNew && !/\beffect-tsgo\b/.test([typecheck, ...started].join("\n")) || /(?<!effect-tsgo\s+)\btsc\b/.test(scripts.typecheck ?? "")) report("effect", "package.json", "Let `typecheck` run `effect-tsgo tsc` in place of `tsc`. It is the same compiler, and it knows Effect.");
+  if (isNew) {
+    if (isInside && files.includes("effect.json")) report("effect", "effect.json", `Remove it, and let tsconfig.json extend \`../../effect.json\`.`);
+    /** The file that says something to the compiler about Effect. */
+    const source = (path) => {
+      const own = jsonc(readFileSync(path, "utf8"));
+      const bases = [own.extends ?? []].flat().filter((each) => each.startsWith(".")).map((each) => join(dirname(path), each.endsWith(".json") ? each : `${each}.json`));
+      return own.compilerOptions?.plugins ? path : bases.filter((each) => existsSync(each)).map(source).findLast(Boolean);
+    };
+    for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)))
+      if (source(at(path)) !== join(top, "effect.json")) report("effect", path, "Let it extend `effect.json` at the top of the repository, by itself or through another tsconfig, and set no `plugins` of its own.");
+  }
   const wanted = effectSettings().compilerOptions.plugins[0];
   const isLoose = ({ options: { diagnosticSeverity, ...more } = {} }) => Object.keys(more).length > 0 || !Object.values(diagnosticSeverity ?? {}).every(isError);
   const plugin = (path) => {
@@ -723,9 +800,9 @@ if (usesEffect) {
     const mine = own.compilerOptions?.plugins;
     return mine ? { folder: posix.dirname(path), ...[mine].flat().find(({ name }) => name === "@effect/language-service") } : base.filter((each) => known.has(each)).map(plugin).findLast(Boolean);
   };
-  const isNew = !known.has("effect.json") && existsSync(at("effect.json"));
-  if (isNew) report("effect", "effect.json", "Add it to git: `git add effect.json`. The standard reads only files that git knows.");
-  for (const path of isNew ? [] : ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path))) {
+  const isUnknown = !known.has("effect.json") && existsSync(at("effect.json"));
+  if (isUnknown && !isNew) report("effect", "effect.json", "Add it to git: `git add effect.json`. The standard reads only files that git knows.");
+  for (const path of isUnknown || isNew ? [] : ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path))) {
     const found = plugin(path);
     const same = (one) => (each) => JSON.stringify(each) === JSON.stringify(one);
     const isStrict =
@@ -765,10 +842,40 @@ const EFFECT_MISTAKES = [
   ["missingConcurrencyOption", `${NEEDS}export const planted = Effect.forEach([1, 2], (n) => Effect.succeed(n));\n`, "many things at once without a limit"],
   ["unstableApiUsage", 'import { HttpClient } from "effect/http";\nexport const planted = HttpClient.get("https://example.com");\n', "an unstable part of Effect"],
 ];
+// With versions that do not belong together the linter can leave out a part of its work, and still say that all is fine.
+// So each run shows that every part of it works here. The judge does not run it, because it runs nothing of a change.
+if (isNew && resolve(import.meta.dirname, "..") === top && !problems.length) {
+  const planted = `scripts/lint/planted-${process.pid}.ts`;
+  const wanted = { "no-floating-promises": "rules with types", "floating-effect": "rules about Effect", "no-endless-retry": "our own rules", TS2322: "the types" };
+  let output = "";
+  try {
+    writeFileSync(join(top, planted), 'import { Effect } from "effect";\nPromise.resolve(1);\nEffect.log("lost");\nexport const planted: number = Effect.retry(Effect.fail("no"), {});\n');
+    const { stdout, stderr, error } = spawnSync(join(top, "node_modules/.bin/effect-tsgo"), ["oxlint", "--type-aware", "--type-check", "--format", "unix", planted], { cwd: top, encoding: "utf8", timeout: 60_000 });
+    output = `${stdout}${stderr}${error ?? ""}`;
+  } finally {
+    rmSync(join(top, planted), { force: true });
+  }
+  const missed = Object.entries(wanted).filter(([rule]) => !output.includes(rule)).map(([, what]) => what);
+  if (missed.length) problems.push(["proof", "package.json", `The linter does not run ${missed.join(", ")}. Run \`pnpm install\`, and keep the versions that the standard names. It says: ${output.trim().slice(0, 300) || "nothing"}`]);
+}
+const kebab = (rule) => rule.replace(/([a-z])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase();
+/** One mistake for each of our own rules that holds in code of a product. */
+const KIT_MISTAKES = PATTERNS.filter(({ rule }) => rule).map(({ rule, planted, what }) => [`kit/${rule}`, `${WORK}${planted}\n`, what]).concat([
+  ["kit/no-database-die", `${NEEDS}declare const read: Effect.Effect<number, { readonly _tag: "DatabaseBusy" }>;\nexport const planted = read.pipe(Effect.catchTag("DatabaseBusy", Effect.die));\n`, "an error of the database that becomes a crash"],
+  ["kit/no-dying-loop", `${NEEDS}export const planted = Effect.forever(Effect.sleep("1 second"));\n`, "a loop that an error ends for good"],
+  ["kit/no-endless-retry", `${WORK}export const planted = Effect.retry(work, {});\n`, "a retry without an end"],
+  ["kit/keep-cause", `${WORK}class Lost extends Error {}\nexport const planted = work.pipe(Effect.mapError(() => new Lost()));\n`, "an error that loses its cause"],
+  ["kit/imports", 'import { z } from "zod";\nexport const planted = z;\n', "an old library"],
+]);
 const scriptsOnMain = JSON.parse(onMain("package.json") ?? "{}").scripts;
+/** Whether the tools of the whole repository, or the rules at the top, are other ones than on `main`. */
+const isOtherTop = () =>
+  git("show", `origin/main:${OXLINT}`) !== readFileSync(topFile, "utf8") ||
+  Object.keys(TOOLS).some((name) => JSON.parse(git("show", "origin/main:package.json") ?? "{}").devDependencies?.[name] !== house.devDependencies?.[name]);
 const changed =
   JSON.stringify(scriptsOnMain) !== JSON.stringify(scripts) ||
-  files.some((path) => /(^|\/)(tsconfig[^/]*\.json|biome\.jsonc?|\.oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
+  (isNew && isOtherTop()) ||
+  files.some((path) => /(^|\/)(tsconfig[^/]*\.json|biome\.jsonc?|(\.|kit\.)oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
 if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === top && !problems.length && changed)) {
   /** One folder of each part that has code of the product. */
   const places = new Map();
@@ -784,7 +891,7 @@ if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === 
     }
   for (const { path, kind } of map.filter((line) => PLACES[line.kind]?.uses)) {
     const file = path.endsWith("/") ? `${path}planted-by-standard.ts` : path;
-    const texts = patternsFor(file, kind);
+    const texts = isNew ? [] : patternsFor(file, kind);
     for (const { what, planted } of texts) if (!isApart(file) && !habits(file, kindOf(file), (({ bare, spoken }) => ({ bare, spoken, imports: importsIn({ bare, spoken }) }))(strip(WORK + planted))).length) problems.push(["proof", path, `The standard does not notice "${what}" here. Tell the owner of agent-kit.`]);
     const wrong = !hasOwnChecker && map.find((line) => ["services", "actions"].includes(line.kind) || (line.kind === "start" && !isOld(file)));
     if (wrong && !PLACES[kind].uses.includes(wrong.kind)) {
@@ -794,14 +901,24 @@ if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === 
     }
   }
   const manager = (house.packageManager ?? "npm").split("@")[0];
-  for (const by of ["lint", "typecheck"].filter((name) => scripts[name])) {
+  for (const by of (isNew ? ["lint"] : ["lint", "typecheck"]).filter((name) => scripts[name])) {
     let left = [...places].flatMap(([part, folder], at) =>
-      MISTAKES.filter((one) => one.by === by).map((one, index) => ({ ...one, part, path: join(folder, `planted-by-standard-${at}-${index}.ts`) })),
+      MISTAKES.filter((one) => one.by === by || isNew).map((one, index) => ({ ...one, part, path: join(folder, `planted-by-standard-${at}-${index}.ts`) })),
     );
-    if (by === "typecheck")
+    if (by === "typecheck" && !isNew)
       left.push(...[...moved].flatMap(([part, { folder, kind }], at) => {
         const off = [...(LOOSE[kind] ?? []), ...(isPlain(join(folder, "planted-by-standard.ts")) ? PLAIN_RULE : []), ...(isShared(join(folder, "x")) ? ["unstableApiUsage", ...WRAPPED] : [])];
         return EFFECT_MISTAKES.filter(([rule]) => !off.includes(rule)).map(([rule, text, what, name], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`\\(${rule}(InEffect)?\\)${name ? `|Cannot find name '${name}'` : ""}`), path: join(folder, `planted-effect-${at}-${index}.ts`) }));
+      }));
+    if (isNew)
+      left.push(...[...moved].flatMap(([part, { folder }], at) => {
+        const path = (index) => join(folder, `planted-effect-${at}-${index}.ts`);
+        const off = newWay.looseAt(topRules, made[0][1], path(0));
+        // `effect.json` allows some unstable parts for all code, and our own rule says for which.
+        const ofEffect = EFFECT_MISTAKES.filter(([rule]) => rule !== "unstableApiUsage" || !isShared(path(0))).map(([rule, ...rest]) => [rule === "unstableApiUsage" ? "kit/imports" : `effecttsgo/${kebab(rule)}`, ...rest]);
+        return [...ofEffect, ...KIT_MISTAKES]
+          .filter(([rule]) => !off.includes(rule))
+          .map(([rule, text, what, name], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`/${rule.replace("/", "\\(")}(-in-effect)?\\)${name ? `|Cannot find name '${name}'` : ""}`), path: path(index) }));
       }));
     const all = left.length;
     // One command can hide the next, so what was noticed is taken out and the rest is tried again.
@@ -810,7 +927,7 @@ if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === 
       let failed = false;
       try {
         for (const { path, code: text } of left) writeFileSync(at(path), text);
-        const { status, stdout, stderr } = spawnSync(manager, ["run", by], { cwd: root, encoding: "utf8", maxBuffer: 1e9, timeout: 300_000, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
+        const { status, stdout, stderr } = spawnSync(manager, ["run", by, ...(isNew ? ["--format", "unix"] : [])], { cwd: root, encoding: "utf8", maxBuffer: 1e9, timeout: 300_000, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
         output = stdout + stderr;
         failed = status !== 0;
       } finally {

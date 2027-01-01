@@ -1,5 +1,6 @@
 /** Effects for code with promises: what has not moved yet, and public functions that must go on giving promises. */
 import { Cause, Context, Deferred, Duration, Effect, Exit, Layer, ManagedRuntime } from "effect";
+import { Closing, type Part, sayClosing } from "./closing.ts";
 import { Stopping } from "./http.ts";
 import { hold, LONGEST_STOP, makeAtWork, quietClock, Underway, within } from "./underway.ts";
 
@@ -39,7 +40,12 @@ export function bridge<R, E>(
 ): Bridge<R, E> {
   const atWork = makeAtWork();
   const stopping = Deferred.makeUnsafe<void>();
-  const ending = Layer.merge(Layer.succeed(Stopping, stopping), Layer.succeed(Underway, atWork));
+  const parts = new Set<Part>();
+  const ending = Layer.mergeAll(
+    Layer.succeed(Stopping, stopping),
+    Layer.succeed(Underway, atWork),
+    Layer.succeed(Closing, parts),
+  );
   const runtime = ManagedRuntime.make(Layer.provide(Layer.provideMerge(layer, ending), quietClock));
   let end: Promise<void> | undefined;
   const closeAll = async () => {
@@ -59,7 +65,10 @@ export function bridge<R, E>(
       const what = count
         ? `something cannot be stopped and goes on. Work left behind: ${count}.`
         : "what it works with has not ended, such as a database or a loop.";
-      Effect.runForkWith(atWork.told ?? context)(Effect.logWarning(`It is closed, but ${what}`));
+      const names = parts.size ? ` ${sayClosing(parts)}` : "";
+      Effect.runForkWith(atWork.told ?? context)(
+        Effect.logWarning(`It is closed, but ${what}${names}`),
+      );
     } finally {
       // Nobody waits for an answer for ever, also when the layer fails to close.
       atWork.leaveBehind();

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { Cause, ConfigProvider, Effect, Exit, Layer, Redacted } from "effect";
+import { Cause, ConfigProvider, Effect, Exit, Layer, Logger, Redacted } from "effect";
+import { TestClock } from "effect/testing";
 import {
   type Bucket,
   bucketSettings,
@@ -98,6 +99,86 @@ test("What nothing refers to for a day is removed from the bucket", async (t) =>
   assert.equal(await app.runPromise(sweep), 1);
   assert.equal(objects.size, 1);
   await assert.rejects(app.runPromise(upload.save("late")), /within a day/);
+});
+
+/** Files that were uploaded days ago and never saved, the oldest first. */
+async function forgotten(app: Awaited<ReturnType<typeof opened>>, count: number) {
+  for (let each = 0; each < count; each++)
+    await app.runPromise(files((all) => all.upload(bytes(`never saved ${each}`))));
+  await app.runPromise(
+    use((db) => db.run("UPDATE files_unused SET since = since - interval '2 days'")),
+  );
+  const rows = use((db) =>
+    db.all<{ object: string }>("SELECT object FROM files_unused ORDER BY since"),
+  );
+  return (await app.runPromise(rows)).map(({ object }) => object);
+}
+
+for (const [what, status] of [
+  ["refuses", 403],
+  ["fails at", 500],
+] as const)
+  test(`A file that the bucket ${what} does not keep the others from being removed`, async (t) => {
+    const { env, objects, broken } = await storage(t);
+    const app = await opened(t, bucketFrom(env));
+    const [first = "", ...others] = await forgotten(app, 3);
+    broken.set(first, status);
+    const logs: string[] = [];
+    const log = Logger.layer([Logger.make(({ message }) => void logs.push(`${message}`))]);
+    const sweep = files((all) => all.sweep);
+    assert.equal(await app.runPromise(Effect.provide(sweep, log)), others.length);
+    assert.equal(objects.size, 1);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0] ?? "", /tried again in a day: 1,(Error \(403\)|StorageUnavailable)/);
+    // It is not forgotten, and waits behind the others, or a thousand such files would end the clearing up.
+    const left = use((db) =>
+      db.all<{ object: string; isNew: boolean }>(
+        `SELECT object, since > now() - interval '1 minute' AS "isNew" FROM files_unused`,
+      ),
+    );
+    assert.deepEqual(await app.runPromise(left), [{ object: first, isNew: true }]);
+  });
+
+test("Old code removes the other files too, and then says what was wrong", async (t) => {
+  const { env, objects, broken } = await storage(t);
+  const app = await opened(t, bucketFrom(env));
+  const [first = ""] = await forgotten(app, 3);
+  broken.set(first, 403);
+  const db = await app.runPromise(use((db) => Effect.succeed(db.promises)));
+  await assert.rejects(openFiles(db, bucketFrom(env)).sweep(), /DELETE with 403/);
+  assert.equal(objects.size, 1);
+});
+
+test("Old files are removed every hour, also after a round that failed", async (t) => {
+  const url = await newUrl(t);
+  const { env, objects } = await storage(t);
+  const database = Database.layer({ url, name: "boards", migrations: [FILES_STEP] });
+  const logs: string[] = [];
+  const log = Logger.layer([Logger.make(({ message }) => void logs.push(JSON.stringify(message)))]);
+  const app = await runtimeOf(
+    t,
+    Files.layer(bucketFrom(env)).pipe(Layer.provideMerge(database), Layer.provideMerge(log)),
+  );
+  await forgotten(app, 2);
+  const hour = Effect.gen(function* () {
+    yield* TestClock.adjust("1 hour");
+    // The clock is that of the test, and the database and the bucket take their own time.
+    yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  });
+  await app.runPromise(
+    Effect.gen(function* () {
+      yield* Layer.build(Files.sweeping);
+      const db = yield* Database;
+      yield* db.run("ALTER TABLE files_unused RENAME TO away");
+      yield* hour;
+      assert.equal(objects.size, 2);
+      assert.equal(logs.length, 1);
+      assert.match(logs[0] ?? "", /Removing old files failed/);
+      yield* db.run("ALTER TABLE away RENAME TO files_unused");
+      yield* hour;
+      assert.equal(objects.size, 0);
+    }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+  );
 });
 
 test("The settings of a product, and those that are empty or half there", async () => {

@@ -220,7 +220,8 @@ const whyNot = Effect.fnUntraced(function* (
   const refusal = yield* outside(cause, refusals, method, trace);
   if (isRespond(refusal)) return { status: 200, body: failed(id, INTERNAL, "Internal error") };
   const code = refusal.status < 500 ? INVALID_PARAMS : INTERNAL;
-  return { status: 200, body: failed(id, code, refusal.message) };
+  const { message, reference } = refusal;
+  return { status: 200, body: failed(id, code, message, reference && { reference }) };
 });
 
 /** Answers one message, or nothing if it wants none. */

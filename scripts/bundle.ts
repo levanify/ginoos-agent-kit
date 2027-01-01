@@ -82,15 +82,12 @@ try {
       ...rest
     } = read(join(to, "package.json"));
     const optional = (peerDependenciesMeta ?? {}) as Record<string, { optional?: boolean }>;
-    const missing = Object.keys(peerDependencies ?? {}).filter(
+    // npm does not install what a package inside needs. So the product has to list that too.
+    const missing = [...Object.keys(peerDependencies ?? {}), ...Object.keys(dependencies)].filter(
       (each) => !needs[each] && !optional[each]?.optional,
     );
     if (missing.length) throw Error(`${name} needs ${missing}, which ${product} does not list.`);
-    const others = Object.entries(dependencies).filter(([each]) => !needs[each]);
-    writeFileSync(
-      join(to, "package.json"),
-      `${JSON.stringify({ ...rest, dependencies: Object.fromEntries(others) }, null, 2)}\n`,
-    );
+    writeFileSync(join(to, "package.json"), `${JSON.stringify(rest, null, 2)}\n`);
   }
   execFileSync("npm", ["pack", "--ignore-scripts", "--pack-destination", out], {
     cwd: made,

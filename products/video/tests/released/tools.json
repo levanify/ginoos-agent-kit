@@ -1,0 +1,1878 @@
+[
+  {
+    "name": "list_videos",
+    "description": "Find recent personal and shared projects by title.",
+    "inputSchema": {
+      "properties": {
+        "text": {
+          "default": "",
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false,
+        "home": {
+          "search": "text"
+        }
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "create_video",
+    "description": "Create a private sequence of titles or 3D scenes in seconds. Import media after creating the project.",
+    "inputSchema": {
+      "properties": {
+        "operationKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "default": "Untitled video",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitles": {
+          "default": [],
+          "maxItems": 150,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0.125,
+                "maximum": 180
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "required": ["start", "seconds", "text"],
+            "additionalProperties": false
+          }
+        },
+        "scenes": {
+          "minItems": 1,
+          "maxItems": 48,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "transition": {
+                    "default": "cut",
+                    "type": "string",
+                    "enum": ["cut", "fade", "zoom"]
+                  },
+                  "background": {
+                    "default": "#13283b",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "color": {
+                    "default": "#ffffff",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  }
+                },
+                "required": ["seconds", "text"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "transition": {
+                    "default": "cut",
+                    "type": "string",
+                    "enum": ["cut", "fade", "zoom"]
+                  },
+                  "background": {
+                    "default": "#13283b",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "color": {
+                    "default": "#ffffff",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "shape": {
+                    "type": "string",
+                    "enum": ["knot", "icosahedron", "torus"]
+                  },
+                  "turns": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  }
+                },
+                "required": ["seconds", "shape"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "transition": {
+                    "default": "cut",
+                    "type": "string",
+                    "enum": ["cut", "fade", "zoom"]
+                  },
+                  "asset": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "trim": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "volume": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "fit": {
+                    "default": "contain",
+                    "type": "string",
+                    "enum": ["contain", "cover"]
+                  },
+                  "effect": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": ["none", "noir", "sepia", "vivid", "soft"]
+                  },
+                  "brightness": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 2
+                  }
+                },
+                "required": ["seconds", "asset"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "audio": {
+          "default": [],
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "default": "music",
+                "type": "string",
+                "enum": ["music", "voiceover", "effects"]
+              },
+              "asset": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "trim": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0.125,
+                "maximum": 180
+              },
+              "volume": {
+                "default": 1,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "fadeIn": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "fadeOut": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              }
+            },
+            "required": ["asset", "start", "seconds"],
+            "additionalProperties": false
+          }
+        },
+        "overlays": {
+          "default": [],
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "color": {
+                    "default": "#ffffff",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "position": {
+                    "default": "bottom",
+                    "type": "string",
+                    "enum": ["top", "center", "bottom"]
+                  },
+                  "size": {
+                    "default": 52,
+                    "type": "number",
+                    "minimum": 18,
+                    "maximum": 112
+                  }
+                },
+                "required": ["text", "start", "seconds"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "trim": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "x": {
+                    "default": 63,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 95
+                  },
+                  "y": {
+                    "default": 5,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 95
+                  },
+                  "width": {
+                    "default": 32,
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 100
+                  },
+                  "opacity": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": ["asset", "start", "seconds"],
+                "additionalProperties": false,
+                "description": "Muted 16:9 video over the picture. x, y and width are percentages of the frame."
+              }
+            ]
+          }
+        }
+      },
+      "required": [],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false,
+        "start": "New video",
+        "actionVersion": 1,
+        "retry": "key"
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "read_video",
+    "description": "Read the complete cut and current revision. Times are in seconds.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": ["video"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "open_video",
+    "description": "Open the interactive timeline beside chat, with comments and source media.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": ["video"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": true
+      },
+      "opensPanel": true
+    }
+  },
+  {
+    "name": "list_media",
+    "description": "List imported asset IDs, types and durations. Import from the editor or POST file bytes to /v1/videos/{video}/media.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": ["video"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "import_media",
+    "description": "Add a small base64-encoded MP4, MP3 or WAV from a client, up to 4 MiB. Prefer the binary SDK upload for files up to 32 MiB. Never paste media into chat.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "type": {
+          "type": "string",
+          "enum": ["audio/mpeg", "audio/wav", "video/mp4"]
+        },
+        "base64": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 5592408
+        }
+      },
+      "required": ["video", "name", "type", "base64"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "add_voiceover",
+    "description": "Mix an imported spoken track with the existing audio. Start is timeline time, trim is source time, both in seconds.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "asset": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "trim": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0.125,
+          "maximum": 180
+        },
+        "volume": {
+          "default": 1,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fadeIn": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "fadeOut": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      },
+      "required": ["video", "revision", "asset", "start", "seconds"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "set_subtitles",
+    "description": "Replace subtitles with plain SRT or WebVTT text. Use edit_video with subtitles for individual timed cues or [] to clear.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 48000
+        }
+      },
+      "required": ["video", "revision", "text"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "read_subtitles",
+    "description": "Export current subtitles in SRT or WebVTT format.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "format": {
+          "default": "srt",
+          "type": "string",
+          "enum": ["srt", "vtt"]
+        }
+      },
+      "required": ["video"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "inspect_media",
+    "description": "Inspect a source MP4 frame before cutting. Time in seconds.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "asset": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      },
+      "required": ["video", "asset", "at"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "analyze_media",
+    "description": "Find scene changes, audio levels, pauses and suggested keep ranges over up to 180 source seconds. Review before using suggested trims with edit_video. Threshold in dB and pause, margin and offset in seconds.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "asset": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "threshold": {
+          "default": -35,
+          "type": "number",
+          "minimum": -80,
+          "maximum": -10
+        },
+        "pause": {
+          "default": 0.6,
+          "type": "number",
+          "minimum": 0.15,
+          "maximum": 10
+        },
+        "margin": {
+          "default": 0.12,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "offset": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      },
+      "required": ["video", "asset"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "edit_video",
+    "description": "Replace only supplied tracks or title at this revision. Preserve omitted tracks. Audio can overlap, with trim, volume and fades. Text and picture-in-picture overlays have absolute times. Use an MP4 asset ID and percent x, y, width for a muted layer.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitles": {
+          "maxItems": 150,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0.125,
+                "maximum": 180
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "required": ["start", "seconds", "text"],
+            "additionalProperties": false
+          }
+        },
+        "scenes": {
+          "minItems": 1,
+          "maxItems": 48,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "transition": {
+                    "default": "cut",
+                    "type": "string",
+                    "enum": ["cut", "fade", "zoom"]
+                  },
+                  "background": {
+                    "default": "#13283b",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "color": {
+                    "default": "#ffffff",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  }
+                },
+                "required": ["seconds", "text"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "transition": {
+                    "default": "cut",
+                    "type": "string",
+                    "enum": ["cut", "fade", "zoom"]
+                  },
+                  "background": {
+                    "default": "#13283b",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "color": {
+                    "default": "#ffffff",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "shape": {
+                    "type": "string",
+                    "enum": ["knot", "icosahedron", "torus"]
+                  },
+                  "turns": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  }
+                },
+                "required": ["seconds", "shape"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "transition": {
+                    "default": "cut",
+                    "type": "string",
+                    "enum": ["cut", "fade", "zoom"]
+                  },
+                  "asset": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "trim": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "volume": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "fit": {
+                    "default": "contain",
+                    "type": "string",
+                    "enum": ["contain", "cover"]
+                  },
+                  "effect": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": ["none", "noir", "sepia", "vivid", "soft"]
+                  },
+                  "brightness": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 2
+                  }
+                },
+                "required": ["seconds", "asset"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "audio": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "default": "music",
+                "type": "string",
+                "enum": ["music", "voiceover", "effects"]
+              },
+              "asset": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "trim": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0.125,
+                "maximum": 180
+              },
+              "volume": {
+                "default": 1,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "fadeIn": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "fadeOut": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              }
+            },
+            "required": ["asset", "start", "seconds"],
+            "additionalProperties": false
+          }
+        },
+        "overlays": {
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "color": {
+                    "default": "#ffffff",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "position": {
+                    "default": "bottom",
+                    "type": "string",
+                    "enum": ["top", "center", "bottom"]
+                  },
+                  "size": {
+                    "default": 52,
+                    "type": "number",
+                    "minimum": 18,
+                    "maximum": 112
+                  }
+                },
+                "required": ["text", "start", "seconds"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "trim": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "seconds": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  },
+                  "x": {
+                    "default": 63,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 95
+                  },
+                  "y": {
+                    "default": 5,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 95
+                  },
+                  "width": {
+                    "default": 32,
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 100
+                  },
+                  "opacity": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": ["asset", "start", "seconds"],
+                "additionalProperties": false,
+                "description": "Muted 16:9 video over the picture. x, y and width are percentages of the frame."
+              }
+            ]
+          }
+        }
+      },
+      "required": ["video", "revision"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "cut_video",
+    "description": "Atomically insert, remove, replace, move or split shots. Zero-based indices refer to the result of each preceding operation. Split at seconds relative to that shot. Sounds, layers and captions keep their time. `misplaced` lists those that lie over another shot now, or start at another moment of their shot: move them with edit_video.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "operations": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "replace"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "scene": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "seconds": {
+                            "type": "number",
+                            "minimum": 0.125,
+                            "maximum": 180
+                          },
+                          "transition": {
+                            "default": "cut",
+                            "type": "string",
+                            "enum": ["cut", "fade", "zoom"]
+                          },
+                          "background": {
+                            "default": "#13283b",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "color": {
+                            "default": "#ffffff",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "pattern": "^[^\\p{Cc}]+$"
+                          }
+                        },
+                        "required": ["seconds", "text"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "seconds": {
+                            "type": "number",
+                            "minimum": 0.125,
+                            "maximum": 180
+                          },
+                          "transition": {
+                            "default": "cut",
+                            "type": "string",
+                            "enum": ["cut", "fade", "zoom"]
+                          },
+                          "background": {
+                            "default": "#13283b",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "color": {
+                            "default": "#ffffff",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "shape": {
+                            "type": "string",
+                            "enum": ["knot", "icosahedron", "torus"]
+                          },
+                          "turns": {
+                            "default": 1,
+                            "type": "number",
+                            "minimum": -8,
+                            "maximum": 8
+                          }
+                        },
+                        "required": ["seconds", "shape"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "seconds": {
+                            "type": "number",
+                            "minimum": 0.125,
+                            "maximum": 180
+                          },
+                          "transition": {
+                            "default": "cut",
+                            "type": "string",
+                            "enum": ["cut", "fade", "zoom"]
+                          },
+                          "asset": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "trim": {
+                            "default": 0,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 3600
+                          },
+                          "volume": {
+                            "default": 1,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "fit": {
+                            "default": "contain",
+                            "type": "string",
+                            "enum": ["contain", "cover"]
+                          },
+                          "effect": {
+                            "default": "none",
+                            "type": "string",
+                            "enum": ["none", "noir", "sepia", "vivid", "soft"]
+                          },
+                          "brightness": {
+                            "default": 1,
+                            "type": "number",
+                            "minimum": 0.1,
+                            "maximum": 2
+                          }
+                        },
+                        "required": ["seconds", "asset"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["op", "index", "scene"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "insert"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "scene": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "seconds": {
+                            "type": "number",
+                            "minimum": 0.125,
+                            "maximum": 180
+                          },
+                          "transition": {
+                            "default": "cut",
+                            "type": "string",
+                            "enum": ["cut", "fade", "zoom"]
+                          },
+                          "background": {
+                            "default": "#13283b",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "color": {
+                            "default": "#ffffff",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "pattern": "^[^\\p{Cc}]+$"
+                          }
+                        },
+                        "required": ["seconds", "text"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "seconds": {
+                            "type": "number",
+                            "minimum": 0.125,
+                            "maximum": 180
+                          },
+                          "transition": {
+                            "default": "cut",
+                            "type": "string",
+                            "enum": ["cut", "fade", "zoom"]
+                          },
+                          "background": {
+                            "default": "#13283b",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "color": {
+                            "default": "#ffffff",
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "shape": {
+                            "type": "string",
+                            "enum": ["knot", "icosahedron", "torus"]
+                          },
+                          "turns": {
+                            "default": 1,
+                            "type": "number",
+                            "minimum": -8,
+                            "maximum": 8
+                          }
+                        },
+                        "required": ["seconds", "shape"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "seconds": {
+                            "type": "number",
+                            "minimum": 0.125,
+                            "maximum": 180
+                          },
+                          "transition": {
+                            "default": "cut",
+                            "type": "string",
+                            "enum": ["cut", "fade", "zoom"]
+                          },
+                          "asset": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "trim": {
+                            "default": 0,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 3600
+                          },
+                          "volume": {
+                            "default": 1,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "fit": {
+                            "default": "contain",
+                            "type": "string",
+                            "enum": ["contain", "cover"]
+                          },
+                          "effect": {
+                            "default": "none",
+                            "type": "string",
+                            "enum": ["none", "noir", "sepia", "vivid", "soft"]
+                          },
+                          "brightness": {
+                            "default": 1,
+                            "type": "number",
+                            "minimum": 0.1,
+                            "maximum": 2
+                          }
+                        },
+                        "required": ["seconds", "asset"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["op", "index", "scene"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "remove"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["op", "index"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "move"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "to": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["op", "index", "to"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "split"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "at": {
+                    "type": "number",
+                    "minimum": 0.125,
+                    "maximum": 180
+                  }
+                },
+                "required": ["op", "index", "at"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": ["video", "revision", "operations"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": true
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "list_comments",
+    "description": "Read recent review notes with original times and revisions.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": ["video"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "comment_video",
+    "description": "Pin a review note to a time and revision.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0
+        },
+        "operationKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": ["video", "revision", "at", "body"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": true,
+        "actionVersion": 1,
+        "retry": "key"
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "resolve_comment",
+    "description": "Resolve or reopen a review note.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "comment": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "resolved": {
+          "type": "boolean"
+        }
+      },
+      "required": ["video", "comment", "resolved"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "video_history",
+    "description": "List the most recent 100 revisions with people, agent names and timestamps.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": ["video"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "read_revision",
+    "description": "Inspect one saved timeline revision.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          ]
+        }
+      },
+      "required": ["video", "revision"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": false,
+        "actionVersion": 1,
+        "reference": ["video", "revision"]
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "restore_video",
+    "description": "Restore a saved timeline as a new revision, preserving history.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "from": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["video", "revision", "from"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "render_video",
+    "description": "Render a short cut synchronously and return the private MP4 URL. Prefer start_render for longer cuts.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["video", "revision"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": false
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "start_render",
+    "description": "Queue a HyperFrames MP4 render and return immediately. Check render_status before downloading.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["video", "revision"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "write",
+        "panel": true,
+        "actionVersion": 1,
+        "retry": "job"
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "render_status",
+    "description": "Check the current revision's export. For Kit connections, open Studio to download. The API URL requires a direct Video read token.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": ["video"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": true
+      },
+      "opensPanel": false
+    }
+  },
+  {
+    "name": "inspect_frame",
+    "description": "Inspect an actual frame of the current MP4. Time in seconds, before the end.",
+    "inputSchema": {
+      "properties": {
+        "video": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 180
+        }
+      },
+      "required": ["video", "revision", "at"],
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "kit": {
+        "v": 1,
+        "scope": "read",
+        "panel": true
+      },
+      "opensPanel": false
+    }
+  }
+]

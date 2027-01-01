@@ -3,6 +3,7 @@ import { Console, Context, Effect, Layer, Schema, Stream } from "effect";
 import {
   action,
   bridge,
+  closing,
   httpApp,
   product,
   route,
@@ -70,6 +71,23 @@ const kinds = {
     void run(webHandler(app))
       .then((handle) => handle(new Request("http://a.test/")))
       .then(() => console.log("answered"));
+  },
+  /** Its server and a part of its layer never close, and one part has no name. */
+  stuck() {
+    const hang = Effect.sync(() => console.log("asked")).pipe(
+      Effect.andThen(Effect.never),
+      Effect.uninterruptible,
+    );
+    const app = httpApp({ routes: [route("GET", "/", () => hang)] });
+    const never = (name: string) =>
+      Layer.effectDiscard(Effect.addFinalizer(() => closing(name, Effect.never)));
+    const main = Effect.flatMap(serve(app, { port: 0 }), ({ port }) =>
+      Console.log(`http://127.0.0.1:${port}/`),
+    );
+    const isNamed = process.env.NAMED === "yes";
+    const nameless = Layer.effectDiscard(Effect.addFinalizer(() => Effect.never));
+    const layer = isNamed ? Layer.merge(never("the browser"), never("the encoder")) : nameless;
+    runProduct(main, layer, { longestStop: "500 millis" });
   },
   /** What the layer closes only sleeps, and it closes to its end. */
   closing() {
