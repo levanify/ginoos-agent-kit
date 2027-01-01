@@ -1,5 +1,22 @@
-import { defineConfig } from 'vitest/config';
+import { tests } from "@agent-kit/testing/vitest";
 
-export default defineConfig({
-  test: { include: ['tests/**/*.test.ts'], globalSetup: ['../../packages/testing/src/own-temp.ts', 'tests/snapshot.ts'], testTimeout: 20_000, hookTimeout: 60_000, maxWorkers: 4 },
+const browser = ["tests/dashboard.test.ts", "tests/panel.test.ts"];
+export default tests({
+  unit: {
+    include: ["tests/**/*.test.ts"],
+    exclude: browser,
+    globalSetup: "tests/snapshot.ts",
+    // Most files have a database of their own inside the process, which takes memory.
+    atOnce: 4,
+    keep: [
+      "AGENT_BRAIN_TEST_DB",
+      "AGENT_BRAIN_TEST_S3",
+      "AGENT_BRAIN_TEST_S3_ENDPOINT",
+      // Only whoever tests a real store has given these to the tests.
+      ...(process.env.AGENT_BRAIN_TEST_S3
+        ? ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_REGION"]
+        : []),
+    ],
+  },
+  browser: { include: browser, globalSetup: "tests/snapshot.ts", atOnce: 2 },
 });

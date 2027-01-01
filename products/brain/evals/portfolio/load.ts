@@ -1,11 +1,18 @@
 /** Fixture loader for already normalized, unique records. No upserts, labels or versions.
  * The actual investment records go through brain.feed. Only background uses this shortcut. */
-import { FeedInput, type Db } from '../../src/index.js';
-import { clean, passages, sha, toVector, wordNumber, wordPrefix } from '../../src/rules/text.js';
-import { trustOf } from '../../src/rules/trust.js';
 
-export const fixtureId = (key: string) => 's_' + sha(key).slice(0, 16);
-export async function bulk(db: Db, brain: string, input: Iterable<FeedInput>, domains: string[] = []) {
+import { FeedInput, type Db } from "../../src/index.js";
+import { clean, passages, sha, toVector, wordNumber, wordPrefix } from "../../src/rules/text.js";
+import { trustOf } from "../../src/rules/trust.js";
+import { must } from "../must.js";
+
+export const fixtureId = (key: string) => "s_" + sha(key).slice(0, 16);
+export async function bulk(
+  db: Db,
+  brain: string,
+  input: Iterable<FeedInput>,
+  domains: string[] = [],
+) {
   const prefix = wordPrefix(brain);
   let records = [],
     parts = [],
@@ -43,11 +50,12 @@ export async function bulk(db: Db, brain: string, input: Iterable<FeedInput>, do
       people = [...new Set([...(d.author ? [d.author] : []), ...d.to, ...d.cc, ...d.people])];
     const body = clean(d.text, Infinity),
       cut = passages(body);
-    if (!cut.length || cut.length > 60) throw new Error('Bulk fixture requires 1 to 60 passages ' + d.key);
-    const indexed = cut.map((p) => [d.title, '', p.heading, people.join(' '), p.text].join('\n'));
-    const whole = toVector(prefix, indexed.join('\n'), Infinity);
+    if (!cut.length || cut.length > 60)
+      throw new Error("Bulk fixture requires 1 to 60 passages " + d.key);
+    const indexed = cut.map((p) => [d.title, "", p.heading, people.join(" "), p.text].join("\n"));
+    const whole = toVector(prefix, indexed.join("\n"), Infinity);
     for (const p of cut) {
-      const v = cut.length === 1 ? whole : toVector(prefix, indexed[p.n]!);
+      const v = cut.length === 1 ? whole : toVector(prefix, must(indexed[p.n]));
       parts.push({ id, n: p.n, heading: p.heading, body: p.text, terms: v.vector, len: v.length });
     }
     records.push({
@@ -59,8 +67,8 @@ export async function bulk(db: Db, brain: string, input: Iterable<FeedInput>, do
       people,
       recipients: d.to,
       cc: d.cc,
-      thread: d.thread[0] ? 'mail:' + d.thread[0] : undefined,
-      at: d.at ?? new Date('2024-01-01'),
+      thread: d.thread[0] ? "mail:" + d.thread[0] : undefined,
+      at: d.at ?? new Date("2024-01-01"),
       body,
       hash: sha(body),
       parent: d.attachedTo && fixtureId(d.attachedTo),
@@ -68,14 +76,14 @@ export async function bulk(db: Db, brain: string, input: Iterable<FeedInput>, do
       terms: whole.vector,
       len: whole.length,
       words: [...whole.counts.keys()].map(wordNumber),
-      counts: Buffer.from([...whole.counts.values()]).toString('hex'),
+      counts: Buffer.from([...whole.counts.values()]).toString("hex"),
     });
     count++;
     if (records.length === 400 || parts.length >= 800) {
       await flush(records, parts);
       records = [];
       parts = [];
-      if (count % 4000 === 0) console.error(count, 'loaded');
+      if (count % 4000 === 0) console.error(count, "loaded");
     }
   }
   if (records.length) await flush(records, parts);

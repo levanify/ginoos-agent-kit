@@ -1,7 +1,4 @@
 {
-  "maxLines": {
-    "evals/institution/casebook.ts": 1424
-  },
   "map": [
     {
       "path": "src/types.ts",
@@ -132,6 +129,11 @@
       "path": "web/layout.ts",
       "kind": "rules",
       "holds": "where everything on the map stands"
+    },
+    {
+      "path": "web/answer.ts",
+      "kind": "rules",
+      "holds": "what is in an answer whose type only the one who asked knows"
     },
     {
       "path": "web/words.ts",
