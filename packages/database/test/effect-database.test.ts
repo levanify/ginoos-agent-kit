@@ -58,7 +58,7 @@ test("Statements give what the promise entry gives", async (t) => {
 
 test("A row that does not fit is a defect that names the query and the column, and not the data", async (t) => {
   const app = await opened(t);
-  const Wrong = Schema.Struct({ id: Schema.Number, title: Schema.Literal("fine") });
+  const Wrong = Schema.Struct({ id: Schema.Finite, title: Schema.Literal("fine") });
   const exit = await app.runPromiseExit(
     use((db) =>
       Effect.andThen(db.run(ADD, ["my secret"]), db.rows(Wrong).all("SELECT id, title FROM cards")),
@@ -138,33 +138,35 @@ test("A transaction happens whole or not at all, however it ends", async (t) => 
   assert.deepEqual(await app.runPromise(titles), ["kept"]);
 });
 
-test("An interruption from outside takes back what was done, also in the middle of a statement", async (t) => {
-  const app = await opened(t);
-  await app.runPromise(
-    Effect.gen(function* () {
-      const db = yield* Database;
-      const began = yield* Deferred.make<void>();
-      const running = yield* db
-        .transaction(
-          Effect.gen(function* () {
-            yield* db.run(ADD, ["lost"]);
-            yield* Deferred.succeed(began, undefined);
-            yield* isServer ? db.one("SELECT pg_sleep(20)") : Effect.never;
-          }),
-        )
-        .pipe(Effect.forkChild);
-      yield* Deferred.await(began);
-      yield* Effect.sleep(100);
-      const before = performance.now();
-      yield* Fiber.interrupt(running);
-      assert(performance.now() - before < 5000);
-      assert.deepEqual(yield* titles, []);
-      // The connection, or a new one, can be used again.
-      yield* db.transaction(db.run(ADD, ["next"]));
-      assert.deepEqual(yield* titles, ["next"]);
-    }),
-  );
-});
+test(
+  "An interruption from outside takes back what was done, also in the middle of a statement",
+  { timeout: 18_000 },
+  async (t) => {
+    const app = await opened(t);
+    await app.runPromise(
+      Effect.gen(function* () {
+        const db = yield* Database;
+        const began = yield* Deferred.make<void>();
+        const running = yield* db
+          .transaction(
+            Effect.gen(function* () {
+              yield* db.run(ADD, ["lost"]);
+              yield* Deferred.succeed(began, undefined);
+              yield* isServer ? db.one("SELECT pg_sleep(20)") : Effect.never;
+            }),
+          )
+          .pipe(Effect.forkChild);
+        yield* Deferred.await(began);
+        yield* Effect.sleep(100);
+        yield* Fiber.interrupt(running);
+        assert.deepEqual(yield* titles, []);
+        // The connection, or a new one, can be used again.
+        yield* db.transaction(db.run(ADD, ["next"]));
+        assert.deepEqual(yield* titles, ["next"]);
+      }),
+    );
+  },
+);
 
 test("Interrupted while it waits for a connection, a transaction leaves none behind", async (t) => {
   const app = await opened(t, { pool: 1 });

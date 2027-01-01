@@ -40,7 +40,7 @@ interface Options {
   address?: (handle: string) => string;
 }
 interface Answer {
-  // biome-ignore lint/suspicious/noExplicitAny: tests look into answers of many shapes, and fail when one is not there
+  // oxlint-disable-next-line typescript/no-explicit-any -- tests look into answers of many shapes, and fail when one is not there
   result?: any;
   error?: { code: number; message: string };
 }
@@ -107,14 +107,11 @@ export async function kit(
   const logs: Called[] = [];
   const { fetch: handle, recorded } = gateway(env, (entry) => logs.push({ ...entry }));
   /** A request as it is, with the headers of an agent unless it brings others. */
-  const raw = (path: string, init: RequestInit = {}) =>
-    handle(
-      new Request(origin + path, {
-        method: "POST",
-        ...init,
-        headers: { ...AGENT, ...init.headers },
-      }),
-    );
+  const raw = (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(AGENT);
+    for (const [name, value] of new Headers(init.headers)) headers.set(name, value);
+    return handle(new Request(origin + path, { method: "POST", ...init, headers }));
+  };
   const send = (method: string, params: object = {}, signal?: AbortSignal) =>
     raw("/mcp", {
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }),
@@ -204,5 +201,9 @@ export async function program(t: TestContext, env: NodeJS.ProcessEnv) {
     assert.ok(Date.now() < latest, "It was not ready after a minute.");
     await pause(50);
   }
-  return { child, origin, lines };
+  /** When it was told to stop, and takes nothing new any more. */
+  const isShut = async () => {
+    while (await isReady()) await pause(5);
+  };
+  return { child, origin, lines, isShut };
 }

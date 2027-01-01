@@ -98,7 +98,7 @@ export function affected({ files, now, before = now, locks, manifests, workspace
       JSON.stringify(
         Object.entries(side)
           .filter(([key]) => keys(key))
-          .sort(),
+          .sort(([one], [other]) => (one < other ? -1 : 1)),
       );
     return some(pair[0]) !== some(pair[1]);
   };

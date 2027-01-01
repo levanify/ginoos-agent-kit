@@ -228,14 +228,12 @@ export function sqlErrorOf(thrown: unknown, operation: Operation, text = ""): Sq
   return new SqlError.SqlError({ reason: reason() });
 }
 
-const KINDS = {
-  "23503": "foreign_key",
-  "23514": "check",
-  "23502": "not_null",
-  "23P01": "exclusion",
-} as const;
-const kindOf = (code: string) =>
-  code in KINDS ? KINDS[code as keyof typeof KINDS] : ("other" as const);
+const KINDS = new Map<string, ConstraintViolation["kind"]>([
+  ["23503", "foreign_key"],
+  ["23514", "check"],
+  ["23502", "not_null"],
+  ["23P01", "exclusion"],
+]);
 
 /** Our own error for one of Effect's client, or the defect that it stands for. */
 export function errorOf({ reason }: SqlError.SqlError): DatabaseError | QueryFailed {
@@ -248,7 +246,7 @@ export function errorOf({ reason }: SqlError.SqlError): DatabaseError | QueryFai
     case "UniqueViolation":
       return new UniqueViolation({ constraint, table });
     case "ConstraintError":
-      return new ConstraintViolation({ kind: kindOf(code), constraint, table });
+      return new ConstraintViolation({ kind: KINDS.get(code) ?? "other", constraint, table });
     case "LockTimeoutError":
       return new LockTimeout();
     case "SerializationError":

@@ -72,7 +72,7 @@ export function bridge<R, E>(
       const { promise, resolve } = Promise.withResolvers<Exit.Exit<A, E | E2> | undefined>();
       const entry = atWork.enter(() => resolve(undefined));
       if (!entry) throw rejects(new Error("This is closed already."));
-      runtime.runPromiseExit(effect, options).then(resolve);
+      void runtime.runPromiseExit(effect, options).then(resolve);
       const exit = await promise;
       entry.leave();
       if (exit && Exit.isSuccess(exit)) return exit.value;

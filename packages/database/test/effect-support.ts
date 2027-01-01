@@ -11,7 +11,7 @@ export const RULES = `${roleStep("agent_boards_app")}
   ALTER TABLE cards ENABLE ROW LEVEL SECURITY;
   CREATE POLICY own ON cards USING (org = current_setting('app.org', true));`;
 export const ADD = "INSERT INTO cards (org, title) VALUES ('a', $1)";
-export const Card = Schema.Struct({ id: Schema.Number, title: Schema.String });
+export const Card = Schema.Struct({ id: Schema.Finite, title: Schema.String });
 export const isServer = process.env.TEST_DATABASE_URL !== undefined;
 
 const closers = new WeakMap<TestContext, (() => Promise<unknown>)[]>();

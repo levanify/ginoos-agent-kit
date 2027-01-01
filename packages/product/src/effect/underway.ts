@@ -38,7 +38,10 @@ export const quietClock = Layer.effect(
         return Effect.sync(() => clearTimeout(timer));
       });
     };
-    return Object.assign(Object.create(clock), { sleep });
+    // It stays the clock that was there in all but this.
+    const quiet: unknown = Object.create(clock, { sleep: { value: sleep, enumerable: true } });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `Object.create` does not say what it makes
+    return quiet as Clock.Clock;
   }),
 );
 

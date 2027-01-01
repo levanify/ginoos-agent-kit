@@ -229,7 +229,7 @@ export const files = (all: Readonly<Record<`/${string}`, URL | string>>): Route[
     const isText = /\.(ts|js|css|html|json|svg|txt)$/.test(String(address));
     const body = isText ? textFile(address) : new Uint8Array(readFileSync(new URL(address)));
     const type = TYPES[path.slice(path.lastIndexOf(".") + 1)] ?? "application/octet-stream";
-    return route("GET", path as `/${string}`, () =>
+    return route("GET", `/${path.slice(1)}`, () =>
       Effect.succeed(new Response(body, { headers: { "content-type": type } })),
     );
   });

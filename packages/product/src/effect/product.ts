@@ -201,6 +201,7 @@ export function product<
 > {
   type One = Action<NeedOf<Actions[number]>, NameOf<Actions[number]>>;
   const { tool: dress, ...rest } = about;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an action needs what `NeedOf` reads from its type
   const actions = rest.actions as readonly AnyAction[] as readonly One[];
   const names = new Set<string>();
   let tools: readonly { readonly tool: Tool; readonly action: One }[] | undefined;

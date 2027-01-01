@@ -13,7 +13,7 @@ import {
 } from "../src/effect/index.ts";
 import { ADD, atEnd, CARDS, newUrl, titles, use } from "./effect-support.ts";
 
-const Cut = Schema.Struct({ video: Schema.String, revision: Schema.Number });
+const Cut = Schema.Struct({ video: Schema.String, revision: Schema.Finite });
 type Cut = typeof Cut.Type;
 const render = job({
   name: "video.render",
@@ -136,23 +136,25 @@ test("A job that fails is tried again, and then it is dead where people can see 
   assert.equal(await run(jobs((all) => all.state(render, "v:1"))), undefined);
 });
 
-test("A worker that is stopped gives its job back at once, and no try is lost", async (t) => {
-  const { run, work } = await place(t);
-  const once = job({ ...render, tries: 1 });
-  const state = () => run(jobs((all) => all.state(once, "v:1")));
-  const stop = await work(once, () => Effect.never);
-  await run(jobs((all) => all.offer(once, cut, { id: "v:1" })));
-  await until(async () => (await state()) === "running");
-  const before = performance.now();
-  await stop();
-  assert(performance.now() - before < 5000);
-  assert.equal(await state(), "waiting");
-  // So `tries: 1` does not mean that it starts only once.
-  const seen: number[] = [];
-  await work(once, (_, { number }) => Effect.sync(() => void seen.push(number)));
-  await until(async () => (await state()) === "done");
-  assert.deepEqual(seen, [1]);
-});
+test(
+  "A worker that is stopped gives its job back at once, and no try is lost",
+  { timeout: 20_000 },
+  async (t) => {
+    const { run, work } = await place(t);
+    const once = job({ ...render, tries: 1 });
+    const state = () => run(jobs((all) => all.state(once, "v:1")));
+    const stop = await work(once, () => Effect.never);
+    await run(jobs((all) => all.offer(once, cut, { id: "v:1" })));
+    await until(async () => (await state()) === "running");
+    await stop();
+    assert.equal(await state(), "waiting");
+    // So `tries: 1` does not mean that it starts only once.
+    const seen: number[] = [];
+    await work(once, (_, { number }) => Effect.sync(() => void seen.push(number)));
+    await until(async () => (await state()) === "done");
+    assert.deepEqual(seen, [1]);
+  },
+);
 
 test("Work that ends itself with an interruption has failed, like any other", async (t) => {
   const { run, work } = await place(t);
@@ -195,28 +197,30 @@ test("Several workers share the jobs, each job goes to one, and a slow one has a
   await until(async () => (await run(jobs((all) => all.state(slow, "s")))) === "dead");
 });
 
-test("A handler that cannot be stopped does not hold up the end of the process", async (t) => {
-  const url = await newUrl(t);
-  const scope = Effect.runSync(Scope.make());
-  let isRunning = false;
-  const stubborn = Jobs.worker(render, () =>
-    Effect.andThen(
-      Effect.sync(() => {
-        isRunning = true;
-      }),
-      Effect.uninterruptible(Effect.sleep("20 seconds")),
-    ),
-  );
-  const all = stubborn.pipe(
-    Layer.provideMerge(Jobs.layer()),
-    Layer.provideMerge(Database.layer({ url, name: "video", migrations: [JOBS_STEP] })),
-  );
-  const context = await Effect.runPromise(Layer.buildWithScope(all, scope));
-  await Effect.runPromise(
-    jobs((each) => each.offer(render, cut, { id: "v:1" })).pipe(Effect.provideContext(context)),
-  );
-  await until(() => isRunning);
-  const before = performance.now();
-  await Effect.runPromise(Scope.close(scope, Exit.void));
-  assert(performance.now() - before < 8000);
-});
+test(
+  "A handler that cannot be stopped does not hold up the end of the process",
+  { timeout: 18_000 },
+  async (t) => {
+    const url = await newUrl(t);
+    const scope = Effect.runSync(Scope.make());
+    let isRunning = false;
+    const stubborn = Jobs.worker(render, () =>
+      Effect.andThen(
+        Effect.sync(() => {
+          isRunning = true;
+        }),
+        Effect.uninterruptible(Effect.sleep("20 seconds")),
+      ),
+    );
+    const all = stubborn.pipe(
+      Layer.provideMerge(Jobs.layer()),
+      Layer.provideMerge(Database.layer({ url, name: "video", migrations: [JOBS_STEP] })),
+    );
+    const context = await Effect.runPromise(Layer.buildWithScope(all, scope));
+    await Effect.runPromise(
+      jobs((each) => each.offer(render, cut, { id: "v:1" })).pipe(Effect.provideContext(context)),
+    );
+    await until(() => isRunning);
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+  },
+);

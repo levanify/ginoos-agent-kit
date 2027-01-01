@@ -105,9 +105,7 @@ test("The settings of a product, and those that are empty or half there", async 
     Effect.runPromise(
       Effect.provide(config, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
     );
-  const settings = Effect.gen(function* () {
-    return yield* databaseSettings("data/boards");
-  });
+  const settings = databaseSettings("data/boards");
   assert.deepEqual(await given(settings, { DATABASE_URL: "" }), {
     url: "data/boards",
     pool: undefined,

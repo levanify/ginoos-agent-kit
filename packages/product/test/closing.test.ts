@@ -22,7 +22,7 @@ import {
 class Store extends Context.Service<
   Store,
   { readonly save: (name: string) => Effect.Effect<string> }
->()("test/ClosingStore") {}
+>()("@agent-kit/product/test/closing.test/Store") {}
 function storeWith(saved: string[]) {
   let isOpen = true;
   const line = Semaphore.makeUnsafe(1);
@@ -140,53 +140,56 @@ test("requests of a web handler are answered before it closes, and later ones he
   assert.deepEqual(saved, ["asked", "closed"]);
 });
 
-test("an answer is done when all of it is read, and one that nobody reads is cut", async () => {
-  const saved: string[] = [];
-  const { run, close } = bridge(storeWith(saved), { longestClose: "2 seconds" });
-  const parts = Stream.range(1, 6).pipe(
-    Stream.mapEffect((n) => save(`part ${n}`)),
-    Stream.map((name) => new TextEncoder().encode(name)),
-  );
-  const live = Stream.map(Stream.tick("10 millis"), () => ({ data: "a" }));
-  const app = httpApp({
-    routes: [
-      route("GET", "/parts", () => streamed(parts)),
-      route("GET", "/live", () => events(live)),
-      route("GET", "/text", () => Effect.succeed(new Response("whole", { status: 201 }))),
-      route("GET", "/long", () =>
-        Effect.succeed(new Response("whole", { headers: { "content-length": "5" } })),
-      ),
-      route("GET", "/breaks", () =>
-        Effect.succeed(new Response(new ReadableStream({ pull: () => Promise.reject("no") }))),
-      ),
-    ],
-  });
-  const handle = await run(webHandler(app));
-  const ask = (path: string) => handle(new Request(`http://a.test${path}`));
-  const text = await ask("/text");
-  assert.deepEqual(
-    [text.status, text.headers.get("content-type"), await text.text()],
-    [201, "text/plain;charset=UTF-8", "whole"],
-  );
-  await assert.rejects((await ask("/breaks")).text());
-  // A small answer is done at once, whether its length is said or not.
-  const other = bridge(Layer.empty);
-  const answers = await other.run(webHandler(app).pipe(Effect.provide(storeWith([]))));
-  for (const path of ["/text", "/long"]) await answers(new Request(`http://a.test${path}`));
-  const quick = performance.now();
-  await other.close();
-  assert.ok(performance.now() - quick < 1_000);
-  await (await ask("/live")).body?.cancel();
-  const [read, listens, unread] = [await ask("/parts"), await ask("/live"), await ask("/parts")];
-  const [all, heard] = [read.text(), listens.text()];
-  const began = performance.now();
-  await close();
-  assert.equal(await all, [1, 2, 3, 4, 5, 6].map((n) => `part ${n}`).join(""));
-  assert.match(await heard, /^:\n\ndata: a\n\n/);
-  await assert.rejects(unread.text(), /closed before/);
-  assert.ok(performance.now() - began >= 1_990);
-  assert.equal(saved.at(-1), "closed");
-});
+test(
+  "an answer is done when all of it is read, and one that nobody reads is cut",
+  { timeout: 30_000 },
+  async () => {
+    const saved: string[] = [];
+    const { run, close } = bridge(storeWith(saved), { longestClose: "2 seconds" });
+    const parts = Stream.range(1, 6).pipe(
+      Stream.mapEffect((n) => save(`part ${n}`)),
+      Stream.map((name) => new TextEncoder().encode(name)),
+    );
+    const live = Stream.map(Stream.tick("10 millis"), () => ({ data: "a" }));
+    const app = httpApp({
+      routes: [
+        route("GET", "/parts", () => streamed(parts)),
+        route("GET", "/live", () => events(live)),
+        route("GET", "/text", () => Effect.succeed(new Response("whole", { status: 201 }))),
+        route("GET", "/long", () =>
+          Effect.succeed(new Response("whole", { headers: { "content-length": "5" } })),
+        ),
+        route("GET", "/breaks", () =>
+          Effect.succeed(new Response(new ReadableStream({ pull: () => Promise.reject("no") }))),
+        ),
+      ],
+    });
+    const handle = await run(webHandler(app));
+    const ask = (path: string) => handle(new Request(`http://a.test${path}`));
+    const text = await ask("/text");
+    assert.deepEqual(
+      [text.status, text.headers.get("content-type"), await text.text()],
+      [201, "text/plain;charset=UTF-8", "whole"],
+    );
+    await assert.rejects((await ask("/breaks")).text());
+    // A small answer is done at once, or this would take a minute, whether its length is said or not.
+    const other = bridge(Layer.empty, { longestClose: "1 minute" });
+    const answers = await other.run(webHandler(app).pipe(Effect.provide(storeWith([]))));
+    for (const path of ["/text", "/long"]) await answers(new Request(`http://a.test${path}`));
+    await other.close();
+    await (await ask("/live")).body?.cancel();
+    const [read, listens, unread] = [await ask("/parts"), await ask("/live"), await ask("/parts")];
+    const [all, heard] = [read.text(), listens.text()];
+    const began = performance.now();
+    await close();
+    assert.equal(await all, [1, 2, 3, 4, 5, 6].map((n) => `part ${n}`).join(""));
+    assert.match(await heard, /^:\n\ndata: a\n\n/);
+    await assert.rejects(unread.text(), /closed before/);
+    // oxlint-disable-next-line kit/no-real-clock -- it may take longer on a busy computer, and never less
+    assert.ok(performance.now() - began >= 1_990);
+    assert.equal(saved.at(-1), "closed");
+  },
+);
 
 /** A log that is closed with its layer, and what it was told. */
 function closingLog() {
@@ -411,13 +414,15 @@ test("a stopped line answers what it has read, and reads nothing more", async (t
   assert.deepEqual(await once(line, "exit"), [0, null]);
   assert.match(said, /"id":1.*done/);
 });
-test("a bridge that had to stop work does not keep the program alive", async (t) => {
-  const own = program("bridge");
-  t.after(() => own.kill("SIGKILL"));
-  const began = performance.now();
-  assert.deepEqual(await once(own, "exit"), [0, null]);
-  assert.ok(performance.now() - began < 30_000);
-});
+test(
+  "a bridge that had to stop work does not keep the program alive",
+  { timeout: 30_000 },
+  async (t) => {
+    const own = program("bridge");
+    t.after(() => own.kill("SIGKILL"));
+    assert.deepEqual(await once(own, "exit"), [0, null]);
+  },
+);
 
 test("a program that never closes ends by itself, and not before its work is done", async (t) => {
   for (const [kind, last] of [

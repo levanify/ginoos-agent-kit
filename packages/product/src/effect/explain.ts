@@ -1,7 +1,7 @@
 /** Says what is wrong with some input, in the words that agents and people know from before. */
 import { Result, Schema, SchemaAST, SchemaIssue } from "effect";
 import { reading, shapeIn } from "./fields.ts";
-import { checksOf, notesOf } from "./json-schema.ts";
+import { checksOf, notesOf, payloadOf } from "./json-schema.ts";
 
 export interface Problem {
   readonly path: readonly PropertyKey[];
@@ -36,7 +36,7 @@ function kindOf(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
   if (typeof value !== "object") return typeof value;
-  const maker = Object.getPrototypeOf(value);
+  const maker: unknown = Object.getPrototypeOf(value);
   return maker === null || maker === Object.prototype
     ? "object"
     : (value.constructor?.name ?? "object");
@@ -108,9 +108,9 @@ const present = ({ types }: SchemaAST.Union) => {
 };
 
 const sized = (many: boolean, least: boolean, count: unknown, isExact = false) =>
-  `Too ${least ? "small" : "big"}: expected ${many ? "array" : "string"} to have ${isExact ? "exactly " : least ? ">=" : "<="}${count} ${many ? "items" : "characters"}`;
+  `Too ${least ? "small" : "big"}: expected ${many ? "array" : "string"} to have ${isExact ? "exactly " : least ? ">=" : "<="}${String(count)} ${many ? "items" : "characters"}`;
 const limited = (least: boolean, sign: string, limit: unknown, kind = "number") =>
-  `Too ${least ? "small" : "big"}: expected ${kind} to be ${sign}${limit}`;
+  `Too ${least ? "small" : "big"}: expected ${kind} to be ${sign}${String(limit)}`;
 /** The limit that does not hold. A check with a message of its own says that. */
 function limit(
   { filter, issue }: SchemaIssue.Filter,
@@ -118,10 +118,10 @@ function limit(
 ): { message: string; isLimit: boolean } {
   const { annotations } = filter,
     id = String(annotations?.representation?.id).replace("effect/schema/", ""),
-    payload = (annotations?.representation?.payload ?? {}) as Readonly<Record<string, unknown>>,
+    payload = payloadOf(annotations),
     format = shapeIn(annotations, "format"),
     many = Array.isArray(input),
-    size = many ? (input as readonly unknown[]).length : lengthOf(String(input));
+    size = Array.isArray(input) ? input.length : lengthOf(String(input));
   const say = (message: string) => ({
     message: annotations?.message ?? message,
     isLimit: !filter.aborted,
@@ -161,7 +161,7 @@ function limit(
         ? say(limited(true, payload.exclusiveMinimum === true ? ">" : ">=", payload.minimum))
         : say(limited(false, payload.exclusiveMaximum === true ? "<" : "<=", payload.maximum));
     case "isMultipleOf":
-      return say(`Invalid number: must be a multiple of ${payload.divisor}`);
+      return say(`Invalid number: must be a multiple of ${String(payload.divisor)}`);
     case "isMinLength":
     case "isMinCodePoints":
       return say(sized(many, true, payload.minLength ?? payload.minCodePoints));
@@ -181,7 +181,9 @@ function limit(
       );
     }
     case "isPattern":
-      return say(`Invalid string: must match pattern /${payload.source}/${payload.flags ?? ""}`);
+      return say(
+        `Invalid string: must match pattern /${String(payload.source)}/${typeof payload.flags === "string" ? payload.flags : ""}`,
+      );
     default: {
       const said = "annotations" in issue ? issue.annotations?.message : undefined;
       return say(typeof said === "string" ? said : "Invalid input");
@@ -243,11 +245,11 @@ function wrong(ast: SchemaAST.AST, input: unknown, path: readonly PropertyKey[])
   });
   return [first, ...sizes];
 }
-const lengthOf = (text: string) => [...text].length;
+const lengthOf = (text: string) => Array.from(text).length;
 type Checked = SchemaAST.Check<never>["annotations"];
 /** The lengths that a check allows. */
 function sizeIn(annotations: Checked): { readonly least: number; readonly most: number } {
-  const all = (annotations?.representation?.payload ?? {}) as Readonly<Record<string, unknown>>;
+  const all = payloadOf(annotations);
   const isBetween = /isBetween(Length|CodePoints)$/.test(String(annotations?.representation?.id));
   const least = all.minLength ?? all.minCodePoints ?? (isBetween ? all.minimum : undefined),
     most = all.maxLength ?? all.maxCodePoints ?? (isBetween ? all.maximum : undefined);
@@ -279,6 +281,7 @@ const names = (issue: Issue, path: readonly PropertyKey[]): readonly Found[] =>
 
 /** Limits of the whole list or object. Effect stops before them when something inside is wrong. */
 function outerLimits(ast: SchemaAST.AST, input: unknown): readonly Issue[] {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- they are the checks of this very schema, and `input` is what it was given
   const filters = checksOf(ast) as readonly SchemaAST.Filter<unknown>[];
   return filters.flatMap((filter) => {
     if (
@@ -405,7 +408,7 @@ function union(issue: SchemaIssue.AnyOf, path: readonly PropertyKey[]): readonly
     if (typeof input !== "object" || input === null || Array.isArray(input))
       return one(mismatch(ast, input));
     const tags = wanted.map((type) => tagsOf(type, tag)),
-      given = Reflect.get(input, tag),
+      given: unknown = Reflect.get(input, tag),
       // Effect tries every member whose tag can be several things, besides the one that was meant.
       tried = tags.filter((all) => all.length > 1 || all.includes(given));
     if (!tags.some((all) => all.includes(given)))
@@ -413,7 +416,7 @@ function union(issue: SchemaIssue.AnyOf, path: readonly PropertyKey[]): readonly
         own ??
           `Invalid discriminator value. Expected ${tags
             .flat()
-            .map((value) => `'${value}'`)
+            .map((value) => `'${String(value)}'`)
             .join(" | ")}`,
         [...path, tag],
       );

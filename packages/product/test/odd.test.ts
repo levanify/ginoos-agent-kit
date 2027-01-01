@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
-import { setTimeout } from "node:timers/promises";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { Context, Effect, Queue, Result, Schema, Stream } from "effect";
 import {
   action,
@@ -21,6 +21,11 @@ import {
   route,
   webHandler,
 } from "../src/effect/index.ts";
+
+/** Until it is so, and still is a little later. */
+async function ended(isSo: () => boolean) {
+  for (let calm = 0; calm < 50; calm = isSo() ? calm + 1 : 0) await nextTurn();
+}
 
 const entered = { scopes: ["read"], services: Context.empty() };
 const door = { by: () => Effect.succeed(entered) };
@@ -87,7 +92,7 @@ test("a route that is open has the limit of a body too", async () => {
   assert.equal((await post(new Blob(["x".repeat(1_001)]).stream())).status, 413);
 });
 
-test("who asks only for the headers leaves nothing running", async () => {
+test("who asks only for the headers leaves nothing running", { timeout: 20_000 }, async () => {
   let running = 0;
   const ticks = Stream.tick("5 millis").pipe(
     Stream.onStart(Effect.sync(() => (running += 1))),
@@ -100,37 +105,39 @@ test("who asks only for the headers leaves nothing running", async () => {
   const answer = await live(new Request("http://x/live", { method: "HEAD" }));
   assert.equal(answer.headers.get("content-type"), "text/event-stream");
   assert.equal(answer.body, null);
-  await setTimeout(50);
-  assert.equal(running, 0);
+  await ended(() => running === 0);
 });
 
-test("events begin at once: what comes right after the answer is heard, after the comment", async () => {
-  let running = 0;
-  let tell = (_: string) => {};
-  const source = Stream.callback<{ data: string }>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        running += 1;
-        tell = (data) => Queue.offerUnsafe(queue, { data });
-      }),
-      () => Effect.sync(() => (running -= 1)),
-    ),
-  );
-  for (const beat of [undefined, "1 hour"] as const)
-    for (let n = 0; n < 50; n++) {
-      const answer = await Effect.runPromise(events(source, beat ? { beat } : {}));
-      tell("now");
-      const reader = answer.body?.pipeThrough(new TextDecoderStream()).getReader();
-      let text = "";
-      while (!text.includes("now")) text += (await reader?.read())?.value;
-      assert.equal(text, ":\n\ndata: now\n\n");
-      await reader?.cancel();
-      // Nobody reads this one.
-      await (await Effect.runPromise(events(source, beat ? { beat } : {}))).body?.cancel();
-    }
-  await setTimeout(50);
-  assert.equal(running, 0);
-});
+test(
+  "events begin at once: what comes right after the answer is heard, after the comment",
+  { timeout: 20_000 },
+  async () => {
+    let running = 0;
+    let tell = (_: string) => {};
+    const source = Stream.callback<{ data: string }>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          running += 1;
+          tell = (data) => Queue.offerUnsafe(queue, { data });
+        }),
+        () => Effect.sync(() => (running -= 1)),
+      ),
+    );
+    for (const beat of [undefined, "1 hour"] as const)
+      for (let n = 0; n < 50; n++) {
+        const answer = await Effect.runPromise(events(source, beat ? { beat } : {}));
+        tell("now");
+        const reader = answer.body?.pipeThrough(new TextDecoderStream()).getReader();
+        let text = "";
+        while (!text.includes("now")) text += (await reader?.read())?.value;
+        assert.equal(text, ":\n\ndata: now\n\n");
+        await reader?.cancel();
+        // Nobody reads this one.
+        await (await Effect.runPromise(events(source, beat ? { beat } : {}))).body?.cancel();
+      }
+    await ended(() => running === 0);
+  },
+);
 
 test("a short stream of events comes whole and in order, and ends", async () => {
   const many = Array.from({ length: 200 }, (_, at) => ({ data: `${at}` }));
@@ -148,7 +155,7 @@ test("a body that breaks off is not taken for a whole one", async () => {
     new ReadableStream({
       async start(out) {
         out.enqueue(new TextEncoder().encode(text));
-        await setTimeout(10);
+        await nextTurn();
         out.error(new Error("gone"));
       },
     });
@@ -183,6 +190,7 @@ test("very many mistakes in one input are found fast and told in short", () => {
     assert.match(text, said);
     assert.ok(text.length < 10_000, `${text.length} signs`);
     // It took minutes for a record. This computer can be busy.
+    // oxlint-disable-next-line kit/no-real-clock -- work without a pause cannot be ended by a `timeout`
     assert.ok(performance.now() - began < 5_000);
   }
 });
@@ -206,7 +214,8 @@ test("a whole program answers over standard input, and ends with it", async () =
   const bytes = new TextEncoder().encode(`${JSON.stringify(ping)}\r\n${odd}`);
   // Cut within the last letter.
   program.stdin.write(bytes.slice(0, -4));
-  await setTimeout(20);
+  // The answer to the first line shows that this part was read by itself.
+  await once(program.stdout, "readable");
   program.stdin.end(bytes.slice(-4));
   const lines = (await program.stdout.toArray()).join("").trim().split("\n");
   assert.deepEqual(

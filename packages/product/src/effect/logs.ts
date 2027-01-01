@@ -25,7 +25,7 @@ function placesIn({ stack = "", message }: Error): string[] {
   return rest.split("\n").filter(isPlace).slice(0, 8);
 }
 function nameOf(error: object): string {
-  const { _tag, name, code } = error as Readonly<Record<string, unknown>>;
+  const { _tag, name, code }: { _tag?: unknown; name?: unknown; code?: unknown } = error;
   const known = [_tag, name].find(isWord) ?? "an error without a name";
   return isWord(code) ? `${known} (${code})` : String(known);
 }

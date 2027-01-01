@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { Effect } from "effect";
 import { Database } from "../src/effect/index.ts";
 import { openDatabase, type Database as Promised, type Transaction } from "../src/index.ts";
@@ -18,25 +18,43 @@ async function both(t: Parameters<typeof newUrl>[0]) {
   return { old, app: await runtimeOf(t, Database.layerFrom(old)) };
 }
 
+/** A place in the middle of some work, where it waits until the test lets it go on. */
+function halfway() {
+  const there = Promise.withResolvers<void>();
+  const mayGoOn = Promise.withResolvers<void>();
+  const pause = () => {
+    there.resolve();
+    return mayGoOn.promise;
+  };
+  return { pause, reached: there.promise, goOn: mayGoOn.resolve };
+}
+
 test("Old and new code share one open database without losing anything", async (t) => {
   const { old, app } = await both(t);
   // The trial that lost rows: one writes while the other is in a transaction that is taken back.
+  const first = halfway();
   const taken = app.runPromiseExit(
     use((db) =>
-      db.transaction(Effect.all([db.run(ADD, ["lost"]), Effect.sleep(100), Effect.fail("no")])),
+      db.transaction(
+        Effect.all([db.run(ADD, ["lost"]), Effect.promise(first.pause), Effect.fail("no")]),
+      ),
     ),
   );
-  await pause(30);
-  await old.run(ADD, ["old, outside"]);
-  await taken;
+  await first.reached;
+  const outside = old.run(ADD, ["old, outside"]);
+  first.goOn();
+  await Promise.all([outside, taken]);
+  const second = halfway();
   const back = old.transaction(async (sql) => {
     await sql.run(ADD, ["lost"]);
-    await pause(100);
+    await second.pause();
     throw new Error("no");
   });
-  await pause(30);
-  await app.runPromise(use((db) => db.run(ADD, ["new, outside"])));
-  await assert.rejects(back);
+  const fails = assert.rejects(back);
+  await second.reached;
+  const beside = app.runPromise(use((db) => db.run(ADD, ["new, outside"])));
+  second.goOn();
+  await Promise.all([beside, fails]);
   assert.deepEqual(await app.runPromise(titles), ["old, outside", "new, outside"]);
   const addMany = (each: number) => [
     old.transaction((sql) => sql.run(ADD, [`old ${each}`]), { lock: "x" }),
@@ -73,7 +91,7 @@ test("Promise code works inside a transaction of new code, and is stopped from w
     app.runPromise(
       use((db) =>
         db.withPromises(async () => {
-          await pause(5);
+          await nextTurn();
           await old.run(ADD, ["x"]);
         }),
       ),

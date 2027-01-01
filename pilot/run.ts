@@ -94,7 +94,8 @@ try {
       now: () => new Date(),
       // Codex says who it is with a document on the web. The tests themselves need no network.
       outbound: demo ? createOutbound() : async () => new Response(null, { status: 403 }),
-      defer: (work) => void work.catch(() => console.error("Access background work failed")),
+      defer: (work: Promise<unknown>) =>
+        void work.catch(() => console.error("Access background work failed")),
     },
     config,
   );

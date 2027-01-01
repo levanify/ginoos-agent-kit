@@ -67,10 +67,9 @@ export interface Driver extends Connection {
 // COUNT gives a bigint, and SUM of those a numeric. Both drivers would give text or a BigInt for some.
 const { BYTEA, INT8, NUMERIC } = pg.types.builtins;
 const types: pg.CustomTypesConfig = {
-  getTypeParser: ((oid: number, format?: "text" | "binary") =>
-    oid === INT8 || oid === NUMERIC
-      ? Number
-      : pg.types.getTypeParser(oid, format)) as pg.CustomTypesConfig["getTypeParser"],
+  getTypeParser: (oid: number, format?: "text" | "binary"): ((value: string) => unknown) =>
+    // oxlint-disable-next-line typescript/no-unsafe-return -- `pg` gives this as an `any`
+    oid === INT8 || oid === NUMERIC ? Number : pg.types.getTypeParser(oid, format),
 };
 
 /** Postgres refuses the character 0 in text, and people can send it. What it takes instead stands for a character that is unknown. */
@@ -225,7 +224,7 @@ export function server(
         await inLine(() => client.query("ROLLBACK"));
         release();
       } catch (error) {
-        release(error as Error);
+        release(error instanceof Error ? error : new Error("ROLLBACK failed", { cause: error }));
       } finally {
         clearTimeout(late);
       }

@@ -36,7 +36,7 @@ export class StorageUnavailable extends Schema.TaggedError<StorageUnavailable, B
 }
 export class FileTooLarge extends Schema.TaggedError<FileTooLarge, Brand>()(
   "FileTooLarge",
-  { most: Schema.Number },
+  { most: Schema.Finite },
   { httpApiStatus: 413 },
 ) {
   static readonly tag = "FileTooLarge";
@@ -75,7 +75,9 @@ const Stored = Schema.Struct({
 });
 const Unused = Schema.Struct({ object: Schema.String });
 
-export class Files extends Context.Service<Files, FilesService>()("@agent-kit/database/Files") {
+export class Files extends Context.Service<Files, FilesService>()(
+  "@agent-kit/database/effect/files",
+) {
   /** Needs `FILES_STEP` among the steps of the product. Without a bucket, files stay in the database. */
   static readonly layer = (bucket?: Bucket): Layer.Layer<Files, never, Database> =>
     Layer.effect(

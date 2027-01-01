@@ -22,6 +22,7 @@ import {
   type Database as PromiseDatabase,
   type Transaction as PromiseTransaction,
   type Rows,
+  rowsAs,
 } from "../database.ts";
 import type { Answer, Row, Turns, Value } from "../driver.ts";
 import {
@@ -137,6 +138,7 @@ export interface DatabaseService extends Statements {
 /** What promises would throw stays a defect. What a caller can act on becomes an error with a type. */
 const typed = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, Failures<E>, R> =>
   Effect.catch(work, (error): Effect.Effect<never, Failures<E>> => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript does not narrow a type that it does not know yet
     if (!SqlError.isSqlError(error)) return Effect.fail(error as Exclude<E, SqlError.SqlError>);
     const ours = errorOf(error);
     return ours._tag === "QueryFailed" ? Effect.die(ours) : Effect.fail(ours);
@@ -175,12 +177,12 @@ const statementsOf = (
   ask: (text: string, values: readonly Value[]) => Effect.Effect<Answer, DatabaseError>,
 ): Statements => ({
   all: <T extends object>(text: string, values: readonly Value[] = []) =>
-    Effect.map(ask(text, values), ({ rows }) => rows as T[]),
+    Effect.map(ask(text, values), (answer) => rowsAs<T>(answer).rows),
   one: <T extends object>(text: string, values: readonly Value[] = []) =>
-    Effect.map(ask(text, values), ({ rows }) => rows[0] as T | undefined),
+    Effect.map(ask(text, values), (answer) => rowsAs<T>(answer).rows[0]),
   run: (text, values = []) => Effect.map(ask(text, values), ({ count }) => count),
   query: <T extends object>(text: string, values: readonly Value[] = []) =>
-    Effect.map(ask(text, values), (answer) => answer as Rows<T>),
+    Effect.map(ask(text, values), (answer) => rowsAs<T>(answer)),
   rows: (schema) => {
     const read = decoder(schema);
     return {
@@ -203,7 +205,11 @@ const Rights = Context.Reference<{
 }>("@agent-kit/database/Rights", { defaultValue: () => ({}) });
 const isSame = (one: As | undefined, other: As | undefined) => {
   const key = (as: As | undefined) =>
-    as && JSON.stringify([as.role, Object.entries(as.settings).sort()]);
+    as &&
+    JSON.stringify([
+      as.role,
+      Object.entries(as.settings).sort(([one], [other]) => (one < other ? -1 : 1)),
+    ]);
   return key(one) === key(other);
 };
 /** Those of one transaction happen one after the other, because savepoints lie inside each other. */
@@ -219,7 +225,7 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
     return yield* Effect.die(new Error("This is not a database that `openDatabase` gave."));
   const client = yield* clientOf(handle);
   const ask = (text: string, values: readonly Value[]) =>
-    // The client says that this is unknown. It is what our own connection gave.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the client says that this is unknown, and it is what our own connection gave
     typed(client.unsafe(text, values).raw as Effect.Effect<Answer, SqlError.SqlError>);
 
   const lock = (name: string) =>
@@ -240,7 +246,8 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
     { lock: name, as, isolation }: TransactionOptions = {},
   ): Effect.Effect<A, Failures<E>, R> =>
     Effect.gen(function* () {
-      const isPart = isOpen(client, yield* Effect.context<never>());
+      const context = yield* Effect.context<never>();
+      const isPart = isOpen(client, context);
       const rights = yield* Rights;
       if (isPart && as && !isSame(as, rights.as))
         return yield* Effect.die(
@@ -263,7 +270,8 @@ const make = Effect.fnUntraced(function* (promises: PromiseDatabase) {
   const withPromises: DatabaseService["withPromises"] = (work, options) =>
     transaction(
       Effect.gen(function* () {
-        const connection = connectionOf(client, yield* Effect.context<never>());
+        const context = yield* Effect.context<never>();
+        const connection = connectionOf(client, context);
         if (!connection) return yield* Effect.die(new Error("There is no transaction."));
         const { as } = yield* Rights;
         const later: Later = [];
@@ -355,7 +363,7 @@ const layerOf = <E>(database: Effect.Effect<PromiseDatabase, E, Scope.Scope>) =>
  * there is no `sql` to hand on, and no way to wait for a second connection by mistake.
  */
 export class Database extends Context.Service<Database, DatabaseService>()(
-  "@agent-kit/database/Database",
+  "@agent-kit/database/effect/database",
 ) {
   /** Opens it, runs the steps that are missing, and closes it with the scope. */
   static readonly layer = (

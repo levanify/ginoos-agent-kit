@@ -280,7 +280,7 @@ for (const [name, [mine, old]] of Object.entries(pairs))
     });
     test("takes, fills in and refuses the same, in the same words", () => {
       const read = S.decodeUnknownResult(mine, f.reading);
-      void fc.assert(
+      fc.assert(
         fc.property(
           thing.filter((value) => !isOdd(value)),
           (value) => {

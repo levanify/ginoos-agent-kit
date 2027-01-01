@@ -164,12 +164,12 @@ const whyOf = (cause: Cause.Cause<unknown>): string =>
 const Dead = Schema.Struct({
   job: Schema.String,
   id: Schema.String,
-  tries: Schema.Number,
+  tries: Schema.Finite,
   at: Schema.Date,
   why: Schema.String,
 });
 const DEAD = `queue_name AS job, id, attempts AS tries, updated_at AS at, coalesce(last_failure, '') AS why`;
-const Untold = Schema.Struct({ ...Dead.fields, sequence: Schema.Number, element: Schema.String });
+const Untold = Schema.Struct({ ...Dead.fields, sequence: Schema.Finite, element: Schema.String });
 
 /** A failure of the queue is always one of the database under it. */
 const ofDatabase = (error: PersistedQueue.PersistedQueueError | Schema.SchemaError) => {
@@ -189,7 +189,7 @@ const queueOf = <Payload>({ name, payload, tries, wait }: Job<Payload>) =>
     ...(wait && { retrySchedule: wait }),
   });
 
-export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/database/Jobs") {
+export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/database/effect/jobs") {
   /** Needs `JOBS_STEP` among the steps of the product. */
   static readonly layer = ({ keepDone, keepDead }: JobsOptions = {}): Layer.Layer<
     Jobs | PersistedQueue.PersistedQueueFactory,

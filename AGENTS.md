@@ -23,7 +23,7 @@ may use, and each product decides again. Nobody reads every change here, so what
 ```sh
 npm install --global pnpm@10.34.11   # with the Node version in .node-version
 pnpm install
-pnpm check       # the standard, lint, types and tests: run this before you finish. CI runs the same
+pnpm check       # the standard, the linter with types, and tests: run this before you finish. CI runs the same
 pnpm format      # fixes what it can
 pnpm siblings    # puts the products next to this repository, for the pilot
 pnpm suite       # Tables, Whiteboard, Brain, Memory and Video through Kit, with their panels
@@ -39,72 +39,18 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 
 <!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `packages/product/src/contract.ts` | rules | what a product says about its tools |
-| `packages/product/src/check.ts` | rules | what breaks the users of a product, as its own CI sees it |
-| `packages/product/src/panel.ts` | rules | what a panel needs to run in any chat |
-| `packages/product/src/page.ts` | edge | a page of a product that is served whole |
-| `packages/product/src/html/` | rules | draws pages on the server, and escapes every text in them |
-| `packages/product/src/testing.ts` | script | the checks of the contract, for the tests of a product |
-| `packages/product/assets/` | pages | the bridge between a panel and the chat |
-| `packages/product/src/effect/errors.ts` | data | the refusals that a caller can act on |
-| `packages/product/src/effect/fields.ts` | data | schemas that take and refuse the same as before |
-| `packages/product/src/effect/ids.ts` | data | new IDs, which a test can choose |
-| `packages/product/src/effect/explain.ts` | rules | what is wrong with an input, in words |
-| `packages/product/src/effect/json-schema.ts` | rules | a schema as JSON Schema |
-| `packages/product/src/effect/settings.ts` | settings | reads settings and names all that are wrong |
-| `packages/product/src/effect/length.ts` | edge | how long an answer is, where that is known without waiting |
-| `packages/product/src/effect/lanes.ts` | services | one change at a time for one item |
-| `packages/product/src/effect/underway.ts` | edge | what is at work, for an end that waits for it |
-| `packages/product/src/effect/logs.ts` | actions | what the log says of a mistake of ours, without the words of a person |
-| `packages/product/src/effect/action.ts` | actions | what an action is |
-| `packages/product/src/effect/product.ts` | actions | a product, and the one place where every call of an action passes |
-| `packages/product/src/effect/openapi.ts` | actions | OpenAPI made from the actions |
-| `packages/product/src/effect/http.ts` | edge | routes, limits and answers for web requests |
-| `packages/product/src/effect/mcp.ts` | edge | MCP without sessions |
-| `packages/product/src/effect/node.ts` | edge | server, standard input, start and stop on Node |
-| `packages/product/src/effect/bridge.ts` | runtime | from Effect to promises |
-| `packages/product/src/effect/index.ts` | index | what a product on Effect imports |
-| `packages/product/src/effect/schema.ts` | index | only the schemas |
-| `packages/product/src/effect/testing.ts` | script | what every product tries on its own actions |
-| `packages/database/src/` | services | the database with promises: Postgres, migrations, large files, the move from SQLite |
-| `packages/database/src/index.ts` | index | what a product with promises imports |
-| `packages/database/src/testing.ts` | script | databases for tests, with promises |
-| `packages/database/src/effect/` | services | the database, jobs, files and changes that happen once, as services |
-| `packages/database/src/effect/errors.ts` | data | what can go wrong with a database that a caller can act on |
-| `packages/database/src/effect/settings.ts` | settings | the settings that every product has for its database |
-| `packages/database/src/effect/index.ts` | index | what a product on Effect imports |
-| `packages/database/src/effect/testing.ts` | script | databases for tests |
-| `src/main.ts` | start | the process: how Kit starts and stops |
-| `src/live.ts` | start | which services Kit has |
-| `src/server.ts` | edge | who may come in, and how many at once |
-| `src/calls.ts` | actions | what an agent can do through Kit, what a model reads when something fails, and what the operator reads |
-| `src/session.ts` | services | which products one request may use, and what happens when one is down |
-| `src/rpc.ts` | services | requests to products: limits, time, streams |
-| `src/memory.ts` | services | tool lists that are kept for when a product is down |
-| `src/references.ts` | services | links between products |
-| `src/home.ts` | services | the home view |
-| `src/tools.ts` | rules | names and addresses of tools and panels through Kit |
-| `src/address.ts` | data | which address of a product Kit takes |
-| `src/model.ts` | data | what Kit takes of the answer of a product, its errors, and the entries of its log |
-| `src/settings.ts` | settings | the settings of Kit |
-| `scripts/` | script | the plugins for Claude and Codex, the standard, and what agents run |
-| `standard/` | script | examples of settings that meet the standard |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `packages/product/src/effect/errors.ts`, `packages/product/src/effect/fields.ts`, `packages/product/src/effect/ids.ts`, `packages/database/src/effect/errors.ts` and 2 more | schemas, IDs and errors | data |
+| rules | `packages/product/src/contract.ts`, `packages/product/src/check.ts`, `packages/product/src/panel.ts`, `packages/product/src/html/` and 3 more | product logic and calculations, as plain functions | rules, data |
+| settings | `packages/product/src/effect/settings.ts`, `packages/database/src/effect/settings.ts`, `src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
+| services | `packages/product/src/effect/lanes.ts`, `packages/database/src/`, `packages/database/src/effect/`, `src/session.ts` and 4 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | `packages/product/src/effect/logs.ts`, `packages/product/src/effect/action.ts`, `packages/product/src/effect/product.ts`, `packages/product/src/effect/openapi.ts` and 1 more | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/http.ts` and 3 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| pages | `packages/product/assets/` | what runs in a browser | pages, client, rules, data |
+| start, runtime | `packages/product/src/effect/bridge.ts`, `src/main.ts`, `src/live.ts` | starts the program and puts all services together | everything |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| rules | product logic and calculations, as plain functions | rules, data |
-| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| script | tools for the people and agents who work here | everything |
-| pages | what runs in a browser | pages, client, rules, data |
-| data | schemas, IDs and errors | data |
-| settings | what the program is told from outside, read once with Config | settings, data |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| index | what a package shows to others: only export lines | what it shows |
-| start | starts the program and puts all services together | everything |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 

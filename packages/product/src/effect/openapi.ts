@@ -1,6 +1,7 @@
 /** OpenAPI, made from the actions that have a path. */
 import type { Action } from "./action.ts";
 import { Unavailable } from "./errors.ts";
+import { isRecord } from "./fields.ts";
 import { inputJsonSchema } from "./json-schema.ts";
 import { type Product, type Refusals, usualRefusals } from "./product.ts";
 
@@ -74,8 +75,9 @@ const usualBody = (codes: readonly string[]): Json => {
 };
 function operationOf(action: Action<unknown>, refused: Json | undefined): Json {
   const { name, method, path = "", description, scope, inputSchema, answer } = action;
-  const properties = (inputSchema.properties ?? {}) as Json;
-  const required = (inputSchema.required ?? []) as readonly string[];
+  const properties = isRecord(inputSchema.properties) ? inputSchema.properties : {};
+  const { required: names } = inputSchema;
+  const required = Array.isArray(names) ? names.filter((name) => typeof name === "string") : [];
   const inPath = (field: string) => path.split("/").includes(`:${field}`);
   const parameters = Object.entries(properties)
     .filter(([field]) => inPath(field) || method === "GET")
