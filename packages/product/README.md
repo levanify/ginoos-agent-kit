@@ -31,7 +31,9 @@ export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged
 ```
 
 Every one has `_tag`, `status`, `code`, `message`, `next?` and is an `Error`. An edge says `message` and then `next`. Everything
-else that fails is a defect: it is logged, and outside gets `refusals.broken` (500).
+else that fails is a defect: it is logged, and outside gets `refusals.broken` (500). That one never says that nothing was changed, because the change
+may be saved by then. Over MCP a write also has `_meta.kit.unconfirmed`, and Agent Access hears `unconfirmed`. If your product has words or a `tool` of
+its own, hand on the action: `refusedTool(refusal, action)`.
 `yield* respond(Response.redirect(url, 303))` ends a request with any answer.
 
 ## Actions
@@ -127,7 +129,7 @@ export const app = httpApp({
 - `actionRoutes({ given: (ask, action) => … })` chooses what was asked, without the fields of the path. Left out: the query of a GET, else the
   body. For a query with numbers and lists as JSON: `action.method === "GET" ? Effect.succeed(typedQuery(ask.query, action)) : ask.json`.
 - A route that is no action (an upload, a download) is reported with `recorded(notes, entered, { action: "upload", item, trace: traceOf(ask.request) }, work)`.
-- `outcomeOf(status, action)` in `product` says what Agent Access hears of a refusal: left out, `failed` from 500 on, else `refused`. Some products say
+- `outcomeOf(status, action)` in `product` says what Agent Access hears of a refusal: left out, `unconfirmed` for a write that ended with 500, `failed` for others from 500 on, else `refused`. Some products say
   `denied` for 403, or `unconfirmed` for a write that broke off. `yield* isAbout(id)` in `run` names the item as soon as it is known, so the report has it also when
   the call then fails.
 - `panel` can be a page of your own: `{ resource, contents }`. It is listed for those who find a tool that opens it.

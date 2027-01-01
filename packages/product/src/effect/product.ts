@@ -80,14 +80,23 @@ export interface Refusals {
   readonly json: (refusal: Refusal) => object;
   readonly tool: (refusal: Refusal, action?: About) => ToolResult;
 }
-/** `Refused (code): message`. Only the request was wrong at 400 and 409, so a panel keeps what it shows. */
-export const refusedTool = (refusal: Refusal): ToolResult => ({
-  isError: true,
-  content: [{ type: "text", text: `Refused (${refusal.code}): ${sayRefusal(refusal)}` }],
-  ...((refusal.status === 400 || refusal.status === 409) && {
-    _meta: { kit: { refused: "request" } },
-  }),
-});
+/** A change that broke off can be saved all the same, or a part of it. A server that stopped says `stopped`. */
+const isInDoubt = ({ status, code }: { status: number; code?: string }, action?: About) =>
+  action?.scope === "write" && (status === 500 || code === "stopped");
+/**
+ * `Refused (code): message`. Only the request was wrong at 400 and 409, so a panel keeps what it shows. With the action,
+ * it also marks a change of which nobody knows whether it was done.
+ */
+export const refusedTool = (refusal: Refusal, action?: About): ToolResult => {
+  const { status } = refusal;
+  const isRequest = status === 400 || status === 409;
+  return {
+    isError: true,
+    content: [{ type: "text", text: `Refused (${refusal.code}): ${sayRefusal(refusal)}` }],
+    ...(isRequest && { _meta: { kit: { refused: "request" } } }),
+    ...(isInDoubt(refusal, action) && { _meta: { kit: { unconfirmed: true } } }),
+  };
+};
 export const usualRefusals: Refusals = {
   invalid: (problems) => new Invalid({ message: problemText(problems) }),
   scope: ({ scope }) =>
@@ -101,7 +110,8 @@ export const usualRefusals: Refusals = {
     _tag: "Broken",
     status: 500,
     code: "internal",
-    message: "That did not work, and nothing was changed.",
+    message: "Something went wrong here, and it is not known whether anything was saved.",
+    next: "Look at what is there before you try again.",
   },
   json: (refusal) => ({ error: { code: refusal.code, message: sayRefusal(refusal) } }),
   tool: refusedTool,
@@ -163,7 +173,8 @@ export interface ProductAbout<
   /** The ID of what a call was about, from what was asked and answered. Never what somebody wrote. */
   readonly item?: (given: unknown, data: unknown) => string | undefined;
   /**
-   * What Agent Access hears of a refusal with this status. Left out: `failed` from 500 on, else `refused`.
+   * What Agent Access hears of a refusal with this status. Left out: `unconfirmed` for a write that ended with 500,
+   * `failed` for anything else from 500 on, else `refused`.
    * Without an action it was a route that is none.
    */
   readonly outcomeOf?: (status: number, action?: AnyAction) => Outcome;
@@ -306,7 +317,10 @@ const report = Effect.fnUntraced(function* (
   const ms = Number((yield* Clock.currentTimeNanos) - started) / 1e6;
   yield* record({ ...named, outcome: status < 400 ? "ok" : outcomeOf(status, action), ms });
 });
-const usualOutcome = (status: number): Outcome => (status >= 500 ? "failed" : "refused");
+const usualOutcome = (status: number, action?: AnyAction): Outcome => {
+  if (isInDoubt({ status }, action)) return "unconfirmed";
+  return status >= 500 ? "failed" : "refused";
+};
 /** For a route that is no action, such as an upload: Agent Access hears of it in the same way. */
 export const recorded = Effect.fnUntraced(function* <R, S, E extends Refusal | Respond, RWork>(
   product: Product<R>,
