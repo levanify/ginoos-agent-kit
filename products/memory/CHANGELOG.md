@@ -17,6 +17,8 @@ Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/leva
 - The dashboard gives up after a minute, or after ten for a change. Then it says that the change may have been made.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
   steps. It was a 500 before, and a 409 when turns were distilled by hand.
+- When the database fails in the middle of an import, the answer says that it may have been saved. Before, it only said that
+  the database does not answer, also when a part of the import was there already. Sending the same import again is safe.
 - When the database does not answer a program over HTTP, Agent Access is told that Memory failed. Before, it was told that the
   agent was refused.
 - For programs on Effect: the layer is `memoriesLayer`. `Memories.layer` still works. What asks the database can fail with its
