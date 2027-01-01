@@ -32,7 +32,8 @@ const SETTLES = 60_000;
  */
 export const toldSignOut = Effect.fnUntraced(function* (signedOutAt: string | null) {
   if (!signedOutAt) return null;
-  return msSince(signedOutAt, yield* currentTime) < SETTLES ? justBefore(signedOutAt) : signedOutAt;
+  const now = yield* currentTime;
+  return msSince(signedOutAt, now) < SETTLES ? justBefore(signedOutAt) : signedOutAt;
 });
 
 /** What an agent works for. Null for what belongs to the person and to no organization. */
@@ -294,7 +295,7 @@ const MOST_MEMBERS = 1_000;
 /** The people behind principals, by the same rules as `identityOf`: who would have it right now. */
 export const membersOf = Effect.fn("identity.membersOf")(function* (
   principals: Principal[],
-  offset = 0,
+  offset: number = 0,
 ) {
   const from = (rest: Statement) =>
     all<Omit<Person, "confirmed"> & { confirmed: number }>({

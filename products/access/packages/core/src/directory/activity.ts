@@ -28,5 +28,9 @@ export const recentActivity = Effect.fn("activity.recentActivity")(function* (
         LEFT JOIN auth_user p ON p.id = a.person_id
         WHERE a.organization_id = ${organization} ORDER BY a.at DESC, a.id LIMIT 100`,
   );
-  return rows.map((row) => ({ ...row, detail: stored(row.detail) }) as ActivityEntry);
+  return rows.map(
+    (row) =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `logged` wrote it, with the details of that action
+      ({ ...row, detail: stored(row.detail) }) as ActivityEntry,
+  );
 });

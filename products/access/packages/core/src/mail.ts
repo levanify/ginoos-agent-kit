@@ -41,7 +41,8 @@ export const mailInvitation = Effect.fn("mail.mailInvitation")(function* (
   const { email, organizationName, about, url } = invitation;
   const minutes = DAY / 60_000;
   if (yield* tooMany("mail", by.id, { each: 50, minutes })) return false;
-  if (yield* tooMany("mail-to", yield* hashToken(email), { each: 5, minutes })) return false;
+  const address = yield* hashToken(email);
+  if (yield* tooMany("mail-to", address, { each: 5, minutes })) return false;
   const who = safe(by.name, "Someone");
   const from = safe(organizationName, "their organization");
   const subject = about

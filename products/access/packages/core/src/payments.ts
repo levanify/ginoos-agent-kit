@@ -74,13 +74,14 @@ export const stripeMessage = Effect.fn("payments.stripeMessage")(function* (requ
   );
   if (body === null) return json({ error: "Too large." }, 413);
   const signature = request.headers.get("stripe-signature") ?? "";
-  if (!(yield* isSigned(body, signature, payments.webhookSecret, yield* currentTime)))
+  const now = yield* currentTime;
+  if (!(yield* isSigned(body, signature, payments.webhookSecret, now)))
     return json({ error: "The signature is wrong or too old." }, 400);
-  const message = readMessage(
-    yield* Effect.catchTag(decode(body), "SchemaError", () =>
-      Effect.die(new Error("Stripe signed something that is no JSON.")),
-    ),
+  const said = yield* Effect.catchTag(decode(body), "SchemaError", () =>
+    // oxlint-disable-next-line kit/no-or-die -- the log has to show it, and Stripe sends the message again
+    Effect.die(new Error("Stripe signed something that is no JSON.")),
   );
+  const message = readMessage(said);
   // Something else of the same Stripe account, or a bank transfer that is still under way.
   if (Result.isFailure(message) || message.success.data.object.payment_status !== "paid")
     return json({ received: true });

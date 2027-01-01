@@ -13,6 +13,7 @@ function Lines({ title, rows }: { title: string; rows: UsageLine[] }) {
       {rows.map((row) => (
         <tr>
           <th scope="row">{row.name}</th>
+          {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- a cell of a table is no control, and the number beside the bar says the same */}
           <td>
             <div class="bar">
               <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">

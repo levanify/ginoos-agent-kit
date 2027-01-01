@@ -96,7 +96,8 @@ export const allow = Effect.fn("connections.allow")(function* (
   if (allowed.targets) {
     if (!allowed.organization || !scopes.includes("read"))
       return yield* refused("invalid", "Choose an organization and allow reading.");
-    targets = JSON.stringify(yield* targetsOf(person.id, allowed.organization, allowed.targets));
+    const chosen = yield* targetsOf(person.id, allowed.organization, allowed.targets);
+    targets = JSON.stringify(chosen);
   }
   const same = sql`kit_targets = ${targets} AND COALESCE(organization_id, '') = ${allowed.organization ?? ""} AND scopes = ${JSON.stringify(scopes)}`;
   const changed: Statement = {
