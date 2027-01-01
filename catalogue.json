@@ -494,6 +494,10 @@
     "@agent-kit/database/effect job": [
       "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it"
     ],
+    "@agent-kit/database/effect repeating": [
+      "packages/database/test/effect-repeating.test.ts: after ${name} the next round runs, and the log says what it was",
+      "packages/database/test/effect-repeating.test.ts: it ends with its scope, also in the middle of a round, and that is no failure"
+    ],
     "@agent-kit/database/effect ChangeIdReused": [
       "packages/database/test/effect-once.test.ts: The same ID with other content is refused for programs, and a new change for agents"
     ],
