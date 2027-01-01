@@ -60,7 +60,6 @@ export function organizationsPage(
               {/* Sending the form twice adds the credits once. */}
               <input type="hidden" name="reference" value={reference} />
               <div class="field">
-                {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the pages of the Kit write `for`, and the rule knows only `htmlFor` */}
                 <label for="organization">Organization</label>
                 <select id="organization" name="organization">
                   {all.map(({ id, name }) => (

@@ -11,6 +11,13 @@
     "**/*.generated.*",
     "**/*.data.*"
   ],
+  "settings": {
+    "jsx-a11y": {
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
   "rules": {
     "typescript/no-unnecessary-condition": "error",
     "typescript/no-unnecessary-type-assertion": "error",
