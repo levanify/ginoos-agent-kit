@@ -199,7 +199,7 @@ function stopRow(stop, i, list) {
         "data-key": `done-${stop.id}`,
         onchange: (event) => {
           const input = event.currentTarget;
-          attempt(async () => {
+          void attempt(async () => {
             try {
               await update("stops", stop, { done: input.checked });
             } catch (error) {

@@ -69,7 +69,7 @@ export function packingView() {
                   "data-key": `pack-${item.id}`,
                   onchange: (event) => {
                     const input = event.currentTarget;
-                    attempt(async () => {
+                    void attempt(async () => {
                       try {
                         await update("packing", item, { done: input.checked });
                       } catch (error) {

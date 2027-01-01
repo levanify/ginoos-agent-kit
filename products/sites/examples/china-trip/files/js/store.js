@@ -120,10 +120,14 @@ async function change(name, work, apply) {
   } catch (error) {
     if (error.code === "conflict") {
       await refresh();
-      throw new Error("Someone else changed this first. You are now looking at their version.");
+      throw new Error("Someone else changed this first. You are now looking at their version.", {
+        cause: error,
+      });
     }
     if (error.code === "offline")
-      throw new Error("No connection, so this was not saved. Try again when you have signal.");
+      throw new Error("No connection, so this was not saved. Try again when you have signal.", {
+        cause: error,
+      });
     throw error;
   }
 }

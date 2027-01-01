@@ -102,7 +102,7 @@ export function openForm({ title, fields, values = {}, save, remove }) {
             return [name, type === "number" ? Number(input.value) : input.value.trim()];
           }),
         );
-        run(submit, () => save(result));
+        void run(submit, () => save(result));
       },
     },
     h("h2", {}, title),
