@@ -1,9 +1,11 @@
 /** What can be typed after `agent-brain`, and what its help says. */
-import { join } from 'node:path';
-import { parseArgs } from 'node:util';
-import { VERSION } from '../version.js';
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { VERSION } from "../version.js";
 
-export const help = (home: string) => `agent-brain ${VERSION}: a brain your team feeds, that any AI agent can ask
+export const help = (
+  home: string,
+) => `agent-brain ${VERSION}: a brain your team feeds, that any AI agent can ask
 
 Set up
   serve [--host 127.0.0.1]    run the server, the dashboard and the work in the background
@@ -44,13 +46,13 @@ Settings (environment)
                       Search needs no model. Labels and facts do, in the brains where they are on
   AGENT_BRAIN_LABEL   the same, for another model that only makes the labels
   AGENT_BRAIN_EMBED   openai/<model>, optional: adds search by meaning
-  AGENT_BRAIN_FILES   where the originals are kept: a folder (default ${join(home, 'files')}) or s3://<bucket>/<folder>.
+  AGENT_BRAIN_FILES   where the originals are kept: a folder (default ${join(home, "files")}) or s3://<bucket>/<folder>.
                       For S3 made by others: AGENT_BRAIN_S3_ENDPOINT, AGENT_BRAIN_S3_REGION. Keys as for any AWS tool.
   AGENT_BRAIN_LOCAL_OCR   optional Tesseract language code, such as eng or eng+fra. Uses local OCR first.
   AGENT_DOC_PARSER_URL, AGENT_DOC_PARSER_KEY   an agent-doc-parser service, for scans, pictures, tables and layout.
                       AGENT_DOC_PARSER_LANGUAGES, like "en zh-Hans", for what is in the scans
   AGENT_BRAIN_MAX_FILE_MB   the largest file it takes (default 200)
-  AGENT_BRAIN_DB      a folder (default ${join(home, 'data')}) or postgres://...
+  AGENT_BRAIN_DB      a folder (default ${join(home, "data")}) or postgres://...
   AGENT_BRAIN_ORIGIN  the address people open, if it is not http://127.0.0.1:4747
   AGENT_ACCESS_URL, AGENT_ACCESS_ID, AGENT_ACCESS_SECRET   people sign in with Agent Access, and can share brains
   HOST_APP_URL, HOST_APP_SECRET                            or they are the people of your own app
@@ -62,11 +64,31 @@ Settings (environment)
   AGENT_BRAIN_CREDITS_PER_MILLION_TOKENS   what "organise now" costs whoever asks for it, if Agent Access runs credits`;
 
 const OPTIONS = {
-  by: { type: 'string', multiple: true }, after: { type: 'string' }, before: { type: 'string' }, oldest: { type: 'boolean' },
-  metadata: { type: 'string' }, headers: { type: 'boolean' }, page: { type: 'string' }, snapshot: { type: 'string' }, 'effective-on': { type: 'string' },
-  name: { type: 'string' }, brain: { type: 'string' }, organization: { type: 'string' }, purpose: { type: 'string' }, domain: { type: 'string', multiple: true }, host: { type: 'string' }, external: { type: 'boolean' }, linked: { type: 'boolean' }, only: { type: 'boolean' },
-  do: { type: 'string' }, when: { type: 'string' }, history: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean' },
+  by: { type: "string", multiple: true },
+  after: { type: "string" },
+  before: { type: "string" },
+  oldest: { type: "boolean" },
+  metadata: { type: "string" },
+  headers: { type: "boolean" },
+  page: { type: "string" },
+  snapshot: { type: "string" },
+  "effective-on": { type: "string" },
+  name: { type: "string" },
+  brain: { type: "string" },
+  organization: { type: "string" },
+  purpose: { type: "string" },
+  domain: { type: "string", multiple: true },
+  host: { type: "string" },
+  external: { type: "boolean" },
+  linked: { type: "boolean" },
+  only: { type: "boolean" },
+  do: { type: "string" },
+  when: { type: "string" },
+  history: { type: "boolean" },
+  help: { type: "boolean", short: "h" },
+  version: { type: "boolean" },
 } as const;
 /** The words and the flags of a command line. */
-export const typed = (argv: readonly string[]) => parseArgs({ args: [...argv], allowPositionals: true, options: OPTIONS });
+export const typed = (argv: readonly string[]) =>
+  parseArgs({ args: [...argv], allowPositionals: true, options: OPTIONS });
 export type Typed = ReturnType<typeof typed>;

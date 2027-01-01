@@ -15,7 +15,7 @@ const mine = `brain_id = nullif(current_setting('app.brain_id', true), '')::uuid
  * not "leakproof". So the index is reached only through these two small functions, which run as the
  * owner and apply the brain filter themselves. Keep them this short.
  */
-const searchFunctions = (table: 'passages' | 'claims') => `
+const searchFunctions = (table: "passages" | "claims") => `
 create function ${table}_frequency(words text[], cap int) returns table (word text, n int)
 language sql stable security definer set search_path from current as $$
   select w, (select count(*)::int from (select 1 from ${table} t where t.terms @@ quote_literal(w)::tsquery and t.${mine} limit cap) hits)
@@ -31,7 +31,7 @@ grant execute on function ${table}_frequency(text[], int), ${table}_matching(tsq
  * The rows that hold the most of what was asked, each word weighed by how rare it is, and how many rows
  * hold each word. A word in more than `cap` rows does not choose rows unless it is one of the two rarest.
  */
-const matching = (table: 'sources' | 'claims') => `
+const matching = (table: "sources" | "claims") => `
 create function ${table}_matching(words text[], cap int, keep int) returns table (id text, counts int[])
 language sql stable security definer set search_path from current as $$
   -- Read once here. Asked again for every row, this check costs more than the search.
@@ -55,7 +55,7 @@ grant execute on function ${table}_matching(text[], int, int) to agent_brain_app
  * to disk. And a word that the server's statistics already say is in more than `cap` rows is not looked up only
  * to be left out. Embedded Postgres has no statistics and looks everything up.
  */
-const matchingByList = (table: 'sources' | 'source_parts' | 'claims') => `
+const matchingByList = (table: "sources" | "source_parts" | "claims") => `
 create or replace function ${table}_matching(words text[], cap int, keep int) returns table (id text, counts int[])
 language sql stable security definer set search_path from current as $$
   -- Read once here. Asked again for every row, this check costs more than the search.
@@ -88,9 +88,25 @@ alter table ${table} enable row level security;
 create policy own_brain on ${table} to agent_brain_app using (${mine}) with check (${mine});
 grant select, insert, update, delete on ${table} to agent_brain_app;`;
 
-const BRAIN_TABLES = ['sources', 'passages', 'terms', 'entities', 'names', 'claims', 'evidence', 'merges', 'skills', 'rules', 'gaps', 'tombstones', 'audit', 'model_usage'];
+const BRAIN_TABLES = [
+  "sources",
+  "passages",
+  "terms",
+  "entities",
+  "names",
+  "claims",
+  "evidence",
+  "merges",
+  "skills",
+  "rules",
+  "gaps",
+  "tombstones",
+  "audit",
+  "model_usage",
+];
 
-export const MIGRATIONS: string[] = [`
+export const MIGRATIONS: string[] = [
+  `
 create extension if not exists vector;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'agent_brain_app') then create role agent_brain_app nologin; end if;
@@ -219,10 +235,11 @@ create table model_usage (
   calls int not null default 0, input_tokens bigint not null default 0, output_tokens bigint not null default 0,
   primary key (brain_id, month));
 
-${BRAIN_TABLES.map(ownBrain).join('')}
-${searchFunctions('passages')}
-${searchFunctions('claims')}
-`, `
+${BRAIN_TABLES.map(ownBrain).join("")}
+${searchFunctions("passages")}
+${searchFunctions("claims")}
+`,
+  `
 -- Documents are ranked whole, then by their best passage, so a question whose words are spread over a
 -- document still finds it. One index entry per document instead of one per passage.
 drop function passages_frequency(text[], int), passages_matching(tsquery, int), claims_frequency(text[], int), claims_matching(tsquery, int);
@@ -237,9 +254,10 @@ update sources s set terms = p.terms, length = p.length
   where p.brain_id = s.brain_id and p.source_id = s.id and s.replaced_by is null;
 drop aggregate terms_sum(tsvector);
 create index sources_terms on sources using gin (terms);
-${matching('sources')}
-${matching('claims')}
-`, `
+${matching("sources")}
+${matching("claims")}
+`,
+  `
 -- How often each word is in a document, small enough to stay in memory. The words in \`sources.terms\` only
 -- choose documents: reading them for thousands of candidates took most of a search in a large brain.
 create table source_words (
@@ -249,17 +267,19 @@ create table source_words (
   primary key (brain_id, source_id), foreign key (brain_id, source_id) references sources on delete cascade);
 alter table source_words set (toast_tuple_target = 8160);
 alter table source_words alter column words set storage external, alter column counts set storage external;
-${ownBrain('source_words')}
+${ownBrain("source_words")}
 insert into source_words (brain_id, source_id, words, counts)
   select s.brain_id, s.id, array_agg(('x' || left(md5(substr(w.lexeme, 14)), 8))::bit(32)::int order by w.lexeme),
     string_agg(set_byte('\\x00'::bytea, 0, least(coalesce(cardinality(w.positions), 1), 255)), ''::bytea order by w.lexeme)
     from sources s cross join lateral unnest(s.terms) w where s.terms is not null group by 1, 2;
 update sources set terms = strip(terms) where terms is not null;
-${matchingByList('sources')}
-${matchingByList('claims')}
-`, `
+${matchingByList("sources")}
+${matchingByList("claims")}
+`,
+  `
 insert into terms (brain_id, kind, name, about, origin) select id, 'relation', 'code_name_for', 'project -> organisation: a code name, and what it really stands for.', 'seed' from brains on conflict do nothing;
-`, `
+`,
+  `
 -- People, organisations, agents and signing in live elsewhere. Here is only whom each brain is shared with:
 -- \`principal\` is compared as text and never read. Like \`brains\`, out of reach of work inside a brain.
 drop table keys, members;
@@ -271,14 +291,15 @@ create index on shares (principal);
 -- Whoever did something here, by the id they have elsewhere, so that history can name them.
 create table people (
   brain_id uuid not null references brains on delete cascade, id text not null, name text not null, primary key (brain_id, id));
-${ownBrain('people')}
+${ownBrain("people")}
 alter table sources alter column fed_by type text;
 alter table merges alter column decided_by type text;
 alter table skills alter column decided_by type text;
 alter table rules alter column member_id type text;
 -- \`agent\` is set when one did it for them.
 alter table audit alter column member_id type text, add column agent text;
-`, `
+`,
+  `
 -- A claim can be about any number of things. Every one of them is here, its subject and object too (places 0 and 1),
 -- so what speaks of an entity is one lookup.
 create table claim_entities (
@@ -288,7 +309,7 @@ create table claim_entities (
   foreign key (brain_id, claim_id) references claims on delete cascade,
   foreign key (brain_id, entity_id) references entities on delete cascade);
 create index on claim_entities (brain_id, entity_id);
-${ownBrain('claim_entities')}
+${ownBrain("claim_entities")}
 insert into claim_entities (brain_id, claim_id, entity_id, place) select brain_id, id, subject, 0 from claims;
 insert into claim_entities (brain_id, claim_id, entity_id, place) select brain_id, id, object, 1 from claims where object is not null and object <> subject;
 
@@ -300,8 +321,8 @@ create table source_parts (
   primary key (brain_id, source_id, n), unique (brain_id, id),
   foreign key (brain_id, source_id) references sources on delete cascade);
 create index source_parts_terms on source_parts using gin (terms);
-${ownBrain('source_parts')}
-${matchingByList('source_parts')}
+${ownBrain("source_parts")}
+${matchingByList("source_parts")}
 revoke all on function source_parts_matching(text[], int, int) from public;
 grant execute on function source_parts_matching(text[], int, int) to agent_brain_app;
 
@@ -337,28 +358,29 @@ create table attachments (
   foreign key (brain_id, parent_id) references sources on delete cascade,
   foreign key (brain_id, child_id) references sources on delete cascade);
 create index on attachments (brain_id, child_id);
-${ownBrain('attachments')}
+${ownBrain("attachments")}
 
 -- Files to delete from the store. A row is written before a file is stored and taken away in the transaction that
 -- keeps its source, and written again when the source goes. So no crash can leave a file nobody knows of.
 create table loose_files (
   brain_id uuid not null, id text not null, at timestamptz not null default now(), primary key (brain_id, id));
-${ownBrain('loose_files')}
+${ownBrain("loose_files")}
 -- What may come in, and what to look for in it: for the whole brain where member_id is empty, set by an owner, and for what one person feeds.
 create table policies (
   brain_id uuid not null references brains on delete cascade, member_id text not null,
   filters jsonb not null default '[]', screen text not null default '', extract text not null default '', primary key (brain_id, member_id));
-${ownBrain('policies')}
+${ownBrain("policies")}
 -- What a filter kept out: enough to see whether it was right, and none of what it said.
 create table left_out (
   brain_id uuid not null references brains on delete cascade, key text not null, title text not null, author text, at timestamptz,
   reason text not null, member_id text, left_at timestamptz not null default now(), allowed boolean not null default false, primary key (brain_id, key));
-${ownBrain('left_out')}
+${ownBrain("left_out")}
 
 -- Links that let whoever holds one fetch or send one file for a few minutes. Read before a brain is known.
 create table tickets (
   hash text primary key, brain_id uuid not null references brains on delete cascade, what jsonb not null, expires_at timestamptz not null);
-`, `
+`,
+  `
 -- What each part of a source is about: one row for each name in it. \`key\` is the form names are compared in, as in
 -- \`names\`, so whoever knows the other names of a thing finds them all. Part -1 is the head of a mail: who is on it.
 create table labels (
@@ -366,12 +388,13 @@ create table labels (
   type text not null, key text not null, value text not null,
   primary key (brain_id, source_id, n, type, key), foreign key (brain_id, source_id) references sources on delete cascade);
 create index on labels (brain_id, key);
-${ownBrain('labels')}
+${ownBrain("labels")}
 alter table sources add column labelled_at timestamptz, add column labelling_until timestamptz;
 create index on sources (brain_id, at) where labelled_at is null and replaced_by is null;
 -- Topics come from a list that owners keep, or every text would get one of its own.
 alter table terms drop constraint terms_kind_check, add constraint terms_kind_check check (kind in ('entity', 'relation', 'topic'));
-`, `
+`,
+  `
 -- Each brain has its own switches. Search needs neither. \`labels\` is null until somebody decides: defining a kind of thing then puts it on.
 alter table brains add column facts boolean not null default false, add column labels boolean;
 -- What a brain already has, it goes on getting.
@@ -379,23 +402,28 @@ update brains b set facts = exists (select 1 from claims c where c.brain_id = b.
 -- So that upkeep sees at once what has no embedding, or one of another model.
 drop index passages_unembedded;
 create index passages_by_embedder on passages (brain_id, embedding_model);
-`, `
+`,
+  `
 alter table sources add column metadata jsonb not null default '{}';
 create index sources_by_metadata on sources using gin (metadata jsonb_path_ops)
   where replaced_by is null and not to_screen;
-`, `
+`,
+  `
 alter table sources add column read_warning text;
-`, `
+`,
+  `
 -- Frequent lookups on a previous version or by exact sender should not walk every email.
 create index sources_by_successor on sources (brain_id, replaced_by) where replaced_by is not null;
-`, `
+`,
+  `
 -- RLS prevents the planner from moving a regex predicate ahead of the access check.
 -- Store the normalized mailbox so the scoped equality test can use a B-tree.
 alter table sources add column sender_mailbox text generated always as
   (substring(lower(author) from '(?:^|<)[[:space:]]*([^<>[:space:]]+@[^<>[:space:]]+)[[:space:]]*>?[[:space:]]*$')) stored;
 create index sources_by_mailbox on sources (brain_id, sender_mailbox)
   where replaced_by is null and not to_screen;
-`, `
+`,
+  `
 -- Literal attribution on an original. Do not infer aliases or add names to the entity graph.
 create function brain_voices(k text, writer text, mailbox text, body text) returns text[]
 language sql immutable cost 500 as $$
@@ -415,7 +443,8 @@ language sql stable security definer set search_path from current as $$
 $$;
 revoke all on function sources_by(text[]) from public;
 grant execute on function sources_by(text[]) to agent_brain_app;
-`, `
+`,
+  `
 -- When the document parser last had this file, how often it did not finish it, and how often though it finished others.
 alter table sources add column reads_failed int not null default 0, add column read_tries int not null default 0, add column tried_at timestamptz;
 create index on sources (tried_at) where tried_at is not null;
@@ -425,32 +454,98 @@ create index on sources (brain_id, left(key, -13)) where key ~ '^(event|mail):.*
 alter table merges add column source_id text;
 -- Kept out by a fixed rule, which only an owner may set aside.
 alter table left_out add column fixed boolean not null default false;
-`];
+`,
+];
 
 /** Where every brain starts. Small on purpose: what does not fit is proposed, with examples, not invented. */
-export const SEED_TERMS: { of: 'entity' | 'relation'; name: string; about: string }[] = [
-  { of: 'entity', name: 'person', about: 'A named human being.' },
-  { of: 'entity', name: 'organisation', about: 'A company, agency, team, fund or other body of people.' },
-  { of: 'entity', name: 'project', about: 'A piece of ongoing work with a goal: a programme, pilot, deal or initiative.' },
-  { of: 'entity', name: 'product', about: 'Something made or offered: a product, tool, system, model or service.' },
-  { of: 'entity', name: 'event', about: 'A named occasion: a conference, workshop or launch. Not an ordinary meeting.' },
-  { of: 'entity', name: 'place', about: 'A site, city, building or facility.' },
-  { of: 'entity', name: 'topic', about: 'A subject, policy or field the team keeps coming back to.' },
-  { of: 'relation', name: 'works_at', about: 'person -> organisation: employed by, or a member of.' },
-  { of: 'relation', name: 'has_role', about: 'person -> organisation or project: a named role or responsibility there.' },
-  { of: 'relation', name: 'knows', about: 'person -> person: met, was introduced to, reports to or works with.' },
-  { of: 'relation', name: 'part_of', about: 'thing -> larger thing: a team in a company, a pilot in a programme.' },
-  { of: 'relation', name: 'owns', about: 'organisation or person -> organisation or product: owns, acquired or founded.' },
-  { of: 'relation', name: 'invested_in', about: 'organisation or person -> organisation: funded.' },
-  { of: 'relation', name: 'supplies', about: 'organisation -> organisation, project or product: vendor, supplier, licensor or partner.' },
-  { of: 'relation', name: 'customer_of', about: 'organisation -> organisation: buys from, or gives a reference for.' },
-  { of: 'relation', name: 'makes', about: 'organisation or person -> product: builds or offers.' },
-  { of: 'relation', name: 'uses', about: 'organisation, project or product -> product or method: relies on.' },
-  { of: 'relation', name: 'located_in', about: 'anything -> place: is based, held or carried out there.' },
-  { of: 'relation', name: 'decided', about: 'a decision, with who made it if known.' },
-  { of: 'relation', name: 'measured', about: 'a number or amount: size, budget, score, price, result.' },
-  { of: 'relation', name: 'scheduled', about: 'a date or deadline: a start, an end, a milestone.' },
-  { of: 'relation', name: 'risk', about: 'a problem, dependency or concern.' },
-  { of: 'relation', name: 'code_name_for', about: 'project -> organisation: a code name, and what it really stands for.' },
-  { of: 'relation', name: 'related_to', about: 'any other statement or link.' },
+export const SEED_TERMS: { of: "entity" | "relation"; name: string; about: string }[] = [
+  { of: "entity", name: "person", about: "A named human being." },
+  {
+    of: "entity",
+    name: "organisation",
+    about: "A company, agency, team, fund or other body of people.",
+  },
+  {
+    of: "entity",
+    name: "project",
+    about: "A piece of ongoing work with a goal: a programme, pilot, deal or initiative.",
+  },
+  {
+    of: "entity",
+    name: "product",
+    about: "Something made or offered: a product, tool, system, model or service.",
+  },
+  {
+    of: "entity",
+    name: "event",
+    about: "A named occasion: a conference, workshop or launch. Not an ordinary meeting.",
+  },
+  { of: "entity", name: "place", about: "A site, city, building or facility." },
+  {
+    of: "entity",
+    name: "topic",
+    about: "A subject, policy or field the team keeps coming back to.",
+  },
+  {
+    of: "relation",
+    name: "works_at",
+    about: "person -> organisation: employed by, or a member of.",
+  },
+  {
+    of: "relation",
+    name: "has_role",
+    about: "person -> organisation or project: a named role or responsibility there.",
+  },
+  {
+    of: "relation",
+    name: "knows",
+    about: "person -> person: met, was introduced to, reports to or works with.",
+  },
+  {
+    of: "relation",
+    name: "part_of",
+    about: "thing -> larger thing: a team in a company, a pilot in a programme.",
+  },
+  {
+    of: "relation",
+    name: "owns",
+    about: "organisation or person -> organisation or product: owns, acquired or founded.",
+  },
+  { of: "relation", name: "invested_in", about: "organisation or person -> organisation: funded." },
+  {
+    of: "relation",
+    name: "supplies",
+    about:
+      "organisation -> organisation, project or product: vendor, supplier, licensor or partner.",
+  },
+  {
+    of: "relation",
+    name: "customer_of",
+    about: "organisation -> organisation: buys from, or gives a reference for.",
+  },
+  { of: "relation", name: "makes", about: "organisation or person -> product: builds or offers." },
+  {
+    of: "relation",
+    name: "uses",
+    about: "organisation, project or product -> product or method: relies on.",
+  },
+  {
+    of: "relation",
+    name: "located_in",
+    about: "anything -> place: is based, held or carried out there.",
+  },
+  { of: "relation", name: "decided", about: "a decision, with who made it if known." },
+  {
+    of: "relation",
+    name: "measured",
+    about: "a number or amount: size, budget, score, price, result.",
+  },
+  { of: "relation", name: "scheduled", about: "a date or deadline: a start, an end, a milestone." },
+  { of: "relation", name: "risk", about: "a problem, dependency or concern." },
+  {
+    of: "relation",
+    name: "code_name_for",
+    about: "project -> organisation: a code name, and what it really stands for.",
+  },
+  { of: "relation", name: "related_to", about: "any other statement or link." },
 ];

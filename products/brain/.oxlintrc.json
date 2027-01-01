@@ -1,23 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "import",
-    "unicorn",
-    "oxc",
-    "promise",
-    "node"
-  ],
+  "plugins": ["typescript", "import", "unicorn", "oxc", "promise", "node"],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
   },
-  "ignorePatterns": [
-    "dist",
-    "evals/enterprise/runs",
-    "evals/data",
-    "evals/corpus"
-  ],
+  "ignorePatterns": ["dist", "evals/enterprise/runs", "evals/data", "evals/corpus"],
   "rules": {
     "import/no-cycle": "error",
     "typescript/no-explicit-any": "error",
@@ -44,37 +32,26 @@
     "eslint/no-underscore-dangle": [
       "error",
       {
-        "allow": [
-          "_tag"
-        ]
+        "allow": ["_tag"]
       }
     ]
   },
   "overrides": [
     {
-      "files": [
-        "web/**"
-      ],
+      "files": ["web/**"],
       "env": {
         "browser": true
       }
     },
     {
-      "files": [
-        "src/core/**",
-        "src/rules/**"
-      ],
+      "files": ["src/core/**", "src/rules/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": [
-                  "**/server/*",
-                  "**/cli/*",
-                  "**/actions/*"
-                ],
+                "group": ["**/server/*", "**/cli/*", "**/actions/*"],
                 "message": "The core knows nothing of servers or the command line. Pass what it needs as an argument."
               }
             ]
@@ -83,9 +60,7 @@
       }
     },
     {
-      "files": [
-        "src/server/**"
-      ],
+      "files": ["src/server/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -108,10 +83,7 @@
       }
     },
     {
-      "files": [
-        "tests/**",
-        "evals/**"
-      ],
+      "files": ["tests/**", "evals/**"],
       "rules": {
         "typescript/restrict-template-expressions": "off",
         "typescript/no-base-to-string": "off"
