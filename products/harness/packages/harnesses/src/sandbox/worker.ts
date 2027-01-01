@@ -16,7 +16,7 @@ const main = Effect.gen(function* () {
   let session: HarnessSession | undefined;
 
   const asked = <T, E>(method: string, params: object, shape: Schema.Codec<T, E>) =>
-    Effect.mapError(peer.call(method, params, shape), () => new TurnStopped());
+    Effect.mapError(peer.call(method, params, shape), (cause) => new TurnStopped({ cause }));
   const start = (wanted: Extract<Asked, { type: "start" }>["value"]) => {
     const { access, mcpServers } = wanted.options;
     return harnesses[wanted.harness]

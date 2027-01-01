@@ -75,7 +75,7 @@ export class SessionLost extends Schema.TaggedError<
 export class TurnStopped extends Schema.TaggedError<
   TurnStopped,
   { readonly brand: unique symbol }
->()("TurnStopped", {}) {
+>()("TurnStopped", { cause: Schema.optional(Schema.Defect()) }) {
   override readonly message = "The turn was stopped.";
 }
 /** Something that the engine works with broke: nobody outside hears more than that. `cause` is what it said. */

@@ -209,7 +209,10 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     const scope = yield* Scope.fork(own);
     const given = {
       ...{ id, harness: harness.id, conversation, servers, limits },
-      ...{ publish: feed.publish, closing: Deferred.await(closing) },
+      ...{
+        publish: (event: HarnessEvent) => feed.publish(event),
+        closing: Deferred.await(closing),
+      },
     };
     const turn = yield* makeTurn(given).pipe(Scope.provide(scope), Effect.provideContext(context));
     const effort = effortFor(model, message.effort);
@@ -225,7 +228,8 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
       turns,
       conversation.id,
       Effect.ignore(runner.run(plan), {
-        ...{ log: "Error", message: "A turn's end could not be saved." },
+        log: "Error",
+        message: "A turn's end could not be saved.",
       }).pipe(
         Effect.ensuring(Scope.close(scope, Exit.void)),
         Effect.ensuring(release(conversation.id, running)),

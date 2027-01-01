@@ -197,11 +197,11 @@ export type AppOptions = {
 };
 /** The endpoints over an engine that runs already. Whoever made that closes it. */
 export function createApp(options: AppOptions): App {
-  const { engine, vault, people, checkUrl } = options;
+  const { engine, vault, people } = options;
   const service = engineFrom(engine).service;
   const check = (url: string) =>
     Result.try({
-      try: () => checkUrl(url),
+      try: () => options.checkUrl(url),
       catch: (error) => {
         if (error instanceof HarnessError) return new Invalid({ message: error.message });
         throw error;

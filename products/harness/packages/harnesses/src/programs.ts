@@ -53,7 +53,7 @@ const killGroup = (child: ChildProcess, signal: NodeJS.Signals) =>
     Effect.try({
       // Nothing may be left in the group.
       try: () => child.pid !== undefined && process.kill(-child.pid, signal),
-      catch: () => new ProgramEnded({ message: "It has ended." }),
+      catch: (cause) => new ProgramEnded({ message: "It has ended.", cause }),
     }),
     { log: false },
   );
@@ -87,7 +87,7 @@ type Wanted = {
   command: string;
   args: readonly string[];
   cwd: string;
-  env: Record<string, string>;
+  env: Readonly<Record<string, string | undefined>>;
 };
 /** In its own process group, so that the commands it starts end with it. Whoever calls this ends it. */
 export function spawnProgram({ command, args, cwd, env }: Wanted) {

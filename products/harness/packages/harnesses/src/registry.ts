@@ -8,7 +8,7 @@ import { makeCodex } from "./codex.ts";
 import { antigravityBinary } from "./settings.ts";
 
 /** `isolated`: a sandbox is already around the process, and its own cannot start inside. */
-type Entry = { create(options: { isolated: boolean }): Harness };
+type Entry = { readonly create: (options: { isolated: boolean }) => Harness };
 
 export const harnesses: Record<HarnessId, Entry> = {
   claude: { create: makeClaude },

@@ -162,8 +162,7 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
           },
           spawnClaudeCodeProcess: ({ command, args, cwd, env }) => {
             const program = spawnProgram({
-              ...{ command, args, cwd: cwd ?? options.workspace },
-              env: env as Record<string, string>,
+              ...{ command, args, cwd: cwd ?? options.workspace, env },
             });
             programs.add(program);
             run(watchGuard(program));
@@ -219,7 +218,8 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
         if (isOver) return crashed("Claude");
         isStopping = false;
         const ended = Deferred.makeUnsafe<TurnOutcome>();
-        turn = { context, reader: new ClaudeReader(context, yield* newId), ended };
+        const message = yield* newId;
+        turn = { context, reader: new ClaudeReader(context, message), ended };
         Queue.offerUnsafe(prompts, messageOf(prompt));
         return yield* Deferred.await(ended);
       }),

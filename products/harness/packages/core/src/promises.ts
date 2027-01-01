@@ -206,7 +206,7 @@ export const harnessFrom = (harness: ports.Harness): parts.Harness =>
 /** The functions of a turn, for a harness on Effect whose caller has promises. */
 const contextFrom = (turn: ports.TurnContext): parts.TurnContext => {
   const answered = <A>(call: () => Promise<A>) =>
-    Effect.tryPromise({ try: call, catch: () => new errors.TurnStopped() });
+    Effect.tryPromise({ try: call, catch: (cause) => new errors.TurnStopped({ cause }) });
   return {
     start: (item) => turn.start(item),
     delta: (itemId, delta) => turn.delta(itemId, delta),

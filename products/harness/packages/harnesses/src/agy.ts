@@ -45,7 +45,7 @@ const prepare = Effect.fnUntraced(function* (options: SessionOptions, folder: st
     ({ name, url }) =>
       Effect.map(toolsOf(url), (names) => {
         if (!names) missing.push(name);
-        const eager = (names ?? []).map((one) => [one, { eager: true as const }]);
+        const eager = (names ?? []).map((one) => [one, { eager: true }] as const);
         return { name, url, tools: Object.fromEntries(eager) };
       }),
     { concurrency: "unbounded" },
@@ -101,9 +101,10 @@ const start = Effect.fnUntraced(function* (options: SessionOptions, command: str
   });
   const absent = Effect.mapError(
     program.absent,
-    () =>
+    (cause) =>
       new ProgramEnded({
         message: "Antigravity's `agy` is not installed. Install it and sign in once.",
+        cause,
       }),
   );
   const id = yield* Effect.raceFirst(open, absent);

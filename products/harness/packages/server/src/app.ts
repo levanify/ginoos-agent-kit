@@ -137,8 +137,8 @@ export function harnessApp(setup: AppSetup) {
       const about = { origin, action: ACTIONS[endpoint], needs };
       return Effect.catchTag(
         asking(ask.request, about, (asked) => work(asked, ask)),
-        // What broke is for the log, and nothing of it for who asked.
         "PartFailed",
+        // oxlint-disable-next-line kit/no-or-die -- What broke is for the log, and nothing of it for who asked.
         ({ cause }) => Effect.die(cause),
       );
     };
@@ -245,7 +245,8 @@ export function harnessApp(setup: AppSetup) {
         "POST /v1/conversations",
         Effect.fnUntraced(function* (asked, ask) {
           const given = yield* read(ask, bodies.NewBody);
-          return json(201)(yield* doing.createConversation(asked, given, kit));
+          const made = yield* doing.createConversation(asked, given, kit);
+          return json(201)(made);
         }),
       ),
       within("GET /v1/conversations/:id", (conversation) =>
@@ -268,7 +269,8 @@ export function harnessApp(setup: AppSetup) {
         "POST /v1/conversations/:id/messages",
         Effect.fnUntraced(function* (conversation, ask) {
           const message = yield* read(ask, bodies.MessageBody);
-          return json(202)(yield* doing.send(conversation, message));
+          const sent = yield* doing.send(conversation, message);
+          return json(202)(sent);
         }),
         { maxBytes: bodies.WITH_IMAGES },
       ),
