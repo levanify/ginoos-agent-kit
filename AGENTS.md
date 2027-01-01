@@ -12,7 +12,8 @@ This repository holds Kit at the top, the code that all share in `packages/`, an
 - The scripts `test:browser`, `test:postgres`, `test:package`, `test:image` and others in `JOBS` of `scripts/changed.ts` run in
   CI, side by side. What such a job needs stands under `ci` in the package.json of the part. All of them run together at night.
 - Three ways to ship: `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a
-  built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript. `scripts/image-lib.sh` starts images.
+  built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript, which `scripts/pack-slice.sh` packs for a release.
+  `scripts/image-lib.sh` starts images.
 - `scripts/join/` brings an old repository in, with its history.
 
 ## Kit
