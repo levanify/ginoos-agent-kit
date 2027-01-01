@@ -40,7 +40,7 @@
     "test:image": "scripts/image.sh",
     "test:nightly": "RUNS=30 vitest run --project unit tests/random.test.ts",
     "nightly:postgres-16": "pnpm test:postgres",
-    "nightly:reranker": "vitest run --config tests/internet/vitest.config.ts",
+    "nightly:reranker": "vitest run --project internet",
     "format": "oxfmt"
   },
   "ci": {
