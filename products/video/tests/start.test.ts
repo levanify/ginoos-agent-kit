@@ -96,10 +96,13 @@ test("the server keeps its projects between runs, and tells Agent Access what ag
   const made = await createClient({ origin: first.origin, token: "token" }).create({
     title: "Kept",
   });
-  const stopped = first.stop();
-  // Slower than the server needs to close, which shows that the command waits for it.
+  let hasEnded = false;
+  const stopped = first.stop().finally(() => (hasEnded = true));
   await closed(first.origin);
-  assert.deepEqual(heard, []);
+  // A command that does not wait for Agent Access would be gone in this time.
+  for (let i = 0; i < 100 && !hasEnded; i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(hasEnded, false, "It ended before Agent Access had answered");
   ready.resolve();
   assert.equal(await stopped, 0);
   has(heard, [{ action: "create_video", outcome: "ok", item: made.id }]);
