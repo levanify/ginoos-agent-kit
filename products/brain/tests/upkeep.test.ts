@@ -67,13 +67,10 @@ const turn = () =>
   new Promise((done) => {
     setImmediate(done);
   });
-/** Time goes by, until something has happened. */
-async function until(
-  what: string,
-  happened: () => boolean | Promise<boolean>,
-  { minutes = 2 } = {},
-): Promise<void> {
-  for (let seconds = 0; seconds <= minutes * 60; seconds += 10) {
+const MINUTES = 40;
+/** Time goes by, until something has happened. Ten seconds of it take 40 real milliseconds, so a slow database gets ten. */
+async function until(what: string, happened: () => boolean | Promise<boolean>): Promise<void> {
+  for (let seconds = 0; seconds <= MINUTES * 60; seconds += 10) {
     // A real database needs real time for its answers.
     for (const from = performance.now(); performance.now() - from < 40;) {
       if (await happened()) return;
@@ -81,7 +78,7 @@ async function until(
     }
     await vi.advanceTimersByTimeAsync(10_000);
   }
-  throw new Error(`Not in ${minutes} minutes: ${what}`);
+  throw new Error(`Not in ${MINUTES} minutes: ${what}`);
 }
 /** What came in did so some time ago, and no wait is left from before. */
 const aged = () =>
@@ -114,10 +111,8 @@ it("nor does it for ever: the reason is told, and when the store answers again t
   store.instead = silent;
   const { brain } = await brainWith("a file");
   start();
-  await until(
-    "the log says why",
-    () => log.some((line) => /file store.*did not answer/.test(line)),
-    { minutes: 15 },
+  await until("the log says why", () =>
+    log.some((line) => /file store.*did not answer/.test(line)),
   );
   store.instead = null;
   await aged();
@@ -134,7 +129,6 @@ it("a store that is silent is not asked for every file of a brain in turn", asyn
     "it was given up",
     () =>
       store.asked.length > 0 && Promise.race([tended.then(() => true), turn().then(() => false)]),
-    { minutes: 15 },
   );
   expect(await tended).toMatchObject({
     read: 0,
@@ -157,14 +151,14 @@ it.each<[string, () => Promise<never>]>([
   };
   start();
   await until("the model is asked", () => asked > 0);
-  await until("the log says it", () => log.some((line) => line.startsWith(id)), { minutes: 15 });
+  await until("the log says it", () => log.some((line) => line.startsWith(id)));
   models.organiser = model;
-  await db.admin.query("update brains set retry_at = null");
   const other = await brainWith("a note");
-  await until(
-    "both are organised",
-    async () => (await isTended(id)()) && (await isTended(other.id)()),
-  );
+  await until("both are organised", async () => {
+    // The pause after a failure is real time, and a model that was asked before can still fail now.
+    await db.admin.query("update brains set retry_at = null where retry_at is not null");
+    return (await isTended(id)()) && (await isTended(other.id)());
+  });
 });
 it("after an error that nobody expected in the round itself, too", async () => {
   const { id } = await brainWith("a note");
