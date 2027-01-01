@@ -1,17 +1,7 @@
 /** What happens next on the dashboard: the only place that changes the model. It calculates, and leaves the rest to `perform`. */
 import { home, read } from "./address.js";
-import type {
-  Batch,
-  Command,
-  Job,
-  Message,
-  Model,
-  Page,
-  Policy,
-  Removing,
-  Sent,
-  Tended,
-} from "./model.js";
+import { inside, numberIn } from "./answer.js";
+import type { Batch, Command, Job, Message, Model, Page, Policy, Removing, Sent } from "./model.js";
 import { change, filtersOf } from "./policy.js";
 import { plural } from "./words.js";
 
@@ -65,14 +55,20 @@ const press = (model: Model, job: Job): Next => {
 };
 
 /** What a reading did, for whoever started it. */
-const whatWasRead = ({ labelled, organised }: Tended): string =>
-  [
-    labelled && `Labelled ${plural(labelled.sources, "source")}.`,
-    organised &&
-      `Took ${plural(organised.claims, "fact")} from ${plural(organised.sources, "source")}.`,
-  ]
-    .filter(Boolean)
-    .join(" ") || "Nothing was done: it is already being done, or no model is set.";
+const whatWasRead = (answer: unknown): string => {
+  const labelled = numberIn(answer, "labelled", "sources");
+  const from = numberIn(answer, "organised", "sources");
+  const facts = numberIn(answer, "organised", "claims");
+  const done = [
+    ...(labelled === undefined ? [] : [`Labelled ${plural(labelled, "source")}.`]),
+    ...(from === undefined || facts === undefined
+      ? []
+      : [`Took ${plural(facts, "fact")} from ${plural(from, "source")}.`]),
+  ];
+  return done.length
+    ? done.join(" ")
+    : "Nothing was done: it is already being done, or no model is set.";
+};
 
 function follow(model: Model, { key, said, next }: Job, answer: unknown): Next {
   const told = said === undefined ? stay(model) : say(said)(model);
@@ -88,10 +84,7 @@ function follow(model: Model, { key, said, next }: Job, answer: unknown): Next {
     case "go":
       return then(over(), also({ do: "go", to: next.to }));
     case "made":
-      return then(
-        over(),
-        also({ do: "go", to: home((answer as { brain: { id: string } }).brain.id) }),
-      );
+      return then(over(), also({ do: "go", to: home(String(inside(answer, "brain", "id"))) }));
     // Pressed again before the lists are new, it would be sent for something that is not there.
     case "fill":
       return then(told, also({ do: "fill", key, base: next.base, form: next.form }));
@@ -101,15 +94,13 @@ function follow(model: Model, { key, said, next }: Job, answer: unknown): Next {
       return then(
         then(
           over(),
-          say(
-            `${plural((answer as { sources: number }).sources, "source")} will be labelled again.`,
-          ),
+          say(`${plural(numberIn(answer, "sources") ?? 0, "source")} will be labelled again.`),
         ),
         also({ do: "show" }),
       );
     case "tended":
       return then(
-        say(whatWasRead(answer as Tended))(model),
+        say(whatWasRead(answer))(model),
         also({
           do: "call",
           job: {
@@ -123,7 +114,7 @@ function follow(model: Model, { key, said, next }: Job, answer: unknown): Next {
       return stay(
         on(free(key)(model), "feeding", (page) => ({
           ...page,
-          pending: (answer as { pending: number }).pending,
+          pending: numberIn(answer, "pending") ?? 0,
         })),
       );
   }

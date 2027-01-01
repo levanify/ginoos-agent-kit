@@ -1,6 +1,7 @@
 /** Asks the server: single calls, and all that a page needs. */
 import type * as brain from "../src/types.js";
 import { asked } from "./address.js";
+import { inside } from "./answer.js";
 import type {
   Address,
   Call,
@@ -22,8 +23,10 @@ import { policyOf } from "./policy.js";
 const problem = (status: number, message: string) => Object.assign(new Error(message), { status });
 export const statusOf = (e: unknown): unknown =>
   e instanceof Error && "status" in e ? e.status : undefined;
-const sayingOf = (out: unknown): string | undefined =>
-  (out as { error?: { message?: string } } | null)?.error?.message;
+const sayingOf = (out: unknown): string | undefined => {
+  const said = inside(out, "error", "message");
+  return typeof said === "string" ? said : undefined;
+};
 /** In milliseconds. Changes may take a model, or a large file on a slow line. */
 const LONGEST = { GET: 60_000, other: 10 * 60_000 };
 const isLate = (e: unknown) => e instanceof DOMException && e.name === "TimeoutError";
@@ -49,6 +52,7 @@ export async function call<Answer>({ method, path, body }: Call): Promise<Answer
     .json()
     .catch((e: unknown) => (isLate(e) ? unreached(method)(e) : {}));
   if (!res.ok) throw problem(res.status, sayingOf(out) ?? `The server answered ${res.status}.`);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server is of the same version, and its answers have these types
   return out as Answer;
 }
 const get = <Answer>(path: string) => call<Answer>({ method: "GET", path });
@@ -78,23 +82,25 @@ const isKind = <Kind extends brain.Opened["kind"]>(
 ): opened is Extract<brain.Opened, { kind: Kind }> => kinds.some((k) => k === opened.kind);
 
 type Loader = (base: string, address: Address, me: brain.Overview) => Promise<Page>;
+/** What a brain opens with, also where there is no page of that name. */
+const asking: Loader = async (base, { asked: a }) => {
+  const [words, history] = [a.get("q") ?? "", a.get("history") === "1"];
+  return {
+    is: "ask",
+    words,
+    history,
+    found: words
+      ? await call<brain.SearchResult>({
+          method: "POST",
+          path: `${base}/search`,
+          body: { query: words, history, limit: 15 },
+        })
+      : null,
+  };
+};
 /** One per page of a brain. */
 export const PAGES: Readonly<Record<string, Loader>> = {
-  "": async (base, { asked: a }) => {
-    const [words, history] = [a.get("q") ?? "", a.get("history") === "1"];
-    return {
-      is: "ask",
-      words,
-      history,
-      found: words
-        ? await call<brain.SearchResult>({
-            method: "POST",
-            path: `${base}/search`,
-            body: { query: words, history, limit: 15 },
-          })
-        : null,
-    };
-  },
+  "": asking,
   /** The whole map, one thing (`of`), or the way from one to another (`of` and `to`). */
   map: async (base, { asked: a }) => {
     const [of, to] = [a.get("of") ?? "", a.get("to") ?? ""];
@@ -215,7 +221,7 @@ export async function load(address: Address): Promise<Open> {
   }
   const me = await get<brain.Overview>(`/brains/${encodeURIComponent(place)}/overview`);
   const loader = Object.hasOwn(PAGES, page) ? PAGES[page] : undefined;
-  return { us, me, address, page: await (loader ?? PAGES[""]!)(baseOf(me.brain.id), address, me) };
+  return { us, me, address, page: await (loader ?? asking)(baseOf(me.brain.id), address, me) };
 }
 
 /** Everything that goes along with what they chose. */

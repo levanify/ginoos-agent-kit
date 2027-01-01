@@ -176,10 +176,6 @@ export type Then =
   | { is: "tended"; base: string }
   | { is: "pending" }
   | { is: "relabelled" };
-export type Tended = {
-  labelled: { sources: number } | null;
-  organised: { sources: number; claims: number } | null;
-};
 
 /** What goes with the sources that somebody wants to remove, shown before anything goes. `after`: where to go then. */
 export interface Removing {

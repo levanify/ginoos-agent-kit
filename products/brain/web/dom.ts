@@ -49,8 +49,9 @@ const isProps = (first: View | Props): first is Props =>
   !Array.isArray(first) &&
   !(first instanceof Tag) &&
   !(first instanceof Island);
+const isMany = (view: View): view is readonly View[] => Array.isArray(view);
 const flat = (views: readonly View[]): Child[] =>
-  views.flatMap((v) => (Array.isArray(v) ? flat(v as readonly View[]) : v ? [v as Child] : []));
+  views.flatMap((v) => (isMany(v) ? flat(v) : v ? [v] : []));
 
 /** h('a.button', { href, onclick }, 'text', child, [more]). What is false, null or empty is not there. */
 export function h(name: string, first?: Props | View, ...rest: readonly View[]): Tag {
@@ -104,6 +105,7 @@ function fill(el: Element, props: Props, before: Props, send: Send, isNew: boole
 function heard(el: Element, name: string, event: Event, send: Send) {
   const now = drawn.get(el);
   const on = now instanceof Tag ? now.props[name] : undefined;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the browser gives a listener the event of its name, which `Handlers` says
   const message = typeof on === "function" ? (on as On)(event) : undefined;
   if (message) send(message);
 }
