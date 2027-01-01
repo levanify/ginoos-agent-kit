@@ -21,14 +21,12 @@ export function Modal({
   }, []);
   useEffect(() => {
     // What nobody touched was read from CRM, and only what they typed stays on the screen.
-    const fields = ref.current?.querySelectorAll<
-      HTMLInputElement | HTMLTextAreaElement
-    >("input[name], textarea[name]");
+    const fields = ref.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input[name], textarea[name]",
+    );
     for (const field of fields ?? []) {
       const label = field.closest("label");
-      if (label)
-        label.hidden =
-          ended && !!field.value && field.value === field.defaultValue;
+      if (label) label.hidden = ended && !!field.value && field.value === field.defaultValue;
     }
   }, [ended]);
   return (

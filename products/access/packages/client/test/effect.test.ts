@@ -127,21 +127,19 @@ test.each([
 // Cloudflare Workers stop a request that goes on in the place of another one.
 test("who waits for the question of another request goes on as itself", async () => {
   const place = new AsyncLocalStorage<string>();
-  const slow = layerAccess({
-    ...{ ...project, ...settings },
-    fetch: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      return Response.json(mia);
-    },
-  });
+  const answer = Promise.withResolvers<Response>();
+  const fetch = vi.fn<typeof globalThis.fetch>(() => answer.promise);
+  const slow = layerAccess({ ...project, ...settings, fetch });
   const program = Effect.gen(function* () {
     const people = yield* People;
     const ask = Effect.map(people.identity("usr_1"), () => place.getStore());
-    return yield* Effect.promise(() =>
-      Promise.all(["a", "b"].map((name) => place.run(name, () => Effect.runPromise(ask)))),
-    );
+    const both = ["a", "b"].map((name) => place.run(name, () => Effect.runPromise(ask)));
+    yield* Effect.promise(() => vi.waitFor(() => expect(fetch).toHaveBeenCalled()));
+    answer.resolve(Response.json(mia));
+    return yield* Effect.promise(() => Promise.all(both));
   });
   expect(await Effect.runPromise(Effect.provide(program, slow))).toEqual(["a", "b"]);
+  expect(fetch).toHaveBeenCalledOnce();
 });
 
 test.each(["reserve", "settle", "invite"] as const)("%s is never asked twice", async (name) => {

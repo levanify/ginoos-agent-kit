@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { type Refusal, giving } from '@office/core'
 import type { Office, Reply } from '@office/server'
 import { expect } from 'vitest'
@@ -40,9 +41,7 @@ export interface Reviewing {
 }
 export async function openReviewing(): Promise<Reviewing> {
   const place = await makePlace(),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const origin = `http://127.0.0.1:${port}`,
     office = openOffice(place, { origin })
   await office.listen({ port })

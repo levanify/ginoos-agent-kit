@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import type { FontBook } from '@office/draw'
 import { actionClient, type OfficeActionClient } from '@office/core'
 import { pdfPages, picturePainter, type Office } from '@office/server'
@@ -28,9 +29,7 @@ type Surface = 'sdk' | 'http' | 'mcp'
 export type PdfConnect = Connect
 export async function pdfPlace() {
   const place = await makePlace(),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   return { place, port }
 }
 export function comparisons(surface: Surface) {

@@ -32,7 +32,8 @@ const SETTLES = 60_000;
  */
 export const toldSignOut = Effect.fnUntraced(function* (signedOutAt: string | null) {
   if (!signedOutAt) return null;
-  return msSince(signedOutAt, yield* currentTime) < SETTLES ? justBefore(signedOutAt) : signedOutAt;
+  const now = yield* currentTime;
+  return msSince(signedOutAt, now) < SETTLES ? justBefore(signedOutAt) : signedOutAt;
 });
 
 /** What an agent works for. Null for what belongs to the person and to no organization. */
@@ -80,9 +81,12 @@ export const identityOf = Effect.fn("identity.identityOf")(function* (id: string
   const { name, email, confirmed, signedOutAt } = account;
   return {
     person: { id, name, email, confirmed },
-    organizations: mine.map(
-      (row): Membership => ({ id: row.id, name: row.name, role: row.role, rules: rulesOf(row) }),
-    ),
+    organizations: mine.map((row): Membership => ({
+      id: row.id,
+      name: row.name,
+      role: row.role,
+      rules: rulesOf(row),
+    })),
     principals: [
       ...own,
       ...mine.flatMap((row): Principal[] => [
@@ -161,26 +165,20 @@ export const search = Effect.fn("identity.search")(function* ({
     { concurrency: 8 },
   );
   const listed: Listed[] = [
-    ...organizations.map(
-      (row): Listed => ({
-        principal: `organization:${row.id}`,
-        ...{ kind: "organization", name: row.name, detail: peopleText(row.people) },
-        ...{ waiting: false, organization },
-      }),
-    ),
-    ...groups.map(
-      (row): Listed => ({
-        principal: `group:${row.id}`,
-        ...{ kind: "group", name: row.name, detail: peopleText(row.people) },
-        ...{ waiting: false, organization },
-      }),
-    ),
-    ...people.map(
-      (row): Listed => ({
-        principal: memberPrincipal(organization, row.id),
-        ...{ kind: "person", name: row.name, detail: row.email, waiting: false, organization },
-      }),
-    ),
+    ...organizations.map((row): Listed => ({
+      principal: `organization:${row.id}`,
+      ...{ kind: "organization", name: row.name, detail: peopleText(row.people) },
+      ...{ waiting: false, organization },
+    })),
+    ...groups.map((row): Listed => ({
+      principal: `group:${row.id}`,
+      ...{ kind: "group", name: row.name, detail: peopleText(row.people) },
+      ...{ waiting: false, organization },
+    })),
+    ...people.map((row): Listed => ({
+      principal: memberPrincipal(organization, row.id),
+      ...{ kind: "person", name: row.name, detail: row.email, waiting: false, organization },
+    })),
   ];
   return listed.slice(0, MOST_FOUND);
 });
@@ -297,7 +295,7 @@ const MOST_MEMBERS = 1_000;
 /** The people behind principals, by the same rules as `identityOf`: who would have it right now. */
 export const membersOf = Effect.fn("identity.membersOf")(function* (
   principals: Principal[],
-  offset = 0,
+  offset: number = 0,
 ) {
   const from = (rest: Statement) =>
     all<Omit<Person, "confirmed"> & { confirmed: number }>({

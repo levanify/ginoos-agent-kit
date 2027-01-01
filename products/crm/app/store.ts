@@ -2,8 +2,8 @@
 import { Effect } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { organization } from "./browser.ts";
-import { type Outlook, outlook } from "./outlook.ts";
 import type { Message, Model } from "./model.ts";
+import { type Outlook, outlook } from "./outlook.ts";
 import { start, update } from "./state.ts";
 import { work } from "./work.ts";
 
@@ -14,9 +14,7 @@ export function tell(message: Message): void {
   const [next, commands] = update(registry.get(page), message);
   registry.set(page, next);
   for (const command of commands)
-    Effect.runFork(
-      Effect.map(work(command, next), (answer) => answer && tell(answer)),
-    );
+    Effect.runFork(Effect.map(work(command, next), (answer) => answer && tell(answer)));
 }
 
 /** Everything that the member sees. */

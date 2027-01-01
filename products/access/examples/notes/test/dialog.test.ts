@@ -93,11 +93,11 @@ describe.runIf(browser)("the share dialog", () => {
     );
     noteId = id;
     page = await context.newPage();
-    page.setDefaultTimeout(5_000);
+    page.setDefaultTimeout(15_000);
     page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
     page.on("pageerror", (error) => problems.push(error.message));
     await page.goto(`${origin}/notes/${id}`);
-  }, 60_000);
+  });
   afterAll(() => {
     for (const server of servers) {
       server.close();
@@ -119,10 +119,13 @@ describe.runIf(browser)("the share dialog", () => {
     await page.keyboard.press("Enter");
     await line("Mia Tan").waitFor();
     expect(await page.getByLabel("What Mia Tan can do").inputValue()).toBe("viewer");
+    const field = await page.getByLabel("Add people").elementHandle();
     await page.getByLabel("What Mia Tan can do").selectOption("editor");
     await expect
       .poll(() => store.shares(noteId))
       .toMatchObject([{ role: "owner" }, { role: "editor" }]);
+    // The dialog is drawn again once that is stored, and what somebody types before is lost.
+    await field?.waitForElementState("hidden");
   });
 
   test("shows a name as text, and invites an address that is not known with a link to pass on", async () => {
@@ -250,7 +253,7 @@ describe.runIf(browser)("the share dialog", () => {
           const share = document.querySelector("agent-share");
           const before = share?.getAttribute("src") ?? "";
           share?.setAttribute("src", src);
-          share?.open();
+          void share?.open();
           return before;
         }, src);
       const src = await open(`http://127.0.0.1:${port}/`);

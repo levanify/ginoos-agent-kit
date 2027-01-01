@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readPeople } from "@agent-access/client";
+import { openTab } from "@agent-kit/testing/browser";
 import { createHarnessServer, projectOf } from "@levanify/harness-server";
-import { type Browser, chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { completed, fakeHarness, say } from "../../../packages/core/test/fake.ts";
@@ -18,8 +19,10 @@ let folder: string;
 let origin: string;
 let server: Awaited<ReturnType<typeof createHarnessServer>>;
 let vite: ViteDevServer;
-let browser: Browser;
 let page: Page;
+/** What belongs to all tests of this file closes after the last one. */
+const closings: (() => unknown)[] = [];
+const all = { after: (close: () => unknown) => closings.push(close) };
 const seen: string[][] = [];
 
 /** Below those that the system gives to whoever asks for any, so no other test gets it before Vite does. */
@@ -58,10 +61,7 @@ beforeAll(async () => {
   process.env.ORIGIN = origin;
   vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)) });
   await vite.listen();
-  const { CHROMIUM } = process.env;
-  browser = await chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : { channel: "chrome" });
-  page = await browser.newPage();
-  page.setDefaultTimeout(10_000);
+  page = await openTab(all, { longest: 10_000 });
   await page.goto(origin);
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("Owner key").fill(OWNER_KEY);
@@ -69,7 +69,9 @@ beforeAll(async () => {
   await page.getByLabel("Message").waitFor();
 });
 afterAll(async () => {
-  await browser?.close();
+  for (const close of closings) await close();
+});
+afterAll(async () => {
   await vite?.close();
   await server?.close();
   await rm(folder, { recursive: true, force: true });

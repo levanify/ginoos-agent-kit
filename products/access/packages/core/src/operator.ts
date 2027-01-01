@@ -18,7 +18,7 @@ import { type DatabaseFailed, refused } from "./errors.ts";
 import { type Database, type Later, type Mailer, type RealClock, Settings } from "./host.ts";
 import { answer, refuse, wrong } from "./http/answer.ts";
 import { OPERATOR_INPUTS, read } from "./inputs.ts";
-import { sameText } from "./tokens.ts";
+import { idFrom, sameText } from "./tokens.ts";
 
 export const OPERATOR_PATH = "/v1/operator/";
 
@@ -77,53 +77,69 @@ export const OPERATIONS: Record<OperatorOperation, { run: (body: unknown) => Wor
   ),
   organization: operation(
     "organization",
-    Effect.fnUntraced(function* ({ name }) {
-      return { id: yield* createOrganization(yield* operator(), name) };
+    Effect.fnUntraced(function* ({ name, reference }) {
+      const by = yield* operator();
+      if (!reference) return { id: yield* createOrganization(by, name) };
+      const id = yield* idFrom("org", reference);
+      // Made before, or by somebody who asked at the same moment.
+      yield* Effect.catchIf(
+        createOrganization(by, name, id),
+        (error) => error._tag === "AccessRefused" && error.code === "conflict",
+        () => Effect.void,
+      );
+      return { id };
     }),
   ),
   invite: operation(
     "invite",
     Effect.fnUntraced(function* ({ organization, ...person }) {
-      return yield* inviteMember(yield* operator(), organization, person);
+      const by = yield* operator();
+      return yield* inviteMember(by, organization, person);
     }),
   ),
   connect: operation(
     "connect",
     Effect.fnUntraced(function* (project) {
-      return yield* connectProject(yield* operator(), project);
+      const by = yield* operator();
+      return yield* connectProject(by, project);
     }),
   ),
   update: operation(
     "update",
     Effect.fnUntraced(function* ({ id, ...project }) {
-      yield* updateProject(yield* operator(), id, project);
+      const by = yield* operator();
+      yield* updateProject(by, id, project);
       return {};
     }),
   ),
   secret: operation(
     "secret",
     Effect.fnUntraced(function* ({ id }) {
-      return { secret: yield* replaceSecret(yield* operator(), id) };
+      const by = yield* operator();
+      return { secret: yield* replaceSecret(by, id) };
     }),
   ),
   disconnect: operation(
     "disconnect",
     Effect.fnUntraced(function* ({ id }) {
-      yield* disconnectProject(yield* operator(), id);
+      const by = yield* operator();
+      yield* disconnectProject(by, id);
       return {};
     }),
   ),
   permit: operation(
     "permit",
     Effect.fnUntraced(function* (wanted) {
-      yield* permit(yield* operator(), wanted);
+      const by = yield* operator();
+      yield* permit(by, wanted);
       return {};
     }),
   ),
   standard: operation(
     "standard",
     Effect.fnUntraced(function* (wanted) {
-      yield* setStandard(yield* operator(), wanted);
+      const by = yield* operator();
+      yield* setStandard(by, wanted);
       return {};
     }),
   ),

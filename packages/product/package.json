@@ -34,6 +34,10 @@
       "types": "./dist/effect/node.d.ts",
       "default": "./dist/effect/node.js"
     },
+    "./effect/outbound": {
+      "types": "./dist/effect/outbound.d.ts",
+      "default": "./dist/effect/outbound.js"
+    },
     "./effect/schema": {
       "types": "./dist/effect/schema.d.ts",
       "default": "./dist/effect/schema.js"

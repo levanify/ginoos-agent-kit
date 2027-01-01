@@ -1,13 +1,17 @@
-import { defineConfig } from "vitest/config";
+import { tests } from "@agent-kit/testing/vitest";
 
-export default defineConfig({
-  test: {
+export default tests({
+  unit: {
     include: [
       "packages/*/test/**/*.test.{ts,tsx}",
       "targets/*/test/**/*.test.ts",
       "examples/*/test/**/*.test.ts",
     ],
-    testTimeout: 20_000,
-    hookTimeout: 60_000,
+    exclude: ["packages/cli/test/package.test.ts", "targets/node/test/failures/*.test.ts"],
+    // A folder for pictures of the share dialog.
+    keep: ["SCREENSHOTS"],
   },
+  // It installs the packages as somebody else does.
+  installed: { include: ["packages/cli/test/package.test.ts"], allow: ["registry.npmjs.org"] },
+  failures: ["targets/node/test/failures/*.test.ts"],
 });

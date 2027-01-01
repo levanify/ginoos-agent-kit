@@ -15,6 +15,10 @@ const random = (length: number) =>
 /** `org_k3v9…`: 20 characters of 36, about 103 bits. */
 export const newId = (prefix: string) => Effect.map(random(20), (text) => `${prefix}_${text}`);
 
+/** The same reference gives the same id, so that whoever asks twice makes one thing. */
+export const idFrom = (prefix: string, reference: string) =>
+  Effect.map(hashToken(`${prefix} ${reference}`), (hash) => `${prefix}_${hash.slice(0, 20)}`);
+
 /** For links, codes and keys. About 206 bits. */
 export const newToken = (prefix: string) => Effect.map(random(40), (text) => `${prefix}_${text}`);
 
@@ -25,6 +29,7 @@ class CryptoFailed extends Schema.TaggedError<CryptoFailed, { readonly brand: un
 ) {}
 export const withCrypto = <A>(work: () => Promise<A>): Effect.Effect<A> =>
   Effect.tryPromise({ try: work, catch: (cause) => new CryptoFailed({ cause }) }).pipe(
+    // oxlint-disable-next-line kit/no-or-die -- WebCrypto takes what we give it, so this is a bug of ours
     Effect.catchTag("CryptoFailed", ({ cause }) => Effect.die(cause)),
   );
 

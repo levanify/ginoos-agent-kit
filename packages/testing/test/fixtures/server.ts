@@ -39,12 +39,13 @@ const inOne = <A>(mistake: string, work: (ask: Ask) => Promise<A>) =>
 async function start() {
   const steps = [
     "CREATE TABLE IF NOT EXISTS notes(id serial PRIMARY KEY, home text, body text, change text)",
-    "CREATE TABLE IF NOT EXISTS queue(id serial PRIMARY KEY, home text, what text, body text, done boolean DEFAULT false)",
+    // As in `@agent-kit/database`, so the tests wait for what is in it.
+    "CREATE TABLE IF NOT EXISTS agent_jobs(id serial PRIMARY KEY, home text, queue_name text, body text, state text DEFAULT 'created')",
     "CREATE TABLE IF NOT EXISTS sent(home text, body text)",
   ];
   if (fault === "starts without a lock") {
     const { rows } = await ask("SELECT to_regclass('notes') IS NULL AS is");
-    await new Promise((done) => setTimeout(done, 500));
+    await new Promise((done) => setTimeout(done, 2000));
     if (rows[0].is) for (const step of steps) await ask(step.replace("IF NOT EXISTS", ""));
   } else
     await together(async (ask) => {
@@ -88,6 +89,7 @@ interface Tool {
   run(input: Input, who: Who, signal: AbortSignal): Promise<object>;
 }
 let isWarm = false;
+let isSwapped = false;
 const noteAt = async (ask: Ask, { id }: Input, who: Who, more = "") => {
   const isFree = fault === "knows no organizations";
   const home = isFree ? "" : " AND home = $2";
@@ -102,7 +104,12 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   list: {
     right: "read",
     async run(_, who) {
+      const count = () => ask("SELECT count(*) FROM notes WHERE home = $1", [who.home]);
+      // As when it asks both at once. Then either can come first.
+      isSwapped = !isSwapped;
+      if (isSwapped) await count();
       const { rows } = await ask("SELECT id, body FROM notes WHERE home = $1", [who.home]);
+      if (!isSwapped) await count();
       if (fault === "asks for each row")
         for (const { id } of rows) await ask("SELECT 1 FROM notes WHERE id = $1", [id]);
       return { notes: rows };
@@ -139,7 +146,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
           [who.home, text, change],
         );
         if (fault === "saves a half") signal.throwIfAborted();
-        const later = "INSERT INTO queue(home, what, body) VALUES($1, 'good', $2)";
+        const later = "INSERT INTO agent_jobs(home, queue_name, body) VALUES($1, 'good', $2)";
         await ask(later, [who.home, text]);
         return { id: made.rows[0].id };
       }),
@@ -163,7 +170,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   put: {
     right: "write",
     async run({ text, change }, who) {
-      const later = "INSERT INTO queue(home, what, body) VALUES($1, $2, $3)";
+      const later = "INSERT INTO agent_jobs(home, queue_name, body) VALUES($1, $2, $3)";
       await ask(later, [who.home, change, text]);
       return {};
     },
@@ -182,7 +189,7 @@ const doing = new Set<number>();
 async function work() {
   if (fault === "does one after the other" && doing.size) return;
   const found = await ask(
-    "SELECT id, home, what, body FROM queue WHERE NOT done ORDER BY id LIMIT 20",
+    "SELECT id, home, queue_name AS what, body FROM agent_jobs WHERE state = 'created' ORDER BY id LIMIT 20",
   );
   for (const { id, home, what, body } of found.rows) {
     if (doing.has(id)) continue;
@@ -191,10 +198,11 @@ async function work() {
       if (what === "silent") await new Promise(() => {});
       if (what === "unreadable") throw new Error("unreadable");
       await inOne("does a job twice", async (ask) => {
-        const taken = "SELECT id FROM queue WHERE id = $1 AND NOT done FOR UPDATE SKIP LOCKED";
+        const taken =
+          "SELECT id FROM agent_jobs WHERE id = $1 AND state = 'created' FOR UPDATE SKIP LOCKED";
         if (!(await ask(taken, [id])).rows.length) return;
         await ask("INSERT INTO sent(home, body) VALUES($1, $2)", [home, body]);
-        await ask("UPDATE queue SET done = true WHERE id = $1", [id]);
+        await ask("UPDATE agent_jobs SET state = 'completed' WHERE id = $1", [id]);
       });
     };
     const done = job().then(
@@ -272,7 +280,13 @@ start().then(
     setInterval(() => work().catch(() => {}), 100);
     const as = (name: string) => ({ authorization: `Bearer ${name}` });
     const port = Number(process.env.PORT);
-    server.listen(port, "127.0.0.1", () =>
+    server.listen(port, "127.0.0.1", () => {
+      // It tidies once after its start, and a test that came too early would take that for what it always does.
+      const tidied = together(async (ask) => {
+        await ask("SELECT pg_sleep(0.3)");
+        await ask("DELETE FROM agent_jobs WHERE state = 'old'");
+      });
+      tidied.catch(() => {});
       ready({
         origin: `http://127.0.0.1:${port}`,
         callers: {
@@ -280,8 +294,8 @@ start().then(
           ...{ elsewhere: as("elsewhere"), without: { read: as("writer"), write: as("reader") } },
         },
         controls: { leave: () => gone.add("losing"), come: () => gone.delete("losing") },
-      }),
-    );
+      });
+    });
   },
   (error: unknown) => {
     console.error("No database", fault === "logs the address of the database" ? url : error);

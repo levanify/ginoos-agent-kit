@@ -149,3 +149,47 @@ test("a test that passes on the old code, or only misses something new, proves n
   );
   assert.deepEqual(named.map(proves), [false]);
 });
+
+test("the tests as they came with a fix can run on the code right before it", () => {
+  const repo = mkdtempSync(join(tmpdir(), "fails-first-test-"));
+  const git = (...words: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...words], {
+      cwd: repo,
+      encoding: "utf8",
+    }).trim();
+  const save = (files: Record<string, string>) => {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(repo, dirname(path)), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    }
+    git("add", ".");
+    git("commit", "--quiet", "--message", "one");
+    return git("rev-parse", "HEAD");
+  };
+  const testWith = (runner: string) => `import assert from "node:assert";
+    import { test } from "${runner}"; import { add } from "../src/add.js";
+    test("adds", () => assert.equal(add(2, 2), 4));`;
+  try {
+    git("init", "--quiet");
+    const base = save({
+      "package.json": '{ "type": "module" }',
+      "src/add.js": "export const add = (a, b) => a - b;",
+    });
+    const fix = save({
+      "src/add.js": "export const add = (a, b) => a + b;",
+      "tests/add.test.js": testWith("node:test"),
+    });
+    save({ "tests/add.test.js": testWith("another-runner") });
+    const files = ["tests/add.test.js"];
+    assert.deepEqual(onOldCode(repo, base, files, files, () => {}).filter(proves), []);
+    const failures = onOldCode(repo, `${fix}^`, files, files, () => {}, fix);
+    assert.deepEqual(failures.filter(proves).length, 1);
+    // And on the fixed code it passes, so the fix is what it sees.
+    assert.deepEqual(
+      onOldCode(repo, fix, files, files, () => {}, fix),
+      [],
+    );
+  } finally {
+    rmSync(repo, { recursive: true });
+  }
+});

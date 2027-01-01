@@ -1,25 +1,41 @@
-import { hash } from '../scorecard/suites.js';
-import type { Run } from '../intelligence/pair.js';
-import type { Study } from './store.js';
-import type { Key } from './questions.js';
-import { budgets, submission, type Answer } from './contract.js';
+import type { Run } from "../intelligence/pair.js";
+import { hash } from "../scorecard/suites.js";
+import { budgets, submission, type Answer } from "./contract.js";
+import type { Key } from "./questions.js";
+import type { Study } from "./store.js";
 
-export type Trace = { tool: 'search' | 'open'; id?: string; ids?: string[]; ms: number; chars: number; digest: string };
+export type Trace = {
+  tool: "search" | "open";
+  id?: string;
+  ids?: string[];
+  ms: number;
+  chars: number;
+  digest: string;
+};
 export type Trial = { id: string; budget: number; answer: Answer; trace: Trace[] };
 export const correct = (a: unknown, b: unknown) =>
-  typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 0.00001 : a === b;
+  typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 0.00001 : a === b;
 
 export function grade(k: Key, trial: Trial) {
-  if (trial.id !== k.question.id || !budgets.some((b) => b === trial.budget) || trial.trace.length > trial.budget)
-    throw new Error('Wrong question or budget');
+  if (
+    trial.id !== k.question.id ||
+    !budgets.some((b) => b === trial.budget) ||
+    trial.trace.length > trial.budget
+  )
+    throw new Error("Wrong question or budget");
   const a = submission.parse(trial.answer);
   const fields = Object.keys(k.expected);
-  if (Object.keys(a.values).some((f) => !fields.includes(f))) throw new Error('Unknown answer field');
+  if (Object.keys(a.values).some((f) => !fields.includes(f)))
+    throw new Error("Unknown answer field");
   const wrong = fields.filter((f) => !correct(a.values[f], k.expected[f]));
-  const unsupportedNull = fields.some((f) => k.expected[f] === null && a.values[f] !== null && a.values[f] !== undefined);
-  const opened = new Set(trial.trace.flatMap((t) => (t.tool !== 'open' ? [] : t.ids ?? (t.id ? [t.id] : []))));
+  const unsupportedNull = fields.some(
+    (f) => k.expected[f] === null && a.values[f] !== null && a.values[f] !== undefined,
+  );
+  const opened = new Set(
+    trial.trace.flatMap((t) => (t.tool !== "open" ? [] : (t.ids ?? (t.id ? [t.id] : [])))),
+  );
   const n = k.required.length;
-  if (!n || !fields.length || new Set(k.required).size !== n) throw new Error('Invalid key');
+  if (!n || !fields.length || new Set(k.required).size !== n) throw new Error("Invalid key");
   const seen = k.required.filter((id) => opened.has(id)).length;
   const cited = k.required.filter((id) => opened.has(id) && a.cite.includes(id)).length;
   const invalid = a.cite.filter((id) => !opened.has(id));
@@ -43,35 +59,41 @@ export function grade(k: Key, trial: Trial) {
     ms: trial.trace.reduce((s, t) => s + t.ms, 0),
   };
   const failure = supported
-    ? 'pass'
+    ? "pass"
     : !Object.keys(a.values).length
-      ? 'no-answer'
+      ? "no-answer"
       : seen < n
-        ? 'missing-evidence'
+        ? "missing-evidence"
         : !exact
-          ? 'interpretation'
-          : 'citations';
+          ? "interpretation"
+          : "citations";
   return { values, failure, wrong, invalid, unsupportedNull, cost };
 }
 
 export function score(study: Study, variant: string, trials: Trial[]) {
-  if (trials.length !== study.keys.length * budgets.length) throw new Error('Incomplete panel');
-  const panel = new Map(trials.map((t) => [t.id + '/' + t.budget, t]));
-  if (trials.length !== panel.size) throw new Error('Duplicate submission');
+  if (trials.length !== study.keys.length * budgets.length) throw new Error("Incomplete panel");
+  const panel = new Map(trials.map((t) => [t.id + "/" + t.budget, t]));
+  if (trials.length !== panel.size) throw new Error("Duplicate submission");
   return budgets.map((budget) => {
     const details = study.keys.map((k) => {
-      const t = panel.get(k.question.id + '/' + budget);
-      if (!t) throw new Error('Missing trial');
+      const t = panel.get(k.question.id + "/" + budget);
+      if (!t) throw new Error("Missing trial");
       return { id: t.id, kind: k.family, group: k.group, size: k.required.length, ...grade(k, t) };
     });
     const run: Run = {
       version: 1,
-      suite: 'aster',
-      protocol: 'aster-v3-' + budget,
+      suite: "aster",
+      protocol: "aster-v3-" + budget,
       split: study.split,
       variant,
       fingerprint: study.fingerprint,
-      rows: details.map(({ id, group, kind, size, values }) => ({ id: hash(id), group, kind, size, values })),
+      rows: details.map(({ id, group, kind, size, values }) => ({
+        id: hash(id),
+        group,
+        kind,
+        size,
+        values,
+      })),
     };
     const mean = (x: number[]) => +(x.reduce((s, v) => s + v, 0) / x.length).toFixed(2);
     const summary = (rs: typeof details) => ({
@@ -95,7 +117,9 @@ export function score(study: Study, variant: string, trials: Trial[]) {
       run,
       details,
       overall: summary(details),
-      families: Object.fromEntries([...Map.groupBy(details, (r) => r.kind)].map(([f, rs]) => [f, summary(rs)])),
+      families: Object.fromEntries(
+        [...Map.groupBy(details, (r) => r.kind)].map(([f, rs]) => [f, summary(rs)]),
+      ),
     };
   });
 }

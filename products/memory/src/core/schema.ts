@@ -17,7 +17,7 @@
  * counts would give away words from other spaces. Keep them this short: they are the one place that
  * steps around row-level security.
  */
-const searchFunctions = (table: 'events' | 'facts') => `
+const searchFunctions = (table: "events" | "facts") => `
 create function ${table}_frequency(words text[], cap int, spaces text[], muted text[]) returns table (word text, n int)
 language sql stable security definer set search_path from current as $$
   select w, (select count(*)::int from (
@@ -27,7 +27,7 @@ language sql stable security definer set search_path from current as $$
 create function ${table}_recent(query tsquery, cap int, spaces text[], muted text[]) returns setof text
 language sql stable security definer set search_path from current as $$
   select t.id from ${table} t where t.terms @@ query and (spaces is null or t.space = any(spaces)) and (t.client_id is null or t.client_id::text <> all(muted))
-    and t.user_id = nullif(current_setting('app.user_id', true), '')::uuid order by t.${table === 'events' ? 'at' : 'since'} desc limit cap $$;
+    and t.user_id = nullif(current_setting('app.user_id', true), '')::uuid order by t.${table === "events" ? "at" : "since"} desc limit cap $$;
 create function ${table}_matching(query tsquery, cap int, spaces text[], muted text[]) returns setof text
 language sql stable security definer set search_path from current as $$
   select t.id from ${table} t where t.terms @@ query and (spaces is null or t.space = any(spaces)) and (t.client_id is null or t.client_id::text <> all(muted))
@@ -36,9 +36,10 @@ revoke all on function ${table}_frequency(text[], int, text[], text[]), ${table}
 grant execute on function ${table}_frequency(text[], int, text[], text[]), ${table}_matching(tsquery, int, text[], text[]), ${table}_recent(tsquery, int, text[], text[]) to agent_memory_app;
 `;
 
-const MEMORY_TABLES = ['events', 'facts', 'fact_sources', 'tombstones', 'audit', 'model_usage'];
+const MEMORY_TABLES = ["events", "facts", "fact_sources", "tombstones", "audit", "model_usage"];
 
-export const MIGRATIONS: string[] = [`
+export const MIGRATIONS: string[] = [
+  `
 create extension if not exists vector;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'agent_memory_app') then create role agent_memory_app nologin; end if;
@@ -164,18 +165,22 @@ create table distilling (
   user_id uuid primary key references users on delete cascade,
   lease text, lease_until timestamptz, failures int not null default 0, retry_at timestamptz, last_error text);
 
-${MEMORY_TABLES.map((t) => `
+${MEMORY_TABLES.map(
+  (t) => `
 alter table ${t} enable row level security;
 create policy own_rows on ${t} to agent_memory_app
   using (user_id = nullif(current_setting('app.user_id', true), '')::uuid)
   with check (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
-grant select, insert, update, delete on ${t} to agent_memory_app;`).join('')}
-${searchFunctions('events')}
-${searchFunctions('facts')}
-`, `
+grant select, insert, update, delete on ${t} to agent_memory_app;`,
+).join("")}
+${searchFunctions("events")}
+${searchFunctions("facts")}
+`,
+  `
 -- When the user last said a fact again. Null if they said it once. "since" stays the day it became true.
 alter table facts add column said_at timestamptz;
-`, `
+`,
+  `
 -- Accounts, keys and signing in belong to Agent Access now. A row in "users" is one memory: a person's own
 -- when organization is null, else theirs in that organization. Both are the ids Agent Access gives.
 drop table tokens, oauth_apps, oauth_grants;
@@ -191,11 +196,13 @@ delete from clients where role = 'owner';
 alter table clients add column agent text;
 update clients set agent = id::text;
 alter table clients add unique nulls not distinct (user_id, agent), drop column role, drop column channel, drop column revoked_at;
-`, `
+`,
+  `
 -- For asking whether the same words are here already.
 create index facts_text on facts (user_id, text_hash);
 -- Which other connections said the same outright, and which one closed the fact. Muting one of them must not take along what the others said.
 alter table facts add column also_by uuid[] not null default '{}', add column closed_by uuid;
 -- It used to hold what the provider of a model answered, which can quote a turn that was erased since.
 update distilling set last_error = null;
-`];
+`,
+];

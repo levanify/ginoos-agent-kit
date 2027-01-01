@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { freePort } from '@agent-kit/testing'
 import { isRefusal } from '@office/core'
 import { type Office } from '@office/server'
 import { chromium, type BrowserContext } from 'playwright-core'
@@ -8,7 +9,6 @@ import { company, idIn, makePlace, startAt } from '../server/test-office.ts'
 import { builtPage } from './built-pages.ts'
 import { cellsOf, saved, toCell, until } from './hands.ts'
 import { guest } from './recovery-guest.ts'
-import { freePort } from './site.ts'
 
 const appFolder = await builtPage('app', guest)
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { freePort } from '@agent-kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { limits } from '@office/server'
 import { Browser } from '../server/browser.ts'
@@ -23,9 +24,7 @@ describe('how much one may ask for', () => {
   let place: Place, office: Office, acme: Company, bolt: Company, origin: string
   beforeAll(async () => {
     place = await makePlace()
-    const first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+    const port = await freePort()
     origin = `http://127.0.0.1:${port}`
     office = openOffice(place, { origin, now: () => started })
     await office.listen({ port })

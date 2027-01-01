@@ -7,35 +7,24 @@ import { createServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
-import { type TestContext, test } from "node:test";
-import { setTimeout as after } from "node:timers/promises";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
+import { atEnd } from "@agent-kit/testing";
+import { freePort, until } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { CrmClient } from "../src/client.ts";
 import { LOCAL } from "../src/session.ts";
 import { membersOf, place, rowsOf, temporary } from "./crew.ts";
 import { clean, run } from "./shell.ts";
 
 /** Runs the server until the test ends, or until it is stopped. */
-async function start(
-  t: TestContext,
-  env: Record<string, string>,
-  ...args: string[]
-) {
-  const probe = createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address() as AddressInfo;
-  probe.close();
-  await once(probe, "close");
+async function start(t: TestContext, env: Record<string, string>, ...args: string[]) {
+  const port = await freePort();
   const url = `http://localhost:${port}`;
-  const child: ChildProcess = spawn(
-    process.execPath,
-    ["src/server.ts", ...args],
-    {
-      env: { ...clean, PORT: String(port), ...env },
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-  t.after(() => child.kill("SIGKILL"));
+  const child: ChildProcess = spawn(process.execPath, ["src/server.ts", ...args], {
+    env: { ...clean, PORT: String(port), ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  atEnd(t, () => child.kill("SIGKILL"));
   let said = "";
   child.stdout?.on("data", (part) => {
     said += part;
@@ -91,19 +80,16 @@ test("several servers share one database, and make its first member once", async
   assert.equal(links.length, 1);
   const [one, two] = started.map(({ url }) => new CrmClient(url, links[0]));
   const made = await one?.create("companies", { name: "Lumen" }, "key");
-  assert.deepEqual(
-    await two?.create("companies", { name: "Lumen" }, "key"),
-    made,
-  );
+  assert.deepEqual(await two?.create("companies", { name: "Lumen" }, "key"), made);
   assert.equal((await two?.workspace())?.members.length, 1);
   for (const { stop } of started) assert.equal(await stop(), 0);
 });
 
-test("it stops in time, also when the rest of a request never comes", async (t) => {
+test("it stops also when the rest of a request never comes", async (t) => {
   const { url, link, stop } = await start(t, {}, "--demo");
   const { hostname, port } = new URL(url);
   const socket = connect(Number(port), hostname);
-  t.after(() => socket.destroy());
+  atEnd(t, () => socket.destroy());
   // The server ends this connection.
   socket.on("error", () => {});
   await once(socket, "connect");
@@ -118,9 +104,8 @@ test("it stops in time, also when the rest of a request never comes", async (t) 
   socket.write(`${head.join("\r\n")}\r\n\r\n{`);
   // It has the first half now.
   await once(socket, "data");
-  // Docker kills what still runs after 10 seconds.
-  const limit = after(8000, "still running", { ref: false });
-  assert.equal(await Promise.race([stop(), limit]), 0);
+  // How long it waits for such a request is tested in packages/product.
+  assert.equal(await stop(), 0);
 });
 
 test("the demo has work in it, and keeps nothing", async (t) => {
@@ -135,10 +120,7 @@ test("the demo has work in it, and keeps nothing", async (t) => {
 test("the server refuses settings that would leave it open or half connected", (t) => {
   const CRM_DB = join(temporary(t), "crm");
   for (const [env, reason] of [
-    [
-      { CRM_ORIGIN: "http://crm.example.com" },
-      /Set CRM_ORIGIN to a secure address/,
-    ],
+    [{ CRM_ORIGIN: "http://crm.example.com" }, /Set CRM_ORIGIN to a secure address/],
     [{ CRM_ORIGIN: "https://crm.example.com/path" }, /without a path/],
     [{ AGENT_ACCESS_URL: "https://access.example.com" }, /Set AGENT_ACCESS_ID/],
   ] as const) {
@@ -190,11 +172,16 @@ test("a write that waits when the server is told to stop is saved, answered and 
   const asked = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   let isHeld = false;
-  const { world, access } = await agentAccess(t, async () => {
-    if (!isHeld) return;
-    asked.resolve();
-    await release.promise;
-  });
+  const noted = Promise.withResolvers<void>();
+  const { world, access } = await agentAccess(
+    t,
+    async () => {
+      if (!isHeld) return;
+      asked.resolve();
+      await release.promise;
+    },
+    () => noted.promise,
+  );
   const team = world.organization("Team");
   const token = world.allow(world.person("Alex", team).id, {
     organization: team,
@@ -213,11 +200,17 @@ test("a write that waits when the server is told to stop is saved, answered and 
   const written = api.create("companies", { name: "Lumen" });
   await asked.promise;
   const stopped = stop();
-  await after(300);
-  // Nothing new is taken.
-  await assert.rejects(fetch(`${url}/health`));
+  // From now on nothing new is taken.
+  await until(() =>
+    fetch(`${url}/health`).then(
+      () => false,
+      () => true,
+    ),
+  );
   release.resolve();
   const { id } = await written;
+  // The first report is answered only now, and the second one goes out after that.
+  noted.resolve();
   assert.equal(await stopped, 0);
   assert.deepEqual(
     access.recorded.map(({ action, outcome }) => [action, outcome]),
@@ -235,9 +228,7 @@ test("a write that waits when the server is told to stop is saved, answered and 
 
 test("what people wrote is not in the log when something unexpected happens", async (t) => {
   const { env, use } = await place(t);
-  const { token } = await use((db) =>
-    membersOf(db, LOCAL, (members) => members.add("Alex")),
-  );
+  const { token } = await use((db) => membersOf(db, LOCAL, (members) => members.add("Alex")));
   // No version ever wrote such a record, so it cannot be read.
   await use((db) =>
     rowsOf(db, LOCAL).write((rows) =>
@@ -255,11 +246,13 @@ test("what people wrote is not in the log when something unexpected happens", as
   assert.doesNotMatch(log(), /Confidential/);
 });
 
-/** Agent Access as a server, with only what an agent needs. It takes a moment to note an action. */
+/** Agent Access as a server, with only what an agent needs. */
 async function agentAccess(
   t: TestContext,
   /** What the answer about the members of an organization waits for. */
   waits: () => Promise<unknown> = async () => undefined,
+  /** What the answer about the reported actions waits for. */
+  reports: () => Promise<unknown> = async () => undefined,
 ) {
   const world: Pretend = pretendPeople({
     origin: "http://localhost",
@@ -278,13 +271,14 @@ async function agentAccess(
         await waits();
         return world.call("members", input);
       }
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      recorded.push(...input.actions);
+      await reports();
+      // Nobody hears the answer if the server has ended before it.
+      if (!response.destroyed) recorded.push(...input.actions);
       return {};
     };
     response.end(JSON.stringify(await answer()));
   }).listen(0, "127.0.0.1");
-  t.after(() => server.close());
+  atEnd(t, () => server.close());
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
   return { world, access: { url: `http://127.0.0.1:${port}`, recorded } };

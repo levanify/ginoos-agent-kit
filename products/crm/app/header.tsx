@@ -1,8 +1,8 @@
 import { ChevronDown, Menu, Plus, Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { kinds } from "../src/model.ts";
-import { singular } from "./names.ts";
 import type { Model } from "./model.ts";
+import { singular } from "./names.ts";
 import { tell } from "./store.ts";
 
 export function Header({
@@ -48,9 +48,7 @@ export function Header({
           ref={finder}
           placeholder="Search your workspace"
           value={query}
-          onChange={(event) =>
-            tell({ is: "search", query: event.target.value })
-          }
+          onChange={(event) => tell({ is: "search", query: event.target.value })}
         />
         {query ? (
           <button
@@ -66,11 +64,7 @@ export function Header({
       </label>
       {writes && (
         <div className="new">
-          <button
-            type="button"
-            className="primary"
-            onClick={() => tell({ is: "press New" })}
-          >
+          <button type="button" className="primary" onClick={() => tell({ is: "press New" })}>
             <Plus size={17} />
             New
             <ChevronDown size={14} />

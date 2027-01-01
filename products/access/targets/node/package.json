@@ -14,11 +14,14 @@
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-access/core": "workspace:*",
+    "@agent-kit/product": "workspace:*",
     "effect": "4.2.3",
     "nodemailer": "11.1.0",
     "pg": "8.23.1"
   },
   "devDependencies": {
+    "@agent-kit/database": "workspace:*",
+    "@agent-kit/testing": "workspace:*",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "esbuild": "0.28.2",

@@ -55,8 +55,15 @@ export function untilStopped(close: Effect.Effect<unknown>): void {
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
 }
-export function run({ office, address }: Started): void {
-  tell('Not every feature has been compared with Microsoft Office. Keep the original of every file that matters')
-  tell(`Open ${address}`)
-  untilStopped(office.close)
+export function run<E>(start: Effect.Effect<Started, E>): void {
+  let close: Effect.Effect<unknown> = Effect.void
+  untilStopped(Effect.suspend(() => close))
+  command(
+    Effect.map(start, ({ office, address }) => {
+      close = office.close
+      tell('Not every feature has been compared with Microsoft Office. Keep the original of every file that matters')
+      tell(`Open ${address}`)
+    }),
+    notStarted,
+  )
 }

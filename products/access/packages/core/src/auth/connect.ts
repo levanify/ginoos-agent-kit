@@ -103,7 +103,8 @@ const expired = () =>
 
 export const showConsent = Effect.fn("auth.showConsent")(function* (request: Request, url: URL) {
   const person = yield* currentPerson(request);
-  if (!person) return askToSignIn(yield* Settings, url);
+  const settings = yield* Settings;
+  if (!person) return askToSignIn(settings, url);
   const signed = url.search.slice(1);
   const wanted = yield* readConsent(signed);
   if (!wanted) return expired();

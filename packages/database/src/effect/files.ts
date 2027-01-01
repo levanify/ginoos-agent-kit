@@ -79,6 +79,7 @@ const Stored = Schema.Struct({
   object: Schema.NullOr(Schema.String),
 });
 const Unused = Schema.Struct({ object: Schema.String });
+const Noted = Schema.Struct({ since: Schema.String });
 
 export class Files extends Context.Service<Files, FilesService>()(
   "@agent-kit/database/effect/files",
@@ -109,14 +110,15 @@ export class Files extends Context.Service<Files, FilesService>()(
               return yield* new FileTooLarge({ most: MOST_IN_DATABASE });
             const bytes = keep(given);
             const object = send && (yield* Effect.sync(() => randomUUID()));
+            let since = "";
             if (object) {
               // Noted first, so that an object is never there without anything that knows of it.
-              yield* db.run(SQL.note, [object]);
+              since = (yield* db.rows(Noted).one(SQL.note, [object]))?.since ?? "";
               yield* send("PUT", object, bytes);
             }
             const save = Effect.fnUntraced(function* (key: string) {
               yield* forget(SQL.forget, key);
-              if (object && !(yield* db.run(SQL.use, [object])))
+              if (object && !(yield* db.run(SQL.use, [object, since])))
                 return yield* Effect.die(new Error(USED_TWICE));
               yield* db.run(SQL.add, [
                 ...[key, bytes.length],
@@ -136,10 +138,16 @@ export class Files extends Context.Service<Files, FilesService>()(
             if (!send) return 0;
             const unused = yield* db.rows(Unused).all(SQL.unused);
             const wrong: Cause.Cause<unknown>[] = [];
+            let count = 0;
             for (const { object } of unused) {
+              if (!(yield* db.run(SQL.take, [object]))) continue;
               const end = yield* Effect.exit(send("DELETE", object));
-              if (Exit.isFailure(end)) wrong.push(end.cause);
-              yield* db.run(Exit.isSuccess(end) ? SQL.use : SQL.later, [object]);
+              if (Exit.isFailure(end)) {
+                wrong.push(end.cause);
+                continue;
+              }
+              yield* db.run(SQL.gone, [object]);
+              count++;
             }
             const [first] = wrong;
             if (first)
@@ -147,7 +155,7 @@ export class Files extends Context.Service<Files, FilesService>()(
                 `Old files that could not be removed, and are tried again in a day: ${wrong.length}`,
                 whyOf(first),
               );
-            return unused.length - wrong.length;
+            return count;
           }).pipe(Effect.withSpan("Files.sweep")),
         });
       }),

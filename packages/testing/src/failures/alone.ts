@@ -20,8 +20,8 @@ import {
 /** How many more things there are when it is counted again. */
 const MORE = 5;
 
-/** What an action asked the database for. */
-const listed = (places: readonly Place[]) => places.map(nameOf).join("\n") || "nothing";
+/** What an action asked the database for. In no order, because what it asks at once comes as it likes. */
+const listed = (places: readonly Place[]) => places.map(nameOf).sort().join("\n") || "nothing";
 
 export async function coldRead(t: Ending, tried: Tried) {
   const stage = await Stage.open(t, tried);

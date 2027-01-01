@@ -9,13 +9,11 @@
 !packages/database
 !products/access/package.json
 !products/access/tsconfig.json
-!products/access/effect.json
 !products/access/packages/client
 !products/mail/src
 !products/mail/web
 !products/mail/package.json
 !products/mail/tsconfig*.json
-!products/mail/effect.json
 !products/mail/build.mjs
 **/node_modules
 **/dist

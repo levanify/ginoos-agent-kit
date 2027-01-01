@@ -4,8 +4,8 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { type TestContext, test } from "node:test";
 import type { Done } from "@agent-access/client";
+import { type TestContext, test } from "vitest";
 import type { ToolName } from "../src/actions.ts";
 import { first, membersOf, organizations, rowsOf } from "./crew.ts";
 
@@ -22,10 +22,7 @@ type Example = {
   /** A part of what the tool gives. */
   gives(p: Prepared): unknown;
   /** The same over HTTP, for tools that have an endpoint of their own. */
-  http?(
-    p: Prepared,
-    input: Input,
-  ): [method: string, path: string, body?: object];
+  http?(p: Prepared, input: Input): [method: string, path: string, body?: object];
   /** The same for a record that only Alex may see. */
   hidden?(p: Prepared): Input;
 };
@@ -53,11 +50,7 @@ const update = (
 ): Example => ({
   input: (p) => ({ key: "edit", id: id(p), version: 1, changes }),
   gives: (p) => ({ ...changes, id: id(p), version: 2 }),
-  http: (p, { version, changes }) => [
-    "PATCH",
-    `/v1/${kind}/${id(p)}`,
-    { version, changes },
-  ],
+  http: (p, { version, changes }) => ["PATCH", `/v1/${kind}/${id(p)}`, { version, changes }],
   ...(hidden && {
     hidden: (p) => ({ key: "edit", id: hidden(p), version: 1, changes }),
   }),
@@ -186,16 +179,13 @@ async function prepare(t: TestContext) {
     name: "Confidential",
     team: [],
   });
-  const { id: meeting, followUpId: task = "" } = await api.create(
-    "interactions",
-    {
-      name: "Intro",
-      channel: "Meeting",
-      occurredAt,
-      personIds: [person],
-      followUp: { name: "Send deck", due: "2026-05-03" },
-    },
-  );
+  const { id: meeting, followUpId: task = "" } = await api.create("interactions", {
+    name: "Intro",
+    channel: "Meeting",
+    occurredAt,
+    personIds: [person],
+    followUp: { name: "Send deck", due: "2026-05-03" },
+  });
   const { me, members } = await api.workspace();
   const prepared: Prepared = {
     ...{ me: me.id, company, person, deal: shared, secret, meeting, task },
@@ -204,12 +194,8 @@ async function prepare(t: TestContext) {
   const everything = () =>
     rowsOf(db, team).read(async (rows) => [
       await rows.all("SELECT * FROM records WHERE organization=$1 ORDER BY id"),
-      await rows.all(
-        "SELECT * FROM history WHERE organization=$1 ORDER BY id,version",
-      ),
-      await rows.all(
-        "SELECT * FROM receipts WHERE organization=$1 ORDER BY key",
-      ),
+      await rows.all("SELECT * FROM history WHERE organization=$1 ORDER BY id,version"),
+      await rows.all("SELECT * FROM receipts WHERE organization=$1 ORDER BY key"),
     ]);
   const http = async (
     [method, path, body]: [string, string, object?],
@@ -246,9 +232,7 @@ async function prepare(t: TestContext) {
 const codeOf = (reply: { _meta?: unknown }) =>
   (reply._meta as { error?: { code: string } } | undefined)?.error?.code;
 
-for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
-  examples,
-)) {
+for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(examples)) {
   test(`${name}: gives the same directly, through Kit and over HTTP`, async (t) => {
     for (const way of ["direct", "kit"] as const) {
       const world = await prepare(t);
@@ -274,16 +258,12 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
     const given = input(prepared);
     const before = await everything();
     const reader = agent(alex, team, { scopes: ["read"] });
-    await membersOf(world.db, team, (members) =>
-      members.setRole(world.patsId, "viewer"),
-    );
+    await membersOf(world.db, team, (members) => members.setRole(world.patsId, "viewer"));
     const viewer = agent(pat, team);
     for (const only of [reader, viewer]) {
       const code = codeOf(await only.call(`crm_${name}`, given));
       assert.equal(code, writes(name) ? "forbidden" : undefined);
-      const listed = (await only.rpc("tools/list")).tools.map(
-        (one) => one.name,
-      );
+      const listed = (await only.rpc("tools/list")).tools.map((one) => one.name);
       assert.equal(listed.includes(`crm_${name}`), !writes(name));
       if (!http || !writes(name)) continue;
       const answer = await world.http(http(prepared, given), {}, only);
@@ -310,10 +290,7 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
     const before = await everything();
     const answer = await direct.call(`crm_${name}`, given);
     const once = await everything();
-    assert.equal(
-      JSON.stringify(before) === JSON.stringify(once),
-      !writes(name),
-    );
+    assert.equal(JSON.stringify(before) === JSON.stringify(once), !writes(name));
     assert.equal(first(once).length - first(before).length, adds);
     assert.deepEqual(await direct.call(`crm_${name}`, given), answer);
     assert.deepEqual(await everything(), once);
@@ -379,10 +356,7 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(
         ...given,
         [field]: { ...(given[field] as object), notes: "Something else" },
       };
-      assert.equal(
-        codeOf(await direct.call(`crm_${name}`, other)),
-        "key_reused",
-      );
+      assert.equal(codeOf(await direct.call(`crm_${name}`, other)), "key_reused");
       assert.deepEqual(await everything(), once);
     });
 

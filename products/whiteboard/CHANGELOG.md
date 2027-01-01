@@ -23,6 +23,9 @@ Agent Whiteboard is now in the repository [ginoos-agent-kit](https://github.com/
   the database does not answer for one board.
 - A page whose connection went silent asks again: after a minute when it reads, and after five when it sends a change. A
   change is still saved once, however often it is sent.
+- A large file that is saved while old ones are removed always stays. Before, it could be lost in a rare moment.
+- A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
+  steps. It was a 500 before.
 
 ## 0.9.1 (1 January 2027)
 

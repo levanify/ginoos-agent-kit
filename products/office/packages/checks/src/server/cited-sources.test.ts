@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { giving } from '@office/core'
@@ -28,12 +29,10 @@ describe('filings that numbers are traced to', () => {
   let place: Place, office: Office, acme: Company, ben: Caller, origin: string
   beforeAll(async () => {
     place = await makePlace()
-    const first = openOffice(place),
-      { port } = await first.listen({ port: 0 }),
+    const port = await freePort(),
       report = (error: unknown): void => {
         process.stderr.write(`${String(error)}\n`)
       }
-    await first.close()
     origin = `http://127.0.0.1:${port}`
     office = openOffice(place, {
       origin,

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Agent Brain is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/brain`. New releases are there, under names such as `brain-v1.2.3`. Older ones stay where they are.
+
+- A store for files or a document parser that is slow or silent holds up only files, and not the other brains. A request to
+  a store has a limit now, and is tried three times.
+- One brain has at most two hours in a round of the work in the background. A model that your program brings has ten minutes
+  for an answer.
+- The command line waits two minutes, or an hour for `feed`, `tend` and `fetch`. The dashboard waits one minute, or ten for
+  a change. Then both say that no answer came, and that a change may have been made.
+- A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
+  steps. It was a 500 before.
+- `planFromInventory` finds a selector whose name has spaces around it. Before, it failed.
+
 `compose.yaml` has a fixed name, `agent-brain-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 
 ## 0.7.1

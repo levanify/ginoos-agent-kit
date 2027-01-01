@@ -7,15 +7,10 @@ export const clean = Object.fromEntries(
   ),
 );
 /** Runs a command to its end. */
-export function run(
-  script: string,
-  args: string[],
-  env: Record<string, string>,
-) {
-  const { status, stdout, stderr } = spawnSync(
-    process.execPath,
-    [`src/${script}.ts`, ...args],
-    { env: { ...clean, ...env }, encoding: "utf8" },
-  );
+export function run(script: string, args: string[], env: Record<string, string>) {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [`src/${script}.ts`, ...args], {
+    env: { ...clean, ...env },
+    encoding: "utf8",
+  });
   return { status, stdout, stderr };
 }

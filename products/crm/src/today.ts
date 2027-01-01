@@ -4,7 +4,5 @@ import type { Row } from "./model.ts";
 import { dayAt, openAt } from "./rules.ts";
 
 const now = () => DateTime.toDateUtc(DateTime.nowUnsafe());
-export const day = (offset = 0, zone?: string): string =>
-  dayAt(now(), offset, zone);
-export const openTasks = (tasks: Row<"tasks">[]): Row<"tasks">[] =>
-  openAt(now(), tasks);
+export const day = (offset = 0, zone?: string): string => dayAt(now(), offset, zone);
+export const openTasks = (tasks: Row<"tasks">[]): Row<"tasks">[] => openAt(now(), tasks);

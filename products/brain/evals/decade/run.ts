@@ -1,17 +1,21 @@
-import { mkdir } from 'node:fs/promises';
-import { withMcp } from '../portfolio/mcp.js';
-import { compare } from '../intelligence/pair.js';
-import { score, type Trial } from './grade.js';
-import { policies, replay, type Message, type Request } from './strategies.js';
-import type { Question } from './contract.js';
-import { check, connect, directory, get, write, type Study } from './store.js';
+import { mkdir } from "node:fs/promises";
+import { compare } from "../intelligence/pair.js";
+import { must } from "../must.js";
+import { withMcp } from "../portfolio/mcp.js";
+import type { Question } from "./contract.js";
+import { score, type Trial } from "./grade.js";
+import { check, connect, directory, get, write, type Study } from "./store.js";
+import { policies, replay, type Message, type Request } from "./strategies.js";
 
 const [label, name] = process.argv.slice(2);
 const dir = directory(check(label)),
-  folder = new URL(check(name) + '/', dir);
-const { prompts, fingerprint } = await get<{ prompts: Question[]; fingerprint: string }>(dir, 'questions');
-const study = await get<Study>(dir, 'operator');
-if (study.fingerprint !== fingerprint) throw new Error('Wrong archive');
+  folder = new URL(check(name) + "/", dir);
+const { prompts, fingerprint } = await get<{ prompts: Question[]; fingerprint: string }>(
+  dir,
+  "questions",
+);
+const study = await get<Study>(dir, "operator");
+if (study.fingerprint !== fingerprint) throw new Error("Wrong archive");
 await mkdir(folder, { mode: 0o700 });
 const db = await connect(dir);
 try {
@@ -25,7 +29,7 @@ try {
       const text = await read(tool, args, (data) => {
         structured = data;
       });
-      const entry = { text, structured, ms: calls.at(-1)!.ms };
+      const entry = { text, structured, ms: must(calls.at(-1)).ms };
       cache.set(key, entry);
       return entry;
     };
@@ -39,7 +43,7 @@ try {
     }
     await write(
       folder,
-      'receipts',
+      "receipts",
       Array.from(cache, ([req, reply]) => ({ request: JSON.parse(req) as unknown, reply })),
     );
     console.log({ liveRequests: calls.length });
@@ -47,13 +51,15 @@ try {
 } finally {
   await db.close();
 }
-const results = await Promise.all(policies.map(async (p) => score(study, p, await get<Trial[]>(folder, p))));
+const results = await Promise.all(
+  policies.map(async (p) => score(study, p, await get<Trial[]>(folder, p))),
+);
 const report = [];
 for (const group of results) {
   for (const { budget, run, overall, families, details } of group) {
-    const pair = results[0]!.find((r) => r.budget === budget)!;
-    const changes = compare(pair.run, run, 'supported', ['exact', 'coverage', 'fields']);
-    await write(folder, run.variant + '-' + budget, { run, details, changes });
+    const pair = must(must(results[0]).find((r) => r.budget === budget));
+    const changes = compare(pair.run, run, "supported", ["exact", "coverage", "fields"]);
+    await write(folder, run.variant + "-" + budget, { run, details, changes });
     const { verdict, drops, overall: stats } = changes;
     report.push({
       budget,
@@ -62,7 +68,14 @@ for (const group of results) {
       families,
       vsScan: { verdict, drops, stats: stats.measures.supported },
     });
-    console.log(run.variant, budget, overall.supported, overall.evidencePct, overall.calls, verdict);
+    console.log(
+      run.variant,
+      budget,
+      overall.supported,
+      overall.evidencePct,
+      overall.calls,
+      verdict,
+    );
   }
 }
-await write(folder, 'summary', { fingerprint, split: study.split, report });
+await write(folder, "summary", { fingerprint, split: study.split, report });

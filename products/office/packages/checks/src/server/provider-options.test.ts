@@ -1,14 +1,13 @@
 import { join } from 'node:path'
+import { freePort } from '@agent-kit/testing'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
-import { makePlace, openOffice, startAt } from './test-office.ts'
+import { makePlace, startAt } from './test-office.ts'
 
 it('V02 rejects a PDF provider switch that is not a boolean before startup [cap:WORK-H4]', async () => {
   const place = await makePlace()
   try {
-    const temporary = openOffice(place)
-    const { port } = await temporary.listen({ port: 0 })
-    await temporary.close()
+    const port = await freePort()
     const options = {
       address: 'http://127.0.0.1:' + port,
       port,

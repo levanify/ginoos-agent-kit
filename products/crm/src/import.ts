@@ -25,11 +25,7 @@ export const linesOf = (data: unknown): Result.Result<Lines, Invalid> =>
   Result.gen(function* () {
     const { csv, commit } = yield* read(Sheet, data);
     const [header, ...lines] = yield* cellsOf(csv);
-    if (
-      header?.length !== 3 ||
-      header.join(",") !== "name,email,company" ||
-      lines.length > 1000
-    )
+    if (header?.length !== 3 || header.join(",") !== "name,email,company" || lines.length > 1000)
       return yield* Result.fail(
         new Invalid({
           message: "Expected name,email,company and up to 1000 rows",
@@ -44,21 +40,16 @@ export const importPeople = (
 ): Result.Result<Preview, Invalid | NotFound> =>
   Result.gen(function* () {
     const result: Preview = { rows: [], added: 0 };
-    const emails = new Set(
-      records.list("people").map((person) => person.email?.toLowerCase()),
-    );
+    const emails = new Set(records.list("people").map((person) => person.email?.toLowerCase()));
     const companies = records.list("companies");
     for (const cells of lines) {
       // The parser keeps the spaces inside quotes, and the schemas do not.
-      const [name = "", email = "", company = ""] = cells.map((cell) =>
-        cell.trim(),
-      );
+      const [name = "", email = "", company = ""] = cells.map((cell) => cell.trim());
       const matches = companies.filter(
         (known) => known.name.toLowerCase() === company.toLowerCase(),
       );
       const isValid =
-        Result.isSuccess(read(Creates.people, { name, email })) &&
-        company.length <= 240;
+        Result.isSuccess(read(Creates.people, { name, email })) && company.length <= 240;
       const status = !isValid
         ? "Invalid"
         : emails.has(email.toLowerCase())

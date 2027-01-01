@@ -1,11 +1,45 @@
 /** What HTTP adds to the tools: lists that can be narrowed, imports, the OpenAPI document and who asks. */
 import assert from "node:assert/strict";
 import { get } from "node:http";
-import { test } from "node:test";
+import { failOnce } from "@agent-kit/database/testing";
+import { test } from "vitest";
 import { type Filter, kinds } from "../src/client.ts";
 import { application } from "../src/http.ts";
 import { version } from "../src/version.ts";
 import { local } from "./crew.ts";
+
+test("when the database is away for a moment, the answer says so, and the same key saves it once", async (t) => {
+  const { url, a, api } = await local(t);
+  const write = async () => {
+    const answer = await fetch(`${url}/v1/companies`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${a.token}`,
+        "content-type": "application/json",
+        "idempotency-key": "once",
+      },
+      body: '{"name":"Lumen"}',
+    });
+    return { status: answer.status, ...(await answer.json()) };
+  };
+  failOnce(t, /INSERT INTO records/);
+  const first = await write();
+  assert.deepEqual([first.status, first.code], [503, "unavailable"]);
+  assert.match(first.error, /The database does not answer/);
+  // This time everything was saved, and only the answer was lost.
+  failOnce(t, /^COMMIT$/, { when: "after", nth: 2 });
+  assert.equal((await write()).status, 503);
+  const { status, id } = await write();
+  assert.equal(status, 200);
+  const { items } = await api.list("companies");
+  assert.deepEqual(
+    items.map((company) => company.id),
+    [id],
+  );
+  // The client has the code too, and not only that something is wrong.
+  failOnce(t, /FROM records/);
+  await assert.rejects(api.list("companies"), { code: "unavailable", status: 503 });
+});
 
 test("a list is narrowed by each filter, and says how many there are", async (t) => {
   const { api, a, b } = await local(t);
@@ -38,19 +72,15 @@ test("the document describes every route of the API and no other", async (t) => 
   const { db, url, a } = await local(t);
   const spec = await (await fetch(`${url}/openapi.json`)).json();
   assert.equal(spec.info.version, version);
-  const described = Object.entries<object>(spec.paths).flatMap(
-    ([path, methods]) =>
-      Object.keys(methods).map(
-        (method) => `${method.toUpperCase()} /v1${path}`,
-      ),
+  const described = Object.entries<object>(spec.paths).flatMap(([path, methods]) =>
+    Object.keys(methods).map((method) => `${method.toUpperCase()} /v1${path}`),
   );
   const { routes } = application(db, url);
   const offered = routes
     .filter(({ path }) => path.startsWith("/v1/") && !path.endsWith("*"))
     .flatMap(({ method, path }) =>
       (path.includes(":kind") ? kinds : [""]).map(
-        (kind) =>
-          `${method} ${path.replace(":kind", kind).replace(":id", "{id}")}`,
+        (kind) => `${method} ${path.replace(":kind", kind).replace(":id", "{id}")}`,
       ),
     );
   assert.deepEqual(described.sort(), [...new Set(offered)].sort());

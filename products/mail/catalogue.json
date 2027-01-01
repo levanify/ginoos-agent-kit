@@ -1,188 +1,50 @@
 {
-  "endpoints": {
-    "GET /": [
-      "tests/endpoints.test.ts: the page, its style and its script are there",
-      "tests/promises.test.ts: the page may run only its own script"
-    ],
-    "GET /api/overview": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/endpoints.test.ts: every address under /api refuses another site"
-    ],
-    "GET /app.css": ["tests/endpoints.test.ts: the page, its style and its script are there"],
-    "GET /app.js": ["tests/endpoints.test.ts: the page, its style and its script are there"],
-    "GET /oauth/:provider": [
-      "tests/server.test.ts: private OAuth callback binds only the signed-in session",
-      "tests/endpoints.test.ts: GET /oauth/:provider connects nothing without the state",
-      "tests/promises.test.ts: reconnecting a mailbox keeps its new access"
-    ],
-    "POST /api/:id/discard": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what "
-    ],
-    "POST /api/:id/disconnect": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what "
-    ],
-    "POST /api/:id/draft": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what ",
-      "tests/random.test.ts: a message that is written as MIME is read as the same message"
-    ],
-    "POST /api/:id/open": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what "
-    ],
-    "POST /api/:id/send": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what ",
-      "tests/sending.test.ts: delivers a message at most once, whatever the answer and the next two events",
-      "tests/sending.test.ts: a message is delivered at most once in any longer story",
-      "tests/killed.test.ts: the program ends at any moment around a send",
-      "tests/effects.test.ts: a provider that says nothing for 20 seconds"
-    ],
-    "POST /api/:id/settings": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what "
-    ],
-    "POST /api/:id/status": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what ",
-      "tests/sending.test.ts: a server that stopped between its note and the request never sends by itself"
-    ],
-    "POST /api/:id/sync": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what "
-    ],
-    "POST /api/:id/thread": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what "
-    ],
-    "POST /api/:id/update": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/requests.test.ts: is asked exactly what ",
-      "tests/requests.test.ts: is asked exactly what the action "
-    ],
-    "POST /api/connect": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/promises.test.ts: nothing answers without a signed-in person"
-    ],
-    "POST /api/find": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/providers.test.ts: search-provider queries remote body text"
-    ],
-    "POST /api/search": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else",
-      "tests/random.test.ts: the pages of a search hold every match once"
-    ],
-    "POST /hooks/gmail": [
-      "tests/endpoints.test.ts: POST /hooks/gmail syncs the named mailbox, and only when Google signed",
-      "tests/endpoints.test.ts: a request that is too large"
-    ],
-    "POST /hooks/outlook": [
-      "tests/endpoints.test.ts: POST /hooks/outlook syncs only for the secret of the lease",
-      "tests/endpoints.test.ts: POST /hooks/outlook repeats the question of Microsoft"
-    ]
-  },
-  "functions": {
-    "agent-mail-sdk MailError": [
-      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.disconnect": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.drafts.discard": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.drafts.save": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.open": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.send": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.settings": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.status": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.sync": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.thread": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk account.update": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk connect": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk createMail": [
-      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile",
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm"
-    ],
-    "agent-mail-sdk overview": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk search": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk searchProvider": [
-      "tests/operations.test.ts: does its work for the owner, and a repeat does no harm",
-      "tests/operations.test.ts: gives and changes nothing for anybody else"
-    ],
-    "agent-mail-sdk/effect MailRefused": [
-      "tests/effects.test.ts: the SDK for Effect gives the same answers, and says whether there was one",
-      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile"
-    ],
-    "agent-mail-sdk/effect MailUnreachable": [
-      "tests/effects.test.ts: the SDK for Effect gives the same answers, and says whether there was one",
-      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile"
-    ],
-    "agent-mail-sdk/effect createMail": [
-      "tests/effects.test.ts: the SDK for Effect gives the same answers, and says whether there was one",
-      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile"
-    ]
-  },
-  "commands": {
-    "pnpm pack:sdk": [
-      "tests/commands.test.ts: pack:sdk makes a package that another project can import and compile"
-    ],
-    "pnpm preview": ["tests/commands.test.ts: preview serves sample mail only"],
-    "pnpm start": [
-      "tests/commands.test.ts: start refuses settings",
-      "tests/commands.test.ts: start serves a private mailbox"
-    ]
-  }
+  "endpoints": [
+    "GET /",
+    "GET /api/overview",
+    "GET /app.css",
+    "GET /app.js",
+    "GET /oauth/:provider",
+    "POST /api/:id/discard",
+    "POST /api/:id/disconnect",
+    "POST /api/:id/draft",
+    "POST /api/:id/open",
+    "POST /api/:id/send",
+    "POST /api/:id/settings",
+    "POST /api/:id/status",
+    "POST /api/:id/sync",
+    "POST /api/:id/thread",
+    "POST /api/:id/update",
+    "POST /api/connect",
+    "POST /api/find",
+    "POST /api/search",
+    "POST /hooks/gmail",
+    "POST /hooks/outlook"
+  ],
+  "functions": [
+    "agent-mail-sdk MailError",
+    "agent-mail-sdk account.disconnect",
+    "agent-mail-sdk account.drafts.discard",
+    "agent-mail-sdk account.drafts.save",
+    "agent-mail-sdk account.open",
+    "agent-mail-sdk account.send",
+    "agent-mail-sdk account.settings",
+    "agent-mail-sdk account.status",
+    "agent-mail-sdk account.sync",
+    "agent-mail-sdk account.thread",
+    "agent-mail-sdk account.update",
+    "agent-mail-sdk connect",
+    "agent-mail-sdk createMail",
+    "agent-mail-sdk overview",
+    "agent-mail-sdk search",
+    "agent-mail-sdk searchProvider",
+    "agent-mail-sdk/effect MailRefused",
+    "agent-mail-sdk/effect MailUnreachable",
+    "agent-mail-sdk/effect createMail"
+  ],
+  "commands": [
+    "pnpm pack:sdk",
+    "pnpm preview",
+    "pnpm start"
+  ]
 }

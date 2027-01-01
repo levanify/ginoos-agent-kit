@@ -1,13 +1,13 @@
 /** Starts the server, and stops it when it is told to. */
 import { SettingsWrong } from "@agent-access/core/effect";
-import { Cause, Console, Effect, Exit, Fiber, Scope } from "effect";
+import { Cause, Console, Effect, Exit, Fiber, Schema, Scope } from "effect";
 import { environment } from "./environment.ts";
 import { SystemFailed } from "./errors.ts";
 import { type Settings, settingsOf } from "./parts/settings.ts";
 import { running } from "./promises.ts";
 
-/** Container platforms kill the process 30 seconds after SIGTERM. */
-const SHUTDOWN = "25 seconds";
+/** Docker kills the process ten seconds after SIGTERM, and other hosts later. */
+const SHUTDOWN = "9 seconds";
 
 const announce = Effect.fnUntraced(function* (settings: Settings) {
   const { config, databaseUrl, showOwnerKey, dataDir } = settings;
@@ -51,12 +51,11 @@ const program = Effect.gen(function* () {
 }).pipe(
   Effect.catchCause((cause) => {
     const why = Cause.squash(cause);
-    const said =
-      why instanceof SettingsWrong
-        ? `Cannot start. ${why.message}`
-        : why instanceof SystemFailed
-          ? why.cause
-          : why;
+    const said = Schema.is(SettingsWrong)(why)
+      ? `Cannot start. ${why.message}`
+      : Schema.is(SystemFailed)(why)
+        ? why.cause
+        : why;
     return Effect.as(Console.error(said), 1);
   }),
 );

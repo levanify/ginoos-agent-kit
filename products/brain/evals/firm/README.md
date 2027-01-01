@@ -149,4 +149,4 @@ An answer is right if it states every fact in the key and does not present an ou
 
 ## Change the firm
 
-Facts are in `deals.ts`, `funds.ts`, `listed.ts`, `owned.ts`, `personal.ts` and `insights.ts`. After a change, delete the texts concerned from `texts.jsonl`, then run `write` and `valid`. The steps are at the top of [run.ts](run.ts).
+Facts are in `deal-book.ts`, `deals.ts`, `funds.ts`, `listed.ts`, `owned.ts`, `personal.ts` and `insights.ts`. After a change, delete the texts concerned from `texts.jsonl`, then run `write` and `valid`. The steps are at the top of [run.ts](run.ts).

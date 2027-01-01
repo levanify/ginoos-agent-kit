@@ -9,27 +9,30 @@
   },
   "scripts": {
     "build": "pnpm --filter @agent-access/client --filter @agent-access/cli --filter @agent-access/node run build",
-    "typecheck": "effect-tsgo tsc -p .",
-    "lint": "biome check .",
-    "format": "biome check --write .",
-    "test": "pnpm run build && vitest run",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
+    "test": "pnpm run build && vitest run --project unit --project installed",
+    "test:failures": "pnpm run build && vitest run --project failures",
     "standard": "node ../../scripts/standard.mjs",
-    "check": "pnpm run standard && pnpm run lint && pnpm run build && pnpm run typecheck && pnpm run test",
+    "check": "pnpm run standard && oxfmt --check && pnpm run build && pnpm run lint && pnpm run test",
     "dev": "pnpm --filter @agent-access/node dev",
     "agent-access": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts",
     "test:containers": "pnpm --filter @agent-access/node run test:containers packages/core targets",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-access ../.. && scripts/image.sh agent-access",
-    "test:nightly": "NIGHTLY=1 vitest run packages/core/test/permitted.test.ts"
+    "test:nightly": "RUNS=1 vitest run --project unit packages/core/test/permitted.test.ts"
   },
   "ci": {
+    "test:failures": {
+      "shards": 2
+    },
     "test:nightly": {
       "minutes": 15
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
+    "@agent-kit/testing": "workspace:*",
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
     "typescript": "7.1.2",
     "vitest": "5.1.2"

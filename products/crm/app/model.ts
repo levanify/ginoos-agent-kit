@@ -1,15 +1,7 @@
 /** Everything that the page knows, what can happen to it, and what it can ask for. state.ts says what follows from what. */
 import type { Call } from "../src/calls.ts";
 import type { RefusalCode } from "../src/codes.ts";
-import type {
-  Change,
-  Kind,
-  Me,
-  Pipeline,
-  Preview,
-  Row,
-  Workspace,
-} from "../src/model.ts";
+import type { Change, Kind, Me, Pipeline, Preview, Row, Workspace } from "../src/model.ts";
 import type { Data, Filing, Saved } from "./filing.ts";
 import type { Draft, Editing, Item, Page } from "./names.ts";
 
@@ -90,8 +82,7 @@ export interface Model {
   /** How many dialogs there were. */
   readonly dialogs: number;
   readonly saving: Saving | undefined;
-  readonly failed:
-    { readonly from: number | undefined; readonly why: string } | undefined;
+  readonly failed: { readonly from: number | undefined; readonly why: string } | undefined;
   readonly notice: string;
   readonly notices: number;
 }

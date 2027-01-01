@@ -136,11 +136,9 @@ describe("what agents did", () => {
       expect(JSON.stringify(await listed())).toContain("forget_doctor");
       await becomesPersonal();
       const now = await listed();
-      expect(now.map(({ product, action, item }) => [product, action, item]).sort()).toEqual([
-        ["Boards", "edit_board", "board_1"],
-        ["Memory", "private", null],
-        ["Memory", "private", null],
-      ]);
+      expect(now.map(({ product, action, item }) => `${product} ${action} ${item}`).sort()).toEqual(
+        ["Boards edit_board board_1", "Memory private null", "Memory private null"],
+      );
       const kept = JSON.stringify(await stored(world.ports.db));
       expect([kept.includes("forget_doctor"), kept.includes("note_9")]).toEqual([false, false]);
     });

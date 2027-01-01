@@ -12,6 +12,7 @@ explains the contract itself.
 | `./effect` | actions, errors, edges, schemas, lanes, settings, bridge | Node, Bun, Workers |
 | `./effect/schema` | only the schemas below, `explain`, `problemText`, `inputJsonSchema`, for a page or a worker | everywhere |
 | `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile` | Node |
+| `./effect/outbound` | `sendPublic`, `publicLookup`, `isPublicAddress`, `AddressRefused`, `NoAnswer` | Node |
 | `./effect/testing` | `contractCases`, `callTool`, `callRoute`, `listTools`, `askMcp` | any test runner |
 
 The entries under `./effect` need `effect` and `@effect/platform-node` 4.2.3, exactly. The others need nothing.
@@ -217,6 +218,22 @@ MCP that is an answer with its ID, if the message was read by then. One that com
 cut one and the first late one by method and route. **One change belongs into one `run`**: `close` can come between two of them. What was
 started with `runtime.runFork` is not waited for: end it before. A program that never calls `close()` ends when it is done: the timers of loops that the layer
 started do not keep it alive, and every `run` does until it ends. A loop that has work in its hands must keep the program alive itself.
+
+## Requests to addresses that users give
+
+```ts
+import { sendPublic } from "@agent-kit/product/effect/outbound";
+const answer = yield* sendPublic(new Request(address, { signal: AbortSignal.timeout(10_000) }));
+```
+
+A server often stands beside systems that only it can reach, such as a database or the service of a cloud that gives out
+keys. `sendPublic` goes only to addresses on the internet, with GET and https, and checks the address that it connects to.
+Anything else fails with `AddressRefused`, and its message is for the one who gave the address. What went wrong on the way
+is `NoAnswer` with its `cause`. A redirect comes back as it is: send a new request to where it points. The signal also ends
+the reading of the body, and how much of it you read is your limit to set.
+
+For other requests there are the two parts it is made of: `isPublicAddress`, and `publicLookup` as the `lookup` of
+`http.request` and `https.request`. Node does not look up a host that is already an IP address, so check that one yourself.
 
 ## Tests
 

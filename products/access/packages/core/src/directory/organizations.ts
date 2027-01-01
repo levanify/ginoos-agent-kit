@@ -88,14 +88,11 @@ export const organizationsOf = Effect.fn("organizations.organizationsOf")(functi
   return yield* Effect.forEach(
     rows,
     (row) =>
-      Effect.map(
-        toOrganization(row),
-        (organization): OrganizationSummary => ({
-          ...organization,
-          role: row.role,
-          people: row.people,
-        }),
-      ),
+      Effect.map(toOrganization(row), (organization): OrganizationSummary => ({
+        ...organization,
+        role: row.role,
+        people: row.people,
+      })),
     { concurrency: 1 },
   );
 });
@@ -120,18 +117,20 @@ export const mayCreateOrganizations = Effect.fn("organizations.mayCreateOrganiza
 });
 
 const MOST_OWN = 10;
+/** `given`: an id that whoever asks again sends again. */
 export const createOrganization = Effect.fn("organizations.createOrganization")(function* (
   person: Account,
   name: string,
+  given?: string,
 ) {
   if (!(yield* mayCreateOrganizations(person)))
     return yield* refused("forbidden", "Only the operator of this server can make organizations.");
-  const id = yield* newId("org");
+  const id = given ?? (yield* newId("org"));
   const at = (yield* currentTime).toISOString();
   yield* guarded(
     [
       ...(person.operator
-        ? []
+        ? [guard(sql`NOT EXISTS (SELECT 1 FROM organizations WHERE id = ${id})`)]
         : [
             guard(sql`(SELECT COUNT(*) FROM memberships
                        WHERE person_id = ${person.id} AND role = 'admin') < ${MOST_OWN}`),
@@ -142,7 +141,10 @@ export const createOrganization = Effect.fn("organizations.createOrganization")(
       standardPermits(id),
       yield* logged(id, person.id, "organization.created", {}),
     ],
-    () => refused("forbidden", `You run ${MOST_OWN} organizations already, which is the most.`),
+    () =>
+      person.operator
+        ? refused("conflict", "This organization is there already.")
+        : refused("forbidden", `You run ${MOST_OWN} organizations already, which is the most.`),
   );
   return id;
 });

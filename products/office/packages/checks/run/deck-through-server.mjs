@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { freePort } from '@agent-kit/testing'
 import { scratchDatabase, startLocalDatabase, startServer } from '@office/server'
 import { chromium } from 'playwright-core'
 import { builtPage } from '../src/beside-chat/built-pages.ts'
@@ -14,13 +14,7 @@ const [pictures, only] = process.argv.slice(2),
   mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 const local = await startLocalDatabase(),
   database = await scratchDatabase(local.owner, local.password, () => undefined)
-const port = await new Promise((done) => {
-  const probe = createServer()
-  probe.listen(0, () => {
-    const { port: free } = probe.address()
-    probe.close(() => done(free))
-  })
-})
+const port = await freePort()
 const address = `http://localhost:${port}`,
   company = examplePeople(address),
   { office } = await startServer({

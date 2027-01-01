@@ -1,5 +1,6 @@
 /** The connection to Agent Access. One per process: it remembers who people are for a minute. */
 import { Context, Effect, Layer, Option, Redacted, Schedule } from "effect";
+// oxlint-disable-next-line kit/imports -- this is the shared package that wraps it for the products
 import {
   FetchHttpClient,
   HttpBody,
@@ -72,10 +73,12 @@ export class Access extends Context.Service<
     /** A request to its other pages. */
     readonly send: (path: string, init: RequestInit) => Effect.Effect<Response, AccessUnreachable>;
   }
->()("@agent-access/client/Access") {
-  static readonly layer = (options: Connection & Keeping) =>
-    Layer.effect(Access, connect(options)).pipe(Layer.provide(clientOf(options)));
+>()("@agent-access/client/effect/access") {
+  // oxlint-disable-next-line effecttsgo/no-static-layer-on-service -- programs that install this package call it by this name
+  static readonly layer = (options: Connection & Keeping) => accessLayer(options);
 }
+export const accessLayer = (options: Connection & Keeping) =>
+  Layer.effect(Access, connect(options)).pipe(Layer.provide(clientOf(options)));
 
 /** The `fetch` of the platform, or the one that was given. */
 const clientOf = ({ fetch }: Keeping) =>
@@ -96,8 +99,9 @@ const READS = new Set<Operation>([
 const WITHOUT_BODY = new Set([204, 205, 304]);
 
 export const connect = Effect.fnUntraced(function* (options: Connection & Keeping) {
+  const everywhere = yield* HttpClient.HttpClient;
   // The scope of `send` ends the request also while the rest of an answer is still on its way.
-  const client = HttpClient.withScope(yield* HttpClient.HttpClient);
+  const client = HttpClient.withScope(everywhere);
   const connection: Connection = {
     url: options.url.replace(/\/+$/, ""),
     id: options.id,
