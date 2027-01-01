@@ -16,11 +16,7 @@ import type { OrganizationId } from "./session.ts";
 export type Rows = Scoped;
 type Work<T, E, R> = (rows: Rows) => Effect.Effect<T, E, R>;
 /** The database is ours. When it fails, that is nothing that a caller can correct. */
-type Done<T, E, R> = Effect.Effect<
-  T,
-  Exclude<E, DatabaseError>,
-  Exclude<R, Database>
->;
+type Done<T, E, R> = Effect.Effect<T, Exclude<E, DatabaseError>, Exclude<R, Database>>;
 export interface Organization {
   /**
    * Waits for nobody, and cannot write. Another request can write between two statements here, and the second one

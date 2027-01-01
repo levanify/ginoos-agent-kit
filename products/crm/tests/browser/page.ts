@@ -9,8 +9,7 @@ import { add, edit, find, launch, save, visit } from "../desk.ts";
 const { SCREENSHOTS } = process.env;
 /** Keeps what the page looks like, when SCREENSHOTS names a folder. */
 async function picture(page: Page, name: string) {
-  if (SCREENSHOTS)
-    await page.screenshot({ path: `${SCREENSHOTS}/${name}.png` });
+  if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/${name}.png` });
 }
 test("a local member works with every kind of record", async (t) => {
   const browser = await launch(t);
@@ -20,8 +19,7 @@ test("a local member works with every kind of record", async (t) => {
   await page.getByText("My follow-ups").waitFor();
   assert.equal(new URL(page.url()).hash, "");
   // No other site can show the page inside its own, and nothing but its own scripts run on it.
-  const policy =
-    (await fetch(url)).headers.get("content-security-policy") ?? "";
+  const policy = (await fetch(url)).headers.get("content-security-policy") ?? "";
   assert.match(policy, /default-src 'self'.*frame-ancestors 'none'/);
   await picture(page, "local");
 
@@ -153,9 +151,7 @@ test("somebody of two organizations switches between them, and is out when they 
   await add(page, "company");
   await page.getByLabel("Company name").fill("From the browser");
   await save(page, "company");
-  const names = (await agent(robin, rival).api.workspace()).companies.map(
-    ({ name }) => name,
-  );
+  const names = (await agent(robin, rival).api.workspace()).companies.map(({ name }) => name);
   assert.deepEqual(names.sort(), ["Another", "From the browser"]);
 
   // The page goes on in the organization that is left, and shows nothing without one.

@@ -45,14 +45,10 @@ const choose = Effect.suspend(() => {
     );
   if (command === "rotate" && subject && local)
     return Effect.succeed((members: Members) =>
-      Effect.map(members.rotate(subject), (token) =>
-        Console.log(Redacted.value(token)),
-      ),
+      Effect.map(members.rotate(subject), (token) => Console.log(Redacted.value(token))),
     );
   if (command === "revoke" && subject && local)
-    return Effect.succeed((members: Members) =>
-      Effect.as(members.revoke(subject), Effect.void),
-    );
+    return Effect.succeed((members: Members) => Effect.as(members.revoke(subject), Effect.void));
   return Effect.fail(usage);
 });
 const start = Effect.gen(function* () {
@@ -60,9 +56,7 @@ const start = Effect.gen(function* () {
   // Only the first member of all may make a new database.
   const database = databaseHere({ create: command === "add" });
   const print = yield* Effect.flatMap(Stored, (stored) =>
-    stored
-      .of(OrganizationId.make(organization))
-      .write((rows) => work(membersIn(rows))),
+    stored.of(OrganizationId.make(organization)).write((rows) => work(membersIn(rows))),
   ).pipe(Effect.provide(Stored.layer.pipe(Layer.provide(database))));
   // After the commit, so that nobody is given a token that was not saved.
   yield* print;

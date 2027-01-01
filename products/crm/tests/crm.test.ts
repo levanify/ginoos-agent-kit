@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -8,14 +8,7 @@ import {
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { CrmClient, day, openTasks } from "../src/client.ts";
 import { LOCAL } from "../src/session.ts";
-import {
-  crmOf,
-  first,
-  local as setup,
-  membersOf,
-  place,
-  serve,
-} from "./crew.ts";
+import { crmOf, first, local as setup, membersOf, place, serve } from "./crew.ts";
 
 const meeting = {
   name: "Meet Noor",
@@ -32,19 +25,17 @@ test("atomic interaction, retries, stale edits and task history", async (t) => {
     api.create("interactions", data, "intent"),
   ]);
   assert.deepEqual(logged, second);
-  await assert.rejects(
-    api.create("interactions", { ...data, name: "Changed" }, "intent"),
-    { status: 409 },
-  );
+  await assert.rejects(api.create("interactions", { ...data, name: "Changed" }, "intent"), {
+    status: 409,
+  });
   const { items, total } = await api.list("tasks", { related: p.id });
   assert.equal(total, 1);
   assert.equal(first(items).id, logged.followUpId);
   assert.equal(first(items).interactionId, logged.id);
   await api.update("tasks", first(items).id, 1, { status: "Done" });
-  await assert.rejects(
-    api.update("tasks", first(items).id, 1, { status: "Waiting" }),
-    { status: 409 },
-  );
+  await assert.rejects(api.update("tasks", first(items).id, 1, { status: "Waiting" }), {
+    status: 409,
+  });
   assert.equal((await api.history("tasks", first(items).id)).length, 2);
   const again = crmOf(db, LOCAL, a.id);
   assert.equal(first((await again.list("tasks", {})).items).status, "Done");
@@ -72,10 +63,9 @@ test("restricted and private activity cannot leak via links, search, direct look
   assert.equal((await other.list("deals", { q: "Secret" })).total, 0);
   await assert.rejects(other.get("interactions", i.id), { status: 404 });
   await assert.rejects(other.history("deals", d.id), { status: 404 });
-  await assert.rejects(
-    other.create("tasks", { ...meeting.followUp, dealIds: [d.id] }),
-    { status: 404 },
-  );
+  await assert.rejects(other.create("tasks", { ...meeting.followUp, dealIds: [d.id] }), {
+    status: 404,
+  });
   await assert.rejects(api.update("deals", d.id, 1, { team: [b.id] }), {
     status: 400,
   });
@@ -148,10 +138,9 @@ test("calendar dates and snoozes preserve original deadlines", async (t) => {
   assert.equal(openTasks([task]).length, 0);
   const updated = await api.update("tasks", task.id, 1, { snoozeUntil: null });
   assert.equal(first(openTasks([updated])).due, meeting.followUp.due);
-  await assert.rejects(
-    api.create("tasks", { ...meeting.followUp, timeZone: "Invalid" }),
-    { status: 400 },
-  );
+  await assert.rejects(api.create("tasks", { ...meeting.followUp, timeZone: "Invalid" }), {
+    status: 400,
+  });
 });
 for (const mode of ["http", "stdio"])
   test(`real MCP ${mode} client can log, query and edit`, async (t) => {
@@ -160,8 +149,7 @@ for (const mode of ["http", "stdio"])
       membersOf(
         db,
         LOCAL,
-        async (members) =>
-          [await members.add("Alex"), await members.add("Pat")] as const,
+        async (members) => [await members.add("Alex"), await members.add("Pat")] as const,
       ),
     );
     const client = new Client({ name: "test", version: "1" });
@@ -246,10 +234,7 @@ test("a past interaction keeps the previous employer and the OpenAPI document co
   await api.create("interactions", { ...meeting, personIds: [p.id] });
   await api.update("people", p.id, 1, { companyId: next.id });
   assert.equal((await api.context("companies", old.id)).interactions.length, 1);
-  assert.equal(
-    (await api.context("companies", next.id)).interactions.length,
-    0,
-  );
+  assert.equal((await api.context("companies", next.id)).interactions.length, 0);
   assert.equal((await api.context("people", p.id)).company?.name, next.name);
   const spec = await (await fetch(`${url}/openapi.json`)).json();
   assert.ok(spec.paths["/people/{id}/context"].get);
@@ -263,9 +248,7 @@ test("viewer MCP sessions cannot call edit tools even by name", async (t) => {
     }),
   );
   t.after(() => client.close());
-  assert.ok(
-    (await client.listTools()).tools.every((x) => x.annotations?.readOnlyHint),
-  );
+  assert.ok((await client.listTools()).tools.every((x) => x.annotations?.readOnlyHint));
   const result = await client.callTool({
     name: "crm_create_person",
     arguments: { key: "no", data: { name: "Denied" } },
@@ -299,10 +282,7 @@ test("private tasks on a shared meeting stay private across every read path", as
   await assert.rejects(api.update("tasks", task.id, 1, { ownerId: b.id }), {
     status: 400,
   });
-  assert.equal(
-    (await api.update("tasks", task.id, 1, { priority: "High" })).private,
-    true,
-  );
+  assert.equal((await api.update("tasks", task.id, 1, { priority: "High" })).private, true);
 });
 
 test("a linked task keeps both its requested deal restrictions and the source restrictions", async (t) => {
@@ -338,10 +318,7 @@ test("a linked task keeps both its requested deal restrictions and the source re
     const peer = new CrmClient(url, person.token);
     await assert.rejects(peer.get("tasks", task.id), { status: 404 });
   }
-  await assert.rejects(
-    api.update("tasks", task.id, 1, { dealIds: [first.id] }),
-    { status: 400 },
-  );
+  await assert.rejects(api.update("tasks", task.id, 1, { dealIds: [first.id] }), { status: 400 });
   assert.deepEqual(
     (await api.update("tasks", task.id, 1, { status: "Done" })).dealIds,
     task.dealIds,
@@ -359,24 +336,14 @@ test("conflicting nested visibility fails atomically without a receipt", async (
   });
   const w = await api.workspace();
   assert.equal(w.interactions.length + w.tasks.length, 0);
-  const fixed = await api.create(
-    "interactions",
-    { ...meeting, private: true },
-    "atomic",
-  );
+  const fixed = await api.create("interactions", { ...meeting, private: true }, "atomic");
   assert.equal((await api.get("tasks", fixed.followUpId ?? "")).private, true);
 });
 
 test("accept only three distinct CSV header cells and validate blank companies", async (t) => {
   const { api } = await setup(t);
-  await assert.rejects(
-    api.importPeople('"name,email",company\nPat,Acme', true),
-    { status: 400 },
-  );
-  const valid = await api.importPeople(
-    "name,email,company\nPat,pat@example.com,",
-    true,
-  );
+  await assert.rejects(api.importPeople('"name,email",company\nPat,Acme', true), { status: 400 });
+  const valid = await api.importPeople("name,email,company\nPat,pat@example.com,", true);
   assert.equal(valid.added, 1);
   assert.equal((await api.workspace()).companies.length, 0);
 });
@@ -473,12 +440,8 @@ test("a task and its meeting stay linked, with the companies and deals of the me
   const { id: interactionId } = await api.create("interactions", {
     ...{ ...meeting, dealIds: deals.slice(0, 60) },
   });
-  const add = (dealIds: string[]) =>
-    api.create("tasks", { ...task, interactionId, dealIds });
-  assert.deepEqual(
-    (await add(deals.slice(50, 100))).dealIds,
-    deals.slice(0, 100),
-  );
+  const add = (dealIds: string[]) => api.create("tasks", { ...task, interactionId, dealIds });
+  assert.deepEqual((await add(deals.slice(50, 100))).dealIds, deals.slice(0, 100));
   await assert.rejects(add(deals.slice(50)), {
     code: "invalid",
     message: "Too many linked deals",

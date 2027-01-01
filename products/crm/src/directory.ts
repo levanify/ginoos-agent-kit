@@ -17,8 +17,7 @@ const FRESH = 60_000;
 /** Of which `everybody` remembers that it was read. */
 const MOST_ORGANIZATIONS = 10_000;
 
-export const OUTSIDE =
-  "Choose an organization in Agent Access that you belong to.";
+export const OUTSIDE = "Choose an organization in Agent Access that you belong to.";
 /** Agent Access said no, or nothing. */
 export const away = () =>
   new AccessAway({ message: "Agent Access does not answer. Try again soon." });
@@ -37,9 +36,7 @@ export class Directory extends Context.Service<
       members: readonly string[],
     ) => Effect.Effect<void, AccessAway>;
     /** Before a list of everybody. Many calls to Agent Access in a large organization. */
-    readonly readAll: (
-      organization: OrganizationId,
-    ) => Effect.Effect<void, AccessAway>;
+    readonly readAll: (organization: OrganizationId) => Effect.Effect<void, AccessAway>;
     /**
      * The member that a person is now. It asks every time, because Agent Access can remember an identity from
      * a minute before the person left.
@@ -118,9 +115,7 @@ export class Directory extends Context.Service<
         const present: Present = new Map();
         for (let at = 0; at < persons.length; at += MOST_ASKED) {
           const asked = persons.slice(at, at + MOST_ASKED);
-          const answers = yield* ask(
-            asked.map((id): Asked => `member:${organization}:${id}`),
-          );
+          const answers = yield* ask(asked.map((id): Asked => `member:${organization}:${id}`));
           for (const person of answers.flatMap((answer) => answer.people))
             present.set(person.id, person.name);
         }
@@ -128,23 +123,18 @@ export class Directory extends Context.Service<
         yield* store(organization, known, present, left);
       });
 
-      const followAll = Effect.fn("Directory.followAll")(function* (
-        organization: OrganizationId,
-      ) {
+      const followAll = Effect.fn("Directory.followAll")(function* (organization: OrganizationId) {
         // Before the question, so that nobody who comes while it is answered seems to have left.
         const known = yield* names(organization);
         const present: Present = new Map();
         for (;;) {
           const before = present.size;
           const [page] = yield* ask([`organization:${organization}`], before);
-          for (const person of page?.people ?? [])
-            present.set(person.id, person.name);
+          for (const person of page?.people ?? []) present.set(person.id, person.name);
           const isComplete = !page?.more;
           if (!isComplete && present.size > before) continue;
           // Somebody who is missing from a part of the list may well be there.
-          const left = isComplete
-            ? [...known.keys()].filter((id) => !present.has(id))
-            : [];
+          const left = isComplete ? [...known.keys()].filter((id) => !present.has(id)) : [];
           return yield* store(organization, known, present, left);
         }
       });
@@ -164,9 +154,7 @@ export class Directory extends Context.Service<
           capacity: MOST_ORGANIZATIONS,
           // A failure is not kept, so the next one asks again.
           timeToLive: (read) =>
-            Exit.isSuccess(read)
-              ? Duration.millis(Math.max(0, read.value))
-              : Duration.zero,
+            Exit.isSuccess(read) ? Duration.millis(Math.max(0, read.value)) : Duration.zero,
         },
       );
 
@@ -178,17 +166,14 @@ export class Directory extends Context.Service<
             .read((rows) => membersIn(rows).persons(members));
           if (persons.length) yield* follow(organization, persons);
         }),
-        readAll: (organization) =>
-          Effect.asVoid(Cache.get(everybody, organization)),
-        memberOf: Effect.fn("Directory.memberOf")(
-          function* (organization, person) {
-            yield* follow(organization, [person]);
-            const id = yield* stored
-              .of(organization)
-              .read((rows) => membersIn(rows).ofPerson(person));
-            return id ?? (yield* new Forbidden({ message: OUTSIDE }));
-          },
-        ),
+        readAll: (organization) => Effect.asVoid(Cache.get(everybody, organization)),
+        memberOf: Effect.fn("Directory.memberOf")(function* (organization, person) {
+          yield* follow(organization, [person]);
+          const id = yield* stored
+            .of(organization)
+            .read((rows) => membersIn(rows).ofPerson(person));
+          return id ?? (yield* new Forbidden({ message: OUTSIDE }));
+        }),
       });
     }),
   );

@@ -17,8 +17,7 @@ async function team(db: Database) {
   const organization = randomUUID();
   const ids = await membersOf(db, organization, async (members) => {
     const added = [];
-    for (const name of ["Alex", "Pat", "Robin"])
-      added.push((await members.add(name)).id);
+    for (const name of ["Alex", "Pat", "Robin"]) added.push((await members.add(name)).id);
     return added;
   });
   const crms = ids.map((member) => crmOf(db, organization, member));
@@ -70,9 +69,7 @@ test("nobody sees or changes a record through any way in that its rules hide fro
       const idOf = (n: number) => ids[n] ?? assert.fail();
       const all = new Set([0, 1, 2]);
       const company = await crmOf(0).create("companies", { name: "Lumen" });
-      const known: Known[] = [
-        { kind: "companies", id: company.id, audience: all },
-      ];
+      const known: Known[] = [{ kind: "companies", id: company.id, audience: all }];
       const pick = (kind: Kind, n: number) => {
         const found = known.filter((one) => one.kind === kind);
         return found[n % found.length];
@@ -132,8 +129,7 @@ test("nobody sees or changes a record through any way in that its rules hide fro
             ...followUp,
           });
           known.push({ kind: "interactions", id, audience });
-          if (followUpId)
-            known.push({ kind: "tasks", id: followUpId, audience });
+          if (followUpId) known.push({ kind: "tasks", id: followUpId, audience });
         });
         assert.equal(code, expected);
       }
@@ -221,9 +217,7 @@ test("however requests are repeated and mixed, each key writes once and each ver
         Array.from({ length: current }, (_, i) => i + 1),
       );
       assert.deepEqual(
-        history
-          .slice(1)
-          .map(({ record }) => ("title" in record ? record.title : "")),
+        history.slice(1).map(({ record }) => ("title" in record ? record.title : "")),
         versions,
       );
     }),
@@ -235,22 +229,11 @@ test("an import adds what its preview said, and nothing when it is repeated", as
   const db = await database(t);
   const cell = fc.oneof(
     fc.string({ maxLength: 12 }),
-    fc.constantFrom(
-      "Noor",
-      "Lumen",
-      "lumen",
-      "a,b",
-      'say "hi"',
-      "line\nbreak",
-      "",
-    ),
+    fc.constantFrom("Noor", "Lumen", "lumen", "a,b", 'say "hi"', "line\nbreak", ""),
   );
   const row = fc.record({
     name: cell,
-    email: fc.oneof(
-      cell,
-      fc.constantFrom("a@example.com", "A@example.com", "b@example.com"),
-    ),
+    email: fc.oneof(cell, fc.constantFrom("a@example.com", "A@example.com", "b@example.com")),
     company: cell,
   });
   const quoted = (text: string) => `"${text.replaceAll('"', '""')}"`;
@@ -269,16 +252,12 @@ test("an import adds what its preview said, and nothing when it is repeated", as
       assert.deepEqual(done.rows, preview.rows);
       const wanted = preview.rows.filter(({ result }) => result === "New");
       assert.equal(done.added, wanted.length);
-      const people = (await crm.list("people", {})).items.map(
-        ({ name, email }) => [name, email],
-      );
+      const people = (await crm.list("people", {})).items.map(({ name, email }) => [name, email]);
       assert.deepEqual(
         people.reverse(),
         wanted.map(({ name, email }) => [name.trim(), email]),
       );
-      const names = (await crm.list("companies", {})).items.map(({ name }) =>
-        name.toLowerCase(),
-      );
+      const names = (await crm.list("companies", {})).items.map(({ name }) => name.toLowerCase());
       assert.equal(new Set(names).size, names.length);
       assert.equal((await crm.importPeople({ csv, commit: true })).added, 0);
     }),
@@ -298,8 +277,7 @@ test("a text is found by any part of it, in any case and Unicode form", async ()
   await fc.assert(
     fc.property(text, text, text, (before, part, after) => {
       const whole = fold(`${before} ${part} ${after}`);
-      for (const form of forms)
-        assert.ok(whole.includes(fold(part.normalize(form))));
+      for (const form of forms) assert.ok(whole.includes(fold(part.normalize(form))));
       assert.ok(whole.includes(fold(part.toUpperCase())));
       assert.equal(fold(whole), whole);
     }),

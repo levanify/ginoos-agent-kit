@@ -23,10 +23,7 @@ test("the record view shows the record, follows changes and empties itself when 
   const page = first((await kit.rpc("resources/read", { uri })).contents).text;
 
   // As Kit serves it, where the tools of every product have a word in front.
-  const html = page.replace(
-    "<title>",
-    '<meta name="agent-kit-tools" content="sales_"><title>',
-  );
+  const html = page.replace("<title>", '<meta name="agent-kit-tools" content="sales_"><title>');
   const calls: ToolCall[] = [];
   const tab = await browser.newPage();
   tab.setDefaultTimeout(8000);

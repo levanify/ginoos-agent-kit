@@ -28,8 +28,7 @@ const firstMember = Effect.fnUntraced(function* (
   );
 });
 
-const originOf = (origin: string | undefined, port: number) =>
-  origin ?? `http://localhost:${port}`;
+const originOf = (origin: string | undefined, port: number) => origin ?? `http://localhost:${port}`;
 /** Whether they come from Agent Access, or are only of this computer. */
 const services = Layer.unwrap(
   Effect.gen(function* () {

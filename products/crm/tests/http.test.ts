@@ -38,19 +38,15 @@ test("the document describes every route of the API and no other", async (t) => 
   const { db, url, a } = await local(t);
   const spec = await (await fetch(`${url}/openapi.json`)).json();
   assert.equal(spec.info.version, version);
-  const described = Object.entries<object>(spec.paths).flatMap(
-    ([path, methods]) =>
-      Object.keys(methods).map(
-        (method) => `${method.toUpperCase()} /v1${path}`,
-      ),
+  const described = Object.entries<object>(spec.paths).flatMap(([path, methods]) =>
+    Object.keys(methods).map((method) => `${method.toUpperCase()} /v1${path}`),
   );
   const { routes } = application(db, url);
   const offered = routes
     .filter(({ path }) => path.startsWith("/v1/") && !path.endsWith("*"))
     .flatMap(({ method, path }) =>
       (path.includes(":kind") ? kinds : [""]).map(
-        (kind) =>
-          `${method} ${path.replace(":kind", kind).replace(":id", "{id}")}`,
+        (kind) => `${method} ${path.replace(":kind", kind).replace(":id", "{id}")}`,
       ),
     );
   assert.deepEqual(described.sort(), [...new Set(offered)].sort());

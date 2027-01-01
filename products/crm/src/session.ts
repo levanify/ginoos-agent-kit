@@ -1,17 +1,10 @@
 /** Who asks, in which organization, and through what. Only src/people.ts makes one from a request. */
 import type { Entered as Let, Respond } from "@agent-kit/product/effect";
 import { Context, type Effect, Schema } from "effect";
-import type {
-  AccessAway,
-  Forbidden,
-  SignedOut,
-  Unauthorized,
-} from "./errors.ts";
+import type { AccessAway, Forbidden, SignedOut, Unauthorized } from "./errors.ts";
 import type { Me, Member } from "./model.ts";
 
-export const OrganizationId = Schema.String.pipe(
-  Schema.brand("OrganizationId"),
-);
+export const OrganizationId = Schema.String.pipe(Schema.brand("OrganizationId"));
 export type OrganizationId = typeof OrganizationId.Type;
 /** The id of a member in one organization. The same person has another one in the next. */
 export const MemberId = Schema.String.pipe(Schema.brand("MemberId"));
@@ -54,8 +47,6 @@ export class Door extends Context.Service<
     /** Answers the pages for signing in, and sends a browser there that has to. Null when it may go on. */
     readonly page: (request: Request) => Effect.Effect<Response | null, Shut>;
     /** The member who asks. `Respond` tells an agent how to sign in. */
-    readonly enter: (
-      request: Request,
-    ) => Effect.Effect<Entered, Shut | Respond>;
+    readonly enter: (request: Request) => Effect.Effect<Entered, Shut | Respond>;
   }
 >()("crm/Door") {}

@@ -3,13 +3,7 @@ import { signIn } from "./browser.ts";
 
 export const logo = (
   <div className="logo">
-    <svg
-      aria-hidden="true"
-      width="29"
-      height="29"
-      viewBox="0 0 32 32"
-      fill="currentColor"
-    >
+    <svg aria-hidden="true" width="29" height="29" viewBox="0 0 32 32" fill="currentColor">
       <path d="M0 28 13 4h7L7 28zM11 28l11-20 4 7-7 13zM23 28l5-9 4 9z" />
     </svg>
     Agent CRM
@@ -17,13 +11,7 @@ export const logo = (
 );
 
 /** What stands instead of the workspace. Only a CRM without Agent Access asks for a token. */
-export function Outside({
-  asksToken,
-  message,
-}: {
-  asksToken: boolean;
-  message: string;
-}) {
+export function Outside({ asksToken, message }: { asksToken: boolean; message: string }) {
   return (
     <main className="login">
       <form

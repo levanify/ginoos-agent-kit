@@ -38,10 +38,7 @@ test("a request asks only about the people it concerns, however many there are",
   const { id, alex, pat, api, asked, agent } = await team(t, 2500);
   const everybody = `organization:${id}`;
   const list = [[everybody], [everybody, 1000], [everybody, 2000]];
-  assert.deepEqual(await asked(() => api.workspace()), [
-    [alex.in(id)],
-    ...list,
-  ]);
+  assert.deepEqual(await asked(() => api.workspace()), [[alex.in(id)], ...list]);
   const { members } = await api.workspace();
   assert.equal(members.length, 2500);
   const ownerId = members.find(({ name }) => name === "Pat")?.id ?? "";
@@ -77,28 +74,20 @@ test("a request asks only about the people it concerns, however many there are",
     assert.deepEqual(await asked(work), both, String(work));
 
   t.mock.timers.tick(61_000);
-  assert.deepEqual(
-    await asked(() => agent(alex, id).call("crm_settings", {})),
-    [...self, ...list],
-  );
+  assert.deepEqual(await asked(() => agent(alex, id).call("crm_settings", {})), [...self, ...list]);
 });
 
 test("many open pages read the list of everybody once, and a failure is not kept", async (t) => {
   const { id, alex, api, asked, access } = await team(t, 3);
-  const pages = () =>
-    Promise.all(Array.from({ length: 5 }, () => api.workspace()));
+  const pages = () => Promise.all(Array.from({ length: 5 }, () => api.workspace()));
   const questions = (await asked(pages)).flat();
   assert.equal(questions.filter((one) => one === alex.in(id)).length, 5);
-  assert.equal(
-    questions.filter((one) => one === `organization:${id}`).length,
-    1,
-  );
+  assert.equal(questions.filter((one) => one === `organization:${id}`).length, 1);
 
   t.mock.timers.tick(61_000);
   const { call } = access;
   access.call = (operation, input) => {
-    if (JSON.stringify(input).includes("organization:"))
-      return Promise.resolve([]) as never;
+    if (JSON.stringify(input).includes("organization:")) return Promise.resolve([]) as never;
     return call(operation, input);
   };
   await assert.rejects(api.workspace(), { code: "unavailable" });
@@ -149,9 +138,7 @@ test("whoever left is out and gets nothing new, even while Agent Access still re
   access.who = async (request) =>
     request.headers.get("cookie") === pat.cookie ? remembered[0] : who(request);
   access.agent = async (request) =>
-    request.headers.get("authorization") === token.authorization
-      ? remembered[1]
-      : asAgent(request);
+    request.headers.get("authorization") === token.authorization ? remembered[1] : asAgent(request);
 
   // The list of everybody was read a moment ago and still has them. The change asks again.
   const task = { name: "Call", due, ownerId: me.id };
@@ -176,10 +163,7 @@ test("a list that ends early makes nobody a former member", async (t) => {
   t.mock.timers.tick(61_000);
   const { call } = access;
   // As an older Agent Access, which gives the first people whatever is asked.
-  access.call = (async (
-    operation: "members",
-    input: { principals: Principal[] },
-  ) => {
+  access.call = (async (operation: "members", input: { principals: Principal[] }) => {
     const answers = await call(operation, input);
     if (input.principals[0] !== `organization:${id}`) return answers;
     return answers.map((one) => ({
@@ -211,8 +195,5 @@ test("somebody who joins while the list of everybody is read stays a member", as
     return answers;
   }) as typeof call;
   const { members } = await api.workspace();
-  assert.deepEqual(members.map(({ name, former }) => [name, former]).at(-1), [
-    "Robin",
-    undefined,
-  ]);
+  assert.deepEqual(members.map(({ name, former }) => [name, former]).at(-1), ["Robin", undefined]);
 });

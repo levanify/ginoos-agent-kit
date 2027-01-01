@@ -10,15 +10,7 @@ import { layerFrom } from "@agent-access/client/effect";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
 import { serve as listen } from "@agent-kit/product/effect/node";
-import {
-  type Context,
-  Effect,
-  Exit,
-  Layer,
-  Redacted,
-  Schema,
-  Scope,
-} from "effect";
+import { type Context, Effect, Exit, Layer, Redacted, Schema, Scope } from "effect";
 import { CrmClient, CrmError } from "../src/client.ts";
 import { Crm } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
@@ -27,13 +19,7 @@ import { Directory } from "../src/directory.ts";
 import { alone, together } from "../src/live.ts";
 import { membersIn } from "../src/members.ts";
 import type { Kind } from "../src/model.ts";
-import {
-  Caller,
-  LOCAL,
-  MemberId,
-  OrganizationId,
-  type Session,
-} from "../src/session.ts";
+import { Caller, LOCAL, MemberId, OrganizationId, type Session } from "../src/session.ts";
 import { type Rows, Stored } from "../src/stored.ts";
 import { appAt } from "../src/web.ts";
 
@@ -63,10 +49,7 @@ export async function place(t: TestContext) {
     /** Whether several processes can use it at once. */
     server,
     /** The settings that name it. */
-    env: (server ? { DATABASE_URL: url } : { CRM_DB: folder }) as Record<
-      string,
-      string
-    >,
+    env: (server ? { DATABASE_URL: url } : { CRM_DB: folder }) as Record<string, string>,
     /** Has it for some work, and closes it, because a folder is for one process at a time. */
     async use<T>(work: (db: Database) => Promise<T>): Promise<T> {
       const db = await Database.open(server ? url : folder);
@@ -81,12 +64,10 @@ export async function place(t: TestContext) {
 type Run = <A, E>(work: Effect.Effect<A, E>) => Promise<A>;
 /** Rows in a transaction, for a test that waits for promises in between. */
 const waiting = ({ all, one, run }: Rows, runPromise: Run) => ({
-  all: <T extends object = Record<string, unknown>>(
-    ...statement: Parameters<Rows["run"]>
-  ) => runPromise(all<T>(...statement)),
-  get: <T extends object = Record<string, unknown>>(
-    ...statement: Parameters<Rows["run"]>
-  ) => runPromise(one<T>(...statement)),
+  all: <T extends object = Record<string, unknown>>(...statement: Parameters<Rows["run"]>) =>
+    runPromise(all<T>(...statement)),
+  get: <T extends object = Record<string, unknown>>(...statement: Parameters<Rows["run"]>) =>
+    runPromise(one<T>(...statement)),
   run: (...statement: Parameters<Rows["run"]>) => runPromise(run(...statement)),
 });
 type Waiting = ReturnType<typeof waiting>;
@@ -121,12 +102,9 @@ const membersWaiting = (rows: Rows, runPromise: Run) => {
       const { id, token } = await runPromise(members.add(name, role));
       return { id, token: Redacted.value(token) };
     },
-    setRole: (id: string, role: string) =>
-      runPromise(members.setRole(id, role)),
-    ofToken: (token: string) =>
-      runPromise(members.ofToken(Redacted.make(token))),
-    rotate: async (id: string) =>
-      Redacted.value(await runPromise(members.rotate(id))),
+    setRole: (id: string, role: string) => runPromise(members.setRole(id, role)),
+    ofToken: (token: string) => runPromise(members.ofToken(Redacted.make(token))),
+    rotate: async (id: string) => Redacted.value(await runPromise(members.rotate(id))),
     revoke: (id: string) => runPromise(members.revoke(id)),
   };
 };
@@ -151,9 +129,7 @@ export function crmOf(db: Database, organization: string, id: string) {
     organization: OrganizationId.make(organization),
     ...{ member: MemberId.make(id), write: true, via: "api" },
   };
-  const ask = <T, E>(
-    work: (crm: Crm["Service"]) => Effect.Effect<T, E, Caller>,
-  ) =>
+  const ask = <T, E>(work: (crm: Crm["Service"]) => Effect.Effect<T, E, Caller>) =>
     db.run(
       Effect.gen(function* () {
         const crm = yield* Crm;
@@ -165,42 +141,27 @@ export function crmOf(db: Database, organization: string, id: string) {
       }).pipe(Effect.provide(servicesHere)),
     );
   return {
-    list: <K extends Kind>(kind: K, filter: object) =>
-      ask((crm) => crm.list(kind, filter)),
-    get: <K extends Kind>(kind: K, id: string) =>
-      ask((crm) => crm.get(kind, id)),
-    context: <K extends Kind>(kind: K, id: string) =>
-      ask((crm) => crm.context(kind, id)),
+    list: <K extends Kind>(kind: K, filter: object) => ask((crm) => crm.list(kind, filter)),
+    get: <K extends Kind>(kind: K, id: string) => ask((crm) => crm.get(kind, id)),
+    context: <K extends Kind>(kind: K, id: string) => ask((crm) => crm.context(kind, id)),
     history: (kind: Kind, id: string) => ask((crm) => crm.history(kind, id)),
     create: <K extends Kind>(kind: K, data: unknown, key?: string) =>
       ask((crm) => crm.create(kind, data, key)),
-    update: <K extends Kind>(
-      kind: K,
-      id: string,
-      data: unknown,
-      key?: string,
-    ) => ask((crm) => crm.update(kind, id, data, key)),
-    importPeople: (data: unknown, key?: string) =>
-      ask((crm) => crm.importPeople(data, key)),
+    update: <K extends Kind>(kind: K, id: string, data: unknown, key?: string) =>
+      ask((crm) => crm.update(kind, id, data, key)),
+    importPeople: (data: unknown, key?: string) => ask((crm) => crm.importPeople(data, key)),
     workspace: () => ask((crm) => crm.workspace),
-    followUps: (wanted: { ownerId?: string }) =>
-      ask((crm) => crm.followUps(wanted)),
+    followUps: (wanted: { ownerId?: string }) => ask((crm) => crm.followUps(wanted)),
   };
 }
 /** Fills the CRM as `--demo` does. */
 export const seeded = (db: Database, id: string) =>
   db.run(Effect.provide(seed(MemberId.make(id)), servicesHere));
 /** What one server knows of the people of an organization. Each call makes another server. */
-export async function directoryOf(
-  db: Database,
-  access: People,
-  organization: string,
-) {
+export async function directoryOf(db: Database, access: People, organization: string) {
   const id = OrganizationId.make(organization);
   const layer = Directory.layer.pipe(Layer.provide(layerFrom(access)));
-  const directory = await db.run(
-    Effect.scoped(Effect.provide(Effect.service(Directory), layer)),
-  );
+  const directory = await db.run(Effect.scoped(Effect.provide(Effect.service(Directory), layer)));
   return {
     readAll: () => db.run(directory.readAll(id)),
     memberOf: (person: string) => db.run(directory.memberOf(id, person)),
@@ -209,8 +170,7 @@ export async function directoryOf(
 /** The code of a refusal, from the services or from the client. Anything else is thrown on. */
 export function codeOf(error: unknown): string {
   if (error instanceof CrmError) return error.code;
-  if (error instanceof Error && "code" in error && "status" in error)
-    return String(error.code);
+  if (error instanceof Error && "code" in error && "status" in error) return String(error.code);
   throw error;
 }
 
@@ -223,17 +183,11 @@ async function freePort() {
   return port;
 }
 /** Serves a database on a free port, as the program does. Its address is known before Agent Access is made for it. */
-export async function serve(
-  t: TestContext,
-  db: Database,
-  peopleAt?: (origin: string) => People,
-) {
+export async function serve(t: TestContext, db: Database, peopleAt?: (origin: string) => People) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const people = peopleAt?.(origin);
-  const services = people
-    ? together(origin).pipe(Layer.provide(layerFrom(people)))
-    : alone;
+  const services = people ? together(origin).pipe(Layer.provide(layerFrom(people))) : alone;
   const scope = Scope.makeUnsafe();
   t.after(() => Effect.runPromise(Scope.close(scope, Exit.void)));
   await db.run(
@@ -289,17 +243,11 @@ const Reply = Schema.Struct({
       ),
     ),
     resources: Schema.optional(
-      Schema.Array(
-        Schema.Struct({ uri: Schema.String, mimeType: Schema.String }),
-      ),
+      Schema.Array(Schema.Struct({ uri: Schema.String, mimeType: Schema.String })),
     ),
-    contents: Schema.optional(
-      Schema.Array(Schema.Struct({ text: Schema.String })),
-    ),
+    contents: Schema.optional(Schema.Array(Schema.Struct({ text: Schema.String }))),
     content: Schema.optional(
-      Schema.Array(
-        Schema.StructWithRest(Schema.Struct({ text: Schema.String }), [Things]),
-      ),
+      Schema.Array(Schema.StructWithRest(Schema.Struct({ text: Schema.String }), [Things])),
     ),
     isError: Schema.optional(Schema.Boolean),
     structuredContent: Schema.optional(
@@ -363,11 +311,7 @@ export async function organizations(t: TestContext, given?: Database) {
       name: "Planner",
     });
     if (kit) passes.set(token, kit);
-    const send = (
-      method: string,
-      params: object = {},
-      headers: Record<string, string> = {},
-    ) =>
+    const send = (method: string, params: object = {}, headers: Record<string, string> = {}) =>
       fetch(`${url}/mcp`, {
         method: "POST",
         headers: {
@@ -378,11 +322,8 @@ export async function organizations(t: TestContext, given?: Database) {
         },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       });
-    const rpc = async (
-      method: string,
-      params?: object,
-      headers?: Record<string, string>,
-    ) => replyOf(await (await send(method, params, headers)).json());
+    const rpc = async (method: string, params?: object, headers?: Record<string, string>) =>
+      replyOf(await (await send(method, params, headers)).json());
     return {
       token,
       api: new CrmClient(url, token),

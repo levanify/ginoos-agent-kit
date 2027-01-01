@@ -2,13 +2,7 @@ import { History, Pencil } from "lucide-react";
 import { kinds, type Member, type Workspace } from "../src/model.ts";
 import { linksOf } from "../src/rules.ts";
 import { money } from "../src/views.tsx";
-import {
-  type Draft,
-  type Editing,
-  type Item,
-  itemsOf,
-  labels,
-} from "./names.ts";
+import { type Draft, type Editing, type Item, itemsOf, labels } from "./names.ts";
 import { RecordLink } from "./record-link.tsx";
 import { tell } from "./store.ts";
 
@@ -49,8 +43,7 @@ function draftFrom({ kind, record }: Item): Draft {
   }
 }
 function shown(key: string, value: unknown, r: Draft, members: Member[]) {
-  if (key === "ownerId")
-    return members.find((member) => member.id === value)?.name;
+  if (key === "ownerId") return members.find((member) => member.id === value)?.name;
   if (key === "amount") return money(r.amount ?? 0, r.currency);
   if (key === "occurredAt") return new Date(String(value)).toLocaleString();
   return typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -61,8 +54,7 @@ export function Detail({ w, item }: { w: Workspace; item: Item }) {
   const { record } = item;
   const r: Draft = record;
   const writes = w.me.role === "editor";
-  const nameOf = (id: string) =>
-    w.members.find((member) => member.id === id)?.name;
+  const nameOf = (id: string) => w.members.find((member) => member.id === id)?.name;
   const related = itemsOf(w).filter(
     ({ record: other }: { record: Draft & { id: string } }) =>
       linksOf(other).includes(record.id) || linksOf(r).includes(other.id),
@@ -80,11 +72,7 @@ export function Detail({ w, item }: { w: Workspace; item: Item }) {
             Edit
           </button>
         )}
-        <button
-          type="button"
-          className="outline"
-          onClick={() => tell({ is: "ask history" })}
-        >
+        <button type="button" className="outline" onClick={() => tell({ is: "ask history" })}>
           <History size={16} />
           History
         </button>
@@ -101,9 +89,7 @@ export function Detail({ w, item }: { w: Workspace; item: Item }) {
           <button
             type="button"
             className="outline"
-            onClick={() =>
-              edit({ kind: "interactions", draft: draftFrom(item) })
-            }
+            onClick={() => edit({ kind: "interactions", draft: draftFrom(item) })}
           >
             + Log
           </button>
@@ -111,10 +97,7 @@ export function Detail({ w, item }: { w: Workspace; item: Item }) {
       </div>
       <dl>
         {Object.entries(record)
-          .filter(
-            ([key, value]) =>
-              !HIDDEN.has(key) && value !== null && value !== "",
-          )
+          .filter(([key, value]) => !HIDDEN.has(key) && value !== null && value !== "")
           .map(([key, value]) => (
             <div key={key}>
               <dt>{key}</dt>
@@ -122,11 +105,7 @@ export function Detail({ w, item }: { w: Workspace; item: Item }) {
             </div>
           ))}
       </dl>
-      {r.team && (
-        <p>
-          Restricted deal · {r.team.map(nameOf).join(", ") || "Creator only"}
-        </p>
-      )}
+      {r.team && <p>Restricted deal · {r.team.map(nameOf).join(", ") || "Creator only"}</p>}
       {r.roles?.map(({ role, personId }) => (
         <p key={`${personId} ${role}`}>
           {role} · {w.people.find((person) => person.id === personId)?.name}
@@ -146,8 +125,7 @@ export function Detail({ w, item }: { w: Workspace; item: Item }) {
         );
       })}
       <small>
-        Updated {new Date(record.updatedAt).toLocaleString()} · v
-        {record.version}
+        Updated {new Date(record.updatedAt).toLocaleString()} · v{record.version}
       </small>
     </>
   );

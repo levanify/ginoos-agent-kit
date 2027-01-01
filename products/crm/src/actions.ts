@@ -7,15 +7,7 @@
 import { action, reply } from "@agent-kit/product/effect";
 import { int, isoDate, nothing, uuid } from "@agent-kit/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
-import {
-  ContextOf,
-  Everything,
-  History,
-  Imported,
-  ListOf,
-  RowOf,
-  SettingsNow,
-} from "./answers.ts";
+import { ContextOf, Everything, History, Imported, ListOf, RowOf, SettingsNow } from "./answers.ts";
 import { Crm } from "./crm.ts";
 import {
   AccessAway,
@@ -61,10 +53,7 @@ const nouns = {
 } as const satisfies Record<Kind, string>;
 
 const kind = Schema.Literals(kinds);
-const key = Schema.String.check(
-  Schema.isMinCodePoints(1),
-  Schema.isMaxCodePoints(160),
-).annotate({
+const key = Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(160)).annotate({
   description: "Unique intent key. Reuse only for an identical retry.",
 });
 const reads = {
@@ -138,12 +127,7 @@ export const tools = [
       kind,
       q: optional(Schema.String),
       related: optional(uuid),
-      limit: optional(
-        int.check(
-          Schema.isGreaterThanOrEqualTo(1),
-          Schema.isLessThanOrEqualTo(100),
-        ),
-      ),
+      limit: optional(int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(100))),
       offset: optional(int.check(Schema.isGreaterThanOrEqualTo(0))),
       ownerId: optional(uuid),
     },
@@ -193,8 +177,7 @@ export const tools = [
   action({
     ...reads,
     name: "follow_ups",
-    description:
-      "List actionable, unsnoozed tasks by due date. Defaults to your tasks.",
+    description: "List actionable, unsnoozed tasks by due date. Defaults to your tasks.",
     input: {
       ownerId: optional(uuid),
       dueThrough: optional(isoDate),
@@ -331,8 +314,7 @@ export const bodyOf = (name: string): Schema.Constraint | undefined => {
   if (name === "import_people") return Sheet;
   for (const kind of kinds) {
     if (name === creates[kind]) return Creates[kind];
-    if (name === updates[kind])
-      return Schema.Struct({ version: positive, changes: Edits[kind] });
+    if (name === updates[kind]) return Schema.Struct({ version: positive, changes: Edits[kind] });
   }
   return undefined;
 };

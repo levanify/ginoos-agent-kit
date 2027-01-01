@@ -5,8 +5,7 @@ import { Effect, Layer } from "effect";
 import { databaseAt, type Place } from "./live.ts";
 import { Stored } from "./stored.ts";
 
-const layerOf = (place: Place) =>
-  Stored.layer.pipe(Layer.provideMerge(databaseAt(place)));
+const layerOf = (place: Place) => Stored.layer.pipe(Layer.provideMerge(databaseAt(place)));
 type Holds = Stored | Open;
 
 export class Database {
@@ -15,10 +14,7 @@ export class Database {
     this.#bridge = bridge(layerOf(place));
   }
   /** `url` is a server, a folder, `memory:` or the SQLite file of an earlier version. */
-  static open(
-    url: string,
-    options: Omit<Place, "url"> = {},
-  ): Promise<Database> {
+  static open(url: string, options: Omit<Place, "url"> = {}): Promise<Database> {
     const database = new Database({ ...options, url });
     return database.run(Effect.succeed(database));
   }

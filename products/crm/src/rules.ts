@@ -19,9 +19,7 @@ export function dayAt(now: Date, offset = 0, zone?: string): string {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
-  return new Date(Date.parse(local) + 86400000 * offset)
-    .toISOString()
-    .slice(0, 10);
+  return new Date(Date.parse(local) + 86400000 * offset).toISOString().slice(0, 10);
 }
 /** What there is to do, by date and then priority. */
 export const openAt = (now: Date, tasks: Row<"tasks">[]): Row<"tasks">[] =>
@@ -33,6 +31,5 @@ export const openAt = (now: Date, tasks: Row<"tasks">[]): Row<"tasks">[] =>
     )
     .sort(
       (a, b) =>
-        a.due.localeCompare(b.due) ||
-        Number(b.priority === "High") - Number(a.priority === "High"),
+        a.due.localeCompare(b.due) || Number(b.priority === "High") - Number(a.priority === "High"),
     );

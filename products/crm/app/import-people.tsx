@@ -22,9 +22,7 @@ export function ImportPeople({
         type="file"
         accept=".csv"
         aria-label="CSV file"
-        onChange={(event) =>
-          tell({ is: "choose file", file: event.target.files?.[0] })
-        }
+        onChange={(event) => tell({ is: "choose file", file: event.target.files?.[0] })}
       />
       {(why || error) && <p role="alert">{why || error}</p>}
       {file && !ended && (
@@ -35,9 +33,7 @@ export function ImportPeople({
             className="primary"
             onClick={() => tell({ is: "import", key: crypto.randomUUID() })}
           >
-            Import{" "}
-            {file.preview.rows.filter((row) => row.result === "New").length} new
-            people
+            Import {file.preview.rows.filter((row) => row.result === "New").length} new people
           </button>
           {file.preview.rows.map((row) => (
             <p key={`${row.name} ${row.email} ${row.result}`}>

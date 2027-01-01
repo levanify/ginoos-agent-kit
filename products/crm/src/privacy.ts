@@ -24,12 +24,10 @@ const {
   options: { organization: { type: "string" } },
 });
 const start = Effect.gen(function* () {
-  if (action !== "review" && !(action === "restrict" && id))
-    return yield* usage;
+  if (action !== "review" && !(action === "restrict" && id)) return yield* usage;
   const work = Effect.gen(function* () {
     const rows = (yield* Stored).of(OrganizationId.make(organization));
-    if (action !== "restrict" || !id)
-      return yield* Console.table(yield* rows.read(review));
+    if (action !== "restrict" || !id) return yield* Console.table(yield* rows.read(review));
     yield* rows.write((all) => restrict(all, id, Number(version)));
     yield* Console.log("Restricted linked task to its creator:", id);
   });

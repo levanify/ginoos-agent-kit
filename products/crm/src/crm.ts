@@ -1,23 +1,12 @@
 /** What one member can do in one organization. HTTP, MCP and the demo all go through here. */
 import { createHash } from "node:crypto";
-import {
-  type DatabaseError,
-  once,
-  type Receipts,
-} from "@agent-kit/database/effect";
+import { type DatabaseError, once, type Receipts } from "@agent-kit/database/effect";
 import { newId } from "@agent-kit/product/effect";
 import { int, isoDate, record } from "@agent-kit/product/effect/schema";
 import { Context, DateTime, Effect, Layer, Result, Schema } from "effect";
 import { Imported, RowOf } from "./answers.ts";
 import { Directory } from "./directory.ts";
-import {
-  Forbidden,
-  Invalid,
-  KeyReused,
-  KeyWithdrawn,
-  type NotFound,
-  Stale,
-} from "./errors.ts";
+import { Forbidden, Invalid, KeyReused, KeyWithdrawn, type NotFound, Stale } from "./errors.ts";
 import { importPeople, linesOf } from "./import.ts";
 import { membersIn } from "./members.ts";
 import {
@@ -95,9 +84,7 @@ const load = Effect.fnUntraced(function* (rows: Rows, session: Session) {
   // One statement, so that no record is there without those that decide who sees it. Latest change first.
   const found = yield* rows
     .rows(StoredRecord)
-    .all(
-      "SELECT id,kind,body FROM records WHERE organization=$1 ORDER BY changed DESC",
-    );
+    .all("SELECT id,kind,body FROM records WHERE organization=$1 ORDER BY changed DESC");
   // After the records, so everybody whom they name is there.
   const members = yield* membersIn(rows).list;
   const me = yield* Effect.fromResult(
@@ -110,11 +97,7 @@ const load = Effect.fnUntraced(function* (rows: Rows, session: Session) {
   return new Records({ rows: found, members, me, now });
 });
 /** Writes everything that changed at once, so a large import does not hold the organization for long. */
-const store = Effect.fnUntraced(function* (
-  rows: Rows,
-  { changed, me }: Records,
-  via: string,
-) {
+const store = Effect.fnUntraced(function* (rows: Rows, { changed, me }: Records, via: string) {
   if (!changed.length) return;
   const ids = changed.map(({ record }) => record.id);
   const bodies = changed.map(({ record }) => JSON.stringify(record));
@@ -151,20 +134,18 @@ const receiptsOf = <A>(
     find: Effect.fnUntraced(function* (key) {
       const receipt = yield* rows
         .rows(Receipt)
-        .one(
-          "SELECT digest,result FROM receipts WHERE organization=$1 AND actor=$2 AND key=$3",
-          [member, key],
-        );
+        .one("SELECT digest,result FROM receipts WHERE organization=$1 AND actor=$2 AND key=$3", [
+          member,
+          key,
+        ]);
       if (!receipt) return undefined;
       if (receipt.result === null)
         return yield* new KeyWithdrawn({
           message: "Receipt withdrawn after a privacy change.",
         });
       // We wrote it, so one that cannot be read is a mistake of ours.
-      const first = yield* Effect.catchTag(
-        stored(receipt.result),
-        "SchemaError",
-        (error) => Effect.die(error),
+      const first = yield* Effect.catchTag(stored(receipt.result), "SchemaError", (error) =>
+        Effect.die(error),
       );
       return { print: receipt.digest, answer: first };
     }),
@@ -188,14 +169,10 @@ const matches = (record: Filterable, wanted: typeof Filters.Type) =>
   (!wanted.related || linksOf(record).includes(wanted.related)) &&
   (!wanted.ownerId || record.ownerId === wanted.ownerId) &&
   (!wanted.status || record.status === wanted.status) &&
-  (!wanted.dueThrough ||
-    (record.due !== undefined && record.due <= wanted.dueThrough));
+  (!wanted.dueThrough || (record.due !== undefined && record.due <= wanted.dueThrough));
 
 type Reads<A, E = never> = Effect.Effect<A, E | Shut, Caller>;
-type Writes<A, E = never> = Reads<
-  A,
-  E | Invalid | NotFound | KeyReused | KeyWithdrawn
->;
+type Writes<A, E = never> = Reads<A, E | Invalid | NotFound | KeyReused | KeyWithdrawn>;
 
 export class Crm extends Context.Service<
   Crm,
@@ -205,27 +182,15 @@ export class Crm extends Context.Service<
     readonly settings: Reads<Settings>;
     readonly workspace: Reads<Workspace>;
     /** What a member has to do now, their own when nobody is named. */
-    readonly followUps: (
-      wanted: typeof FollowUps.Type,
-    ) => Reads<Row<"tasks">[]>;
+    readonly followUps: (wanted: typeof FollowUps.Type) => Reads<Row<"tasks">[]>;
     readonly list: <K extends Kind>(
       kind: K,
       filter: unknown,
     ) => Reads<{ total: number; items: Row<K>[] }, Invalid>;
-    readonly get: <K extends Kind>(
-      kind: K,
-      id: string,
-    ) => Reads<Row<K>, NotFound>;
-    readonly context: <K extends Kind>(
-      kind: K,
-      id: string,
-    ) => Reads<Brief<K>, NotFound>;
+    readonly get: <K extends Kind>(kind: K, id: string) => Reads<Row<K>, NotFound>;
+    readonly context: <K extends Kind>(kind: K, id: string) => Reads<Brief<K>, NotFound>;
     readonly history: (kind: Kind, id: string) => Reads<Change[], NotFound>;
-    readonly create: <K extends Kind>(
-      kind: K,
-      data: unknown,
-      key?: string,
-    ) => Writes<Row<K>>;
+    readonly create: <K extends Kind>(kind: K, data: unknown, key?: string) => Writes<Row<K>>;
     /** `data` is the version that was read and the fields to change. */
     readonly update: <K extends Kind>(
       kind: K,
@@ -243,9 +208,7 @@ export class Crm extends Context.Service<
       const directory = yield* Directory;
       const asking = Effect.flatMap(Caller, ({ session }) => session);
 
-      const reading = <A, E>(
-        work: (records: Records) => Result.Result<A, E>,
-      ): Reads<A, E> =>
+      const reading = <A, E>(work: (records: Records) => Result.Result<A, E>): Reads<A, E> =>
         Effect.flatMap(asking, (session) =>
           stored.of(session.organization).read((rows) =>
             Effect.gen(function* () {
@@ -293,16 +256,12 @@ export class Crm extends Context.Service<
             const id = key || undefined;
             if (id !== undefined) yield* Effect.fromResult(read(Key, id));
             const receipts = receiptsOf(rows, me.id, answer);
-            return yield* once(
-              { id, print, reused: "refuse", receipts },
-              change,
-            );
+            return yield* once({ id, print, reused: "refuse", receipts }, change);
           }).pipe(
             Effect.catchTag("ChangeIdReused", () =>
               Effect.fail(
                 new KeyReused({
-                  message:
-                    "Idempotency key already used for a different request",
+                  message: "Idempotency key already used for a different request",
                 }),
               ),
             ),
@@ -333,16 +292,10 @@ export class Crm extends Context.Service<
         settings,
         workspace: Effect.gen(function* () {
           const known = yield* settings;
-          const records = yield* reading((all) =>
-            Result.succeed(everything(all)),
-          );
+          const records = yield* reading((all) => Result.succeed(everything(all)));
           return { ...known, ...records };
         }).pipe(Effect.withSpan("Crm.workspace")),
-        followUps: Effect.fn("Crm.followUps")(function* ({
-          ownerId,
-          dueThrough,
-          personId,
-        }) {
+        followUps: Effect.fn("Crm.followUps")(function* ({ ownerId, dueThrough, personId }) {
           const now = DateTime.toDateUtc(yield* DateTime.now);
           return yield* reading((records) =>
             Result.succeed(
@@ -370,9 +323,7 @@ export class Crm extends Context.Service<
             });
           });
         }),
-        get: Effect.fn("Crm.get")((kind, id) =>
-          reading((records) => records.get(kind, id)),
-        ),
+        get: Effect.fn("Crm.get")((kind, id) => reading((records) => records.get(kind, id))),
         context: Effect.fn("Crm.context")((kind, id) =>
           reading((records) => briefOf(records, kind, id)),
         ),
@@ -404,11 +355,8 @@ export class Crm extends Context.Service<
             }),
           ),
         update: (kind, id, data, key) =>
-          writing(
-            ["PATCH", `/${kind}/${id}`, data],
-            key,
-            RowOf(kind),
-            (records) => Effect.fromResult(edited(records, kind, id, data)),
+          writing(["PATCH", `/${kind}/${id}`, data], key, RowOf(kind), (records) =>
+            Effect.fromResult(edited(records, kind, id, data)),
           ),
         importPeople: (data, key) =>
           writing(["POST", "/import", data], key, Imported, (records) =>
@@ -464,9 +412,7 @@ const edited = <K extends Kind>(
         }),
       );
     if ("followUp" in changes)
-      return yield* Result.fail(
-        new Invalid({ message: "Create a linked task instead" }),
-      );
+      return yield* Result.fail(new Invalid({ message: "Create a linked task instead" }));
     const {
       id: _id,
       createdAt: _createdAt,

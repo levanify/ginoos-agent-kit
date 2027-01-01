@@ -8,18 +8,10 @@ import { Database as Open } from "@agent-kit/database/effect";
 import { Effect } from "effect";
 import { Database } from "../src/database.ts";
 import { LOCAL } from "../src/session.ts";
-import {
-  crmOf,
-  type Members,
-  membersOf,
-  place,
-  rowsOf,
-  temporary,
-} from "./crew.ts";
+import { crmOf, type Members, membersOf, place, rowsOf, temporary } from "./crew.ts";
 import { run } from "./shell.ts";
 
-const tokenIn = (text: string) =>
-  /token: '([0-9a-f]{64})'/.exec(text)?.[1] ?? "";
+const tokenIn = (text: string) => /token: '([0-9a-f]{64})'/.exec(text)?.[1] ?? "";
 
 test("members are added, listed, changed, rotated and revoked on the server", async (t) => {
   const { env, folder, server, use } = await place(t);
@@ -37,43 +29,28 @@ test("members are added, listed, changed, rotated and revoked on the server", as
   assert.equal(added.status, 0, added.stderr);
   member("add", "Observer", "viewer");
   const [assistant, observer] = await inside((members) => members.list());
-  assert.deepEqual(
-    [assistant?.name, assistant?.role],
-    ["Sales assistant", "editor"],
-  );
+  assert.deepEqual([assistant?.name, assistant?.role], ["Sales assistant", "editor"]);
   assert.deepEqual([observer?.name, observer?.role], ["Observer", "viewer"]);
   const id = assistant?.id ?? "";
-  const ofToken = (token: string) =>
-    inside((members) => members.ofToken(token));
+  const ofToken = (token: string) => inside((members) => members.ofToken(token));
   const now = () => inside((members) => members.get(id));
   const old = tokenIn(added.stdout);
   assert.equal(await ofToken(old), id);
-  assert.match(
-    member("list").stdout,
-    /Sales assistant.*editor[\s\S]*Observer.*viewer/,
-  );
+  assert.match(member("list").stdout, /Sales assistant.*editor[\s\S]*Observer.*viewer/);
 
   member("role", id, "viewer");
   assert.equal((await now())?.role, "viewer");
   assert.notEqual(member("role", id, "owner").status, 0);
 
   const rotated = /[0-9a-f]{64}/.exec(member("rotate", id).stdout)?.[0] ?? "";
-  assert.deepEqual(
-    [await ofToken(old), await ofToken(rotated)],
-    [undefined, id],
-  );
+  assert.deepEqual([await ofToken(old), await ofToken(rotated)], [undefined, id]);
 
   assert.equal(member("revoke", id).status, 0);
   assert.equal(await ofToken(rotated), undefined);
   assert.equal((await now())?.former, true);
 
   // With Agent Access, who belongs to an organization is not decided here.
-  for (const args of [
-    ["add", "X"],
-    ["rotate", id],
-    ["revoke", id],
-    ["unknown"],
-  ]) {
+  for (const args of [["add", "X"], ["rotate", id], ["revoke", id], ["unknown"]]) {
     const refused = member("--organization", "org_team", ...args);
     assert.notEqual(refused.status, 0);
     assert.match(refused.stderr, /Expected one of/);
@@ -94,9 +71,7 @@ test("a backup of the built-in database holds everything, starts a new one, and 
   execFileSync("tar", ["-xf", copy, "-C", restored]);
   const db = await Database.open(restored);
   t.after(() => db.close());
-  const member = await membersOf(db, LOCAL, (members) =>
-    members.ofToken(tokenIn(stdout)),
-  );
+  const member = await membersOf(db, LOCAL, (members) => members.ofToken(tokenIn(stdout)));
   assert.ok(member);
 
   assert.notEqual(run("backup", [copy], env).status, 0);
@@ -130,8 +105,7 @@ test("old linked tasks are found and restricted on the server", async (t) => {
       followUp: { name: "Send deck", due: "2026-05-03" },
     }),
   );
-  const isPrivate = async () =>
-    (await withCrm((crm) => crm.get("tasks", followUpId))).private;
+  const isPrivate = async () => (await withCrm((crm) => crm.get("tasks", followUpId))).private;
   const privacy = (...args: string[]) => run("privacy", args, env);
   assert.match(privacy("review").stdout, new RegExp(followUpId));
   assert.doesNotMatch(
@@ -166,12 +140,7 @@ test("a restricted task is hidden with its history, once, and only in its own or
     });
     const { id: alone } = await crm.create("tasks", followUp);
     // Pat has it now, and would go on seeing it.
-    await crm.update(
-      "tasks",
-      open,
-      { version: 1, changes: { ownerId: pat } },
-      "second",
-    );
+    await crm.update("tasks", open, { version: 1, changes: { ownerId: pat } }, "second");
     const other = await crm.create("companies", { name: "Lumen" }, "third");
     return { alex, pat, open, closed, alone, other };
   });
@@ -186,10 +155,7 @@ test("a restricted task is hidden with its history, once, and only in its own or
     [["restrict", made.closed, "1"], "Expected a non-private linked task"],
     [["restrict", made.open], "Version changed. Review the task again."],
     [["restrict", made.open, "1"], "Version changed. Review the task again."],
-    [
-      ["--organization", "org_team", "restrict", made.open, "2"],
-      "Unknown task",
-    ],
+    [["--organization", "org_team", "restrict", made.open, "2"], "Unknown task"],
     [["restrict"], "Expected one of\n  review\n  restrict TASK_ID VERSION"],
     [["forget", made.open], "With --organization ID for an organization of"],
   ] as const) {
@@ -198,10 +164,7 @@ test("a restricted task is hidden with its history, once, and only in its own or
     assert.ok(refused.stderr.includes(says), refused.stderr);
   }
   const done = privacy("restrict", made.open, "2");
-  assert.equal(
-    done.stdout,
-    `Restricted linked task to its creator: ${made.open}\n`,
-  );
+  assert.equal(done.stdout, `Restricted linked task to its creator: ${made.open}\n`);
   assert.match(privacy("restrict", made.open, "3").stderr, /non-private/);
 
   await use(async (db) => {
@@ -213,31 +176,15 @@ test("a restricted task is hidden with its history, once, and only in its own or
     await assert.rejects(pat.context("tasks", made.open), hidden);
     assert.equal((await pat.list("tasks", {})).items.length, 1);
     const task = await alex.get("tasks", made.open);
-    assert.deepEqual(
-      [task.private, task.ownerId, task.version],
-      [true, made.alex, 3],
-    );
+    assert.deepEqual([task.private, task.ownerId, task.version], [true, made.alex, 3]);
     // The answer that held the task is gone, and its key stays taken. Others stay, also the one that only names it.
     const withdrawn = { code: "key_withdrawn", status: 409 };
     const edit = { version: 1, changes: { ownerId: made.pat } };
-    await assert.rejects(
-      alex.update("tasks", made.open, edit, "second"),
-      withdrawn,
-    );
-    await assert.rejects(
-      alex.create("companies", { name: "Something else" }, "second"),
-      withdrawn,
-    );
-    const first = await alex.create(
-      "interactions",
-      { name: "Open", ...day, followUp },
-      "first",
-    );
+    await assert.rejects(alex.update("tasks", made.open, edit, "second"), withdrawn);
+    await assert.rejects(alex.create("companies", { name: "Something else" }, "second"), withdrawn);
+    const first = await alex.create("interactions", { name: "Open", ...day, followUp }, "first");
     assert.equal(first.followUpId, made.open);
-    assert.deepEqual(
-      await alex.create("companies", { name: "Lumen" }, "third"),
-      made.other,
-    );
+    assert.deepEqual(await alex.create("companies", { name: "Lumen" }, "third"), made.other);
     const text = JSON.stringify(
       await rowsOf(db, LOCAL).read((rows) =>
         rows.all("SELECT result FROM receipts WHERE organization=$1"),
@@ -304,18 +251,12 @@ test("a backup keeps every record, its history and receipts, and only its owner 
       return {
         made,
         rows: await rowsOf(db, LOCAL).read(async (rows) => ({
-          members: await rows.all(
-            "SELECT * FROM members WHERE organization=$1 ORDER BY id",
-          ),
-          records: await rows.all(
-            "SELECT * FROM records WHERE organization=$1 ORDER BY id",
-          ),
+          members: await rows.all("SELECT * FROM members WHERE organization=$1 ORDER BY id"),
+          records: await rows.all("SELECT * FROM records WHERE organization=$1 ORDER BY id"),
           history: await rows.all(
             "SELECT * FROM history WHERE organization=$1 ORDER BY id, version",
           ),
-          receipts: await rows.all(
-            "SELECT * FROM receipts WHERE organization=$1 ORDER BY key",
-          ),
+          receipts: await rows.all("SELECT * FROM receipts WHERE organization=$1 ORDER BY key"),
         })),
       };
     } finally {

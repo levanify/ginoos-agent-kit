@@ -24,15 +24,15 @@ const member = {
     "The id of the member who writes. Refused as signed_out when somebody else is signed in by then.",
   schema: { type: "string", format: "uuid" },
 };
-const filters = [
-  ...["q", "related", "limit", "offset", "ownerId", "status", "dueThrough"],
-].map((name) => ({
-  name,
-  in: "query",
-  schema: {
-    type: ["limit", "offset"].includes(name) ? "integer" : "string",
-  },
-}));
+const filters = [...["q", "related", "limit", "offset", "ownerId", "status", "dueThrough"]].map(
+  (name) => ({
+    name,
+    in: "query",
+    schema: {
+      type: ["limit", "offset"].includes(name) ? "integer" : "string",
+    },
+  }),
+);
 const refusal = (description: string) => ({
   description,
   content: {
@@ -77,11 +77,7 @@ function operation(name: string, path: string, summary: string) {
 const paths: Record<string, Record<string, ReturnType<typeof operation>>> = {
   // Who asks is no action: nobody has to hear that a page looked.
   "/me": {
-    get: operation(
-      "me",
-      "/me",
-      "Your organization, and those you can switch to",
-    ),
+    get: operation("me", "/me", "Your organization, and those you can switch to"),
   },
 };
 for (const { name, path = "", method, description } of api.actions) {

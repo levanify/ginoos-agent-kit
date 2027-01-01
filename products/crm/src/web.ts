@@ -29,13 +29,8 @@ import { api, direct, forKit } from "./tools.ts";
 import { version } from "./version.ts";
 
 const V1 = "/v1";
-const web = new URL(
-  import.meta.url.endsWith(".ts") ? "../dist/web/" : "../web/",
-  import.meta.url,
-);
-const nowhere = Effect.suspend(() =>
-  Effect.fail(new NotFound({ message: "Not found" })),
-);
+const web = new URL(import.meta.url.endsWith(".ts") ? "../dist/web/" : "../web/", import.meta.url);
+const nowhere = Effect.suspend(() => Effect.fail(new NotFound({ message: "Not found" })));
 /** A file of the page. One that is missing is a mistake of ours: `pnpm build` makes them all. */
 const pageFile = (name: string) =>
   Effect.tryPromise({
@@ -82,8 +77,7 @@ const enterAs = Effect.fnUntraced(function* (ask: Ask) {
   const { member } = Context.get(entered.services, Caller);
   if (asked !== (yield* member).id)
     return yield* new SignedOut({
-      message:
-        "Somebody else is signed in now, and nothing was saved. Sign in again.",
+      message: "Somebody else is signed in now, and nothing was saved. Sign in again.",
     });
   return entered;
 });
@@ -98,18 +92,14 @@ const bodyOf = Effect.fnUntraced(function* (ask: Ask) {
     why instanceof TooLarge ? why : malformed,
   ).pipe(
     Result.flatMap((text) =>
-      Schema.decodeUnknownResult(Json)(text).pipe(
-        Result.mapError(() => malformed),
-      ),
+      Schema.decodeUnknownResult(Json)(text).pipe(Result.mapError(() => malformed)),
     ),
   );
 });
 const Json = Schema.fromJsonString(Schema.Unknown);
 const Kinds = Schema.Literals(kinds);
 const knownKind = ({ params: { kind } }: Ask) =>
-  kind === undefined
-    ? Effect.void
-    : Effect.asVoid(Effect.fromResult(read(Kinds, kind)));
+  kind === undefined ? Effect.void : Effect.asVoid(Effect.fromResult(read(Kinds, kind)));
 
 /** Kinds that no action knows get as far as the check of the kind. */
 const unknownKinds = (["POST", "PATCH"] as const).map((method) =>
@@ -136,19 +126,14 @@ const v1 = [
       return { key: ask.header("idempotency-key"), data };
     }),
   }),
-  ...within(
-    V1,
-    (ask) => Effect.map(enterAs(ask), ({ services }) => services),
-    unknownKinds,
-  ),
+  ...within(V1, (ask) => Effect.map(enterAs(ask), ({ services }) => services), unknownKinds),
 ];
 const missing = Effect.fnUntraced(function* (ask: Ask) {
   const { method } = ask.request;
   const { pathname } = ask.url;
   if (pathname !== V1 && !pathname.startsWith(`${V1}/`)) return yield* nowhere;
   yield* enterAs(ask);
-  if (!["PUT", "PATCH", "POST", "DELETE"].includes(method))
-    return yield* nowhere;
+  if (!["PUT", "PATCH", "POST", "DELETE"].includes(method)) return yield* nowhere;
   return yield* new Unsupported({ message: "Unsupported operation" });
 });
 
@@ -181,9 +166,7 @@ export const appAt = (origin: string) =>
       return yield* (yield* Door).page(request);
     }),
     routes: [
-      route("GET", "/health", () =>
-        Effect.succeed(Response.json({ ok: true, version })),
-      ),
+      route("GET", "/health", () => Effect.succeed(Response.json({ ok: true, version }))),
       route("GET", "/openapi.json", () => Effect.succeed(Response.json(spec))),
       ...page,
       mcp,

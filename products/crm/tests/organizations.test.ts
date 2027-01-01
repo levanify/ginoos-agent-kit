@@ -46,11 +46,7 @@ test("two organizations in one CRM cannot see or change each other's records, al
   const ours = agent(robin, team);
   const theirs = agent(robin, rival);
 
-  const company = await ours.api.create(
-    "companies",
-    { name: "Lumen" },
-    "same-key",
-  );
+  const company = await ours.api.create("companies", { name: "Lumen" }, "same-key");
   const secret = await ours.api.create("deals", {
     ...deal,
     companyId: company.id,
@@ -65,13 +61,7 @@ test("two organizations in one CRM cannot see or change each other's records, al
   const before = await ours.api.workspace();
 
   const seen = await theirs.api.workspace();
-  for (const kind of [
-    "companies",
-    "people",
-    "deals",
-    "interactions",
-    "tasks",
-  ] as const) {
+  for (const kind of ["companies", "people", "deals", "interactions", "tasks"] as const) {
     assert.deepEqual(seen[kind], []);
     assert.equal((await theirs.api.list(kind)).total, 0);
   }
@@ -87,20 +77,11 @@ test("two organizations in one CRM cannot see or change each other's records, al
     await assert.rejects(theirs.api.get(kind, id), missing);
     await assert.rejects(theirs.api.history(kind, id), missing);
     await assert.rejects(theirs.api.context(kind, id), missing);
-    await assert.rejects(
-      theirs.api.update(kind, id, 1, { name: "Taken" }),
-      missing,
-    );
+    await assert.rejects(theirs.api.update(kind, id, 1, { name: "Taken" }), missing);
     const read = await theirs.call("crm_get", { kind, id });
-    assert.equal(
-      first(read.content).text,
-      "Refused (not_found): Record not found",
-    );
+    assert.equal(first(read.content).text, "Refused (not_found): Record not found");
   }
-  await assert.rejects(
-    theirs.api.create("deals", { ...deal, companyId: company.id }),
-    missing,
-  );
+  await assert.rejects(theirs.api.create("deals", { ...deal, companyId: company.id }), missing);
   await assert.rejects(
     theirs.api.create("tasks", {
       name: "Ours",
@@ -110,11 +91,7 @@ test("two organizations in one CRM cannot see or change each other's records, al
     { code: "invalid" },
   );
   // A key belongs to its organization as well.
-  const other = await theirs.api.create(
-    "companies",
-    { name: "Another" },
-    "same-key",
-  );
+  const other = await theirs.api.create("companies", { name: "Another" }, "same-key");
   assert.equal(other.name, "Another");
 
   // Neither an agent nor a browser gets further by naming the other organization.
@@ -134,9 +111,9 @@ test("two organizations in one CRM cannot see or change each other's records, al
     ],
   });
   const names = async (organization: string) =>
-    (
-      await (await browser(robin, organization)("/v1/workspace")).json()
-    ).companies.map((each: { name: string }) => each.name);
+    (await (await browser(robin, organization)("/v1/workspace")).json()).companies.map(
+      (each: { name: string }) => each.name,
+    );
   assert.deepEqual(await names(team), ["Lumen"]);
   assert.deepEqual(await names(rival), ["Another"]);
 });
@@ -154,10 +131,7 @@ test("an agent that may only read cannot write, by HTTP or by the name of a tool
     data: { name: "Lumen" },
   });
   assert.equal(refused.isError, true);
-  assert.equal(
-    first(refused.content).text,
-    "Refused (forbidden): Viewer access only",
-  );
+  assert.equal(first(refused.content).text, "Refused (forbidden): Viewer access only");
   assert.deepEqual(refused._meta, { error: { code: "forbidden" }, kit: {} });
   await assert.rejects(reader.api.create("companies", { name: "Lumen" }), {
     status: 403,
@@ -286,10 +260,7 @@ test("a repeated key gives the first receipt and writes once, through every conn
     rows.all("SELECT action,trace FROM events WHERE organization=$1"),
   );
   assert.deepEqual(events, [{ action: "POST companies", trace }]);
-  const history = await direct.api.history(
-    "companies",
-    created.structuredContent?.value.id,
-  );
+  const history = await direct.api.history("companies", created.structuredContent?.value.id);
   assert.equal(first(history).via, "kit");
 });
 
@@ -301,8 +272,8 @@ test("one address serves Kit with plain names and a record view, and everybody e
   const { tools } = await kit.rpc("tools/list");
   assert.ok(tools.every((tool) => !tool.name.startsWith("crm_")));
   const { value } =
-    (await kit.call("create_company", { key: "a", data: { name: "Lumen" } }))
-      .structuredContent ?? {};
+    (await kit.call("create_company", { key: "a", data: { name: "Lumen" } })).structuredContent ??
+    {};
   const lookup = { kind: "companies", id: value.id };
   assert.deepEqual((await kit.call("get", lookup)).structuredContent, {
     value,
@@ -313,11 +284,7 @@ test("one address serves Kit with plain names and a record view, and everybody e
   assert.match(first(view.contents).text, /<title>CRM record</);
 
   const direct = agent(alex, team);
-  assert.ok(
-    (await direct.rpc("tools/list")).tools.every((tool) =>
-      tool.name.startsWith("crm_"),
-    ),
-  );
+  assert.ok((await direct.rpc("tools/list")).tools.every((tool) => tool.name.startsWith("crm_")));
   assert.equal((await direct.call("get", lookup)).isError, true);
 });
 
@@ -387,17 +354,10 @@ test("a query that names no organization neither compiles nor runs", async (t) =
 
 test("a query that asks for the rows of others finds and changes none, in any table", async (t) => {
   const { db, access, agent } = await organizations(t);
-  const [team, rival] = [
-    access.organization("Team"),
-    access.organization("Rival"),
-  ];
+  const [team, rival] = [access.organization("Team"), access.organization("Rival")];
   const robin = access.person("Robin", team, rival);
   for (const organization of [team, rival])
-    await agent(robin, organization).api.create(
-      "companies",
-      { name: "Lumen" },
-      "key",
-    );
+    await agent(robin, organization).api.create("companies", { name: "Lumen" }, "key");
   // Every table that a query can reach, so a new one without a rule fails here.
   const tables = await rowsOf(db, team).read((rows) =>
     rows.all<{ name: string }>(
@@ -422,17 +382,13 @@ test("a query that asks for the rows of others finds and changes none, in any ta
       const others = `${name} WHERE organization<>$1` as const;
       assert.deepEqual(await rows.all(`SELECT * FROM ${others}`), [], name);
       assert.equal(await rows.run(`DELETE FROM ${others}`), 0, name);
-      const all = await rows.all(
-        `SELECT organization FROM ${name} WHERE organization=$1 OR true`,
-      );
+      const all = await rows.all(`SELECT organization FROM ${name} WHERE organization=$1 OR true`);
       assert.deepEqual(all, [{ organization: team }], name);
     });
     // Nor can one give a row to others.
     await assert.rejects(
       rowsOf(db, team).write((rows) =>
-        rows.run(`UPDATE ${name} SET organization=$2 WHERE organization=$1`, [
-          rival,
-        ]),
+        rows.run(`UPDATE ${name} SET organization=$2 WHERE organization=$1`, [rival]),
       ),
       /row-level security/,
       name,

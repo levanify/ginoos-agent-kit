@@ -16,25 +16,17 @@ import { membersOf, place, rowsOf, temporary } from "./crew.ts";
 import { clean, run } from "./shell.ts";
 
 /** Runs the server until the test ends, or until it is stopped. */
-async function start(
-  t: TestContext,
-  env: Record<string, string>,
-  ...args: string[]
-) {
+async function start(t: TestContext, env: Record<string, string>, ...args: string[]) {
   const probe = createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
   const { port } = probe.address() as AddressInfo;
   probe.close();
   await once(probe, "close");
   const url = `http://localhost:${port}`;
-  const child: ChildProcess = spawn(
-    process.execPath,
-    ["src/server.ts", ...args],
-    {
-      env: { ...clean, PORT: String(port), ...env },
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
+  const child: ChildProcess = spawn(process.execPath, ["src/server.ts", ...args], {
+    env: { ...clean, PORT: String(port), ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   t.after(() => child.kill("SIGKILL"));
   let said = "";
   child.stdout?.on("data", (part) => {
@@ -91,10 +83,7 @@ test("several servers share one database, and make its first member once", async
   assert.equal(links.length, 1);
   const [one, two] = started.map(({ url }) => new CrmClient(url, links[0]));
   const made = await one?.create("companies", { name: "Lumen" }, "key");
-  assert.deepEqual(
-    await two?.create("companies", { name: "Lumen" }, "key"),
-    made,
-  );
+  assert.deepEqual(await two?.create("companies", { name: "Lumen" }, "key"), made);
   assert.equal((await two?.workspace())?.members.length, 1);
   for (const { stop } of started) assert.equal(await stop(), 0);
 });
@@ -135,10 +124,7 @@ test("the demo has work in it, and keeps nothing", async (t) => {
 test("the server refuses settings that would leave it open or half connected", (t) => {
   const CRM_DB = join(temporary(t), "crm");
   for (const [env, reason] of [
-    [
-      { CRM_ORIGIN: "http://crm.example.com" },
-      /Set CRM_ORIGIN to a secure address/,
-    ],
+    [{ CRM_ORIGIN: "http://crm.example.com" }, /Set CRM_ORIGIN to a secure address/],
     [{ CRM_ORIGIN: "https://crm.example.com/path" }, /without a path/],
     [{ AGENT_ACCESS_URL: "https://access.example.com" }, /Set AGENT_ACCESS_ID/],
   ] as const) {
@@ -235,9 +221,7 @@ test("a write that waits when the server is told to stop is saved, answered and 
 
 test("what people wrote is not in the log when something unexpected happens", async (t) => {
   const { env, use } = await place(t);
-  const { token } = await use((db) =>
-    membersOf(db, LOCAL, (members) => members.add("Alex")),
-  );
+  const { token } = await use((db) => membersOf(db, LOCAL, (members) => members.add("Alex")));
   // No version ever wrote such a record, so it cannot be read.
   await use((db) =>
     rowsOf(db, LOCAL).write((rows) =>

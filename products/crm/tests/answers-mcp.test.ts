@@ -109,8 +109,7 @@ test("MCP says the same as ever", async (t) => {
   });
   await rpc(direct, "ping", undefined, { accept: "application/json" });
   await rpc(direct, "ping", undefined, { "content-type": "text/plain" });
-  const raw = (body: unknown) =>
-    ask("POST /mcp", { as: direct.token, headers: { accept }, body });
+  const raw = (body: unknown) => ask("POST /mcp", { as: direct.token, headers: { accept }, body });
   await raw({ jsonrpc: "2.0", method: "notifications/initialized" });
   await raw("{");
   await raw({ hello: 1 });

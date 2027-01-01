@@ -98,8 +98,7 @@ const tests = failureTests({
   firstUse: {
     why: "A person becomes a member with their first request.",
     async by({ call, callers: { able, elsewhere, losing } }) {
-      for (const who of [able, elsewhere, losing])
-        await call("crm_settings", {}, who);
+      for (const who of [able, elsewhere, losing]) await call("crm_settings", {}, who);
     },
   },
   losing: {

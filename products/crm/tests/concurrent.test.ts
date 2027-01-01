@@ -33,11 +33,7 @@ async function colleagues(t: TestContext) {
   return { alex: crm(one, alex), again: crm(two, alex), pat: crm(two, pat) };
 }
 /** Does it `times` times at once, in turn as each of them, and gives every answer or the code of its refusal. */
-const atOnce = <A, T>(
-  times: number,
-  who: A[],
-  work: (one: A, n: number) => T,
-) =>
+const atOnce = <A, T>(times: number, who: A[], work: (one: A, n: number) => T) =>
   Promise.all(
     Array.from({ length: times }, async (_, n) => {
       const one = who[n % who.length];
@@ -104,9 +100,7 @@ test("somebody whose first requests come at once is one member", async (t) => {
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
   for (let n = 0; n < 20; n++) access.person(`Person ${n}`, team);
-  const directories = await Promise.all(
-    [one, two].map((db) => directoryOf(db, access, team)),
-  );
+  const directories = await Promise.all([one, two].map((db) => directoryOf(db, access, team)));
   // Some of them read the list of everybody as well.
   const ids = await atOnce(12, directories, async (at, n) => {
     if (n % 3 === 0) await at.readAll();
@@ -122,13 +116,8 @@ test("a write waits for another one of its organization, and for nobody else", a
   const [here, elsewhere] = [randomUUID(), randomUUID()];
   const done: string[] = [];
   const add = (db: Database, organization: string, name: string) =>
-    membersOf(db, organization, (members) => members.add(name)).then(() =>
-      done.push(name),
-    );
-  const [started, end] = [
-    Promise.withResolvers<void>(),
-    Promise.withResolvers<void>(),
-  ];
+    membersOf(db, organization, (members) => members.add(name)).then(() => done.push(name));
+  const [started, end] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   const first = membersOf(one, here, async (members) => {
     await members.add("First");
     started.resolve();

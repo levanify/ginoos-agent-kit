@@ -86,9 +86,7 @@ test("an agent finds a record by words from any of its fields, in any order", as
     ["deals", "lumen renewal", 1],
     ["deals", "renewal", 2],
   ];
-  const found = await Promise.all(
-    wanted.map(async ([kind, q]) => [kind, q, await total(kind, q)]),
-  );
+  const found = await Promise.all(wanted.map(async ([kind, q]) => [kind, q, await total(kind, q)]));
   assert.deepEqual(found, wanted);
 });
 
@@ -111,10 +109,7 @@ test("the best match comes first: the whole name, then words of the name, then t
   const best = ["Ána Líma", "Ana Lima", "Lima Ana Maria", "Rui Costa"];
   assert.deepEqual(await names({ q: "ana lima" }), best);
   // Pages follow the same order.
-  assert.deepEqual(
-    await names({ q: "ana lima", limit: 2, offset: 1 }),
-    best.slice(1, 3),
-  );
+  assert.deepEqual(await names({ q: "ana lima", limit: 2, offset: 1 }), best.slice(1, 3));
   // Without words the newest comes first, as before.
   assert.equal((await names({}))[0], "Ána Líma");
   assert.equal((await names({}))[1], "Rui Costa");

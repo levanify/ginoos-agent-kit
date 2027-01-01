@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
 import { CrmClient } from "../src/client.ts";
+import { restrict, review } from "../src/restriction.ts";
 import { LOCAL } from "../src/session.ts";
 import { type Organization, Stored } from "../src/stored.ts";
-import { Effect } from "effect";
-import { restrict, review } from "../src/restriction.ts";
 import { first, local } from "./crew.ts";
 
 test("offline privacy recovery protects history and retires cached write responses", async (t) => {
@@ -38,13 +38,7 @@ test("offline privacy recovery protects history and retires cached write respons
   await makePrivate(2);
   assert.equal((await found()).length, 0);
   await assert.rejects(
-    peer.update(
-      "tasks",
-      task.id,
-      1,
-      { name: "Confidential memo", ownerId: b.id },
-      "edit",
-    ),
+    peer.update("tasks", task.id, 1, { name: "Confidential memo", ownerId: b.id }, "edit"),
     { status: 409 },
   );
   await assert.rejects(peer.history("tasks", task.id), { status: 404 });

@@ -4,16 +4,7 @@ import { test } from "node:test";
 import type { Page } from "playwright";
 import { CrmClient } from "../../src/client.ts";
 import { first, local, organizations } from "../crew.ts";
-import {
-  add,
-  comeBack,
-  edit,
-  find,
-  launch,
-  save,
-  signIn,
-  visit,
-} from "../desk.ts";
+import { add, comeBack, edit, find, launch, save, signIn, visit } from "../desk.ts";
 
 /** Clicks on save, and no answer comes. The server did it, unless the request never `arrives`. */
 const lose = async (page: Page, kind: string, arrives = true) => {
@@ -164,9 +155,7 @@ test("a slow save closes its own form, and not one that was opened since", async
   assert.equal(await page.getByLabel("Title").inputValue(), "Typed meanwhile");
   await save(page, "interaction");
   assert.equal((await api.list("companies")).total, 1);
-  assert.deepEqual(names((await api.list("interactions")).items), [
-    "Typed meanwhile",
-  ]);
+  assert.deepEqual(names((await api.list("interactions")).items), ["Typed meanwhile"]);
   assert.deepEqual(errors, []);
 });
 
@@ -178,8 +167,7 @@ test("a form that somebody fills in stays when their session ends, and is saved 
   const { api } = agent(alex, team);
   const lumen = await api.create("companies", { name: "Lumen" });
   const { page, errors } = await visit(browser, url, alex.cookie);
-  const signedIn = ({ cookie }: { cookie: string }) =>
-    signIn(page.context(), url, cookie);
+  const signedIn = ({ cookie }: { cookie: string }) => signIn(page.context(), url, cookie);
   const title = page.getByLabel("Title");
   const ended = page.getByText("Your session ended");
 
@@ -196,10 +184,7 @@ test("a form that somebody fills in stays when their session ends, and is saved 
   // What others wrote is not left on the screen.
   const nothingRead = async () => {
     assert.equal(await page.locator("article, aside").count(), 0);
-    assert.doesNotMatch(
-      (await page.locator("body").textContent()) ?? "",
-      /Lumen/,
-    );
+    assert.doesNotMatch((await page.locator("body").textContent()) ?? "", /Lumen/);
   };
   await nothingRead();
   // It does not come back either when the network goes away.
@@ -217,10 +202,7 @@ test("a form that somebody fills in stays when their session ends, and is saved 
   assert.equal(await title.inputValue(), "Call with Noor");
   // The way to the sign-in is another tab, so that the form stays.
   const link = page.getByRole("link", { name: "Sign in" });
-  const [tab] = await Promise.all([
-    page.context().waitForEvent("page"),
-    link.click(),
-  ]);
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), link.click()]);
   await tab.waitForURL(/\/access\/signin/).catch(() => {});
   assert.match(tab.url(), /\/access\/signin/);
   await tab.close();
@@ -248,10 +230,7 @@ test("what somebody wrote is saved as theirs, whoever signs in meanwhile", async
   const { access, agent, url } = await organizations(t);
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
-  const others = [
-    access.person("Pat", team),
-    access.person("Robin", access.organization("Rival")),
-  ];
+  const others = [access.person("Pat", team), access.person("Robin", access.organization("Rival"))];
   const { api } = agent(alex, team);
   const { page, errors } = await visit(browser, url, alex.cookie);
   const title = page.getByLabel("Title");

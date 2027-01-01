@@ -10,16 +10,8 @@ const occurredAt = "2026-05-01T09:00:00Z";
 const writes: Record<Kind, [create: string, update: string, data: object]> = {
   companies: ["create_company", "update_company", {}],
   people: ["create_person", "update_person", {}],
-  deals: [
-    "create_deal",
-    "update_deal",
-    { pipeline: "Sales", stage: "Discovery" },
-  ],
-  interactions: [
-    "log_interaction",
-    "update_interaction",
-    { channel: "Call", occurredAt },
-  ],
+  deals: ["create_deal", "update_deal", { pipeline: "Sales", stage: "Discovery" }],
+  interactions: ["log_interaction", "update_interaction", { channel: "Call", occurredAt }],
   tasks: ["create_task", "update_task", { due: "2026-05-01" }],
 };
 
@@ -32,12 +24,7 @@ test("each call of an agent over HTTP is reported once, under the name of the to
   const { id: companyId } = await api.create("companies", { name: "Lumen" });
 
   /** What is reported of one request, and the answer. */
-  const heard = async (
-    route: string,
-    body?: object | string,
-    as = token,
-    trace?: string,
-  ) => {
+  const heard = async (route: string, body?: object | string, as = token, trace?: string) => {
     access.actions.length = 0;
     const [method = "", path = ""] = route.split(" ");
     const response = await fetch(`${url}/v1/${path}`, {
@@ -96,15 +83,9 @@ test("each call of an agent over HTTP is reported once, under the name of the to
       done(create, null, "refused"),
     );
     for (const body of ["{", undefined])
-      assert.deepEqual(
-        (await heard(`POST ${kind}`, body)).said,
-        done(create, null, "refused"),
-      );
+      assert.deepEqual((await heard(`POST ${kind}`, body)).said, done(create, null, "refused"));
     const never = randomUUID();
-    assert.deepEqual(
-      (await heard(`GET ${kind}/${never}`)).said,
-      done("get", never, "refused"),
-    );
+    assert.deepEqual((await heard(`GET ${kind}/${never}`)).said, done("get", never, "refused"));
     assert.deepEqual(
       (await heard(`GET ${kind}/Something-secret`)).said,
       done("get", null, "refused"),
@@ -112,10 +93,7 @@ test("each call of an agent over HTTP is reported once, under the name of the to
   }
 
   // These have no tool of their own.
-  assert.deepEqual(
-    (await heard("GET workspace")).said,
-    done("workspace", null),
-  );
+  assert.deepEqual((await heard("GET workspace")).said, done("workspace", null));
   const csv = "name,email,company\nNoor,noor@example.com,";
   assert.deepEqual(
     (await heard("POST import", { csv, commit: true })).said,
@@ -151,10 +129,9 @@ test("a request over HTTP that CRM itself could not do is reported as failed", a
     return call(...asked);
   }) as typeof call;
   access.actions.length = 0;
-  await assert.rejects(
-    api.create("companies", { name: "Lumen", ownerId: me.id }),
-    { code: "unavailable" },
-  );
+  await assert.rejects(api.create("companies", { name: "Lumen", ownerId: me.id }), {
+    code: "unavailable",
+  });
   assert.deepEqual(
     access.actions.map(({ action, outcome }) => [action, outcome]),
     [["create_company", "failed"]],

@@ -29,12 +29,7 @@ export function App() {
   }, []);
   const { loaded, failure } = useAtomValue(page);
   if (loaded) return <Desk />;
-  return (
-    <Outside
-      asksToken={failure?.code === "unauthorized"}
-      message={failure?.message ?? ""}
-    />
-  );
+  return <Outside asksToken={failure?.code === "unauthorized"} message={failure?.message ?? ""} />;
 }
 
 /** What one member works on. Somebody else gets their own, because the page is opened again for them. */
@@ -55,15 +50,7 @@ function Desk() {
   const said = alertOf(model);
   return (
     <div className="shell">
-      {!ended && (
-        <Sidebar
-          w={w}
-          me={me}
-          page={model.page}
-          due={outlook.due.length}
-          shown={menu}
-        />
-      )}
+      {!ended && <Sidebar w={w} me={me} page={model.page} due={outlook.due.length} shown={menu} />}
       {!ended && menu && (
         <button
           type="button"

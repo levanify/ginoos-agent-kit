@@ -14,8 +14,7 @@ import { Stored } from "./stored.ts";
 /** Where versions before v0.4 had their data. */
 const OLD = "data/crm.sqlite";
 /** Whether something is there, or the data of an old file that moved and may be gone since. */
-const isThere = (path: string) =>
-  existsSync(path) || existsSync(`${path}.postgres`);
+const isThere = (path: string) => existsSync(path) || existsSync(`${path}.postgres`);
 
 export interface Place {
   /** A server, a folder, `memory:` or the SQLite file of an earlier version. */
