@@ -35,7 +35,7 @@ const AGAIN = Schedule.min([
   Schedule.spaced("10 seconds"),
 ]);
 /** How long a server that stops still tries. The next one ends what is left open. */
-const LAST_TRIES = "10 seconds";
+const LAST_TRIES = "5 seconds";
 
 const isSame = (one: ToolCall, other: ToolCall) =>
   one.server === other.server &&

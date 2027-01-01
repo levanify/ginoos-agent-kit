@@ -246,7 +246,7 @@ docker run --publish 4700:4700 --volume harness:/data --env-file .env agent-harn
 
 Set `ORIGIN` and who comes in: inside a container there is no owner key made for you. `GET /healthz` answers when it is ready.
 
-- **Run one copy on a database.** Turns that are under way are in its memory, and a copy that starts ends the turns that another one left open, in the log only: the other one goes on with them. So in an update stop the old one before you start the new one, also with a Postgres server, and use no rolling update. Give it 30 seconds to stop.
+- **Run one copy on a database.** Turns that are under way are in its memory, and a copy that starts ends the turns that another one left open, in the log only: the other one goes on with them. So in an update stop the old one before you start the new one, also with a Postgres server, and use no rolling update. It stops within ten seconds, so the usual patience of Docker is enough.
 - `/data` has the built-in database, unless `DATABASE_URL` is set, and the folders in which harnesses work. When those folders are lost, conversations go on: the harness is told the conversation again. Files that a harness made in its workspace are gone.
 - Without a bucket, saving an image in the built-in database takes much memory for a moment. For many people use a Postgres server.
 - The image cannot start containers, so `HARNESS_SANDBOX=docker` does not work in it. Conversations there have the tools of products and connections, and no shell.

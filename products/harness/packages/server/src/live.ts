@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { People } from "@agent-access/client/effect";
 import { type Bucket, Files } from "@agent-kit/database/effect";
+import { Stopping } from "@agent-kit/product/effect";
 import {
   harnessesHere,
   makeGateway,
@@ -19,7 +20,7 @@ import {
   makeEngine,
   PartFailed,
 } from "@levanify/harness-core/effect";
-import { Context, Effect, Layer, Redacted, Schema } from "effect";
+import { Context, Deferred, Effect, Layer, Redacted, Schema } from "effect";
 import type { AppSetup } from "./app.ts";
 import { databaseLayer, filesLayer } from "./database.ts";
 import { type HostSetup, hostLayer } from "./host.ts";
@@ -87,7 +88,14 @@ const gatewayLayer = (trustedHosts: readonly string[]) =>
 const engineLayer = (setup: EngineSetup) =>
   Layer.effect(
     Engine,
-    Effect.tap(makeEngine(setup), ({ recover }) => recover),
+    Effect.gen(function* () {
+      const engine = yield* makeEngine(setup);
+      yield* engine.recover;
+      // Turns end while the last requests are answered, because there is no time for one after the other.
+      const stopping = yield* Stopping;
+      yield* Effect.forkScoped(Effect.andThen(Deferred.await(stopping), engine.close));
+      return engine;
+    }),
   );
 
 const makeFolder = (path: string) =>

@@ -70,7 +70,7 @@ Live events have none and are not stored: `item.started`, `item.delta`. On recon
 
 An event that cannot be saved stops the turn, which then ends as failed. Going on would show half a conversation.
 
-The end of a turn is saved again and again until the database has it, because without it every client shows a turn that runs for ever. Each try has a minute. A message that comes meanwhile is refused after 15 seconds. A server that stops goes on trying for ten seconds, and the next start ends what is left.
+The end of a turn is saved again and again until the database has it, because without it every client shows a turn that runs for ever. Each try has a minute. A message that comes meanwhile is refused after 15 seconds. A server that stops goes on trying for five seconds, and the next start ends what is left.
 
 `applyEvent` in core folds the events into what a chat shows. It is pure, so it works with any UI library.
 

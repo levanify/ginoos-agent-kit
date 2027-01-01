@@ -50,6 +50,9 @@ export const nothing: Usage = { inputTokens: 0, cachedInputTokens: 0, outputToke
 /** Between two looks at whether the owner of a running turn is still there. */
 const OWNER_CHECK_MS = 10_000;
 
+/** The same when the server stops. Hosts kill it after ten seconds, and the programs need some of them to end. */
+const LAST_STOP = "3 seconds";
+
 export const now = Effect.map(DateTime.now, DateTime.formatIso);
 function titleFrom(text: string): string {
   const line = text.trim().split("\n", 1)[0] ?? "";
@@ -82,10 +85,17 @@ const failureOf = (
 type Options = {
   limits: Limits;
   sessions: Sessions;
+  /** Done when the server begins to stop. */
+  closing: Effect.Effect<void>;
   image: (conversationId: string, id: string) => Effect.Effect<Image, NotFound | PartFailed>;
 };
 
-export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image }: Options) {
+export const makeRunner = Effect.fnUntraced(function* ({
+  limits,
+  sessions,
+  closing,
+  image,
+}: Options) {
   const store = yield* Store;
   const host = yield* Host;
   const settling = yield* FiberSet.make<void>();
@@ -103,7 +113,8 @@ export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image
     const abandoned = Effect.gen(function* () {
       yield* turn.stopped;
       yield* Effect.forkChild(Effect.exit(session.interrupt));
-      yield* Effect.sleep(limits.stopMs);
+      const atLast = Effect.andThen(closing, Effect.sleep(LAST_STOP));
+      yield* Effect.timeoutOption(atLast, limits.stopMs);
       return undefined;
     });
     return turn.stopReason()

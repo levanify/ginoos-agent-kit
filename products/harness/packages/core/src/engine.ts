@@ -145,10 +145,9 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     if (!found) return yield* new NotFound({ message: "There is no such image." });
     return found;
   });
-  const runner = yield* makeRunner({ limits, sessions, image }).pipe(
-    Scope.provide(own),
-    Effect.provideContext(context),
-  );
+  const runner = yield* makeRunner({
+    ...{ limits, sessions, image, closing: Deferred.await(closing) },
+  }).pipe(Scope.provide(own), Effect.provideContext(context));
   /** Also stops a turn that is still being prepared. Does nothing when there is none. */
   const interrupt = (conversationId: string) =>
     Effect.sync(() => {

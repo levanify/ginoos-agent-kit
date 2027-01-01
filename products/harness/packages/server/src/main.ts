@@ -59,5 +59,5 @@ const main = Effect.gen(function* () {
   yield* Console.log(`Agent Harness on http://${host}:${listening.port} with ${harnesses}`);
   if (key) yield* Console.log(`Sign in at ${origin} with this owner key: ${key}`);
 });
-// A turn that is stopped gets ten seconds to end, and its program some more.
-runProduct(main, Layer.empty, { longestStop: "25 seconds" });
+// Hosts kill it after ten seconds. A turn gets three of them to end, and its program some more.
+runProduct(main, Layer.empty, { longestStop: "9 seconds" });
