@@ -11,7 +11,7 @@ import { antigravityBinary } from "./settings.ts";
 type Entry = { readonly create: (options: { isolated: boolean }) => Harness };
 
 export const harnesses: Record<HarnessId, Entry> = {
-  claude: { create: makeClaude },
+  claude: { create: () => makeClaude() },
   codex: { create: makeCodex },
   antigravity: { create: makeAntigravity },
 };

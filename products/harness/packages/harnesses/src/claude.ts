@@ -42,10 +42,11 @@ import { crashed } from "./words.ts";
 
 const ASK = "AskUserQuestion";
 
-export const makeClaude = (): Harness => ({
+/** `command` is another program in the place of the one that comes with the SDK, for tests. */
+export const makeClaude = (command?: string): Harness => ({
   id: "claude",
   accepts: ["anthropic", "bedrock", "login"],
-  start: (options) => Effect.mapError(start(options), notStarted),
+  start: (options) => Effect.mapError(start(options, command), notStarted),
 });
 
 type Turn = {
@@ -54,7 +55,7 @@ type Turn = {
   readonly ended: Deferred.Deferred<TurnOutcome>;
 };
 
-const start = Effect.fnUntraced(function* (options: SessionOptions) {
+const start = Effect.fnUntraced(function* (options: SessionOptions, command?: string) {
   const configDir = options.access.type === "login" ? join(homedir(), ".claude") : options.home;
   if (options.resume && !(yield* hasSession(configDir, options.resume)))
     return yield* new SessionLost();
@@ -130,6 +131,7 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
         options: {
           ...(options.resume ? { resume: options.resume } : { sessionId: id }),
           cwd: options.workspace,
+          ...(command && { pathToClaudeCodeExecutable: command }),
           env: env,
           model: options.model,
           ...(options.effort && { effort: options.effort }),
