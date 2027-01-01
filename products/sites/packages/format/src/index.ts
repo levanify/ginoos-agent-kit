@@ -230,11 +230,14 @@ export function parseManifest(text: string): ManifestResult {
 
 const EMPTY = { description: "", hosts: [] };
 const EMPTY_SOURCE = Result.getOrThrow(
-  Schema.decodeUnknownResult(Source)({ url: "https://example.com", into: "x" }),
+  Schema.decodeResult(Source)({ url: "https://example.com", into: "x" }),
 );
 
 const mapValues = <T, U>(values: Record<string, T>, change: (value: T) => U): Record<string, U> =>
   Object.fromEntries(Object.entries(values).map(([key, value]) => [key, change(value)]));
+
+/** We wrote it, after it was checked. */
+const isStoredManifest = (value: unknown): value is Manifest => isObject(value);
 
 /**
  * A manifest that a host stored after `parseManifest`, perhaps years ago: it lacks the fields that
@@ -242,7 +245,8 @@ const mapValues = <T, U>(values: Record<string, T>, change: (value: T) => U): Re
  * every request, and a rule that became stricter must not take down a site that is live.
  */
 export function readStoredManifest(text: string): Manifest {
-  const stored = knownJson(text) as Manifest;
+  const stored = knownJson(text);
+  if (!isStoredManifest(stored)) throw new Error("What was stored is not a site.json.");
   return {
     ...EMPTY,
     ...stored,
@@ -279,8 +283,8 @@ export function describeAccess(manifest: Manifest): string[] {
     const parts = LEVELS.flatMap((level) => {
       const list = allowed.get(level);
       if (!list) return [];
-      const last = list.pop() as string;
-      return `${who[level]} ${list.length ? `${list.join(", ")} and ` : ""}${last}`;
+      const others = list.slice(0, -1).join(", ");
+      return `${who[level]} ${others && `${others} and `}${list.at(-1)}`;
     });
     return `${key}: ${parts.join("; ")}.`;
   });
@@ -289,7 +293,7 @@ export function describeAccess(manifest: Manifest): string[] {
 /** Secret names a source refers to. */
 export function secretsUsed(source: Source): string[] {
   const names = Object.values(source.headers).flatMap((value) =>
-    [...value.matchAll(SECRET_REFERENCE)].map((match) => match[1] as string),
+    [...value.matchAll(SECRET_REFERENCE)].flatMap(([, name]) => name ?? []),
   );
   return [...new Set(names)];
 }

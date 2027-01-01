@@ -33,7 +33,9 @@ const r2Blobs = (bucket: R2Bucket): Blobs["Service"] => ({
   put: (key, bytes) => Effect.asVoid(certain(() => bucket.put(key, bytes))),
   get: Effect.fnUntraced(function* (key) {
     const object = yield* certain(() => bucket.get(key));
-    return object && new Uint8Array(yield* certain(() => object.arrayBuffer()));
+    if (!object) return null;
+    const bytes = yield* certain(() => object.arrayBuffer());
+    return new Uint8Array(bytes);
   }),
   delete: Effect.fnUntraced(function* (keys) {
     for (let i = 0; i < keys.length; i += DELETE_LIMIT)

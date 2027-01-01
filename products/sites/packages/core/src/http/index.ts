@@ -7,7 +7,6 @@ import { ROLES, Sites, Transfer } from "../contracts.ts";
 import { refuse } from "../errors.ts";
 import { handleMcp, outcomeOf } from "../mcp/index.ts";
 import { consoleUrl, Settings } from "../ports.ts";
-
 import { asAgent, asUser, People } from "../who.ts";
 import { handleOpen } from "./open.ts";
 import { notFoundPage } from "./page.tsx";
@@ -105,9 +104,10 @@ const handleSharing = Effect.fn("http.sharing")(function* (request: Request, sit
   const site = yield* sites.get(user, siteId);
   if (!site.organization)
     return yield* refuse("forbidden", "This site is yours alone, so it cannot be shared.");
+  const config = yield* Settings;
   return yield* people.sharing(request, identity, {
     name: site.name,
-    url: consoleUrl(yield* Settings, site.id),
+    url: consoleUrl(config, site.id),
     organization: site.organization,
     roles: site.role === "owner" ? ROLES : [],
     list: Effect.succeed(site.shares),
@@ -143,5 +143,6 @@ const importSite = Effect.fn("http.import")(function* (request: Request, name: s
     item: Exit.isSuccess(exit) ? exit.value.id : undefined,
     ms: Number((yield* Clock.currentTimeNanos) - start) / 1e6,
   });
-  return json(yield* exit, 201);
+  const site = yield* exit;
+  return json(site, 201);
 });

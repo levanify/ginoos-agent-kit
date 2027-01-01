@@ -186,7 +186,12 @@ test("a session, a sign-in code and a cookie are good for one site only", async 
   expect(cookies?.size).toBeGreaterThan(0);
   const cookie = [...(cookies ?? [])].map(([name, value]) => `${name}=${value}`).join("; ");
   const ask = (slug: string, path: string, init: RequestInit = {}) =>
-    fetch(new Request(at(slug) + path, { ...init, headers: { cookie, ...init.headers } }));
+    fetch(
+      new Request(at(slug) + path, {
+        ...init,
+        headers: [["cookie", cookie], ...new Headers(init.headers)],
+      }),
+    );
   expect((await ask("acme", "/_sites/me")).status).toBe(200);
   expect((await ask("globex", "/_sites/me")).status).toBe(401);
   expect((await ask("globex", "/_sites/data/notes")).status).toBe(401);

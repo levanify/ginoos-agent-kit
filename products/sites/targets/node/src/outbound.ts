@@ -87,8 +87,8 @@ const send = (request: Request, url: URL, host: string, addresses: LookupAddress
     headers.delete("host");
     headers.set("accept-encoding", "gzip, br");
     const lookup: LookupFunction = (_host, { all }, callback) => {
-      const [first] = addresses as [LookupAddress];
-      if (all) callback(null, addresses);
+      const [first] = addresses;
+      if (all || !first) callback(null, addresses);
       else callback(null, first.address, first.family);
     };
     httpsRequest(
@@ -123,10 +123,9 @@ function toResponse(message: IncomingMessage): Response {
     message.resume();
     return new Response(null, { status, headers });
   }
-  return new Response(Readable.toWeb(decoded(message, headers)) as ReadableStream, {
-    status,
-    headers,
-  });
+  const body = Readable.toWeb(decoded(message, headers));
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same class, for which Node and the web have a type each
+  return new Response(body as ReadableStream, { status, headers });
 }
 
 /** Undo the content encoding, as `fetch` does. */

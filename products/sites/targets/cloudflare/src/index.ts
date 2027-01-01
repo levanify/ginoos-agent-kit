@@ -1,4 +1,3 @@
-import { env, waitUntil } from "cloudflare:workers";
 import {
   ConfigError,
   Control,
@@ -12,7 +11,8 @@ import {
   Settings,
   tick,
 } from "@agent-sites/core";
-import { Cause, ConfigProvider, Console, type Context, Effect, Layer, Scope } from "effect";
+import { env, waitUntil } from "cloudflare:workers";
+import { Cause, ConfigProvider, Console, type Context, Effect, Layer, Schema, Scope } from "effect";
 import { type Bindings, portsLayer } from "./ports.ts";
 
 export { SiteData } from "./site-data.ts";
@@ -28,7 +28,8 @@ const layer = Layer.unwrap(
     platformLayer.pipe(
       Layer.provideMerge(Layer.succeed(Settings, config)),
       Layer.provideMerge(peopleLayer(config, { waitUntil })),
-      Layer.provideMerge(portsLayer(env as unknown as Bindings)),
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- wrangler.jsonc binds them, and Cloudflare does not say so in a type
+      Layer.provideMerge(portsLayer(env as Bindings)),
     ),
   ),
 ).pipe(Layer.provide(ConfigProvider.layer(providerOf(settings))));
@@ -43,7 +44,8 @@ let services: Context.Context<Layer.Success<typeof layer>> | undefined;
 const ready = Effect.gen(function* () {
   if (services) return services;
   const made = yield* Layer.buildWithScope(layer, scope);
-  yield* migrate(yield* Effect.provide(Control, made), "control");
+  const control = yield* Effect.provide(Control, made);
+  yield* migrate(control, "control");
   services ??= made;
   return services;
 });
@@ -61,8 +63,9 @@ export default {
 };
 
 const notReady = (error: unknown) => {
-  const text =
-    error instanceof ConfigError ? `Not set up yet. ${error.message}` : "Something went wrong";
+  const text = Schema.is(ConfigError)(error)
+    ? `Not set up yet. ${error.message}`
+    : "Something went wrong";
   return Effect.as(Console.error(error), new Response(`${text}\n`, { status: 500 }));
 };
 

@@ -272,18 +272,16 @@ export function fixture(scenario: Scenario = "full", appOrigin = testConfig.appO
         : []),
     ],
     query: async (_ctx, _collection, query) => ({
-      documents: STOPS.map(
-        (stop, index): Document => ({
-          id: `doc_${index}`,
-          rev: 1,
-          data: stop,
-          createdAt: ago(1000 + index),
-          updatedAt: ago(90 + index * 700),
-          by: [byLong, visitor, byAnn, weather][index] ?? byLong,
-          mine: false,
-          outside: index > 0,
-        }),
-      ),
+      documents: STOPS.map((stop, index): Document => ({
+        id: `doc_${index}`,
+        rev: 1,
+        data: stop,
+        createdAt: ago(1000 + index),
+        updatedAt: ago(90 + index * 700),
+        by: [byLong, visitor, byAnn, weather][index] ?? byLong,
+        mine: false,
+        outside: index > 0,
+      })),
       nextCursor: query.cursor ? null : "next/50?",
       total: 64,
     }),

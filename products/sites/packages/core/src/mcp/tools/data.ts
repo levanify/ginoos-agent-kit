@@ -4,7 +4,6 @@ import { Effect, Result, Schema } from "effect";
 import { Data, type Document, type Query, Sources, type Write } from "../../contracts.ts";
 import { refuse, type SiteError } from "../../errors.ts";
 import { consoleUrl, Settings } from "../../ports.ts";
-
 import { dataContext, openSite, siteInput, tool, untrusted } from "../tool.ts";
 
 const MAX_CHARS = 60_000;
@@ -235,13 +234,14 @@ export const dataTools = {
     }),
     run: Effect.fnUntraced(function* ({ site: ref, writes }) {
       const requested = yield* Effect.fromResult(Result.all(writes.map(toWrite)));
-      const context = yield* dataContext(yield* openSite(ref));
+      const site = yield* openSite(ref);
+      const context = yield* dataContext(site);
       const results = yield* (yield* Data).write(context, requested);
       // Ids only: an updated document can still hold a visitor's text in its other fields.
       const written = requested.map(({ op, collection, id }, index) => ({
         op,
         collection,
-        id: results[index]?.id ?? (id as string),
+        id: results[index]?.id ?? id ?? "",
         rev: results[index]?.rev ?? null,
       }));
       return {
@@ -275,10 +275,11 @@ export const dataTools = {
     run: Effect.fnUntraced(function* ({ site: ref, source }, agent) {
       const site = yield* openSite(ref, "editor");
       const status = yield* (yield* Sources).refresh(agent, site.id, source);
+      const config = yield* Settings;
       const next = {
         ok: "Read the result with query_data.",
         failed: "Correct the source in site.json, publish, and refresh again.",
-        waiting: `It needs a secret that only a person can enter: ${consoleUrl(yield* Settings, site.id)}`,
+        waiting: `It needs a secret that only a person can enter: ${consoleUrl(config, site.id)}`,
         never_run: "Try again in a moment.",
       }[status.state];
       return {

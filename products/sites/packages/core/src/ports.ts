@@ -4,7 +4,7 @@
  */
 
 import { Context, type Effect, type Redacted, Schema } from "effect";
-import type { SiteError } from "./errors.ts";
+import type { SiteError, Unavailable } from "./errors.ts";
 
 export type SqlValue = string | number | null;
 
@@ -34,21 +34,21 @@ export class GuardFailed extends Schema.TaggedError<
  * Shared SQL must run unchanged on SQLite and Postgres. Store JSON as TEXT, times as ISO strings,
  * booleans as 0/1.
  *
- * Drivers must: fail with `GuardFailed` when the CHECK on `guards` fails, and make every other
- * failure a defect; return COUNT(*) as a number; and run a batch as if no other batch ran at the
+ * Drivers must: fail with `GuardFailed` when the CHECK on `guards` fails, and with `Unavailable` when
+ * nothing is wrong with the batch and trying again can help; make every other failure a defect; return COUNT(*) as a number; and run a batch as if no other batch ran at the
  * same time (Postgres: SERIALIZABLE, retrying serialization failures).
  */
 export interface Sql {
   readonly dialect: "sqlite" | "postgres";
-  batch(statements: Statement[]): Effect.Effect<SqlResult[], GuardFailed>;
+  batch(statements: Statement[]): Effect.Effect<SqlResult[], GuardFailed | Unavailable>;
 }
 
 /** Sites, shares, versions, jobs, activity. */
-export class Control extends Context.Service<Control, Sql>()("@agent-sites/core/Control") {}
+export class Control extends Context.Service<Control, Sql>()("@agent-sites/core/ports/Control") {}
 
 /** Documents of one site. A Durable Object per site on Cloudflare, the same database elsewhere. */
 export class SiteData extends Context.Service<SiteData, { of(siteId: string): Sql }>()(
-  "@agent-sites/core/SiteData",
+  "@agent-sites/core/ports/SiteData",
 ) {}
 
 export class Blobs extends Context.Service<
@@ -58,7 +58,7 @@ export class Blobs extends Context.Service<
     get(key: string): Effect.Effect<Uint8Array | null>;
     delete(keys: string[]): Effect.Effect<void>;
   }
->()("@agent-sites/core/Blobs") {}
+>()("@agent-sites/core/ports/Blobs") {}
 
 /** What stopped a request before there was an answer. `code` is the system's name for it. */
 export class NoAnswer extends Schema.TaggedError<NoAnswer, { readonly brand: unique symbol }>()(
@@ -77,7 +77,7 @@ export function noAnswer(error: unknown): NoAnswer {
 export class Outbound extends Context.Service<
   Outbound,
   { send(request: Request): Effect.Effect<Response, SiteError | NoAnswer> }
->()("@agent-sites/core/Outbound") {}
+>()("@agent-sites/core/ports/Outbound") {}
 
 export interface Config {
   /** Origin of the console, API and MCP endpoint, for example `https://sites.example.com`. */
@@ -92,4 +92,6 @@ export interface Config {
 export const consoleUrl = (config: Pick<Config, "appOrigin">, siteId: string) =>
   `${config.appOrigin}/sites/${siteId}`;
 
-export class Settings extends Context.Service<Settings, Config>()("@agent-sites/core/Settings") {}
+export class Settings extends Context.Service<Settings, Config>()(
+  "@agent-sites/core/ports/Settings",
+) {}

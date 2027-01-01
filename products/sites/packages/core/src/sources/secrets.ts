@@ -134,7 +134,10 @@ export const makeSecrets = Effect.gen(function* () {
     }
     return {
       headers: Object.entries(source.headers).map(([name, template]) => {
-        const value = template.replace(SECRET_REFERENCE, (_, used) => values.get(used) ?? "");
+        const value = template.replace(
+          SECRET_REFERENCE,
+          (_, used: string) => values.get(used) ?? "",
+        );
         return { name, value, secret: value !== template };
       }),
       values: [...values.values()],

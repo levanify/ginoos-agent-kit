@@ -23,7 +23,7 @@ interface Agent {
    */
   cloud?: boolean;
   /** `key` is null where the agent signs in by itself. */
-  steps(url: string, key: string | null): Child[];
+  steps: (url: string, key: string | null) => Child[];
 }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);

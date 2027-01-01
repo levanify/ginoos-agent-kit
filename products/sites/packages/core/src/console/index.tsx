@@ -23,7 +23,8 @@ const FIXED: Record<string, PageHandler> = {
 };
 
 function route(path: string): PageHandler | null {
-  if (Object.hasOwn(FIXED, path)) return FIXED[path] as PageHandler;
+  const fixed = Object.hasOwn(FIXED, path) ? FIXED[path] : undefined;
+  if (fixed) return fixed;
   const [, id, collection] = /^\/sites\/([a-z0-9_-]+)(?:\/data\/([a-z0-9_-]+))?$/.exec(path) ?? [];
   if (!id) return null;
   return collection ? dataPage(id, collection) : sitePage(id);
@@ -65,9 +66,4 @@ export const handleConsole = Effect.fn("console")(function* (request: Request) {
 });
 
 const readForm = (request: Request) =>
-  readBody(() => request.formData()).pipe(
-    // A body that is too large is no defect, and says so itself.
-    Effect.catchDefect(() =>
-      refuse("invalid", "This form arrived damaged. Go back and send it again."),
-    ),
-  );
+  readBody(() => request.formData(), "This form arrived damaged. Go back and send it again.");

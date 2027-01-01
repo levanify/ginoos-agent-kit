@@ -11,7 +11,7 @@ import { signIn } from "./settings.ts";
 
 interface Config {
   /** Used when nothing else names a server: the last one signed in to. */
-  current?: string;
+  current?: string | undefined;
   /** Origin -> API key. */
   keys: Record<string, string>;
 }
@@ -33,17 +33,16 @@ export function serverOrigin(input: string): Result.Result<string, CliError> {
   return Result.succeed(url.origin);
 }
 
-const readConfig = Effect.fn("readConfig")(function* () {
+const isKeys = (value: unknown): value is Config["keys"] =>
+  isObject(value) && Object.values(value).every((key) => typeof key === "string");
+
+const readConfig = Effect.fn("readConfig")(function* (): Effect.fn.Return<Config, CliError> {
   const text = yield* ifThere(() => readFile(configPath(), "utf8"));
   if (text === null) return { keys: {} };
   const { current, keys = {} } = parseObject(text) ?? { keys: null };
-  if (
-    !isObject(keys) ||
-    !Object.values(keys).every((key) => typeof key === "string") ||
-    !["string", "undefined"].includes(typeof current)
-  )
+  if (!isKeys(keys) || (current !== undefined && typeof current !== "string"))
     return yield* failed(`${configPath()} is damaged. Delete it and sign in again.`);
-  return { current, keys } as Config;
+  return { current, keys };
 });
 
 export const saveKey = Effect.fn("saveKey")(function* (origin: string, key: string) {
@@ -62,7 +61,7 @@ export const saveKey = Effect.fn("saveKey")(function* (origin: string, key: stri
 
 /** `wanted` is from --server or from the folder's own record. */
 export const findServer = Effect.fn("findServer")(function* (wanted?: string) {
-  const fromEnv = yield* Effect.catchTag(signIn, "ConfigError", (error) => Effect.die(error));
+  const fromEnv = yield* Effect.catchTag(signIn, "ConfigError", ({ message }) => failed(message));
   if (fromEnv.key && !fromEnv.url)
     return yield* usage("AGENT_SITES_KEY is set without AGENT_SITES_URL. Set both.");
   const config: Config = yield* readConfig();

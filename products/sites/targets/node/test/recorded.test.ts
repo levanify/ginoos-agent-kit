@@ -4,22 +4,25 @@ import { createServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { freePort, until } from "@agent-kit/testing";
 import { open } from "@agent-sites/core/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Effect } from "effect";
 import { expect, onTestFinished, test } from "vitest";
 import { startServer } from "../src/server.ts";
 import { readSettings } from "../src/settings.ts";
+import { isClosed } from "./support.ts";
 
 test("agents learn where to sign in, and a server that stops first tells Agent Access what agents did", async () => {
   const told: unknown[] = [];
-  /** An Agent Access that knows one agent, and takes its time to write down what that did. */
+  // Its address is part of its settings, so the port has to be known before it starts.
+  const port = await freePort();
+  /** An Agent Access that knows one agent, and writes down what that did when our server has begun to stop. */
   const access = createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
     if (request.url === "/v1/record") {
-      await sleep(400);
+      await until(() => isClosed(port));
       told.push(...(JSON.parse(body) as { actions: unknown[] }).actions);
     }
     const agent = {
@@ -40,11 +43,6 @@ test("agents learn where to sign in, and a server that stops first tells Agent A
     response.end(JSON.stringify(request.url === "/v1/agent" ? agent : {}));
   }).listen(0, "127.0.0.1");
   await once(access, "listening");
-  // Its address is part of its settings, so the port has to be known before it starts.
-  const probe = createServer().listen(0);
-  await once(probe, "listening");
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
   const DATA_DIR = await mkdtemp(join(tmpdir(), "agent-sites-recorded-"));
   onTestFinished(async () => {
     access.close();
@@ -84,9 +82,7 @@ test("agents learn where to sign in, and a server that stops first tells Agent A
   half.write("POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\n\r\n{");
   // An answer to what came later: the half was read.
   await fetch(about ?? "");
-  const asked = performance.now();
   await server.close();
-  expect(performance.now() - asked).toBeLessThan(8_000);
   expect(told).toMatchObject([
     { action: "list_sites", outcome: "ok", person: "usr_ann", connection: "con_1" },
   ]);

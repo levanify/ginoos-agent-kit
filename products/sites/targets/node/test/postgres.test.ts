@@ -3,13 +3,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { type AddressInfo, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { failOnce } from "@agent-kit/database/testing";
 import { conformance, open, sqlOf } from "@agent-sites/core/testing";
-import { Effect, Redacted } from "effect";
+import { Cause, Effect, Exit, Redacted } from "effect";
 import pg from "pg";
 import { expect, test, vi } from "vitest";
 import { fileBlobs } from "../src/blobs/files.ts";
-import { openPostgres } from "../src/postgres.ts";
 import { toPostgres } from "../src/postgres-query.ts";
+import { openPostgres } from "../src/postgres.ts";
 import { migrateAll } from "../src/server.ts";
 import { openSqlite } from "../src/sqlite.ts";
 import { wire } from "./faults.ts";
@@ -152,6 +153,28 @@ test("a database that lets us in and then says nothing ends the start", async ()
   );
   silent.close();
   for (const socket of open) socket.destroy();
+});
+
+test("a database that goes away is a refusal, and says whether the change may be saved", async (t) => {
+  const quiet = vi.spyOn(console, "log").mockImplementation(() => {});
+  const { value, close } = await open(openPostgres(Redacted.make("memory:")));
+  t.onTestFinished(close);
+  await Effect.runPromise(migrateAll(value));
+  const change = { sql: "DELETE FROM sites" };
+  const save = () => Effect.runPromise(Effect.flip(value.batch([change])));
+
+  failOnce(t, /DELETE FROM sites/);
+  expect(await save()).toMatchObject({
+    ...{ code: "unavailable", status: 503, message: "The database does not answer." },
+  });
+  failOnce(t, /^COMMIT$/, { when: "after" });
+  expect(await save()).toMatchObject({
+    ...{ code: "unavailable", message: expect.stringContaining("may have been saved") },
+  });
+  expect(quiet).toHaveBeenCalledTimes(2);
+  // A statement that is wrong is still a bug of ours.
+  const wrong = await Effect.runPromiseExit(value.batch([{ sql: "SELECT nonsense" }]));
+  expect(Exit.isFailure(wrong) && Cause.hasDies(wrong.cause)).toBe(true);
 });
 
 test("question marks inside quotes are not parameters", () => {

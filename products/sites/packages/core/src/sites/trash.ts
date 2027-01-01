@@ -47,7 +47,7 @@ const make = Effect.gen(function* () {
   /** The hashes of every file that the site ever stored. */
   const filesOf = Effect.fnUntraced(function* (id: string) {
     const hashes = new Set<string>();
-    for (let last = 0, page = VERSIONS_AT_ONCE; page === VERSIONS_AT_ONCE; ) {
+    for (let last = 0, page = VERSIONS_AT_ONCE; page === VERSIONS_AT_ONCE;) {
       const versions: { number: number; files: string }[] = yield* all<{
         number: number;
         files: string;
@@ -146,7 +146,6 @@ const make = Effect.gen(function* () {
 
 /** What was deleted: how it gets there, how it comes back and when it is gone for good. */
 export class Trash extends Context.Service<Trash, Effect.Success<typeof make>>()(
-  "@agent-sites/core/Trash",
-) {
-  static readonly layer = Layer.effect(Trash, make);
-}
+  "@agent-sites/core/sites/trash",
+) {}
+export const trashLayer = Layer.effect(Trash, make);

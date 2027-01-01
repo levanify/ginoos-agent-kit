@@ -5,10 +5,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { request as httpRequest } from "node:http";
-import { type AddressInfo, createServer } from "node:net";
 import { Readable } from "node:stream";
-import { setTimeout as sleep } from "node:timers/promises";
 import { gzipSync } from "node:zlib";
+import { freePort, until } from "@agent-kit/testing";
 import { LIMITS } from "@agent-sites/format";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { packTar } from "modern-tar";
@@ -188,14 +187,6 @@ export function journey(name: string, prepare: () => Promise<ServerProcess>) {
   });
 }
 
-async function freePort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
-  return port;
-}
-
 /** Runs the server until `stop`. The whole process group ends, because some start children. */
 async function start({ command, args, cwd, env }: ServerProcess, port: number) {
   const child: ChildProcess = spawn(command, args, {
@@ -217,17 +208,20 @@ async function start({ command, args, cwd, env }: ServerProcess, port: number) {
   };
   const stop = async () => {
     signal("SIGTERM");
-    await Promise.race([exited, sleep(15_000)]);
+    const late = setTimeout(() => signal("SIGKILL"), 15_000);
+    await exited;
+    clearTimeout(late);
+    // What it started may still be there.
     signal("SIGKILL");
   };
-  for (const deadline = Date.now() + 90_000; ; await sleep(200)) {
-    const ready = await send(new Request(`http://localhost:${port}/healthz`)).catch(() => null);
-    if (ready?.ok) return { stop };
-    if (child.exitCode !== null || Date.now() > deadline) {
-      await stop();
-      throw new Error(`The server did not start:\n${output}`);
-    }
-  }
+  const look = async () => {
+    if (child.exitCode !== null) return "ended";
+    return (await send(new Request(`http://localhost:${port}/healthz`))).ok && "up";
+  };
+  const state = await until(look, { within: 90_000 }).catch(() => "silent");
+  if (state === "up") return { stop };
+  await stop();
+  throw new Error(`The server did not start:\n${output}`);
 }
 
 /** To this machine whatever the host name says: not every system resolves *.localhost. */

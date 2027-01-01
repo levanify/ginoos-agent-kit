@@ -114,8 +114,9 @@ export const migrate = Effect.fn("migrate")(function* (
     }),
     (row) => Number(row?.n ?? 0),
   );
-  for (let step = yield* applied; step < migrations.length; step++) {
-    const statements: Statement[] = (migrations[step] as string[]).map((text) => ({
+  const begin = yield* applied;
+  for (const [step, texts] of [...migrations.entries()].slice(begin)) {
+    const statements: Statement[] = texts.map((text) => ({
       sql: text
         .replaceAll("{bytes}", db.dialect === "postgres" ? `COLLATE "C"` : "")
         .replace(/^CREATE TABLE guards/, "CREATE TABLE IF NOT EXISTS guards"),

@@ -75,12 +75,8 @@ export const pull = Effect.fn("pull")(function* (
 ) {
   const known = folder ? yield* readLinkIfAny(folder) : null;
   const server = yield* connect(options.server ?? known?.server);
-  return yield* pullInto(
-    server,
-    yield* server.tool<SiteInfo>("get_site", { site }),
-    folder,
-    options.data,
-  );
+  const info = yield* server.tool<SiteInfo>("get_site", { site });
+  return yield* pullInto(server, info, folder, options.data);
 });
 
 const readLinkIfAny = Effect.fnUntraced(function* (folder: string) {
@@ -91,13 +87,14 @@ const pullInto = Effect.fn("pullInto")(function* (
   server: Server,
   info: SiteInfo,
   where: string | undefined,
-  includeData = false,
+  includeData: boolean = false,
 ) {
   const folder = where ?? (yield* Effect.fromResult(checkSlug(info.slug)));
   const kind = yield* kindOf(folder);
   if (kind === "file") return yield* usage(`${folder} is a file. Name a folder.`);
 
-  const archive = yield* unpack(yield* server.download(info.id, includeData));
+  const packed = yield* server.download(info.id, includeData);
+  const archive = yield* unpack(packed);
   for (const path of archive.files.keys()) yield* Effect.fromResult(checkName(path));
   const files: Files = new Map([...archive.files].filter(([path]) => !isHidden(path)));
   const hidden = [...archive.files.keys()].filter(isHidden);
@@ -179,9 +176,10 @@ export const push = Effect.fn("push")(function* (
         ),
         Effect.catchIf(
           ({ code }) => code === "conflict",
-          Effect.fnUntraced(function* (error) {
+          Effect.fnUntraced(function* (error: CliError) {
             // An earlier push may have arrived although its reply did not: then this is already saved.
-            const newest = yield* unpack(yield* server.download(link.site, false));
+            const packed = yield* server.download(link.site, false);
+            const newest = yield* unpack(packed);
             if (!sameFiles(newest.files, files))
               return yield* explainConflict(folder, link, changed, error);
             return yield* Effect.fromResult(exportOf(newest.info));
@@ -260,16 +258,12 @@ export const create = Effect.fn("create")(function* (
   yield* checkRoom(folder, [MANIFEST_PATH], owned);
   const { site, text, json } = yield* sendNew(server, plain(files), findings, options.name);
   // The manifest may be new; the folder and the site must start out the same.
-  const manifest = files.get(MANIFEST_PATH) as Uint8Array;
+  const manifest = [...files].filter(([path]) => path === MANIFEST_PATH);
   const note = linkFile(
     { server: server.origin, site: site.id, slug: site.slug, version: site.draftVersion },
     files,
   );
-  yield* replaceFiles(
-    folder,
-    new Map<string, Uint8Array | string>([[MANIFEST_PATH, manifest], note]),
-    owned,
-  );
+  yield* replaceFiles(folder, new Map<string, Uint8Array | string>([...manifest, note]), owned);
   return { text: `${text}\nEdit the files, then: agent-sites push ${folder}`, json };
 });
 
@@ -280,7 +274,8 @@ export const exportSite = Effect.fn("exportSite")(function* (
 ) {
   const server = yield* connect(options.server);
   const bytes = yield* server.download(site, true);
-  const { slug, version } = yield* Effect.fromResult(exportOf(yield* readInfo(bytes)));
+  const info = yield* readInfo(bytes);
+  const { slug, version } = yield* Effect.fromResult(exportOf(info));
   const target = file ?? `${slug}-v${version}.tar.gz`;
   yield* writeNew(target, bytes);
   // Saved first: whatever is wrong with the file, this may be the only copy someone gets.
@@ -327,9 +322,11 @@ export const importSite = Effect.fn("importSite")(function* (
         `${path} already has documents in "${options.collection}", and this would replace them. Give another name with --collection, or import without --data.`,
       );
     const text = yield* readText(options.data);
-    const now = DateTime.formatIso(yield* DateTime.now);
-    const documents = toDocuments(basename(options.data), text, now);
-    data.set(options.collection, yield* Effect.fromResult(documents));
+    const now = yield* DateTime.now;
+    const documents = yield* Effect.fromResult(
+      toDocuments(basename(options.data), text, DateTime.formatIso(now)),
+    );
+    data.set(options.collection, documents);
     ({ files, added } = withCollection(files, options.collection));
   }
   const server = yield* connect(options.server);
@@ -355,7 +352,8 @@ const sendNew = Effect.fn("sendNew")(function* (
 ) {
   const findings = [...found, ...findProblems(bundle.files)];
   yield* stopOnErrors(findings);
-  const site = yield* server.importArchive(yield* pack(bundle), name);
+  const packed = yield* pack(bundle);
+  const site = yield* server.importArchive(packed, name);
   const collections = countDocuments(bundle.data);
   return {
     site,
@@ -412,7 +410,8 @@ export const move = Effect.fn("move")(function* (
   const before = yield* from.download(site, true);
   const source = yield* unpack(before);
   const made = yield* to.importArchive(before, options.name);
-  const copy = yield* unpack(yield* to.download(made.id, true));
+  const after = yield* to.download(made.id, true);
+  const copy = yield* unpack(after);
 
   const rows = compare(source, copy);
   const same = rows.every((row) => row.same);

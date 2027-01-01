@@ -106,7 +106,8 @@ const answerPage = Effect.fnUntraced(function* (
     return { signedIn: true, name: (yield* Agent).name, role: site.role };
   if (!url.pathname.startsWith("/_sites/data/"))
     return yield* refuse("not_found", "A preview has only the site's data.");
-  return yield* readData(yield* dataContext(site, version), url);
+  const context = yield* dataContext(site, version);
+  return yield* readData(context, url);
 });
 
 export const previewTools = {
@@ -195,16 +196,16 @@ export const previewTools = {
       const version = yield* (yield* Sites).readVersion(site, number);
       // Some chats hand the preview only the text, so the text has everything.
       const whole = <T>(data: T) => ({ text: JSON.stringify(data), data });
-      if (path)
-        return whole(
-          yield* Effect.match(answerPage(site, version, path), {
-            onSuccess: (body) => ({ status: 200, body: JSON.stringify(body) }),
-            onFailure: ({ code, message }) => ({
-              status: code === "not_found" ? 404 : 400,
-              body: JSON.stringify({ error: { code, message } }),
-            }),
+      if (path) {
+        const answer = yield* Effect.match(answerPage(site, version, path), {
+          onSuccess: (body) => ({ status: 200, body: JSON.stringify(body) }),
+          onFailure: ({ code, message }) => ({
+            status: code === "not_found" ? 404 : 400,
+            body: JSON.stringify({ error: { code, message } }),
           }),
-        );
+        });
+        return whole(answer);
+      }
       const { files, tooLarge } = yield* filesOf(site, version);
       const fallback = version.manifest.fallback ?? null;
       return whole({ name: site.name, files, fallback, too_large: tooLarge });

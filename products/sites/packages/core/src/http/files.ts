@@ -2,6 +2,7 @@
 import { typeOf } from "@agent-sites/format";
 import { Effect } from "effect";
 import type { Answer, FileEntry } from "../contracts.ts";
+import { plainBytes } from "../library.ts";
 
 export const fileResponse = Effect.fnUntraced(function* (
   request: Request,
@@ -36,7 +37,7 @@ export const fileResponse = Effect.fnUntraced(function* (
     headers.set("content-length", "0");
     return new Response(null, { status: 416, headers });
   }
-  const bytes = (yield* read) as Uint8Array<ArrayBuffer>;
+  const bytes = yield* Effect.map(read, plainBytes);
   if (!range) return new Response(bytes, { headers });
   headers.set("content-range", `bytes ${range.start}-${range.end}/${entry.size}`);
   headers.set("content-length", String(range.end - range.start + 1));

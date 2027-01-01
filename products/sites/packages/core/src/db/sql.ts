@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { SiteError } from "../errors.ts";
+import type { SiteError, Unavailable } from "../errors.ts";
 import type { LibraryFailed } from "../library.ts";
 import { GuardFailed, type Sql, type SqlResult, type SqlValue, type Statement } from "../ports.ts";
 
@@ -9,13 +9,19 @@ export function sql(strings: TemplateStringsArray, ...params: SqlValue[]): State
 }
 
 /** For a batch without a guard, where a failed one is a bug. */
-export const run = (db: Sql, statements: Statement[]): Effect.Effect<SqlResult[]> =>
+export const run = (db: Sql, statements: Statement[]): Effect.Effect<SqlResult[], Unavailable> =>
+  // oxlint-disable-next-line kit/no-or-die -- without a guard in the batch, none can fail
   Effect.catchTag(db.batch(statements), "GuardFailed", (failed) => Effect.die(failed));
 
-export const all = <Row>(db: Sql, statement: Statement): Effect.Effect<Row[]> =>
-  Effect.map(run(db, [statement]), ([result]) => (result as SqlResult<Row>).rows);
+/** The rows of one statement. Our own statement says which columns they have. */
+export const rowsOf = <Row>(result: SqlResult | undefined): Row[] =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what is in our tables was checked before it was stored
+  (result?.rows ?? []) as Row[];
 
-export const first = <Row>(db: Sql, statement: Statement): Effect.Effect<Row | null> =>
+export const all = <Row>(db: Sql, statement: Statement): Effect.Effect<Row[], Unavailable> =>
+  Effect.map(run(db, [statement]), ([result]) => rowsOf<Row>(result));
+
+export const first = <Row>(db: Sql, statement: Statement): Effect.Effect<Row | null, Unavailable> =>
   Effect.map(all<Row>(db, statement), ([row]) => row ?? null);
 
 /**

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { attempt, type Blobs, certain } from "@agent-sites/core";
+import { attempt, type Blobs, certain, fault } from "@agent-sites/core";
 import { Effect } from "effect";
 
 /** Files named by the hash of their key, so no key can point outside the folder. */
@@ -25,10 +25,10 @@ export function fileBlobs(root: string): Blobs["Service"] {
     get: (key) =>
       attempt(() => readFile(pathOf(key))).pipe(
         Effect.map((bytes) => new Uint8Array(bytes)),
-        Effect.catchTag("LibraryFailed", ({ cause }) =>
-          cause instanceof Error && "code" in cause && cause.code === "ENOENT"
+        Effect.catchTag("LibraryFailed", (failed) =>
+          failed.cause instanceof Error && "code" in failed.cause && failed.cause.code === "ENOENT"
             ? Effect.succeed(null)
-            : Effect.die(cause),
+            : fault(failed),
         ),
       ),
     delete: (keys) =>

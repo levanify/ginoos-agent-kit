@@ -3,7 +3,7 @@
  * and run by a server many share, so nothing here can grow beyond what is written out: no
  * references, patterns that run in linear time, and a budget over everything.
  */
-import { Result } from "effect";
+import { Result, Struct } from "effect";
 import type { Compiled } from "./characters.ts";
 import { compilePattern, type Pattern } from "./pattern.ts";
 import { type TooMuchWork, Work } from "./work.ts";
@@ -63,7 +63,8 @@ const isScalar = (value: unknown): value is Scalar =>
   value === null || ["string", "number", "boolean"].includes(typeof value);
 
 const count = (value: unknown, report: Report) => {
-  if (!Number.isInteger(value) || (value as number) < 0) report("must be a whole number from 0");
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0)
+    report("must be a whole number from 0");
 };
 const number = (value: unknown, report: Report) => {
   if (typeof value !== "number") report("must be a number");
@@ -74,8 +75,8 @@ const note = () => {};
 const KEYWORDS = new Map<string, Check>(
   Object.entries({
     type(value, report) {
-      const names = Array.isArray(value) ? value : [value];
-      if (!names.length || !names.every((name) => TYPES.includes(name)))
+      const names: unknown[] = Array.isArray(value) ? value : [value];
+      if (!names.length || !names.every((name) => TYPES.some((type) => type === name)))
         report(`must be one or a list of ${TYPES.join(", ")}`);
     },
     enum(value, report) {
@@ -296,8 +297,8 @@ const TESTS: {
   minItems: (least) => onLists((length) => length >= least, `must have at least ${least} items`),
   maxItems: (most) => onLists((length) => length <= most, `must have at most ${most} items`),
   required(names) {
-    const missing = (value: Record<string, unknown>) =>
-      names.filter((name) => !Object.hasOwn(value, name));
+    const missing = (value: unknown) =>
+      names.filter((name) => !isObject(value) || !Object.hasOwn(value, name));
     return {
       holds(value, work) {
         if (!isObject(value)) return true;
@@ -305,17 +306,20 @@ const TESTS: {
           work.spend(names.length * FIELD_COST) && names.every((name) => Object.hasOwn(value, name))
         );
       },
-      wants: (value) => `must have ${list(missing(value as Record<string, unknown>))}`,
+      wants: (value) => `must have ${list(missing(value))}`,
     };
   },
 };
 
-const TESTED = Object.keys(TESTS) as (keyof DocumentSchema)[];
+const TESTED = Struct.keys(TESTS);
 const testFor = <K extends keyof DocumentSchema>(
   keyword: K,
-  schema: Required<DocumentSchema>,
+  schema: { [Each in K]?: Required<DocumentSchema>[Each] },
   work: Work,
-) => TESTS[keyword]?.(schema[keyword], work);
+) => {
+  const operand = schema[keyword];
+  return operand === undefined ? undefined : TESTS[keyword]?.(operand, work);
+};
 
 const FIELD_COST = 10;
 const VALUE_COST = 5;
@@ -327,7 +331,7 @@ const prepare: (schema: DocumentSchema, work: Work) => Compiled<Rule> = (schema,
     const tests: Test[] = [];
     for (const keyword of TESTED)
       if (Object.hasOwn(schema, keyword)) {
-        const made = testFor(keyword, schema as Required<DocumentSchema>, work);
+        const made = testFor(keyword, schema, work);
         if (made) tests.push(Result.isResult(made) ? yield* made : made);
       }
     const { items, properties = {}, additionalProperties = true } = schema;

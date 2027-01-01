@@ -50,7 +50,11 @@ function draw() {
   if (!trip.loadedAt) {
     if (!trip.online)
       $("view").replaceChildren(
-        h("p", { class: "empty" }, "The trip could not be loaded, and there is no saved copy on this device yet. It will appear when you have signal."),
+        h(
+          "p",
+          { class: "empty" },
+          "The trip could not be loaded, and there is no saved copy on this device yet. It will appear when you have signal.",
+        ),
       );
     return;
   }
@@ -61,15 +65,22 @@ function draw() {
 
   $("tabs").replaceChildren(
     ...visibleTabs().map((key) =>
-      h("a", { href: `#${key}`, "data-key": `tab-${key}`, "aria-current": key === tab ? "page" : null }, TABS[key][0]),
+      h(
+        "a",
+        { href: `#${key}`, "data-key": `tab-${key}`, "aria-current": key === tab ? "page" : null },
+        TABS[key][0],
+      ),
     ),
   );
   $("side").replaceChildren(
-    ...(trip.refused ? [refusal()] : [stationBoard(), trip.days.length > 0 && tripLine()].filter(Boolean)),
+    ...(trip.refused
+      ? [refusal()]
+      : [stationBoard(), trip.days.length > 0 && tripLine()].filter(Boolean)),
     citiesNow(),
   );
   $("view").replaceChildren(TABS[tab][1]());
-  if (focused) document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  if (focused)
+    document.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
 onPlanChange(draw);

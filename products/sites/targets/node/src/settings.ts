@@ -7,6 +7,7 @@ import {
   ConfigError,
   type Env,
   isLocalHost,
+  fault,
   LibraryFailed,
   need,
   PEOPLE_SETTINGS,
@@ -84,15 +85,21 @@ const localKeys = Effect.fnUntraced(function* (dataDir: string) {
     try: () => writeFileSync(file, JSON.stringify(keys, null, 2), { mode: 0o600, flag: "wx" }),
     catch: (cause) => new LibraryFailed({ cause }),
   });
-  const kept = Effect.suspend(() => Schema.decodeUnknownEffect(Keys)(readFileSync(file, "utf8")));
+  const kept = Effect.suspend(() => Schema.decodeEffect(Keys)(readFileSync(file, "utf8")));
   return yield* Effect.as(write, keys).pipe(
-    Effect.catchTag("LibraryFailed", ({ cause }) =>
-      cause instanceof Error && "code" in cause && cause.code === "EEXIST"
+    Effect.catchTag("LibraryFailed", (failed) =>
+      failed.cause instanceof Error && "code" in failed.cause && failed.cause.code === "EEXIST"
         ? kept
-        : Effect.die(cause),
+        : fault(failed),
     ),
-    // Only we write it, so a broken one is a fault that whoever runs the server has to see.
-    Effect.catchTag("SchemaError", (error) => Effect.die(error)),
+    // Only we write it. What is wrong with it is not said, because it holds keys.
+    Effect.catchTag(
+      "SchemaError",
+      () =>
+        new ConfigError({
+          message: `${file} is damaged. Put back a copy of it: what was encrypted with its keys cannot be read with others.`,
+        }),
+    ),
   );
 });
 

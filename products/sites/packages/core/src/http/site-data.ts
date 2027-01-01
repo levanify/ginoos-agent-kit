@@ -36,7 +36,9 @@ export const handleData = Effect.fn("http.data")(function* (visit: Visit, manife
   }
   if (request.method !== "GET" && request.method !== "HEAD") return methodNotAllowed("GET", "HEAD");
 
-  return json(yield* readData(context(user ?? (yield* visitor(visit)).actor), url));
+  const actor = user ?? (yield* visitor(visit)).actor;
+  const found = yield* readData(context(actor), url);
+  return json(found);
 });
 
 const write = Effect.fnUntraced(function* (visit: Visit, context: (actor: Actor) => DataContext) {
@@ -53,13 +55,12 @@ const write = Effect.fnUntraced(function* (visit: Visit, context: (actor: Actor)
     { ...context(actor), address: yield* addressKey(visit) },
     writes,
   );
+  const config = yield* Settings;
   return json(
     written,
     200,
     newCookie
-      ? {
-          "set-cookie": setCookie(yield* Settings, VISITOR, newCookie, VISITOR_COOKIE_SECONDS),
-        }
+      ? { "set-cookie": setCookie(config, VISITOR, newCookie, VISITOR_COOKIE_SECONDS) }
       : {},
   );
 });
@@ -69,7 +70,8 @@ const write = Effect.fnUntraced(function* (visit: Visit, context: (actor: Actor)
  * editors, agents and exports can see it.
  */
 const visitor = Effect.fnUntraced(function* ({ request }: Visit) {
-  const cookie = readCookie(request, cookieName(yield* Settings, VISITOR));
+  const config = yield* Settings;
+  const cookie = readCookie(request, cookieName(config, VISITOR));
   const known = cookie && /^visitor_[0-9a-z]{40}$/.test(cookie) ? cookie : null;
   const token = known ?? newToken("visitor");
   const visitorId = (yield* hashToken(token)).slice(0, 32);

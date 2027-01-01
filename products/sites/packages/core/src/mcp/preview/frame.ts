@@ -5,6 +5,7 @@
 import { findPath } from "@agent-sites/format/paths";
 import {
   dataUrl,
+  described,
   type FrameStart,
   type FromFrame,
   inlineUrls,
@@ -13,9 +14,9 @@ import {
   withoutQuery,
 } from "./shared.ts";
 
-const holder = document.getElementById("agent-sites-preview") as HTMLElement;
-const { page, files, fallback } = JSON.parse(holder.textContent ?? "") as FrameStart;
-holder.remove();
+const holder = document.getElementById("agent-sites-preview");
+const { page, files, fallback } = described<FrameStart>(JSON.parse(holder?.textContent ?? ""));
+holder?.remove();
 document.currentScript?.remove();
 
 const tell = (message: FromFrame) => parent.postMessage(message, "*");
@@ -52,7 +53,7 @@ async function sendData(path: string, method: string): Promise<Response> {
   const since = pathname === "/_sites/data" && searchParams.get("since");
   if (since) {
     // A preview shows how things are now. A page that knows that already hears nothing more.
-    const known = Object.entries(JSON.parse(since) as Record<string, number>);
+    const known = Object.entries(described<Record<string, number>>(JSON.parse(since)));
     if (known.every(([, revision]) => revision === 1)) return new Promise(() => {});
     return answer(200, { revisions: Object.fromEntries(known.map(([name]) => [name, 1])) });
   }
@@ -124,7 +125,7 @@ function fill(element: Element) {
 }
 new MutationObserver((changes) => {
   for (const { type, target, addedNodes } of changes) {
-    if (type === "attributes") fill(target as Element);
+    if (type === "attributes" && target instanceof Element) fill(target);
     for (const node of addedNodes)
       if (node instanceof Element)
         for (const each of [node, ...node.querySelectorAll("[src], [srcset], [poster], [style]")])

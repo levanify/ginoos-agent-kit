@@ -9,7 +9,7 @@ import { type ArchivePlace, archiveLayout, isArchiveJunk, LIMITS } from "@agent-
 import { Cause, Effect, Result, Schema, Stream } from "effect";
 import { createTarDecoder, createTarPacker, type TarHeader } from "modern-tar";
 import { isSiteError, refuse, type SiteError } from "../errors.ts";
-import { attempt, certain } from "../library.ts";
+import { attempt, certain, plainBytes } from "../library.ts";
 
 /**
  * Stops a decompression bomb. The part over the two limits is room for folders like node_modules,
@@ -59,7 +59,7 @@ function streamOf(body: Uint8Array): ReadableStream<BufferSource> {
   return new ReadableStream({
     pull(controller) {
       if (at >= body.length) return controller.close();
-      controller.enqueue(body.subarray(at, at + SLICE) as BufferSource);
+      controller.enqueue(plainBytes(body.subarray(at, at + SLICE)));
       at += SLICE;
     },
   });
@@ -234,6 +234,7 @@ export const openArchive = Effect.fn("Transfer.openArchive")(function* (
     dataBytes: 0,
     // It was read to its end once, so by now a failure would be ours.
     entries: scan(body).pipe(
+      // oxlint-disable-next-line kit/no-or-die -- these are the same bytes in our memory
       Stream.orDie,
       Stream.flatMap(({ place: header, bytes }) => {
         const place = places.get(withoutDot(header.name));
@@ -241,6 +242,7 @@ export const openArchive = Effect.fn("Transfer.openArchive")(function* (
         return place && wanted
           ? Stream.succeed({
               place,
+              // oxlint-disable-next-line kit/no-or-die -- these are the same bytes in our memory
               bytes: Effect.catchTag(bytes, "Unreadable", ({ cause }) => Effect.die(cause)),
             })
           : Stream.empty;
@@ -278,6 +280,7 @@ export const writeArchive = (entries: Stream.Stream<ArchiveEntry, SiteError>, mo
         return Stream.fromReadableStream({
           evaluate: () =>
             readable.pipeThrough(
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the packer gives bytes of one thread, and its type does not say so
               new CompressionStream("gzip") as ReadableWritablePair<Uint8Array, Uint8Array>,
             ),
           onError: (cause) => new Unreadable({ cause }),
