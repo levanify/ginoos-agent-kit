@@ -396,6 +396,7 @@
     },
     {
       "files": [
+        "packages/product/src/effect/closing.ts",
         "packages/product/src/effect/http.ts",
         "packages/product/src/effect/length.ts",
         "packages/product/src/effect/mcp.ts",

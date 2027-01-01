@@ -1,5 +1,6 @@
 /** What the log says of a mistake of ours. */
 import { Cause, Context, Effect } from "effect";
+import { newId } from "./ids.ts";
 
 /**
  * `places`: the names of the errors, their codes, and where in the code it was. Libraries put what they were given into
@@ -46,13 +47,20 @@ export const withoutWords = (cause: Cause.Cause<unknown>): string =>
     })
     .join("\n");
 
-/** Tells the log that something of ours failed. `trace` joins it with what Agent Kit says about the call. */
+/**
+ * Tells the log that something of ours failed. `trace` joins it with what Agent Kit says about the call. Gives a short
+ * reference, for the caller to quote: the log has the same one. It is the beginning of the trace, if there is one.
+ */
 export const logDefect = Effect.fnUntraced(function* (
   where: string,
   cause: Cause.Cause<unknown>,
   trace?: string | null,
 ) {
   const what = `${where} failed${trace ? ` (trace ${trace})` : ""}`;
-  if ((yield* Logs) === "whole") return yield* Effect.logError(what, cause);
-  return yield* Effect.logError(`${what}: ${withoutWords(cause)}`);
+  const reference = (trace ?? (yield* newId)).slice(0, 8);
+  const isWhole = (yield* Logs) === "whole";
+  yield* (
+    isWhole ? Effect.logError(what, cause) : Effect.logError(`${what}: ${withoutWords(cause)}`)
+  ).pipe(Effect.annotateLogs({ reference }));
+  return reference;
 });

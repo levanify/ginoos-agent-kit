@@ -12,7 +12,8 @@ This repository holds Kit at the top, the code that all share in `packages/`, an
 - The scripts `test:browser`, `test:postgres`, `test:package`, `test:image` and others in `JOBS` of `scripts/changed.ts` run in
   CI, side by side. What such a job needs stands under `ci` in the package.json of the part. All of them run together at night.
 - Three ways to ship: `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a
-  built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript. `scripts/image-lib.sh` starts images.
+  built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript, which `scripts/pack-slice.sh` packs for a release.
+  `scripts/image-lib.sh` starts images.
 - `scripts/join/` brings an old repository in, with its history.
 
 ## Kit
@@ -46,7 +47,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | settings | `packages/product/src/effect/settings.ts`, `packages/database/src/effect/settings.ts`, `src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
 | services | `packages/product/src/effect/lanes.ts`, `packages/database/src/`, `packages/database/src/effect/`, `src/session.ts` and 4 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `packages/product/src/effect/logs.ts`, `packages/product/src/effect/action.ts`, `packages/product/src/effect/product.ts`, `packages/product/src/effect/openapi.ts` and 1 more | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/http.ts` and 3 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/closing.ts` and 4 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | pages | `packages/product/assets/` | what runs in a browser | pages, client, rules, data |
 | start, runtime | `packages/product/src/effect/bridge.ts`, `src/main.ts`, `src/live.ts` | starts the program and puts all services together | everything |
 

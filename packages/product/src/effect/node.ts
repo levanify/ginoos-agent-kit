@@ -22,6 +22,7 @@ import {
 import type { ServeError } from "effect/http/HttpServerError";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { Closing, type Part, sayClosing } from "./closing.ts";
 import { Invalid } from "./errors.ts";
 import { type App, handlerOf, type Route, route, Stopping, turnAway } from "./http.ts";
 import { withLength } from "./length.ts";
@@ -137,8 +138,11 @@ export const serve = <R>(
       }),
     );
     const stopping = yield* Stopping;
+    const closing = yield* Closing;
     yield* Effect.addFinalizer(() =>
       Effect.gen(function* () {
+        const server = { name: "the server, which waits for its last answers" };
+        closing.add(server);
         yield* Deferred.succeed(stopping, undefined);
         const longest = Duration.toMillis(lastAnswers);
         // A connection that had its last answer would stay open for more.
@@ -149,6 +153,7 @@ export const serve = <R>(
           setTimeout(() => http.closeAllConnections(), LAST_WORDS).unref();
         }, longest).unref();
         http.once("close", () => {
+          closing.delete(server);
           clearInterval(idle);
           clearTimeout(all);
         });
@@ -260,6 +265,7 @@ export function runProduct<R, E, E2>(
 ): void {
   const stopping = Deferred.makeUnsafe<void>();
   const answering = { is: false };
+  const closing = new Set<Part>();
   const isWhole = () => logs === "whole" || !answering.is;
   // Outside of every effect, such as in a callback of a library. Node would print all of it.
   process.once("uncaughtException", (error) => {
@@ -268,7 +274,8 @@ export function runProduct<R, E, E2>(
   });
   const last = () => {
     setTimeout(() => {
-      console.error("It took too long to stop. What was still running is lost.");
+      const what = sayClosing(closing);
+      console.error(`It took too long to stop. What was still running is lost. ${what}`);
       process.exit(1);
     }, Duration.toMillis(longestStop)).unref();
   };
@@ -276,6 +283,7 @@ export function runProduct<R, E, E2>(
   const program = Effect.scoped(ends ? main : Effect.andThen(main, Effect.never)).pipe(
     Effect.provide(layer),
     Effect.provideService(Stopping, stopping),
+    Effect.provideService(Closing, closing),
     Effect.provideService(Answering, answering),
     Effect.provideService(Logs, logs),
     // Standard output can be the connection itself.

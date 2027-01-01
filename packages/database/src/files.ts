@@ -52,7 +52,10 @@ export interface Files {
   read(sql: Sql, key: string): Promise<Uint8Array | undefined>;
   /** The file with this key, and all whose keys start with it and a slash. */
   remove(sql: Sql, key: string): Promise<void>;
-  /** Removes objects that nothing has referred to for a day. Call it now and then. Gives how many. */
+  /**
+   * Removes objects that nothing has referred to for a day. Call it now and then. Gives how many. One that cannot be
+   * removed is left for the next day, and after the others this throws what was wrong with it.
+   */
   sweep(): Promise<number>;
 }
 
@@ -70,6 +73,8 @@ export const SQL = {
   read: "SELECT bytes, object FROM files WHERE key = $1",
   unused:
     "SELECT object FROM files_unused WHERE since < now() - interval '1 day' ORDER BY since LIMIT 1000",
+  /** To the end of the line, and not again before a day has passed. */
+  later: "UPDATE files_unused SET since = now() WHERE object = $1",
   forget: forgets(KEY),
   forgetAll: forgets(UNDER_KEY),
 };
@@ -113,10 +118,18 @@ export function openFiles(db: Database, bucket?: Bucket): Files {
     async sweep() {
       if (!send) return 0;
       const unused = await db.all<{ object: string }>(SQL.unused);
+      const wrong: unknown[] = [];
       for (const { object } of unused) {
-        await send("DELETE", object);
-        await db.run(SQL.use, [object]);
+        const isRemoved = await send("DELETE", object).then(
+          () => true,
+          (error: unknown) => {
+            wrong.push(error);
+            return false;
+          },
+        );
+        await db.run(isRemoved ? SQL.use : SQL.later, [object]);
       }
+      if (wrong.length) throw wrong[0];
       return unused.length;
     },
   };

@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { type Principal, ROLES, type Role } from "@agent-access/client";
+import { Database } from "@agent-kit/database/effect";
 import { testLayer } from "@agent-kit/database/effect/testing";
-import { Effect, Layer, ManagedRuntime } from "effect";
+import { Cause, Effect, Exit, Layer, ManagedRuntime } from "effect";
 import * as fc from "fast-check";
 import { Actor, type ActorShape } from "../src/actor.ts";
 import type { Content, NoteId } from "../src/model.ts";
@@ -75,6 +76,24 @@ test("lists what is shared with somebody in one organization, once", async (t) =
   assert.deepEqual(await titles(bob), []);
   assert.deepEqual(await titles(alice, "LAN"), ["Plan"]);
   assert.deepEqual(await titles(alice, "%"), []);
+});
+
+test("a note without its text is a mistake of ours, and the log can say where it was found", async (t) => {
+  const database = testLayer({ name: "notes", migrations: STEPS });
+  const runtime = ManagedRuntime.make(Layer.provideMerge(storeLayer, database));
+  t.after(() => runtime.dispose());
+  const broken = Effect.gen(function* () {
+    const store = yield* Store;
+    const { id } = yield* store.create(plan);
+    yield* (yield* Database).run("DELETE FROM versions");
+    return yield* store.read(id);
+  });
+  const exit = await runtime.runPromiseExit(Effect.provideService(broken, Actor, alice));
+  assert.ok(Exit.isFailure(exit) && Cause.hasDies(exit.cause));
+  // A bare text has no place in the code.
+  const error = Cause.squash(exit.cause);
+  assert.ok(error instanceof Error, typeof error);
+  assert.match(error.stack ?? "", /store\.ts:\d+/);
 });
 
 test("finds a title whatever its capitals and accents", async (t) => {

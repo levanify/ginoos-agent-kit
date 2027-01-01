@@ -90,7 +90,7 @@ const make = Effect.gen(function* () {
       `SELECT note AS id, revision, title, body, updated FROM notes JOIN versions USING(organization, note, revision)
        WHERE organization=$1 AND note=$2`,
     );
-    return now ?? (yield* Effect.die("The shares name a note that is not there"));
+    return now ?? (yield* Effect.die(new Error("The shares name a note that is not there")));
   });
   const past = Effect.fnUntraced(function* ({ rows }: Opened, revision: number) {
     const found = yield* rows.one(

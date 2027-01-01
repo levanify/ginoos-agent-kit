@@ -1,0 +1,378 @@
+{
+ "rows": {
+  "accounts": [
+   {
+    "id": "0d5110fc-0945-45ee-972d-a2b16b36025f",
+    "owner": "me",
+    "organization": "studio",
+    "body": "IaijljzkVdJWZENeGuI0vL38bY3uc2rugncqpy+4iIJyOw4m3WjsNU+WksTD6KzlBFcG7G8zXm10ztUHH/VZ3NbniG3ilvnybsiMY7b3Pfy24oMJnumLsYWmm61gTMHfU9gtGNpienWYAYjZNuQzYqC7i4EsTTEKJMOq6QzDfqjZhKWGY90IE/rsPPJ4Bs3ZjLvi+QXhx7jehRa1gPoCgwKQXks5ZHpa9GOH/8AyzHTCFkw+L2MpmDWG+fY6DF71Oz5oAJRwMdq4T/6eyagxjjh1Ln3OUgEvRcxjX8M70TU5EI9b3zka7V0dmkTFJMFHDJvXcl5iL7SGbIMxv2uPdJ95NrF6fdb22LqHqnt2dPSn8+Hq8BU76b177I6hRSDQfBIPW55r3e7NKU4u8Qj/sTdiegJko9a58rexXWNdkprLI13+gHHt+TNN7+9i+N/zajxO+AGrEAiEczoFd24x2nT/SDFEQ7hBwcRl1X/qQSmkr6PP67srkqxfNpV5yJPc0RKt1E+g6CuahX0jaMbnWeQoChbAnqzIPdEVO7+14fW7SLl1VGdM+zTcUXEFa/KOdVJE5gbMtJyukK3+/PLUGmjcPEeP2qqT4Nazdr1oZUoZB1GFVAVWWnp8f7/2cUkmFF5wvT3e1qWoKZeoqfNGiG+Od7cEXZ+z7+eF0/mB/a3QFHyv4YecUkQCeK5zQDknQNsKSmkstvoH7mAVzne7p2SrdvhmiUUK54mJNltAW9fBTtzr41pe3i85EuNmckWc0ApD8Eb0qvHsFTqborxm0LRDKtK+VNvoPnJLY+dLgTVOypcCsCfpJpDNF0RslvCzr+4vUVSWZzPBMNlDSoxozzxUuAFvAEwsjlulBStZZCdRY7b2Bmcm+9vvvOa/3Gny/Xk29/iOQsC8q8ysorsV+GU5S66WHyJayehT5ZO2+QzVzlDCbH9g+UOLCYv7F1n5Ukk7BmpD+zSU8xmpDdq4pEcFc7/0WAhe47/+fFtS4LFtlmC/SOsbLxIuzrpedA==",
+    "busy_by": null
+   },
+   {
+    "id": "0b43e638-3e57-4e61-a637-953f8e7018a5",
+    "owner": "me",
+    "organization": null,
+    "body": "YqkbK5R6+fKEEOFoZ4QY4TGzFD11XHJSyPiwMa0VkVdCMm1ypQXfqpg7NklRD8ma418HLmK2t7fmz4NFU6WbS6ntqerPOeLgJgzljsAvZC6F4wC/He8YYFbN2vmmTueC4NynuEF26Nxk3qi1PIS2pbyx2A8u/aZSLlmkHrQ3sakdlnADxdUszzpeK8+2xfNHQsdULwFTSEtVAF1LQkwRPiP/klKmdPaLgcsVboRxOyOb/AwVYsyzLS05gyIieggbLI7LCvVJEhH0f2a+YqosXLTnYuqGIcmozuuQMz6Ma/wFqHWc57OixapxyCNT4KpxQKFmudg5X5YdZqcLPlUt8vydO6lcs3w3+GX6WWJ74HSbxA9sfB6HxmkvbLcH4cCpvOc2OrPsVqrUQ46r0gqYkqjYXpnlu+Q7fxYERF5+hkfukwN4MXdLxAOdQ9I=",
+    "busy_by": null
+   }
+  ],
+  "messages": [
+   {
+    "account": "0d5110fc-0945-45ee-972d-a2b16b36025f",
+    "id": "m1",
+    "body": "X7N9hnM5zklIxl2I2qnLIgEsYRcnfpe0A5wMfZrg3Q3NLaRFGs3gPZoJdq/iwYIiB2rx5iJuY0lj1f3iv3EmY/8c4vBXW21p3MqoFy/sjPPG9Wc8iOhKmALbzSwsAGadeBpPrr7r9FTQ1kDjPlxJw8M6psIuJoD9yLr8Ce+8LDDN1qDF2UKb9SmAVavtKiEBIQU9c+b91hF7pIG7wTUuFDRnSXedOmogTceRQd8r0WgdvOHUhPyc5Apd0YGnscqJboKrhOrjrZ4NWM8WFqm/HKn+o/4SSWQ3zLjZzWlbKHZBziDfJLU2QryAhbW4A0ZCzobzjmzriT0Y1jxDzrhMWVnYQxMD/YFn3MdddW5Zq006TEVO3lZ4tYeDB/1koc/ACL9tHRAHeyInaHWSd1FssynRm/N4xgSl0L/cfQcuKuzYav9J3E00umeyttXZhm6L+079W3Q/3O1CeP8I6hP83MtBvnhaDreRfIcpr00PHlubdRyVOYm+cLkBOeDdSxS6cgGoeucgMmzNYETCiR+/IoBJcktBkp4Qv+sS49VEtGYg5jUJCpU4ZOzWCw88wnbdECR5PxLnedbiUpE="
+   },
+   {
+    "account": "0b43e638-3e57-4e61-a637-953f8e7018a5",
+    "id": "m1",
+    "body": "J+4YCO3m/Q23EHvypgvS056xQGVjkvJwbgvSTmSh1p9zhVMdlf6rlXyWJDBOONAoPgo2z3CcU2SllyfL315kWVlU2puYy4n+gMYadtLTZjrHCoT5QFB0/z7A2d7tXY6872v3UpI379sHJVXqI8IfY2DJ1tl8bdYWnk5yzWtX0rfKxMLpUDVx0NqAltHEl5jtGLDi2FgC6T3+WhplMV/OKxpmBzlA5aJeI6ur/p/SkRBDHf/czVeHI8D6izLOT8Mxw0i2Z6sKo9SeJwbfguyD7c4xjKTW2Lq87h3aNQBu3SowoShAUy0EdxmZ5Yoo0ktK6uUh5g3/M91ABcRpa0Vy0hf4w3mDU/6mFPCMMlX9l6QQH2r3f5rzXFqfqzBaQ+YxMr6EEl6aWbt22d8s9qURI7ivEaqxC7eGHVYgt+lnb5PW3q7439h1Cc7TvJKbXEaax7QF58IOlQQsbDEmtItzS81NnSMbaoD3rZVOx9e9kPli7EAzflhR0Uxtir9kVpQi3bwLUp7bLrFsCPjEDRqij64pvXR1RrPhpRTyutjWru++x/tV8loMcYO3EM8jHK49orG5YuH3FpN+fRFPNXfujS4QX+8OCIDhqnYmsKL5lznmRW0bJ5u6CZ2rucTbKawxvUnHT+PSUJ+Hkg/ZLpYoryOXpgWNxK5TzIbrn5ZwHzv3GMoUMizWqeRYTlBfMwEOsJMWjHvbPqGPR4QW9H3++zCMG4/aImmtDn3AeNHzZk8OHnlN5HgaeiuIF/pDPaXEc/5EAMMO6B4ju1lzv4WQNXWWbhLvePU6sq4YA49T24FGrEA="
+   }
+  ],
+  "submissions": [
+   {
+    "account": "0d5110fc-0945-45ee-972d-a2b16b36025f",
+    "id": "checking",
+    "draft": "d-checking",
+    "revision": "r",
+    "body": "RArcaPdu9xEXIN0ciZtyE/UysRUqK9ESqNWSmJW9R9eEwOKxtRbkajltKLw30IyH8U/mZrfGO5yyMkRFXV6KAybgccjcHABP5Gj54dcRjalBo4PHoTHPGo3UFPYx1iyN09G1xYVjr1a03NgU4TvXCsfn4q7dn/gGq/kf2V4Dz9m39+xcIVmCQQSTJtZYekZUOU7jr8rfy3EsHOuc"
+   },
+   {
+    "account": "0d5110fc-0945-45ee-972d-a2b16b36025f",
+    "id": "submitted",
+    "draft": "d-submitted",
+    "revision": "r",
+    "body": "n80RSh0tbgLYdMn0Uecx/U6nVOJrPqF2hLw2Tt0lIwHfM3M8iPp34LqCpDvD/2afZhZExKmUWetsaRFrSPiYHXBMJzG6ip90Sk/dVbfJapIEMUUctwDkF6D/drCfIIhbpWMvx4dpEEqRdq7aoytd47xEfdHT3KGeKAfclXy8ePRLX8L9N/VMVSuRYaHtAagXma2zAZDmAi+Pqk1mEnS1"
+   },
+   {
+    "account": "0d5110fc-0945-45ee-972d-a2b16b36025f",
+    "id": "sent",
+    "draft": "d-sent",
+    "revision": "r",
+    "body": "E+h8QvIzI0fw3TOfAWTXtTKlepvkO7xi4EowdNgqmU1ncdAZVk6v7VE23RG69f/AihhqZ4CCMytrdPoQu0BxKYmi4O4De+vxAhbM3nGSyiabDiWHq13vOO6ECQp1MnHFoQeSoVaNIhvXDUbjyIiSoV+IcUXx2bQsp+rve6Jc+KKgAar3xFhXGmm4ecWfqYhL"
+   },
+   {
+    "account": "0d5110fc-0945-45ee-972d-a2b16b36025f",
+    "id": "rejected",
+    "draft": "d-rejected",
+    "revision": "r",
+    "body": "JsnUlR5rpInTFmvJ1hICcuu3PbfVD3Q1ijwNByXAA4Q9gfVj1xlYcTGSRN6SGZD8DrMG2L0YBPQDReIiw3fOdoO8cYeaffG5yDt8NBem5UKh+1nNQ7EZEA9lCHHQmVfuxJkOpkCZpHTGZKHEd2YOQgdX1BmAmMSaPdDR0am9OcEu2JH6GPcorRsHeuo+k8Zpxj/qviyytExohQL2"
+   }
+  ],
+  "doubted": [
+   {
+    "account": "0d5110fc-0945-45ee-972d-a2b16b36025f",
+    "id": "m1"
+   }
+  ],
+  "sends": [
+   {
+    "draft": "W9Zab1vkAVRFEcm8ypX3C0bedQhjkyHNT4IHhgv9uCY="
+   },
+   {
+    "draft": "P1ljMhFQiyBspcA/NBEj6a/J9U6PcuVxAGClhIa1SGs="
+   },
+   {
+    "draft": "AkQrcdDVS2XD6Ltp4KRbrSisaQ6SsciKQHtqnFXmf2w="
+   }
+  ],
+  "connecting": [
+   {
+    "state": "state",
+    "body": "IreE79taO7r8L4vvU1JnL829iyEIbJT83rP9WbQFOsssjEFIQ16fTnC8QoIFfOk+mIXXHQUvA4dEVKcXy8FPJrmCpvcZoR5oExNEvH0altIJXjl/Vn8bDgC0Qmeec10tYfVa3YgCt9EWvZjr2EZ8GPaM0w5aXL6GYI8MnLgoHX7qcnQvs7pqchnQCIZXpKETgUpw3hVLj5SfKXnXdpxH0pYOhJ9zUz9GZAKqIwpIHeN/MqmFUPNVX2M7Mo9v",
+    "expires": 4102444800000
+   },
+   {
+    "state": "new",
+    "body": "YXhUx38R9/0hXv3uVUeEryXCWaSfFYYsYZUwlBe76eYUx/p51/NER9/I7F5XT36oP3r7VT8U6cUAj4CScHoLTbfCKLdzt/CqEFkmxSPsnHYcjjszVacbL1TzIIrcEetc/qwQTYl4fIENd0y6q/ex0Pt//ESjtZw72T8FtF9xcxaC4oVo5q4=",
+    "expires": 4102444800000
+   }
+  ]
+ },
+ "columns": [
+  {
+   "table_name": "accounts",
+   "column_name": "id",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "accounts",
+   "column_name": "owner",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "accounts",
+   "column_name": "organization",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "accounts",
+   "column_name": "body",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "accounts",
+   "column_name": "number",
+   "data_type": "bigint",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "YES"
+  },
+  {
+   "table_name": "accounts",
+   "column_name": "busy_by",
+   "data_type": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "accounts",
+   "column_name": "busy_until",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "YES",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "connecting",
+   "column_name": "state",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "connecting",
+   "column_name": "body",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "connecting",
+   "column_name": "expires",
+   "data_type": "bigint",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "doubted",
+   "column_name": "account",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "doubted",
+   "column_name": "id",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": "C",
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "messages",
+   "column_name": "account",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "messages",
+   "column_name": "id",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": "C",
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "messages",
+   "column_name": "body",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "meta",
+   "column_name": "id",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "meta",
+   "column_name": "body",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "schema_version",
+   "column_name": "product",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "schema_version",
+   "column_name": "version",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "schema_version",
+   "column_name": "at",
+   "data_type": "timestamp with time zone",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "sends",
+   "column_name": "draft",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "submissions",
+   "column_name": "account",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "submissions",
+   "column_name": "id",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "submissions",
+   "column_name": "draft",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "submissions",
+   "column_name": "revision",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "submissions",
+   "column_name": "body",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "NO"
+  },
+  {
+   "table_name": "submissions",
+   "column_name": "number",
+   "data_type": "bigint",
+   "is_nullable": "NO",
+   "column_default": null,
+   "collation_name": null,
+   "is_identity": "YES"
+  }
+ ],
+ "indexes": [
+  {
+   "tablename": "accounts",
+   "indexdef": "CREATE INDEX accounts_of_owner ON public.accounts USING btree (owner)"
+  },
+  {
+   "tablename": "accounts",
+   "indexdef": "CREATE UNIQUE INDEX accounts_pkey ON public.accounts USING btree (id)"
+  },
+  {
+   "tablename": "connecting",
+   "indexdef": "CREATE UNIQUE INDEX connecting_pkey ON public.connecting USING btree (state)"
+  },
+  {
+   "tablename": "doubted",
+   "indexdef": "CREATE UNIQUE INDEX doubted_pkey ON public.doubted USING btree (account, id)"
+  },
+  {
+   "tablename": "messages",
+   "indexdef": "CREATE UNIQUE INDEX messages_pkey ON public.messages USING btree (account, id)"
+  },
+  {
+   "tablename": "meta",
+   "indexdef": "CREATE UNIQUE INDEX meta_pkey ON public.meta USING btree (id)"
+  },
+  {
+   "tablename": "schema_version",
+   "indexdef": "CREATE UNIQUE INDEX schema_version_pkey ON public.schema_version USING btree (product, version)"
+  },
+  {
+   "tablename": "sends",
+   "indexdef": "CREATE UNIQUE INDEX sends_pkey ON public.sends USING btree (draft)"
+  },
+  {
+   "tablename": "submissions",
+   "indexdef": "CREATE UNIQUE INDEX submissions_account_draft_revision_key ON public.submissions USING btree (account, draft, revision)"
+  },
+  {
+   "tablename": "submissions",
+   "indexdef": "CREATE UNIQUE INDEX submissions_pkey ON public.submissions USING btree (account, id)"
+  }
+ ]
+}

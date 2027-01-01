@@ -1,0 +1,123 @@
+# Changes
+
+## 0.5.1 (1 January 2027)
+
+Fixed: when a program that serves Video itself closes it while a change is under way, whoever sent the change now
+hears that it may have been saved. Before, they heard "Try again soon". An agent gets a proper answer to its call, and
+the log has a line for each request that was cut off. Nothing has to be set, and nothing that is stored changes.
+
+## 0.5.0 (1 January 2027)
+
+**Before you upgrade:** copy the database first. Then stop every server of 0.4.0 that uses it, and only then start the new
+version. A server of 0.4.0 that goes on beside it cannot start again later. And if the new one breaks off in the middle of
+a render, nobody can render on 0.4.0 for up to five minutes.
+
+If people sign in to Video through Agent Access, update that to 0.5.1 before Video, because it repairs a security fault.
+
+Version 0.4.0 refuses to start with a database that this version has used, and changes nothing in it. Either go back to
+the copy, or keep the work: on a Postgres server, stop all servers of Video, make another copy, and run
+
+```sql
+BEGIN;
+DROP TABLE agent_jobs;
+ALTER TABLE jobs DROP COLUMN bytes, DROP COLUMN problem;
+DELETE FROM schema_version WHERE version > 2;
+COMMIT;
+```
+
+Then 0.4.0 starts, with all projects and films.
+
+Video is built with Effect now. Tools, documented addresses, inputs, answers, pages and projects are the same.
+
+**What can break**
+
+- For programs that use `@agent-video/sdk/engine`: the parts of a cut keep `parse` and `safeParse`, but they are no longer
+  Zod schemas. What does not fit is a `Refusal` with the code `invalid`. It was a `ZodError`.
+- For programs that use `createClient`: what is no ID of a project, or no revision, throws an `Error` at once as before. It
+  was a `ZodError`. An answer may have fields that this client does not know. It leaves them out, where 0.4.0 refused the
+  answer.
+- In types, `status` of a `Refusal` is a `number`. It was one of 400, 403, 404, 409 and 503.
+- For programs that serve Video themselves with `createVideo`:
+  - `app` has `fetch`, `request` and `routes`. It is no longer a Hono app, so what else Hono has, such as `app.route`, is
+    gone. Send it requests with `app.fetch(request)`.
+  - `close` gives the requests that began eight seconds to end. A film that is being made ends at once, and a caller who
+    waits for it gets 503. In 0.4.0 the caller heard nothing.
+  - After `close`, `app.fetch` answers every address with 503 and the code `closed`, also `/healthz` and `/mcp`. In 0.4.0
+    pages gave 500, and a tool over MCP gave a result with `isError`.
+- An address has to be written as documented: `/%761/videos` was read as `/v1/videos`, and is 404 now.
+
+**What is better**
+
+- The client of Agent Access is 0.5.1. When somebody proves that an address is theirs, a session in Video that another
+  person had opened for it ends at once, if Agent Access is 0.5.1 too.
+- A render that the service was making when it was cut off has failed within about a minute of the next start. It took up
+  to five minutes. A stop ends a render at once, as before.
+- A renderer of your own gets an `AbortSignal` as its fourth argument. It says that nobody wants the film any more, because
+  the server stops. One that does not look at it goes on until it is done, and its film is not saved.
+- For programs with Effect: `@agent-video/sdk/effect` has the client as a service, with each failure in its type, and the
+  schemas of a cut. Everything in `@agent-video/sdk` and `@agent-video/sdk/server` keeps its name and gives the same promises.
+- Video itself no longer needs Zod, Hono and the MCP server package.
+
+**Known limits**
+
+- If a request waits for a locked database, `close` returns after about ten seconds. That request gets its 503 only when
+  the database lets go, and nothing of it is saved.
+- What `/mcp` answers after `close` is no message of the protocol, and the log has no line about it.
+- A program that uses the built-in database and never calls `close` ends by itself, but up to ten seconds after its work.
+  That was so in 0.4.0.
+
+## 0.4.0
+
+- Video keeps its data in Postgres: inside the service, as before without anything to set up, or on a server with
+  `DATABASE_URL`. Several copies of the service can share a server.
+- A database of an earlier version moves by itself on the first start, and the old SQLite file stays as it was. Copy it
+  first. For a server, also set `SQLITE_FILE` to that file. An older version cannot read what the new one writes.
+- `DATABASE` can still name the old file, or now a folder. A new installation uses the folder `data/video`.
+- One process at a time can use the built-in database. A second one is refused. Use a server for more.
+- Media and films can be kept in a bucket such as Cloudflare R2, with `S3_BUCKET` and the settings that belong to it.
+- Without a bucket, a film can have at most 200 MB. A larger one from before is left behind when the database moves, and
+  can be rendered again. The service needs more memory than before for large files: see `docs/api.md`.
+- For programs that run the server themselves: `createVideo` and its `close` now return promises, so `await` them. It
+  takes `pool`, `sqliteFile` and `bucket`, and `database` can be the address of a server. A renderer of your own gets
+  each media file as a promise.
+- Tools, addresses, inputs and answers are the same.
+
+## 0.3.0
+
+- Needs Agent Access 0.3 and Agent Kit 0.1. Who may use Video through Kit is now a permit: `agent-access permit video --to
+  "Acme" --scopes read,write`. `KIT_POLICY` and `VIDEO_MCP` are gone. The names and inputs of all tools are the same.
+- Admins see on the page **Agent actions** of Agent Access what agents did in Video, with and without Kit. It has the
+  tool, how it ended and the ID of the project, and never a title, a caption or a comment.
+- The compact editor also works in a Kit that gives the product another name.
+- Fixed: a wrong input over MCP is now refused in the same words as over HTTP, and marked as a mistake in the request.
+- Fixed: imported captions keep their exact times. `00:00:01,707` could become 1.7069999999999999 seconds.
+- `cut_video` says in `misplaced` which sounds, layers and captions lie over another shot after the cut, or start at
+  another moment of their shot. The field is only there when it has something to say. A client of 0.2.0 refuses an answer that has it, so update clients too.
+- Fixed: a server went down when the database was closed or busy for some seconds during a render.
+- Fixed: WebVTT files with a header, notes, styles or regions can be imported.
+- Fixed: Studio refused to move a subtitle behind the next one.
+- Fixed: labels and captions at the same place covered each other when they shared some time. Now they stand below each
+  other, labels in their order and captions at the bottom.
+- Fixed: somebody who joined an organization no longer saw the films from before, and their links gave 404. Their own
+  films are private to them as before. An agent for the organization does not see them.
+- Fixed: Studio and the compact editor lost typed text when an answer came in: a half-written note, a caption, the
+  properties of a clip or a title. It now stays with its film until it is saved.
+- Fixed: Delete in Studio could remove another shot after an agent changed the cut. The selection follows its clip, and
+  if that is gone or changed, nothing is selected and Studio says so.
+- Fixed: a late answer switched Studio back to the film from before.
+- Fixed: pressing again after a lost answer, or a double click, made two comments, projects or files. Uploads over HTTP
+  take an `operationKey` in the query for this. The same words at another moment are another comment.
+- Fixed: `inspect_frame` and `inspect_media` failed in the last moments of a film. They now give the picture that a
+  player shows at that time, where they gave the next one before.
+- Fixed: a film of 180 seconds could sometimes not be split.
+- Fixed: the search for titles ignores capitals in every alphabet, so "école" finds "École".
+- Fixed: a player that asks for the last bytes of a file gets them.
+- Fixed: the server did not stop while somebody had sent only half of a request, and was killed before Agent Access heard
+  what agents did last.
+- Releases have a package to install, `agent-video-sdk-0.3.0.tgz`, with the client, the server and the engine.
+- The server needs Node 26. An existing database is upgraded when it starts, so copy it first.
+
+## 0.2.0
+
+- Render jobs, their leases and the answers to retried requests are kept in the database.
+- Studio in chat apps has an address that changes with its version, and saved revisions can be linked to.

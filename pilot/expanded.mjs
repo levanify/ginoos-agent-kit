@@ -11,14 +11,14 @@ await withSuite(19770, async (suite) => {
   const elsewhere = await organization(owner, "Elsewhere");
   await add("tables", async ({ origin, people }) => {
     const { createTables, openStore } =
-      await import("../../agent-tables-sdk/packages/server/src/index.ts");
+      await import("../products/tables/packages/server/src/index.ts");
     const database = await openStore({ url: "memory:" });
     const { app, close } = createTables({ people, database, origin });
     return { app, stop: close };
   });
   await add("whiteboard", async ({ origin, people }) => {
     const { createWhiteboard } =
-      await import("../../agent-whiteboard-sdk/packages/server/src/index.ts");
+      await import("../products/whiteboard/packages/server/src/index.ts");
     const { app, close } = await createWhiteboard({ people, database: "memory:", origin });
     return { app, stop: close };
   });
@@ -51,7 +51,7 @@ await withSuite(19770, async (suite) => {
     return { app, stop: () => memory.close() };
   });
   await add("video", async ({ origin, people }) => {
-    const { createVideo } = await import("../../agent-video-sdk/src/server.ts");
+    const { createVideo } = await import("../products/video/src/server.ts");
     const { app, close } = await createVideo({ people, database: "memory:", origin });
     return { app, stop: close };
   });

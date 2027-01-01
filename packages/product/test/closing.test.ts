@@ -8,6 +8,7 @@ import { Context, Effect, Layer, Logger, Schema, Semaphore, Stream } from "effec
 import {
   action,
   bridge,
+  closing,
   type Entered,
   events,
   httpApp,
@@ -335,7 +336,11 @@ test("an agent whose call is cut gets an answer with its ID, once that is known,
   const text = `Refused (stopped): ${STOPPED.message}`;
   const no = (id: number) => ({
     ...{ jsonrpc: "2.0", id },
-    result: { isError: true, content: [{ type: "text", text }] },
+    // Kit and the panels read the mark: it may have been saved.
+    result: {
+      ...{ isError: true, content: [{ type: "text", text }] },
+      _meta: { kit: { unconfirmed: true } },
+    },
   });
   assert.deepEqual(await one, [200, no(7)]);
   assert.deepEqual(await some, [200, [no(8), no(9)]]);
@@ -367,6 +372,17 @@ test("what the program began itself has no number, and the warning goes to the l
   await passes(8_000);
   await end;
   assert.match(String(said), /^It is closed, but what it works with has not ended/);
+  assert.doesNotMatch(String(said), /Still closing/);
+});
+
+test("a bridge names what of its layer has not closed", async () => {
+  const said: unknown[] = [];
+  const logger = Logger.layer([Logger.make(({ message }) => said.push(message))]);
+  const slow = Layer.effectDiscard(Effect.addFinalizer(() => closing("the browser", stuck)));
+  const { run, close } = bridge(Layer.merge(slow, logger), { longestClose: "50 millis" });
+  await run(Effect.void);
+  await close();
+  assert.match(String(said), /has not ended.* Still closing: the browser\.$/);
 });
 
 test("it closes in the end although something cannot be stopped, and the log says so", async () => {
@@ -398,6 +414,25 @@ test("a stopped program answers what it can, leaves the rest behind, and ends in
   assert.equal(far?.status, 503);
   // With 1 it would say that what still ran kept the rest from closing.
   assert.deepEqual(await once(server, "exit"), [0, null]);
+});
+test("a program that cannot stop in time names what was still closing", async (t) => {
+  for (const [named, says] of [
+    ["yes", /^It took too long to stop\..* Still closing: (the browser|the encoder)/],
+    ["server", /Still closing: the server, which waits for its last answers\.$/],
+    ["no", /Still closing: something without a name\. `closing` gives it one\.$/],
+  ] as const) {
+    const own = program("stuck", { NAMED: named });
+    t.after(() => own.kill("SIGKILL"));
+    const url = String((await once(own.stdout, "data"))[0]).trim();
+    if (named === "server") {
+      fetch(url).catch(() => {});
+      await once(own.stdout, "data");
+    }
+    own.kill("SIGTERM");
+    const said = (await own.stderr.toArray()).join("").trim();
+    assert.match(said, says);
+    assert.equal(own.exitCode ?? (await once(own, "exit"))[0], 1);
+  }
 });
 test("a stopped line answers what it has read, and reads nothing more", async (t) => {
   const line = program("line");

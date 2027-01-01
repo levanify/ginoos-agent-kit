@@ -34,6 +34,7 @@ export {
 export {
   type DeadJob,
   type Handler,
+  JOBS_CALL_STEP,
   JOBS_STEP,
   type Job,
   Jobs,
@@ -56,4 +57,5 @@ export {
   type Receipts,
   receiptsIn,
 } from "./once.ts";
+export { type Rounds, repeating } from "./repeating.ts";
 export { bucketSettings, type DatabaseSettings, databaseSettings } from "./settings.ts";
