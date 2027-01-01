@@ -8,22 +8,34 @@ export const failure = (code: string, message: string) => new Error(message, { c
 
 const id = encodeURIComponent;
 
+/** In milliseconds. Distilling asks a model again and again, and a large import takes its time. */
+const LONGEST = { read: 60_000, change: 10 * 60_000 };
+/** More is in it, but only a refusal is looked into here. */
+interface Answer { error?: { code?: string; message?: string } }
+const isLate = (e: unknown) => e instanceof DOMException && e.name === 'TimeoutError';
+
 /** `organization`: whose memory all of it is about, or null for what is only the person's. */
 export function apiFor(organization: string | null) {
   /** What comes back is what docs/http-api.md says: the server that sends this page answers. */
   async function call<A>(method: string, path: string, { query = {}, body }: { query?: Query; body?: object } = {}): Promise<A> {
+    const isRead = method === 'GET';
+    const late = () => failure('offline', `Your memory server did not answer in time. ${isRead ? 'Try again.' : 'What you asked may still be done, so look before you try again.'}`);
     const response = await fetch(`/v1${path}${search(query, organization)}`, {
-      method, credentials: 'same-origin',
+      method, credentials: 'same-origin', signal: AbortSignal.timeout(isRead ? LONGEST.read : LONGEST.change),
       ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-    }).catch(() => { throw failure('offline', 'Cannot reach your memory server. Check that it is running, then try again.'); });
-    const data = await response.json().catch(() => null);
-    if (response.ok) return data ?? {};
+    }).catch((e) => { throw isLate(e) ? late() : failure('offline', 'Cannot reach your memory server. Check that it is running, then try again.'); });
+    // An answer can also stop in the middle.
+    const data = await (response.json() as Promise<Answer | null>).catch((e) => { if (isLate(e)) throw late(); return null; });
+    if (response.ok) return (data ?? {}) as A;
     throw failure(data?.error?.code ?? (response.status === 401 ? 'unauthorized' : 'server'), data?.error?.message ?? `The server answered with an error (${response.status}).`);
   }
   return {
     me: () => call<Me>('GET', '/me'),
     async signOut(): Promise<void> {
-      const { ok } = await fetch('/access/signout', { method: 'POST' }).catch(() => ({ ok: false }));
+      const { ok } = await fetch('/access/signout', { method: 'POST', signal: AbortSignal.timeout(LONGEST.read) }).catch((e) => {
+        if (isLate(e)) throw failure('offline', 'You may still be signed in, because the server did not answer. Try again.');
+        return { ok: false };
+      });
       if (!ok) throw failure('offline', 'You are still signed in, because the server could not be reached. Try again.');
     },
     connecting: () => call<Connecting>('GET', '/connecting'),
