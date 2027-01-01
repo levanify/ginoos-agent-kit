@@ -23,6 +23,9 @@ export function tries(test: Declare): void {
   test("bad: fetch by address, encrypted", async () => {
     await fetch("https://203.0.113.9/").catch(hide);
   });
+  test("bad: an address of IPv4, written as one of IPv6", async () => {
+    await fetch("http://[::ffff:203.0.113.9]/").catch(hide);
+  });
   test("bad: node:http", async () => {
     const request = get("http://service.example/");
     await once(request, "error");
@@ -66,6 +69,19 @@ export function tries(test: Declare): void {
     const origin = await listening(t, () => new Response("here"));
     assert.equal(await (await fetch(origin)).text(), "here");
     assert.equal(await (await fetch(origin.replace("127.0.0.1", "localhost"))).text(), "here");
+  });
+  test("good: this computer, written in other ways", async () => {
+    // Not every computer has IPv6, so only the attempts count.
+    for (const host of [
+      "[::1]",
+      "[0:0:0:0:0:0:0:1]",
+      "[::ffff:127.0.0.1]",
+      "[::ffff:7f00:1]",
+      "127.1",
+    ])
+      await fetch(`http://${host}:1234/`).catch(hide);
+    for (const host of ["::ffff:7f00:1", "127.1", "0x7f000001"])
+      await once(connect({ host, port: 1234 }), "error").catch(hide);
   });
   test("good: another name for a server of the test", async () => {
     const server = createServer((_, response) => response.end("here")).listen(0, "127.0.0.1");

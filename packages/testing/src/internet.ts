@@ -32,9 +32,21 @@ declare global {
   var agentKitInternet: State | undefined;
 }
 
-const LOCAL =
-  /^(localhost|.+\.localhost|127(\.\d{1,3}){3}|::1|::ffff:127(\.\d{1,3}){3}|0\.0\.0\.0|::)$/i;
-const isHere = (state: State, host: string) => LOCAL.test(host) || state.allowed.has(host);
+/** Addresses of this computer. The list also knows an IPv4 address that is written as one of IPv6. */
+const HERE = new net.BlockList();
+HERE.addSubnet("127.0.0.0", 8);
+HERE.addAddress("0.0.0.0");
+for (const address of ["::1", "::"]) HERE.addAddress(address, "ipv6");
+/** `127.1`, `0x7f000001` and `2130706433` are addresses too, and `URL` reads them as the system does. */
+const SHORT = /^(0x[\da-f]+|\d+)(\.(0x[\da-f]+|\d+)){0,3}$/i;
+/** Whether this name or address means this computer, however it is written. */
+export function isThisComputer(host: string): boolean {
+  if (/^(.+\.)?localhost$/i.test(host)) return true;
+  const address = SHORT.test(host) ? (URL.parse(`http://${host}`)?.hostname ?? "") : host;
+  const family = net.isIP(address);
+  return family > 0 && HERE.check(address, family === 6 ? "ipv6" : "ipv4");
+}
+const isHere = (state: State, host: string) => isThisComputer(host) || state.allowed.has(host);
 
 /** What somebody hears who has no internet, so that the code does what it would do then. */
 function refuse(state: State, to: string): Error {
