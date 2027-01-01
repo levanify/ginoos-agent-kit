@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { organization } from "../../agent-access-sdk/packages/core/test/support.ts";
+import { organization } from "../products/access/packages/core/test/support.ts";
 import { panel } from "./editor.ts";
 import { withSuite } from "./suite.mjs";
 

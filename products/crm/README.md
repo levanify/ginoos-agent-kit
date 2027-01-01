@@ -62,7 +62,7 @@ All organizations are in one database. Every query names its organization, and P
 
 ## Work with your organization
 
-With [Agent Access](https://github.com/levanify/agent-access-sdk), one CRM serves any number of organizations. People and agents come from there, so there is nobody to add or link here.
+With [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access), one CRM serves any number of organizations. People and agents come from there, so there is nobody to add or link here.
 
 1. In the Agent Access checkout, register CRM with the address people will visit. Use HTTPS outside local development.
 

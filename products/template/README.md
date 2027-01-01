@@ -32,7 +32,7 @@ back up the folder, stop the server and copy it.
 
 ## With other people, and in Agent Kit
 
-[Agent Access](https://github.com/levanify/agent-access-sdk) knows the people, the organizations and the agents:
+[Agent Access](../access) knows the people, the organizations and the agents:
 
 ```sh
 agent-access connect --name Notes --url https://notes.example.com --handle notes --out .env

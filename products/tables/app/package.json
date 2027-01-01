@@ -11,7 +11,7 @@
     "start": "NODE_ENV=production node src/main.ts"
   },
   "dependencies": {
-    "@agent-access/client": "file:../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@agent-tables/engine": "workspace:*",
     "@agent-tables/react": "workspace:*",

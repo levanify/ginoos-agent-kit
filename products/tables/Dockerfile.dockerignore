@@ -5,9 +5,12 @@
 !pnpm-workspace.yaml
 !tsconfig.json
 !effect.json
-!vendor
 !scripts
 !packages
+!products/access/package.json
+!products/access/tsconfig.json
+!products/access/effect.json
+!products/access/packages/client
 !products/tables
 **/node_modules
 **/dist

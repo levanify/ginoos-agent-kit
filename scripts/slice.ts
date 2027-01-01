@@ -39,15 +39,17 @@ const copy = (path: string) =>
       !ignored.has(from) && !/^(node_modules|\.env|\.DS_Store)$/.test(basename(from)),
   });
 mkdirSync(out, { recursive: true });
-const folders = [...usedBy(all, part)];
+// The lockfile names what the top needs, so its packages come along too.
+const folders = [...new Set([...usedBy(all, part), ...usedBy(all, ".")])].filter(
+  (each) => each !== ".",
+);
 copy(part);
 for (const each of folders.filter((each) => partOf(each) !== part)) {
   // Of the others, what they would publish.
   const files = (all.get(each)?.manifest.files ?? []) as string[];
   for (const path of ["package.json", ...files]) copy(join(each, path));
 }
-for (const path of ["pnpm-lock.yaml", "LICENSE", ".node-version", "vendor"])
-  if (existsSync(path)) copy(path);
+for (const path of ["pnpm-lock.yaml", "LICENSE", ".node-version"]) if (existsSync(path)) copy(path);
 writeFileSync(
   join(out, "pnpm-workspace.yaml"),
   stringify({ packages: folders, ignoreScripts: true }),

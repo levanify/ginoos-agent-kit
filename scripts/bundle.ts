@@ -49,11 +49,9 @@ try {
       ? [each]
       : [each, `:(glob)${partOf(each)}/*.json`],
   );
-  const archive = execFileSync(
-    "git",
-    ["archive", "HEAD", "--", ":(glob)*", "vendor", "scripts", ...needed],
-    { maxBuffer: 1e9 },
-  );
+  const archive = execFileSync("git", ["archive", "HEAD", "--", ":(glob)*", "scripts", ...needed], {
+    maxBuffer: 1e9,
+  });
   execFileSync("tar", ["-x", "-C", source], { input: archive });
   pnpm(
     "install",
