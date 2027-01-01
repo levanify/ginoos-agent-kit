@@ -39,6 +39,7 @@ export interface Lock {
 export const JOBS = [
   "check",
   "test:postgres",
+  "test:failures",
   "test:browser",
   "test:package",
   "test:image",
@@ -49,6 +50,8 @@ export const JOBS = [
   "test:new",
   "test:installed",
 ];
+/** They get a Postgres, if the part does not name another one. */
+const ON_POSTGRES = ["test:postgres", "test:failures"];
 /** GitHub refuses more jobs than this in one matrix. */
 const MOST = 256;
 /** What belongs to Kit alone. Everything else at the top counts for every part, also what is new and that nobody thought of. */
@@ -207,7 +210,7 @@ export function jobs(
       .flatMap((script) => {
         const {
           needs = [],
-          postgres = script === "test:postgres" ? "pgvector/pgvector:pg18" : "",
+          postgres = ON_POSTGRES.includes(script) ? "pgvector/pgvector:pg18" : "",
           shards = 1,
           minutes = 60,
         }: Job = ci[script] ?? {};

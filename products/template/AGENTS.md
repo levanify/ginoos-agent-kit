@@ -5,6 +5,7 @@ pnpm install
 pnpm check          # standard, the linter with types, and tests: run this before you finish. CI runs the same
 pnpm fix            # formats and sorts imports
 pnpm test:browser   # after a change in public/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
+pnpm test:failures  # what goes wrong with every server one day. Needs TEST_DATABASE_URL=postgres://... of an empty Postgres
 pnpm try            # your change at work, without secrets: calls, pictures, or a server. scripts/try.ts has examples
 pnpm bench          # does search find the right note? Compares with evals/baselines, and --against main
 pnpm test:update    # records new tools and database steps in tests/released
@@ -51,7 +52,8 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 3. If it needs a new query, add a method to `src/store.ts` with `reads(role, …)` or `changes(role, …)`. A calculation goes
    into `src/rules.ts`, as a plain function.
 4. The compiler now asks for an example in `tests/actions.test.ts` and a role in `tests/store.test.ts`. The example runs over
-   MCP, HTTP and the page, as every role, twice, and against an old revision.
+   MCP, HTTP and the page, as every role, twice, and against an old revision. `tests/failures/failures.test.ts` asks for
+   one too: how it is called, and how often it happened.
 5. Add the tool and its two addresses to `catalogue.json`, and a line to the table in `README.md`.
 6. Run `pnpm test:update` and commit what it wrote.
 
@@ -70,6 +72,7 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 | No text is lost, whatever is done in whatever order | random steps in `tests/store.test.ts` |
 | What somebody types on the page stays until it is saved, whatever they click and whoever else saves | random steps in `tests/state.test.ts`, `tests/browser/page.test.ts` |
 | Each call that an agent chose is reported once, also when it was refused, and without anything that somebody wrote | `tests/actions.test.ts`, `tests/contract.test.ts` |
+| A server that is killed, stopped or cut off, or runs eight times at once, loses nothing and does nothing twice | `tests/failures/failures.test.ts` |
 | A released tool keeps its name. If it changes, its `actionVersion` rises | `tests/contract.test.ts` |
 | A released database step never changes | `tests/schema.test.ts` |
 | Everything that others can call is in `catalogue.json` with a test | `tests/contract.test.ts`, `../../scripts/standard.mjs` |

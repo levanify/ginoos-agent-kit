@@ -10,7 +10,7 @@ and in `apps/` the demo with the setup program, and the documentation, which is 
   `OFFERED` of `scripts/borders.ts`. An app in `apps/` puts products together, and nothing uses an app.
 - A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
 - The tag `crm-v0.5.2` releases CRM alone, and `agent-kit-v0.3.2` releases Kit. A merge releases nothing.
-- The scripts `test:browser`, `test:postgres`, `test:package`, `test:image` and others in `JOBS` of `scripts/changed.ts` run in
+- The scripts `test:browser`, `test:postgres`, `test:failures`, `test:package`, `test:image` and others in `JOBS` of `scripts/changed.ts` run in
   CI, side by side. What such a job needs stands under `ci` in the package.json of the part. All of them run together at night.
 - Three ways to ship: `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a
   built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript, which `scripts/pack-slice.sh` packs for a release.
