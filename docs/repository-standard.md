@@ -2,7 +2,7 @@
 
 Agents write and maintain every Agent Kit repository, and nobody reads each change. Assume that the next agent sees only the files it opened, copies the nearest example and takes the shortest path that compiles. A change that looks right from one file must be right for the whole repository.
 
-`standard/standard.mjs` checks what can be checked. Its copy at `scripts/standard.mjs` is the one that judges, and `check` runs it first. Kit at the top and each folder in `products/` are judged alone, each with its own `standard.json`. What the whole repository has once is at the top: the lockfile, the version of Node, the workflows and the standard.
+`scripts/standard.mjs` checks what can be checked, and `check` runs it first. Kit at the top and each folder in `products/` are judged alone, each with its own `standard.json`. What the whole repository has once is at the top: the lockfile, the version of Node, the workflows and the standard.
 
 ## Prevent a mistake at the highest level that works
 
@@ -135,8 +135,8 @@ products together, large random runs. To make a job fast, first look at where it
 An agent that cannot meet a rule could change the rule. Three things stop that:
 
 - **The guard.** `.github/workflows/guard.yml` calls `judge.yml` at `main`. That runs the standard of `main` over Kit and every product
-  of the pull request. A new rule comes in two pull requests: first the original in `standard/`, then its copy in `scripts/`, with
-  every `effect.json` that changes because of it.
+  of the pull request. So a new rule comes in one pull request, with all that changes because of it. `check` holds the
+  change to the new rules, and the guard to those of `main`.
 - **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
   new exceptions. If a rule is wrong, change it here, for every repository.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard
