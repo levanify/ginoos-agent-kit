@@ -953,5 +953,5 @@ if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === 
 }
 
 for (const [rule, path, fix] of problems) console.error(`${rule.padEnd(10)} ${path ?? ""}\n           ${fix}`);
-console.error(problems.length ? `\n${problems.length} problems. The standard is explained in agent-kit/docs/repository-standard.md.` : "This repository meets the standard.");
+console.error(problems.length ? `\n${problems.length} problems. The standard is explained in docs/repository-standard.md.` : "This repository meets the standard.");
 process.exitCode = problems.length ? 1 : 0;
