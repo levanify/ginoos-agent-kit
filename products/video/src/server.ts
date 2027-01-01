@@ -66,7 +66,9 @@ const untilClosed = Layer.effect(
       render: (...input) => {
         const closed = Effect.andThen(
           Effect.flatMap(Stopping, Deferred.await),
-          new RenderFailed({ message: "Video was closed before the film was done. Start it again." }),
+          new RenderFailed({
+            message: "Video was closed before the film was done. Start it again.",
+          }),
         );
         return Effect.raceFirst(render(...input), closed);
       },

@@ -25,7 +25,10 @@ const faults = {
 };
 const silent = Effect.provideService(References.MinimumLogLevel, "None");
 /** Lets time go by. The clock is pretended and the database is real, so it gets a moment after each step. */
-const pass = Effect.fnUntraced(function* (steps: number, step: "1 hour" | "1 minute" | "15 seconds") {
+const pass = Effect.fnUntraced(function* (
+  steps: number,
+  step: "1 hour" | "1 minute" | "15 seconds",
+) {
   for (let i = 0; i < steps; i++) {
     yield* TestClock.adjust(step);
     yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 10)));
@@ -34,7 +37,9 @@ const pass = Effect.fnUntraced(function* (steps: number, step: "1 hour" | "1 min
 
 test("old files are removed again after an unexpected error", async (t) => {
   let sweeps = 0;
-  const sweep = Effect.suspend(() => (++sweeps === 1 ? faults["an unexpected error"] : Effect.succeed(0)));
+  const sweep = Effect.suspend(() =>
+    ++sweeps === 1 ? faults["an unexpected error"] : Effect.succeed(0),
+  );
   const layer = Files.layer();
   t.mock.method(Files, "layer", () =>
     Layer.effect(

@@ -8,10 +8,14 @@ export const id = { video: videoId };
 /** A write names the revision it was made for. After any other edit it is refused, so a repeat cannot double it. */
 export const target = { ...id, revision };
 /** Lets a connection send the same write again after a lost answer. */
-export const operationKey = Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(128));
+export const operationKey = Schema.String.check(
+  Schema.isMinCodePoints(1),
+  Schema.isMaxCodePoints(128),
+);
 export const retried = { operationKey: Schema.optionalKey(operationKey) };
 export const least = (n: number) => Schema.Finite.check(Schema.isGreaterThanOrEqualTo(n));
-export const between = (from: number, to: number) => least(from).check(Schema.isLessThanOrEqualTo(to));
+export const between = (from: number, to: number) =>
+  least(from).check(Schema.isLessThanOrEqualTo(to));
 
 /** What opening a project can end in, and what a change of it can. */
 export const opens = [NotFound, NotAllowed] as const;

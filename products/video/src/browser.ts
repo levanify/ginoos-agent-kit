@@ -15,7 +15,9 @@ export function panelPage() {
   const seen = new Set<string>();
   const inline = (code: string, base: URL): string =>
     code.replaceAll(/^import \{[^}]+\} from "([^"]+)";$/gm, (_, from: string) => {
-      const address = from.startsWith(".") ? new URL(from, base) : new URL(import.meta.resolve(from));
+      const address = from.startsWith(".")
+        ? new URL(from, base)
+        : new URL(import.meta.resolve(from));
       if (seen.has(address.href)) return "";
       seen.add(address.href);
       const text = readFileSync(address, "utf8");
@@ -35,7 +37,8 @@ const packages = new Map([
 ]);
 const PLAYER =
   /^(?:hyperframes-player|chunk-[A-Z0-9]+|parent-audio-[A-Z0-9]+|hyperframe\.runtime\.iife)\.js$/;
-const javascript = (code: string) => new Response(code, { headers: { "content-type": "text/javascript" } });
+const javascript = (code: string) =>
+  new Response(code, { headers: { "content-type": "text/javascript" } });
 
 /** A module of Studio, or nothing if there is none of this name. */
 export const studioModule = (name: string): Response | undefined =>
@@ -49,4 +52,5 @@ export function packageFile(name: string): Response | undefined {
     (PLAYER.test(name) ? new URL(name, import.meta.resolve("@hyperframes/player")) : undefined);
   return file && existsSync(file) ? javascript(readFileSync(file, "utf8")) : undefined;
 }
-export const styles = () => new Response(page("studio.css"), { headers: { "content-type": "text/css" } });
+export const styles = () =>
+  new Response(page("studio.css"), { headers: { "content-type": "text/css" } });

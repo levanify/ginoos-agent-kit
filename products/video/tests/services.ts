@@ -61,7 +61,9 @@ function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
     read: (who: Who, id: string) => projects((s) => s.read(who, id)),
     edit: (who: Who, id: string, revision: number, make: (now: Video) => Cut) =>
       projects((s) =>
-        s.edit(who, id, revision, (now) => Effect.try({ try: () => make(now), catch: (refusal) => refusal })),
+        s.edit(who, id, revision, (now) =>
+          Effect.try({ try: () => make(now), catch: (refusal) => refusal }),
+        ),
       ),
     restore: (who: Who, id: string, revision: number, from: number) =>
       projects((s) => s.edit(who, id, revision, (_now, before) => before(from))),
@@ -82,7 +84,8 @@ function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
       projects((s) => s.add(who, id, meta, bytes, key)),
     begin: (who: Who, id: string, revision: number, now?: number) =>
       renders(now, (r) => r.begin(who, id, revision)),
-    save: (task: Task, bytes: Uint8Array, now?: number) => renders(now, (r) => r.finish(task, bytes)),
+    save: (task: Task, bytes: Uint8Array, now?: number) =>
+      renders(now, (r) => r.finish(task, bytes)),
     keep: (task: Task, now?: number) => renders(now, (r) => r.keep(task)),
     fail: (task: Task, now?: number) =>
       renders(now, (r) => r.fail(task, new RenderFailed({ message: "It failed" }))),
@@ -90,7 +93,8 @@ function promisesOf<E>(layer: Layer.Layer<Projects | Renders | Files, E>) {
       renders(now, (r) => r.last(who, id, revision)),
     rendered: (who: Who, id: string, revision: number) =>
       renders(undefined, (r) => r.isReady(who, id, revision)),
-    video: (who: Who, id: string, revision: number) => renders(undefined, (r) => r.film(who, id, revision)),
+    video: (who: Who, id: string, revision: number) =>
+      renders(undefined, (r) => r.film(who, id, revision)),
   };
 }
 export type Store = ReturnType<typeof promisesOf>;
@@ -101,7 +105,8 @@ export async function openStore(options: StoreOptions): Promise<Store> {
   return store;
 }
 /** Over a database that the test opened and closes. */
-const servicesOver = (db: OpenDatabase) => storageOver().pipe(Layer.provide(Database.layerFrom(db)));
+const servicesOver = (db: OpenDatabase) =>
+  storageOver().pipe(Layer.provide(Database.layerFrom(db)));
 export const createStore = (db: OpenDatabase): Store => promisesOf(servicesOver(db));
 
 const Taken = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
@@ -215,16 +220,24 @@ export function folder(t: Test) {
 
 /** For files. `deepEqual` takes minutes to show the difference between two of them. */
 export const sameFile = (found: Uint8Array, sent: Uint8Array) =>
-  assert.ok(Buffer.from(found).equals(sent), `Not the file that was sent, which has ${sent.length} bytes`);
+  assert.ok(
+    Buffer.from(found).equals(sent),
+    `Not the file that was sent, which has ${sent.length} bytes`,
+  );
 
 /** What a schema makes of a value, with what is left out filled in. */
-export const made = <S extends Schema.ConstraintDecoder<unknown>>(schema: S, value: unknown): S["Type"] =>
-  Schema.decodeUnknownSync(schema)(value, reading);
+export const made = <S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  value: unknown,
+): S["Type"] => Schema.decodeUnknownSync(schema)(value, reading);
 export const takes = (schema: Schema.ConstraintDecoder<unknown>, value: unknown) =>
   Result.isSuccess(Schema.decodeUnknownResult(schema)(value, reading));
 
 /** A server on a free port, for what looks at Video from outside or is asked by it. Gives its address. */
-export async function listening(t: Test, answer: (request: Request) => Response | Promise<Response>) {
+export async function listening(
+  t: Test,
+  answer: (request: Request) => Response | Promise<Response>,
+) {
   const server = createServer(async (asked, response) => {
     const { method = "GET", url = "/", headers } = asked;
     const request = new Request(`http://${headers.host}${url}`, {

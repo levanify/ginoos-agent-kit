@@ -4,12 +4,20 @@ import { $, dialog, enable, fill, input, node, select, timecode } from "./dom.ts
 import { drawInspector } from "./inspector.ts";
 import { drawMedia } from "./media.ts";
 import { drawHistory, drawNotes } from "./review.ts";
-import { duration, type Me, type Model, mayEdit, noteOf, type Tell, titleOf, typedClip } from "./state.ts";
+import {
+  duration,
+  type Me,
+  type Model,
+  mayEdit,
+  noteOf,
+  type Tell,
+  titleOf,
+  typedClip,
+} from "./state.ts";
 import { drawTimeline, percent } from "./timeline.ts";
 
-const EDITING = "title addCue importSubs upload addText addShape addOverlay duplicate remove split".split(
-  " ",
-);
+const EDITING =
+  "title addCue importSubs upload addText addShape addOverlay duplicate remove split".split(" ");
 const EXPORT = {
   ...{ ready: "Download MP4", rendering: "Rendering…", failed: "Retry export" },
   unrendered: "Export MP4",

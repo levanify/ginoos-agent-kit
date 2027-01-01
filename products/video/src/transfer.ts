@@ -11,7 +11,8 @@ import { read } from "./programs.ts";
 import { Renders } from "./renders.ts";
 import { Store } from "./store.ts";
 
-export const denied = () => new NotAllowed({ message: "This connection cannot perform this action." });
+export const denied = () =>
+  new NotAllowed({ message: "This connection cannot perform this action." });
 /** Our own files are missing or broken. That is nothing that a caller can do something about. */
 const ours = (error: ToolFailed) => Effect.die(error);
 

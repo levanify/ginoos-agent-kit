@@ -53,7 +53,11 @@ test("Kit can work with every tool, and a released one stays as it is or gets a 
   const offered = { tools: await tools(), resources: await resources() };
   checkContract(fileURLToPath(new URL("kit-contract.json", import.meta.url)), offered);
 
-  assert.equal(offered.tools.filter(({ _meta }) => _meta.kit.home).length, 1, "One tool lists recent work");
+  assert.equal(
+    offered.tools.filter(({ _meta }) => _meta.kit.home).length,
+    1,
+    "One tool lists recent work",
+  );
   assert.equal(offered.tools.filter(({ _meta }) => _meta.ui).length, 1, "One tool opens the panel");
   for (const { name, inputSchema, annotations, _meta } of offered.tools) {
     const { start, retry, reference } = _meta.kit;
@@ -68,7 +72,9 @@ test("Kit can work with every tool, and a released one stays as it is or gets a 
 test("the panel calls exactly the tools that Kit offers to panels", async (t) => {
   const { tools, panel } = await setup(t);
   const source = readFileSync(new URL("public/panel.ts", root), "utf8");
-  const called = (await tools()).filter(({ name }) => source.includes(`"${name}"`)).map(({ name }) => name);
+  const called = (await tools())
+    .filter(({ name }) => source.includes(`"${name}"`))
+    .map(({ name }) => name);
   const offered = (await tools()).filter(({ _meta }) => _meta.kit.panel).map(({ name }) => name);
   assert.deepEqual(called.sort(), offered.sort());
   assert.doesNotMatch(await panel(), /^\s*import /m, "Its sandbox loads nothing");
@@ -76,7 +82,9 @@ test("the panel calls exactly the tools that Kit offers to panels", async (t) =>
 
 test("the guide for agents names only files that exist", () => {
   const guide = readFileSync(new URL("AGENTS.md", root), "utf8");
-  const paths = [...guide.matchAll(/`((?:src|public|tests|docs)\/[\w./-]+)`/g)].map(([, path = ""]) => path);
+  const paths = [...guide.matchAll(/`((?:src|public|tests|docs)\/[\w./-]+)`/g)].map(
+    ([, path = ""]) => path,
+  );
   assert.ok(paths.length > 10);
   assert.deepEqual(
     paths.filter((path) => !existsSync(new URL(path, root))),
@@ -109,7 +117,10 @@ test("an MCP client finds the tools it may use and shares its work with REST", a
       const { contents } = await client.readResource({ uri: must(panel, "the panel").uri });
       assert.equal(contents[0]?.mimeType, "text/html;profile=mcp-app");
       if (token === key) {
-        const made = await client.callTool({ name: "create_video", arguments: { title: "Shared" } });
+        const made = await client.callTool({
+          name: "create_video",
+          arguments: { title: "Shared" },
+        });
         assert.ok(!made.isError);
         assert.equal((await sdk.list())[0]?.title, "Shared");
       }
@@ -152,9 +163,15 @@ test("a wrong input is a mistake of the caller, over MCP as over HTTP", async (t
   const wrong = { revision: 1, operations: [{ op: "remove" }] };
   const answer = await call(key, "cut_video", { video, ...wrong });
   assert.equal(answer.isError, true);
-  assert.deepEqual(answer._meta?.kit, { refused: "request" }, "Or a panel thinks that it lost access");
+  assert.deepEqual(
+    answer._meta?.kit,
+    { refused: "request" },
+    "Or a panel thinks that it lost access",
+  );
   const response = await send(key, "POST", `/videos/${video}/cuts`, wrong);
-  const { error } = z.object({ error: z.object({ message: z.string() }) }).parse(await response.json());
+  const { error } = z
+    .object({ error: z.object({ message: z.string() }) })
+    .parse(await response.json());
   assert.equal(response.status, 400);
   assert.equal(answer.content[0]?.text, "Refused (invalid): " + error.message);
 });

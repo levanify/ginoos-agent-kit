@@ -54,7 +54,9 @@ const examples: Record<ActionName, Example> = {
   list_media: {
     least: "viewer",
     input: ({ video }) => ({ video }),
-    gives: (p) => ({ media: [{ id: p.clip, type: "video/mp4", hasAudio: false }, { id: p.sound }] }),
+    gives: (p) => ({
+      media: [{ id: p.clip, type: "video/mp4", hasAudio: false }, { id: p.sound }],
+    }),
   },
   import_media: {
     least: "editor",
@@ -67,7 +69,13 @@ const examples: Record<ActionName, Example> = {
   },
   add_voiceover: {
     least: "editor",
-    input: ({ video, revision, sound }) => ({ video, revision, asset: sound, start: 1, seconds: 0.5 }),
+    input: ({ video, revision, sound }) => ({
+      video,
+      revision,
+      asset: sound,
+      start: 1,
+      seconds: 0.5,
+    }),
     gives: (p) => ({
       revision: 3,
       audio: [{ kind: "music" }, { asset: p.sound, start: 1, seconds: 0.5, kind: "voiceover" }],
@@ -81,7 +89,10 @@ const examples: Record<ActionName, Example> = {
   read_subtitles: {
     least: "viewer",
     input: ({ video }) => ({ video, format: "vtt" }),
-    gives: () => ({ revision: 2, text: "WEBVTT\n\n1\n00:00:00.500 --> 00:00:01.500\nFirst words\n" }),
+    gives: () => ({
+      revision: 2,
+      text: "WEBVTT\n\n1\n00:00:00.500 --> 00:00:01.500\nFirst words\n",
+    }),
   },
   inspect_media: {
     least: "viewer",
@@ -101,7 +112,11 @@ const examples: Record<ActionName, Example> = {
   },
   cut_video: {
     least: "editor",
-    input: ({ video, revision }) => ({ video, revision, operations: [{ op: "move", index: 1, to: 0 }] }),
+    input: ({ video, revision }) => ({
+      video,
+      revision,
+      operations: [{ op: "move", index: 1, to: 0 }],
+    }),
     gives: ({ clip }) => ({
       ...{ revision: 3, scenes: [{ asset: clip }, opening] },
       misplaced: [
@@ -113,11 +128,19 @@ const examples: Record<ActionName, Example> = {
   list_comments: {
     least: "viewer",
     input: ({ video }) => ({ video }),
-    gives: ({ comment }) => ({ comments: [{ id: comment, body: "Too long?", at: 1, resolved: 0 }] }),
+    gives: ({ comment }) => ({
+      comments: [{ id: comment, body: "Too long?", at: 1, resolved: 0 }],
+    }),
   },
   comment_video: {
     least: "commenter",
-    input: ({ video, revision }) => ({ video, revision, at: 2, body: "Agreed", operationKey: "agree" }),
+    input: ({ video, revision }) => ({
+      video,
+      revision,
+      at: 2,
+      body: "Agreed",
+      operationKey: "agree",
+    }),
     gives: () => ({ body: "Agreed", at: 2, revision: 2 }),
   },
   resolve_comment: {
@@ -171,7 +194,9 @@ const examples: Record<ActionName, Example> = {
 
 const clip = blackThenWhite();
 const sound = tone(1);
-const toolName = z.custom<ActionName>((name) => typeof name === "string" && Object.hasOwn(examples, name));
+const toolName = z.custom<ActionName>(
+  (name) => typeof name === "string" && Object.hasOwn(examples, name),
+);
 const openApi = z.object({
   paths: z.record(z.string(), z.record(z.string(), z.object({ operationId: z.string() }))),
 });
@@ -201,13 +226,18 @@ async function prepare(t: TestContext) {
 
   const { paths } = openApi.parse(await (await app.request("/v1/openapi.json")).json());
   /** Calls an action over HTTP, at the address that OpenAPI gives for it. Without a token, as Alice in the browser. */
-  async function http(token: string | null, name: string, { video, ...input }: Record<string, unknown>) {
+  async function http(
+    token: string | null,
+    name: string,
+    { video, ...input }: Record<string, unknown>,
+  ) {
     for (const [path, methods] of Object.entries(paths))
       for (const [method, { operationId }] of Object.entries(methods))
         if (operationId === name) {
           const address = (token ? "/v1" : "/api") + path.replace("{video}", String(video));
           const headers = token ? bearer(token) : { cookie: alice.cookie, origin };
-          const query = "?" + new URLSearchParams(Object.entries(input).map(([k, v]) => [k, String(v)]));
+          const query =
+            "?" + new URLSearchParams(Object.entries(input).map(([k, v]) => [k, String(v)]));
           return method === "get"
             ? app.request(address + query, { headers })
             : app.request(address, { method: "POST", headers, body: JSON.stringify(input) });
@@ -216,7 +246,9 @@ async function prepare(t: TestContext) {
   }
   /** Everything of Alice that a write could change. */
   const everything = async () =>
-    Promise.all((await sdk.list()).map(async ({ id }) => [await sdk.open(id), await sdk.history(id)]));
+    Promise.all(
+      (await sdk.list()).map(async ({ id }) => [await sdk.open(id), await sdk.history(id)]),
+    );
   return { ...world, project, http, everything };
 }
 
@@ -241,7 +273,8 @@ for (const [name, { input, gives, white, least, repeats }] of Object.entries(exa
     const answer = await mcp.call(mcp.key, name, input(mcp.project));
     assert.equal(answer.isError, false, answer.content[0]?.text);
     has(answer.structuredContent, gives(mcp.project));
-    if (white) assert.ok(light(must(answer.content[1]?.data)) > 200, "The picture of another moment");
+    if (white)
+      assert.ok(light(must(answer.content[1]?.data)) > 200, "The picture of another moment");
     const { video = answer.structuredContent?.id } = input(mcp.project);
     assert.deepEqual(
       mcp.people.actions.slice(before).map(({ action, outcome, item }) => [action, outcome, item]),
@@ -256,16 +289,23 @@ for (const [name, { input, gives, white, least, repeats }] of Object.entries(exa
       const { image, ...data } = z.record(z.string(), z.unknown()).parse(await response.json());
       assert.equal(response.status, 200, JSON.stringify(data));
       has(data, gives(world.project));
-      assert.deepEqual(Object.keys(data).sort(), Object.keys(must(answer.structuredContent)).sort());
+      assert.deepEqual(
+        Object.keys(data).sort(),
+        Object.keys(must(answer.structuredContent)).sort(),
+      );
       assert.equal(image, answer.content[1]?.data);
-      const reported = world.people.actions.slice(length).map(({ action, outcome }) => [action, outcome]);
+      const reported = world.people.actions
+        .slice(length)
+        .map(({ action, outcome }) => [action, outcome]);
       assert.deepEqual(reported, agent ? [[name, "ok"]] : []);
     }
   });
 
   test(title("needs the right scope, organization and role"), async (t) => {
-    const { people, bob, org, alice, other, project, http, tools, share, key, read } = await prepare(t);
-    const writes = must((await tools()).find((tool) => tool.name === name))._meta.kit.scope === "write";
+    const { people, bob, org, alice, other, project, http, tools, share, key, read } =
+      await prepare(t);
+    const writes =
+      must((await tools()).find((tool) => tool.name === name))._meta.kit.scope === "write";
     const status = async (token: string) => (await http(token, name, input(project))).status;
     if (writes) {
       assert.equal(await status(read), 403, "A connection that may only read");
@@ -303,7 +343,8 @@ for (const [name, { input, gives, white, least, repeats }] of Object.entries(exa
     else {
       assert.deepEqual(twice, once);
       if (second.isError) assert.match(must(second.content[0]?.text), /changed_since/);
-      else if ("operationKey" in given) assert.deepEqual(second.structuredContent, first.structuredContent);
+      else if ("operationKey" in given)
+        assert.deepEqual(second.structuredContent, first.structuredContent);
     }
     if (must((await tools()).find((tool) => tool.name === name)).annotations.readOnlyHint)
       assert.deepEqual(once, before, "A read changed something");
@@ -378,7 +419,8 @@ test("another organization sees nothing and changes nothing, at any address and 
   for (const { method, path } of app.routes) {
     const [, prefix, rest] = /^(\/v1|\/api)(\/videos\/:video.*)$/.exec(path) ?? [];
     if (!prefix || !rest) continue;
-    const operation = spec.paths[rest.replace(/:(\w+)/g, "{$1}")]?.[method.toLowerCase()]?.operationId;
+    const operation =
+      spec.paths[rest.replace(/:(\w+)/g, "{$1}")]?.[method.toLowerCase()]?.operationId;
     const known = toolName.safeParse(operation);
     const { video: _, ...input } = known.success ? examples[known.data].input(project) : {};
     const query = new URLSearchParams(Object.entries(input).map(([k, v]) => [k, String(v)]));
@@ -388,7 +430,11 @@ test("another organization sees nothing and changes nothing, at any address and 
           ...(method === "POST" && { body: JSON.stringify(input) }),
         }
       : must(bytes[method + " " + rest], "what to send to " + method + " " + rest)();
-    const { path: end = rest.replace("/videos/:video", ""), body, type } = { type: undefined, ...given };
+    const {
+      path: end = rest.replace("/videos/:video", ""),
+      body,
+      type,
+    } = { type: undefined, ...given };
     const callers: Record<string, string>[] =
       prefix === "/v1"
         ? [bearer(agent), bearer(personal)]

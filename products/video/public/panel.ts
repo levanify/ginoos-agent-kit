@@ -4,11 +4,25 @@
  */
 import { toolName } from "@agent-kit/product/panel";
 import type { Video } from "../src/cut.ts";
-import { begin, type Command, empty, fields, type Message, type Model, update } from "./panel-state.ts";
+import {
+  begin,
+  type Command,
+  empty,
+  fields,
+  type Message,
+  type Model,
+  update,
+} from "./panel-state.ts";
 import { addOnce } from "./studio/keep.ts";
 
 /** The tools that the panel calls. */
-type Tool = "cut_video" | "comment_video" | "inspect_frame" | "open_video" | "render_status" | "start_render";
+type Tool =
+  | "cut_video"
+  | "comment_video"
+  | "inspect_frame"
+  | "open_video"
+  | "render_status"
+  | "start_render";
 type Answer = { isError?: boolean; content: { type: string; text?: string; data?: string }[] };
 type Sent = {
   jsonrpc?: string;
@@ -71,7 +85,9 @@ function tell(message: Message) {
 function attempt(work: () => unknown) {
   Promise.resolve()
     .then(work)
-    .catch((error) => tell({ is: "failed", text: error instanceof Error ? error.message : String(error) }));
+    .catch((error) =>
+      tell({ is: "failed", text: error instanceof Error ? error.message : String(error) }),
+    );
 }
 async function perform(command: Command) {
   switch (command.do) {
@@ -91,8 +107,12 @@ async function perform(command: Command) {
       return;
     case "frame": {
       const { do: _, ...given } = command;
-      const found = (await call("inspect_frame", given)).content.find(({ type }) => type === "image");
-      return found && tell({ is: "framed", command, picture: "data:image/jpeg;base64," + found.data });
+      const found = (await call("inspect_frame", given)).content.find(
+        ({ type }) => type === "image",
+      );
+      return (
+        found && tell({ is: "framed", command, picture: "data:image/jpeg;base64," + found.data })
+      );
     }
     case "cut": {
       const { before, operation } = command;
@@ -102,7 +122,9 @@ async function perform(command: Command) {
     }
     case "comment": {
       const { do: _, video, ...note } = command;
-      await addOnce(video, note, async (once) => unpack(await call("comment_video", { video, ...once })));
+      await addOnce(video, note, async (once) =>
+        unpack(await call("comment_video", { video, ...once })),
+      );
       return tell({ is: "commented", body: note.body });
     }
     case "render": {
@@ -138,7 +160,10 @@ attempt(async () => {
   });
   post({ method: "ui/notifications/initialized" });
   new ResizeObserver(() =>
-    post({ method: "ui/notifications/size-changed", params: { height: document.body.offsetHeight } }),
+    post({
+      method: "ui/notifications/size-changed",
+      params: { height: document.body.offsetHeight },
+    }),
   ).observe(document.body);
 });
 
@@ -152,7 +177,8 @@ function draw(now: Model, before: Model) {
   const isMoved = index !== before.index || opened !== before.opened;
   if (isMoved || picture !== before.picture) drawDisplay(now);
   if (isMoved)
-    for (const [i, b] of [...$("track").children].entries()) b.classList.toggle("active", i === index);
+    for (const [i, b] of [...$("track").children].entries())
+      b.classList.toggle("active", i === index);
   input("bar").value = String(time);
   $("clock").textContent = time.toFixed(2) + " s";
   const { caption = "", seconds = "" } = fields(now) ?? {};

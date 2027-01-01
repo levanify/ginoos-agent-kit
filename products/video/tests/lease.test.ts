@@ -53,7 +53,8 @@ const start = async (store: Store): Promise<World> => ({
 async function step(store: Store, before: World, event: Event): Promise<World> {
   const world = { ...before, workers: before.workers.map((worker) => ({ ...worker })) };
   const { now, video, revision } = world;
-  const holds = ({ status, until }: World["workers"][number]) => status === "rendering" && until > now;
+  const holds = ({ status, until }: World["workers"][number]) =>
+    status === "rendering" && until > now;
   const end = () => {
     for (const worker of world.workers)
       if (worker.status === "rendering" && !holds(worker)) worker.status = "failed";
@@ -155,16 +156,19 @@ test("one worker renders at a time and none publishes late, in every order of ev
 test("the same holds in long random orders, with and without restarts", async (t) => {
   const { store: open } = await rows(t);
   await fc.assert(
-    fc.asyncProperty(fc.array(fc.constantFrom(...events), { maxLength: 60, size: "max" }), async (order) => {
-      let store = await open();
-      let world = await start(store);
-      for (const event of order) {
-        if (event.what === "restart") store = await open();
-        world = await step(store, world, event);
-      }
-      // Frees the encoder for the next order.
-      for (const { lease } of world.workers) await store.fail(lease);
-    }),
+    fc.asyncProperty(
+      fc.array(fc.constantFrom(...events), { maxLength: 60, size: "max" }),
+      async (order) => {
+        let store = await open();
+        let world = await start(store);
+        for (const event of order) {
+          if (event.what === "restart") store = await open();
+          world = await step(store, world, event);
+        }
+        // Frees the encoder for the next order.
+        for (const { lease } of world.workers) await store.fail(lease);
+      },
+    ),
     { numRuns: NIGHT ? 5000 : 100 },
   );
 });
@@ -178,7 +182,9 @@ test("a render of ten minutes keeps the encoder, and gives it back at the end", 
     const task = yield* renders.begin(alice, id, 1);
     const output = yield* Deferred.make<Uint8Array>();
     const renderer = Renderer.of({ render: () => Deferred.await(output) });
-    const making = yield* Effect.forkChild(handle(task).pipe(Effect.provideService(Renderer, renderer)));
+    const making = yield* Effect.forkChild(
+      handle(task).pipe(Effect.provideService(Renderer, renderer)),
+    );
     for (let quarter = 0; quarter < 40; quarter++) {
       yield* TestClock.adjust("15 seconds");
       // The clock is pretended and the database is real, so the worker gets a moment to ask it.

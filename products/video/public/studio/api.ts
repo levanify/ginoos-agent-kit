@@ -13,7 +13,9 @@ type Answers = {
 const refused = (status: number, message: string) => Object.assign(new Error(message), { status });
 /** The status of a refusal, or undefined if there was no answer. */
 export const statusOf = (error: unknown) =>
-  error instanceof Error && "status" in error && typeof error.status === "number" ? error.status : undefined;
+  error instanceof Error && "status" in error && typeof error.status === "number"
+    ? error.status
+    : undefined;
 /** For reading, which is done again. What somebody made is never given up. */
 const longestRead = 60_000;
 async function answer(url: string, body?: object, headers: Record<string, string> = {}) {
@@ -37,8 +39,10 @@ export const projects = (): Promise<{ videos: Summary[] }> => answer("/videos");
 export const createVideo = (body: object, organization: string): Promise<Video> =>
   answer("/videos", body, organization ? { "X-Organization": organization } : {});
 /** Reads one part of a project. */
-export const read = <Part extends keyof Answers>(video: string, part: Part): Promise<Answers[Part]> =>
-  answer("/videos/" + video + part);
+export const read = <Part extends keyof Answers>(
+  video: string,
+  part: Part,
+): Promise<Answers[Part]> => answer("/videos/" + video + part);
 /** Saves a new revision of the cut and gives it. */
 export const edit = (video: string, part: Route, body: object): Promise<Video> =>
   answer("/videos/" + video + part, body);
@@ -48,7 +52,12 @@ export const change = (
   part: "/comments" | "/resolve" | "/jobs",
   body: object,
 ): Promise<unknown> => answer("/videos/" + video + part, body);
-export const upload = (video: string, file: File, type: string, operationKey: string): Promise<Media> =>
+export const upload = (
+  video: string,
+  file: File,
+  type: string,
+  operationKey: string,
+): Promise<Media> =>
   answer(`/videos/${video}/media?${new URLSearchParams({ name: file.name, operationKey })}`, file, {
     "Content-Type": type,
   });

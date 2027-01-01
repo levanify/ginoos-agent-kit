@@ -72,7 +72,10 @@ function lanesOf(shown: Shown, track: Track) {
   if (lanes.length) return lanes.map(({ el }) => el);
   const el = node("div", undefined, "lane " + track);
   el.append(
-    node("span", track === "audio" ? "Add music or voice from your media bin" : "Add a text overlay"),
+    node(
+      "span",
+      track === "audio" ? "Add music or voice from your media bin" : "Add a text overlay",
+    ),
   );
   return [el];
 }

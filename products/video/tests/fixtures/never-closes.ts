@@ -11,7 +11,11 @@ const { app } = await createVideo({
   // The timer holds nothing, so only Video itself can keep the program until the film is saved.
   render: () => new Promise((resolve) => setTimeout(() => resolve(Uint8Array.of(1)), 1000).unref()),
 });
-const sdk = createClient({ origin, token, fetch: async (to, init) => app.request(String(to), init) });
+const sdk = createClient({
+  origin,
+  token,
+  fetch: async (to, init) => app.request(String(to), init),
+});
 const { id } = await sdk.create({ title: "Not waited for" });
 await sdk.startRender(id, 1);
 for (const title of ["One", "Two", "Three"]) void sdk.create({ title });

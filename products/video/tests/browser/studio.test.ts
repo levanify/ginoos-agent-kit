@@ -22,10 +22,12 @@ async function studio(t: TestContext) {
   page.on("pageerror", (error) => errors.push(error.message));
   t.after(() => assert.deepEqual(errors, []));
   const click = (selector: string) => page.locator(selector).click();
-  const saved = (revision: number) => page.locator("#saved", { hasText: `r${revision} · Saved` }).waitFor();
+  const saved = (revision: number) =>
+    page.locator("#saved", { hasText: `r${revision} · Saved` }).waitFor();
   const status = (text: string | RegExp) => page.locator("#status", { hasText: text }).waitFor();
   const snap = async (name: string) => {
-    if (process.env.ARTIFACTS) await page.screenshot({ path: join(process.env.ARTIFACTS, name + ".png") });
+    if (process.env.ARTIFACTS)
+      await page.screenshot({ path: join(process.env.ARTIFACTS, name + ".png") });
   };
   async function download(selector: string) {
     const waiting = page.waitForEvent("download");
@@ -48,7 +50,8 @@ async function studio(t: TestContext) {
   }
   const shows = (selector: string, value: string) =>
     page.waitForFunction(
-      ([selector = "", value]) => document.querySelector<HTMLInputElement>(selector)?.value === value,
+      ([selector = "", value]) =>
+        document.querySelector<HTMLInputElement>(selector)?.value === value,
       [selector, value],
     );
   return { ...server, page, click, saved, status, snap, download, project, film, shows };
@@ -100,7 +103,9 @@ test("plays the example, and takes notes, edits and restores", async (t) => {
 test("changes the timeline with buttons, keys and dragging", async (t) => {
   const { page, click, saved, status, project } = await studio(t);
   const shapes = async () =>
-    (await project()).scenes.map((s) => ("shape" in s ? s.shape : "text" in s ? s.text : "footage"));
+    (await project()).scenes.map((s) =>
+      "shape" in s ? s.shape : "text" in s ? s.text : "footage",
+    );
   await click("#example");
   await saved(1);
   const lane = page.locator(".lane.scenes");
@@ -267,7 +272,8 @@ test("a title that was refused stays, and can be saved again or given up", async
 test("the selection follows its clip when somebody else changes the cut, or goes away", async (t) => {
   const { page, click, film, saved, sdk, status } = await studio(t);
   const id = await film("Story", "keep me", "delete me", "last");
-  const left = async () => (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
+  const left = async () =>
+    (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
   await page.locator(".lane.scenes button").nth(1).click();
   await sdk.cut(id, 1, [{ op: "insert", index: 0, scene: card("intro") }]);
   await saved(2);
@@ -302,7 +308,11 @@ test("the selection follows its clip when somebody else changes the cut, or goes
   await status("The cut changed");
   await click("#remove");
   await status("Nothing is selected");
-  assert.deepEqual(await left(), ["intro", "last", "intro"], "Which of the two equal ones is not certain");
+  assert.deepEqual(
+    await left(),
+    ["intro", "last", "intro"],
+    "Which of the two equal ones is not certain",
+  );
 });
 
 test("a late answer does not take the page back to another film, or to an older cut", async (t) => {
@@ -329,7 +339,8 @@ test("a late answer does not take the page back to another film, or to an older 
   const shown = await page.evaluateHandle(() => {
     const seen: (string | null)[] = [];
     const saved = document.querySelector("#saved");
-    if (saved) new MutationObserver(() => seen.push(saved.textContent)).observe(saved, { childList: true });
+    if (saved)
+      new MutationObserver(() => seen.push(saved.textContent)).observe(saved, { childList: true });
     return seen;
   });
   older.release();
@@ -344,7 +355,11 @@ test("a late answer does not take the page back to another film, or to an older 
   await shows("#title", "B");
   versions.release();
   await page.waitForTimeout(500);
-  assert.equal(await page.locator("#history .note").count(), 0, "Restoring one would change film B");
+  assert.equal(
+    await page.locator("#history .note").count(),
+    0,
+    "Restoring one would change film B",
+  );
 });
 
 test("pressing again after a lost answer makes one note, one project and one file", async (t) => {
@@ -372,7 +387,10 @@ test("pressing again after a lost answer makes one note, one project and one fil
   await click("#comment button");
   await status("Comment saved");
   const [later, first] = (await sdk.comments(id)).filter(({ body }) => body === "Too fast");
-  assert.ok(first?.at === 0 && later && later.at > 0, "The same words at another moment are another note");
+  assert.ok(
+    first?.at === 0 && later && later.at > 0,
+    "The same words at another moment are another note",
+  );
 
   const files = folder(t);
   const [one, two] = [join(files, "one.wav"), join(files, "two.wav")];
@@ -408,7 +426,9 @@ test("gives an agent its own token", async (t) => {
   const headers = { authorization: "Bearer " + (await page.inputValue("#agentKey")) };
   assert.equal((await fetch(origin + "/v1/videos", { headers })).status, 200);
   await click("#done");
-  await page.waitForFunction(() => document.querySelector<HTMLInputElement>("#agentKey")?.value === "");
+  await page.waitForFunction(
+    () => document.querySelector<HTMLInputElement>("#agentKey")?.value === "",
+  );
 });
 
 test("mixes imported footage, layers, voice and captions into an MP4", async (t) => {
@@ -455,8 +475,12 @@ test("mixes imported footage, layers, voice and captions into an MP4", async (t)
   assert.match((await download("#saveSubs")).toString(), /Revised words/);
 
   const zip = unzipSync(await download("#source"));
-  for (const name of ["index.html", "shape.js", "three.core.js", "captions.srt"]) assert.ok(zip[name], name);
-  assert.equal(JSON.parse(new TextDecoder().decode(zip["timeline.json"])).audio[0].kind, "voiceover");
+  for (const name of ["index.html", "shape.js", "three.core.js", "captions.srt"])
+    assert.ok(zip[name], name);
+  assert.equal(
+    JSON.parse(new TextDecoder().decode(zip["timeline.json"])).audio[0].kind,
+    "voiceover",
+  );
 
   await click("#export");
   await page.locator("#export", { hasText: "Download MP4" }).waitFor({ timeout: 180000 });
@@ -469,11 +493,15 @@ test("mixes imported footage, layers, voice and captions into an MP4", async (t)
       encoding: "utf8",
     }),
   );
-  has(streams, [{ codec_name: "h264", width: 1280, height: 720, nb_frames: "240" }, { codec_name: "aac" }]);
+  has(streams, [
+    { codec_name: "h264", width: 1280, height: 720, nb_frames: "240" },
+    { codec_name: "aac" },
+  ]);
   const samples = ffmpeg(
     ...["-ss", "8.2", "-i", out, "-t", "1", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
   );
-  for (const hertz of [440, 880]) assert.ok(level(samples, hertz) > 300, hertz + " Hz is in the mix");
+  for (const hertz of [440, 880])
+    assert.ok(level(samples, hertz) > 300, hertz + " Hz is in the mix");
   const pixels = (second: string, filter: string) =>
     ffmpeg(
       ...["-ss", second, "-i", out, "-frames:v", "1", "-vf", filter],
@@ -483,7 +511,8 @@ test("mixes imported footage, layers, voice and captions into an MP4", async (t)
   assert.ok(Math.max(...inset) > 210 && Math.min(...inset) < 30, "Picture-in-picture is visible");
   const noir = pixels("9", "scale=80:45");
   let saturation = 0;
-  for (let i = 0; i < noir.length; i += 3) saturation += Math.abs(noir.readUInt8(i) - noir.readUInt8(i + 1));
+  for (let i = 0; i < noir.length; i += 3)
+    saturation += Math.abs(noir.readUInt8(i) - noir.readUInt8(i + 1));
   assert.ok(saturation / (noir.length / 3) < 6, "Noir footage has no color");
   assert.ok(Math.max(...noir) - Math.min(...noir) > 120, "Noir footage has contrast");
 });

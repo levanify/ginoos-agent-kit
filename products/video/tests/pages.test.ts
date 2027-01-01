@@ -8,7 +8,10 @@ import { bearer, blackThenWhite, has, must, origin, sameFile, setup, tone } from
 
 test("the health check and the API description name the version of the package", async (t) => {
   const { app } = await setup(t);
-  assert.deepEqual(await (await app.request("/healthz")).json(), { ok: true, version: manifest.version });
+  assert.deepEqual(await (await app.request("/healthz")).json(), {
+    ok: true,
+    version: manifest.version,
+  });
   const { info } = await (await app.request("/v1/openapi.json")).json();
   assert.equal(info.version, manifest.version);
 });
@@ -29,7 +32,9 @@ test("Studio opens for somebody who is signed in, and sends others to sign in", 
   assert.match(page.headers.get("cache-control") ?? "", /no-store/);
   const html = await page.text();
 
-  const loaded = [...html.matchAll(/(?:src|href)="(\/static\/[^"]+)"/g)].map(([, path = ""]) => path);
+  const loaded = [...html.matchAll(/(?:src|href)="(\/static\/[^"]+)"/g)].map(
+    ([, path = ""]) => path,
+  );
   assert.ok(loaded.includes("/static/studio.css") && loaded.length > 2, String(loaded));
   for (const path of [...loaded, "/static/runtime.js", "/static/share-words.js"]) {
     const file = await app.request(path);
@@ -57,7 +62,10 @@ test("only the owner sees who else can be let in and changes it, and no agent ca
   const { app, alice, bob, org, key, sdk, share } = await setup(t);
   const { id } = await sdk.create();
   const path = `/api/videos/${id}/sharing`;
-  const sharing = z.object({ roles: z.array(z.string()), shares: z.array(z.object({ role: z.string() })) });
+  const sharing = z.object({
+    roles: z.array(z.string()),
+    shares: z.array(z.object({ role: z.string() })),
+  });
   const look = async (cookie: string) => {
     const response = await app.request(path, { headers: { cookie } });
     return response.ok ? sharing.parse(await response.json()) : response.status;
@@ -92,7 +100,8 @@ test("the preview is the saved cut with its media, for those who may see it", as
   const { id } = await sdk.create();
   const { id: asset } = await sdk.upload(id, "a.wav", "audio/wav", tone(1));
   await sdk.edit(id, { revision: 1, title: "New", audio: [{ asset, start: 0.5, seconds: 1 }] });
-  const preview = (cookie: string) => app.request(`/api/videos/${id}/preview`, { headers: { cookie } });
+  const preview = (cookie: string) =>
+    app.request(`/api/videos/${id}/preview`, { headers: { cookie } });
   const html = await (await preview(alice.cookie)).text();
   assert.match(html, /Opening scene/);
   assert.match(html, new RegExp(`<audio [^>]*src="/api/videos/${id}/files/${asset}.wav"`));
@@ -103,11 +112,15 @@ test("the preview is the saved cut with its media, for those who may see it", as
 for (const prefix of ["/v1", "/api"])
   test(`files go in and come out below ${prefix}, for those whose role allows it`, async (t) => {
     const film = blackThenWhite();
-    const { app, alice, bob, org, people, sdk, share } = await setup(t, { render: async () => film });
+    const { app, alice, bob, org, people, sdk, share } = await setup(t, {
+      render: async () => film,
+    });
     const { id } = await sdk.create({ title: "Prepared", scenes: [{ text: "One", seconds: 3 }] });
     await sdk.render(id, 1);
     const sound = tone(1);
-    const agents = new Map([alice, bob].map(({ id }) => [id, people.allow(id, { organization: org })]));
+    const agents = new Map(
+      [alice, bob].map(({ id }) => [id, people.allow(id, { organization: org })]),
+    );
     const as = (person: typeof alice): Record<string, string> =>
       prefix === "/v1" ? bearer(must(agents.get(person.id))) : { cookie: person.cookie, origin };
     const ask = (person: typeof alice, path: string, body?: Uint8Array<ArrayBuffer>) =>

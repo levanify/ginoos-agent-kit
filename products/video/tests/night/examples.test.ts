@@ -19,7 +19,15 @@ const run = (cwd: string, example: string, ...args: string[]) =>
 /** Codec, size and number of frames of each stream. */
 function streams(file: string) {
   const entries = "stream=codec_name,width,height,nb_frames";
-  const output = execFileSync("ffprobe", ["-v", "error", "-show_entries", entries, "-of", "json", file]);
+  const output = execFileSync("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    entries,
+    "-of",
+    "json",
+    file,
+  ]);
   return JSON.parse(output.toString()).streams;
 }
 
@@ -37,7 +45,8 @@ test("the demo writes a film with moving shapes and music, and its project", (t)
     ]);
   assert.notDeepEqual(frame("1"), frame("1.5"), "The knot turns");
   const project = unzipSync(readFileSync(join(out, "demo.zip")));
-  for (const name of ["index.html", "timeline.json", "three.core.js"]) assert.ok(project[name], name);
+  for (const name of ["index.html", "timeline.json", "three.core.js"])
+    assert.ok(project[name], name);
 });
 
 test("the narrated lesson is made of an animation, speech and captions", (t) => {
@@ -51,7 +60,10 @@ test("the narrated lesson is made of an animation, speech and captions", (t) => 
     ffmpeg("sine=frequency=330:duration=21", "-af", pause, "-f", "wav"),
   );
   assert.match(run(out, "narrated", out), /gaps/);
-  has(streams(join(out, "finished.mp4")), [{ codec_name: "h264", nb_frames: "516" }, { codec_name: "aac" }]);
+  has(streams(join(out, "finished.mp4")), [
+    { codec_name: "h264", nb_frames: "516" },
+    { codec_name: "aac" },
+  ]);
   assert.match(readFileSync(join(out, "finished.srt"), "utf8"), /twelve pendulums/);
   assert.ok(unzipSync(readFileSync(join(out, "finished.zip")))["captions.srt"]);
 });

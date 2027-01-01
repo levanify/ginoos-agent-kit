@@ -27,7 +27,11 @@ export const handle = Effect.fnUntraced(function* (task: Task) {
   // One that was stopped comes again after the next start. It has failed already, and its person may have begun another.
   if (!(yield* renders.keep(task))) return;
   // The database can be busy or away for a while. A later one keeps the encoder, or `finish` refuses the film.
-  yield* repeating("Keeping the encoder", { every: "15 seconds", longest: "30 seconds" }, renders.keep(task));
+  yield* repeating(
+    "Keeping the encoder",
+    { every: "15 seconds", longest: "30 seconds" },
+    renders.keep(task),
+  );
   const failed = (why: Refusal) => renders.fail(task, why);
   const work = makeFilm(task).pipe(
     Effect.catchTags({

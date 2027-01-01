@@ -21,7 +21,9 @@ async function open(t: TestContext) {
   atEnd(t, () => one.close());
   if (other !== one) atEnd(t, () => other.close());
   async function together<T>(ask: (store: Store, i: number) => Promise<T>) {
-    const ended = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => ask(i % 2 ? other : one, i)));
+    const ended = await Promise.allSettled(
+      Array.from({ length: 12 }, (_, i) => ask(i % 2 ? other : one, i)),
+    );
     return {
       done: ended.flatMap((each) => (each.status === "fulfilled" ? [each.value] : [])),
       refused: ended.flatMap((each) =>
@@ -84,7 +86,9 @@ test("of many renders one begins, for whichever project", async (t) => {
   const { done: projects } = await together((store) => store.create(alice, input));
   for (const now of [Date.now(), Date.now() + 3_600_000]) {
     // The second time all of them find a lease that is over.
-    const { done, refused } = await together((store, i) => store.begin(alice, must(projects[i]).id, 1, now));
+    const { done, refused } = await together((store, i) =>
+      store.begin(alice, must(projects[i]).id, 1, now),
+    );
     assert.equal(done.length, 1);
     assert.deepEqual(refused, Array(11).fill(503));
   }
@@ -108,11 +112,14 @@ test("a film is only there for the revision that it shows, when an edit comes as
   for (let revision = 1; revision <= 6; revision++) {
     const lease = await store.begin(alice, id, revision);
     await together<unknown>((store, i) =>
-      i === 5 ? store.edit(alice, id, revision, (now) => now) : store.save(lease, Uint8Array.of(revision)),
+      i === 5
+        ? store.edit(alice, id, revision, (now) => now)
+        : store.save(lease, Uint8Array.of(revision)),
     );
     await store.fail(lease);
     assert.equal((await store.read(alice, id)).revision, revision + 1);
-    for (const each of [revision, revision + 1]) assert.equal(await store.rendered(alice, id, each), false);
+    for (const each of [revision, revision + 1])
+      assert.equal(await store.rendered(alice, id, each), false);
   }
 });
 

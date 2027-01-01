@@ -5,7 +5,17 @@ import { test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { createClient } from "../src/client.ts";
 import { createVideo } from "../src/server.ts";
-import { atEnd, blackThenWhite, ffmpeg, lasting, must, options, origin, setup, tone } from "./support.ts";
+import {
+  atEnd,
+  blackThenWhite,
+  ffmpeg,
+  lasting,
+  must,
+  options,
+  origin,
+  setup,
+  tone,
+} from "./support.ts";
 
 test("a cut becomes an MP4, and editing it ends the export", async (t) => {
   const { sdk } = await setup(t);
@@ -21,10 +31,14 @@ test("a cut becomes an MP4, and editing it ends the export", async (t) => {
   assert.equal(bytes.length, rendered.bytes);
   assert.equal(rendered.url, origin + "/v1/videos/" + v.id + "/exports/1");
   const entries = "stream=codec_name,width,height,r_frame_rate,nb_frames";
-  const probe = execFileSync("ffprobe", ["-v", "error", "-show_entries", entries, "-of", "json", "pipe:0"], {
-    input: bytes,
-    encoding: "utf8",
-  });
+  const probe = execFileSync(
+    "ffprobe",
+    ["-v", "error", "-show_entries", entries, "-of", "json", "pipe:0"],
+    {
+      input: bytes,
+      encoding: "utf8",
+    },
+  );
   assert.deepEqual(JSON.parse(probe).streams, [
     { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "24/1", nb_frames: "48" },
   ]);
@@ -125,7 +139,12 @@ test("timed speech, caption interchange, conflicts and validation", async (t) =>
   assert.ok(before && after && keep.length === 2 && before.seconds > 1.1 && after.trim < 1.95);
   await assert.rejects(sdk.inspect(id, speech.id, 0), { status: 400 });
 
-  const mix = await sdk.addVoiceover(id, 1, { asset: speech.id, start: 0.5, seconds: 2, volume: 0.8 });
+  const mix = await sdk.addVoiceover(id, 1, {
+    asset: speech.id,
+    start: 0.5,
+    seconds: 2,
+    volume: 0.8,
+  });
   assert.equal(mix.audio[0]?.kind, "voiceover");
   const text =
     "WEBVTT\r\n\r\n00:00.100 --> 00:00.990\r\nA test\r\nline\r\n\r\nid\n00:01.500 --> 00:02.300\nNext";
@@ -187,7 +206,13 @@ test("a time gives the frame that a player shows then, until the last moment", a
     const light = (jpeg: string) =>
       execFileSync(
         "ffmpeg",
-        ["-v", "error", "-i", "pipe:0", ...["-vf", "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "-"]],
+        [
+          "-v",
+          "error",
+          "-i",
+          "pipe:0",
+          ...["-vf", "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+        ],
         { input: Buffer.from(jpeg, "base64") },
       )[0];
     for (const [at, white] of [
@@ -205,7 +230,9 @@ test("only real media of the right kind gets in", async (t) => {
   const { sdk } = await setup(t);
   const { id } = await sdk.create();
   const wav = tone(1);
-  await assert.rejects(sdk.upload(id, "a.wav", "audio/wav", Uint8Array.of(1, 2, 3)), { status: 400 });
+  await assert.rejects(sdk.upload(id, "a.wav", "audio/wav", Uint8Array.of(1, 2, 3)), {
+    status: 400,
+  });
   await assert.rejects(sdk.upload(id, "a.mp4", "video/mp4", wav), { status: 400 });
   await assert.rejects(sdk.upload(id, "", "audio/wav", wav), { status: 400 });
   await assert.rejects(sdk.upload(id, "a.wav", "audio/wav", tone(0.1)), { status: 400 });

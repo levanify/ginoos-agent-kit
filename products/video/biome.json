@@ -121,7 +121,13 @@
       }
     },
     {
-      "includes": ["src/client.ts", "src/effect.ts", "src/engine.ts", "src/calls.ts", "src/promises.ts"],
+      "includes": [
+        "src/client.ts",
+        "src/effect.ts",
+        "src/engine.ts",
+        "src/calls.ts",
+        "src/promises.ts"
+      ],
       "linter": {
         "rules": {
           "style": {

@@ -160,7 +160,13 @@
             }
           },
           {
-            "include": ["src/cut.ts", "src/errors.ts", "src/actor.ts", "src/address.ts", "src/schema.ts"],
+            "include": [
+              "src/cut.ts",
+              "src/errors.ts",
+              "src/actor.ts",
+              "src/address.ts",
+              "src/schema.ts"
+            ],
             "options": {
               "diagnosticSeverity": {
                 "globalDate": "off"

@@ -86,7 +86,9 @@ test("the server keeps its projects between runs, and tells Agent Access what ag
   };
   const first = await start(t, settings);
   assert.equal((await fetch(first.origin + "/healthz")).status, 200);
-  const made = await createClient({ origin: first.origin, token: "token" }).create({ title: "Kept" });
+  const made = await createClient({ origin: first.origin, token: "token" }).create({
+    title: "Kept",
+  });
   assert.equal(await first.stop(), 0);
   has(heard, [{ action: "create_video", outcome: "ok", item: made.id }]);
 
@@ -157,7 +159,11 @@ test("a new version takes over what an earlier one left in its usual place", asy
 test("a server that is asked to stop does not wait for a film that somebody waits for", async (t) => {
   const { access } = await agentAccess(t);
   const { PRODUCER_HEADLESS_SHELL_PATH = "" } = process.env;
-  const settings = { ...access, ...(await place(t, join(folder(t), "video"))), PRODUCER_HEADLESS_SHELL_PATH };
+  const settings = {
+    ...access,
+    ...(await place(t, join(folder(t), "video"))),
+    PRODUCER_HEADLESS_SHELL_PATH,
+  };
   const first = await start(t, settings);
   const sdk = createClient({ origin: first.origin, token: "token" });
   const { id } = await sdk.create({ title: "Long", scenes: [{ shape: "knot", seconds: 60 }] });
@@ -165,7 +171,8 @@ test("a server that is asked to stop does not wait for a film that somebody wait
     () => "a film",
     () => "none",
   );
-  while ((await sdk.status(id)).status !== "rendering") await new Promise((done) => setTimeout(done, 20));
+  while ((await sdk.status(id)).status !== "rendering")
+    await new Promise((done) => setTimeout(done, 20));
   assert.equal(await first.stop(), 0);
   assert.equal(await waiting, "none");
   const second = await start(t, settings);

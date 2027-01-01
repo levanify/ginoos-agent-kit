@@ -7,17 +7,20 @@ export { Invalid, NotAllowed, NotFound } from "@agent-kit/product/effect";
 export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged", {
   ...{ status: 409, code: "changed_since" },
 }) {}
-export class EncoderBusy extends refusal<EncoderBusy>()("EncoderBusy", { status: 503, code: "busy" }) {}
+export class EncoderBusy extends refusal<EncoderBusy>()("EncoderBusy", {
+  status: 503,
+  code: "busy",
+}) {}
 const usual = { status: 503, code: "render_failed" };
 /** The renderer of a program, or a media file, can have a reason with another status and code. */
-export class RenderFailed extends Schema.TaggedError<RenderFailed, { readonly brand: unique symbol }>()(
-  "RenderFailed",
-  {
-    status: Schema.Finite.pipe(Schema.withConstructorDefault(Effect.succeed(usual.status))),
-    code: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(usual.code))),
-    message: Schema.String,
-  },
-) {
+export class RenderFailed extends Schema.TaggedError<
+  RenderFailed,
+  { readonly brand: unique symbol }
+>()("RenderFailed", {
+  status: Schema.Finite.pipe(Schema.withConstructorDefault(Effect.succeed(usual.status))),
+  code: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(usual.code))),
+  message: Schema.String,
+}) {
   static readonly tag = "RenderFailed";
   static readonly status = usual.status;
   static readonly code = usual.code;

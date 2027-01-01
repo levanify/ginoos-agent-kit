@@ -30,4 +30,5 @@ export const reachOf = ({ person, organization, principals, agent, trace }: Reac
 /** People reach their own work from everywhere. An agent does only if it was let in without an organization. */
 export const reachesOwn = ({ agent, organization }: Reach) => !agent || organization === null;
 /** As it stands beside a revision or a note. */
-export const nameOf = ({ person, agent }: ActorShape) => person.name + (agent ? " via " + agent.name : "");
+export const nameOf = ({ person, agent }: ActorShape) =>
+  person.name + (agent ? " via " + agent.name : "");

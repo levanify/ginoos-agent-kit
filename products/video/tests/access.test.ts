@@ -19,7 +19,9 @@ test("owner login and agent authorization use separate credentials", async (t) =
   const cookie = must(login.headers.get("set-cookie")?.split(";")[0], "a session cookie");
   const root = await app.request("/connect", { headers: { cookie } });
   assert.match(must(root.headers.get("cache-control")), /no-store/);
-  const { address, key } = z.object({ address: z.string(), key: z.string() }).parse(await root.json());
+  const { address, key } = z
+    .object({ address: z.string(), key: z.string() })
+    .parse(await root.json());
   assert.equal(address, origin + "/mcp");
   assert.notEqual(key, owner);
   for (const auth of [new Headers({ cookie }), new Headers(bearer(owner)), new Headers()]) {
@@ -53,7 +55,9 @@ test("read scopes, organization and person boundaries, revocation", async (t) =>
     await assert.rejects(stranger.read(video.id), { status: 404 });
     await assert.rejects(stranger.download(video.id, 1), { status: 404 });
     await assert.rejects(stranger.source(video.id), { status: 404 });
-    await assert.rejects(stranger.upload(video.id, "a.wav", "audio/wav", Uint8Array.of(1)), { status: 404 });
+    await assert.rejects(stranger.upload(video.id, "a.wav", "audio/wav", Uint8Array.of(1)), {
+      status: 404,
+    });
     await assert.rejects(stranger.render(video.id, 1), { status: 404 });
   }
   people.disallow(key);
@@ -63,7 +67,10 @@ test("read scopes, organization and person boundaries, revocation", async (t) =>
 
 test("human grants project roles, another agent comments, edits and loses access on revocation", async (t) => {
   const { bob, people, org, sdk, client, share } = await setup(t);
-  const { id } = await sdk.create({ title: "Documentary", scenes: [{ text: "Opening", seconds: 4 }] });
+  const { id } = await sdk.create({
+    title: "Documentary",
+    scenes: [{ text: "Opening", seconds: 4 }],
+  });
   const codex = client(people.allow(bob.id, { organization: org, name: "Codex" }));
   const split = { op: "split", index: 0, at: 1 } as const;
 
@@ -77,7 +84,11 @@ test("human grants project roles, another agent comments, edits and loses access
   await codex.comment(id, 1, 1, "Split here");
   await assert.rejects(codex.cut(id, 1, [split]), { status: 403 });
 
-  assert.equal((await share(id, "editor", bob.cookie)).status, 403, "Only the owner decides who gets in");
+  assert.equal(
+    (await share(id, "editor", bob.cookie)).status,
+    403,
+    "Only the owner decides who gets in",
+  );
   assert.equal((await share(id, "owner")).status, 400, "Nobody gives away a project");
   assert.equal((await share(id, "editor")).status, 200);
   await assert.rejects(codex.cut(id, 1, [split, { op: "remove", index: 9 }]), { status: 400 });
@@ -117,7 +128,10 @@ test("a film from before somebody joined an organization stays theirs, and only 
   assert.deepEqual(await titles(cara.cookie), ["After", "Before"]);
   for (const path of ["", "/open", "/preview", "/history"])
     assert.equal((await browse(cara.cookie, `/${id}${path}`)).status, 200, path);
-  assert.equal((await browse(cara.cookie, `/${id}/edits`, { revision: 1, title: "Mine" })).status, 200);
+  assert.equal(
+    (await browse(cara.cookie, `/${id}/edits`, { revision: 1, title: "Mine" })).status,
+    200,
+  );
 
   assert.deepEqual(await titles(alice.cookie), []);
   assert.equal((await browse(alice.cookie, "/" + id)).status, 404);

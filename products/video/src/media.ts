@@ -17,14 +17,22 @@ const number = Schema.optionalKey(Schema.Number);
 const Probed = Schema.fromJsonString(
   Schema.Struct({
     streams: Schema.Array(
-      Schema.Struct({ codec_type: text, codec_name: text, width: number, height: number, duration: text }),
+      Schema.Struct({
+        codec_type: text,
+        codec_name: text,
+        width: number,
+        height: number,
+        duration: text,
+      }),
     ),
     format: Schema.Struct({ duration: text }),
   }),
 );
 const unreadable = () =>
   Effect.fail(
-    new Invalid({ message: "Could not read this file. Check its format and FFprobe installation." }),
+    new Invalid({
+      message: "Could not read this file. Check its format and FFprobe installation.",
+    }),
   );
 
 /** Refuses a file that the timeline could not use. */
@@ -56,7 +64,9 @@ export const probe = Effect.fn("probe")(
           (sound && sound.codec_name !== "aac")
         : !sound
     )
-      return yield* new Invalid({ message: "Use H.264 MP4 with optional AAC audio up to 4K, MP3 or WAV." });
+      return yield* new Invalid({
+        message: "Use H.264 MP4 with optional AAC audio up to 4K, MP3 or WAV.",
+      });
     const id = yield* newId;
     const known = { id, name, type, duration, hasAudio: !!sound, bytes: bytes.length };
     return yield* Schema.decodeUnknownEffect(media)(known);
@@ -80,8 +90,25 @@ export const frame = Effect.fn("frame")(
     yield* run(
       "ffmpeg",
       [
-        ...["-loglevel", "error", ...(from ? ["-noaccurate_seek", "-ss", String(from)] : []), "-i", movie],
-        ...["-vf", untilThen, "-fps_mode", "passthrough", "-c:v", "mjpeg", "-f", "image2", "-update", "1"],
+        ...[
+          "-loglevel",
+          "error",
+          ...(from ? ["-noaccurate_seek", "-ss", String(from)] : []),
+          "-i",
+          movie,
+        ],
+        ...[
+          "-vf",
+          untilThen,
+          "-fps_mode",
+          "passthrough",
+          "-c:v",
+          "mjpeg",
+          "-f",
+          "image2",
+          "-update",
+          "1",
+        ],
         picture,
       ],
       "15 seconds",
@@ -107,7 +134,9 @@ export const analyze = Effect.fn("analyze")(
         ...["-nostdin", "-hide_banner", "-nostats", "-threads", "2", "-protocol_whitelist", "file"],
         ...["-ss", String(offset), "-t", String(end - offset), "-i", path],
         ...(m.type === "video/mp4" ? ["-vf", "scale=240:-2,scdet=threshold=10"] : ["-vn"]),
-        ...(m.hasAudio ? ["-af", `silencedetect=noise=${threshold}dB:d=${pause},volumedetect`] : []),
+        ...(m.hasAudio
+          ? ["-af", `silencedetect=noise=${threshold}dB:d=${pause},volumedetect`]
+          : []),
         ...["-f", "null", "-"],
       ],
       "60 seconds",

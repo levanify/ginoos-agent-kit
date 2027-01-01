@@ -10,10 +10,16 @@ import { z } from "zod";
 import { listen } from "../browser/support.ts";
 import { folder, has, must, tone } from "../support.ts";
 
-const reply = z.object({ id: z.number(), result: z.unknown().optional(), error: z.unknown().optional() });
+const reply = z.object({
+  id: z.number(),
+  result: z.unknown().optional(),
+  error: z.unknown().optional(),
+});
 const answer = z.object({
   isError: z.boolean().nullish(),
-  content: z.array(z.object({ type: z.string(), text: z.string().optional(), data: z.string().optional() })),
+  content: z.array(
+    z.object({ type: z.string(), text: z.string().optional(), data: z.string().optional() }),
+  ),
 });
 
 async function codex(t: TestContext) {
@@ -31,7 +37,11 @@ async function codex(t: TestContext) {
     const message = reply.safeParse(JSON.parse(line));
     if (message.success) waiting.get(message.data.id)?.(message.data);
   });
-  async function rpc<T extends z.ZodType>(schema: T, method: string, params: object): Promise<z.output<T>> {
+  async function rpc<T extends z.ZodType>(
+    schema: T,
+    method: string,
+    params: object,
+  ): Promise<z.output<T>> {
     const id = waiting.size + 1;
     const { promise, resolve } = Promise.withResolvers<z.output<typeof reply>>();
     waiting.set(id, resolve);

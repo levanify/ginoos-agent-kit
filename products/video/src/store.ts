@@ -42,7 +42,11 @@ interface Once {
 }
 
 const MEDIA_LIMIT = 256 * 1024 * 1024;
-const Receipt = Schema.Struct({ hash: Schema.String, project: Schema.String, result: Schema.String });
+const Receipt = Schema.Struct({
+  hash: Schema.String,
+  project: Schema.String,
+  result: Schema.String,
+});
 const isId = Schema.is(videoId);
 const digest = (input: string | Uint8Array) => createHash("sha256").update(input).digest("hex");
 const now = Effect.map(DateTime.now, DateTime.formatIso);
@@ -135,9 +139,10 @@ export class Store extends Context.Service<
 
       const keepVersion = (who: ActorShape, v: Video) =>
         Effect.as(
-          db.run("INSERT INTO versions(project,revision,author,updated,data) VALUES($1,$2,$3,$4,$5)", [
-            ...[v.id, v.revision, nameOf(who), v.updated, JSON.stringify(v)],
-          ]),
+          db.run(
+            "INSERT INTO versions(project,revision,author,updated,data) VALUES($1,$2,$3,$4,$5)",
+            [...[v.id, v.revision, nameOf(who), v.updated, JSON.stringify(v)]],
+          ),
           v,
         );
       /**
@@ -183,7 +188,9 @@ export class Store extends Context.Service<
           Effect.provideService(Database, db),
           Effect.catchTag("ChangeIdReused", () =>
             Effect.fail(
-              new Invalid({ message: "This operationKey has different input. Check the first result." }),
+              new Invalid({
+                message: "This operationKey has different input. Check the first result.",
+              }),
             ),
           ),
         );
@@ -215,7 +222,12 @@ export class Store extends Context.Service<
         }),
         create: Effect.fn("Store.create")(function* (who, input, key) {
           yield* Effect.fromResult(fits(input, []));
-          const v = yield* checked({ ...input, id: yield* newId, revision: 1, updated: yield* now });
+          const v = yield* checked({
+            ...input,
+            id: yield* newId,
+            revision: 1,
+            updated: yield* now,
+          });
           const { organization, person } = who;
           const owner: Principal = `member:${organization}:${person.id}`;
           if (organization !== null && !who.principals.includes(owner)) return yield* denied();
@@ -317,7 +329,10 @@ export class Store extends Context.Service<
               const { result } = yield* onlyOnce(who, intent, write);
               const row = yield* db
                 .rows(comment)
-                .one("SELECT id,revision,at,body,author FROM notes WHERE project=$1 AND id=$2", [id, result]);
+                .one("SELECT id,revision,at,body,author FROM notes WHERE project=$1 AND id=$2", [
+                  id,
+                  result,
+                ]);
               return row ?? (yield* missing());
             }),
           ),
@@ -325,9 +340,10 @@ export class Store extends Context.Service<
         resolve: (who, id, note, resolved) =>
           projects.change(who, id, "editor", () =>
             Effect.gen(function* () {
-              const found = yield* db.run("UPDATE notes SET resolved=$1 WHERE project=$2 AND id=$3", [
-                ...[resolved, id, note],
-              ]);
+              const found = yield* db.run(
+                "UPDATE notes SET resolved=$1 WHERE project=$2 AND id=$3",
+                [...[resolved, id, note]],
+              );
               if (!found) return yield* missing();
               return { id: note, resolved };
             }),

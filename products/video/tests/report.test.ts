@@ -81,7 +81,9 @@ test("a report has the ID of the project and the trace of Kit, and never what so
 });
 
 test("files that an agent sends and takes are reported, and what a person does is not", async (t) => {
-  const { app, alice, people, key, sdk, send } = await setup(t, { render: async () => Uint8Array.of(1) });
+  const { app, alice, people, key, sdk, send } = await setup(t, {
+    render: async () => Uint8Array.of(1),
+  });
   const { id } = await sdk.create();
   await sdk.render(id, 1);
   const { length } = people.actions;
@@ -105,6 +107,9 @@ test("files that an agent sends and takes are reported, and what a person does i
   const reported = people.actions.length;
   const headers = { cookie: alice.cookie, origin };
   assert.equal((await app.request("/api/videos", { headers })).status, 200);
-  assert.equal((await app.request("/api/videos", { method: "POST", headers, body: "{}" })).status, 200);
+  assert.equal(
+    (await app.request("/api/videos", { method: "POST", headers, body: "{}" })).status,
+    200,
+  );
   assert.equal(people.actions.length, reported);
 });

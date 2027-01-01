@@ -76,7 +76,11 @@ export const actions = [
         ...{ background: "#13283b", color: "#ffffff" },
       };
       const store = yield* Store;
-      return yield* store.create(yield* Actor, { ...cut, scenes: cut.scenes ?? [opening] }, operationKey);
+      return yield* store.create(
+        yield* Actor,
+        { ...cut, scenes: cut.scenes ?? [opening] },
+        operationKey,
+      );
     }),
   }),
   action({
@@ -222,7 +226,10 @@ export const actions = [
       const media = yield* source(who, video, asset);
       if (media.type !== "video/mp4" || at >= media.duration)
         return yield* new Invalid({ message: "Pick a time inside an MP4." });
-      return picture({ video, asset, at }, yield* frame(yield* (yield* Store).asset(who, video, asset), at));
+      return picture(
+        { video, asset, at },
+        yield* frame(yield* (yield* Store).asset(who, video, asset), at),
+      );
     }),
   }),
   action({
@@ -277,7 +284,8 @@ export const actions = [
     errors: saves,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, revision, ...edits }) {
-      if (!Object.keys(edits).length) return yield* new Invalid({ message: "Supply at least one edit." });
+      if (!Object.keys(edits).length)
+        return yield* new Invalid({ message: "Supply at least one edit." });
       return yield* (yield* Store).edit(yield* Actor, video, revision, (now) =>
         Effect.succeed({ ...now, ...edits }),
       );
@@ -392,7 +400,9 @@ export const actions = [
     errors: saves,
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, revision, from }) {
-      return yield* (yield* Store).edit(yield* Actor, video, revision, (_now, before) => before(from));
+      return yield* (yield* Store).edit(yield* Actor, video, revision, (_now, before) =>
+        before(from),
+      );
     }),
   }),
   ...filmActions,

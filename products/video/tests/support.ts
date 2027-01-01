@@ -18,7 +18,13 @@ export function invite() {
   const people = pretendPeople(options);
   const org = people.organization("Studio");
   const other = people.organization("Other");
-  return { people, org, other, alice: people.person("Alice", org, other), bob: people.person("Bob", org) };
+  return {
+    people,
+    org,
+    other,
+    alice: people.person("Alice", org, other),
+    bob: people.person("Bob", org),
+  };
 }
 type Setup = { render: Render; url: string; cast: ReturnType<typeof invite> };
 
@@ -57,7 +63,8 @@ export async function setup(t: Test, { render, url, cast = invite() }: Partial<S
     return z.object({ result: z.unknown() }).parse(await response.json()).result;
   }
   const tools = async (token = key) => toolList.parse(await rpc(token, "tools/list")).tools;
-  const resources = async (token = key) => resourceList.parse(await rpc(token, "resources/list")).resources;
+  const resources = async (token = key) =>
+    resourceList.parse(await rpc(token, "resources/list")).resources;
   /** The page of the compact editor, as a chat app gets it. */
   async function panel(token = key) {
     const { uri } = must((await resources(token))[0], "the panel");
@@ -104,24 +111,31 @@ const toolList = z.object({
     }),
   ),
 });
-const resourceList = z.object({ resources: z.array(z.object({ uri: z.string(), mimeType: z.string() })) });
+const resourceList = z.object({
+  resources: z.array(z.object({ uri: z.string(), mimeType: z.string() })),
+});
 const resource = z.object({ contents: z.tuple([z.object({ text: z.string() })]) });
 const toolResult = z.object({
   isError: z.boolean().default(false),
   structuredContent: z.record(z.string(), z.unknown()).optional(),
-  content: z.array(z.object({ type: z.string(), text: z.string().optional(), data: z.string().optional() })),
+  content: z.array(
+    z.object({ type: z.string(), text: z.string().optional(), data: z.string().optional() }),
+  ),
   _meta: z.object({ kit: z.record(z.string(), z.unknown()) }).optional(),
 });
 
 export const ffmpeg = (...args: string[]) =>
-  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", ...args, "-"], { maxBuffer: 32 * 1024 * 1024 });
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", ...args, "-"], {
+    maxBuffer: 32 * 1024 * 1024,
+  });
 export const tone = (seconds: number, hertz = 440) =>
   ffmpeg(`sine=frequency=${hertz}:duration=${seconds}`, "-f", "wav");
 /** One second of black and then one of white. */
 export const blackThenWhite = (frames = 24) =>
   ffmpeg(
-    ["black", "white"].map((color) => `color=${color}:s=320x180:r=${frames}:d=1[${color}];`).join("") +
-      "[black][white]concat=n=2:v=1:a=0",
+    ["black", "white"]
+      .map((color) => `color=${color}:s=320x180:r=${frames}:d=1[${color}];`)
+      .join("") + "[black][white]concat=n=2:v=1:a=0",
     ...["-c:v", "libx264", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4"],
   );
 

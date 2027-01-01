@@ -148,7 +148,12 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
   },
   async status({ sdk, id }) {
     const studio = origin + "/studio#" + id;
-    assert.deepEqual(await sdk.status(id), { revision: 1, status: "unrendered", url: null, studio });
+    assert.deepEqual(await sdk.status(id), {
+      revision: 1,
+      status: "unrendered",
+      url: null,
+      studio,
+    });
     const { url } = await sdk.render(id, 1);
     assert.deepEqual(await sdk.status(id), { revision: 1, status: "ready", url, studio });
   },
@@ -174,7 +179,10 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
     const [own] = await sdk.media(copy.id);
     assert.notEqual(must(own).id, asset, "The copy has its own media");
     assert.equal((await sdk.read(copy.id)).audio[0]?.asset, must(own).id);
-    await assert.rejects(sdk.importSource(zipSync({ "index.html": strToU8("<script>") })), /timeline\.json/);
+    await assert.rejects(
+      sdk.importSource(zipSync({ "index.html": strToU8("<script>") })),
+      /timeline\.json/,
+    );
   },
 };
 
@@ -196,7 +204,8 @@ test("a refusal has the status and the reason, whatever the server sends", async
     );
     return true;
   });
-  const proxy = async () => new Response("<h1>Bad gateway</h1>", { status: 502, statusText: "Bad Gateway" });
+  const proxy = async () =>
+    new Response("<h1>Bad gateway</h1>", { status: 502, statusText: "Bad Gateway" });
   await assert.rejects(createClient({ origin, token: "x", fetch: proxy }).list(), {
     ...{ status: 502, message: "Bad Gateway" },
   });
@@ -235,7 +244,11 @@ test("each request has the token of its moment, and has left before the call ret
   const id = crypto.randomUUID();
   const calls = [
     ...[() => sdk.list(), () => sdk.create(), () => sdk.read(id), () => sdk.media(id)],
-    ...[() => sdk.upload(id, "a.wav", "audio/wav", sound), () => sdk.source(id), () => sdk.download(id, 1)],
+    ...[
+      () => sdk.upload(id, "a.wav", "audio/wav", sound),
+      () => sdk.source(id),
+      () => sdk.download(id, 1),
+    ],
     () => Effect.runPromise(effects.read(id)),
   ];
   for (const [n, call] of calls.entries()) {
@@ -273,11 +286,14 @@ test("a program on Effect gets the same as a service, with each failure in its t
   const tried = <A, E>(work: (video: typeof VideoClient.Service) => Effect.Effect<A, E>) =>
     Effect.runPromise(Effect.result(Effect.flatMap(VideoClient, work)).pipe(Effect.provide(layer)));
 
-  const made = Result.getOrThrow(await tried((video) => video.create({ title: "By Effect", scenes })));
+  const made = Result.getOrThrow(
+    await tried((video) => video.create({ title: "By Effect", scenes })),
+  );
   assert.deepEqual(await sdk.read(made.id), made);
   assert.notEqual(made.id, project?.id);
 
-  const failure = async (work: Parameters<typeof tried>[0]) => must(Result.getFailure(await tried(work)));
+  const failure = async (work: Parameters<typeof tried>[0]) =>
+    must(Result.getFailure(await tried(work)));
   const refused = Option.getOrThrow(
     await failure((video) => video.edit(made.id, { revision: 9, title: "Old" })),
   );
@@ -285,12 +301,21 @@ test("a program on Effect gets the same as a service, with each failure in its t
   assert.equal(refused.status, 409);
   const before = asked.length;
   for (const id of ["", "../videos", "none"])
-    assert.ok(Option.getOrThrow(await failure((video) => video.read(id))) instanceof WrongAddress, id);
+    assert.ok(
+      Option.getOrThrow(await failure((video) => video.read(id))) instanceof WrongAddress,
+      id,
+    );
   assert.equal(asked.length, before, "Nothing is asked for an address that cannot be one");
   const notes = zipSync({ "notes.txt": strToU8("Hello") });
-  assert.ok(Option.getOrThrow(await failure((video) => video.importSource(notes))) instanceof WrongArchive);
+  assert.ok(
+    Option.getOrThrow(await failure((video) => video.importSource(notes))) instanceof WrongArchive,
+  );
 
-  const away = makeVideoClient({ origin, token: key, fetch: () => Promise.reject(new Error("No network")) });
+  const away = makeVideoClient({
+    origin,
+    token: key,
+    fetch: () => Promise.reject(new Error("No network")),
+  });
   const gone = Result.getFailure(await Effect.runPromise(Effect.result(away.list())));
   const lost = Option.getOrThrow(gone);
   assert.ok(lost instanceof VideoUnreachable);

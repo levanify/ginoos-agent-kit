@@ -2,12 +2,25 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { ROLES, type Role } from "@agent-access/client";
-import { actor, atEnd, cutOf, database, lasting, openStore, type Store, sameFile } from "./services.ts";
+import {
+  actor,
+  atEnd,
+  cutOf,
+  database,
+  lasting,
+  openStore,
+  type Store,
+  sameFile,
+} from "./services.ts";
 
 type Actor = Parameters<Store["read"]>[0];
 
 const HOUR = 3_600_000;
-const media = { id: "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f", name: "cue.wav", type: "audio/wav" } as const;
+const media = {
+  id: "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f",
+  name: "cue.wav",
+  type: "audio/wav",
+} as const;
 const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 
 const alice = actor("Alice");
@@ -52,7 +65,8 @@ const methods: Record<
   comment: ["commenter", (store, who, id) => store.comment(who, id, 1, 0, "Here")],
   resolve: [
     "editor",
-    async (store, who, id) => store.resolve(who, id, (await store.notes(alice, id))[0]?.id ?? "", true),
+    async (store, who, id) =>
+      store.resolve(who, id, (await store.notes(alice, id))[0]?.id ?? "", true),
   ],
   assets: ["viewer", (store, who, id) => store.assets(who, id)],
   asset: [
@@ -72,7 +86,8 @@ const methods: Record<
   begin: ["editor", (store, who, id) => store.begin(who, id, 1)],
   save: [
     "editor",
-    async (store, who, id) => store.save({ ...(await store.begin(alice, id, 1)), who }, Uint8Array.of(2)),
+    async (store, who, id) =>
+      store.save({ ...(await store.begin(alice, id, 1)), who }, Uint8Array.of(2)),
   ],
   job: ["viewer", (store, who, id) => store.job(who, id, 1)],
   rendered: ["viewer", (store, who, id) => store.rendered(who, id, 1)],
@@ -143,7 +158,10 @@ test("a key is for one input, one person and one connection", async (t) => {
   const { store } = await open(t);
   const first = await store.create(alice, input, "one");
   await assert.rejects(store.create(alice, { ...input, title: "Other" }, "one"), { status: 400 });
-  assert.notEqual((await store.create(actor("Alice", "studio", "codex"), input, "one")).id, first.id);
+  assert.notEqual(
+    (await store.create(actor("Alice", "studio", "codex"), input, "one")).id,
+    first.id,
+  );
   assert.notEqual((await store.create(bob, input, "one")).id, first.id);
   assert.notEqual((await store.create(alice, input, "two")).id, first.id);
   assert.notEqual((await store.create(alice, input)).id, (await store.create(alice, input)).id);
@@ -169,8 +187,16 @@ test("an edit that is refused changes nothing", async (t) => {
     assert.rejects(store.edit(alice, v.id, revision, change), { status });
   await refused(2, (now) => now, 409);
   await refused(1, (now) => ({ ...now, title: "" }), 400);
-  await refused(1, (now) => ({ ...now, scenes: now.scenes.map((s) => ({ ...s, seconds: 181 })) }), 400);
-  await refused(1, (now) => ({ ...now, scenes: Array(3).fill({ ...now.scenes[0], seconds: 61 }) }), 400);
+  await refused(
+    1,
+    (now) => ({ ...now, scenes: now.scenes.map((s) => ({ ...s, seconds: 181 })) }),
+    400,
+  );
+  await refused(
+    1,
+    (now) => ({ ...now, scenes: Array(3).fill({ ...now.scenes[0], seconds: 61 }) }),
+    400,
+  );
   assert.deepEqual(await store.read(alice, v.id), v);
   assert.equal((await store.history(alice, v.id)).length, 1);
 });
@@ -184,13 +210,25 @@ test("one render at a time, and a crashed worker frees the encoder when its leas
   assert.equal(await before.keep(lost, now + 60_000), true);
 
   const store = await restart();
-  await assert.rejects(store.begin(alice, id, 1, now + 5 * 60_000 + 1), { status: 503 }, "It was renewed");
+  await assert.rejects(
+    store.begin(alice, id, 1, now + 5 * 60_000 + 1),
+    { status: 503 },
+    "It was renewed",
+  );
   assert.equal(await store.keep(lost, now + HOUR), false, "It is too late to renew it");
   assert.equal((await store.job(alice, id, 1, now + HOUR))?.status, "failed");
   const next = await store.begin(alice, id, 1, now + HOUR);
-  await assert.rejects(store.save(lost, Uint8Array.of(1)), { status: 409 }, "The late result of the old one");
+  await assert.rejects(
+    store.save(lost, Uint8Array.of(1)),
+    { status: 409 },
+    "The late result of the old one",
+  );
   await store.fail(lost);
-  assert.equal((await store.job(alice, id, 1))?.status, "rendering", "The old worker cannot end the new job");
+  assert.equal(
+    (await store.job(alice, id, 1))?.status,
+    "rendering",
+    "The old worker cannot end the new job",
+  );
   await store.save(next, Uint8Array.of(2));
   assert.deepEqual({ ...(await store.job(alice, id, 1)) }, { job: next.job, status: "ready" });
   sameFile(await store.video(alice, id, 1), Uint8Array.of(2));

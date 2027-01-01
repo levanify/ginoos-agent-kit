@@ -76,11 +76,17 @@ for (const handle of ["", "films_"])
     );
     assert.deepEqual(
       [...new Set(called)].sort(),
-      ["comment_video", "cut_video", "inspect_frame", "open_video", "render_status", "start_render"].map(
-        (name) => handle + name,
-      ),
+      [
+        "comment_video",
+        "cut_video",
+        "inspect_frame",
+        "open_video",
+        "render_status",
+        "start_render",
+      ].map((name) => handle + name),
     );
-    if (process.env.ARTIFACTS) await page.screenshot({ path: join(process.env.ARTIFACTS, "panel.png") });
+    if (process.env.ARTIFACTS)
+      await page.screenshot({ path: join(process.env.ARTIFACTS, "panel.png") });
   });
 
 test("splits a shot where the playhead is, and shows what somebody else changed", async (t) => {
@@ -120,7 +126,8 @@ test("keeps a caption that is typed for a shot, and its shot, while the cut chan
   await isTyped("Words I typed");
   await frame.locator("#apply").click();
   await frame.getByText("r3", { exact: true }).waitFor();
-  const words = async () => (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
+  const words = async () =>
+    (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
   assert.deepEqual(await words(), ["Intro", "Words I typed", "The end"]);
   await frame.locator("#next").click();
   await frame.getByText("r4", { exact: true }).waitFor();

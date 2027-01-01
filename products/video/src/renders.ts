@@ -28,12 +28,17 @@ export const Task = Schema.Struct({ job: videoId, video: videoId, revision, who:
 export type Task = typeof Task.Type;
 /** Tried once: whoever wants the film sees that it failed, and starts it again. */
 export const Render = job({ name: "render", payload: Task, tries: 1, longest: LONGEST });
-export const renderId = ({ video, revision }: Pick<Task, "video" | "revision">) => `${video}:${revision}`;
+export const renderId = ({ video, revision }: Pick<Task, "video" | "revision">) =>
+  `${video}:${revision}`;
 
 const Status = Schema.Literals(["rendering", "ready", "failed"]);
 const Last = Schema.Struct({ job: Schema.String, status: Status });
 /** What whoever waits for the film hears, perhaps from another server. */
-const Problem = Schema.Struct({ status: Schema.Finite, code: Schema.String, message: Schema.String });
+const Problem = Schema.Struct({
+  status: Schema.Finite,
+  code: Schema.String,
+  message: Schema.String,
+});
 export const Outcome = Schema.Struct({
   status: Status,
   bytes: Schema.NullOr(Schema.Number),
@@ -46,7 +51,11 @@ export class Renders extends Context.Service<
   Renders,
   {
     /** Takes the encoder and stores the job. `finish` or `fail` gives it back. */
-    readonly begin: (who: Reach, id: string, revision: number) => Effect.Effect<Task, Stale | EncoderBusy>;
+    readonly begin: (
+      who: Reach,
+      id: string,
+      revision: number,
+    ) => Effect.Effect<Task, Stale | EncoderBusy>;
     /** Keeps the encoder for five more minutes. False if it no longer belongs to this one. */
     readonly keep: (task: Pick<Task, "job">) => Effect.Effect<boolean, DatabaseError>;
     /** Refuses a render that ended already, whose cut changed or whose person may no longer edit. */
@@ -55,7 +64,10 @@ export class Renders extends Context.Service<
       bytes: Uint8Array,
     ) => Effect.Effect<void, Stale | RenderFailed | StorageUnavailable>;
     /** Without a reason, it was a mistake of ours. */
-    readonly fail: (task: Pick<Task, "job">, why: Refusal | null) => Effect.Effect<void, DatabaseError>;
+    readonly fail: (
+      task: Pick<Task, "job">,
+      why: Refusal | null,
+    ) => Effect.Effect<void, DatabaseError>;
     readonly outcome: (task: Task) => Effect.Effect<typeof Outcome.Type, Refused>;
     readonly last: (
       who: Reach,
@@ -115,8 +127,14 @@ export class Renders extends Context.Service<
     ON CONFLICT DO NOTHING`,
                 [task.job, id, revision, now + LEASE, who.trace, now],
               );
-              if (!isFree) return yield* new EncoderBusy({ message: "Encoder in use. Check render_status." });
-              yield* projects.event({ project: id, revision, kind: "render.started", trace: who.trace });
+              if (!isFree)
+                return yield* new EncoderBusy({ message: "Encoder in use. Check render_status." });
+              yield* projects.event({
+                project: id,
+                revision,
+                kind: "render.started",
+                trace: who.trace,
+              });
               // One that was stopped still waits under this ID, and this one would be taken for the same.
               yield* jobs.forget(Render, renderId(task));
               yield* jobs.offer(Render, task, { id: renderId(task) });
@@ -153,7 +171,12 @@ export class Renders extends Context.Service<
               if (!isHeld) return yield* changed();
               yield* current(task);
               yield* upload.save(exportKey(video, revision));
-              yield* projects.event({ project: video, revision, kind: "render.ready", trace: who.trace });
+              yield* projects.event({
+                project: video,
+                revision,
+                kind: "render.ready",
+                trace: who.trace,
+              });
             }),
             { lock: `video:${video}` },
           );
@@ -181,7 +204,9 @@ export class Renders extends Context.Service<
         }),
         isReady: Effect.fn("Renders.isReady")(function* (who, id, revision) {
           yield* projects.open(who, id);
-          return Boolean(yield* db.one("SELECT 1 FROM files WHERE key=$1", [exportKey(id, revision)]));
+          return Boolean(
+            yield* db.one("SELECT 1 FROM files WHERE key=$1", [exportKey(id, revision)]),
+          );
         }),
         film: Effect.fn("Renders.film")(function* (who, id, revision) {
           yield* projects.open(who, id);

@@ -38,7 +38,9 @@ test("every tool, panel and address is in the catalogue", async (t) => {
 test("every export of the package, method of the client and command is in the catalogue", async () => {
   const exported = await Promise.all(
     Object.entries(manifest.exports).map(async ([path, file]) =>
-      Object.keys(await import("../" + file)).map((name) => manifest.name + path.slice(1) + " " + name),
+      Object.keys(await import("../" + file)).map(
+        (name) => manifest.name + path.slice(1) + " " + name,
+      ),
     ),
   );
   const methods = Object.keys(createClient({ origin, token: "" }));
@@ -47,7 +49,9 @@ test("every export of the package, method of the client and command is in the ca
     ...methods.map((name) => `${manifest.name} createClient().${name}`),
   ]);
   // The other scripts are for work on this repository.
-  const commands = Object.entries(manifest.scripts).filter(([, run]) => /^node (src|examples)\//.test(run));
+  const commands = Object.entries(manifest.scripts).filter(([, run]) =>
+    /^node (src|examples)\//.test(run),
+  );
   same(
     "commands",
     commands.map(([name]) => "pnpm " + name),

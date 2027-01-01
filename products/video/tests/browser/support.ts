@@ -19,7 +19,8 @@ export async function openBrowser(t: TestContext): Promise<Browser> {
 /** A server for one person on a free port, with a token for an agent of that person. */
 export async function listen(t: TestContext) {
   const OWNER_KEY = crypto.randomUUID();
-  let answer: (request: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });
+  let answer: (request: Request) => Response | Promise<Response> = () =>
+    new Response(null, { status: 503 });
   const origin = await listening(t, (request) => answer(request));
   const people = readPeople({ OWNER_KEY }, peopleOf(origin));
   const { app, close } = await createVideo({ origin, people, database: await database(t) });

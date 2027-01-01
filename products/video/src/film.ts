@@ -16,7 +16,11 @@ export const shapeFile = new URL("../public/shape.js", import.meta.url);
 /** Gives the bytes of a media file. */
 export type Asset<E> = (id: string) => Effect.Effect<Uint8Array, E>;
 
-export const compose = Effect.fn("compose")(function* (v: Video, media: readonly Media[], base = "") {
+export const compose = Effect.fn("compose")(function* (
+  v: Video,
+  media: readonly Media[],
+  base = "",
+) {
   const { html, timing } = pageOf(v, media, base);
   const opened = Effect.acquireRelease(
     using("HyperFrames", () => openComposition(html)),
@@ -78,9 +82,13 @@ const produce = (project: string, out: string) =>
     });
     yield* Effect.callback<void, ToolFailed>((resume) => {
       const stop = new AbortController();
-      const failed = (cause: unknown) => Effect.fail(new ToolFailed({ tool: "HyperFrames", cause }));
+      const failed = (cause: unknown) =>
+        Effect.fail(new ToolFailed({ tool: "HyperFrames", cause }));
       const ended = executeRenderJob(job, project, out, undefined, stop.signal).then(
-        () => resume(job.status === "complete" ? Effect.void : failed(job.error ?? "Incomplete render")),
+        () =>
+          resume(
+            job.status === "complete" ? Effect.void : failed(job.error ?? "Incomplete render"),
+          ),
         (cause) => resume(failed(cause)),
       );
       const gone = Effect.callback<void>((resume) => {
@@ -89,7 +97,8 @@ const produce = (project: string, out: string) =>
       });
       return Effect.timeoutOrElse(Effect.interruptible(gone), {
         duration: longestEnd,
-        orElse: () => Effect.logWarning("HyperFrames goes on, although nobody wants the film any more"),
+        orElse: () =>
+          Effect.logWarning("HyperFrames goes on, although nobody wants the film any more"),
       });
     });
   });
@@ -105,7 +114,8 @@ export const renderVideo = Effect.fn("renderVideo")(function* <E>(
     const project = join(cwd, "project"),
       out = join(cwd, "output.mp4");
     yield* using("disk", () => mkdir(project));
-    for (const [file, bytes] of Object.entries(yield* files)) yield* write(join(project, file), bytes);
+    for (const [file, bytes] of Object.entries(yield* files))
+      yield* write(join(project, file), bytes);
     yield* produce(project, out);
     return new Uint8Array(yield* read(out));
   });

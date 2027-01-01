@@ -46,9 +46,14 @@ export class Projects extends Context.Service<
       least: Role,
       work: (project: Project) => Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | Refused, R>;
-    readonly shares: (project: Pick<Project, "id">) => Effect.Effect<readonly Share[], DatabaseError>;
+    readonly shares: (
+      project: Pick<Project, "id">,
+    ) => Effect.Effect<readonly Share[], DatabaseError>;
     readonly latest: (project: Project) => Effect.Effect<Video, NotFound | DatabaseError>;
-    readonly past: (project: Project, revision: number) => Effect.Effect<Video, NotFound | DatabaseError>;
+    readonly past: (
+      project: Project,
+      revision: number,
+    ) => Effect.Effect<Video, NotFound | DatabaseError>;
     readonly assets: (project: Project) => Effect.Effect<readonly Media[], DatabaseError>;
     /** Notes what happened, for people who look after the server. */
     readonly event: (about: {
@@ -64,10 +69,18 @@ export class Projects extends Context.Service<
     Effect.gen(function* () {
       const db = yield* Database;
       const shares = ({ id }: Pick<Project, "id">) =>
-        db.rows(Share).all("SELECT principal,role FROM shares WHERE project=$1 ORDER BY principal", [id]);
-      const open = Effect.fn("Projects.open")(function* (who: Reach, id: string, least: Role = "viewer") {
+        db
+          .rows(Share)
+          .all("SELECT principal,role FROM shares WHERE project=$1 ORDER BY principal", [id]);
+      const open = Effect.fn("Projects.open")(function* (
+        who: Reach,
+        id: string,
+        least: Role = "viewer",
+      ) {
         if (!isId(id)) return yield* missing();
-        const row = yield* db.rows(Owned).one("SELECT organization,owner FROM projects WHERE id=$1", [id]);
+        const row = yield* db
+          .rows(Owned)
+          .one("SELECT organization,owner FROM projects WHERE id=$1", [id]);
         if (!row) return yield* missing();
         const { organization, owner } = row;
         const isOwn = reachesOwn(who) && who.person.id === owner;
@@ -85,7 +98,8 @@ export class Projects extends Context.Service<
         shares,
         change: (who, id, least, work) =>
           db.transaction(Effect.flatMap(open(who, id, least), work), { lock: `video:${id}` }),
-        latest: ({ id }) => Effect.flatMap(cuts.one("SELECT data FROM projects WHERE id=$1", [id]), found),
+        latest: ({ id }) =>
+          Effect.flatMap(cuts.one("SELECT data FROM projects WHERE id=$1", [id]), found),
         past: ({ id }, revision) =>
           Effect.flatMap(
             cuts.one("SELECT data FROM versions WHERE project=$1 AND revision=$2", [id, revision]),
@@ -97,10 +111,10 @@ export class Projects extends Context.Service<
             (rows) => rows.map(({ meta }) => meta),
           ),
         event: Effect.fn("Projects.event")(function* ({ project, revision, kind, trace }) {
-          yield* db.run("INSERT INTO events(id,project,revision,kind,trace,at) VALUES($1,$2,$3,$4,$5,$6)", [
-            ...[yield* newId, project, revision, kind, trace],
-            yield* Clock.currentTimeMillis,
-          ]);
+          yield* db.run(
+            "INSERT INTO events(id,project,revision,kind,trace,at) VALUES($1,$2,$3,$4,$5,$6)",
+            [...[yield* newId, project, revision, kind, trace], yield* Clock.currentTimeMillis],
+          );
         }),
       });
     }),

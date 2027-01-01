@@ -20,7 +20,10 @@ import {
 
 export type Next = readonly [Model, readonly Command[]];
 
-const say = (model: Model, text: string, isError = false): Model => ({ ...model, status: { text, isError } });
+const say = (model: Model, text: string, isError = false): Model => ({
+  ...model,
+  status: { text, isError },
+});
 /** A draft with this value, or without one. */
 function withDraft<Field extends keyof Drafts>(
   { drafts }: Model,
@@ -61,7 +64,12 @@ function reveal(model: Model): Next {
 }
 
 /** The clip that is selected now, in a newer cut. */
-function followed({ selection: now }: Model, before: Video, after: Video, own?: Own): Selection | null {
+function followed(
+  { selection: now }: Model,
+  before: Video,
+  after: Video,
+  own?: Own,
+): Selection | null {
   // Somebody may have selected another clip while the change was on its way.
   const isOwn = own && own.was === now;
   const selection = isOwn ? own.next : now;
@@ -148,7 +156,8 @@ function act(model: Model, ask: Ask): Next | string {
     return "Open an editable project first.";
   if ((ask.is === "duplicate" || ask.is === "remove") && !selected(model))
     return "Nothing is selected. Select a clip first.";
-  if (!opened) return ask.is === "split" || ask.is === "add" ? [model, []] : "Open a project first.";
+  if (!opened)
+    return ask.is === "split" || ask.is === "add" ? [model, []] : "Open a project first.";
   const { id: video, revision, title } = opened.project;
   switch (ask.is) {
     case "reload":
@@ -164,7 +173,11 @@ function act(model: Model, ask: Ask): Next | string {
     case "save subtitles":
       return [model, [{ do: "export subtitles", video, title }]];
     case "post": {
-      const note = { at: round(model.playhead), revision, body: model.drafts.note.get(video) ?? "" };
+      const note = {
+        at: round(model.playhead),
+        revision,
+        body: model.drafts.note.get(video) ?? "",
+      };
       const after = tell({ is: "said", text: "Comment saved" });
       return [model, [{ do: "comment", video, note }, { do: "comments", video }, after]];
     }
@@ -266,7 +279,10 @@ export function update(model: Model, message: Message): Next {
     case "reveal":
       return reveal(model);
     case "created":
-      return [{ ...model, wanted: message.video }, [{ do: "dialog", isOpen: false }, load(message.video)]];
+      return [
+        { ...model, wanted: message.video },
+        [{ do: "dialog", isOpen: false }, load(message.video)],
+      ];
     case "replace":
       return [model, [{ do: "text", file: message.file }]];
     case "text": {
@@ -308,10 +324,15 @@ export function update(model: Model, message: Message): Next {
       return [{ ...model, drafts: withDraft(model, "clip", film, typed) }, []];
     }
     case "titled":
-      return [film ? { ...model, drafts: withDraft(model, "title", film, message.text) } : model, []];
+      return [
+        film ? { ...model, drafts: withDraft(model, "title", film, message.text) } : model,
+        [],
+      ];
     case "noted":
       return [
-        film ? { ...model, drafts: withDraft(model, "note", film, message.text || undefined) } : model,
+        film
+          ? { ...model, drafts: withDraft(model, "note", film, message.text || undefined) }
+          : model,
         [],
       ];
     case "sought":
@@ -337,7 +358,10 @@ export function update(model: Model, message: Message): Next {
     case "import subtitles":
       return [model, [typedClip(model) ? mayLeave(message) : { do: "pick subtitles" }]];
     case "source":
-      return [model, film ? [{ do: "download", name: "", address: `/api/videos/${film}/source` }] : []];
+      return [
+        model,
+        film ? [{ do: "download", name: "", address: `/api/videos/${film}/source` }] : [],
+      ];
     case "zoomed":
       return [{ ...model, zoom: Math.min(8, Math.max(1, message.to)) }, []];
   }
