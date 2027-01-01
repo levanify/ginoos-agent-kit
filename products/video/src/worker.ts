@@ -1,7 +1,7 @@
 /** Makes the films that are waiting, one at a time. */
-import { Jobs } from "@agent-kit/database/effect";
+import { Jobs, repeating } from "@agent-kit/database/effect";
 import type { Refusal } from "@agent-kit/product/effect";
-import { Effect, Fiber, Schedule } from "effect";
+import { Effect, Fiber } from "effect";
 import { RenderFailed } from "./errors.ts";
 import { Renderer } from "./film.ts";
 import { Render, Renders, type Task } from "./renders.ts";
@@ -27,8 +27,7 @@ export const handle = Effect.fnUntraced(function* (task: Task) {
   // One that was stopped comes again after the next start. It has failed already, and its person may have begun another.
   if (!(yield* renders.keep(task))) return;
   // The database can be busy or away for a while. A later one keeps the encoder, or `finish` refuses the film.
-  const keep = Effect.ignore(renders.keep(task), { log: "Warn" });
-  yield* Effect.forkScoped(Effect.repeat(Effect.delay(keep, "15 seconds"), Schedule.forever));
+  yield* repeating("Keeping the encoder", { every: "15 seconds", longest: "30 seconds" }, renders.keep(task));
   const failed = (why: Refusal) => renders.fail(task, why);
   const work = makeFilm(task).pipe(
     Effect.catchTags({

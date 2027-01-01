@@ -2,7 +2,7 @@
 /**
  * Every bug fix has a test that fails without it. This runs the tests that a change brings on the code as it was.
  *   node scripts/fails-first.ts            looks at the commits since origin/main whose subject begins with `fix`
- * One new failure is enough, because a check in it was not met, an error came or the time ran out. A test that only misses a
+ * Each fix needs one new failure in a part that it changes, because a check in it was not met, an error came or the time ran out. A test that only misses a
  * file or a function of the new code proves nothing. Where no test can show a mistake, a line in the commit says why:
  *   No failing test: the fault needs two machines
  */
@@ -10,9 +10,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, resolve } from "node:path";
-import { type Manifest, partOf } from "./parts.ts";
+import { isShared, type Manifest, partOf } from "./parts.ts";
 
 export interface Failure {
+  /** The folder of the part that the test belongs to. */
+  part?: string;
   /** The file and the title of the test. */
   name: string;
   message: string;
@@ -32,11 +34,13 @@ export interface Commit {
   id: string;
   subject: string;
   body: string;
+  paths: string[];
 }
 const EXCUSE = /^No failing test:\s*(\S.+)$/m;
+const isFix = (subject: string) => /^fix(\([^)]*\))?!?:/.test(subject);
 /** The fixes among some commits, and why some have no test. */
 export function fixesIn(commits: Commit[]) {
-  const fixes = commits.filter(({ subject }) => /^fix(\([^)]*\))?!?:/.test(subject));
+  const fixes = commits.filter(({ subject }) => isFix(subject));
   return {
     open: fixes.filter(({ body }) => !EXCUSE.test(body)),
     excused: fixes.flatMap(({ subject, body }) => {
@@ -45,6 +49,27 @@ export function fixesIn(commits: Commit[]) {
     }),
   };
 }
+
+/** The fixes that no failing test speaks for, in a part that they change. What is shared may have its test at the top. */
+export const unproven = (fixes: Commit[], proofs: Failure[]) =>
+  fixes.filter(({ paths }) => {
+    const parts = new Set(paths.filter((path) => isProgram(path) && !isTest(path)).map(partOf));
+    return !proofs.some(
+      ({ part = "." }) => parts.has(part) || (part === "." && [...parts].some(isShared)),
+    );
+  });
+/** The tests that can speak for some fixes: those that came with them, or else all that changed in their parts. */
+export const testsFor = (fixes: Commit[], changed: string[]) => {
+  const files = changed.filter((path) => isTest(path) && isTestFile(path));
+  return files.filter((file) =>
+    fixes.some(({ paths }) => {
+      const own = files.filter((path) => paths.includes(path));
+      if (own.length) return own.includes(file);
+      const parts = paths.map(partOf);
+      return parts.includes(partOf(file)) || (partOf(file) === "." && parts.some(isShared));
+    }),
+  );
+};
 
 const LIMIT = 30_000;
 /** Runs test files in a folder, with the runner of its part, and says what failed. */
@@ -85,28 +110,29 @@ export function failuresOf(folder: string, files: string[], manifest: Manifest):
   ]);
 }
 
-/** What the changed tests say about the code of `base`. `install` gets a part ready there. */
+/** What these tests say about the code of `base`. `helpers` come along. `install` gets a part ready there. */
 export function onOldCode(
   repo: string,
   base: string,
-  paths: string[],
+  helpers: string[],
+  tests: string[],
   install: (tree: string, part: string) => void,
 ): Failure[] {
   const tree = join(mkdtempSync(join(tmpdir(), "before-")), "repo");
   const git = (...words: string[]) => execFileSync("git", words, { cwd: repo, stdio: "pipe" });
   git("worktree", "add", "--quiet", "--detach", tree, base);
   try {
-    // The helpers of the tests come along, because the new tests use them.
-    for (const path of paths.filter(isTest)) {
+    for (const path of [...helpers.filter(isTest), ...tests]) {
       mkdirSync(join(tree, dirname(path)), { recursive: true });
       cpSync(join(repo, path), join(tree, path));
     }
-    const files = paths.filter((path) => isTest(path) && isTestFile(path));
-    return [...Map.groupBy(files, partOf)].flatMap(([part, own]) => {
+    return [...Map.groupBy(tests, partOf)].flatMap(([part, own]) => {
+      // A part that is new has no old code.
+      if (!existsSync(join(tree, part, "package.json"))) return [];
       install(tree, part);
       const manifest = JSON.parse(readFileSync(join(tree, part, "package.json"), "utf8"));
       const inside = own.map((path) => posix.relative(part, path));
-      return failuresOf(join(tree, part), inside, manifest);
+      return failuresOf(join(tree, part), inside, manifest).map((each) => ({ ...each, part }));
     });
   } finally {
     git("worktree", "remove", "--force", tree);
@@ -118,40 +144,42 @@ function main() {
   const git = (...words: string[]) =>
     execFileSync("git", words, { cwd: repo, encoding: "utf8", maxBuffer: 1e9 });
   const base = git("merge-base", process.env.BASE || "origin/main", "HEAD").trim();
-  // Only the commits of this change itself. A merge brings others, which were looked at before.
-  const commits = git(
-    "log",
-    "--first-parent",
-    "--no-merges",
-    "--format=%H%x1f%s%x1f%b%x1e",
-    `${base}..HEAD`,
-  )
+  // A product that moves in brings the commits of its old repository. Those do not come after the first one of this.
+  const first = git("rev-list", "--first-parent", "--max-parents=0", "HEAD").trim();
+  const isOurs = (id: string) =>
+    spawnSync("git", ["merge-base", "--is-ancestor", first, id], { cwd: repo }).status === 0;
+  const differs = new Set(git("diff", "--name-only", "--no-renames", base, "HEAD").split("\n"));
+  const commits = git("log", "--no-merges", "--format=%H%x1f%s%x1f%b%x1e", `${base}..HEAD`)
     .split("\x1e\n")
     .filter(Boolean)
     .map((entry) => {
       const [id = "", subject = "", body = ""] = entry.split("\x1f");
       return { id, subject, body };
     })
-    .filter(({ id }) =>
-      git("show", "--name-only", "--format=", id)
-        .split("\n")
-        .some((path) => isProgram(path) && !isTest(path)),
+    .filter(({ id, subject }) => isFix(subject) && isOurs(id))
+    .map((each) => ({
+      ...each,
+      paths: git("show", "--name-only", "--format=", each.id).split("\n").filter(Boolean),
+    }))
+    // What no longer differs is in `main` already, by another commit.
+    .filter(({ paths }) =>
+      paths.some((path) => isProgram(path) && !isTest(path) && differs.has(path)),
     );
   const { open, excused } = fixesIn(commits);
   for (const each of excused) console.log(`Without a failing test. ${each}`);
   if (!open.length) return console.log("No fix needs a proof here.");
   const paths = git("diff", "--name-only", "--diff-filter=d", base, "HEAD").split("\n");
-  const failures = onOldCode(repo, base, paths, (tree, part) =>
+  const failures = onOldCode(repo, base, paths, testsFor(open, paths), (tree, part) =>
     execFileSync(join(tree, "scripts/install.sh"), [part], { cwd: tree, stdio: "ignore" }),
   );
-  const proofs = failures.filter(proves);
+  const missing = unproven(open, failures.filter(proves));
   for (const { name, message } of failures)
     console.log(
       `${proves({ name, message }) ? "Fails as it should" : "Proves nothing"}: ${name}\n    ${message.split("\n")[0]}`,
     );
-  if (proofs.length) return console.log("\nThe tests see the mistake in the old code.");
+  if (!missing.length) return console.log("\nThe tests see each mistake in the old code.");
   console.error(
-    `\nNo test fails on the code as it was. Write one that does, for:\n${open.map(({ subject }) => `  ${subject}`).join("\n")}\nIf no test can show it, say why in the commit: \`No failing test: …\``,
+    `\nNo test fails on the code as it was. Write one that does, for:\n${missing.map(({ subject }) => `  ${subject}`).join("\n")}\nIf no test can show it, say why in the commit: \`No failing test: …\``,
   );
   process.exitCode = 1;
 }

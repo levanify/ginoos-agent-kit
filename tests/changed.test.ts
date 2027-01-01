@@ -239,7 +239,7 @@ test("a job can be split, and say what it needs", () => {
       },
       ci: {
         check: { split: ["a", "b"] },
-        b: { shards: 2, needs: ["poppler"] },
+        b: { shards: 2, needs: ["poppler", "history"] },
         "test:postgres": { postgres: "pgvector/pgvector:pg18" },
         "nightly:long": { minutes: 90 },
       },
@@ -258,7 +258,8 @@ test("a job can be split, and say what it needs", () => {
   ]);
   assert.deepEqual(names(office, "products/office", "all", true), ["office nightly:long"]);
   const [, first, , last] = jobs(office, [["products/office", all]]);
-  assert.equal(first?.needs, "poppler");
+  assert.equal(first?.needs, "poppler history");
+  assert.equal(first?.reports, "office-b-1-2");
   assert.equal(last?.postgres, "pgvector/pgvector:pg18");
 });
 test("more jobs than GitHub takes, and a need of a script that is not there, are refused", () => {

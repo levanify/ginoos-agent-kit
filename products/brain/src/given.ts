@@ -68,13 +68,16 @@ export const theirs = <A>(work: () => Promise<A>): Effect.Effect<A, Theirs> => E
 
 const isUnusable = Schema.is(model.UnusableAnswer);
 const failed = (reason: unknown) => new model.ModelFailed(said(reason));
+/** A worker holds a brain for no longer, so a later answer would be lost anyway. */
+const LONGEST = '10 minutes';
+const inTime = Effect.timeoutOrElse({ duration: LONGEST, orElse: () => Effect.fail(new model.ModelFailed({ message: `The model did not answer in ${LONGEST}.` })) });
 export const organiserOf = (o: Organiser): model.Organiser => organisers.of(o) ?? {
-  name: o.name, complete: (input) => Effect.tryPromise({ try: () => o.complete(input), catch: (reason) => (isUnusable(reason) ? reason : failed(reason)) }),
+  name: o.name, complete: (input) => Effect.tryPromise({ try: () => o.complete(input), catch: (reason) => (isUnusable(reason) ? reason : failed(reason)) }).pipe(inTime),
 };
-export const embedderOf = (e: Embedder): model.Embedder => embedders.of(e) ?? { name: e.name, embed: (texts) => Effect.tryPromise({ try: () => e.embed(texts), catch: failed }) };
+export const embedderOf = (e: Embedder): model.Embedder => embedders.of(e) ?? { name: e.name, embed: (texts) => inTime(Effect.tryPromise({ try: () => e.embed(texts), catch: failed })) };
 export function storeOf(s: FileStore): store.FileStore {
-  const kept = <A>(work: () => Promise<A>) => Effect.tryPromise({ try: work, catch: store.storeFailed });
-  return stores.of(s) ?? { name: s.name, put: (...file) => kept(() => s.put(...file)), get: (key) => kept(() => s.get(key)), remove: (key) => kept(() => s.remove(key)), removeAll: (prefix) => kept(() => s.removeAll(prefix)) };
+  const { attempt } = store;
+  return stores.of(s) ?? { name: s.name, put: (...file) => attempt(() => s.put(...file)), get: (key) => attempt(() => s.get(key)), remove: (key) => attempt(() => s.remove(key)), removeAll: (prefix) => attempt(() => s.removeAll(prefix)) };
 }
 function parserFailure(reason: unknown) {
   const { message } = said(reason);

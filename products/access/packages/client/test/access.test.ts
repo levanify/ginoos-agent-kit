@@ -213,3 +213,10 @@ test("fetch gives the status text of the answer, or an empty one", async () => {
   world.answer = async () => new Response("fine");
   expect((await access.fetch("/v1/anything", {})).statusText).toBe("");
 });
+
+test("a method that does not exist ends as an error with a trace, not as a bare text", async () => {
+  const { access } = start();
+  const wrong = await access.fetch("/v1/anything", { method: "FETCH" }).catch((cause) => cause);
+  expect(wrong).toBeInstanceOf(Error);
+  expect(wrong.message).toBe("No such method: FETCH");
+});

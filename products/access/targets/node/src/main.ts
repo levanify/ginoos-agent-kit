@@ -1,6 +1,6 @@
 /** Starts the server, and stops it when it is told to. */
 import { SettingsWrong } from "@agent-access/core/effect";
-import { Cause, Console, Effect, Exit, Scope } from "effect";
+import { Cause, Console, Effect, Exit, Fiber, Scope } from "effect";
 import { environment } from "./environment.ts";
 import { SystemFailed } from "./errors.ts";
 import { type Settings, settingsOf } from "./parts/settings.ts";
@@ -19,7 +19,7 @@ const announce = Effect.fnUntraced(function* (settings: Settings) {
 });
 
 const SIGNALS = ["SIGTERM", "SIGINT"] as const;
-const toldToStop = Effect.callback<void>((resume) => {
+const told = Effect.callback<void>((resume) => {
   for (const signal of SIGNALS) process.once(signal, () => resume(Effect.void));
 });
 /** Nobody waits longer than this, and nobody who asks twice waits at all. */
@@ -28,17 +28,24 @@ const giveUp = Effect.gen(function* () {
   yield* Effect.sleep(SHUTDOWN);
   process.exit(1);
 });
+const toldToStop = Effect.gen(function* () {
+  yield* told;
+  yield* Console.log("Stopping: finishing requests in progress");
+  yield* Effect.forkDetach(giveUp, { startImmediately: true });
+});
 
 const program = Effect.gen(function* () {
+  // Before anything else. Whoever reads that it runs may stop it at once, and without somebody who listens Node ends it there.
+  const stopping = yield* Effect.forkChild(toldToStop, { startImmediately: true });
   // The database and key file are for this user only.
   process.umask(0o077);
   const settings = yield* settingsOf(environment);
   const scope = yield* Scope.make();
-  yield* Scope.provide(running(settings), scope);
-  yield* announce(settings);
-  yield* toldToStop;
-  yield* Console.log("Stopping: finishing requests in progress");
-  yield* Effect.forkChild(giveUp, { startImmediately: true });
+  const serving = Scope.provide(running(settings), scope).pipe(
+    Effect.andThen(announce(settings)),
+    Effect.andThen(Effect.never),
+  );
+  yield* Effect.raceFirst(serving, Fiber.join(stopping));
   yield* Scope.close(scope, Exit.void);
   return 0;
 }).pipe(

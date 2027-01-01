@@ -21,7 +21,7 @@ function copy(t: TestContext) {
       execFileSync(command, args, { cwd: join(folder, cwd), encoding: "utf8", stdio: "pipe", env });
   const run = runIn(".");
   const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
-    ...{ cwd: root, encoding: "utf8" },
+    ...{ cwd: root, encoding: "utf8", maxBuffer: 1e9 },
   });
   for (const path of files.split("\n"))
     if (path && existsSync(join(root, path))) cpSync(join(root, path), join(folder, path));

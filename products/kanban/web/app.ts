@@ -253,8 +253,11 @@ async function refresh() {
   const space = await api()("workspace", {});
   dispatch({ type: "looked", run, space });
 }
+/** Every 15 seconds, and never two at once: a server that is silent would get more and more of them. */
+const watch = () =>
+  setTimeout(() => void refresh().catch(warn).finally(watch), 15_000);
 onChange(react);
 whoAmI().then((me) => {
   dispatch({ type: "started", me });
-  if (now().organization) setInterval(() => refresh().catch(warn), 15000);
+  if (now().organization) watch();
 }, warn);

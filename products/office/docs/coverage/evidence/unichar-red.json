@@ -1,0 +1,11 @@
+{
+  "id": "FN-UNICHAR",
+  "kind": "red",
+  "build": "a26035b1646fecc7a0606659a3fa258c8363bd89",
+  "run": "unicode-complete-red",
+  "fixture": "Unicode scalar boundaries and invalid inputs",
+  "expected": "expected [ null, null, null",
+  "actual": "AssertionError: expected [ null, null, null, null, null, …(7) ] to deeply equal [ ' ', 'B', '€', '퟿', '', '🚀', …(6) ]",
+  "file": "packages/sheet/src/calculator/unicode.test.ts",
+  "title": "N05 emits a scalar and distinguishes out of range numbers from surrogates [cap:FN-UNICHAR]"
+}

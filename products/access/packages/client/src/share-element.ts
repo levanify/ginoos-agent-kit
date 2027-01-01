@@ -70,6 +70,9 @@ function el<Tag extends keyof HTMLElementTagNameMap>(
 
 type Share = Sharing["shares"][number];
 
+/** For one request. A server that says nothing would leave the dialog at "Loading…" for ever. */
+const LONGEST_MS = 60_000;
+
 export class AgentShare extends HTMLElement {
   readonly #root = this.attachShadow({ mode: "open" });
   readonly #dialog = el("dialog", { "aria-labelledby": "title" });
@@ -128,11 +131,13 @@ export class AgentShare extends HTMLElement {
       method,
       headers: body ? { "content-type": "application/json" } : {},
       body: body ? JSON.stringify(body) : null,
+      signal: AbortSignal.timeout(LONGEST_MS),
     }).catch(() => null);
-    const answer: unknown = await response?.json().catch(() => null);
-    if (response?.ok) return answer as Answer;
+    // Undefined when it broke off in the middle, which no whole answer is.
+    const answer: unknown = await response?.json().catch(() => undefined);
+    if (response?.ok && answer !== undefined) return answer as Answer;
     throw new Error(
-      (answer as Partial<Failure> | null)?.error?.message ??
+      (answer as Partial<Failure> | null | undefined)?.error?.message ??
         this.#say("This did not work. Check your connection and try again."),
     );
   }

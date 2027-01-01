@@ -133,6 +133,28 @@ test("what was typed during a slow save stays, and can be saved next", async (t)
   assert.equal(await savedText(), "Mine and more");
 });
 
+test("a server that never answers is given up, and the text can be saved again", async (t) => {
+  const { tab, plan, press, saved, savedText, text } = await typing(t);
+  // A thousand times as fast, once.
+  await tab.evaluate(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => {
+      AbortSignal.timeout = real;
+      return real(ms / 1000);
+    };
+  });
+  await tab.route(`**/notes/${plan}/edits`, () => {}, { times: 1 });
+  await press("Save");
+  await tab
+    .getByRole("status")
+    .getByText(/did not answer/)
+    .waitFor();
+  assert.equal(await text.inputValue(), "Mine");
+  await press("Save");
+  await saved();
+  assert.equal(await savedText(), "Mine");
+});
+
 test("the note that was chosen last is shown, whichever answer comes last", async (t) => {
   const { tab, hold, plan, choose, shows, text } = await typing(t);
   await choose("Other");

@@ -339,5 +339,5 @@ Not there yet: more than one server for the same bases. [The parity map](docs/pa
 | [`app`](app) | The app that puts them together |
 
 [Agent Whiteboard](../whiteboard) and
-[Agent Office](https://github.com/levanify/agent-office-sdk) do the same for boards and for documents,
+[Agent Office](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office) do the same for boards and for documents,
 spreadsheets and slides.

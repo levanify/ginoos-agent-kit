@@ -985,6 +985,399 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
+  products/office:
+    devDependencies:
+      '@effect/tsgo':
+        specifier: 0.81.1
+        version: 0.81.1
+      '@office/core':
+        specifier: workspace:*
+        version: link:packages/core
+      '@office/deck':
+        specifier: workspace:*
+        version: link:packages/deck
+      '@office/doc':
+        specifier: workspace:*
+        version: link:packages/doc
+      '@office/draw':
+        specifier: workspace:*
+        version: link:packages/draw
+      '@office/sheet':
+        specifier: workspace:*
+        version: link:packages/sheet
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      oxlint:
+        specifier: 1.100.0
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
+      oxlint-tsgolint:
+        specifier: 7.1.2000
+        version: 7.1.2000
+      prettier:
+        specifier: 3.10.3
+        version: 3.10.3
+      rolldown:
+        specifier: 1.6.0
+        version: 1.6.0
+      tar:
+        specifier: 8.2.3
+        version: 8.2.3
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vite:
+        specifier: 8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+
+  products/office/app:
+    dependencies:
+      '@agent-access/client':
+        specifier: workspace:*
+        version: link:../../access/packages/client
+      '@office/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../packages/draw
+      '@office/react':
+        specifier: workspace:*
+        version: link:../packages/react
+      '@office/server':
+        specifier: workspace:*
+        version: link:../packages/server
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@rolldown/plugin-babel':
+        specifier: 0.3.2
+        version: 0.3.2(@babel/core@8.1.8)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      '@vitejs/plugin-react':
+        specifier: 6.4.0
+        version: 6.4.0(@rolldown/plugin-babel@0.3.2(@babel/core@8.1.8)(@babel/runtime@7.29.20)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(babel-plugin-react-compiler@1.0.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      babel-plugin-react-compiler:
+        specifier: 1.0.0
+        version: 1.0.0
+      vite:
+        specifier: 8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+
+  products/office/packages/checks:
+    dependencies:
+      '@agent-access/client':
+        specifier: workspace:*
+        version: link:../../../access/packages/client
+      '@agent-kit/product':
+        specifier: workspace:*
+        version: link:../../../../packages/product
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/deck':
+        specifier: workspace:*
+        version: link:../deck
+      '@office/doc':
+        specifier: workspace:*
+        version: link:../doc
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      '@office/office-addins':
+        specifier: workspace:*
+        version: link:../office-addins
+      '@office/ooxml':
+        specifier: workspace:*
+        version: link:../ooxml
+      '@office/pdf':
+        specifier: workspace:*
+        version: link:../pdf
+      '@office/react':
+        specifier: workspace:*
+        version: link:../react
+      '@office/server':
+        specifier: workspace:*
+        version: link:../server
+      '@office/sheet':
+        specifier: workspace:*
+        version: link:../sheet
+      ajv:
+        specifier: 8.21.0
+        version: 8.21.0
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.6.0
+        version: 2.6.0
+      '@modelcontextprotocol/core':
+        specifier: 2.6.0
+        version: 2.6.0
+      '@modelcontextprotocol/ext-apps':
+        specifier: 2.2.0
+        version: 2.2.0(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/core@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
+  products/office/packages/core:
+    dependencies:
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+
+  products/office/packages/deck:
+    dependencies:
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      '@office/ooxml':
+        specifier: workspace:*
+        version: link:../ooxml
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  products/office/packages/doc:
+    dependencies:
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      '@office/ooxml':
+        specifier: workspace:*
+        version: link:../ooxml
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  products/office/packages/draw:
+    dependencies:
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/ooxml':
+        specifier: workspace:*
+        version: link:../ooxml
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      harfbuzzjs:
+        specifier: 1.6.4
+        version: 1.6.4
+      linebreak:
+        specifier: 2.2.0
+        version: 2.2.0
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  products/office/packages/office-addins:
+    dependencies:
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      '@office/sheet':
+        specifier: workspace:*
+        version: link:../sheet
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+    devDependencies:
+      '@office/deck':
+        specifier: workspace:*
+        version: link:../deck
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
+      vite:
+        specifier: 8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+
+  products/office/packages/ooxml:
+    dependencies:
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
+
+  products/office/packages/pdf:
+    dependencies:
+      '@embedpdf/pdfium':
+        specifier: 2.15.1
+        version: 2.15.1
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  products/office/packages/react:
+    dependencies:
+      '@agent-access/client':
+        specifier: workspace:*
+        version: link:../../../access/packages/client
+      '@agent-kit/product':
+        specifier: workspace:*
+        version: link:../../../../packages/product
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/deck':
+        specifier: workspace:*
+        version: link:../deck
+      '@office/doc':
+        specifier: workspace:*
+        version: link:../doc
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      '@office/pdf':
+        specifier: workspace:*
+        version: link:../pdf
+      '@office/sheet':
+        specifier: workspace:*
+        version: link:../sheet
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  products/office/packages/server:
+    dependencies:
+      '@agent-access/client':
+        specifier: workspace:*
+        version: link:../../../access/packages/client
+      '@agent-kit/product':
+        specifier: workspace:*
+        version: link:../../../../packages/product
+      '@embedpdf/pdfium':
+        specifier: 2.15.1
+        version: 2.15.1
+      '@napi-rs/canvas':
+        specifier: 1.2.1
+        version: 1.2.1
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/deck':
+        specifier: workspace:*
+        version: link:../deck
+      '@office/doc':
+        specifier: workspace:*
+        version: link:../doc
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      '@office/ooxml':
+        specifier: workspace:*
+        version: link:../ooxml
+      '@office/pdf':
+        specifier: workspace:*
+        version: link:../pdf
+      '@office/sheet':
+        specifier: workspace:*
+        version: link:../sheet
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      jose:
+        specifier: 6.3.1
+        version: 6.3.1
+      pdfkit:
+        specifier: 0.21.0
+        version: 0.21.0
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      ws:
+        specifier: 8.23.4
+        version: 8.23.4
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+
+  products/office/packages/sheet:
+    dependencies:
+      '@office/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office/draw':
+        specifier: workspace:*
+        version: link:../draw
+      '@office/ooxml':
+        specifier: workspace:*
+        version: link:../ooxml
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  products/office/plugin: {}
+
   products/sites:
     devDependencies:
       '@biomejs/biome':
@@ -1102,6 +1495,9 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../../access/packages/client
+      '@agent-kit/database':
+        specifier: workspace:*
+        version: link:../../../../packages/database
       '@agent-kit/product':
         specifier: workspace:*
         version: link:../../../../packages/product
@@ -1126,9 +1522,6 @@ importers:
       effect:
         specifier: 4.2.3
         version: 4.2.3
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
     devDependencies:
       '@types/pg':
         specifier: ^8.23.1
@@ -1136,6 +1529,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -2235,6 +2631,9 @@ packages:
   '@electric-sql/pglite@0.6.4':
     resolution: {integrity: sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==}
 
+  '@embedpdf/pdfium@2.15.1':
+    resolution: {integrity: sha512-qDH4gEkGSQT0iM+07Hpm3LyvoB7PEFbW3Qyk6+LPkEYLJYfHagkHM1OzYlDq2EDOhJRguykTkzdMOT3/w27x5Q==}
+
   '@emnapi/core@2.0.0-beta.3':
     resolution: {integrity: sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg==}
 
@@ -2970,6 +3369,24 @@ packages:
   '@modelcontextprotocol/core@2.6.0':
     resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
     engines: {node: '>=20'}
+
+  '@modelcontextprotocol/ext-apps@2.2.0':
+    resolution: {integrity: sha512-7xYXgH9Zwk0pvHevUeeR6d7lOp4Ni3zE5HkyGLEA4dIQU9rVsscKlQQ3+qWSPx9rt2kH+xNJ64KllRUMf0epjQ==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@modelcontextprotocol/client': ^2.0.0
+      '@modelcontextprotocol/core': ^2.0.0
+      '@modelcontextprotocol/server': ^2.0.0
+      react: ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
+      zod: ^4.2.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/server':
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   '@modelcontextprotocol/sdk@1.32.3':
     resolution: {integrity: sha512-S6tReHTa9RR8WYYnofFPnLG4nqKWAQV6Oso4565HRMaPf0UwwMnfjM1SM+7wwVWhnleXTxuf0C1C6CAqUjE90w==}
@@ -4658,6 +5075,9 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
+  ajv@8.21.0:
+    resolution: {integrity: sha512-Eyl0v5TPG03C86vR1zCZ0FWzVkgnLBKhjRcw9UgatB4nKgQtjdyJkfz2ZZtELcr8Mi/8hYgaHs8dDN5vRkwgTA==}
+
   algoliasearch@5.68.0:
     resolution: {integrity: sha512-a+yQLFThLYFkd+VWw8q4Itwk0lIKAaKnAstgow2ogWwtOa9JR0qQP4xMD63aln0Mt4TkntveiGZuYR66ycNfzg==}
     engines: {node: '>= 14.0.0'}
@@ -4791,6 +5211,9 @@ packages:
 
   bowser@2.15.1:
     resolution: {integrity: sha512-ma47ABeUiTsmG4McKDtGCgQSiTCatM97Mlbn13K42N1kPSFE14oN3WFMjtyL4KubhGvQTqYheKl4Qx2bJtMXLQ==}
+
+  brotli@2.2.0:
+    resolution: {integrity: sha512-rgAdFn9g2B2bY1zSaojrjamA6aa7zrt8iFfGr4rziJv6aCg2CT5beDXo15vXv+tM3qRI6kiOPfZOUtfaLCK/8w==}
 
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
@@ -4981,6 +5404,9 @@ packages:
 
   devtools-protocol@0.0.1724436:
     resolution: {integrity: sha512-GcO1782pvzpmY4pQO1zjr8WZ95Wv8GodOs0v5J9QWwLGulTzfYIYECEd9iUsnqJmcehu+VMKxZquvjY8T2jhAA==}
+
+  dfa@2.0.0:
+    resolution: {integrity: sha512-4Z/ig4JY/6CyXaPvkjuJu7q5+6SikugixA/1wf/52A9Z+WOJr8NFKd60pv6KCwsdVdDmCCE3JrGwPFYxNcw8xw==}
 
   dingbat-to-unicode@1.0.2:
     resolution: {integrity: sha512-R0bRerYzy/EZP6QzD3Hkl6JjUDA1Mnn+pd928w0nWjPzihnbAR6dcjGJGiRyznj5E4S1duEKzWrTqw02DPcdzg==}
@@ -5176,6 +5602,9 @@ packages:
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
 
+  fast-deep-equal@3.1.5:
+    resolution: {integrity: sha512-FtbypQDYF6ec2oKHa0VSv9i/6OLyorn5YhL0q72e4VVu8Inec6UaCbRBhvEVluXXr6JO3Y/612ajh9VnS1N2wQ==}
+
   fast-sha256@1.3.0:
     resolution: {integrity: sha512-n11RGP/lrWEFI/bWdygLxhI+pVeo1ZYIVwvvPkW7azl/rOy+F3HYRZ2K5zeE9mmkhQppyv9sQFx0JM9UabnpPQ==}
 
@@ -5229,6 +5658,9 @@ packages:
 
   focus-trap@7.8.0:
     resolution: {integrity: sha512-/yNdlIkpWbM0ptxno3ONTuf+2g318kh2ez3KSeZN5dZ8YC6AAmgeWz+GasYYiBJPFaYcSAPeu4GfhUaChzIJXA==}
+
+  fontkit@3.1.1:
+    resolution: {integrity: sha512-ztxqBijRfmdAWqz2hNaPxQizUei5PiSBX/wuE9zbBpreOmyUMIyemE74PVjO7uxK5Dly4kTIpddC2fqIwqt+OA==}
 
   formatly@0.14.0:
     resolution: {integrity: sha512-u0TAvQ2eDBofHhrvHVmNkxDeOwk6vlrchZIqGD5ZSaos6d3jzvavgcfec9GAcOLucscCK5qBG/7DDHZ7g1q8ig==}
@@ -6007,6 +6439,9 @@ packages:
     resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
     engines: {node: '>=22.13.0 || >=24'}
 
+  pdfkit@0.21.0:
+    resolution: {integrity: sha512-AMqXGfsLVac+x/OwXY7cGcRMbztphIYm1MZ4kIerVUKU9fja6pA2pxOm2bwKisutu7Gg/4YT2thz2OrNNFYmzg==}
+
   pend@1.2.0:
     resolution: {integrity: sha512-F3asv42UuXchdzt+xXqfW1OGlVBe+mxa2mqI0pg5yAHZPvFmY3Y6drSf/GQ1A86WgWEN9Kzh/WrgKa6iGcHXLg==}
 
@@ -6067,6 +6502,10 @@ packages:
     resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
+
+  png-js@3.0.0:
+    resolution: {integrity: sha512-4cXXV2NPgaYdSpa/HrA3bdB9/eJrJppUW2kCYpQkmWOY9/J0B2tKa0EsDymImaDZidoV7hnp8Qx6W6vqodDXwg==}
+    engines: {node: '>=18'}
 
   postal-mime@4.3.0:
     resolution: {integrity: sha512-RWFFAuKoC0VT8o13xIEwZSUO96xF3/H0Ig1rZ9hJX/RVU4BTWihTYrSR7zGbZHzIfEJPutFb6ideC7n+w3oA+A==}
@@ -6215,6 +6654,9 @@ packages:
 
   resolve-pkg-maps@1.0.0:
     resolution: {integrity: sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw==}
+
+  restructure@3.0.2:
+    resolution: {integrity: sha512-gSfoiOEA0VPE6Tukkrr7I0RBdE0s7H1eFCDBk05l1KIQT1UIKNc5JZy6jdyW6eYH3aR3g5b3PuL77rq0hvwtAw==}
 
   rfdc@1.4.1:
     resolution: {integrity: sha512-q1b3N5QkRUWUl7iyylaaj3kOpIT0N2i9MqIEQXP73GVsN9cw3fdx8X63cEmWhJGi2PPCF23Ijp7ktmd39rawIA==}
@@ -6419,6 +6861,10 @@ packages:
   tabbable@6.5.3:
     resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
 
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
+    engines: {node: '>=22'}
+
   three@0.188.0:
     resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
 
@@ -6515,6 +6961,9 @@ packages:
 
   unenv@2.0.0-rc.24:
     resolution: {integrity: sha512-i7qRCmY42zmCwnYlh9H2SvLEypEFGye5iRmEMKjcGi7zk9UquigRjFtTLz0TYqr0ZGLZhaMHl/foy1bZR+Cwlw==}
+
+  unicode-properties@2.0.2:
+    resolution: {integrity: sha512-7MWOxBC6aT/+xeMKjdnp3GEuAMLmu0uRGD3jAN3PrGnjKynnellVkvQ6OYdeSIBwSdo67+zvgs1//7Qenb9iSA==}
 
   unicode-trie@3.0.0:
     resolution: {integrity: sha512-Cy+7EIpopVQ7ZCVZ8dFo1fmTk1lHMNxY62SeEhxsVEmISZEryEGgKSLzz6z6pquJXXopamfpi2AzsDCJ7KmAOA==}
@@ -7750,6 +8199,8 @@ snapshots:
 
   '@electric-sql/pglite@0.6.4': {}
 
+  '@embedpdf/pdfium@2.15.1': {}
+
   '@emnapi/core@2.0.0-beta.3':
     dependencies:
       '@emnapi/wasi-threads': 2.2.0
@@ -8339,6 +8790,16 @@ snapshots:
   '@modelcontextprotocol/core@2.6.0':
     dependencies:
       zod: 4.6.7
+
+  '@modelcontextprotocol/ext-apps@2.2.0(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/core@2.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+    dependencies:
+      '@modelcontextprotocol/client': 2.6.0
+      '@modelcontextprotocol/core': 2.6.0
+      '@standard-schema/spec': 1.1.0
+      zod: 4.6.7
+    optionalDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@modelcontextprotocol/sdk@1.32.3(zod@4.6.7)':
     dependencies:
@@ -8944,7 +9405,6 @@ snapshots:
     optionalDependencies:
       '@babel/runtime': 7.29.20
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
-    optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
 
@@ -9457,6 +9917,13 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
+  ajv@8.21.0:
+    dependencies:
+      fast-deep-equal: 3.1.5
+      fast-uri: 3.1.9
+      json-schema-traverse: 1.0.0
+      require-from-string: 2.0.2
+
   algoliasearch@5.68.0:
     dependencies:
       '@algolia/abtesting': 1.34.0
@@ -9566,6 +10033,8 @@ snapshots:
   boolbase@1.0.0: {}
 
   bowser@2.15.1: {}
+
+  brotli@2.2.0: {}
 
   browserslist@4.29.6:
     dependencies:
@@ -9721,6 +10190,8 @@ snapshots:
   devtools-protocol@0.0.1696802: {}
 
   devtools-protocol@0.0.1724436: {}
+
+  dfa@2.0.0: {}
 
   dingbat-to-unicode@1.0.2: {}
 
@@ -9952,6 +10423,8 @@ snapshots:
 
   fast-deep-equal@3.1.3: {}
 
+  fast-deep-equal@3.1.5: {}
+
   fast-sha256@1.3.0: {}
 
   fast-string-truncated-width@3.0.3: {}
@@ -10012,6 +10485,15 @@ snapshots:
   focus-trap@7.8.0:
     dependencies:
       tabbable: 6.5.3
+
+  fontkit@3.1.1:
+    dependencies:
+      brotli: 2.2.0
+      dfa: 2.0.0
+      fflate: 0.8.4
+      restructure: 3.0.2
+      unicode-properties: 2.0.2
+      unicode-trie: 3.0.0
 
   formatly@0.14.0:
     dependencies:
@@ -11058,6 +11540,15 @@ snapshots:
     optionalDependencies:
       '@napi-rs/canvas': 1.2.1
 
+  pdfkit@0.21.0:
+    dependencies:
+      '@noble/ciphers': 2.5.0
+      '@noble/hashes': 2.5.1
+      fflate: 0.8.4
+      fontkit: 3.1.1
+      linebreak: 2.2.0
+      png-js: 3.0.0
+
   pend@1.2.0: {}
 
   perfect-debounce@1.0.0: {}
@@ -11108,6 +11599,10 @@ snapshots:
   playwright@1.66.1:
     dependencies:
       playwright-core: 1.66.1
+
+  png-js@3.0.0:
+    dependencies:
+      fflate: 0.8.4
 
   postal-mime@4.3.0: {}
 
@@ -11319,6 +11814,8 @@ snapshots:
   require-from-string@2.0.2: {}
 
   resolve-pkg-maps@1.0.0: {}
+
+  restructure@3.0.2: {}
 
   rfdc@1.4.1: {}
 
@@ -11652,6 +12149,8 @@ snapshots:
 
   tabbable@6.5.3: {}
 
+  tar@8.2.3: {}
+
   three@0.188.0: {}
 
   tiny-invariant@1.3.3: {}
@@ -11742,6 +12241,10 @@ snapshots:
   unenv@2.0.0-rc.24:
     dependencies:
       pathe: 2.0.3
+
+  unicode-properties@2.0.2:
+    dependencies:
+      unicode-trie: 3.0.0
 
   unicode-trie@3.0.0:
     dependencies:

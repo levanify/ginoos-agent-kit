@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Clock, Deferred, Effect, Option, type Scope } from 'effect';
 import type { Rereads } from './models.js';
-import { Problem } from './problem.js';
+import { orLogged, Problem } from './problem.js';
 
 /** Where everything is, and how to run it. The files have been checked. */
 export interface Setup {
@@ -70,6 +70,8 @@ const LOAD_MS = 5 * 60_000;
 /** A task this long overdue means that the process hangs. */
 const STUCK_MS = 2 * 60_000;
 const RESTART_MS = 60_000;
+/** After it could not be fetched or started. That can be hundreds of megabytes each time. */
+const AGAIN_MS = 60 * 60_000;
 
 /** What goes wrong here is about files and programs, before there is a memory to read. So its own words may go to the log. */
 const problem = (e: unknown) => new Problem({ ours: e instanceof Error ? e.message : String(e) });
@@ -88,7 +90,9 @@ export const crossEncoder = Effect.fnUntraced(function* ({ folder, environment, 
     // A graphics chip can be lost when a laptop sleeps, for example.
     yield* Effect.logWarning(`the reranker stopped (${why}) and starts again in a minute`);
   }).pipe(Effect.ensuring(Effect.sync(() => { reader = undefined; })), Effect.scoped);
-  yield* untilItEnds.pipe(Effect.andThen(Effect.sleep(RESTART_MS)), Effect.forever, Effect.catchTag('Problem', (e) => Effect.logWarning(`no reranking until the next start: ${e.ours}`)), Effect.forkScoped);
+  // Also after what nobody expected: a server runs for months, and a network comes back.
+  const pause = Effect.map(orLogged('no reranking for now, and another try in an hour', Effect.as(untilItEnds, RESTART_MS)), (soon) => soon ?? AGAIN_MS);
+  yield* pause.pipe(Effect.flatMap(Effect.sleep), Effect.forever, Effect.forkScoped);
   const reranker: Rereads = { name: MODEL, isReady: () => reader !== undefined, score: (question, passages) => reader?.score(question, passages, patienceMs) ?? Effect.succeed(null) };
   return reranker;
 });

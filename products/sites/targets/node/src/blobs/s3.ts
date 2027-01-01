@@ -1,8 +1,14 @@
 import { readFile } from "node:fs/promises";
-import { type Blobs, certain, discard, LibraryFailed } from "@agent-sites/core";
+import { attempt, type Blobs, certain, LibraryFailed } from "@agent-sites/core";
 import { AwsClient } from "aws4fetch";
-import { Cache, Cause, Clock, Effect, Exit, Redacted, Schema } from "effect";
-import type { S3Account, S3Credentials, S3Options, S3Role } from "./accounts.ts";
+import { Cache, Cause, Clock, Effect, Exit, Redacted, Schedule, Schema } from "effect";
+import {
+  LONGEST_SEND,
+  type S3Account,
+  type S3Credentials,
+  type S3Options,
+  type S3Role,
+} from "./accounts.ts";
 
 /** Something is wrong with the bucket or its keys, and nothing that a caller can do. */
 const broken = (message: string) => Effect.die(new Error(message));
@@ -23,32 +29,49 @@ export function s3Blobs(
       ...(sessionToken && { sessionToken: Redacted.value(sessionToken) }),
       ...{ region, service: "s3", retries: 4 },
     });
-    const response = yield* certain((signal) =>
-      client.fetch(`${base}/${path}`, { method, signal, body: (body as BodyInit) ?? null }),
+    const init = { method, body: (body as BodyInit) ?? null };
+    const answer = yield* attempt((signal) =>
+      client.fetch(`${base}/${path}`, { ...init, signal }).then(whole),
+    ).pipe(
+      // A connection that was cut. All three methods give the same when they are done twice.
+      Effect.retry({ schedule: again, times: 2 }),
+      Effect.catchTag("LibraryFailed", ({ cause }) => Effect.die(cause)),
+      Effect.timeoutOrElse({
+        duration: LONGEST_SEND,
+        orElse: () =>
+          broken(`S3 ${method} had no complete answer within a minute. Check bucket ${bucket}.`),
+      }),
     );
-    if (response.ok || (response.status === 404 && method !== "PUT")) return response;
-    const text = yield* certain(() => response.text());
-    const detail = text.match(/<Code>(\w+)<\/Code>/)?.[1] ?? "";
+    if (answer.ok || (answer.status === 404 && method !== "PUT")) return answer;
     return yield* broken(
-      `S3 ${method} failed with ${response.status} ${detail}. Check bucket ${bucket}.`,
+      `S3 ${method} failed with ${answer.status} ${codeIn(answer.bytes)}. Check bucket ${bucket}.`,
     );
   });
-  const sent = (method: string, key: string, body?: Uint8Array) =>
-    Effect.flatMap(send(method, key, body), discard);
   return {
-    put: (key, bytes) => sent("PUT", key, bytes),
+    put: (key, bytes) => Effect.asVoid(send("PUT", key, bytes)),
     get: Effect.fnUntraced(function* (key) {
-      const response = yield* send("GET", key);
-      if (response.ok) return new Uint8Array(yield* certain(() => response.arrayBuffer()));
-      const text = yield* certain(() => response.text());
-      if (text.includes("NoSuchBucket"))
+      const { ok, bytes } = yield* send("GET", key);
+      if (ok) return bytes;
+      if (codeIn(bytes) === "NoSuchBucket")
         return yield* broken(`S3 bucket ${bucket} does not exist.`);
       return null;
     }),
     delete: (keys) =>
-      Effect.forEach(keys, (key) => sent("DELETE", key), { concurrency: 20, discard: true }),
+      Effect.forEach(keys, (key) => send("DELETE", key), { concurrency: 20, discard: true }),
   };
 }
+
+const again = Schedule.jittered(Schedule.exponential("100 millis"));
+
+/** With all of its bytes, so that the limit also holds for those. */
+const whole = (response: Response) =>
+  response
+    .arrayBuffer()
+    .then((bytes) => ({ ok: response.ok, status: response.status, bytes: new Uint8Array(bytes) }));
+
+/** Why it refused, as S3 says it. */
+const codeIn = (answer: Uint8Array) =>
+  /<Code>(\w+)<\/Code>/.exec(new TextDecoder().decode(answer))?.[1] ?? "";
 
 const REFRESH_BEFORE_MS = 5 * 60_000;
 

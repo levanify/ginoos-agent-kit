@@ -1,0 +1,1014 @@
+// Our own rules. Each has the mistake it stops, a message that names the fix, and a pair that proves it works.
+import { ts } from './parse.mjs'
+import { find, isEditor, isTest, libraries, resolve } from './places.mjs'
+import {
+  K,
+  isText,
+  isEngine,
+  importedFrom,
+  comments,
+  owner,
+  bare,
+  said,
+  isKey,
+  isToldError,
+  calls,
+  isPage,
+  inside,
+  takes,
+  declaredHere,
+  names,
+  camel,
+  whileDrawing,
+  isReader,
+  foundBy,
+  rootOf,
+  isView,
+  licence,
+} from './nodes.mjs'
+import { importRules } from './import-rules.mjs'
+import { effectRules } from './effect-use.mjs'
+import { sharedState } from './shared-state.mjs'
+import { honestTests } from './honest-tests.mjs'
+
+export { comments } from './nodes.mjs'
+
+export const rules = [
+  {
+    id: 'no-type-escape',
+    stops: 'Switching the types off',
+    visit: (n, { file }) =>
+      n.kind === K.AnyKeyword
+        ? 'Do not use any. Use unknown and read it with a schema'
+        : (ts.isAsExpression(n) && n.type.getText() !== 'const') || ts.isTypeAssertion(n)
+          ? 'Do not cast. Read outside data with a schema, or fix the type where it is made'
+          : ts.isNonNullExpression(n)
+            ? 'Do not use !. Handle the missing case'
+            : ts.isTypePredicateNode(n) &&
+                !(ts.isCallExpression(n.parent.parent) && said(n.parent.parent.expression) === 'Schema.declare')
+              ? 'Do not write your own type guard. Check a kind field, or use a schema'
+              : names(n, ['eval']) ||
+                  ((ts.isCallExpression(n) || ts.isNewExpression(n)) &&
+                    /^(globalThis\.|window\.|self\.)?Function$/.test(said(n.expression)))
+                ? 'Code is never made out of text. No check can see what it does'
+                : (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) &&
+                    said(n).endsWith('.constructor')
+                  ? 'This reaches what made a value, past every check on its name. Import what you need'
+                  : calls(n, 'JSON.parse') && !(ts.isCallExpression(n.parent) && isReader(n.parent.expression))
+                    ? 'This could be anything. Pass it straight to a schema'
+                    : ts.isCallExpression(n) &&
+                        ts.isPropertyAccessExpression(n.expression) &&
+                        n.expression.name.text === 'brand' &&
+                        file !== 'packages/core/src/define/ids.ts'
+                      ? 'Only core/define/ids.ts makes new kinds of ID'
+                      : undefined,
+    each: (source) =>
+      comments(source)
+        .filter((c) => /@ts-(ignore|expect-error|nocheck)|(eslint|oxlint)-disable/.test(c.text))
+        .map((c) => ({ at: c.at, message: 'Do not silence the checker. Ask for an exception in exceptions.json' })),
+    wrong: [
+      'export const f = (x: unknown) => (x as string).length',
+      'export const f = (x: string[]) => x[0]!',
+      'export const f = (x: any) => x',
+      'export const f = (x: unknown): x is string => true',
+      '// @ts-expect-error\nexport const a: number = "x"',
+      'export const f = (s: string): number => JSON.parse(s)',
+      'const read = (x: number) => x\nexport const f = (s: string) => read(JSON.parse(s))',
+      "export const Smuggled = Address.brand<'lasting'>()",
+      "export const f = () => new Function('return 1')()",
+      "export const f = () => eval('1')",
+      'export const f = (x: Date) => x.constructor',
+    ],
+    right: [
+      'export const f = (x: string) => x.length',
+      'export const kinds = ["a", "b"] as const',
+      'export const f = (s: string) => readAs(Sheet, JSON.parse(s))',
+      'export const f = (s: string) => Schema.decodeUnknownSync(Sheet)(JSON.parse(s))',
+      "import { Schema } from 'effect'\nconst read = Schema.decodeUnknownSync(Schema.Finite)\nexport const f = (all: readonly string[]) => all.map((s) => read(JSON.parse(s)))",
+      'export const Handle = Schema.declare((x): x is Held => x instanceof Held)',
+      "export const help = 'We never write @ts-expect-error'",
+    ],
+  },
+  {
+    id: 'sound-types',
+    stops: 'Types that the compiler accepts and that are not true',
+    visit: (n, { file }) => {
+      const list = (t) =>
+          t &&
+          (ts.isArrayTypeNode(t) ||
+            ts.isTupleTypeNode(t) ||
+            (ts.isTypeReferenceNode(t) && /^(Array|Map|Set)$/.test(t.typeName.getText()))) &&
+          !(ts.isTypeOperatorNode(t.parent) && t.parent.operator === K.ReadonlyKeyword),
+        has = (kind, x = n) => x.modifiers?.some((m) => m.kind === kind)
+      for (let up = n.parent; up; up = up.parent) if (has(K.DeclareKeyword, up)) return
+      if (ts.isMethodSignatureDeclaration(n))
+        return `Write it as a field: readonly ${n.name.getText()}: (...) => ... Then TypeScript checks what goes in as well as what comes out`
+      if (
+        (ts.isPropertySignatureDeclaration(n) && !has(K.ReadonlyKeyword)) ||
+        (ts.isIndexSignatureDeclaration(n) && !has(K.ReadonlyKeyword)) ||
+        (ts.isMappedTypeNode(n) && n.readonlyToken === undefined && !ts.isIndexedAccessTypeNode(n.parent))
+      )
+        return 'Say readonly. Without it, a value that is readonly elsewhere can be changed through this type'
+      if (ts.isPropertyDeclaration(n) && !ts.isPrivateIdentifier(n.name) && !has(K.ReadonlyKeyword))
+        return 'Others can change this field. Say readonly, or keep it to yourself with #'
+      if (list(n) && !/\.hot\.ts$/.test(file)) {
+        let up = n.parent
+        while (
+          ts.isUnionTypeNode(up) ||
+          ts.isIntersectionTypeNode(up) ||
+          ts.isParenthesizedTypeNode(up) ||
+          ts.isTypeOperatorNode(up) ||
+          ts.isTypeReferenceNode(up) ||
+          ts.isArrayTypeNode(up) ||
+          ts.isTupleTypeNode(up) ||
+          ts.isNamedTupleMember(up) ||
+          ts.isOptionalTypeNode(up) ||
+          ts.isRestTypeNode(up)
+        )
+          up = up.parent
+        if (
+          ts.isPropertySignatureDeclaration(up) ||
+          (ts.isParameterDeclaration(up) && !up.dotDotDotToken) ||
+          ts.isTypeAliasDeclaration(up) ||
+          (ts.isPropertyDeclaration(up) && !ts.isPrivateIdentifier(up.name))
+        )
+          return 'Say readonly, ReadonlyMap or ReadonlySet. A list that others may add to can end up holding something else than its type says'
+      }
+      // TypeScript lets a method take less than its type says. A private part, and no child classes, leave nobody who could write such a method.
+      if (ts.isClassDeclaration(n) || ts.isClassExpression(n)) {
+        const up = n.heritageClauses?.find((h) => h.token === K.ExtendsKeyword)?.types[0]?.expression,
+          parent = up?.getText()
+        if (parent?.includes('TaggedError') && !isToldError(n, up))
+          return "Write class Own extends Schema.TaggedError<Own, { readonly brand: unique symbol }>()('Own', { message: Schema.String }) {}, with Schema from effect, its own name twice, and nothing in the class"
+        if (parent !== undefined && parent !== 'Error' && !isToldError(n, up) && !isKey(n, up))
+          return 'A child class may take less than its parent promises, and TypeScript does not notice. Hold the other object in a field, and use it'
+        if (
+          parent === undefined &&
+          n.members.some((m) => ts.isMethodDeclaration(m) && !m.name.getText().startsWith('#')) &&
+          !n.members.some((m) => m.name && ts.isPrivateIdentifier(m.name))
+        )
+          return 'Anything with the same methods passes for this class. Keep its state in a # field, or write plain functions'
+      }
+      if (
+        ts.isMethodDeclaration(n) &&
+        (ts.isClassDeclaration(n.parent) || ts.isClassExpression(n.parent)) &&
+        !ts.isPrivateIdentifier(n.name)
+      ) {
+        const own = n.parent.typeParameters?.map((t) => t.name.text) ?? []
+        if (n.parameters.some((x) => x.type && inside(x.type, (t) => ts.isIdentifier(t) && own.includes(t.text))))
+          return `Write it as a field: readonly ${n.name.getText()} = (...) => ... As a method it would also accept what this ${own.join(', ')} is not`
+      }
+      if (
+        (ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n) || ts.isConstructorDeclaration(n)) &&
+        !n.body &&
+        !has(K.AbstractKeyword) &&
+        !has(K.DeclareKeyword)
+      )
+        return 'One signature only. TypeScript does not check that the body keeps several. Take a union, or write two functions'
+      if (
+        (ts.isVariableStatement(n) ||
+          ts.isFunctionDeclaration(n) ||
+          ts.isClassDeclaration(n) ||
+          ts.isModuleDeclaration(n)) &&
+        has(K.DeclareKeyword)
+      )
+        return 'This says that something exists, and nothing proves it. Import the real thing'
+    },
+    at: 'packages/sheet/src/model/x.ts',
+    wrong: [
+      'export interface A { read(x: string): number }',
+      'export interface A { value: number }',
+      'export type A = { [name: string]: number }',
+      'export class A { count = 0 }',
+      'export interface A { readonly rows: number[] }',
+      'export const f = (rows: number[]) => rows.length',
+      'export type Rows = Map<string, number>',
+      'export function f(x: string): string\nexport function f(x: number): number\nexport function f(x: string | number) { return x }',
+      'export interface A { readonly rows: ReadonlyArray<number[]> }',
+      'export const f = (rows: ReadonlyMap<string, number[]>) => rows.size',
+      'export type Row = readonly [string, number[]]',
+      'export interface A { readonly later: Promise<number[]> }',
+      'declare const settings: { readonly rate: number }\nexport const a = settings',
+      'declare global { interface Window { readonly a: 1 } }\nexport const a = 1',
+      'export class Painter { paint(s: { readonly name: string }) { return s.name.length } }',
+      'export class Box<T> { #x: T; constructor(x: T) { this.#x = x } put(x: T) { this.#x = x } }',
+      'export class B extends A { #x = 0; next() { return ++this.#x } }',
+      "import { Schema } from 'effect'\nexport class Lost extends Schema.TaggedError<Lost>()('Gone', { message: Schema.String }) {}",
+      "import { Schema } from 'effect'\nexport class Lost extends Schema.TaggedError<Gone>()('Lost', { message: Schema.String }) {}",
+      "import { Schema } from 'effect'\nexport class Lost extends Schema.TaggedError<Lost>()('Lost', { message: Schema.String }) { toString() { return 'x' } }",
+      "import { Schema } from 'effect'\nexport class Lost extends Schema.TaggedError<Lost>()('Lost', fields) {}",
+      "import { Schema } from 'effect'\nexport class Lost extends Schema.TaggedError<Lost, Found>()('Lost', { message: Schema.String }) {}",
+      "import { Context } from 'effect'\nexport class Who extends Context.Service<Who, { readonly id: string }>()('office/Who') { name() { return 'x' } }",
+      "import { Schema } from './errors.ts'\nexport class Lost extends Schema.TaggedError<Lost>()('Lost', { message: Schema.String }) {}",
+      "import { Data } from 'effect'\nexport class Lost extends Data.TaggedError('Lost')<{ readonly message: string }> {}",
+      "import { Schema } from 'effect'\nexport class Row extends Schema.Class<Row>('Row')({ name: Schema.String }) {}",
+      'export class Holder { #id = 1; readonly rows: number[] = [] }',
+      'export class Holder { #id = 1; readonly prices: Map<string, number> = new Map() }',
+    ],
+    right: [
+      'export class Box<T> { #x: T; constructor(x: T) { this.#x = x } readonly put = (x: T): void => { this.#x = x } }',
+      'export class Refused extends Error { readonly code = 1 }',
+      "import { Schema } from 'effect'\nexport class Lost extends Schema.TaggedError<Lost>()('Lost', { message: Schema.String }) {}\nexport class Gone extends Schema.TaggedError<Gone, { readonly brand: unique symbol }>()('Gone', { message: Schema.String }) {}",
+      [
+        'packages/server/src/mcp/who.ts',
+        "import { Context } from 'effect'\nexport class Who extends Context.Service<Who, { readonly id: string }>()('office/Who') {}",
+      ],
+      'export interface A { readonly read: (x: string) => number; readonly rows: readonly number[] }',
+      'export class A { #count = 0; next() { return ++this.#count } }',
+      'export class Holder { readonly #rows: number[] = []; count() { return this.#rows.length } }',
+      'export const f = (rows: readonly number[]) => { const out: number[] = []; for (const r of rows) out.push(r); return out.length }',
+      'export type Names = { readonly [name: string]: number }\nexport interface A { readonly rows: ReadonlyMap<string, readonly number[]>; readonly make: () => number[] }',
+    ],
+  },
+  ...importRules,
+  {
+    id: 'no-comments',
+    stops: 'Excuses and instructions that nothing enforces',
+    each: (source, { file }) =>
+      comments(source)
+        .filter((c) => !(c.at === 0 && licence.test(c.text)))
+        .map((c) => ({
+          at: c.at,
+          message:
+            'No comments. Say it with a name. If it explains a surprise in Excel or a browser, add a case that shows it. If it excuses a quick fix, fix the cause',
+        })),
+    wrong: [
+      '// Excel does this too\nexport const a = 1',
+      'export const a = 1 // do not remove',
+      '/* old way\nexport const b = 2 */\nexport const a = 1',
+      '/** Adds rows */\nexport const a = 1',
+      ['packages/react/src/workspace/tabs.tsx', 'export const A = () => <p>{/* hidden for now */}</p>'],
+      ['packages/react/src/public.ts', "/** FIXME: this one is wrong */\nexport { Tabs } from './workspace/tabs.tsx'"],
+      [
+        'packages/react/src/public.ts',
+        "/** We tried three ways to do this.\n * Do not change it. */\nexport { Tabs } from './workspace/tabs.tsx'",
+      ],
+      ['packages/sheet/src/edits/rows/note.cases.ts', '// flaky on Tuesdays\nexport const a = 1'],
+    ],
+    right: [
+      "export const address = 'https://example.com/a' + `//${1}` + '/* text */'",
+      'export const pattern = /\\/\\/.*/',
+      ['packages/react/src/workspace/tabs.tsx', 'export const A = () => <p>See https://example.com // today</p>'],
+      [
+        'packages/react/src/public.docs.ts',
+        "export const docs = { Tabs: 'Shows the open files beside your chat.' } as const",
+      ],
+      '/*! The Inter typeface. SPDX-License-Identifier: OFL-1.1 */\nexport const a = 1',
+    ],
+  },
+  {
+    id: 'repeatable-engine',
+    stops: 'Results that differ between computers or replays',
+    visit: (n, context) => {
+      if (!isEngine(context)) return
+      const local =
+        /^(toLocale\w+|localeCompare|getTimezoneOffset|toDateString|toTimeString|(get|set)(Year|FullYear|Month|Date|Day|Hours|Minutes|Seconds|Milliseconds))$/
+      const clock = 'Engines must give the same result every time. Take the time or the random number from context',
+        language = "This depends on the computer's language or time zone. Use the functions in draw/locale"
+      if (ts.isPropertyAccessExpression(n)) {
+        const whole = said(n)
+        if (/^(Date\.now|Math\.random|performance\.now|crypto\.(randomUUID|getRandomValues))$/.test(whole)) return clock
+        if (whole === 'Date.parse') return language
+        if (/^Math\.(?!(abs|ceil|floor|round|trunc|sign|min|max|sqrt|imul|clz32|fround|PI|E)$)\w+$/.test(whole))
+          return 'Browsers may differ in the last digit. Use core/maths'
+        if (local.test(n.name.text)) return language
+      }
+      if (
+        (ts.isElementAccessExpression(n) && isText(n.argumentExpression) && local.test(n.argumentExpression.text)) ||
+        (ts.isBindingElement(n) && local.test((n.propertyName ?? n.name)?.text ?? ''))
+      )
+        return language
+      if ((ts.isNewExpression(n) && said(n.expression) === 'Date' && n.arguments?.length !== 1) || calls(n, 'Date'))
+        return clock
+      if (
+        ts.isNewExpression(n) &&
+        said(n.expression) === 'Date' &&
+        n.arguments?.some((a) => isText(a) || ts.isTemplateExpression(a))
+      )
+        return language
+      if (names(n, ['Intl'])) return language
+      if (names(n, ['Temporal'])) return clock
+      // Taking a part out, or giving the whole thing another name, hides it from every line above.
+      if (names(n, ['globalThis', 'global', 'self', 'window', 'Reflect']))
+        return 'An engine has no page and no shared world. Name what you need, or take it from context'
+      if (
+        names(n, ['Date', 'Math', 'performance', 'crypto']) &&
+        !(
+          ts.isPropertyAccessExpression(n.parent) ||
+          ((ts.isNewExpression(n.parent) || ts.isCallExpression(n.parent)) && n.parent.expression === n) ||
+          ts.isTypeReferenceNode(n.parent) ||
+          (ts.isBinaryExpression(n.parent) && n.parent.operatorToken.kind === K.InstanceOfKeyword)
+        )
+      )
+        return 'Use it by its full name, such as Math.max, so this check can see what is used'
+      if (n.kind === K.AsteriskAsteriskToken || n.kind === K.AsteriskAsteriskEqualsToken)
+        return 'Browsers may differ in the last digit. Use core/maths'
+    },
+    at: 'packages/sheet/src/model/x.ts',
+    wrong: [
+      'export const f = () => Date.now()',
+      'const now = Date.now\nexport const f = () => now()',
+      'export const f = () => new Date()',
+      'export const f = () => new Date(2026, 0, 1)',
+      'export const f = (a: string, b: string) => a.localeCompare(b)',
+      'export const f = () => Math.pow(2, 3)',
+      'export const f = (x: number) => x ** 0.5',
+      'export const f = (x: number) => Math.sin(x)',
+      'export const f = (d: Date) => d.getHours()',
+      'export const f = () => new Intl.Collator()',
+      'const { now } = Date\nexport const f = () => now()',
+      'const { pow } = Math\nexport const f = () => pow(2, 3)',
+      'const M = Math\nexport const f = () => M.sin(2)',
+      'export const f = (x: number) => { x **= 0.5; return x }',
+      'export const f = (d: Date) => d.toDateString()',
+      'export const f = () => globalThis.Date.now()',
+      'export const f = () => Math["random"]()',
+      "export const f = () => Reflect.get(Math, 'random')",
+      'export const f = (go: (m: typeof Math) => number) => go(Math)',
+      "export const f = () => new Date('12/18/2026')",
+      'export const f = (s: string) => Date.parse(s)',
+      'export const f = () => Temporal.Now.instant()',
+      "export const f = (d: Date) => d['getHours']()",
+      'export const f = (d: Date) => { const { getHours: h } = d; return h }',
+    ],
+    right: [
+      'export const f = (x: unknown) => x instanceof Date',
+      'export const f = (now: number) => new Date(now)',
+      'export const f = (x: number) => Math.max(Math.floor(x), 0)',
+    ],
+  },
+  sharedState,
+  ...effectRules,
+  {
+    id: 'use-lifetime',
+    stops: 'Timers and listeners that keep running',
+    visit: (n, { file }) =>
+      /\/lifetime\.ts$/.test(file)
+        ? undefined
+        : names(n, ['setTimeout', 'setInterval', 'setImmediate', 'requestAnimationFrame', 'requestIdleCallback']) ||
+            (ts.isCallExpression(n) && /\.(addEventListener|subscribe)$/.test(said(n.expression))) ||
+            (ts.isBinaryExpression(n) &&
+              n.operatorToken.kind === K.EqualsToken &&
+              ts.isPropertyAccessExpression(n.left) &&
+              /^on[a-z]+$/.test(n.left.name.text))
+          ? 'Nothing stops this when the file closes. Use lifetime.after, lifetime.every or lifetime.listen'
+          : ts.isCallExpression(n) &&
+              /\blifetime\.after$/.test(said(n.expression)) &&
+              /^(0|1)$/.test(n.arguments[0]?.getText() ?? '')
+            ? 'Waiting a moment hides the cause. Find what is not ready yet, and wait for that'
+            : undefined,
+    wrong: [
+      'export const f = (go: () => void) => setTimeout(go, 5)',
+      'const delay = setTimeout\nexport const f = (go: () => void) => delay(go, 5)',
+      "export const f = (e: EventTarget) => e.addEventListener('x', () => {})",
+      'export const f = (w: Window, go: () => void) => { w.onkeydown = go }',
+      'export const f = (lifetime: { readonly after: (ms: number, go: () => void) => void }, go: () => void) => lifetime.after(0, go)',
+    ],
+    right: [
+      'export const f = (lifetime: { readonly after: (ms: number, go: () => void) => void }, go: () => void) => lifetime.after(5, go)',
+    ],
+  },
+  {
+    id: 'no-effects',
+    stops: 'React effects. There is no exception, and no folder where they are allowed',
+    visit: (n) => {
+      const banned =
+        /^(use(Layout|Insertion)?Effect|useEffectEvent|useImperativeHandle|Component|PureComponent|createRef|forwardRef)$/
+      const instead =
+        'No effects. Work after a click belongs in its handler. A value that can be worked out is worked out while rendering. To start again, change the key. To follow something outside React, use a hook from editor/hooks'
+      if (
+        ts.isImportDeclaration(n) &&
+        n.moduleSpecifier.text === 'react' &&
+        (n.importClause?.name || (n.importClause?.namedBindings && ts.isNamespaceImport(n.importClause.namedBindings)))
+      )
+        return 'Import what you use from react by name, so nothing comes in unseen'
+      if (takes(n, 'react') === 'default' || (importedFrom(n) !== undefined && /^react\//.test(importedFrom(n))))
+        return 'Import what you use from react by name, so nothing comes in unseen'
+      if (ts.isExportDeclaration(n) && n.moduleSpecifier?.text === 'react')
+        return 'Do not pass React on under our own name. Each file imports what it uses from react, so this check sees it'
+      if (
+        ts.isCallExpression(n) &&
+        n.expression.kind === K.ImportKeyword &&
+        isText(n.arguments[0]) &&
+        /^react(-dom)?(\/|$)/.test(n.arguments[0].text)
+      )
+        return 'Import what you use from react by name, at the top, so nothing comes in unseen'
+      if (banned.test(takes(n, 'react') ?? '')) return instead
+      if (ts.isCallExpression(n) && banned.test(said(n.expression).replace(/^React\./, ''))) return instead
+    },
+    at: 'packages/sheet/src/editor/grid.tsx',
+    wrong: [
+      "import { useEffect } from 'react'\nexport const a = useEffect",
+      "import { useEffect as later } from 'react'\nexport const a = later",
+      "import { useLayoutEffect } from 'react'\nexport const a = useLayoutEffect",
+      "import React from 'react'\nexport const a = React",
+      "import * as R from 'react'\nexport const a = R",
+      "import { Component } from 'react'\nexport class Grid extends Component {}",
+      "import { useEffect } from 'react/index.js'\nexport const a = useEffect",
+      "export { useEffect as useWatch } from 'react'",
+      "export * from 'react'",
+      "export const load = async () => { const { useEffect: later } = await import('react'); return later }",
+      [
+        'packages/draw/src/editor/hooks/use-size.ts',
+        "import { useEffect } from 'react'\nexport const useSize = () => { useEffect(() => {}, []) }",
+      ],
+    ],
+    right: [
+      "import { useSize } from '@office/draw/editor'\nexport const A = () => { useSize(); return null }",
+      "import { useReducer } from 'react'\nexport const a = useReducer",
+    ],
+  },
+  {
+    id: 'fresh-view',
+    stops: 'A panel that goes on showing and changing what was chosen before',
+    visit: (n, context) => {
+      if (
+        !/^packages\/(doc|sheet|deck)\/src\/editor\//.test(context.file) ||
+        !isPage(context) ||
+        !ts.isCallExpression(n)
+      )
+        return
+      const name = said(n.expression)
+      if (
+        /^(use[A-Z]\w*|cancel|itemsOf|presentedOn|morphArrival|pictureEntries|view\.can|view\.host\.canDo)$/.test(
+          name,
+        ) ||
+        (name === 'view.host.view' && ts.isPropertyAccessExpression(n.parent) && n.parent.name.text === 'id')
+      )
+        return
+      const asks =
+        (!ts.isIdentifier(bare(n.expression)) && isView(rootOf(n.expression))) ||
+        n.arguments.some((x) => isView(bare(x)))
+      if (asks && whileDrawing(n))
+        return 'The compiled page remembers this answer for as long as the view and its deck, book or document are the same objects, and they always are, also after an edit. Ask inside usePart(view.followers, ...) or useRead(view.host, ...), or ask when the person clicks'
+    },
+    at: 'packages/deck/src/editor/grid.tsx',
+    wrong: [
+      'export function A({ view }: Open) { const at = view.addressOf(1); return <p>{at}</p> }',
+      'export function A({ view }: Open) { const here = wordsHere(view, false); return <p>{here.words}</p> }',
+      'export function A({ view, ids }: Open) { return <p>{ids.map((id) => view.addressOf(id))}</p> }',
+      'export function A({ view }: Open) { const name = (id: string) => view.elementOf(id)?.name; return <p>{name("a")}</p> }',
+      'export function A({ view }: Open) { return <p>{view.deck.tree("a").name}</p> }',
+      'export function A({ view }: Open) { const { deck } = view; return <p>{deck.tree("a").name}</p> }',
+      'export function A({ view }: Open) { const { deck } = view; return <p>{navigationFor(deck, "a").name}</p> }',
+    ],
+    right: [
+      "export function A({ view }: Open) { const at = usePart(view.followers, 'state', () => view.addressOf(1)); return <p>{at}</p> }",
+      'export function A({ view }: Open) { return <button onClick={() => { view.edit([setText(wordsHere(view, false))]) }}>Go</button> }',
+      'export function A({ view }: Open) { const name = useRead(view.host, ({ reader }) => reader.tree("a").name); return <p>{name}</p> }',
+      "export function A({ view }: Open) { const off = !view.can('setText'); return <p>{off}</p> }",
+      'export function A({ view }: Open) { const save = () => { view.edit([]) }; return <button onClick={save}>Go</button> }',
+    ],
+  },
+  {
+    id: 'page-in-hooks',
+    stops: 'Components that touch the page themselves',
+    visit: (n, context) => {
+      if (!isPage(context) || find(context.file)?.page || find(context.file)?.network) return
+      if (takes(n, 'react') === 'useSyncExternalStore')
+        return 'Follow something outside React only in a hook, where its clean-up and its tests are. Then use that hook'
+      if (
+        names(n, [
+          'document',
+          'window',
+          'ResizeObserver',
+          'IntersectionObserver',
+          'MutationObserver',
+          'localStorage',
+          'sessionStorage',
+        ]) ||
+        (ts.isPropertyAccessExpression(n) &&
+          /^(getBoundingClientRect|getClientRects|getComputedStyle|(offset|client|scroll)(Width|Height|Top|Left)|scrollIntoView)$/.test(
+            n.name.text,
+          ))
+      )
+        return 'Touching the page makes a component slow and impure. Use or add a hook in editor/hooks'
+    },
+    at: 'packages/sheet/src/editor/grid.tsx',
+    wrong: [
+      "import { useSyncExternalStore } from 'react'\nexport const a = useSyncExternalStore",
+      'export const A = () => { document.title = "x"; return null }',
+      'export const A = (p: { el: HTMLElement }) => <p>{p.el.getBoundingClientRect().width}</p>',
+    ],
+    right: [
+      [
+        'packages/draw/src/editor/hooks/use-size.ts',
+        "import { useSyncExternalStore } from 'react'\nexport const useSize = (box: Box) => useSyncExternalStore(box.follow, box.size)",
+      ],
+      'export const A = () => <p>{useSize().width}</p>',
+    ],
+  },
+  {
+    id: 'one-owner-of-state',
+    stops: 'A copy of a value, which then goes out of date',
+    visit: (n, context) => {
+      if (!isPage(context) || !ts.isCallExpression(n) || !/^use(State|Reducer)$/.test(said(n.expression))) return
+      let fn = n.parent
+      while (fn && !ts.isFunctionLike(fn)) fn = fn.parent
+      const own = new Set(),
+        bind = (name) => (ts.isIdentifier(name) ? own.add(name.text) : name.elements.forEach((e) => bind(e.name)))
+      fn?.parameters.forEach((p) => bind(p.name))
+      const first = n.arguments[said(n.expression) === 'useReducer' ? 1 : 0]
+      // Something made from a prop is the component's own. The prop itself, or a part of it, is a copy.
+      const given = first && (ts.isArrowFunction(first) && !ts.isBlock(first.body) ? first.body : first),
+        part = (x) =>
+          ts.isParenthesizedExpression(x) || ts.isPropertyAccessExpression(x) || ts.isElementAccessExpression(x)
+            ? part(x.expression)
+            : ts.isBinaryExpression(x)
+              ? part(x.left)
+              : ts.isIdentifier(x) && own.has(x.text) && !/^initial[A-Z]/.test(x.text)
+      if (given && part(given) && !/(^|\.)initial[A-Z]\w*$/.test(given.getText()))
+        return 'This copies a prop, and the copy will not follow it. Use the prop. If it is only a starting value, call it initialSomething'
+    },
+    at: 'packages/sheet/src/editor/cell.tsx',
+    wrong: [
+      'export const A = ({ value }: { readonly value: string }) => { const [text] = useState(value); return <p>{text}</p> }',
+      'export const A = (props: { readonly value: string }) => { const [text] = useState(() => props.value); return <p>{text}</p> }',
+      'export const A = ({ value }: { readonly value?: string }) => { const [text] = useState(value ?? ""); return <p>{text}</p> }',
+    ],
+    right: [
+      'export const A = ({ initialText }: { readonly initialText: string }) => { const [text] = useState(initialText); return <p>{text}</p> }',
+      'export const A = ({ value }: { readonly value: string }) => <p>{value.trim()}</p>',
+      'export const A = (props: { readonly id: string }) => { const [view] = useState(() => openView(props.id)); return <Grid view={view} /> }',
+      'export const A = ({ at }: { readonly at: number }) => { const last = useRef(at); return <Grid last={last} /> }',
+    ],
+  },
+  {
+    id: 'no-hand-memo',
+    stops: 'Memory that someone must keep right by hand',
+    visit: (n, context) =>
+      isPage(context) && /^(memo|useMemo|useCallback)$/.test(takes(n, 'react') ?? '')
+        ? 'The React Compiler does this, and does not forget anything. If something is slow, measure it, and let fewer components follow the value'
+        : undefined,
+    at: 'packages/sheet/src/editor/grid.tsx',
+    wrong: [
+      "import { useMemo } from 'react'\nexport const a = useMemo",
+      "import { memo } from 'react'\nexport const a = memo",
+    ],
+    right: ["import { useDeferredValue } from 'react'\nexport const a = useDeferredValue"],
+  },
+  {
+    id: 'plain-conditions',
+    stops: 'A stray 0 on the screen',
+    visit: (n) =>
+      ts.isBinaryExpression(n) &&
+      n.operatorToken.kind === K.AmpersandAmpersandToken &&
+      ts.isJsxExpression(n.parent) &&
+      !ts.isJsxAttribute(n.parent.parent)
+        ? 'With && a zero is shown as 0. Write: condition ? <A /> : null'
+        : undefined,
+    at: 'packages/react/src/files/folder.tsx',
+    wrong: ['export const A = ({ count }: { readonly count: number }) => <p>{count && <b>{count}</b>}</p>'],
+    right: [
+      'export const A = ({ count }: { readonly count: number }) => <p>{count > 0 ? <b>{count}</b> : null}</p>',
+      'export const A = (p: { readonly a: boolean; readonly b: boolean }) => <button disabled={p.a && p.b}>Go</button>',
+    ],
+  },
+  {
+    id: 'one-file-choice',
+    stops: 'The grey file box of the browser inside an editor',
+    visit: (n, context) =>
+      isPage(context) &&
+      context.file !== 'packages/draw/src/editor/choose-files.tsx' &&
+      ts.isJsxAttribute(n) &&
+      n.name.getText() === 'type' &&
+      n.initializer !== undefined &&
+      /^\{?\s*['"`]file['"`]\s*\}?$/.test(n.initializer.getText())
+        ? 'The browser draws this box itself, and it breaks a toolbar. Use ChooseFiles, DropFiles, or a menu entry with onFiles, from @office/draw/editor'
+        : undefined,
+    at: 'packages/sheet/src/editor/drawing-panel.tsx',
+    wrong: [
+      'export const A = () => <input type="file" />',
+      "export const A = () => <label>Picture<input type={'file'} hidden /></label>",
+    ],
+    right: [
+      ['packages/draw/src/editor/choose-files.tsx', 'export const A = () => <input type="file" hidden />'],
+      'export const A = () => <input type="text" />',
+      'export const A = () => <ChooseFiles says="Add audio" accept="audio/wav" onFiles={add} />',
+    ],
+  },
+  {
+    id: 'dressed-control',
+    stops: 'Lists and text boxes in the look of the browser',
+    visit: (n, context) =>
+      /^packages\/(draw|sheet|doc|deck)\/src\/editor\//.test(context.file) &&
+      (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) &&
+      /^(select|textarea)$/.test(n.tagName.getText()) &&
+      !n.attributes.properties.some((p) => ts.isJsxAttribute(p) && p.name.getText() === 'className')
+        ? 'Without a class this has the look of the browser. Give it ao-input, or use Chosen, Choice or WritingBox from @office/draw/editor'
+        : undefined,
+    at: 'packages/deck/src/editor/presenter.tsx',
+    wrong: [
+      'export const A = () => <select><option>1</option></select>',
+      'export const A = () => <textarea rows={3} />',
+    ],
+    right: [
+      'export const A = () => <textarea className="ao-input" rows={3} />',
+      'export const A = () => <select className="ao-choice ao-boxed" />',
+      ['packages/pdf/src/editor/story.tsx', 'export const A = () => <textarea rows={3} />'],
+    ],
+  },
+  {
+    id: 'hot-code',
+    stops: 'Creating objects in code that runs for every cell or frame',
+    visit: (n, { file }) => {
+      if (!/\.hot\.tsx?$/.test(file)) return
+      let up = n.parent
+      while (up && !ts.isFunctionLike(up)) up = up.parent
+      if (!up) return
+      if (
+        ts.isObjectLiteralExpression(n) ||
+        ts.isArrayLiteralExpression(n) ||
+        ts.isNewExpression(n) ||
+        ts.isArrowFunction(n) ||
+        ts.isFunctionExpression(n) ||
+        ts.isTemplateExpression(n) ||
+        ts.isSpreadElement(n) ||
+        (ts.isCallExpression(n) &&
+          /\.(map|filter|flatMap|slice|concat|split|entries|keys|values|from|bind)$/.test(said(n.expression)))
+      )
+        return 'This file runs for every cell or frame, so it creates nothing. Write into memory that the caller made, or move this out of the .hot.ts file'
+    },
+    at: 'packages/sheet/src/layout/cells.hot.ts',
+    wrong: [
+      'export function f(x: number) { return { x } }',
+      'export function f(x: number[]) { return x.map((y) => y) }',
+      'export function f(a: number) { return `${a}px` }',
+    ],
+    right: [
+      'const none = { x: 0 } as const\nexport function f(into: Float64Array, n: number) { for (let i = 0; i < n; i++) into[i] = (into[i] ?? none.x) * 2 }',
+      ['packages/sheet/src/layout/lines.ts', 'export const f = (x: number) => ({ x })'],
+    ],
+  },
+  {
+    id: 'no-long-spread',
+    stops: 'A long list of a customer that overflows the stack',
+    visit: (n, { file }) => {
+      if (
+        !/^packages\/sheet\/src\//.test(file) ||
+        isTest(file) ||
+        /\.data\.tsx?$/.test(file) ||
+        !ts.isCallExpression(n)
+      )
+        return
+      const called = bare(n.expression),
+        name = ts.isPropertyAccessExpression(called)
+          ? called.name.text
+          : ts.isElementAccessExpression(called) && isText(called.argumentExpression)
+            ? called.argumentExpression.text
+            : ''
+      if (!/^(push|unshift|splice|concat|max|min|fromCharCode|fromCodePoint)$/.test(name)) return
+      // A list that is written out has a length that we chose, and so has a piece between i and i + 8192.
+      const isPiece = (from, to) =>
+        from &&
+        to &&
+        ts.isBinaryExpression(to) &&
+        to.operatorToken.kind === K.PlusToken &&
+        to.left.getText() === from.getText() &&
+        ts.isNumericLiteral(to.right) &&
+        Number(to.right.text.replaceAll('_', '')) <= 10_000
+      const isShort = (x) => {
+        const at = bare(x)
+        return ts.isArrayLiteralExpression(at)
+          ? at.elements.every((e) => !ts.isSpreadElement(e) || isShort(e.expression))
+          : ts.isConditionalExpression(at)
+            ? isShort(at.whenTrue) && isShort(at.whenFalse)
+            : ts.isCallExpression(at) &&
+              ts.isPropertyAccessExpression(at.expression) &&
+              (/^(subarray|slice)$/.test(at.expression.name.text)
+                ? isPiece(...at.arguments)
+                : at.expression.name.text === 'map' && isShort(at.expression.expression))
+      }
+      return n.arguments.some((x) => ts.isSpreadElement(x) && !isShort(x.expression))
+        ? 'A list of 120,000 overflows the stack when it is spread into a call. Use largest, smallest or addAll from packages/sheet/src/model/extremes.ts'
+        : undefined
+    },
+    at: 'packages/sheet/src/read/x.ts',
+    wrong: [
+      'export const f = (list: readonly number[]): number => Math.max(...list)',
+      'export const f = (list: readonly number[]): number => Math.min(1, ...list.map((n) => n + 1))',
+      'export const f = (to: number[], list: readonly number[]): void => { to.push(...list) }',
+      'export const f = (to: number[], list: readonly number[]): void => { to.unshift(...[0, ...list]) }',
+      "export const f = (to: number[], list: readonly number[]): void => { to['push'](...list) }",
+      'export const f = (bytes: Uint8Array): string => String.fromCharCode(...bytes)',
+      'export const f = (bytes: Uint8Array, from: number, to: number): string => String.fromCharCode(...bytes.subarray(from, to))',
+    ],
+    right: [
+      'export const f = (): readonly number[] => { const to: number[] = []; to.push(...[1, 2]); return to }',
+      'export const f = (more: boolean): readonly number[] => { const to: number[] = []; to.push(...(more ? [1, 2] : [])); return to }',
+      'export const f = (list: readonly number[]): readonly number[] => [0, ...list]',
+      'export const f = (bytes: Uint8Array, i: number): string => String.fromCharCode(...bytes.subarray(i, i + 8192).map((b) => b))',
+      'export const f = (a: number, b: number): number => Math.max(a, b)',
+      [
+        'packages/sheet/src/read/x.test.ts',
+        "it('E01 is largest', () => { expect(Math.max(...[1, 2].map((n) => n))).toBe(2) })",
+      ],
+    ],
+  },
+  {
+    id: 'living-objects',
+    stops: 'A component that goes on showing what a file used to say',
+    // A file changes in place, so it stays the same object. React Compiler then keeps what a component worked out from it, for ever. Data that is asked for anew with each change is safe, and so is what runs at the moment of an event.
+    visit: (n, { file }) => {
+      if (!/\.tsx$/.test(file) || isTest(file) || !isPage({ file })) return
+      const part = ts.isPropertyAccessExpression(n)
+        ? n.name
+        : ts.isBindingElement(n)
+          ? (n.propertyName ?? n.name)
+          : undefined
+      if (part === undefined || !ts.isIdentifier(part)) return
+      const from = ts.isPropertyAccessExpression(n)
+          ? said(n.expression)
+          : ts.isVariableDeclaration(n.parent.parent)
+            ? (n.parent.parent.initializer?.getText() ?? '')
+            : '',
+        ofView =
+          /^(view|props\.view)$/.test(from) &&
+          /^(book|sheet|ground|measured|names|sheetOf|canEdit|state|look|place|panes|zoom|panel|menu|dialog|notice|hover|suggestions|drawing|renaming|waiting|totals|breaksShown)$/.test(
+            part.text,
+          )
+      if (part.text !== 'reader' && !ofView) return
+      for (let up = n.parent; up; up = up.parent) {
+        if (!ts.isFunctionLike(up)) continue
+        if (up.type?.kind === K.VoidKeyword) return
+        let to = up.parent
+        while (ts.isParenthesizedExpression(to)) to = to.parent
+        if (
+          ts.isCallExpression(to) &&
+          /^(usePartOfFile|useRead|usePart|useState)$/.test(to.expression.getText()) &&
+          to.arguments.includes(up)
+        )
+          return
+        if (
+          (ts.isJsxExpression(to) && ts.isJsxAttribute(to.parent) && /^on[A-Z]/.test(to.parent.name.getText())) ||
+          (ts.isPropertyAssignment(to) && /^on[A-Z]/.test(to.name.getText()))
+        )
+          return
+      }
+      return 'This object changes in place, and a compiled component keeps what it worked out from it. Ask for the plain values that you show: usePartOfFile(host, (view) => view.reader...), or useRead for a list that is made anew. A function for an event says : void'
+    },
+    at: 'packages/sheet/src/editor/formula-bar.tsx',
+    wrong: [
+      'export function Bar({ host }: Open): ReactNode { const { reader } = useFile(host); return <p>{reader.title}</p> }',
+      'export function Bar({ host }: Open): ReactNode { return <p>{host.view().reader.title}</p> }',
+      'export function Bar({ view }: Open): ReactNode { const { sheet } = view; return <p>{sheet.name}</p> }',
+      'export function Bar({ view }: Open): ReactNode { return <p>{words(view.book)}</p> }',
+      'export function Bar({ view }: Open): ReactNode { return <button disabled={!view.canEdit} /> }',
+      'export function Bar({ view }: Open): ReactNode { const says = (): string => view.sheet.name; return <p>{says()}</p> }',
+    ],
+    right: [
+      'export function Bar({ host }: Open): ReactNode { const title = usePartOfFile(host, (view) => view.reader.title); return <p>{title}</p> }',
+      'export function Bar({ host }: Open): ReactNode { const names = useRead(host, ({ reader }) => reader.names.map((n) => n.name)); return <p>{names.join()}</p> }',
+      'export function Bar({ host }: Open): ReactNode { return <button onClick={() => { tell(host.view().reader) }} /> }',
+      'export function Bar({ view }: Open): ReactNode { const add = (): void => { view.edit(view.sheet.name) }; return <Press onPress={add} /> }',
+      ['packages/sheet/src/editor/cell-words.ts', 'export const title = (view: View): string => view.reader.title'],
+    ],
+  },
+  {
+    id: 'one-door',
+    stops: 'Reaching the database, the network or a hosting company from anywhere',
+    visit: (n, { file }) => {
+      const at = find(file)
+      if (!at || at.loose || isTest(file)) return
+      if ((ts.isIdentifier(n) || isText(n)) && n.text === 'Bun')
+        return 'This project runs on Node. Take what the host gives from a node: module, in server/deploy'
+      const what = importedFrom(n),
+        doors = [
+          [
+            /^(pg|postgres|kysely|drizzle-orm)(\/|$)/,
+            at.database,
+            'Only server/store/db reaches the database. A table or a change across tables lists its queries, and store/db runs them',
+          ],
+          [
+            /^(@supabase\/|@cloudflare\/|cloudflare:|wrangler)/,
+            at.host,
+            'Only server/access and server/deploy name a hosting company, so we can leave it',
+          ],
+          [/^stripe(\/|$)/, at.payment, 'Only server/plans talks about payment'],
+          [/^ws(\/|$)/, at.folder === 'deploy', 'Only server/deploy opens live connections'],
+          [
+            /^react(-dom)?(\/|$)/,
+            at.runs === 'browser' || isEditor(file) || owner(file) === 'react',
+            'Only editor/ and the react package use React',
+          ],
+          [/^node:/, at.runs === 'server', 'An engine uses no files and no network. Pass in what it needs'],
+        ]
+      for (const [door, open, message] of doors) if (what !== undefined && door.test(what) && !open) return message
+      const library =
+        what === undefined || /^(\.|node:|@office\/)/.test(what)
+          ? undefined
+          : what
+              .split('/')
+              .slice(0, what.startsWith('@') ? 2 : 1)
+              .join('/')
+      if (library !== undefined && !libraries.has(library) && what !== at.buildTool)
+        return `Nobody registered ${library}. Use what we have, or add it to the list of libraries in places.mjs, which is a decision`
+      if (
+        at.runs !== 'server' &&
+        !at.network &&
+        !declaredHere(n) &&
+        names(n, ['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest']) &&
+        !ts.isExportSpecifier(n.parent)
+      )
+        return 'Only react/connection talks to the server. Read from there, and nothing is asked for twice'
+      if ((ts.isImportSpecifier(n) || ts.isExportSpecifier(n)) && n.propertyName?.text === 'sql')
+        return 'Keep the name sql, so that every check sees where a query stands'
+      if (
+        ts.isImportDeclaration(n) &&
+        n.importClause?.namedBindings &&
+        ts.isNamespaceImport(n.importClause.namedBindings) &&
+        find(resolve(file, n.moduleSpecifier.text))?.database &&
+        !(at.folder === 'promises' && find(resolve(file, n.moduleSpecifier.text))?.folder === 'deploy')
+      )
+        return 'Import what you use from store/db by name, so that every check sees it'
+      // Which tables a query uses is asked from the database, once for each query in these lists (see tablesOf in ../database/run.mjs). So a query may stand nowhere else.
+      if (
+        names(n, ['sql']) &&
+        !ts.isImportSpecifier(n.parent) &&
+        !(
+          at.database &&
+          (ts.isVariableDeclaration(n.parent) ||
+            ts.isFunctionDeclaration(n.parent) ||
+            ts.isExportSpecifier(n.parent)) &&
+          n.parent.name === n
+        )
+      ) {
+        let up = n.parent
+        if (!(ts.isTaggedTemplateExpression(up) && up.tag === n))
+          return 'A query is written out in full: sql`...`. Text that is put together while running can say anything'
+        while (up && !(ts.isCallExpression(up) && /^define(Table|Together)$/.test(up.expression.getText()))) {
+          if (ts.isFunctionLike(up)) {
+            up = undefined
+            break
+          }
+          up = up.parent
+        }
+        if (!up)
+          return 'Give the query a name in the list of defineTable, or of defineTogether if it needs several tables. A check runs every query on that list and sees which tables it uses'
+      }
+      if (at.table && ts.isSourceFile(n)) {
+        const own = camel(/([\w-]+)\.tsx?$/.exec(file)[1]),
+          tables = []
+        ts.forEachChild(n, function walk(x) {
+          if (calls(x, 'defineTable')) tables.push(x.arguments[0]?.getText().replace(/['"]/g, ''))
+          ts.forEachChild(x, walk)
+        })
+        if (tables.length !== 1 || camel(tables[0].replaceAll('_', '-')) !== own)
+          return `This file must hold exactly one defineTable, for the table it is named after. It holds: ${tables.join(', ') || 'none'}`
+      }
+    },
+    at: 'packages/server/src/actions/share.ts',
+    wrong: [
+      ['packages/office-addins/src/host/boot.ts', "import { defineConfig } from 'vite'\nexport const a = defineConfig"],
+      "import { Pool } from 'pg'\nexport const a = Pool",
+      "import { createClient } from '@supabase/supabase-js'\nexport const a = createClient",
+      ['packages/server/src/live/room.ts', "import Stripe from 'stripe'\nexport const a = Stripe"],
+      ['packages/sheet/src/editor/grid.tsx', "import { useEffect } from 'preact/hooks'\nexport const a = useEffect"],
+      ['packages/sheet/src/model/rows.ts', "import { useState } from 'react'\nexport const a = useState"],
+      ['packages/sheet/src/model/rows.ts', "import { readFileSync } from 'node:fs'\nexport const a = readFileSync"],
+      ['packages/sheet/src/editor/grid.tsx', "export const A = () => <button onClick={() => fetch('/x')}>Go</button>"],
+      [
+        'packages/server/src/store/grant.ts',
+        "export const grant = defineTable('grant', {})\nexport const folder = defineTable('folder', {})",
+      ],
+      [
+        'packages/server/src/store/grant.ts',
+        "import { Pool } from 'pg'\nexport const grant = defineTable('grant', { Pool })",
+      ],
+      [
+        'packages/server/src/store/grant.ts',
+        "export const grant = defineTable('grant', {})\nexport const all = () => sql`select * from grant`",
+      ],
+      [
+        'packages/server/src/store/grant.ts',
+        "export const grant = defineTable('grant', { of: (table: string) => sql.raw('select * from ' + table) })",
+      ],
+      [
+        'packages/server/src/store/grant.ts',
+        "export const grant = defineTable('grant', { of: (x: string) => sql`select * from grant where person = ${x}` })",
+      ],
+      ['packages/server/src/actions/share.ts', 'export const share = () => sql`select * from grant`'],
+    ],
+    right: [
+      [
+        'packages/server/src/promises/moving.ts',
+        "import * as backups from '../deploy/backup.ts'\nexport const a = promised(backups.makeBackup)",
+      ],
+      [
+        'packages/server/src/store/grant.ts',
+        "import { defineTable, given, sql } from './db/table.ts'\nexport const grant = defineTable('grant', { help: 'Choose from several people', one: sql`select person from grant where artifact = ${given('artifact')}` })",
+      ],
+      [
+        'packages/server/src/store/db/table.ts',
+        'export const sql = (parts: TemplateStringsArray, ...values: readonly Given[]): Query => query(parts, values)',
+      ],
+      ['packages/server/src/store/db/pool.ts', "import { Pool } from 'pg'\nexport const open = () => new Pool()"],
+      ['packages/server/src/deploy/lines.ts', "import { WebSocketServer } from 'ws'\nexport const a = WebSocketServer"],
+      [
+        'packages/server/src/store/together/delete-folder.ts',
+        "import { defineTogether, sql } from '../db/table.ts'\nexport const deleteFolder = defineTogether({ tables: ['artifact', 'folder'], run: sql`update artifact set folder = null from folder` })",
+      ],
+      [
+        'packages/server/src/access/sign-in.ts',
+        "import { createClient } from '@supabase/supabase-js'\nexport const a = createClient",
+      ],
+      "export const label = 'Update prices now'",
+      "export const help = 'Delete from bin after 30 days'",
+    ],
+  },
+  {
+    id: 'one-thing-one-file',
+    stops: 'Edits, actions and functions that are hard to find',
+    visit: (n, { file }) => {
+      const make = find(file)?.one
+      if (!make || isTest(file) || !ts.isSourceFile(n)) return
+      const stem = /([\w-]+?)(\.hot|\.data)?\.tsx?$/.exec(file)[1],
+        name = camel(stem),
+        found = []
+      for (const d of n.statements.filter(ts.isVariableStatement).flatMap((s) => [...s.declarationList.declarations])) {
+        let call = d.initializer,
+          outer = call
+        while (call && ts.isCallExpression(call)) {
+          if (make.some((m) => calls(call, m))) {
+            found.push({ name: d.name.getText(), details: outer.arguments[0] })
+            break
+          }
+          call = call.expression
+        }
+      }
+      const kinds = make.join(' or '),
+        [one] = found
+      // JavaScript keeps some names for itself, such as "if".
+      if (found.length !== 1 || (one.name !== name && one.name !== `${name}_`))
+        return `This file must hold exactly one ${kinds}, named ${name}. It holds: ${found.map((f) => f.name).join(', ') || 'none'}`
+      const said =
+          one.details && ts.isObjectLiteralExpression(one.details)
+            ? one.details.properties.find((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'name')?.initializer
+            : undefined,
+        expected = make.includes('defineFunction')
+          ? stem.replaceAll('-', file.includes('/formulas/extensions/') ? '_' : '.').toUpperCase()
+          : name
+      // An action is known by the name of its file alone. It has a title for people, and no second name that could differ.
+      if (/\/actions\//.test(file))
+        return said ? 'An action has no name of its own. It is called like its file' : undefined
+      return isText(said) && said.text === expected
+        ? undefined
+        : `Its registered name must be '${expected}', like the file. It is: ${said?.getText() ?? 'missing'}`
+    },
+    at: 'packages/sheet/src/edits/rows/insert-rows.ts',
+    wrong: [
+      [
+        'packages/sheet/src/formulas/extensions/array-constrain.ts',
+        "export const arrayConstrain = defineFunction({ name: 'ARRAY.CONSTRAIN' })",
+      ],
+      'export const a = defineEdit({})',
+      "export const insertRows = defineEdit({ name: 'insertRows' })\nexport const b = defineEdit({ name: 'b' })",
+      ['packages/sheet/src/formulas/finance/irr.ts', "export const npv = defineFunction({ name: 'NPV' })"],
+      ['packages/sheet/src/formulas/maths/sum.ts', "export const sum = defineFunction({ name: 'MIN' })"],
+      'export const insertRows = defineEdit({})',
+      ['packages/core/src/actions/search.ts', "export const search = finds({ name: 'find', title: 'Search' })"],
+    ],
+    right: [
+      [
+        'packages/sheet/src/formulas/extensions/array-constrain.ts',
+        "export const arrayConstrain = defineFunction({ name: 'ARRAY_CONSTRAIN' })",
+      ],
+      "export const insertRows = defineEdit<A, B>()({ name: 'insertRows' })",
+      [
+        'packages/sheet/src/edits/rows/restore-rows.ts',
+        "export const restoreRows = defineInverse<A, B>()({ name: 'restoreRows' })",
+      ],
+      ['packages/core/src/actions/search.ts', "export const search = finds({ title: 'Search' })"],
+      ['packages/sheet/src/formulas/logic/if.ts', "export const if_ = defineFunction({ name: 'IF' })"],
+      [
+        'packages/sheet/src/formulas/statistics/stdev-s.ts',
+        "export const stdevS = defineFunction({ name: 'STDEV.S' })",
+      ],
+    ],
+  },
+  honestTests,
+  {
+    id: 'file-size',
+    stops: 'Files too long for an agent to read whole',
+    visit: (n, { file }) => {
+      if (!ts.isSourceFile(n) || isTest(file)) return
+      if (/\.data\.tsx?$/.test(file))
+        return inside(n, (x) => ts.isFunctionLike(x) && !ts.isTypeNode(x))
+          ? 'A .data.ts file holds only a table. Move the code out'
+          : undefined
+      return n.getLineStarts().length > 400
+        ? `This file has ${n.getLineStarts().length} lines, and the limit is 400. Split it by what each part does`
+        : undefined
+    },
+    wrong: [
+      'export const a = 1\n'.padEnd(420, '\n'),
+      ['packages/draw/src/layout/shapes.data.ts', 'export const f = () => 1'],
+    ],
+    right: [
+      'export const a = 1',
+      ['packages/draw/src/layout/shapes.data.ts', `export const shapes = [\n${'  1,\n'.repeat(900)}] as const`],
+    ],
+  },
+]
+
+export const check = (source, context, chosen = rules) => foundBy(chosen, source, context)

@@ -1,0 +1,10 @@
+// How long are the instructions an agent gets for the edit tool, if every edit is described in it?
+import { Schema, jsonSchema } from '../product.mjs'
+const optional = Schema.optional
+const cell = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null]).annotate({ description: 'A value, or a formula that starts with =' })
+const edits = { setText: Schema.Struct({ at: Schema.String.annotate({ description: 'The text box, cell or paragraph' }), text: Schema.String }), insertRows: Schema.Struct({ before: Schema.String.annotate({ description: 'The row to insert above, such as Revenue!14' }), values: Schema.Array(Schema.Array(cell)).annotate({ description: 'Content of the new rows' }) }),
+  setStyle: Schema.Struct({ at: Schema.String, font: optional(Schema.Struct({ name: optional(Schema.String), size: optional(Schema.Finite), bold: optional(Schema.Boolean), italic: optional(Schema.Boolean), colour: optional(Schema.String) })), fill: optional(Schema.String), borders: optional(Schema.Array(Schema.Struct({ side: Schema.Literals(['top', 'bottom', 'left', 'right']), line: Schema.Literals(['thin', 'medium', 'thick', 'double']), colour: Schema.String }))), numberFormat: optional(Schema.String), align: optional(Schema.Literals(['left', 'centre', 'right'])) }),
+  addChart: Schema.Struct({ at: Schema.String, kind: Schema.Literals(['column', 'bar', 'line', 'pie', 'scatter', 'bridge', 'football field', 'combo', 'stacked with totals', 'line with growth']), series: Schema.Array(Schema.Struct({ name: Schema.String, source: Schema.String, axis: Schema.Literals(['primary', 'secondary']) })), title: Schema.String }) }
+const sizes = Object.entries(edits).map(([name, schema]) => [name, JSON.stringify(jsonSchema(schema, 'input')).length])
+const average = sizes.reduce((sum, [, n]) => sum + n, 0) / sizes.length
+console.log(sizes.map(([n, s]) => `${n} ${s}`).join(', '), `\naverage ${Math.round(average)} characters. For 116 edits: about ${Math.round(average * 116 / 4 / 1000)},000 tokens at 4 characters each, before any description or example`)

@@ -168,10 +168,12 @@ const isOfFile = Schema.is(Schema.Union([NotStored, FileUnreadable, ParserUnavai
 export const readPending = Effect.fn('intake.readPending')(function* (brainId: string, files: FileStore, parser: Parser, lastRead: Effect.Effect<string | null, DatabaseError, Database>) {
   let read = 0;
   let notRead: string | null = null;
+  /** Of the files that are read now, how many the store did not give. */
+  let lost = 0;
   const putBack = (ids: SourceId[]) => inBrain(brainId, InBrain.use((sql) => sql.run('update sources set reading_until = null where brain_id = $1 and id = any($2::text[])', [sql.brainId, ids])));
   const one = Effect.fn('intake.readOne')(function* ({ id, file_name }: Row) {
     const original = files.get(blob(brainId, id)).pipe(
-      Effect.catchTag('StoreFailed', (e) => Effect.fail(new NotStored({ message: `The file store did not give the original: ${e.message}` }))),
+      Effect.catchTag('StoreFailed', (e) => { lost++; return Effect.fail(new NotStored({ message: `The file store did not give the original: ${e.message}` })); }),
       Effect.filterOrFail((bytes) => bytes !== null, () => new NotStored({ message: 'The original file is missing from the store.' })));
     const found = yield* Effect.exit(Effect.flatMap(original, (bytes) => parsed(parser, file_name, bytes)));
     if (Exit.isFailure(found)) {
@@ -204,6 +206,7 @@ export const readPending = Effect.fn('intake.readPending')(function* (brainId: s
       yield* putBack(rows.map((r) => r.id));
       return { read, notRead: 'It is not ready. It is down or still starting, or its address is wrong.' };
     }
+    lost = 0;
     const all = yield* each(rows, (row) => Effect.onInterrupt(one(row), () => putBack([row.id])));
     // The parser is down or refuses everything: all that is left keeps waiting, and the reason is told.
     for (const why of failures(all)) if (!isOfParser(Cause.squash(why))) return yield* Effect.failCause(why);
@@ -212,6 +215,8 @@ export const readPending = Effect.fn('intake.readPending')(function* (brainId: s
     if (refused) return { read, notRead: `${refused.message} Someone has to change its address, key or settings.` };
     const [first] = stopped;
     if (first) return { read, notRead: first.message };
+    // The store is down. Every other file would wait for it too, so they are left to the next round.
+    if (lost === rows.length) return { read, notRead };
   }
 });
 interface Row { id: SourceId; file_name: string }

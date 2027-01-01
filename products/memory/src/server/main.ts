@@ -42,12 +42,10 @@ const memories = (s: ServerSettings, env: NodeJS.ProcessEnv) => Layer.unwrap(Eff
 
 const told = Effect.callback<void>((resume) => { for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => resume(Effect.void)); });
 
-const server = Effect.fnUntraced(function* (env: NodeJS.ProcessEnv, defaults: Defaults, ready: (settings: ServerSettings) => void) {
+const start = Effect.fnUntraced(function* (env: NodeJS.ProcessEnv, defaults: Defaults, ready: (settings: ServerSettings) => void, { port, behind }: Record<'port' | 'behind', Scope.Closeable>) {
   const s = yield* readSettings(env, defaults);
-  const behind = yield* Scope.make();
   const people = yield* Layer.buildWithScope(peopleOf(s, defaults.ownerKey), behind);
   // Take the port first: a second copy leaves at once, and callers wait for the database instead of failing.
-  const port = yield* Scope.make();
   const answer = yield* Deferred.make<(request: Request, peer?: string) => Effect.Effect<Response>>();
   yield* serve({ routes: [], maxBytes: Infinity, missing: ({ request, peer }) => Effect.flatMap(Deferred.await(answer), (handle) => handle(request, peer)) }, { port: s.port, host: s.host }).pipe(
     Scope.provide(port),
@@ -68,11 +66,18 @@ const server = Effect.fnUntraced(function* (env: NodeJS.ProcessEnv, defaults: De
   ready(s);
   const { kind } = yield* Effect.provide(People, people);
   yield* Effect.logInfo(`agent-memory is running at ${s.origin} (listening on ${s.host}:${s.port}; distilling: ${s.llm ?? 'off'}; search by meaning: ${s.embed ?? 'built in'}; reranking: ${s.rerankFolder ? 'on' : 'off'}; people: ${KINDS[kind]})`);
+});
 
-  yield* told;
+const server = Effect.fnUntraced(function* (env: NodeJS.ProcessEnv, defaults: Defaults, ready: (settings: ServerSettings) => void) {
+  // Before anything else. Whoever reads that it runs may stop it at once, and without somebody who listens Node ends it there.
+  const stopping = yield* Effect.forkChild(told, { startImmediately: true });
+  const scopes = { port: yield* Scope.make(), behind: yield* Scope.make() };
+  // A start that stands still, such as on a silent database, is not waited for either.
+  const stopped = Effect.andThen(Fiber.join(stopping), Effect.forkDetach(Effect.andThen(Effect.sleep(LONGEST_STOP), Effect.sync(() => process.exit(0))), { startImmediately: true }));
+  yield* Effect.raceFirst(Effect.andThen(start(env, defaults, ready, scopes), Effect.never), stopped);
   yield* Effect.logInfo('stopping');
   // What was asked before is answered, and then the rest can close.
-  yield* Effect.andThen(Scope.close(port, Exit.void), Scope.close(behind, Exit.void)).pipe(Effect.forkDetach, Effect.flatMap((closing) => Effect.timeoutOption(Fiber.join(closing), LONGEST_STOP)));
+  yield* Effect.andThen(Scope.close(scopes.port, Exit.void), Scope.close(scopes.behind, Exit.void));
   return process.exit(0);
 });
 const isTaken = (cause: unknown) => cause instanceof Error && 'code' in cause && cause.code === 'EADDRINUSE';

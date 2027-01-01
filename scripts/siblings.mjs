@@ -17,12 +17,11 @@ const latest = process.argv.includes("--latest");
 const BUILD = {
   "agent-crm-sdk": ["pnpm", "build"],
   "agent-kanban-sdk": ["pnpm", "build"],
-  "agent-office-sdk": ["bun", "--bun", "run", "--filter", "@office/app", "build"],
 };
 const NEEDS = {
   suite: [],
   links: ["kanban", "crm"],
-  pilot: ["office"],
+  pilot: [],
 };
 const part = NEEDS[process.argv.slice(2).find((word) => Object.hasOwn(NEEDS, word))];
 const pinned = readFileSync(join(here, "pilot/revisions.txt"), "utf8")

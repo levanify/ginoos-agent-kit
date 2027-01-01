@@ -166,12 +166,10 @@ try {
     ]);
     cleanup.push(() => docker(["rm", "-f", database]));
     const addr = docker(["port", database, "5432/tcp"]);
-    const bun =
-      process.env.BUN_BIN ?? resolve("../agent-office-sdk/.local/coordination/runtime/bin/bun");
     await start(
-      "../agent-office-sdk",
-      bun,
-      ["--no-env-file", "app/src/server/serve.ts"],
+      "products/office",
+      process.execPath,
+      ["app/src/server/serve.ts"],
       {
         ...env(files),
         OFFICE_PORT: "19672",

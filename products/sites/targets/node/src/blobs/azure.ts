@@ -2,7 +2,7 @@ import { attempt, type Blobs, certain } from "@agent-sites/core";
 import { DefaultAzureCredential } from "@azure/identity";
 import { BlobServiceClient, RestError } from "@azure/storage-blob";
 import { Effect, Redacted } from "effect";
-import type { AzureAccount } from "./accounts.ts";
+import { type AzureAccount, LONGEST_SEND } from "./accounts.ts";
 
 export const azureBlobs = Effect.fnUntraced(function* (account: AzureAccount, name: string) {
   const service =
@@ -10,12 +10,30 @@ export const azureBlobs = Effect.fnUntraced(function* (account: AzureAccount, na
       ? BlobServiceClient.fromConnectionString(Redacted.value(account.connectionString))
       : new BlobServiceClient(account.accountUrl, new DefaultAzureCredential());
   const container = service.getContainerClient(name);
-  yield* certain(() => container.createIfNotExists());
+  const inTime = <A, E>(work: Effect.Effect<A, E>) =>
+    Effect.timeoutOrElse(work, {
+      duration: LONGEST_SEND,
+      orElse: () =>
+        Effect.die(
+          new Error(`Azure had no complete answer within a minute. Check container ${name}.`),
+        ),
+    });
+  yield* inTime(certain((abortSignal) => container.createIfNotExists({ abortSignal })));
   const blobs: Blobs["Service"] = {
     put: (key, bytes) =>
-      Effect.asVoid(certain(() => container.getBlockBlobClient(key).uploadData(bytes))),
+      Effect.asVoid(
+        inTime(
+          certain((abortSignal) =>
+            container.getBlockBlobClient(key).uploadData(bytes, { abortSignal }),
+          ),
+        ),
+      ),
     get: (key) =>
-      attempt(() => container.getBlobClient(key).downloadToBuffer()).pipe(
+      inTime(
+        attempt((abortSignal) =>
+          container.getBlobClient(key).downloadToBuffer(0, undefined, { abortSignal }),
+        ),
+      ).pipe(
         Effect.map((bytes) => new Uint8Array(bytes)),
         Effect.catchTag("LibraryFailed", ({ cause }) =>
           cause instanceof RestError && cause.statusCode === 404
@@ -24,10 +42,14 @@ export const azureBlobs = Effect.fnUntraced(function* (account: AzureAccount, na
         ),
       ),
     delete: (keys) =>
-      Effect.forEach(keys, (key) => certain(() => container.getBlobClient(key).deleteIfExists()), {
-        concurrency: 20,
-        discard: true,
-      }),
+      Effect.forEach(
+        keys,
+        (key) =>
+          inTime(
+            certain((abortSignal) => container.getBlobClient(key).deleteIfExists({ abortSignal })),
+          ),
+        { concurrency: 20, discard: true },
+      ),
   };
   return blobs;
 });

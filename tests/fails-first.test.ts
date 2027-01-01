@@ -5,9 +5,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fixesIn, onOldCode, proves } from "../scripts/fails-first.ts";
+import { fixesIn, onOldCode, proves, testsFor, unproven } from "../scripts/fails-first.ts";
 
-const commit = (subject: string, body = "") => ({ id: "1", subject, body });
+const commit = (subject: string, body = "", paths: string[] = []) => ({
+  id: "1",
+  subject,
+  body,
+  paths,
+});
 
 test("a fix needs a proof, unless its commit says why there is none", () => {
   const { open, excused } = fixesIn([
@@ -30,6 +35,34 @@ test("a fix needs a proof, unless its commit says why there is none", () => {
     ],
   );
   assert.deepEqual(excused, ["fix(mail)!: send once: it needs two machines"]);
+});
+
+test("each fix needs a proof in a part that it changes", () => {
+  const crm = commit("fix(crm): one", "", [
+    "products/crm/src/a.ts",
+    "products/crm/tests/a.test.ts",
+  ]);
+  const mail = commit("fix(mail): two", "", ["products/mail/src/b.ts"]);
+  const shared = commit("fix(database): three", "", ["packages/database/src/c.ts"]);
+  const fails = (part: string) => ({ part, name: "", message: "" });
+  const left = (...parts: string[]) =>
+    unproven([crm, mail, shared], parts.map(fails)).map(({ subject }) => subject);
+  assert.deepEqual(left("products/crm"), ["fix(mail): two", "fix(database): three"]);
+  assert.deepEqual(left("products/crm", "products/mail", "."), []);
+  assert.deepEqual(left("products/crm", "products/mail", "packages/database"), []);
+
+  const changed = [
+    "products/crm/tests/a.test.ts",
+    "products/crm/tests/other.test.ts",
+    "products/mail/tests/b.test.ts",
+    "products/mail/tests/support.ts",
+    "products/tables/tests/d.test.ts",
+  ];
+  // The one that came with the fix, and where none did, all of that part.
+  assert.deepEqual(testsFor([crm, mail], changed), [
+    "products/crm/tests/a.test.ts",
+    "products/mail/tests/b.test.ts",
+  ]);
 });
 
 /** A repository with a mistake in `add`, and what the new test says of it. */
@@ -56,7 +89,9 @@ function before(tests: string) {
       "tests/add.test.js",
       `import assert from "node:assert"; import { test } from "node:test";\n${tests}`,
     );
-    return onOldCode(repo, "HEAD", ["src/add.js", "tests/two.js", "tests/add.test.js"], () => {});
+    write("products/new/tests/new.test.js", "throw Error('nothing was here')");
+    const files = ["tests/add.test.js", "products/new/tests/new.test.js"];
+    return onOldCode(repo, "HEAD", ["src/add.js", "tests/two.js"], files, () => {});
   } finally {
     rmSync(repo, { recursive: true });
   }
