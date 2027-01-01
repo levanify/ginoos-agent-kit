@@ -54,7 +54,7 @@ class OneMemory extends Context.Service<OneMemory, { readonly userId: string }>(
 
 /** What work inside `asUser` may need. */
 export type InOneMemory = Database | OneMemory;
-const isOfDatabase = Schema.is(Schema.Union(DatabaseErrors));
+export const isOfDatabase = Schema.is(Schema.Union(DatabaseErrors));
 /** Whoever asked only hears that they can try again, so the log is told which error it was. */
 const noted = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.tapError(work, (error) =>
