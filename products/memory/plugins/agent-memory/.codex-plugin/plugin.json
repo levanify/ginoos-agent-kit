@@ -6,11 +6,7 @@
     "name": "agent-memory-sdk contributors"
   },
   "license": "Apache-2.0",
-  "keywords": [
-    "memory",
-    "mcp",
-    "hooks"
-  ],
+  "keywords": ["memory", "mcp", "hooks"],
   "skills": "./skills/",
   "hooks": "./hooks/codex.json",
   "interface": {
