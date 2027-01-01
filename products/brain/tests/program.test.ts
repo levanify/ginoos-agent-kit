@@ -394,9 +394,12 @@ describe("closing a `Db`", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     vi.useRealTimers();
     await expect.poll(() => asked).toBeGreaterThan(0);
-    const began = Date.now();
-    await own.close();
-    expect(Date.now() - began).toBeLessThan(5000);
+    let isClosed = false;
+    const closing = own.close().then(() => {
+      isClosed = true;
+    });
+    await expect.poll(() => isClosed, { timeout: 5000 }).toBe(true);
+    await closing;
     expect(log).toEqual([]);
   });
 });
