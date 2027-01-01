@@ -24,10 +24,13 @@ const id = encodeURIComponent;
 
 /** In milliseconds. Distilling asks a model again and again, and a large import takes its time. */
 const LONGEST = { read: 60_000, change: 10 * 60_000 };
-/** More is in it, but only a refusal is looked into here. */
-interface Answer {
-  error?: { code?: string; message?: string };
-}
+const inside = (value: unknown, name: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, name) : undefined;
+/** What the server says of a refusal. Something in between, such as a proxy, says nothing. */
+const said = (answer: unknown, name: "code" | "message"): string | undefined => {
+  const words = inside(inside(answer, "error"), name);
+  return typeof words === "string" ? words : undefined;
+};
 const isLate = (e: unknown) => e instanceof DOMException && e.name === "TimeoutError";
 
 /** `organization`: whose memory all of it is about, or null for what is only the person's. */
@@ -58,14 +61,15 @@ export function apiFor(organization: string | null) {
           );
     });
     // An answer can also stop in the middle.
-    const data = await (response.json() as Promise<Answer | null>).catch((e) => {
+    const data: unknown = await response.json().catch((e) => {
       if (isLate(e)) throw late();
       return null;
     });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server that sent this page says what the types say, which the tests of the contract show
     if (response.ok) return (data ?? {}) as A;
     throw failure(
-      data?.error?.code ?? (response.status === 401 ? "unauthorized" : "server"),
-      data?.error?.message ?? `The server answered with an error (${response.status}).`,
+      said(data, "code") ?? (response.status === 401 ? "unauthorized" : "server"),
+      said(data, "message") ?? `The server answered with an error (${response.status}).`,
     );
   }
   return {

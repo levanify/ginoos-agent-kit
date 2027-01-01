@@ -257,7 +257,7 @@ export type FromServer =
   | (Asked & { readonly do: "put back"; readonly file: File })
   | (Asked & { readonly do: "sign out" });
 export type Browser =
-  | { readonly do: "wait"; readonly ms: number; readonly then: Message }
+  | { readonly do: "wait"; readonly ms: number; readonly next: Message }
   /** The address changes, and the page stays. */
   | { readonly do: "address"; readonly hash: string }
   | { readonly do: "go"; readonly hash: string }

@@ -42,7 +42,7 @@ export const say =
     const n = model.last + 1;
     return [
       { ...model, last: n, toast: { n, message, isBad, undo } },
-      [{ do: "wait", ms: undo === undefined ? 5000 : 9000, then: { is: "toast over", n } }],
+      [{ do: "wait", ms: undo === undefined ? 5000 : 9000, next: { is: "toast over", n } }],
     ];
   };
 

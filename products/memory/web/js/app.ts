@@ -67,7 +67,7 @@ function perform(command: Command): void {
   }
   switch (command.do) {
     case "wait":
-      setTimeout(() => tell(command.then), command.ms);
+      setTimeout(() => tell(command.next), command.ms);
       return;
     case "address":
       history.replaceState(null, "", command.hash);

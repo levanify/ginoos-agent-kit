@@ -271,9 +271,9 @@ describe("pages", () => {
 describe("memories", () => {
   it("waits until somebody stops typing, and shows only what was asked last", () => {
     const d = three().tell({ is: "search typed", q: "a" });
-    const first = d.take("wait").then;
+    const first = d.take("wait").next;
     d.tell({ is: "search typed", q: "ab " });
-    const second = d.take("wait").then;
+    const second = d.take("wait").next;
     expect(d.tell(first).asked()).toEqual([]);
     const early = d.tell(second).take("find");
     expect(early.filter.q).toBe("ab");

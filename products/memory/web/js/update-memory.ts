@@ -115,7 +115,7 @@ export const typed = (model: Model, { q }: Of<"search typed">): Next =>
     const typing = model.last + 1;
     return stay(
       { ...model, last: typing, page: { ...page, typed: q, typing } },
-      { do: "wait", ms: 200, then: { is: "search rested", n: typing } },
+      { do: "wait", ms: 200, next: { is: "search rested", n: typing } },
     );
   });
 export const rested = (model: Model, { n }: Of<"search rested">): Next =>
