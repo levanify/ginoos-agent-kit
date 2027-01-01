@@ -20,6 +20,7 @@ Agent Access is now in the repository [ginoos-agent-kit](https://github.com/leva
 - With "just me" and inside a host app, a form whose connection broke off is answered with "The form did not arrive in
   full. Send it again." Before, the product failed.
 - The share dialog says after a minute that it did not work. Before, it waited for ever.
+- What somebody types into the share dialog stays while another change is saved. Before, it was lost.
 
 For programs on Effect there is `accessLayer`. `Access.layer` stays until the next big version.
 

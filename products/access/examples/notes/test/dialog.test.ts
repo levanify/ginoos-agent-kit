@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { mkdirSync } from "node:fs";
 import { createServer as createHttp } from "node:http";
 import { type AddressInfo, createServer } from "node:net";
-import { agentAccess, answerSharing, type Share } from "@agent-access/client";
+import { agentAccess, answerSharing, type Share, type Sharing } from "@agent-access/client";
 import { createHttpServer } from "@agent-access/node/http";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -119,13 +119,100 @@ describe.runIf(browser)("the share dialog", () => {
     await page.keyboard.press("Enter");
     await line("Mia Tan").waitFor();
     expect(await page.getByLabel("What Mia Tan can do").inputValue()).toBe("viewer");
-    const field = await page.getByLabel("Add people").elementHandle();
     await page.getByLabel("What Mia Tan can do").selectOption("editor");
     await expect
       .poll(() => store.shares(noteId))
       .toMatchObject([{ role: "owner" }, { role: "editor" }]);
-    // The dialog is drawn again once that is stored, and what somebody types before is lost.
-    await field?.waitForElementState("hidden");
+  });
+
+  /** The dialog stands still at the next request of this kind, until somebody calls what this gives. */
+  const hold = async (method: "GET" | "POST", change?: (sharing: Sharing) => Sharing) => {
+    const go = Promise.withResolvers<void>();
+    let isOver = false;
+    await page.route(/\/sharing$/, async (route) => {
+      if (isOver || route.request().method() !== method) return route.fallback();
+      isOver = true;
+      await go.promise;
+      if (!change) return route.continue();
+      const response = await route.fetch();
+      return route.fulfill({ response, json: change(await response.json()) });
+    });
+    return go.resolve;
+  };
+  const adding = () => ({
+    who: page.getByLabel("Add people"),
+    role: page.getByLabel("What they can do"),
+  });
+
+  test("keeps what somebody types while a change is saved", async () => {
+    const { who, role } = adding();
+    const mias = await page.getByLabel("What Mia Tan can do").elementHandle();
+    const save = await hold("POST");
+    await page.getByLabel("What Mia Tan can do").selectOption("viewer");
+    await role.selectOption("editor");
+    await who.pressSequentially("so");
+    save();
+    // The list is drawn again once that is stored.
+    await mias?.waitForElementState("hidden");
+    await page.keyboard.type("fia@client.example");
+    expect(await who.inputValue()).toBe("sofia@client.example");
+    expect(await role.inputValue()).toBe("editor");
+    await who.fill("");
+  });
+
+  test("keeps the next name that somebody types while the one before is added", async () => {
+    const { who, role } = adding();
+    const add = async (address: string, next: string) => {
+      const save = await hold("POST");
+      await role.selectOption("editor");
+      await who.fill(address);
+      await page.keyboard.press("Enter");
+      if (next) await who.fill(next);
+      save();
+      await line(address).waitFor();
+      await expect.poll(() => page.getByRole("button", { name: "Add" }).isEnabled()).toBe(true);
+      return [await who.inputValue(), await role.inputValue()];
+    };
+    expect(await add("one@client.example", "two@client.example")).toEqual([
+      "two@client.example",
+      "editor",
+    ]);
+    expect(await add("two@client.example", "")).toEqual(["", "viewer"]);
+    // A refusal leaves both as they are.
+    const json = { error: { message: "Not now." } };
+    await page.route(/\/sharing$/, (route) => route.fulfill({ status: 403, json }), { times: 1 });
+    await role.selectOption("editor");
+    await who.fill("three@client.example");
+    await page.keyboard.press("Enter");
+    await page.getByRole("alert").waitFor();
+    expect([await who.inputValue(), await role.inputValue()]).toEqual([
+      "three@client.example",
+      "editor",
+    ]);
+    await who.fill("");
+  });
+
+  test("offers only the roles that somebody may still give, and keeps the name", async () => {
+    const { who, role } = adding();
+    const read = await hold("GET", (sharing) => ({ ...sharing, roles: ["viewer"] }));
+    await role.selectOption("editor");
+    await page.getByLabel("What Mia Tan can do").selectOption("editor");
+    await who.fill("sofia@client.example");
+    read();
+    await expect.poll(() => role.locator("option").count()).toBe(1);
+    expect([await who.inputValue(), await role.inputValue()]).toEqual([
+      "sofia@client.example",
+      "viewer",
+    ]);
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await page.getByRole("button", { name: "Share" }).click();
+    await line("Mia Tan").waitFor();
+    expect(await who.inputValue()).toBe("");
+    for (const address of ["one@client.example", "two@client.example"]) {
+      await page.getByLabel(`What ${address} can do`).selectOption({ label: "Remove" });
+      await expect.poll(() => line(address).count()).toBe(0);
+    }
   });
 
   test("shows a name as text, and invites an address that is not known with a link to pass on", async () => {
