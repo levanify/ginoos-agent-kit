@@ -3,6 +3,7 @@ import { Cause, Effect, Exit, Fiber, Redacted, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import {
   DocParser,
+  docParserLayer,
   type DocParserSettings,
   FileUnreadable,
   ParserRefused,
@@ -21,7 +22,7 @@ const answers = (url: string) =>
         : done("Read").body,
   );
 const using = (send: (url: string, init: RequestInit) => Response | Promise<Response>, more = {}) =>
-  DocParser.layer({
+  docParserLayer({
     url: "http://service",
     ...more,
     fetch: async (input, init = {}) => send(String(input), init),
@@ -59,7 +60,7 @@ it.effect("has the languages of the moment when a file is sent", () => {
     language = "de";
     yield* parse;
     expect(sent).toEqual([["en"], ["de"]]);
-  }).pipe(Effect.provide(DocParser.layer(settings)));
+  }).pipe(Effect.provide(docParserLayer(settings)));
 });
 
 describe("a failure has a kind of its own, a status, and says what to do next", () => {
@@ -111,7 +112,7 @@ describe("a failure has a kind of its own, a status, and says what to do next", 
         message: "Later.",
         next: "Keep the file and try later.",
       });
-      expect(yield* Schema.decodeUnknownEffect(Failure)(sent)).toBeInstanceOf(ParserUnavailable);
+      expect(yield* Schema.decodeEffect(Failure)(sent)).toBeInstanceOf(ParserUnavailable);
       expect(
         [FileUnreadable, ParserUnavailable, ParserRefused].map(
           (kind) => kind.ast.annotations?.httpApiStatus,

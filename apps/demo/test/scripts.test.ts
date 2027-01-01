@@ -18,7 +18,7 @@ test("reset deletes the data of this demo and nothing beside it", () => {
   mkdirSync(join(data, "tables"), { recursive: true });
   writeFileSync(join(folder, "other"), "");
   // Ports that no demo has, so that its containers are not those of somebody.
-  const { status, stderr } = run("reset.ts", [], { DEMO_DATA: data, DEMO_PORT: "47900" });
+  const { status, stderr } = run("reset.ts", [], { DEMO_DATA: data, DEMO_PORT: "27900" });
   assert.equal(status, 0, stderr);
   assert.equal(existsSync(data), false);
   assert.ok(existsSync(join(folder, "other")));

@@ -185,7 +185,7 @@ export const update = (model: Model, message: Message): readonly [Model, readonl
 
 ## Tests
 
-A test is an effect: `it.live("…", () => work)` of `@effect/vitest`. `it.effect` has a clock that stands still, and moves with `TestClock`. `testLayer` of the database makes a fresh one. [More for tests](../packages/testing/README.md).
+A test is an effect: `it.live("…", () => work)` of `@effect/vitest`. `it.effect` has a clock that stands still, and moves with `TestClock`. `testLayer` of the database makes a fresh one. [More for tests](../packages/testing/README.md), such as ten failures that every server has to survive.
 
 ```ts
 // tests/time.test.ts

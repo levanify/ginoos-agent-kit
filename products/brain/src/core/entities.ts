@@ -28,12 +28,6 @@ import { type EntityId, type EntityRef, type SourceId } from "../types.js";
 import { InBrain, always } from "./db.js";
 import { newId } from "./random.js";
 
-export interface Groups {
-  /** The entity that stands for this one. */
-  readonly root: (id: EntityId) => EntityId;
-  /** Everything merged with this one, the one that stands for them first. */
-  readonly members: (id: EntityId) => EntityId[];
-}
 /** Merged entities point at the one that stands for them. Everything reads through this map. */
 export const groups = Effect.fn("entities.groups")(function* () {
   const sql = yield* InBrain;

@@ -107,27 +107,3 @@ export function drawText(layout: TextLayout): readonly Instruction[] {
   const out = layout.lines.flatMap(({ laid, line, left, top }) => drawLine(laid, line, left, top))
   return layout.matrix === undefined ? out : [{ kind: 'group', matrix: layout.matrix, inside: out }]
 }
-
-const steps: readonly TextScale[] = [
-  fullSize,
-  { font: 1, spacing: 0.1 },
-  { font: 0.925, spacing: 0.1 },
-  { font: 0.925, spacing: 0.2 },
-  { font: 0.85, spacing: 0.2 },
-  { font: 0.775, spacing: 0.2 },
-  { font: 0.7, spacing: 0.2 },
-  { font: 0.625, spacing: 0.2 },
-  { font: 0.55, spacing: 0.2 },
-  { font: 0.475, spacing: 0.2 },
-  { font: 0.4, spacing: 0.2 },
-  { font: 0.325, spacing: 0.2 },
-  { font: 0.25, spacing: 0.2 },
-]
-export function scaleToFit(paragraphs: readonly Paragraph[], box: TextBox, fonts: FontBook): TextScale {
-  let last: TextScale = fullSize
-  for (const scale of steps) {
-    last = scale
-    if (layoutText(paragraphs, { ...box, scale }, fonts).overflow < 0.01) break
-  }
-  return last
-}

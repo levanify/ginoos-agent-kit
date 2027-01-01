@@ -7,7 +7,6 @@ import type { MustBeReadonly } from './recordable.ts'
 import type { Refusal } from './refusal.ts'
 import type { Role } from './role.ts'
 
-export type ResultState = 'calculated' | 'saved' | 'may_be_old' | 'out_of_date' | 'missing'
 export interface Settled {
   readonly after: unknown
   readonly before: unknown

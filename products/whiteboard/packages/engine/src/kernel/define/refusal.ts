@@ -1,5 +1,3 @@
-export const reasons = ['changed_since', 'locked', 'deleted', 'invalid', 'unsupported', 'not_allowed'] as const
-
 export interface OldNumber {
   readonly place: string
   readonly value: string
@@ -27,13 +25,6 @@ export const refuse = <const R extends string>(
   old: readonly OldNumber[] = [],
 ): Refusal<R> => new Refused(refused, message, tryAgainIn, old)
 export const isRefusal = (value: unknown): value is Refusal => value instanceof Refused
-const kindOf = (value: unknown): string =>
-  typeof value === 'object' && value !== null && 'kind' in value && typeof value.kind === 'string'
-    ? value.kind
-    : typeof value
-export function neverHappens(value: never): never {
-  throw new Error(`Unhandled case: ${kindOf(value)}`)
-}
 export function frozen<T>(value: T): T {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value) || ArrayBuffer.isView(value)) return value
   Object.freeze(value)

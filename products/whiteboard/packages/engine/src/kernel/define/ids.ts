@@ -51,15 +51,6 @@ export function lastingId<const Name extends string, const Prefix extends `${Let
 export function lastingId(name: string, prefix: string): Schema.Codec<string, string> {
   return Schema.String.check(Schema.isPattern(new RegExp(`^${prefix}[0-9A-Za-z]+$`), { message: `Not a ${name}` }))
 }
-const idShape = /^[a-z]_[0-9A-Za-z]+$/
-export function idIn<Name extends string, const Prefix extends `${Letter}_`>(
-  schema: LastingIdSchema<Name, Prefix>,
-  prefix: Prefix,
-  text: string | undefined,
-): LastingIdOf<Name, Prefix> | undefined
-export function idIn(_schema: unknown, prefix: string, text: string | undefined): string | undefined {
-  return text?.startsWith(prefix) === true && idShape.test(text) ? text : undefined
-}
 export function lastingText<const Name extends string>(
   name: Name,
   most?: number,
@@ -72,11 +63,6 @@ export function lastingText(name: string, most = 10_000_000, shape?: RegExp): Sc
 export function lastingNumber<const Name extends string>(name: Name): LastingNumberSchema<Name>
 export function lastingNumber(_name: string): Schema.Codec<number, number> {
   return Schema.Finite
-}
-
-export function trusted<Name extends string>(schema: LastingNumberSchema<Name>): (n: number) => LastingNumberOf<Name>
-export function trusted(_schema: unknown): (n: number) => number {
-  return (n) => n
 }
 
 export const UserText: LastingTextSchema<'UserText'> = lastingText('UserText')
@@ -110,10 +96,6 @@ export type Position = typeof Position.Type
 export const Place = Schema.String.pipe(Schema.brand('Place'))
 export type Place = typeof Place.Type
 
-export function counting<const Name extends string>(name: Name): Schema.Codec<number & Brand.Brand<Name>, number>
-export function counting(_name: string): Schema.Codec<number, number> {
-  return Schema.Natural
-}
 export const record = <const Shape extends Schema.Struct.Fields>(shape: Shape) =>
   exactly(shape).annotate({ readOnly: true })
 export const told = <const Shape extends Schema.Struct.Fields>(shape: Shape) =>
@@ -121,17 +103,6 @@ export const told = <const Shape extends Schema.Struct.Fields>(shape: Shape) =>
 export const listOf = <T extends Schema.Constraint>(item: T) => Schema.Array(item).annotate({ readOnly: true })
 
 export type NonEmpty<T> = readonly [T, ...T[]]
-export const nonEmpty = <S extends Schema.Constraint>(item: S) =>
-  Schema.TupleWithRest(Schema.Tuple([item]), [item]).annotate({ readOnly: true })
-const differ = (list: readonly unknown[]): boolean => new Set(list).size === list.length
-export const someOf = <S extends Schema.Codec<string, unknown>>(id: S) =>
-  Schema.TupleWithRest(Schema.Tuple([id]), [id])
-    .check(Schema.makeFilter((list: readonly unknown[]) => differ(list), { message: 'The same one twice' }))
-    .annotate({ readOnly: true })
-export function each<T, U>(list: NonEmpty<T>, make: (item: T) => U): NonEmpty<U> {
-  const [first, ...rest] = list
-  return [make(first), ...rest.map(make)]
-}
 export function some<T>(list: readonly T[]): NonEmpty<T> | undefined {
   const [first, ...rest] = list
   return first === undefined ? undefined : [first, ...rest]

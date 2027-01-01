@@ -56,7 +56,6 @@
     "word-extractor": "^1.0.4"
   },
   "devDependencies": {
-    "@effect/vitest": "4.2.3",
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",

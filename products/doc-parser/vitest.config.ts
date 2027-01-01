@@ -1,8 +1,15 @@
-import { defineConfig } from "vitest/config";
+import { tests } from "@agent-kit/testing/vitest";
 
-export default defineConfig({
-  test: {
+const service = process.env.DOC_PARSER_URL;
+
+export default tests({
+  unit: {
     include: ["packages/*/test/**/*.test.ts", "test/**/*.test.ts"],
-    testTimeout: process.env.RUNS ? 1_200_000 : 20_000,
+    exclude: ["**/live.test.ts"],
+  },
+  service: {
+    include: ["packages/client/test/live.test.ts"],
+    keep: ["DOC_PARSER_URL", "DOC_PARSER_KEY"],
+    allow: service ? [new URL(service).hostname] : [],
   },
 });

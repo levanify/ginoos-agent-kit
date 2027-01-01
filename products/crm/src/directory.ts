@@ -113,6 +113,8 @@ export class Directory extends Context.Service<
         organization: OrganizationId,
         persons: string[],
       ) {
+        // Before the question, so that an older answer does not bring back somebody who left since.
+        const known = yield* names(organization, persons);
         const present: Present = new Map();
         for (let at = 0; at < persons.length; at += MOST_ASKED) {
           const asked = persons.slice(at, at + MOST_ASKED);
@@ -122,7 +124,6 @@ export class Directory extends Context.Service<
           for (const person of answers.flatMap((answer) => answer.people))
             present.set(person.id, person.name);
         }
-        const known = yield* names(organization, persons);
         const left = [...known.keys()].filter((id) => !present.has(id));
         yield* store(organization, known, present, left);
       });

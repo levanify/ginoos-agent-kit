@@ -30,9 +30,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@effect/tsgo": "0.81.1",
-    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
-    "playwright": "^1.66.1",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

@@ -1,5 +1,6 @@
 import { ifReads, oneBy, SentChange, type SentUndo } from '@agent-whiteboard/engine'
 import { Schema } from 'effect'
+import { untilGivenUp } from './answers.ts'
 import { type Keep, keptInBrowser } from './browser-rows.ts'
 import { nameIn, phrase } from './language/phrase.ts'
 import { reasonOf } from './language/refusals.ts'
@@ -246,7 +247,7 @@ export async function sendLateChanges(board?: string, server = '', keep: Keep = 
     )
   const result = { saved: 0, refused: [] as LateChanges['refused'][number][], left: 0 }
   if ((await left()).length === 0) return result
-  const answer: unknown = await fetch(`${server}/api/me`).then(
+  const answer: unknown = await fetch(`${server}/api/me`, { signal: untilGivenUp() }).then(
     (response) => response.json(),
     () => undefined,
   )

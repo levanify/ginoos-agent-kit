@@ -158,7 +158,7 @@ export const CoveragePlan = checker(research.CoveragePlan);
 export type CoveragePlan = research.CoveragePlan;
 
 // The database
-export type { App, BrainSql, McpOptions, Rows, Sql, Transport } from "./promised.js";
+export type { App, BrainSql, McpOptions, Transport } from "./promised.js";
 
 export type { Db } from "./given.js";
 export interface DbOptions {
@@ -334,7 +334,7 @@ export function openDb(url: string, options: DbOptions = {}): Promise<Db> {
 
 // What a brain works with, given as promises
 
-export type { Completion, Request, Used } from "./core/models.js";
+export type { Request } from "./core/models.js";
 export type { Embedder, FileStore, Models, Organiser, Payer } from "./given.js";
 const maybe = <A, B>(given: A | null | undefined, to: (given: A) => B): B | null =>
   given ? to(given) : null;
@@ -836,7 +836,7 @@ export function startWorker(
 
 // Reviews of many records
 
-export type { Observation, RecordInput } from "./analysis.js";
+export type { Observation } from "./analysis.js";
 export interface ReviewOptions {
   maxDocuments?: number;
   reuse?: boolean;

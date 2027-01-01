@@ -547,17 +547,6 @@ export const screenLater = Effect.fn("feed.screenLater")(function* (id: SourceId
   );
 });
 
-export interface Erased {
-  sources: SourceId[];
-  claims: ClaimId[];
-  skills: SkillId[];
-}
-/** What hangs together with a source: what it brought along, what it came with, and the rest of its conversation. */
-export interface Linked {
-  brought: SourceId[];
-  around: SourceId[];
-}
-
 /**
  * `brought` always goes when the source goes: files that came with nothing else, and what was inside those.
  * `around` goes with it unless someone wants only the one: the mail a file came with, the other mails of the conversation, and what they brought.

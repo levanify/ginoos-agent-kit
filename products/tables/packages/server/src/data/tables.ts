@@ -164,6 +164,8 @@ CREATE TABLE syncs (
 );
 CREATE INDEX syncs_next ON syncs (next);
 CREATE INDEX syncs_source ON syncs (source_base);`,
+  // An email that was handed to the mail server, until its answer is noted.
+  'ALTER TABLE sends ADD COLUMN begun boolean NOT NULL DEFAULT false',
 ]
 
 /** Everything in the file of an earlier version, each table after those it refers to. */

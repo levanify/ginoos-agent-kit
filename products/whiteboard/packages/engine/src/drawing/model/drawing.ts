@@ -97,35 +97,3 @@ export type Instruction =
       readonly of?: string
     }
   | { readonly kind: 'link'; readonly frame: Frame; readonly to: string }
-
-export interface PageDrawing {
-  readonly sourceNumber?: number
-  readonly title: string
-  readonly width: number
-  readonly height: number
-  readonly instructions: readonly Instruction[]
-  readonly notExact: readonly string[]
-}
-export interface Media {
-  readonly bytes: Uint8Array
-  readonly type: string
-}
-export interface PagePoint {
-  readonly page: number
-  readonly x: number
-  readonly y: number
-}
-export interface PageHeading extends PagePoint {
-  readonly title: string
-  readonly level: number
-}
-export interface PagePlaces {
-  readonly headings: () => readonly PageHeading[]
-  readonly named: (name: string) => PagePoint | undefined
-}
-export interface Pages {
-  readonly places?: PagePlaces
-  readonly count: number
-  readonly page: (index: number) => PageDrawing | undefined
-  readonly media: (path: string) => Media | undefined
-}

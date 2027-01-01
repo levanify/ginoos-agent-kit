@@ -27,7 +27,6 @@ export interface Db {
   close(): Promise<void>;
 }
 
-export type { Completion, Request, Used } from "./core/models.js";
 export interface Organiser {
   name: string;
   complete(input: model.Request): Promise<model.Completion>;

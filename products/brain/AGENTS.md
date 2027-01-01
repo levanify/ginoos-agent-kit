@@ -1,17 +1,15 @@
 # Working on agent-brain-sdk
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 A brain that a team feeds on purpose, and that any AI agent can ask: a server with a dashboard, tools, a command line and a package. Read [docs/design.md](docs/design.md) first: it says what was decided and why. To continue earlier work, start at [docs/handoff.md](docs/handoff.md). What was tried, with the scores, is in [docs/experiments.md](docs/experiments.md). Add yours there, also when it did not help.
 
 ```bash
-npm install --global pnpm@10.34.11   # with Node 26
-pnpm install
 pnpm check                          # what the pull request runs: standard, format, lint with types, tests
 pnpm vitest run tests/feed.test.ts  # one file, while you work
 pnpm test:browser                   # what people see in the dashboard, in Chrome, or in the browser that CHROMIUM names
 node --import tsx src/cli.ts serve    # the server and dashboard on http://localhost:4747
 ```
-
-`pnpm check` must pass before you are done. When it fails, its message says what to do.
 
 ## Where things go
 
@@ -80,11 +78,8 @@ No check sees these.
 - The model proposes, code decides. A new kind of model output needs a check in code and a test that feeds it something wrong.
 - Everything a model or agent reads from the brain goes through `wrap()`.
 - Never ask a model or an embedding server for anything inside a transaction. No test may call a real one.
-- A bug gets a failing test first, in a commit of its own.
 - A test must fail when what it is named for breaks. Break it once and look.
 - Embedded Postgres keeps no statistics, so look rows up by key instead of joining large tables. After changing a query, run `pnpm tsx evals/speed.ts`.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
-
 ## More checks
 
 The pull request also runs the tests of the dashboard in a browser, the others on Postgres 18, installs the package and starts the image: `test:browser`, `test:postgres`, `test:package` and `test:image` in `package.json`. At night the tests run on Postgres 16, with 1000 random inputs for each rule in `tests/random.test.ts` (`RUNS=1000`), and with the replay of ten years of mail.
@@ -96,4 +91,4 @@ The pull request also runs the tests of the dashboard in a browser, the others o
 
 ## Release
 
-Raise the version in `src/version.ts`, `package.json` and the three manifests in `plugin/`, and say in `CHANGELOG.md` what changes for users. Plain numbers only. Publishing a GitHub release with the tag `brain-v<version>` releases Brain alone and attaches its package file.
+Raise the version in `src/version.ts`, `package.json` and the three manifests in `plugin/`. The release attaches the package file.

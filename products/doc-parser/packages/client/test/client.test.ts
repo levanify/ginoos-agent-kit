@@ -125,11 +125,17 @@ describe.concurrent("many files", () => {
   it("are sent a few at a time", async () => {
     let now = 0;
     let most = 0;
+    let threeAreHere = () => {};
+    const three = new Promise<void>((resolve) => {
+      threeAreHere = resolve;
+    });
     const { parser } = await standIn(
       async (path) => {
         if (path === SUBMIT) most = Math.max(most, ++now);
-        else if (path.startsWith("/v1/result")) now--;
-        await new Promise((r) => setTimeout(r, 5));
+        if (now === 3) threeAreHere();
+        // Nobody is finished before three are there. A fourth would be there by then too.
+        await three;
+        if (path.startsWith("/v1/result")) now--;
         return works("x")(path, 2);
       },
       { atOnce: 3 },
