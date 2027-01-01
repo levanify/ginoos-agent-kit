@@ -4,7 +4,7 @@ A brain your team feeds on purpose, and any AI agent can ask.
 
 People bring it emails, meetings, notes and files of any kind. It keeps every original, finds the right part of the right one, and answers with sources. If you want, it also works out the people, companies and projects in them, and keeps track of what changes. It works with Claude, Codex, Antigravity and anything else that speaks MCP. You host it yourself.
 
-**A brain is not a memory.** [Agent Memory](https://github.com/levanify/agent-memory-sdk) builds itself, for one person, from their conversations. A brain belongs to a team or a topic, and holds only what someone chose to give it.
+**A brain is not a memory.** [Agent Memory](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory) builds itself, for one person, from their conversations. A brain belongs to a team or a topic, and holds only what someone chose to give it.
 
 ## Try it
 

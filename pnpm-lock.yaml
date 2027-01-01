@@ -509,6 +509,79 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
 
+  products/memory:
+    dependencies:
+      '@agent-access/client':
+        specifier: workspace:*
+        version: link:../access/packages/client
+      '@agent-kit/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@agent-kit/product':
+        specifier: workspace:*
+        version: link:../../packages/product
+      '@effect/platform-node':
+        specifier: 4.2.3
+        version: 4.2.3(effect@4.2.3)(redis@6.4.0(@opentelemetry/api@1.9.1))
+      '@electric-sql/pglite':
+        specifier: ^0.6.4
+        version: 0.6.4
+      '@electric-sql/pglite-pgvector':
+        specifier: ^0.2.0
+        version: 0.2.0(@electric-sql/pglite@0.6.4)
+      '@huggingface/tokenizers':
+        specifier: ^0.3.0
+        version: 0.3.0
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      stemmer:
+        specifier: ^2.0.1
+        version: 2.0.1
+    devDependencies:
+      '@effect/tsgo':
+        specifier: 0.81.1
+        version: 0.81.1
+      '@effect/vitest':
+        specifier: 4.2.3
+        version: 4.2.3(effect@4.2.3)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))
+      '@modelcontextprotocol/client':
+        specifier: ^2.6.0
+        version: 2.6.0
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
+      oxlint:
+        specifier: ^1.99.0
+        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+      oxlint-tsgolint:
+        specifier: ^7.1.2000
+        version: 7.1.2000
+      playwright:
+        specifier: 1.66.1
+        version: 1.66.1
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+
   products/template:
     dependencies:
       '@agent-access/client':
@@ -1024,6 +1097,9 @@ packages:
     engines: {node: '>=18.14.1'}
     peerDependencies:
       hono: ^4
+
+  '@huggingface/tokenizers@0.3.0':
+    resolution: {integrity: sha512-QcDF5ptcpX7hy2UBY2cMfNXnixwlvnIfEb8KQQU+UrrpPJZ9DCCuD5aBYfhrAQB0Q/IL7R3aOOXKoCWEUUJkUA==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -3103,6 +3179,8 @@ snapshots:
   '@hono/node-server@1.19.20(hono@4.13.28)':
     dependencies:
       hono: 4.13.28
+
+  '@huggingface/tokenizers@0.3.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
