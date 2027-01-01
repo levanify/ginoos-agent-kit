@@ -38,8 +38,8 @@ it('M07 accepts the shares together only when every file and every verified case
   ).toThrow(InvalidRun)
 })
 it('M07 runs every test each night on GitHub, each in one of 12 shares, and keeps the reports', async () => {
-  const planned = await run(process.execPath, ['../../scripts/changed.ts', '--jobs', '--nightly'], {
-      in: ourRepository,
+  const planned = await run(process.execPath, ['scripts/changed.ts', '--jobs', '--nightly'], {
+      in: join(ourRepository, '../..'),
     }),
     jobs = Schema.decodeUnknownSync(
       Schema.Array(Schema.Struct({ part: Schema.String, script: Schema.String, shard: Schema.String })),
