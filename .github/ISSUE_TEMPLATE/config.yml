@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/levanify/ginoos-agent-kit/blob/main/SECURITY.md
     about: How to report it privately, and not in a public issue.
   - name: Help with the start
-    url: https://levanify.github.io/ginoos-agent-kit/
-    about: The documentation, with the setup of each product.
+    url: https://github.com/levanify/ginoos-agent-kit#readme
+    about: What each product does, and how to set it up.
