@@ -1,7 +1,4 @@
 {
-  "maxLines": {
-    "evals/institution/casebook.ts": 1424
-  },
   "map": [
     {
       "path": "src/types.ts",

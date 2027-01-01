@@ -10,16 +10,16 @@
   },
   "scripts": {
     "bench": "node ../../scripts/bench.mjs tsx evals/firm/run.ts bench",
-    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm test",
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "effect-tsgo tsc && effect-tsgo tsc -p web",
-    "lint": "oxlint --type-aware src tests evals web",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
     "test": "vitest run",
     "test:postgres": "AGENT_BRAIN_TEST_DB=\"${TEST_DATABASE_URL:?}\" vitest run --exclude tests/dashboard.test.ts --exclude tests/panel.test.ts",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-brain ../.. && scripts/image.sh agent-brain",
     "test:nightly": "RANDOM_RUNS=1000 vitest run tests/random.test.ts && node --import tsx evals/intelligence/replay.ts",
-    "nightly:postgres-16": "pnpm test:postgres"
+    "nightly:postgres-16": "pnpm test:postgres",
+    "format": "oxfmt"
   },
   "ci": {
     "nightly:postgres-16": {
@@ -55,7 +55,6 @@
     "word-extractor": "^1.0.4"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.81.1",
     "@effect/vitest": "4.2.3",
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
@@ -63,8 +62,6 @@
     "@types/turndown": "^5.0.6",
     "fast-check": "^5.0.1",
     "hyparquet": "^1.35.3",
-    "oxlint": "^1.99.0",
-    "oxlint-tsgolint": "^7.1.2000",
     "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "7.1.2",

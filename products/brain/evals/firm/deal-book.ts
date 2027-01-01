@@ -1,6 +1,6 @@
 /** The direct deals of the firm, as they really were. `deals.ts` writes the mails and papers about them. */
 import { ashgrove, corvane, oldmoor, team, tessellate } from "./cast.js";
-import { day, type Person } from "./world.js";
+import type { Person } from "./world.js";
 
 const { ingrid, devraj, clara, tomasz, yasmin, kofi, lina, greta } = team;
 

@@ -1,4 +1,4 @@
-/** catalogue.json lists what others use, each with the tests that fail when it breaks. The names come from the code, so nothing is forgotten. */
+/** catalogue.json lists what others use. The names come from the code, so nothing is forgotten, and a name that goes is seen in the change. */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { afterAll, expect, it } from "vitest";
@@ -8,8 +8,8 @@ import { office } from "./office.js";
 const { db, app, keys, agent } = await office();
 afterAll(() => db.close());
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const catalogue = JSON.parse(read("catalogue.json")) as Record<string, Record<string, string[]>>;
-const listed = (kind: string) => Object.keys(catalogue[kind] ?? {}).sort();
+const catalogue = JSON.parse(read("catalogue.json")) as Record<string, string[]>;
+const listed = (kind: string) => (catalogue[kind] ?? []).toSorted();
 
 it("has every tool", async () => {
   expect(listed("tools")).toEqual(await (await agent(keys.owner)).tools());
