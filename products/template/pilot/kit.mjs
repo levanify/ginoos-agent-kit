@@ -41,7 +41,10 @@ await withSuite(19870, async (suite) => {
   const start = home.start.find(({ open }) => open.tool === through("create_note"));
   assert.equal(start.title, "New note");
   const { id: note } = await data("create_note", { title: "Plan", body: "One", changeId: "one" });
-  assert.equal((await data("create_note", { title: "Plan", body: "One", changeId: "one" })).id, note);
+  assert.equal(
+    (await data("create_note", { title: "Plan", body: "One", changeId: "one" })).id,
+    note,
+  );
   const { items } = await writer.call("kit_home", { query: "plan" });
   assert.deepEqual(
     items.map(({ id, open }) => [id, open]),
@@ -81,7 +84,9 @@ await withSuite(19870, async (suite) => {
   // The suite listens only to what Kit needs, so the exchange of the code for a session goes in directly.
   const network = globalThis.fetch;
   globalThis.fetch = (input, init) =>
-    String(input).endsWith("/oauth2/token") ? world.fetch("/oauth2/token", init) : network(input, init);
+    String(input).endsWith("/oauth2/token")
+      ? world.fetch("/oauth2/token", init)
+      : network(input, init);
   const to = (answer) => new URL(answer.headers.get("location") ?? "", origin);
   const asked = await fetch(`${origin}/access/signin`, { redirect: "manual" });
   const allowed = to(await owner.send(to(asked).pathname + to(asked).search));
@@ -97,7 +102,9 @@ await withSuite(19870, async (suite) => {
   console.log(`${name} signed in and shared it with ${found.name}: passed`);
 
   const done = await actions();
-  const about = done.filter((one) => one.item === note).map(({ action, outcome }) => `${action} ${outcome}`);
+  const about = done
+    .filter((one) => one.item === note)
+    .map(({ action, outcome }) => `${action} ${outcome}`);
   const times = (call) => about.filter((one) => one === call).length;
   // Kit and the product both report each call, and Agent Access shows it once.
   for (const call of ["edit_note ok", "edit_note refused", "add_to_note ok"])
@@ -106,6 +113,9 @@ await withSuite(19870, async (suite) => {
   console.log(`Agent Access shows: ${about.join(", ")}`);
 
   await world.permit(products[product.handle], `organization:${org}`, []);
-  assert.ok(!(await writer.tools()).some((name) => name.startsWith(through(""))), "The permit ended");
+  assert.ok(
+    !(await writer.tools()).some((name) => name.startsWith(through(""))),
+    "The permit ended",
+  );
 });
 console.log(`${product.title} works in Agent Kit`);

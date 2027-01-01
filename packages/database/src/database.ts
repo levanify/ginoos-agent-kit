@@ -15,6 +15,7 @@ import {
   server,
   Turns,
   type Value,
+  type Answer,
 } from "./driver.ts";
 import { isSqlite, moveFrom, type SqliteSource } from "./sqlite.ts";
 import { after } from "./waiting.ts";
@@ -262,14 +263,17 @@ function inTime(wait: Promise<void>, longest: number): Promise<void> {
   });
   return Promise.race([wait, late]).finally(stop);
 }
+/** The caller of `sql` says what the columns hold. Who wants them checked reads with a schema. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a driver knows nothing of the types of a query
+export const rowsAs = <T extends object>(answer: Answer) => answer as Rows<T>;
 const sqlOver = (connection: Pick<Connection, "query">): Sql => ({
   all: async <T extends object>(text: string, values?: readonly Value[]) =>
-    (await connection.query(text, values)).rows as T[],
+    rowsAs<T>(await connection.query(text, values)).rows,
   one: async <T extends object>(text: string, values?: readonly Value[]) =>
-    (await connection.query(text, values)).rows[0] as T | undefined,
+    rowsAs<T>(await connection.query(text, values)).rows[0],
   run: async (text, values) => (await connection.query(text, values)).count,
   query: async <T extends object>(text: string, values?: readonly Value[]) =>
-    (await connection.query(text, values)) as Rows<T>,
+    rowsAs<T>(await connection.query(text, values)),
 });
 
 /** In one transaction with what is taken over, so a database is never half made. */

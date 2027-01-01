@@ -9,7 +9,7 @@ const [url = "", how] = process.argv.slice(2);
 const about = { url, name: "alive", migrations: [TABLE, JOBS_STEP] };
 
 if (how === "jobs") {
-  const Work = job({ name: "work", payload: Schema.Struct({ time: Schema.Number }), tries: 1 });
+  const Work = job({ name: "work", payload: Schema.Struct({ time: Schema.Finite }), tries: 1 });
   // Waits in a way that holds no process by itself, such as for a file that another thread writes.
   const pause = (time: number) =>
     Effect.promise(() => new Promise((done) => setTimeout(done, time).unref()));

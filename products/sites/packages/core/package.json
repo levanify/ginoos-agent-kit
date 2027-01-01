@@ -1,0 +1,28 @@
+{
+  "name": "@agent-sites/core",
+  "version": "0.7.0",
+  "description": "Everything that must behave the same on every cloud.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./guide": "./src/mcp/guide.ts",
+    "./testing": "./test/conformance.ts"
+  },
+  "scripts": {
+    "build": "node build.ts"
+  },
+  "dependencies": {
+    "@agent-access/client": "workspace:*",
+    "@agent-kit/product": "workspace:*",
+    "@agent-sites/client": "workspace:*",
+    "@agent-sites/format": "workspace:*",
+    "croner": "11.2.0",
+    "effect": "4.2.3",
+    "modern-tar": "0.8.7"
+  },
+  "devDependencies": {
+    "es-module-lexer": "2.3.2"
+  }
+}

@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { Effect, type Layer, ManagedRuntime, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -11,7 +12,7 @@ export const RULES = `${roleStep("agent_boards_app")}
   ALTER TABLE cards ENABLE ROW LEVEL SECURITY;
   CREATE POLICY own ON cards USING (org = current_setting('app.org', true));`;
 export const ADD = "INSERT INTO cards (org, title) VALUES ('a', $1)";
-export const Card = Schema.Struct({ id: Schema.Number, title: Schema.String });
+export const Card = Schema.Struct({ id: Schema.Finite, title: Schema.String });
 export const isServer = process.env.TEST_DATABASE_URL !== undefined;
 
 const closers = new WeakMap<TestContext, (() => Promise<unknown>)[]>();
@@ -44,6 +45,14 @@ export async function opened(t: TestContext, more: Partial<Options> = {}) {
   return runtimeOf(t, Database.layer(options));
 }
 /** The service, so that a test reads like the code of a product. */
+/** Looks until it is so. */
+export async function until(what: () => boolean | Promise<boolean>, longest = 15_000) {
+  const end = performance.now() + longest;
+  while (!(await what())) {
+    assert(performance.now() < end, "It took too long");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
 export const use = <A, E, R>(work: (db: Database["Service"]) => Effect.Effect<A, E, R>) =>
   Effect.flatMap(Database, work);
 export const titles = use((db) =>

@@ -1,6 +1,7 @@
 /** One number leads from a call of an agent to all that came of it, also to work that was done later. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import { action, httpApp, mcpRoute, product, webHandler } from "@agent-kit/product/effect";
 import { Context, Effect, Exit, Layer, Logger, References, Schema, Scope } from "effect";
 import { JOBS_CALL_STEP, JOBS_STEP, Jobs, job } from "../packages/database/src/effect/index.ts";
@@ -65,7 +66,7 @@ test("the number of a call in Kit leads to the job that it stored, until that is
   assert.ok(!JSON.stringify([lines, logs]).includes("Bob"));
 });
 
-test("an end that takes long names the jobs that it waits for", async () => {
+test("an end that takes long names the jobs that it waits for", { timeout: 30_000 }, async () => {
   // The two packages do not know each other, and meet at this name.
   const Closing = Context.Reference<Set<{ readonly name: string }>>("@agent-kit/Closing", {
     defaultValue: () => new Set(),
@@ -93,7 +94,7 @@ test("an end that takes long names the jobs that it waits for", async () => {
   await Effect.runPromise(Effect.provideContext(offer, services));
   await begun.promise;
   const closed = Effect.runPromise(Scope.close(scope, Exit.void));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  while (closing.size === 0) await pause(5);
   assert.deepEqual(
     [...closing].map(({ name }) => name),
     ["the jobs letters.print"],

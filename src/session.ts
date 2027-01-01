@@ -60,16 +60,15 @@ export interface Session {
 export class Sessions extends Context.Service<
   Sessions,
   { readonly of: (visit: VisitShape) => Session }
->()("kit/Sessions") {
-  static readonly layer = Layer.effect(
-    Sessions,
-    Effect.gen(function* () {
-      const access = yield* Access;
-      const memory = yield* Memory;
-      return { of: (visit) => sessionOf(access, memory, visit) };
-    }),
-  );
-}
+>()("@agent-kit/server/session/Sessions") {}
+export const sessionsLayer = Layer.effect(
+  Sessions,
+  Effect.gen(function* () {
+    const access = yield* Access;
+    const memory = yield* Memory;
+    return { of: (visit) => sessionOf(access, memory, visit) };
+  }),
+);
 
 const ofAccess = (error: AccessFailure) =>
   unanswered("unconfirmed", reasonOf(error), error.message);
@@ -104,7 +103,8 @@ function sessionOf(
     });
 
     const live = Effect.gen(function* () {
-      const until = Math.min(last, yield* soon(LOOK_MS));
+      const end = yield* soon(LOOK_MS);
+      const until = Math.min(last, end);
       const tools = yield* pages((params) =>
         Effect.map(request("tools/list", params, ToolPage, until), (page) => ({
           items: page.tools,

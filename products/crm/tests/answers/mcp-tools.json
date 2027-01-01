@@ -5345,7 +5345,7 @@
         "scope": "read"
        },
        "ui": {
-        "resourceUri": "ui://agent-crm/c1dd5f9bab1a3256.html"
+        "resourceUri": "ui://agent-crm/<page>.html"
        }
       }
      },
@@ -7221,7 +7221,7 @@
    "result": {
     "resources": [
      {
-      "uri": "ui://agent-crm/c1dd5f9bab1a3256.html",
+      "uri": "ui://agent-crm/<page>.html",
       "mimeType": "text/html;profile=mcp-app",
       "name": "CRM record"
      }

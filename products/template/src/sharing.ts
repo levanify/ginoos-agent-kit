@@ -11,14 +11,20 @@ const isNoteId = Schema.is(NoteId);
 
 /** Under the address of an organization. */
 export const sharingPath = "/notes/:note/sharing";
-export const shareNote = Effect.fn("shareNote")(function* ({ params: { note = "" }, request }: Ask) {
+export const shareNote = Effect.fn("shareNote")(function* ({
+  params: { note = "" },
+  request,
+}: Ask) {
   if (!isNoteId(note))
-    return yield* new NoteNotFound({ message: "There is no such note, or it is not shared with you." });
+    return yield* new NoteNotFound({
+      message: "There is no such note, or it is not shared with you.",
+    });
   const store = yield* Store;
   const { organization, identity } = yield* Actor;
   const { origin } = yield* Site;
   const { title } = yield* store.read(note);
-  return yield* answerSharing(yield* People, request, identity, {
+  const people = yield* People;
+  return yield* answerSharing(people, request, identity, {
     name: title,
     url: pageOf(origin, organization, note),
     organization,

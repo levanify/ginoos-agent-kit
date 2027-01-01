@@ -150,7 +150,7 @@
        "v": 1
       },
       "ui": {
-       "resourceUri": "ui://agent-whiteboard/91da7daf376f0170.html"
+       "resourceUri": "ui://agent-whiteboard/PAGE.html"
       }
      },
      "annotations": {
@@ -1951,7 +1951,7 @@
     {
      "mimeType": "text/html;profile=mcp-app",
      "name": "Agent Whiteboard",
-     "uri": "ui://agent-whiteboard/91da7daf376f0170.html"
+     "uri": "ui://agent-whiteboard/PAGE.html"
     }
    ]
   }

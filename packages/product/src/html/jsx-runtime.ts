@@ -60,7 +60,12 @@ function attribute([name, value]: [string, unknown]): string {
   // A name with a quote or a space in it would become an attribute of its own.
   if (!isName(name)) throw new TypeError("This is not the name of an attribute.");
   if (typeof value === "boolean" && ON_OR_OFF.has(name)) return value ? ` ${name}=""` : "";
-  if (typeof value === "object" || typeof value === "function" || typeof value === "symbol")
+  if (
+    typeof value !== "string" &&
+    typeof value !== "number" &&
+    typeof value !== "bigint" &&
+    typeof value !== "boolean"
+  )
     throw new TypeError(`The attribute ${name} takes a text, a number or a boolean.`);
   const lower = name.toLowerCase();
   if (lower === "srcdoc" || lower.startsWith("on"))
@@ -74,6 +79,7 @@ type Props = Record<string, unknown> & { children?: Child };
 type Component = (props: never) => Child;
 
 export function jsx(tag: string | Component, props: Props): Html {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the compiler looked at them where the tag stands
   if (typeof tag === "function") return html(drawn(tag(props as never)));
   if (!isName(tag)) throw new TypeError("This is not the name of a tag.");
   const start = `<${tag}${Object.entries(props).map(attribute).join("")}`;

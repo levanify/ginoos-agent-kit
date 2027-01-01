@@ -20,7 +20,11 @@ const ann = join('ann'),
   agent = { Authorization: `Bearer ${key}` },
   json = { 'Content-Type': 'application/json' }
 const file = (name: string) => `../fixtures/surface/${name}.txt`,
-  pretty = (value: unknown) => `${JSON.stringify(inOrder(value), null, 1).replaceAll(version, 'VERSION')}\n`
+  // The address of a panel follows its page, and the shared part of that changes without this product.
+  pretty = (value: unknown) =>
+    `${JSON.stringify(inOrder(value), null, 1)
+      .replaceAll(version, 'VERSION')
+      .replaceAll(/(ui:\/\/[\w-]+\/)[0-9a-f]{16}\.html/g, '$1PAGE.html')}\n`
 
 type Headers = Readonly<Record<string, string>>
 const send = async (method: string, path: string, headers: Headers, body?: string): Promise<Response> =>

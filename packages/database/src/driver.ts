@@ -6,7 +6,15 @@ import { keep } from "./keep.ts";
 import { LONGEST_CLOCK, Places, type Wait, waitedTooLong } from "./waiting.ts";
 
 export type Value =
-  string | number | bigint | boolean | null | Date | Uint8Array | string[] | number[];
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | Date
+  | Uint8Array
+  | string[]
+  | number[];
 /**
  * Extensions of the built-in database, such as `{ vector }`. On a server, a migration makes them. Not the type of
  * PGlite: its declarations have errors in a program without `skipLibCheck`, and those of every product lead to ours.
@@ -61,10 +69,9 @@ export const between: { wrap?: (driver: Driver) => Driver } = {};
 // COUNT gives a bigint, and SUM of those a numeric. Both drivers would give text or a BigInt for some.
 const { BYTEA, INT8, NUMERIC } = pg.types.builtins;
 const types: pg.CustomTypesConfig = {
-  getTypeParser: ((oid: number, format?: "text" | "binary") =>
-    oid === INT8 || oid === NUMERIC
-      ? Number
-      : pg.types.getTypeParser(oid, format)) as pg.CustomTypesConfig["getTypeParser"],
+  getTypeParser: (oid: number, format?: "text" | "binary"): ((value: string) => unknown) =>
+    // oxlint-disable-next-line typescript/no-unsafe-return -- `pg` gives this as an `any`
+    oid === INT8 || oid === NUMERIC ? Number : pg.types.getTypeParser(oid, format),
 };
 
 /** Postgres refuses the character 0 in text, and people can send it. What it takes instead stands for a character that is unknown. */
@@ -219,7 +226,7 @@ export function server(
         await inLine(() => client.query("ROLLBACK"));
         release();
       } catch (error) {
-        release(error as Error);
+        release(error instanceof Error ? error : new Error("ROLLBACK failed", { cause: error }));
       } finally {
         clearTimeout(late);
       }

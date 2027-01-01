@@ -109,7 +109,12 @@ function versions(of, isPart) {
         for (const [name, { version }] of Object.entries(importer[kind] ?? {}))
           if (!/^(link|file):/.test(version))
             visit(of.snapshots[version] ? version : `${name}@${version}`);
-  return new Map([...found].map(([name, seen]) => [name, [...new Set(seen.values())].sort()]));
+  return new Map(
+    [...found].map(([name, seen]) => [
+      name,
+      [...new Set(seen.values())].sort((one, other) => (one < other ? -1 : 1)),
+    ]),
+  );
 }
 const after = parse(readFileSync(LOCKFILE, "utf8"));
 for (const [part, old] of before) {

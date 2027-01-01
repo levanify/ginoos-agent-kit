@@ -38,7 +38,7 @@ test("a service may send a request inside an Effect, and nowhere else", async ()
     found.every((line) => line.includes("global `fetch`")),
     found.join("\n"),
   );
-  assert.deepEqual(found.map((line) => line.split("(")[0]).sort(), [
+  assert.deepEqual(found.map((line) => line.replace(/\(.*/s, "")).sort(), [
     "src/notes.ts",
     "src/settings.ts",
   ]);

@@ -14,11 +14,11 @@ export const whyOf = (cause: Cause.Cause<unknown>): string =>
         : error instanceof Error
           ? error.name
           : typeof error;
-      const code = Predicate.hasProperty(error, "code") && /^\w{1,40}$/.test(`${error.code}`);
+      const code = Predicate.hasProperty(error, "code") && /^\w{1,40}$/.test(String(error.code));
       // Ours never hold values.
       const said = isQueryFailed(error) ? `: ${error.message}` : "";
       const places = error instanceof Error ? (error.stack ?? "").split("\n") : [];
-      const what = `${name}${code ? ` (${error.code})` : ""}${said}`;
+      const what = `${name}${code ? ` (${String(error.code)})` : ""}${said}`;
       return [what, ...places.filter((line) => /^\s+at /.test(line)).slice(0, 5)].join("\n");
     })
     .join("\n");

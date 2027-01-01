@@ -13,6 +13,7 @@ export async function openProduct(origin: string, people: Layer.Layer<People>) {
   const runtime = ManagedRuntime.make(liveWith(origin, database, people));
   const app = appAt(origin);
   const handle = await runtime.runPromise(webHandler(app));
-  const request = (path: string, init?: RequestInit) => handle(new Request(new URL(path, origin), init));
+  const request = (path: string, init?: RequestInit) =>
+    handle(new Request(new URL(path, origin), init));
   return { app, runtime, handle, request, close: () => runtime.dispose() };
 }

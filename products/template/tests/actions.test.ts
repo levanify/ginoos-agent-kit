@@ -94,7 +94,9 @@ async function prepare(t: TestContext) {
         if (operationId !== name) continue;
         const address = path.replace("{note}", String(note));
         if (method !== "get") return ["POST", address, input] as const;
-        const query = new URLSearchParams(Object.entries(input).map(([key, value]) => [key, String(value)]));
+        const query = new URLSearchParams(
+          Object.entries(input).map(([key, value]) => [key, String(value)]),
+        );
         return ["GET", `${address}?${query}`] as const;
       }
     throw Error(`${name} is not in OpenAPI`);
@@ -110,8 +112,12 @@ async function prepare(t: TestContext) {
   }
   /** Everything that a write of Alice could change. */
   async function everything() {
-    const { notes } = Schema.decodeUnknownSync(list)(await (await send(key, "GET", "/v1/notes")).json());
-    return Promise.all(notes.map(async ({ id }) => (await send(key, "GET", `/v1/notes/${id}/view`)).json()));
+    const { notes } = Schema.decodeUnknownSync(list)(
+      await (await send(key, "GET", "/v1/notes")).json(),
+    );
+    return Promise.all(
+      notes.map(async ({ id }) => (await send(key, "GET", `/v1/notes/${id}/view`)).json()),
+    );
   }
   return { ...world, note, http, onPage, everything };
 }
@@ -127,7 +133,10 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
     const answer = await client.callTool({ name, arguments: input(mcp.note) });
     const data = json(answer.structuredContent);
     assert.partialDeepStrictEqual(data, gives(mcp.note));
-    assert.deepEqual(JSON.parse(must(answer.content.find((part) => part.type === "text")).text), data);
+    assert.deepEqual(
+      JSON.parse(must(answer.content.find((part) => part.type === "text")).text),
+      data,
+    );
     const [report, ...more] = mcp.people.actions.slice(before);
     assert.deepEqual(more, []);
     // The panel asks for news by itself. That is nothing that the agent did.
@@ -142,7 +151,9 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
     for (const way of ["http", "page"]) {
       const { http, onPage, key, note, people } = await prepare(t);
       const before = people.actions.length;
-      const response = await (way === "http" ? http(key, name, input(note)) : onPage(name, input(note)));
+      const response = await (way === "http"
+        ? http(key, name, input(note))
+        : onPage(name, input(note)));
       const same = json(await response.json());
       assert.equal(response.status, 200, JSON.stringify(same));
       assert.partialDeepStrictEqual(same, gives(note));
@@ -153,7 +164,8 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
   });
 
   test(`${name}: needs the right scope, organization and role`, async (t) => {
-    const { people, studio, other, alice, bob, key, read, note, http, share, connect } = await prepare(t);
+    const { people, studio, other, alice, bob, key, read, note, http, share, connect } =
+      await prepare(t);
     const status = async (token: string) => (await http(token, name, input(note))).status;
     const tools = async (token: string) => (await (await connect(token)).listTools()).tools;
     const tool = must((await tools(key)).find((tool) => tool.name === name));
@@ -192,7 +204,8 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
     const second = await call();
     assert.deepEqual(await everything(), once);
     const { tools } = await client.listTools();
-    if (tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint) assert.deepEqual(once, before);
+    if (tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint)
+      assert.deepEqual(once, before);
     else {
       assert.notDeepEqual(once, before);
       if (Object.hasOwn(input(note), "changeId"))
