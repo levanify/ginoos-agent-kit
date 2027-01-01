@@ -229,7 +229,12 @@ function TextWriting({
   if (field.kind === "barcode")
     return (
       <>
-        <input {...shared} type="text" aria-description={say("Alt with the arrow down scans it")} />
+        <input
+          {...shared}
+          type="text"
+          // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
+          aria-description={say("Alt with the arrow down scans it")}
+        />
         <button
           type="button"
           className="ao-press at-scan"

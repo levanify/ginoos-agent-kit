@@ -174,7 +174,13 @@ function Editor({
     },
   };
   const editor = (
-    <div className="ao at-editor" onDragOver={keepPage} onKeyDown={undoKeys(host)}>
+    <div
+      // It only hears what its parts leave.
+      role="presentation"
+      className="ao at-editor"
+      onDragOver={keepPage}
+      onKeyDown={undoKeys(host)}
+    >
       <nav className="at-side" aria-label={say("Parts of the base")}>
         <div className="ao-row">
           <span />

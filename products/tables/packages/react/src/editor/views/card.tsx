@@ -68,6 +68,7 @@ export function Card({
         data-record={row.id}
         onClick={() => open(row.id)}
         onKeyDown={onKeyDown}
+        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
         aria-description={
           onKeyDown === undefined ? undefined : say("Alt with the arrow keys moves this card")
         }

@@ -81,6 +81,7 @@ export function GridHead({
         key={field.id}
         role="columnheader"
         aria-colindex={at + 2}
+        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
         aria-description={field.description}
         className="at-cell at-head-cell"
         data-still={at < still}
@@ -286,7 +287,6 @@ export function GridHead({
     );
   };
   return (
-    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
     <div className="at-line at-head" role="row" aria-rowindex={1}>
       <div className="at-edge" style={{ width: edgeWidth }}>
         {shutAll === undefined ? null : (

@@ -3663,7 +3663,7 @@ i.at-part[data-at="true"] {
 .at-print .at-numbers thead th {
   position: static;
 }
-/* biome-ignore-start lint/complexity/noImportantStyles: this has to win from the app around it, whatever that says. */
+/* `!important`, because this has to win from the app around it, whatever that says. */
 @media print {
   body:has(.at-print) *:not(.at-print, .at-print *, :has(.at-print)) {
     display: none !important;
@@ -3692,4 +3692,3 @@ i.at-part[data-at="true"] {
     width: auto !important;
   }
 }
-/* biome-ignore-end lint/complexity/noImportantStyles: the rest of the styles have no need for it. */

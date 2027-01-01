@@ -110,7 +110,7 @@ export function ValueInput({
           value={typeof value === "string" ? value : ""}
           onChange={(event) => save(event.currentTarget.value)}
         >
-          <option value="" />
+          <option value="" aria-label={say("blank")} />
           {field.options.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
@@ -227,7 +227,7 @@ function PeopleInput({
           save(event.currentTarget.value === "" ? [] : [event.currentTarget.value])
         }
       >
-        <option value="" />
+        <option value="" aria-label={say("blank")} />
         {all.map(({ id, name }) => (
           <option key={id} value={id}>
             {name}
@@ -309,7 +309,7 @@ export const actOn =
   (edits, says) => {
     const refusal = host.edit(edits, says);
     // Writing what is there already is fine.
-    if (refusal !== undefined && refusal.refused === "no_change") return true;
+    if (refusal?.refused === "no_change") return true;
     if (refusal !== undefined) host.say(refusal.message);
     return refusal === undefined;
   };

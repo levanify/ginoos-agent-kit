@@ -455,7 +455,7 @@ export function Grid({
     bottom = Math.min(lines.length, lineAtHeight(tops, seen.top + seen.height + extra) + 1);
   const wide = leftOf(widths, widths.length) + (mayBuild ? 48 : 0),
     canFill = writing === undefined && pickedFields.some((field) => mayWrite(table, field));
-  const isWhole = range !== undefined && range.left === 0 && range.right === fields.length - 1;
+  const isWhole = range?.left === 0 && range.right === fields.length - 1;
 
   const cellOf = (line: Extract<Line, { kind: "row" }>, lineAt: number, column: number) => {
     const field = fields[column];
@@ -476,6 +476,7 @@ export function Grid({
         role="gridcell"
         aria-colindex={column + 2}
         aria-selected={range !== undefined && isIn(range, lineAt, column)}
+        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA allows it on a `gridcell`, which this rule does not know
         aria-readonly={!mayWrite(table, field)}
         className="at-cell"
         data-at={isAt}
@@ -557,7 +558,6 @@ export function Grid({
   const sumOf = (column: number) => {
     const field = fields[column];
     return field === undefined ? null : (
-      // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
       <div
         key={field.id}
         role="gridcell"
@@ -693,7 +693,6 @@ export function Grid({
             const isPicked = isWhole && lineAt >= range.top && lineAt <= range.bottom,
               color = colorOf(line.row);
             return (
-              // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
               <div
                 key={`${line.group ?? ""} ${line.row.id}`}
                 className="at-line"
@@ -716,9 +715,8 @@ export function Grid({
                   );
                 }}
               >
-                {/** oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the grid itself handles the keys */}
-                {/** oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell */}
-                <div
+                {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell */}
+                <div // oxlint-disable-line jsx-a11y/click-events-have-key-events -- the grid itself handles the keys
                   role="rowheader"
                   className="at-edge"
                   style={{ width: edgeWidth }}
@@ -761,7 +759,6 @@ export function Grid({
             );
           })}
           {!hasSums ? null : (
-            // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
             <div className="at-line at-sums" role="row" aria-rowindex={lines.length + 2}>
               <div className="at-edge" style={{ width: edgeWidth }} />
               {Array.from({ length: columns.still }, (_, index) => sumOf(index))}

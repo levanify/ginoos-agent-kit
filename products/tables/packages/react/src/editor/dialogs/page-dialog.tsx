@@ -99,7 +99,9 @@ export function PageDialog({
         />
         <datalist id="page-groups">
           {groups.map((group) => (
-            <option key={group} value={group} />
+            <option key={group} value={group}>
+              {group}
+            </option>
           ))}
         </datalist>
       </label>

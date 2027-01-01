@@ -59,7 +59,13 @@ function Pages({ host, page: wanted, goTo, extensions = [], foot }: App): ReactN
     screen: { table: undefined, view: undefined },
   };
   const app = (
-    <div className="ao at-editor at-app" onDragOver={keepPage} onKeyDown={undoKeys(host)}>
+    <div
+      // It only hears what its parts leave.
+      role="presentation"
+      className="ao at-editor at-app"
+      onDragOver={keepPage}
+      onKeyDown={undoKeys(host)}
+    >
       <nav
         className="at-app-nav"
         data-color={base.app?.color ?? "gray"}

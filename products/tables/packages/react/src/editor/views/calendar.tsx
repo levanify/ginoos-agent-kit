@@ -231,6 +231,7 @@ function CalendarEvent({
       style={style}
       title={`${name}\n${when}`}
       aria-label={`${name}, ${when}`}
+      // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
       aria-description={drag.mayMove ? dragKeys() : undefined}
       {...drag.hold(row, isTimed ? hourSpot : daySpot, isTimed ? inHours : inDays, () =>
         open(row.id),
@@ -337,8 +338,9 @@ function Week({
       }}
     >
       {left.map(({ day, count }) => (
-        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the plus in the day does the same.
         <div
+          // The plus in the day does the same for the keys.
+          role="presentation"
           key={day}
           className="at-day"
           data-day={day}
@@ -431,8 +433,9 @@ function Hours({
               ))}
             </div>
             {all.map((day) => (
-              // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the plus in the day does the same.
               <div
+                // The plus in the day does the same for the keys.
+                role="presentation"
                 key={day}
                 className="at-hours-day"
                 data-day={day}

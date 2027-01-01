@@ -72,7 +72,7 @@ export function App(): ReactNode {
         <main className="ao aw-door">
           <h1>Agent Tables</h1>
           <p role="alert">{value.why}</p>
-          {value.isAlone ? null : <a href="#">{say("All bases")}</a>}
+          {value.isAlone ? null : <a href="#/">{say("All bases")}</a>}
         </main>
       );
     case "failed":

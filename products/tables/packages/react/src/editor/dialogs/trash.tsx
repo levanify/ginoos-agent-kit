@@ -76,7 +76,7 @@ export function Trash({
                 onChange={(event) => tell({ is: "choose", item, on: event.currentTarget.checked })}
               />
               <span className="at-change">
-                <span>{name === "" ? say("No name") : name}</span>
+                {name === "" ? say("No name") : name}
                 <span className="ao-quiet">
                   {table === ""
                     ? kindNames()[kind]

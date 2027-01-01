@@ -129,6 +129,7 @@ export function List({ act, base, table, view, rows, mayEdit, open, paper }: Vie
               <button
                 type="button"
                 className="ao-press at-outline-name"
+                // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
                 aria-description={
                   above === undefined
                     ? undefined

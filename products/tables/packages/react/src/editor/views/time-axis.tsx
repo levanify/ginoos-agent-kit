@@ -293,6 +293,7 @@ export function TimeBar({
         }}
         title={`${name}\n${how.join(", ")}`}
         aria-label={all.join(", ")}
+        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
         aria-description={drag.mayMove ? dragKeys() : undefined}
         {...drag.hold(
           row,

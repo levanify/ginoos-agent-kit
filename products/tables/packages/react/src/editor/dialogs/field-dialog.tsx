@@ -209,7 +209,9 @@ export function FieldDialog({
               />
               <datalist id="at-symbols">
                 {symbols.map((one) => (
-                  <option key={one} value={one} />
+                  <option key={one} value={one}>
+                    {one}
+                  </option>
                 ))}
               </datalist>
             </label>

@@ -382,8 +382,9 @@ function Bars({
                           ),
                           mark = marks[index];
                         return (
-                          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the arrow keys and Enter of the reader around the bars do the same
                           <i
+                            // The arrow keys and Enter of the reader around the bars do the same.
+                            role="presentation"
                             key={part.key}
                             className="at-part"
                             data-slot={part.slot}

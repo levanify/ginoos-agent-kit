@@ -65,7 +65,7 @@ export function BasePage({
   return (
     <div className="ao aw-base">
       <header className="aw-row aw-bar">
-        <a className="ao-press" href="#" aria-label={say("All bases")}>
+        <a className="ao-press" href="#/" aria-label={say("All bases")}>
           {say("All bases")}
         </a>
         <input

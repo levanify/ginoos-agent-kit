@@ -57,6 +57,7 @@ export function Reader({
             ? say("{chart} Arrow keys read it.", { chart: says })
             : say("{chart} Arrow keys read it, and Enter shows the records.", { chart: says })
         }
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys read the chart, so it takes the focus
         tabIndex={0}
         onKeyDown={onKeyDown}
         onBlur={() => pointTo(undefined)}

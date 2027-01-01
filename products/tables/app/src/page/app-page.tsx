@@ -33,7 +33,7 @@ export function AppPage({
         foot={
           <>
             <Bell me={me.id} />
-            <a href="#">{say("All bases")}</a>
+            <a href="#/">{say("All bases")}</a>
             {opensAsApp(view.base, role) ? null : (
               <a href={`#${id}`}>
                 {atLeast(role, "editor") ? say("Edit this app") : say("Open the base")}

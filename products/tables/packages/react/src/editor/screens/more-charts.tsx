@@ -237,8 +237,9 @@ export function Funnel({ data, open }: ChartProps): ReactNode {
                   {stage.name}
                 </span>
                 <span className="at-bar-track">
-                  {/** oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the arrow keys and Enter of the reader around the parts do the same */}
                   <i
+                    // The arrow keys and Enter of the reader around the parts do the same.
+                    role="presentation"
                     className="at-part"
                     data-slot={1}
                     data-at={index === at}

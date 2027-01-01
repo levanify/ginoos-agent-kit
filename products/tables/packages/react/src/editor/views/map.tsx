@@ -332,9 +332,11 @@ function Placed({
         }}
         className="at-map-sheet"
         aria-label={sayCount(pins.length, "Map with {count} record", "Map with {count} records")}
+        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
         aria-description={say(
           "The arrow keys move it, plus and minus zoom, and Home shows everything",
         )}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys move the map, so it takes the focus
         tabIndex={0}
         data-moving={dragged !== undefined}
         onPointerDown={down}
@@ -376,6 +378,7 @@ function Placed({
                     data-color={color}
                     title={first.name}
                     aria-label={first.name}
+                    // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- ARIA 1.3 allows `aria-description` everywhere
                     aria-description={
                       mayMove ? say("Alt with the arrow keys moves this pin") : undefined
                     }
