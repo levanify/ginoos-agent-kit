@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Stream } from "effect";
-import { TestClock } from "effect/testing";
+import { vi } from "vitest";
 import { Harness, harnessLayer } from "../src/effect.ts";
 
 const line = (seq: number) => `data: ${JSON.stringify({ seq, type: "notice" })}\n\n`;
@@ -62,22 +62,19 @@ it.live("gives each event once and in order, also over a lost connection", () =>
   }).pipe(Effect.provide(layer));
 });
 
-it.effect.each([
+it.live.each([
   ["while nothing happens", 1, () => serverOf(stream([1], false))],
   ["before the next try", 3, () => serverOf(async () => new Response(null, { status: 503 }))],
   ["before the server has answered", 1, () => serverOf(never)],
 ] as const)("stops listening at once, %s", ([, times, serve]) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { layer, heard, asked, ended } = serve();
   return Effect.gen(function* () {
     const listening = yield* (yield* Harness)
       .events("c")
       .pipe(Stream.runDrain, Effect.forkChild({ startImmediately: true }));
     yield* heard;
-    while (asked.length < times) {
-      yield* TestClock.adjust(100);
-      // The answer of the server comes by itself, and not with the time.
-      yield* Effect.promise(() => new Promise((done) => setImmediate(done)));
-    }
+    while (asked.length < times) yield* Effect.promise(() => vi.advanceTimersByTimeAsync(50));
     // Here time stands still, so this would not end if it waited for any.
     yield* Fiber.interrupt(listening);
     expect(ended()).toBe(asked.length);
