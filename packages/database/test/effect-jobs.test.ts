@@ -143,9 +143,12 @@ test(
     const { run, work } = await place(t);
     const once = job({ ...render, tries: 1 });
     const state = () => run(jobs((all) => all.state(once, "v:1")));
-    const stop = await work(once, () => Effect.never);
+    const begun = Promise.withResolvers<void>();
+    const stop = await work(once, () => Effect.andThen(Effect.sync(begun.resolve), Effect.never));
     await run(jobs((all) => all.offer(once, cut, { id: "v:1" })));
-    await until(async () => (await state()) === "running");
+    // The queue fetches a job before a worker has it, and calls it running from then on.
+    await begun.promise;
+    assert.equal(await state(), "running");
     await stop();
     assert.equal(await state(), "waiting");
     // So `tries: 1` does not mean that it starts only once.
@@ -199,17 +202,16 @@ test("Several workers share the jobs, each job goes to one, and a slow one has a
 
 test(
   "A handler that cannot be stopped does not hold up the end of the process",
-  { timeout: 18_000 },
+  { timeout: 30_000 },
   async (t) => {
     const url = await newUrl(t);
     const scope = Effect.runSync(Scope.make());
-    let isRunning = false;
+    const begun = Promise.withResolvers<void>();
+    const ended = Promise.withResolvers<void>();
     const stubborn = Jobs.worker(render, () =>
       Effect.andThen(
-        Effect.sync(() => {
-          isRunning = true;
-        }),
-        Effect.uninterruptible(Effect.sleep("20 seconds")),
+        Effect.sync(begun.resolve),
+        Effect.uninterruptible(Effect.promise(() => ended.promise)),
       ),
     );
     const all = stubborn.pipe(
@@ -220,8 +222,9 @@ test(
     await Effect.runPromise(
       jobs((each) => each.offer(render, cut, { id: "v:1" })).pipe(Effect.provideContext(context)),
     );
-    await until(() => isRunning);
+    await begun.promise;
     await Effect.runPromise(Scope.close(scope, Exit.void));
+    ended.resolve();
   },
 );
 
