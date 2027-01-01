@@ -749,7 +749,7 @@ const table = () => {
 };
 const flat = (text) => text.replace(/-{3,}/g, "---").replace(/[ \t]+/g, " ").replace(/\n\s*\n/g, "\n").trim();
 /** What the new tools read: the linter, and the compiler for the unstable parts of Effect. Each with what has to be in it. */
-const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), ownEdge, isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))) } : undefined;
+const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), isPlain, skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), ownEdge, isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))) } : undefined;
 const made = places ? [[lintSettings, newWay.settingsFor(topRules, places, jsonc(read(lintSettings)), !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", newWay.EFFECT]])] : [];
 if (process.argv.includes("--write") && settings.map && !problems.some(([rule]) => rule === "map")) {
   // A short list stands on one line, as formatters write it.

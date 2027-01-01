@@ -23,6 +23,8 @@ export interface Places {
   readonly map: readonly { readonly path: string; readonly kind: string }[];
   readonly old: readonly string[];
   readonly plain: readonly string[];
+  /** Whether an entry of `plain` holds for this path. The standard says it, so that both read it in the same way. */
+  readonly isPlain: (path: string) => boolean;
   readonly skip: readonly string[];
   readonly shared: readonly string[];
   readonly ownEdge?: string | undefined;
@@ -135,8 +137,7 @@ const rulesFor = (top: Config, places: Places, path: string): Rules => {
     Object.fromEntries(rules.map((rule): [string, Level] => [rule, "off"]));
   const loose = Object.keys(inTests).filter((rule) => isOff(inTests[rule]));
   if (kind === "script") return off(loose);
-  const plain = places.plain.find((start) => under(start, path));
-  const isPlain = plain !== undefined && closest(places.map, plain)?.kind === kind;
+  const isPlain = places.isPlain(path);
   if (places.old.some((start) => under(start, path)) || (isPlain && kind !== "rules"))
     return off(loose.filter((rule) => /^(effecttsgo|kit)\//.test(rule)));
   const isShared = places.shared.some((start) => under(start, path));
