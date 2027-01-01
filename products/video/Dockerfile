@@ -8,11 +8,12 @@ COPY packages/ packages/
 COPY products/access/package.json products/access/tsconfig.json products/access/effect.json products/access/
 COPY products/access/packages/client/ products/access/packages/client/
 COPY products/video/ products/video/
+# ONE_PART: the packages that it uses are built below, and the others not at all.
 # A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
 RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     npm install --global "$(node -p 'require("./package.json").packageManager')" --no-audit --no-fund && \
-    pnpm install --frozen-lockfile --filter "@agent-video/sdk..."
+    ONE_PART=1 pnpm install --frozen-lockfile --filter "@agent-video/sdk..."
 RUN pnpm --filter "@agent-video/sdk^..." run build && node scripts/deploy.mjs @agent-video/sdk /out
 
 FROM node:26-bookworm-slim
