@@ -31,9 +31,8 @@ It needs FFmpeg and Chromium. Studio is at `http://127.0.0.1:19675/studio`, with
 | `pnpm links` | Kanban, CRM and Harness | |
 | `pnpm pilot` | Office and Sites | Docker. Stop the demo first |
 
-They start everything on this computer with temporary data, and use the checkouts next to this repository.
-[pilot/revisions.txt](../pilot/revisions.txt) has the commits that are known to work together. CI uses these for each
-change, and the newest of all products every night.
+They start the products of this repository on this computer, with temporary data. CI runs the first two when Kit or a
+shared package changes, and every night. `pilot/products.mjs` says how each product is opened.
 
 ## Desktop acceptance check
 

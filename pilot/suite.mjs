@@ -26,14 +26,14 @@ export async function withSuite(port, scenario) {
   process.env.AGENT_MEMORY_HOME = join(folder, "memory");
   const close = [];
   try {
-    await scenario(await startSuite(port, close));
+    await scenario(await startSuite(port, folder, close));
   } finally {
     for (const stop of close.reverse()) await stop();
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
-async function startSuite(port, close) {
+async function startSuite(port, folder, close) {
   const url = host(port);
   const access = host(port + 1);
   let next = port + 2;
@@ -69,7 +69,7 @@ async function startSuite(port, close) {
 
   const products = {};
   const recorders = [];
-  /** Connects a product and lets everybody in the organization use it. `make` starts it. */
+  /** Connects a product and lets everybody in the organization use it. `make` starts it, such as one of products.mjs. */
   async function add(name, make) {
     const at = next++;
     const origin = host(at);
@@ -79,12 +79,15 @@ async function startSuite(port, close) {
       ...{ origin, project: name, resource: project.resource, scopes: ["read", "write"] },
       settings: { id: project.id, secret: project.secret, url: access },
     });
-    const { app, stop } = await make({ origin, people, settings: settings(project) });
+    const { app, stop, ...more } = await make({
+      ...{ origin, people, folder, person, organization: org, settings: settings(project) },
+    });
     recorders.push(people);
     close.push(stop);
     await listen(at, (request) => app.fetch(request));
     await world.permit(project, `organization:${org}`);
     products[name] = project;
+    return more;
   }
 
   const logs = [];

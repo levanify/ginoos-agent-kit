@@ -4,25 +4,21 @@
  * does, and counts what a model gets to see. Agent Access is a stand-in, and no model is called. A token is taken for 4
  * characters, which is enough to compare.
  *
- * The products are the folders beside this one (`pnpm siblings`), or those in the folder that `PRODUCTS` names. The
- * script in package.json passes that folder on, so with `--against <ref>` an older Kit gets the same products as today.
- * Office is not in it, because it needs containers.
+ * `--against <ref>` also runs the products of that version. Office is not in it, because it needs containers.
  */
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { serve } from "@hono/node-server";
 
-const { BENCH_OUT, BENCH_VERSION, BENCH_MACHINE, PRODUCTS } = process.env;
-if (!BENCH_OUT || !PRODUCTS) throw Error("Run it with `pnpm bench`");
-const folderOf = (product: string) => resolve(PRODUCTS, `agent-${product}-sdk`);
-const load = (product: string, file: string) => import(join(folderOf(product), file));
+const { BENCH_OUT, BENCH_VERSION, BENCH_MACHINE } = process.env;
+if (!BENCH_OUT) throw Error("Run it with `pnpm bench`");
 
 const home = mkdtempSync(join(tmpdir(), "kit-bench-"));
 // Products must not read or write what this computer's user has.
@@ -30,72 +26,19 @@ process.env.HOME = home;
 process.env.AGENT_MEMORY_HOME = join(home, "memory");
 process.on("exit", () => rmSync(home, { recursive: true, force: true }));
 
+interface App {
+  fetch(request: Request): Response | Promise<Response>;
+}
 interface Start {
   origin: string;
   people: Pretend;
   person: string;
   organization: string;
+  folder: string;
 }
-interface App {
-  fetch(request: Request): Response | Promise<Response>;
-}
-const database = ":memory:";
-/** As in pilot/, each without a model and without anything in it. */
-const products: Record<string, (start: Start) => Promise<App>> = {
-  async tables({ origin, people }) {
-    const { createTables } = await load("tables", "packages/server/src/index.ts");
-    return createTables({ people, database, origin }).app;
-  },
-  async whiteboard({ origin, people }) {
-    const { createWhiteboard } = await load("whiteboard", "packages/server/src/index.ts");
-    return createWhiteboard({ people, database, origin }).app;
-  },
-  async video({ origin, people }) {
-    const { createVideo } = await load("video", "src/server.ts");
-    return createVideo({ people, database, origin }).app;
-  },
-  async brain({ origin, people, person, organization }) {
-    const { createApp, createBrain, openDb } = await load("brain", "src/index.ts");
-    const db = await openDb("memory:");
-    await createBrain(db, await people.identity(person), { name: "Research", organization });
-    const models = { organiser: null, embedder: null };
-    return createApp({ db, models, origin, people, webDir: join(folderOf("brain"), "web") });
-  },
-  async memory({ origin, people }) {
-    const { createApp, Service } = await load("memory", "src/server/index.ts");
-    const service = await Service.open({ database: "memory:", people });
-    return createApp({ service, origin, people, webDir: join(folderOf("memory"), "web") });
-  },
-  async kanban({ origin, people }) {
-    const { application } = await load("kanban", "dist/http.js");
-    const { Kanban } = await load("kanban", "dist/index.js");
-    return application(new Kanban(), people, origin);
-  },
-  async crm({ origin, people }) {
-    const { application } = await load("crm", "dist/src/http.js");
-    const { Database } = await load("crm", "dist/src/database.js");
-    return application(new Database(database), origin, people);
-  },
-  async sites({ origin, people }) {
-    const { createPlatform } = await load("sites", "packages/core/src/index.ts");
-    const { migrateAll } = await load("sites", "targets/node/src/server.ts");
-    const { openSqlite } = await load("sites", "targets/node/src/sqlite.ts");
-    const { fileBlobs } = await load("sites", "targets/node/src/blobs/files.ts");
-    const { createOutbound } = await load("sites", "targets/node/src/outbound.ts");
-    const db = openSqlite(join(home, "sites.db"));
-    await migrateAll(db);
-    const ports = {
-      control: db,
-      siteData: () => db,
-      blobs: fileBlobs(join(home, "sites")),
-      outbound: createOutbound(),
-      now: () => new Date(),
-      defer: () => {},
-    };
-    const masterKey = Buffer.alloc(32).toString("base64");
-    return createPlatform(ports, { appOrigin: origin, sitesHost: "sites.test", masterKey }, people);
-  },
-};
+// By a name that the compiler does not follow: the products have compiler settings of their own.
+const { open: products }: { open: Record<string, (start: Start) => Promise<{ app: App }>> } =
+  await import(join(import.meta.dirname, "../pilot/products.mjs"));
 
 /** Listens on a free port. What answers can come later, because it has to know its address. */
 async function listen(answer: App["fetch"]) {
@@ -109,7 +52,6 @@ async function listen(answer: App["fetch"]) {
 
 const scopes = ["read", "write", "publish"] as const;
 const open: object[] = [];
-const versions: string[] = [];
 for (const [handle, start] of Object.entries(products)) {
   const running: { app?: App } = {};
   const origin = await listen(
@@ -128,12 +70,10 @@ for (const [handle, start] of Object.entries(products)) {
   };
   const organization = people.organization("Team");
   const { id: person } = people.person("Ann", organization);
-  running.app = await start({ origin, people, person, organization });
+  ({ app: running.app } = await start({ origin, people, person, organization, folder: home }));
   const token = people.allow(person, { organization, scopes });
   const pass = { token, expiresAt: new Date(Date.now() + 600_000).toISOString() };
   open.push({ handle, name: handle, resource, personal, scopes, pass });
-  const at = execFileSync("git", ["-C", folderOf(handle), "describe", "--always", "--dirty"]);
-  versions.push(`${handle} ${at.toString().trim()}`);
 }
 
 const access = await listen((request) => {
@@ -245,7 +185,7 @@ writeFileSync(
     form: "synthetic",
     question: "How much must a model read before it does anything?",
     data: {
-      source: `evals/tools.ts with ${versions.join(", ")}`,
+      source: "evals/tools.ts, with the products of the same commit",
       version: "1",
       licence: "Apache-2.0",
     },

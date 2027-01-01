@@ -27,10 +27,9 @@ npm install --global pnpm@10.34.11   # with the Node version in .node-version
 pnpm install
 pnpm check       # the standard, the linter with types, and tests: run this before you finish. CI runs the same
 pnpm format      # fixes what it can
-pnpm siblings    # puts the products next to this repository, for the pilot
 pnpm suite       # Tables, Whiteboard, Brain, Memory and Video through Kit, with their panels
 pnpm links       # Kanban, CRM and Harness
-pnpm bench       # how much a model must read of all tools, by product and tool. Needs the products beside this folder
+pnpm bench       # how much a model must read of all tools, by product and tool
 pnpm pilot       # Office and Sites. Needs Docker
 ```
 
