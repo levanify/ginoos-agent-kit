@@ -1,5 +1,11 @@
 # Changes
 
+## 0.5.1 (1 January 2027)
+
+Fixed: when a program that serves Video itself closes it while a change is under way, whoever sent the change now
+hears that it may have been saved. Before, they heard "Try again soon". An agent gets a proper answer to its call, and
+the log has a line for each request that was cut off. Nothing has to be set, and nothing that is stored changes.
+
 ## 0.5.0 (1 January 2027)
 
 **Before you upgrade:** copy the database first. Then stop every server of 0.4.0 that uses it, and only then start the new
