@@ -221,7 +221,7 @@ test("of two racing creates, or two updates from the same rev, one is refused", 
   const { data, editor } = await dataFixture({ items: {} });
   const outcome = async (write: Write) =>
     (await Promise.allSettled([data.write(editor, [write]), data.write(editor, [write])]))
-      .map((one) => (one.status === "fulfilled" ? "stored" : one.reason.code))
+      .map((one) => (one.status === "fulfilled" ? "stored" : String(one.reason.code)))
       .sort();
   expect(await outcome(create("items", "a"))).toEqual(["conflict", "stored"]);
   expect(await outcome({ op: "update", collection: "items", id: "a", data: {}, rev: 1 })).toEqual([

@@ -2,9 +2,9 @@ import type { ArchivedDocument } from "@agent-sites/format";
 import { Effect, Layer, Option, Stream } from "effect";
 import { attribute, requireScope } from "../actors.ts";
 import { Data, type DataContext, type DataService } from "../contracts.ts";
-import { all, first, run, sql } from "../db/sql.ts";
+import { all, first, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
-import { SiteData, type Sql, type SqlResult } from "../ports.ts";
+import { SiteData, type Sql } from "../ports.ts";
 import { storedBy } from "../stored.ts";
 import { canAccess, denied, isDeclared, isEditor, rulesOf, undeclared } from "./access.ts";
 import { type DocumentRow, parsedData, toDocument } from "./documents.ts";
@@ -46,16 +46,13 @@ const make = Effect.gen(function* () {
       const author = seesAll ? null : idOf(ctx);
       const compiled = yield* compileQuery(ctx.siteId, collection, query, author);
       // One batch, so that the total and the page describe the same moment.
-      const [page, total] = (yield* run(dbOf(ctx), [compiled.page, compiled.total])) as [
-        SqlResult<unknown>,
-        SqlResult<unknown>,
-      ] as [SqlResult<PageRow>, SqlResult<{ n: number }>];
-      const rows = page.rows.slice(0, compiled.limit);
+      const [page, total] = yield* run(dbOf(ctx), [compiled.page, compiled.total]);
+      const rows = rowsOf<PageRow>(page).slice(0, compiled.limit);
       const last = rows.at(-1);
       return {
         documents: rows.map((row) => toDocument(row, idOf(ctx))),
         nextCursor: last && last.found > rows.length ? compiled.cursorAfter(last) : null,
-        total: total.rows[0]?.n ?? 0,
+        total: rowsOf<{ n: number }>(total)[0]?.n ?? 0,
       };
     }),
 

@@ -1,7 +1,7 @@
 import type { Principal } from "@agent-access/client";
 import { Effect, Layer, Result } from "effect";
 import { attribute, requireScope, roleIn } from "../actors.ts";
-import { type Actor, type Role, Sites, type SitesService } from "../contracts.ts";
+import { type Actor, Sites, type SitesService } from "../contracts.ts";
 import { guard, guarded, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { newId } from "../ids.ts";
@@ -110,8 +110,11 @@ const make = Effect.gen(function* () {
       const sites = yield* access.sitesOf(actor, sql`sites.trashed_at IS NULL`);
       sites.sort((a, b) => (a.updatedAt > b.updatedAt ? -1 : 1));
       return yield* Effect.forEach(
-        sites,
-        (site) => access.withRole(site, roleIn(site, actor) as Role),
+        sites.flatMap((site) => {
+          const role = roleIn(site, actor);
+          return role ? [{ site, role }] : [];
+        }),
+        ({ site, role }) => access.withRole(site, role),
         { concurrency: "unbounded" },
       );
     }),

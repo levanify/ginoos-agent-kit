@@ -49,7 +49,9 @@ test("the guide only names library functions that exist, and all of them", async
   const library = await import(`data:text/javascript,${encodeURIComponent(CLIENT_JS)}`);
   const methods = Object.keys(library.collection("stops"));
   const documented = [...GUIDE.client.matchAll(/^\| `(?:await )?(?:stops\.)?(\w+)\(/gm)];
-  expect(documented.map(([, name]) => name).sort()).toEqual([...methods, "batch", "me"].sort());
+  expect(documented.map(([, name = ""]) => name).sort()).toEqual(
+    [...methods, "batch", "me"].sort(),
+  );
 });
 
 test("instructions fit, and both starters are complete and small", async () => {

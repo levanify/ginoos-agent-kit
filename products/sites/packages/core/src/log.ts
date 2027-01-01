@@ -33,8 +33,9 @@ const stacks = (cause: Cause.Cause<unknown>) =>
 /** Plain lines, as whoever runs the server has always read them. */
 export const logs = Logger.layer([
   Logger.withConsoleError(
-    Logger.make(({ message, cause }) =>
-      [...(Array.isArray(message) ? message : [message]), ...stacks(cause)].join(" "),
-    ),
+    Logger.make(({ message, cause }) => {
+      const said: unknown[] = Array.isArray(message) ? message : [message];
+      return [...said, ...stacks(cause)].join(" ");
+    }),
   ),
 ]);

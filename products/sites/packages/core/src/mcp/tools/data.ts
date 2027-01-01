@@ -241,7 +241,7 @@ export const dataTools = {
       const written = requested.map(({ op, collection, id }, index) => ({
         op,
         collection,
-        id: results[index]?.id ?? (id as string),
+        id: results[index]?.id ?? id ?? "",
         rev: results[index]?.rev ?? null,
       }));
       return {

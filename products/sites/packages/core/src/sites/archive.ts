@@ -9,7 +9,7 @@ import { type ArchivePlace, archiveLayout, isArchiveJunk, LIMITS } from "@agent-
 import { Cause, Effect, Result, Schema, Stream } from "effect";
 import { createTarDecoder, createTarPacker, type TarHeader } from "modern-tar";
 import { isSiteError, refuse, type SiteError } from "../errors.ts";
-import { attempt, certain } from "../library.ts";
+import { attempt, certain, plainBytes } from "../library.ts";
 
 /**
  * Stops a decompression bomb. The part over the two limits is room for folders like node_modules,
@@ -59,7 +59,7 @@ function streamOf(body: Uint8Array): ReadableStream<BufferSource> {
   return new ReadableStream({
     pull(controller) {
       if (at >= body.length) return controller.close();
-      controller.enqueue(body.subarray(at, at + SLICE) as BufferSource);
+      controller.enqueue(plainBytes(body.subarray(at, at + SLICE)));
       at += SLICE;
     },
   });
@@ -278,6 +278,7 @@ export const writeArchive = (entries: Stream.Stream<ArchiveEntry, SiteError>, mo
         return Stream.fromReadableStream({
           evaluate: () =>
             readable.pipeThrough(
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the packer gives bytes of one thread, and its type does not say so
               new CompressionStream("gzip") as ReadableWritablePair<Uint8Array, Uint8Array>,
             ),
           onError: (cause) => new Unreadable({ cause }),

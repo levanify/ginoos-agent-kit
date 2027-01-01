@@ -28,7 +28,8 @@ const layer = Layer.unwrap(
     platformLayer.pipe(
       Layer.provideMerge(Layer.succeed(Settings, config)),
       Layer.provideMerge(peopleLayer(config, { waitUntil })),
-      Layer.provideMerge(portsLayer(env as unknown as Bindings)),
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- wrangler.jsonc binds them, and Cloudflare does not say so in a type
+      Layer.provideMerge(portsLayer(env as Bindings)),
     ),
   ),
 ).pipe(Layer.provide(ConfigProvider.layer(providerOf(settings))));

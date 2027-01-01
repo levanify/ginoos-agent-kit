@@ -73,7 +73,8 @@ function refused(refusal: Refusal, api: boolean): Response {
   const details = isSiteError(refusal) ? refusal.details : {};
   if (!api) return page({ status, title: TITLES[status] ?? "That did not work", text: message });
   const wait = details.retryAfterSeconds;
-  const headers: Record<string, string> = wait ? { "retry-after": String(wait) } : {};
+  const headers: Record<string, string> =
+    typeof wait === "number" ? { "retry-after": String(wait) } : {};
   return json({ error: { ...details, code, message } }, status, headers);
 }
 

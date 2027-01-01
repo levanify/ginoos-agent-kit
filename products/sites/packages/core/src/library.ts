@@ -17,6 +17,15 @@ export const attempt = <A>(
 export const certain = <A>(work: (signal: AbortSignal) => PromiseLike<A>): Effect.Effect<A> =>
   Effect.catchTag(attempt(work), "LibraryFailed", ({ cause }) => Effect.die(cause));
 
+/**
+ * The same bytes for what takes those of one thread only, such as `Response`. They are nearly always
+ * of one, and then nothing is copied.
+ */
+export const plainBytes = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes);
+
 /** Lets go of an answer that nobody reads to its end. */
 export const discard = ({ body }: Response): Effect.Effect<void> =>
   body ? certain(() => body.cancel()) : Effect.void;

@@ -15,12 +15,13 @@ export const change = Effect.fnUntraced(function* (visit: Visit, id: string, for
   const here = `/sites/${id}`;
   switch (form.get("do")) {
     case "approve-agent": {
+      const address = form.get("address");
       yield* sites.approvePublication(
         user,
         id,
         Number(form.get("version")),
         Number(form.get("live")) || null,
-        String(form.get("address")),
+        typeof address === "string" ? address : "",
       );
       return done(here, "approved");
     }

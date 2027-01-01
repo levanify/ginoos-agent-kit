@@ -1,10 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
-import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { ReadableStream as WebStream } from "node:stream/web";
 import { certain, discard } from "@agent-sites/core";
 import { Effect, FiberSet } from "effect";
+import { fromWeb, toWeb } from "./streams.ts";
 
 /** As long as an upload link lasts: the 5 minutes of Node cut off a large site on a slow line. */
 const REQUEST_MS = 15 * 60_000;
@@ -45,7 +43,8 @@ export const serveHttp = Effect.fnUntraced(function* <R>(
     }),
     () => close(server),
   );
-  return { port: (server.address() as AddressInfo).port, server };
+  const address = server.address();
+  return { port: typeof address === "object" && address ? address.port : options.port, server };
 });
 
 /** Stops accepting, and waits for the requests under way. */
@@ -129,7 +128,7 @@ function toRequest(
     method,
     headers,
     signal,
-    body: hasBody ? (Readable.toWeb(incoming) as ReadableStream) : null,
+    body: hasBody ? toWeb(incoming) : null,
     duplex: "half",
   } as RequestInit);
 }
@@ -151,5 +150,5 @@ const send = Effect.fnUntraced(function* (
     return;
   }
   outgoing.flushHeaders();
-  yield* certain(() => pipeline(Readable.fromWeb(body as WebStream), outgoing));
+  yield* certain(() => pipeline(fromWeb(body), outgoing));
 });

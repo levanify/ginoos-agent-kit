@@ -59,6 +59,7 @@ function postgresSql(db: Database["Service"]): Sql {
 const resultOf = (text: string, { rows, count }: Rows<Row>): SqlResult => ({
   rows: rows.map(
     (row) =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- our tables have only texts, numbers and booleans
       Object.fromEntries(
         Object.entries(row).map(([name, value]) => [
           name,

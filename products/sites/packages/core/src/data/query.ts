@@ -271,17 +271,19 @@ function readCursor(
   orderBy: string,
   direction: string,
 ): Result.Result<[string, string], SiteError> {
-  const cursor = Result.try(() =>
+  const cursor: unknown = Result.try(() =>
     new TextDecoder().decode(Uint8Array.from(atob(text), (char) => char.charCodeAt(0))),
   ).pipe(Result.flatMap(parseJson), Result.getOrNull);
-  if (
-    Array.isArray(cursor) &&
-    cursor.length === 4 &&
-    cursor.every((part) => typeof part === "string" && isStorableText(part)) &&
-    ID.test(cursor[3])
-  ) {
-    const [cursorOrder, cursorDirection, key, id] = cursor as Cursor;
-    if (cursorOrder === orderBy && cursorDirection === direction) return Result.succeed([key, id]);
+  const parts: unknown[] = Array.isArray(cursor) ? cursor : [];
+  if (parts.length === 4 && parts.every((part) => typeof part === "string")) {
+    const [cursorOrder, cursorDirection, key = "", id = ""] = parts;
+    if (
+      isStorableText(key) &&
+      ID.test(id) &&
+      cursorOrder === orderBy &&
+      cursorDirection === direction
+    )
+      return Result.succeed([key, id]);
   }
   return Result.fail(
     invalid(

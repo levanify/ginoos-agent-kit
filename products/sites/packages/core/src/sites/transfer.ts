@@ -8,7 +8,6 @@ import {
   FORMAT_VERSION,
   LIMITS,
   MANIFEST_PATH,
-  type Manifest,
 } from "@agent-sites/format";
 import { Effect, Exit, Layer, Option, Result, Semaphore, Stream } from "effect";
 import { requireScope } from "../actors.ts";
@@ -317,13 +316,15 @@ const make = Effect.gen(function* () {
             manifest = yield* Effect.fromResult(readManifest(new TextDecoder().decode(bytes)));
         }),
       );
+      if (!manifest)
+        return yield* Effect.die(new Error("checkFiles lets nothing without a site.json through."));
       const stored = new Set(current.map(([, entry]) => entry.hash));
       const announced = yield* storeFiles(archive, site.id, files, stored);
       return yield* versions.saveVersion(actor, site, {
         baseVersion,
         announced,
         message,
-        manifest: manifest as Manifest, // checkFiles made sure that there is a site.json.
+        manifest,
         files: new Map([...kept, ...files]),
       });
     }),

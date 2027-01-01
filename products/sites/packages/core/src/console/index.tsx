@@ -23,7 +23,8 @@ const FIXED: Record<string, PageHandler> = {
 };
 
 function route(path: string): PageHandler | null {
-  if (Object.hasOwn(FIXED, path)) return FIXED[path] as PageHandler;
+  const fixed = Object.hasOwn(FIXED, path) ? FIXED[path] : undefined;
+  if (fixed) return fixed;
   const [, id, collection] = /^\/sites\/([a-z0-9_-]+)(?:\/data\/([a-z0-9_-]+))?$/.exec(path) ?? [];
   if (!id) return null;
   return collection ? dataPage(id, collection) : sitePage(id);

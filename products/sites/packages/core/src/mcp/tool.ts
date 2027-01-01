@@ -47,10 +47,10 @@ interface Definition<
   kit?: Omit<KitTool, "v" | "scope">;
   input: I;
   output: O;
-  run(
+  run: (
     input: InputOf<I>,
     agent: AgentActor,
-  ): Effect.Effect<{ text: string; data: O["Type"]; items?: KitItem[] }, SiteError, R>;
+  ) => Effect.Effect<{ text: string; data: O["Type"]; items?: KitItem[] }, SiteError, R>;
 }
 
 /** Wrong input is told first, then a missing permission, and only then is anything done. */
@@ -89,6 +89,7 @@ const DRAFT = "https://json-schema.org/draft/2020-12/schema";
 
 export function dress(made: Tool, { name, title, opensPanel, hidden }: About): Tool {
   const most = LONG[name];
+  const ui = made._meta?.ui;
   return {
     ...made,
     inputSchema: { $schema: DRAFT, ...made.inputSchema },
@@ -98,7 +99,7 @@ export function dress(made: Tool, { name, title, opensPanel, hidden }: About): T
       ...made._meta,
       ...(most && { "anthropic/maxResultSizeChars": most }),
       ...(opensPanel &&
-        !hidden && { ui: { ...(made._meta?.ui as object), visibility: ["model"] } }),
+        !hidden && { ui: { ...(typeof ui === "object" && ui), visibility: ["model"] } }),
     },
   };
 }

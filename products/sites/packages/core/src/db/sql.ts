@@ -12,8 +12,13 @@ export function sql(strings: TemplateStringsArray, ...params: SqlValue[]): State
 export const run = (db: Sql, statements: Statement[]): Effect.Effect<SqlResult[]> =>
   Effect.catchTag(db.batch(statements), "GuardFailed", (failed) => Effect.die(failed));
 
+/** The rows of one statement. Our own statement says which columns they have. */
+export const rowsOf = <Row>(result: SqlResult | undefined): Row[] =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what is in our tables was checked before it was stored
+  (result?.rows ?? []) as Row[];
+
 export const all = <Row>(db: Sql, statement: Statement): Effect.Effect<Row[]> =>
-  Effect.map(run(db, [statement]), ([result]) => (result as SqlResult<Row>).rows);
+  Effect.map(run(db, [statement]), ([result]) => rowsOf<Row>(result));
 
 export const first = <Row>(db: Sql, statement: Statement): Effect.Effect<Row | null> =>
   Effect.map(all<Row>(db, statement), ([row]) => row ?? null);

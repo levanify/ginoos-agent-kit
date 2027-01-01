@@ -435,5 +435,5 @@ test("the catalogue has every address that the code answers", () => {
 
   const buttons = [...code("console/pages/site-actions.ts").matchAll(/case "([\w-]+)"/g)];
   const listed = Object.keys(examples).flatMap((name) => / do=(.*)/.exec(name)?.[1] ?? []);
-  expect(buttons.map(([, action]) => action).sort()).toEqual(listed.sort());
+  expect(buttons.map(([, action = ""]) => action).sort()).toEqual(listed.sort());
 });

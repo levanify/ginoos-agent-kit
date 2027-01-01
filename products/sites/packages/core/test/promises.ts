@@ -8,6 +8,7 @@ import {
   Layer,
   ManagedRuntime,
   Redacted,
+  Result,
   Schema,
   Scope,
   type Context as Services_,
@@ -107,9 +108,19 @@ export interface Context {
 
 /** Waits for a stand-in, which refuses with our errors. Whatever else goes wrong in it is a defect. */
 const attempt = <A>(work: () => PromiseLike<A>): Effect.Effect<A, SiteError> =>
-  Effect.tryPromise({ try: work, catch: (error) => error }).pipe(
-    Effect.catch((error) => (isSiteError(error) ? Effect.fail(error) : Effect.die(error))),
-  );
+  expecting(work, isSiteError);
+const expecting = <A, E>(
+  work: () => PromiseLike<A>,
+  isExpected: (error: unknown) => error is E,
+): Effect.Effect<A, E> =>
+  Effect.promise(async () => {
+    try {
+      return Result.succeed(await work());
+    } catch (error) {
+      if (isExpected(error)) return Result.fail(error);
+      throw error;
+    }
+  }).pipe(Effect.flatMap(Effect.fromResult));
 
 type Runs = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
 
@@ -180,12 +191,7 @@ const lateSql = (find: () => Sql): SqlService => ({
   get dialect() {
     return find().dialect;
   },
-  batch: (statements) =>
-    Effect.tryPromise({ try: () => find().batch(statements), catch: (error) => error }).pipe(
-      Effect.catch((error) =>
-        Schema.is(GuardFailed)(error) ? Effect.fail(error) : Effect.die(error),
-      ),
-    ),
+  batch: (statements) => expecting(() => find().batch(statements), Schema.is(GuardFailed)),
 });
 
 /** The other way round: the driver of a cloud, for tests that wait for promises. */

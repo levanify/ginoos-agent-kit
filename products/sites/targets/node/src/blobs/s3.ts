@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { attempt, type Blobs, certain, LibraryFailed } from "@agent-sites/core";
+import { attempt, type Blobs, certain, LibraryFailed, plainBytes } from "@agent-sites/core";
 import { AwsClient } from "aws4fetch";
 import { Cache, Cause, Clock, Effect, Exit, Redacted, Schedule, Schema } from "effect";
 import {
@@ -29,7 +29,7 @@ export function s3Blobs(
       ...(sessionToken && { sessionToken: Redacted.value(sessionToken) }),
       ...{ region, service: "s3", retries: 4 },
     });
-    const init = { method, body: (body as BodyInit) ?? null };
+    const init = { method, body: body ? plainBytes(body) : null };
     const answer = yield* attempt((signal) =>
       client.fetch(`${base}/${path}`, { ...init, signal }).then(whole),
     ).pipe(

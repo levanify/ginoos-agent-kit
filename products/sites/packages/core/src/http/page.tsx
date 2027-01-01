@@ -17,24 +17,24 @@ export function page(content: PageContent): Response {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${<title>{title}</title>}
+${String(<title>{title}</title>)}
 <style>
 ${STYLES}</style>
 </head>
 <body>
 <main>
-${<h1>{title}</h1>}
-${<p>{text}</p>}
+${String(<h1>{title}</h1>)}
+${String(<p>{text}</p>)}
 ${
-  link ? (
-    <p>
-      <a href={link.href}>{link.label}</a>
-    </p>
-  ) : (
-    ""
-  )
+  link
+    ? String(
+        <p>
+          <a href={link.href}>{link.label}</a>
+        </p>,
+      )
+    : ""
 }
-${form ? <Form {...form} /> : ""}
+${form ? String(<Form {...form} />) : ""}
 </main>
 </body>
 </html>

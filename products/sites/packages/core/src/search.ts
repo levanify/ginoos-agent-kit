@@ -8,11 +8,11 @@ export function find(text: string, wanted: string, limit: number): number[] {
   // For each start of `wanted`, how much of it could already be the start of another match.
   const overlap = new Int32Array(wanted.length);
   const extend = (matched: number, code: number) => {
-    while (matched && wanted.charCodeAt(matched) !== code) matched = overlap[matched - 1] as number;
+    while (matched && wanted.charCodeAt(matched) !== code) matched = overlap[matched - 1] ?? 0;
     return wanted.charCodeAt(matched) === code ? matched + 1 : 0;
   };
   for (let i = 1; i < wanted.length; i++)
-    overlap[i] = extend(overlap[i - 1] as number, wanted.charCodeAt(i));
+    overlap[i] = extend(overlap[i - 1] ?? 0, wanted.charCodeAt(i));
 
   const found: number[] = [];
   for (let i = 0, matched = 0; i < text.length && found.length < limit; i++) {

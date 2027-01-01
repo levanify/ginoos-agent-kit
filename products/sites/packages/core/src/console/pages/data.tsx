@@ -51,6 +51,7 @@ export const dataPage = (id: string, collection: string): PageHandler =>
             </p>
           </div>
           {page.documents.length > 0 && (
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, and only what has the focus scrolls with the keyboard
             <section class="scroll" tabindex={0} aria-label={`Entries in ${collection}`}>
               <table>
                 <thead>

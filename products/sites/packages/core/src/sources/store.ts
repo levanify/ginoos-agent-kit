@@ -85,7 +85,7 @@ export const store = Effect.fnUntraced(function* (
 
 /** Objects that differ only in the order of their keys give the same text. */
 const canonicalJson = (value: unknown) =>
-  JSON.stringify(value, (_, item) =>
+  JSON.stringify(value, (_, item: unknown) =>
     typeof item === "object" && item !== null && !Array.isArray(item)
       ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
       : item,

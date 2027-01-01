@@ -104,6 +104,7 @@
     "@agent-sites/core need",
     "@agent-sites/core noAnswer",
     "@agent-sites/core peopleLayer",
+    "@agent-sites/core plainBytes",
     "@agent-sites/core providerOf",
     "@agent-sites/core readConfig",
     "@agent-sites/core refuse",

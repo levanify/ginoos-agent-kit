@@ -2,7 +2,7 @@ import { LIMITS, schemaValidator, type TooMuchWork, Work } from "@agent-sites/fo
 import { Effect, Result } from "effect";
 import { attribute, requireScope } from "../actors.ts";
 import type { DataContext, Document, Write } from "../contracts.ts";
-import { chunks, first, guard, run, sql } from "../db/sql.ts";
+import { chunks, first, guard, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import type { Sql } from "../ports.ts";
@@ -93,7 +93,7 @@ export const writeDocuments = Effect.fnUntraced(function* (
           ...result.document,
           rev:
             result.document.rev +
-            (result.isNew ? (start.get(writes[index]?.collection as string) ?? 0) : 0),
+            (result.isNew ? (start.get(writes[index]?.collection ?? "") ?? 0) : 0),
         },
     );
   }
@@ -106,7 +106,18 @@ export const writeDocuments = Effect.fnUntraced(function* (
 const countWrites = (documents: Touched[]) =>
   documents.reduce((sum, { writes }) => sum + writes, 0);
 
-const keyOf = (write: { collection: string; id: string }) => `${write.collection} ${write.id}`;
+/** The document among those that the batch touches. */
+function touch(
+  touched: Map<string, Touched>,
+  { collection, id }: { collection: string; id: string },
+): Touched {
+  const key = `${collection} ${id}`;
+  const found = touched.get(key);
+  if (found) return found;
+  const made: Touched = { collection, id, before: null, after: null, writes: 0 };
+  touched.set(key, made);
+  return made;
+}
 
 /** `json` is the data as text, empty for a delete. */
 type CheckedWrite = Write & { id: string; json: string };
@@ -150,12 +161,8 @@ export const checkId = (id: unknown, where: string): Result.Result<void, SiteErr
       );
 
 const readTouched = Effect.fnUntraced(function* (db: Sql, siteId: string, writes: CheckedWrite[]) {
-  const touched = new Map<string, Touched>(
-    writes.map(({ collection, id }) => [
-      keyOf({ collection, id }),
-      { collection, id, before: null, after: null, writes: 0 },
-    ]),
-  );
+  const touched = new Map<string, Touched>();
+  for (const write of writes) touch(touched, write);
   const reads = byCollection([...touched.values()]).flatMap(([collection, documents]) =>
     eachIds(
       documents.map(({ id }) => id),
@@ -167,9 +174,9 @@ const readTouched = Effect.fnUntraced(function* (db: Sql, siteId: string, writes
         ),
     ),
   );
-  for (const { rows } of yield* run(db, reads))
-    for (const row of rows as unknown as (DocumentRow & { collection: string })[]) {
-      const document = touched.get(keyOf(row)) as Touched;
+  for (const result of yield* run(db, reads))
+    for (const row of rowsOf<DocumentRow & { collection: string }>(result)) {
+      const document = touch(touched, row);
       document.before = row;
       document.after = { ...row, isNew: false };
     }
@@ -191,7 +198,7 @@ const applyWrites = (
 ) =>
   Result.all(
     writes.map((write, index) =>
-      applyWrite(ctx, touched.get(keyOf(write)) as Touched, write, now, (...data) =>
+      applyWrite(ctx, touch(touched, write), write, now, (...data) =>
         prepare(write, `writes[${index}]`, ...data),
       ),
     ),

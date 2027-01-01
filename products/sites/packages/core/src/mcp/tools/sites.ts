@@ -1,7 +1,7 @@
 import { isAbout } from "@agent-kit/product/effect";
 import { int, withDefault } from "@agent-kit/product/effect/schema";
 import { describeAccess, MANIFEST_PATH, parseManifest } from "@agent-sites/format";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema, Struct } from "effect";
 import { Data, type FileChange, Sites, type SiteWithRole, Sources } from "../../contracts.ts";
 import { refuse, type SiteError } from "../../errors.ts";
 import { contained } from "../../log.ts";
@@ -9,7 +9,7 @@ import { consoleUrl, Settings } from "../../ports.ts";
 import { newestReadable } from "../../sites/access.ts";
 import { Trash } from "../../sites/trash.ts";
 import { atLeast } from "../../who.ts";
-import { GUIDE, type GuideTopic } from "../guide.ts";
+import { GUIDE } from "../guide.ts";
 import { minimalManifest, STARTERS } from "../starters.ts";
 import {
   Agent,
@@ -32,7 +32,7 @@ const versionLine = (site: SiteWithRole) =>
 const list = (title: string, lines: string[]) =>
   lines.length ? [`${title}:\n${lines.map((line) => `- ${line}`).join("\n")}`] : [];
 
-const topics = Object.keys(GUIDE) as [GuideTopic, ...GuideTopic[]];
+const topics = Struct.keys(GUIDE);
 
 /** Exactly what `create_site` was given, plus a starter's files and a site.json if they are missing. */
 function firstFiles(
@@ -273,9 +273,7 @@ export const siteTools = {
         }),
       ),
       starter: Schema.optional(
-        Schema.Literals(
-          Object.keys(STARTERS) as [keyof typeof STARTERS, ...(keyof typeof STARTERS)[]],
-        ).annotate({
+        Schema.Literals(Struct.keys(STARTERS)).annotate({
           description:
             '"blank": one empty page. "tracker": a working shared list to adapt. Default "blank" when there are no files.',
         }),

@@ -41,6 +41,8 @@ const DONE = {
   imported: "Imported. Check who can open it, then publish it.",
 } as const;
 
+const isMessage = (key: string): key is keyof typeof DONE => Object.hasOwn(DONE, key);
+
 export const redirect = (location: string) =>
   new Response(null, {
     status: 303,
@@ -52,10 +54,10 @@ export const done = (path: string, message: keyof typeof DONE) =>
 
 export function Flash({ url }: { url: URL }) {
   const key = url.searchParams.get("done") ?? "";
-  if (!Object.hasOwn(DONE, key)) return null;
+  if (!isMessage(key)) return null;
   return (
     <p class={key === "refresh-failed" ? "flash bad" : "flash"} role="status">
-      {DONE[key as keyof typeof DONE]}
+      {DONE[key]}
     </p>
   );
 }
@@ -116,7 +118,7 @@ export const publishing = (site: SiteWithRole, version: number) => ({
 export function Plate({ site, big }: { site: SiteWithRole; big?: boolean }) {
   const live = site.liveVersion !== null;
   const { host } = new URL(site.url);
-  const label = host.split(".")[0] as string;
+  const [label = ""] = host.split(".");
   const words = (
     <>
       {label}

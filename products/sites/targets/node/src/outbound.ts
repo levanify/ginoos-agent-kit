@@ -7,10 +7,11 @@ import { promises as dns, type LookupAddress } from "node:dns";
 import type { IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { type NoAnswer, noAnswer, type Outbound, refuse } from "@agent-sites/core";
 import { Effect, Result } from "effect";
+import { toWeb } from "./streams.ts";
 
 /** IPv4 ranges that are not public, from the IANA special-purpose registry. */
 const PRIVATE_IPV4: [string, number][] = [
@@ -87,8 +88,8 @@ const send = (request: Request, url: URL, host: string, addresses: LookupAddress
     headers.delete("host");
     headers.set("accept-encoding", "gzip, br");
     const lookup: LookupFunction = (_host, { all }, callback) => {
-      const [first] = addresses as [LookupAddress];
-      if (all) callback(null, addresses);
+      const [first] = addresses;
+      if (all || !first) callback(null, addresses);
       else callback(null, first.address, first.family);
     };
     httpsRequest(
@@ -123,7 +124,7 @@ function toResponse(message: IncomingMessage): Response {
     message.resume();
     return new Response(null, { status, headers });
   }
-  return new Response(Readable.toWeb(decoded(message, headers)) as ReadableStream, {
+  return new Response(toWeb(decoded(message, headers)), {
     status,
     headers,
   });

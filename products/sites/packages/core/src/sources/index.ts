@@ -13,7 +13,7 @@ import {
   Sources,
   type SourcesService,
 } from "../contracts.ts";
-import { all, first, run, sql } from "../db/sql.ts";
+import { all, first, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { contained, logDefect } from "../log.ts";
 import { Control, consoleUrl, Outbound, Settings, SiteData, type Statement } from "../ports.ts";
@@ -105,8 +105,9 @@ const make = Effect.gen(function* () {
       },
       sql`SELECT * FROM sources WHERE site_id = ${siteId} AND name = ${name}`,
     ]);
-    if (!update?.changes) return null;
-    return { row: read?.rows[0] as unknown as SourceRow, leaseUntil, manual };
+    const [row] = rowsOf<SourceRow>(read);
+    if (!update?.changes || !row) return null;
+    return { row, leaseUntil, manual };
   });
 
   const storeResponse = Effect.fnUntraced(function* (
