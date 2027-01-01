@@ -10,7 +10,7 @@
     "./effect": "./src/effect.ts"
   },
   "dependencies": {
-    "@agent-access/client": "file:../../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@agent-whiteboard/engine": "workspace:*",

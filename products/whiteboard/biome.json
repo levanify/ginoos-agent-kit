@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/vendor", "!**/*.md", "!evals/baselines"]
+    "includes": ["**", "!**/dist", "!**/*.md", "!evals/baselines"]
   },
   "formatter": {
     "indentStyle": "space",

@@ -57,14 +57,14 @@ Then ask for something:
 
 ## Set up Agent Access
 
-[Agent Access](https://github.com/levanify/agent-access-sdk) is a small server of its own. It keeps the accounts, groups and
+[Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and
 invitations for every Agent Kit product, so people sign in once for all of them. You need it to share boards with other people. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 
 ```sh
-git clone https://github.com/levanify/agent-access-sdk.git
-cd agent-access-sdk
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/access
 pnpm install
 pnpm dev
 ```
@@ -120,7 +120,7 @@ Start Claude Code, type `/mcp`, choose agent-whiteboard and sign in. A page of A
 - Decide before you begin to work. With another one of the three, people get other IDs, and cannot open what they
   made before.
 - Outside your own computer both servers need an `https://` address. Set `ORIGIN` to the one of the whiteboard.
-  [Run Agent Access](https://github.com/levanify/agent-access-sdk/blob/main/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
+  [Run Agent Access](https://github.com/levanify/ginoos-agent-kit/blob/main/products/access/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
 - With `docker compose`, put the three settings in `.env`. In Docker, `localhost` is the container itself, so give
   Agent Access an address that the container can reach too.
 - Whoever is removed in Agent Access loses access here within about a minute.

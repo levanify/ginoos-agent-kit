@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { serve } from "@hono/node-server";
-import { createAccess, readConfig } from "../../agent-access-sdk/packages/core/src/index.ts";
+import { createAccess, readConfig } from "../products/access/packages/core/src/index.ts";
 import {
   agentTokens,
   connectAgent,
@@ -17,8 +17,8 @@ import {
   organization,
   registerAgent,
   World,
-} from "../../agent-access-sdk/packages/core/test/support.ts";
-import { createOutbound } from "../../agent-access-sdk/targets/node/src/outbound.ts";
+} from "../products/access/packages/core/test/support.ts";
+import { createOutbound } from "../products/access/targets/node/src/outbound.ts";
 import { gateway } from "../tests/gateway.ts";
 import { authorize } from "./authorize.ts";
 import { exercise } from "./scenarios.ts";

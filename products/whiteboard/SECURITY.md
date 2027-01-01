@@ -17,7 +17,7 @@ Only the newest release, and `main`.
 - Reading or changing a board without the role for it
 - An agent doing more than its person can, or an agent that may only read changing anything
 - Getting round sharing or same-origin checks. Signing in, invitations and accounts are in
-  [Agent Access](https://github.com/levanify/agent-access-sdk)
+  [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access)
 - A board, picture or name that runs script in someone's browser
 - A small request that exhausts the server
 
