@@ -29,7 +29,7 @@ const owned = (...by: Name[]) => {
 const owners = () => shares.filter(({ role }) => role === "owner").map((each) => each.principal);
 
 /** A store that somebody else can use between two steps. */
-const later = () => new Promise((resolve) => setTimeout(resolve));
+const later = () => new Promise((resolve) => setImmediate(resolve));
 const simple: Pick<SharedItem, "put" | "remove"> = {
   async put(share) {
     await later();
@@ -111,7 +111,7 @@ test.each([
   async (_, a, b, no) => {
     owned("Lee", "Ann");
     const answers = [change("Lee", a, null, careful), change("Ann", b, null, careful)];
-    expect((await Promise.all(answers)).sort()).toEqual([200, no]);
+    expect((await Promise.all(answers)).sort((a, b) => a - b)).toEqual([200, no]);
     expect(owners()).toHaveLength(1);
   },
 );
@@ -122,7 +122,7 @@ test("two owners who take a lower role at once leave one, when the store checks"
     change("Lee", "Lee", "viewer", careful),
     change("Ann", "Ann", "viewer", careful),
   ];
-  expect((await Promise.all(answers)).sort()).toEqual([200, 409]);
+  expect((await Promise.all(answers)).sort((a, b) => a - b)).toEqual([200, 409]);
   expect(owners()).toHaveLength(1);
 });
 

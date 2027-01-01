@@ -76,8 +76,10 @@ export function upgrade(open: () => Sql) {
         ["sites", [read, write], false],
       ];
       expect(await inKit(agents.work.access_token)).toEqual(work);
-      expect((await inKit(agents.everything.access_token)).sort()).toEqual(
-        [...work, ["memory", [read, write], true]].sort(),
+      const everything = await inKit(agents.everything.access_token);
+      expect(everything).toHaveLength(work.length + 1);
+      expect(everything).toEqual(
+        expect.arrayContaining([...work, ["memory", [read, write], true]]),
       );
       expect(await inKit(agents.one.access_token)).toEqual([["boards", [read], false]]);
       const { access_token } = await refreshed(agents.work);

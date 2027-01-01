@@ -250,7 +250,7 @@ describe.runIf(browser)("the share dialog", () => {
           const share = document.querySelector("agent-share");
           const before = share?.getAttribute("src") ?? "";
           share?.setAttribute("src", src);
-          share?.open();
+          void share?.open();
           return before;
         }, src);
       const src = await open(`http://127.0.0.1:${port}/`);

@@ -217,11 +217,8 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         ]);
         // The product was only slow. Its word counts, and saying it twice changes nothing.
         for (let time = 0; time < 2; time++) await report(boards, { id, trace });
-        expect((await list()).map((one) => [one.trace, one.outcome]).sort()).toEqual(
-          [
-            [lost, "unconfirmed"],
-            [trace, "ok"],
-          ].sort(),
+        expect((await list()).map((one) => `${one.trace} ${one.outcome}`).sort()).toEqual(
+          [`${lost} unconfirmed`, `${trace} ok`].sort(),
         );
         expect(await list(elsewhere)).toEqual([]);
         await expect(report(boards, { product: "sites" })).rejects.toThrow("invalid");
@@ -424,7 +421,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       const answers = await Promise.all(
         Array.from({ length: 8 }, (_, i) => reserve(`race-${i}`, 3)),
       );
-      const codes = answers.map((answer) => answer.status).sort();
+      const codes = answers.map((answer) => answer.status);
       expect(codes.filter((code) => code === 200)).toHaveLength(3);
       expect(codes.every((code) => [200, 402, 409].includes(code))).toBe(true);
 
@@ -486,7 +483,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         olive.post(people, { do: "role", person: miaId, role: "member" }),
         mia.post(people, { do: "role", person: oliveId, role: "member" }),
       ]);
-      expect(answers.map((answer) => answer.status).sort()).not.toEqual([303, 303]);
+      expect(answers.map((answer) => answer.status)).not.toEqual([303, 303]);
       const page = await olive.page(people);
       expect(page.match(/>Admin<\/span>/g)?.length).toBeGreaterThanOrEqual(1);
     });

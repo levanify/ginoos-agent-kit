@@ -415,5 +415,5 @@ test("two links for a new password made at once leave one that works", async () 
     [1, 2].map(async () => shown(await olive.submit("/server/people", "link", { person }))),
   );
   const answers = await Promise.all(links.map((link) => world.fetch(new URL(link).pathname)));
-  expect(answers.map(({ status }) => status).sort()).toEqual([200, 404]);
+  expect(answers.map(({ status }) => status).sort((a, b) => a - b)).toEqual([200, 404]);
 });

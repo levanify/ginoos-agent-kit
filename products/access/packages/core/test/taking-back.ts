@@ -149,7 +149,7 @@ export function takingBack(database: () => Sql) {
       expect((await choose()).status).toBe(500);
       expect((await fake.send("/account")).status).toBe(200);
       const [first, second] = await Promise.all([choose(), choose()]);
-      expect([first.status, second.status].sort()).toEqual([303, 404]);
+      expect([first.status, second.status].sort((a, b) => a - b)).toEqual([303, 404]);
       expect((await fake.send("/account")).status).toBe(303);
     });
 
@@ -190,8 +190,8 @@ export function takingBack(database: () => Sql) {
         const hers = await allows();
         expect(await works(hers.access_token)).toBe(true);
         expect(await works(again.access_token ?? "")).toBe(false);
-        const { access_token: later = "" } = await renew(client, again.refresh_token);
-        expect(await works(later)).toBe(false);
+        const later = await renew(client, again.refresh_token);
+        expect(await works(later.access_token ?? "")).toBe(false);
         expect(kept.error).toBe("invalid_grant");
       },
     );
@@ -329,7 +329,7 @@ export function takingBack(database: () => Sql) {
         const { fake, ann, proves } = await signedIn();
         const making = Array.from({ length: 20 }, async (_, at) => {
           // Some begin before the proof, some in the middle of it.
-          await new Promise((resolve) => setTimeout(resolve, at * 3));
+          for (let turn = 0; turn < at; turn++) await new Promise((next) => setImmediate(next));
           return fake.post("/agents", { ...key, project: boards.id });
         });
         const [answers] = await Promise.all([Promise.all(making), proves()]);

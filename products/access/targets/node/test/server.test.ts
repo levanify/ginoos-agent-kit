@@ -39,9 +39,11 @@ async function run(port: number, env: Record<string, string> = {}) {
     origin: `http://localhost:${port}`,
     output: () => output,
     exited,
+    /** Hosts kill what takes much longer. */
     async stop() {
+      const gone = once(running, "exit", { signal: AbortSignal.timeout(15_000) });
       running.kill("SIGTERM");
-      const [code] = await exited;
+      const [code] = await gone;
       return code as number | null;
     },
   };
@@ -140,9 +142,7 @@ test("stops cleanly while it still waits for its database", async () => {
     DATABASE_URL: `postgres://somebody@127.0.0.1:${port}/access`,
   });
   const [socket] = await asked;
-  const start = Date.now();
   expect(await server.stop()).toBe(0);
-  expect(Date.now() - start).toBeLessThan(15_000);
   expect(server.output()).not.toContain("is running at");
   socket.destroy();
   silent.close();
@@ -163,9 +163,7 @@ test.each([
     socket.write(half);
     // An answer to what came later: the half was read.
     await healthy();
-    const start = Date.now();
     expect(await server.stop()).toBe(0);
-    expect(Date.now() - start).toBeLessThan(15_000);
     socket.destroy();
   },
   60_000,
