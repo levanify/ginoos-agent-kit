@@ -55,18 +55,22 @@ export function claimLine(c: Claim): string {
 /** "[person: Mei Tan, Pat Lim; project: Lantern]" */
 function labelLine(labels: string[]): string[] {
   const byType = Map.groupBy(
-    labels.slice(0, 14).map((l) => l.split(/: (.*)/s) as [string, string]),
-    ([type]) => type,
+    labels.slice(0, 14).map((l) => {
+      const [type = "", value = ""] = l.split(/: (.*)/s);
+      return { type, value };
+    }),
+    ({ type }) => type,
   );
   return byType.size
     ? [
-        `[${[...byType].map(([type, all]) => `${type}: ${all.map(([, v]) => oneLine(v, 60)).join(", ")}`).join("; ")}]`,
+        `[${[...byType].map(([type, all]) => `${type}: ${all.map(({ value }) => oneLine(value, 60)).join(", ")}`).join("; ")}]`,
       ]
     : [];
 }
 /** What was found in one document, in the order it stands there. */
 function passageLines(found: SearchResult["passages"]): string[] {
-  const [p] = found as [SearchResult["passages"][number]];
+  const [p] = found;
+  if (!p) return [];
   const place = (x: typeof p) =>
     `${x.sourceId}#${x.n}${x.last > x.n ? ` to #${x.last}` : ""}${x.parts > 1 ? ` of ${x.parts} parts` : ""}`;
   const heading = (x: typeof p) => (x.heading && x.heading !== x.title ? ` > ${x.heading}` : "");

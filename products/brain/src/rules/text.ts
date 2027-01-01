@@ -49,7 +49,7 @@ export function clean(text: string, maxChars: number): string {
   const out = redact(
     text
       .replace(INJECTED, "")
-      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+      .replace(/[[\p{Cc}&&\p{ASCII}]--[\t\n\r]]/gv, "")
       .replace(/\r\n?/g, "\n"),
   )
     .toWellFormed()
@@ -141,12 +141,14 @@ function tokenize(text: string, max = 6000): Token[] {
         push(run[0], from, from + run[0].length);
         continue;
       }
-      const chars = [...run[0]];
+      const chars = Array.from(run[0]);
       let pos = from;
-      for (let i = 0; i < Math.max(1, chars.length - 1); i++) {
-        const pair = chars.slice(i, i + 2).join("");
+      for (const [i, char] of chars.entries()) {
+        // The last one is in the pair before it, unless it stands alone.
+        if (i > 0 && i === chars.length - 1) break;
+        const pair = char + (chars[i + 1] ?? "");
         push(pair, pos, pos + pair.length);
-        pos += chars[i]!.length;
+        pos += char.length;
       }
     }
   }
@@ -195,18 +197,22 @@ export const wordNumber = (word: string): number =>
 /** The stretch of `text` that holds the most of the words asked for, weighted by how rare each is. */
 export function snippet(text: string, weight: Map<string, number>, maxChars: number): string {
   if (text.length <= maxChars) return text;
-  const hits = tokenize(text).filter((t) => weight.has(t.word));
+  const hits = tokenize(text).flatMap((t) => {
+    const worth = weight.get(t.word);
+    return worth === undefined ? [] : [{ ...t, worth }];
+  });
   if (!hits.length) return `${text.slice(0, maxChars).toWellFormed()}...`;
   let best = { from: 0, to: 0, score: -1 };
-  for (let i = 0; i < hits.length; i++) {
-    const from = hits[i]!.start;
+  for (const [i, { start: from }] of hits.entries()) {
     const seen = new Set<string>();
     let [score, to] = [0, from];
-    for (let j = i; j < hits.length && hits[j]!.end - from <= maxChars; j++) {
-      const { word, end } = hits[j]!;
+    for (let j = i; j < hits.length; j++) {
+      const hit = hits[j];
+      if (!hit || hit.end - from > maxChars) break;
+      const { word, end, worth } = hit;
       if (!seen.has(word)) {
         seen.add(word);
-        score += weight.get(word)!;
+        score += worth;
         to = end;
       }
     }
@@ -259,11 +265,11 @@ export function passages(text: string, max = PASSAGE_CHARS): Passage[] {
     held = "";
   };
   for (const block of text.split(/\n{2,}/)) {
-    const h = /^(#{1,6})\s+(.+)/.exec(block);
-    if (h) {
+    const [, marks, title] = /^(#{1,6})\s+(.+)/.exec(block) ?? [];
+    if (marks && title) {
       flush();
-      trail.length = Math.min(trail.length, h[1]!.length - 1);
-      trail[h[1]!.length - 1] = oneLine(h[2]!, 120);
+      trail.length = Math.min(trail.length, marks.length - 1);
+      trail[marks.length - 1] = oneLine(title, 120);
       heading = trail.filter(Boolean).join(" > ");
     }
     // Keep a long table's column labels and units available with a hit in a later row.
@@ -301,17 +307,15 @@ export function stretch(
   maxChars: number,
 ): { text: string; first: number; last: number } {
   const first = Math.max(0, Math.min(n, all.length - 1) - 2);
-  let [last, size] = [first, all[first]!.text.length];
-  while (last + 1 < all.length && size + all[last + 1]!.text.length + 2 <= maxChars)
-    size += all[++last]!.text.length + 2;
-  return {
-    text: all
-      .slice(first, last + 1)
-      .map((p) => p.text)
-      .join("\n\n"),
-    first,
-    last,
-  };
+  const shown: string[] = [];
+  let size = 0;
+  for (const { text } of all.slice(first)) {
+    // The first one is always shown, however long.
+    if (shown.length && size + text.length > maxChars) break;
+    shown.push(text);
+    size += text.length + 2;
+  }
+  return { text: shown.join("\n\n"), first, last: first + shown.length - 1 };
 }
 
 /** A block longer than a passage, cut at line ends, then sentence ends, then wherever it must be. */

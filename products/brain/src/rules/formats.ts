@@ -42,7 +42,7 @@ export function kindByBytes(b: Uint8Array): string | null {
       : /M4A/.test(ascii(b, 8, 12))
         ? ".m4a"
         : ".mp4";
-  if (ascii(b, 0, 3) === "ID3" || (b[0] === 0xff && (b[1]! & 0xe6) === 0xe2)) return ".mp3";
+  if (ascii(b, 0, 3) === "ID3" || (b[0] === 0xff && ((b[1] ?? 0) & 0xe6) === 0xe2)) return ".mp3";
   if (starts(b, 0x1f, 0x8b)) return ".gz";
   if (starts(b, 0x78, 0x9f, 0x3e, 0x22)) return ".tnef";
   if (ascii(b, 257, 262) === "ustar") return ".tar";
@@ -57,7 +57,7 @@ export function pixels(b: Uint8Array): [number, number] | null {
   if (kind === ".gif" && b.length > 10) return [v.getUint16(6, true), v.getUint16(8, true)];
   if (kind === ".jpg")
     for (let at = 2; at + 9 < b.length && b[at] === 0xff; at += 2 + v.getUint16(at + 2)) {
-      const mark = b[at + 1]!;
+      const mark = v.getUint8(at + 1);
       if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark))
         return [v.getUint16(at + 7), v.getUint16(at + 5)];
     }
@@ -118,19 +118,21 @@ export function unzip(
     : files;
 }
 
-const ENTITY: Record<string, string> = {
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  amp: "&",
-};
+const ENTITY = new Map([
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["nbsp", " "],
+  ["amp", "&"],
+]);
 export const unescapeXml = (s: string): string =>
-  s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|quot|apos|nbsp|amp));/gi, (_, hex, dec, name) =>
-    name
-      ? ENTITY[(name as string).toLowerCase()]!
-      : String.fromCodePoint(Math.min(0x10ffff, hex ? parseInt(hex as string, 16) : Number(dec))),
+  s.replace(
+    /&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|quot|apos|nbsp|amp));/gi,
+    (all: string, hex?: string, dec?: string, name?: string) =>
+      name
+        ? (ENTITY.get(name.toLowerCase()) ?? all)
+        : String.fromCodePoint(Math.min(0x10ffff, hex ? parseInt(hex, 16) : Number(dec))),
   );
 /** The words of an XML text format: one line for each element that is a paragraph there. */
 export const xmlText = (xml: string, paragraph: RegExp): string =>
@@ -190,7 +192,7 @@ export function rtf(bytes: Uint8Array): string {
     flush();
     if (brace === "{") {
       stack.push(now);
-      now = { ...now };
+      now = { skip: now.skip, uc: now.uc };
     } else if (brace === "}") {
       now = stack.pop() ?? now;
       ignore = 0;
@@ -236,8 +238,9 @@ export function tnef(b: Uint8Array): { text: string; files: Inside[] } {
     if (id === 0x0002800c) text = words();
     else if (id === 0x00069002)
       files.push({ name: `file ${files.length + 1}`, bytes: new Uint8Array() });
-    else if (id === 0x00018010 && files.length) files.at(-1)!.name = words();
-    else if (id === 0x0006800f && files.length) files.at(-1)!.bytes = data.slice();
+    const file = files.at(-1);
+    if (file && id === 0x00018010) file.name = words();
+    else if (file && id === 0x0006800f) file.bytes = data.slice();
     at += 9 + size + 2;
   }
   return { text, files: files.filter((f) => f.bytes.length) };
@@ -284,19 +287,20 @@ export function rows(sheet: Cell[][]): string {
   let headings: string[] = [];
   const flush = () => {
     // Titles and remarks above a table stand alone in their row.
-    while (block.length && block[0]!.filter((c) => said(c)).length === 1) {
-      out.push(said(block.shift()!.find((c) => said(c))!));
+    for (const row of [...block]) {
+      const [alone, ...others] = row.map(said).filter(Boolean);
+      if (!alone || others.length) break;
+      out.push(alone);
+      block.shift();
     }
-    if (!block.length) return;
-    const [first, ...rest] = block as [Cell[], ...Cell[][]];
+    const [first, ...rest] = block;
+    if (!first) return;
     const filled = first.flatMap((c, i) => (said(c) ? [i] : []));
-    const words = filled.every((i) => !isNumber(first[i]!));
-    const typed = filled.some(
-      (i) =>
-        rest.length > 0 &&
-        rest.filter((r) => said(r[i] ?? null)).every((r) => isNumber(r[i]!)) &&
-        rest.some((r) => said(r[i] ?? null)),
-    );
+    const words = filled.every((i) => !isNumber(first[i] ?? null));
+    const typed = filled.some((i) => {
+      const below = rest.map((r) => r[i] ?? null).filter((c) => said(c));
+      return below.length > 0 && below.every(isNumber);
+    });
     const isHead = words && rest.length > 0 && (typed || (!headings.length && filled.length > 2));
     if (isHead) headings = first.map(said);
     // What was below the last headings may go on after an empty row. Wider than those, it is something new.
@@ -304,13 +308,14 @@ export function rows(sheet: Cell[][]): string {
     if (isHead) out.push(`Columns: ${headings.filter(Boolean).join(", ")}`);
     for (const r of isHead ? rest : block) {
       const cells = r.flatMap((c, i) => (said(c) ? [[headings[i], said(c)] as const] : []));
-      if (!cells.length) continue;
+      const [one, two, ...more] = cells;
+      if (!one) continue;
       // Two cells without headings are a name and its value: "Owner | Mei".
       out.push(
         headings.length
           ? cells.map(([h, c]) => (h && h !== c ? `${h}: ${c}` : c)).join("; ")
-          : cells.length === 2
-            ? `${cells[0]![1].replace(/:$/, "")}: ${cells[1]![1]}`
+          : two && !more.length
+            ? `${one[1].replace(/:$/, "")}: ${two[1]}`
             : cells.map(([, c]) => c).join(" | "),
       );
     }

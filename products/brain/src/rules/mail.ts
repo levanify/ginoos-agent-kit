@@ -27,7 +27,7 @@ export interface Part {
 }
 
 /** The whole text, by who wrote it, the sender first. Anything but an email is all its author's. */
-export function partsOf(mail: Mail, domains: string[]): Part[] {
+export function partsOf(mail: Mail, domains: string[]): [Part, ...Part[]] {
   const own: Part = {
     text: mail.text,
     author: mail.author,
@@ -42,12 +42,12 @@ export function partsOf(mail: Mail, domains: string[]): Part[] {
     const marks = /^\s*(?:>\s?)+/.exec(line)?.[0] ?? "";
     return { depth: marks.split(">").length - 1, text: line.slice(marks.length) };
   });
-  const parts = [own];
+  const parts: [Part, ...Part[]] = [own];
   /** Who writes at each depth of ">". */
   const writers: (Part | undefined)[] = [own];
   // Whoever quotes a mail could have changed it, so nothing quoted is worth more than what it stands in.
   const quoted = (depth: number, header: Header | null): Part => {
-    const around = writers.slice(0, depth + 1).findLast((w) => w !== undefined)!;
+    const around = writers.slice(0, depth + 1).findLast((w) => w !== undefined) ?? own;
     const author =
       header &&
       (mail.people.find(
@@ -70,18 +70,20 @@ export function partsOf(mail: Mail, domains: string[]): Part[] {
     parts.push(part);
     return part;
   };
-  for (let i = 0; i < lines.length; i++) {
-    const { depth, text } = lines[i]!;
-    const header = headerAt(lines, i);
+  /** The first line that belongs to no header before it. */
+  let next = 0;
+  for (const [i, line] of lines.entries()) {
+    if (i < next) continue;
+    const { depth, text } = line;
+    const header = headerAt(lines, line, i);
     if (header) {
-      const first = i;
-      i += header.lines - 1;
-      const below = lines.slice(i + 1).find((l) => l.text.trim())?.depth ?? depth;
+      next = i + header.lines;
+      const below = lines.slice(next).find((l) => l.text.trim())?.depth ?? depth;
       const at = Math.max(depth, below);
       const part = quoted(at, header);
       writers.length = Math.min(writers.length, at);
       writers[at] = part;
-      for (let n = first; n <= i; n++) part.lines.push(n);
+      for (let n = i; n < next; n++) part.lines.push(n);
     } else {
       const part = (writers[depth] ??= quoted(depth, null));
       part.text += `${text}\n`;
@@ -119,7 +121,7 @@ export function withoutRepeats(mail: Mail, kept: Kept[], domains: string[]): str
   if (parts.length < 2 || !kept.length) return mail.text;
   const lines = mail.text.split("\n");
   const said = kept.map((k) => ({ k, runs: new Set(runs(alike(k.text))) }));
-  const lastOwn = Math.max(-1, ...parts[0]!.lines.filter((n) => lines[n]!.trim()));
+  const lastOwn = Math.max(-1, ...parts[0].lines.filter((n) => lines[n]?.trim()));
   const gone = new Map<number, Kept | null>();
   for (const p of parts.slice(1)) {
     const words = alike(p.text);
@@ -127,7 +129,7 @@ export function withoutRepeats(mail: Mail, kept: Kept[], domains: string[]): str
       for (const n of p.lines) gone.set(n, null);
       continue;
     }
-    if (p.lines[0]! < lastOwn) continue;
+    if (p.lines.some((n) => n < lastOwn)) continue;
     const mine = runs(words);
     const held = said.find((s) => mine.filter((r) => s.runs.has(r)).length >= mine.length * 0.85);
     if (held) for (const n of p.lines) gone.set(n, held.k);
@@ -156,9 +158,9 @@ export const isForward = (title: string): boolean =>
   /^(?:\s*\[(?:external|ext)\]\s*)?(?:fwd?|wg|tr|rv|转发)\s*[:：]/i.test(title);
 
 /** The part a quote is from: the best trusted that holds it, or the least when it runs across several. */
-export function saidIn(parts: Part[], quote: string): Part {
+export function saidIn(parts: [Part, ...Part[]], quote: string): Part {
   const byTrust = [...parts].sort((a, b) => b.trust - a.trust || Number(b.own) - Number(a.own));
-  const least = byTrust.at(-1)!;
+  const least = byTrust.at(-1) ?? parts[0];
   // An answer between the lines it answers was given when the mail was written.
   return (
     byTrust.find((p) => quotes(p.text, quote, 1)) ?? {
@@ -183,8 +185,7 @@ const FROM = /^(?:from|von|de|da|van|från|fra|发件人|寄件者|寄件人|差
 const LABEL = /^\p{L}[\p{L} -]{0,20}\s*[:：]/u;
 
 /** Does a mail someone else wrote begin here? "On <date>, <name> wrote:", or a block of From, Sent, To, Subject. */
-function headerAt(lines: Line[], i: number): Header | null {
-  const depth = lines[i]!.depth;
+function headerAt(lines: Line[], { depth }: Line, i: number): Header | null {
   const line = (n: number) => {
     const l = lines[i + n];
     return l?.depth === depth ? l.text.replace(/[*_]/g, "").trim() : "";

@@ -20,10 +20,8 @@ const DAYS = [
 /** A date that can be read only one way. "02/03/2026" is two days, so it is none. */
 export function dayIn(text: string): Date | null {
   for (const form of DAYS) {
-    const g = form.exec(text)?.groups;
-    const ms = g
-      ? Date.parse(g.n ? `${g.y}-${g.n}-${g.d}` : `${g.d} ${g.m!.slice(0, 3)} ${g.y} UTC`)
-      : NaN;
+    const { y, n, m = "", d } = form.exec(text)?.groups ?? {};
+    const ms = y ? Date.parse(n ? `${y}-${n}-${d}` : `${d} ${m.slice(0, 3)} ${y} UTC`) : NaN;
     if (!Number.isNaN(ms)) return new Date(ms);
   }
   return null;
@@ -79,11 +77,10 @@ const MONTHS = Array.from({ length: 12 }, (_, m) =>
           [
             { month, timeZone: "UTC" },
             { month, day: "numeric" as const, timeZone: "UTC" },
-          ].map(
-            (how) =>
-              new Intl.DateTimeFormat(l, how)
-                .formatToParts(new Date(Date.UTC(2020, m, 15)))
-                .find((p) => p.type === "month")!.value,
+          ].flatMap((how) =>
+            new Intl.DateTimeFormat(l, how)
+              .formatToParts(new Date(Date.UTC(2020, m, 15)))
+              .flatMap((p) => (p.type === "month" ? p.value : [])),
           ),
         ),
       ),
@@ -98,11 +95,13 @@ const MONTHS = Array.from({ length: 12 }, (_, m) =>
  */
 export function saysDay(text: string, at: Date, year?: number): boolean {
   const [y, m, d] = [at.getUTCFullYear(), at.getUTCMonth() + 1, at.getUTCDate()];
+  const names = MONTHS[m - 1];
+  if (!names) return false;
   const [yy, mm, dd, name] = [
     `(?:${y}|'?${String(y).slice(2)})`,
     `0?${m}`,
     `0?${d}`,
-    `(?:${MONTHS[m - 1]!.join("|")})\\.?`,
+    `(?:${names.join("|")})\\.?`,
   ];
   const [a, b, c, gap] = ["(?<![\\d./-])", "(?![\\d])", "[-/. ]\\s?", "[\\s,.-]{0,3}"];
   const ordinal = `${dd}(?:st|nd|rd|th|\\.|º)?`;

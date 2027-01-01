@@ -39,10 +39,11 @@ export function spelling(name: string): string | null {
   const own = nameKey(name)
     .split(" ")
     .filter((w) => w.length > 1);
-  const [first, last] = [own[0], own.at(-1)];
-  if (own.length < 2 || !own.every((w) => /^[a-z0-9]+$/.test(w))) return null;
+  const [first, ...others] = own;
+  const last = others.at(-1);
+  if (!first || !last || !own.every((w) => /^[a-z0-9]+$/.test(w))) return null;
   const spelt = (a: string, b: string) => `${a}([._-]+[a-z0-9]+)*[._-]+${b}|${a}${b}`;
-  return `(^|[^a-z0-9._+-])(${spelt(first!, last!)}|${spelt(last!, first!)})[0-9]*@`;
+  return `(^|[^a-z0-9._+-])(${spelt(first, last)}|${spelt(last, first)})[0-9]*@`;
 }
 export const mailNameKey = (address: string): string => `@${address.trim().toLowerCase()}`;
 export const mailOf = (who: string): string | null =>
@@ -50,11 +51,13 @@ export const mailOf = (who: string): string | null =>
   /^\s*([^\s<>@]+@[^\s<>@]+)\s*$/.exec(who)?.[1]?.toLowerCase() ??
   null;
 
+/** Two of them in the order of their length. Equal ones stay as they are. */
+const shorterFirst = <T extends { readonly length: number }>(a: T, b: T): [T, T] =>
+  b.length < a.length ? [b, a] : [a, b];
+
 /** Do two names plausibly mean the same thing? One contains the other's words, or is its initials. A letter stands for one word, and not for one already matched. */
 export function namesAgree(a: string, b: string): boolean {
-  const [x, y] = [nameKey(a).split(" "), nameKey(b).split(" ")].sort(
-    (p, q) => p.length - q.length,
-  ) as [string[], string[]];
+  const [x, y] = shorterFirst(nameKey(a).split(" "), nameKey(b).split(" "));
   const left = [...y];
   const take = (fits: (v: string) => boolean): boolean => {
     const i = left.findIndex(fits);
@@ -68,17 +71,20 @@ export function namesAgree(a: string, b: string): boolean {
     )
   ) {
     // "George W. Bush" is not George Washington: the W speaks for the surname of the one, and nothing for that of the other.
-    return !(y.at(-1)!.length > 1 && left.includes(y.at(-1)!) && rest.some((w) => w.length > 1));
+    const surname = y.at(-1) ?? "";
+    return !(surname.length > 1 && left.includes(surname) && rest.some((w) => w.length > 1));
   }
-  return x.length === 1 && x[0]!.length > 1 && x[0] === y.map((w) => w[0]).join("");
+  const [initials = ""] = x;
+  return x.length === 1 && initials.length > 1 && initials === y.map((w) => w[0]).join("");
 }
 
 /** One slip of the keyboard apart: a letter more, less or other, or two swapped, in one word of a name that is otherwise the same. */
 export function nearlySame(a: string, b: string): boolean {
   const [x, y] = [nameKey(a).split(" "), nameKey(b).split(" ")];
-  const odd = x.flatMap((w, i) => (w === y[i] ? [] : [i]));
-  if (x.length !== y.length || odd.length !== 1) return false;
-  const [v, w] = [x[odd[0]!]!, y[odd[0]!]!].sort((p, q) => p.length - q.length) as [string, string];
+  if (x.length !== y.length) return false;
+  const [odd, ...others] = x.flatMap((w, i) => (w === y[i] ? [] : [shorterFirst(w, y[i] ?? "")]));
+  if (!odd || others.length) return false;
+  const [v, w] = odd;
   if (v.length < 4 || w.length - v.length > 1 || /\d/.test(v + w)) return false;
   let i = 0;
   while (i < v.length && v[i] === w[i]) i++;
@@ -125,11 +131,13 @@ export function maybeSame(a: string, b: string): boolean {
   const [x, y] = [nameKey(a), nameKey(b)];
   if (x !== y && x.replaceAll(" ", "") === y.replaceAll(" ", "")) return true;
   const [v, w] = [x.split(" "), y.split(" ")];
-  const [p, q] = [v.filter((t) => !w.includes(t)), w.filter((t) => !v.includes(t))];
-  if (v.length < 2 || v.length !== w.length || p.length !== 1 || q.length !== 1) return false;
+  const [p, ...moreOfV] = v.filter((t) => !w.includes(t));
+  const [q, ...moreOfW] = w.filter((t) => !v.includes(t));
+  if (v.length < 2 || v.length !== w.length || !p || !q || moreOfV.length || moreOfW.length)
+    return false;
   return (
-    (p[0]!.length > 2 && q[0]!.length > 2 && p[0]!.slice(0, 3) === q[0]!.slice(0, 3)) ||
-    SHORT.some((l) => l.includes(p[0]!) && l.includes(q[0]!))
+    (p.length > 2 && q.length > 2 && p.slice(0, 3) === q.slice(0, 3)) ||
+    SHORT.some((l) => l.includes(p) && l.includes(q))
   );
 }
 
@@ -171,7 +179,8 @@ export function addressOf(names: string[], people: string[], said: string | null
       ),
     ),
   ];
-  return said && all.includes(said) ? said : all.length === 1 ? all[0]! : null;
+  const [only = null, ...others] = all;
+  return said && all.includes(said) ? said : others.length ? null : only;
 }
 export const agreeWith = (name: string, k: Known): boolean =>
   [k.name, ...k.names].some((m) => namesAgree(name, m));
@@ -179,16 +188,19 @@ export const agreeWith = (name: string, k: Known): boolean =>
 /** A name with its last word first, or its first word last: "Tan, David" and "David Tan". */
 export const turned = (key: string): string[] => {
   const w = key.split(" ");
-  return [
-    ...new Set([key, [...w.slice(1), w[0]!].join(" "), [w.at(-1)!, ...w.slice(0, -1)].join(" ")]),
+  const [firstLast, lastFirst] = [
+    w.slice(1).concat(w.slice(0, 1)),
+    w.slice(-1).concat(w.slice(0, -1)),
   ];
+  return [...new Set([key, firstLast.join(" "), lastFirst.join(" ")])];
 };
 
 /** One name is the beginning of the other, as "Kestrel" is of "Kestrel Robotics", or its end after a word that says what it is, as in "Project Lantern". */
 export function startsAlike(a: string, b: string): boolean {
-  const [x, y] = [nameKey(a).replace(/^project /, ""), nameKey(b).replace(/^project /, "")].sort(
-    (p, q) => p.length - q.length,
-  ) as [string, string];
+  const [x, y] = shorterFirst(
+    nameKey(a).replace(/^project /, ""),
+    nameKey(b).replace(/^project /, ""),
+  );
   const beginnings = y.split(" ").map((_, i, all) => all.slice(0, i + 1).join(""));
   return x.length > 1 && !isPart(x) && beginnings.includes(joined(x));
 }

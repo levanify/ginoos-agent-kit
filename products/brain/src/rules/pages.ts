@@ -63,9 +63,10 @@ export function entityPage(e: Entity, claims: Claim[]): string {
     .filter((c) => c.status === "past")
     .sort((a, b) => (b.until ?? "").localeCompare(a.until ?? ""));
   const body = [
-    ...order
-      .filter((r) => byRelation.has(r))
-      .flatMap((r) => [`## ${heading(r)}`, "", ...byRelation.get(r)!.map(line), ""]),
+    ...order.flatMap((r) => {
+      const some = byRelation.get(r);
+      return some ? [`## ${heading(r)}`, "", ...some.map(line), ""] : [];
+    }),
     ...(disputed.length
       ? ["## Not settled", "", ...disputed.map((c) => `${line(c)} (contradicts ${c.disputes})`), ""]
       : []),

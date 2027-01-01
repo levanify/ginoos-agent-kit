@@ -17,7 +17,7 @@ export function batches(sources: SourceRow[]): SourceRow[][] {
     const last = out.at(-1);
     if (
       last &&
-      last[0]!.extract === s.extract &&
+      last[0]?.extract === s.extract &&
       last.length < BATCH_SOURCES &&
       size + s.text.length <= BATCH_CHARS
     ) {
@@ -42,12 +42,12 @@ export function split(batch: SourceRow[]): Piece[][] {
     const defined = definitions(all);
     let [from, size] = [Math.min(source.read_to, all.length - 1), 0];
     const windows: [number, number][] = [];
-    for (let i = from; i < all.length; i++) {
-      if (size && size + all[i]!.text.length > WINDOW_CHARS) {
-        windows.push([from, i]);
-        [from, size] = [i, 0];
+    for (const { n, text } of all.slice(from)) {
+      if (size && size + text.length > WINDOW_CHARS) {
+        windows.push([from, n]);
+        [from, size] = [n, 0];
       }
-      size += all[i]!.text.length + 2;
+      size += text.length + 2;
     }
     windows.push([from, all.length]);
     for (const [a, z] of windows) out.push([stretchOf(source, all, defined, a, z)]);
@@ -63,9 +63,9 @@ function stretchOf(
   from: number,
   to: number,
 ): Piece {
-  const { heading } = all[from]!;
-  const text = `${heading && !all[from]!.text.startsWith("#") ? `[${heading}]\n` : ""}${all
-    .slice(from, to)
+  const here = all.slice(from, to);
+  const [first] = here;
+  const text = `${first?.heading && !first.text.startsWith("#") ? `[${first.heading}]\n` : ""}${here
     .map((p) => p.text)
     .join("\n\n")}`;
   return {
@@ -82,8 +82,12 @@ export function halved(p: Piece): [Piece, Piece] | null {
   const all = passages(p.source.text);
   const end = p.last ? all.length : p.to;
   let from = end;
-  for (let size = 0; from > 0 && size + all[from - 1]!.text.length <= p.text.length + 2; from--)
-    size += all[from - 1]!.text.length + 2;
+  let size = 0;
+  for (const { n, text } of all.slice(0, end).toReversed()) {
+    if (size + text.length > p.text.length + 2) break;
+    size += text.length + 2;
+    from = n;
+  }
   if (end - from < 2) return null;
   const middle = Math.ceil((from + end) / 2);
   const defined = definitions(all);
@@ -108,6 +112,7 @@ function definitions(all: Passages): Definition[] {
   return all.flatMap((p, at) =>
     DEFINED.flatMap((form) =>
       [...p.text.matchAll(form)].map((m) => {
+        const [whole, term = ""] = m;
         const start = Math.max(
           0,
           p.text.lastIndexOf(". ", m.index - 1) + 1,
@@ -116,8 +121,8 @@ function definitions(all: Passages): Definition[] {
         );
         return {
           at,
-          term: m[1]!,
-          says: oneLine(p.text.slice(start, m.index + m[0].length + 80), 260),
+          term,
+          says: oneLine(p.text.slice(start, m.index + whole.length + 80), 260),
         };
       }),
     ),
@@ -129,7 +134,7 @@ function carried(all: Passages, defined: Definition[], from: number, text: strin
     defined.filter((d) => d.at < from && text.includes(d.term)).map((d) => [d.term, d.says]),
   );
   return clip(
-    `This document begins:\n${clip(all[0]!.text, 700)}${used.size ? `\n\nEarlier in it:\n${[...used.values()].map((d) => `- ${d}`).join("\n")}` : ""}`,
+    `This document begins:\n${clip(all[0]?.text ?? "", 700)}${used.size ? `\n\nEarlier in it:\n${[...used.values()].map((d) => `- ${d}`).join("\n")}` : ""}`,
     CARRIED_CHARS,
   );
 }
