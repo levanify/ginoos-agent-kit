@@ -6,12 +6,13 @@ import { Context, Effect, Layer } from 'effect'
 import type { Fails } from '../data/refusals.ts'
 import { fromJson } from '../data/stored.ts'
 import { momentOf } from '../rules/moments.ts'
-import type { Answer } from '../rules/sending.ts'
+import { type Answer, unknownMail } from '../rules/sending.ts'
 import { newId } from '../rules/tokens.ts'
 import { type Letter, type Posting, type Waiting, waiting } from '../rules/work.ts'
 import { Bases } from './bases.ts'
 import { Connections } from './connections.ts'
 import { Crowd } from './crowd.ts'
+import { makeDeliveries } from './deliveries.ts'
 import { Going } from './going.ts'
 import { Mailer, noMail } from './mail.ts'
 import { Post } from './post.ts'
@@ -30,7 +31,8 @@ const lettersIn = (messages: readonly Sending[]): number => messages.filter((one
 
 /**
  * Sends what workflows have to say to other servers. What waits is in the database, so a restart loses
- * nothing. One that was on its way when the server stopped is sent again, with the same Idempotency-Key.
+ * nothing. One that was on its way when the server stopped is sent again, with the same Idempotency-Key. An email has no
+ * such key, so it is not: the run says that nobody knows whether it was taken.
  */
 export class Sends extends Context.Service<
   Sends,
@@ -106,14 +108,21 @@ export class Sends extends Context.Service<
       })
       const mailTo = Effect.fnUntraced(function* (
         base: string,
+        id: string,
         { to, subject, text }: Letter,
-      ): Effect.fn.Return<Answer, Fails> {
+      ): Effect.fn.Return<Answer | undefined, Fails> {
         if (!mailer.canMail) return { problem: noMail }
         const address = 'person' in to ? yield* addressOf(base, to.person) : to.address
         if (address === '') return { problem: 'Nobody here has an email address. Write the address itself' }
         if (address === undefined) return { problem: 'This person can no longer open the base' }
         if (!isEmailAddress(address)) return { problem: `"${address.slice(0, 100)}" is not an email address` }
-        return yield* mailer.send({ to: address, subject, text })
+        // A mail server does not know an email again. So this stays noted until it is clear what became of it.
+        yield* db.run('UPDATE sends SET begun = true WHERE id = $1', [id])
+        const answer = yield* mailer.send({ to: address, subject, text })
+        if (answer.tryAgain !== true || !(yield* post.isStopping)) return answer
+        // It was surely not taken, and the server stops. So it waits as it was.
+        yield* db.run('UPDATE sends SET begun = false WHERE id = $1', [id])
+        return undefined
       })
       const postTo = Effect.fnUntraced(function* (
         base: string,
@@ -130,48 +139,49 @@ export class Sends extends Context.Service<
         const headers = { 'Content-Type': 'application/json', ...made.headers, 'Idempotency-Key': id }
         return yield* post.send({ method: 'POST', url: made.url, headers, body: JSON.stringify(made.body) }, wrong)
       })
-      const deliver = Effect.fnUntraced(function* (
+      const requestTo = Effect.fnUntraced(function* (
         base: string,
         id: string,
         what: Waiting,
       ): Effect.fn.Return<Answer | undefined, Fails> {
-        if ('subject' in what) return yield* mailTo(base, what)
+        if ('subject' in what) return yield* mailTo(base, id, what)
         if ('app' in what) return yield* postTo(base, id, what)
         const given = { ...what.headers, 'Idempotency-Key': id }
         return yield* post.send({ ...what, headers: yield* headersFor(base, new URL(what.url).host, given) })
       })
 
+      const deliver = makeDeliveries()
       /** Until it is noted, a send stays in the database, and is sent again after a restart. */
       const send = (row: Readonly<Record<string, unknown>>, settled: Effect.Effect<void>) => {
         const id = String(row.id),
           base = String(row.base),
           tries = Number(row.tries)
-        const reach = Effect.gen(function* () {
+        const reach = Effect.gen(function* (): Effect.gen.Return<Answer | undefined, Fails> {
+          // An email whose answer nobody heard, because the program ended.
+          if (row.begun === true) return unknownMail
           const isOn = (yield* bases.whole(base)).base.workflows[String(row.workflow)]?.on === true
           return isOn
-            ? yield* deliver(base, id, waitingIn(fromJson(String(row.request))))
+            ? yield* requestTo(base, id, waitingIn(fromJson(String(row.request))))
             : { problem: 'The workflow was turned off before this was sent' }
         })
-        const note = Effect.fnUntraced(function* (answer: Answer | undefined) {
-          // What arrived is noted also while the server stops, or it would be sent again. All else waits as it was.
-          if (answer === undefined || (answer.problem !== undefined && (yield* post.isStopping))) return
-          const { problem, tryAgain = false } = answer,
-            wait = tryAgain ? waits[tries] : undefined,
+        const note = Effect.fnUntraced(function* ({ problem, tryAgain = false }: Answer) {
+          const wait = tryAgain ? waits[tries] : undefined,
             again = wait === undefined ? undefined : (yield* time.now) + wait
           yield* db.transaction(
             Effect.gen(function* () {
               if (again === undefined) yield* db.run('DELETE FROM sends WHERE id = $1', [id])
-              else yield* db.run('UPDATE sends SET tries = $1, next = $2 WHERE id = $3', [tries + 1, again, id])
+              else
+                yield* db.run('UPDATE sends SET tries = $1, next = $2, begun = false WHERE id = $3', [
+                  ...[tries + 1, again, id],
+                ])
               yield* runs.sent(String(row.run), Number(row.step), problem, again)
             }),
           )
-          sending.delete(id)
-          yield* settled
         })
-        // Nothing comes between the answer and its note.
-        return Effect.uninterruptibleMask((restore) => Effect.flatMap(restore(reach), note)).pipe(
-          Effect.ignoreCause({ log: 'Error', message: `Send ${id} could not be noted:` }),
-        )
+        return deliver({
+          ...{ what: `Send ${id}`, key: `${id} ${tries}`, reach, note, settled },
+          over: () => void sending.delete(id),
+        })
       }
 
       return Sends.of({

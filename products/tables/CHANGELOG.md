@@ -1,7 +1,8 @@
 # Unreleased
 
 Agent Tables is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
-`products/tables`. The app, the image and the database are the same.
+`products/tables`. The app and the image are the same. The database gets one new column by itself, so 0.11.0 does not
+open it any more: make a backup before you upgrade.
 
 **To upgrade from a clone of the old repository:** take the new one. Copy your `.env` and the folder `.local` into
 `products/tables`. With `docker compose`, the new one finds the volume of the old one if that was in a folder named
@@ -12,6 +13,20 @@ Agent Tables is now in the repository [ginoos-agent-kit](https://github.com/leva
 - `agent-tables-<version>.tgz` of a release has a README at its top that says how to start it. It needs
   `pnpm install --prod --frozen-lockfile`, and then `pnpm start` as before. The guide and a database without `DATABASE`
   are now below `products/tables` in it. So move your `.local` folder there, or set `DATABASE`.
+- An email of a workflow is sent again only if the mail server surely did not take it. Otherwise the run says that this is
+  not known. Before, somebody could get the same email up to five times. If you bring a `mail` of your own, it still throws
+  when an email was not taken. Where nobody knows, give the error `maybeTaken: true`. It now also gets an `AbortSignal`.
+
+**Repaired**
+
+- A short fault of the database while a message or a report of a change was sent stopped all sending of that base, and
+  after 32 of them of the whole server, until a restart. After the restart, messages that had arrived came again. Now the
+  rest goes on, and what arrived is only noted.
+- A message that fails each time before it is sent is given up after five tries and no longer holds up others.
+- Schedules, messages and forgotten runs are looked after also when the database fails as the server starts.
+- Nothing that never answers holds up the rest: a mail server gets a minute, an AI service three, and an open page asks
+  again after a minute.
+- The look at who is on a base goes on also while Agent Access does not answer for one person.
 
 # 0.11.0
 
