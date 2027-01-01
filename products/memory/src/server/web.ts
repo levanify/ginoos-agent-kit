@@ -49,13 +49,15 @@ export const readWeb = Effect.fnUntraced(function* (dir: string) {
       const name = `/${relative(dir, path).split(sep).join("/")}`;
       const type = TYPES[extname(entry.name)];
       if (!entry.isFile() || name.startsWith("/dev/")) return [];
-      if (name.endsWith(".ts"))
+      if (name.endsWith(".ts")) {
+        const script = yield* readScript(path);
         return [
           [
             name.replace(/ts$/, "js"),
-            { body: encoder.encode(yield* readScript(path)), type: TYPES[".js"] ?? "" },
+            { body: encoder.encode(script), type: TYPES[".js"] ?? "" },
           ] satisfies [string, WebFile],
         ];
+      }
       if (!type) return [];
       const file = yield* reading(() => readFile(path));
       const body = new Uint8Array(file);

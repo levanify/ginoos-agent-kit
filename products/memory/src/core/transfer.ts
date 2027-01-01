@@ -240,7 +240,8 @@ export const exportMarkdown = Effect.fnUntraced(function* <E, R>(
     project: "Projects",
     note: "Notes",
   };
-  const out = ["# My memory", "", `Exported ${day(yield* DateTime.nowAsDate)}.`];
+  const now = yield* DateTime.nowAsDate;
+  const out = ["# My memory", "", `Exported ${day(now)}.`];
   for (const kind of FactKind.literals) {
     const lines: string[] = [];
     for (let offset = 0; ;) {

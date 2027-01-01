@@ -92,7 +92,8 @@ export const search = Effect.fnUntraced(function* ({
   if (!asked.words.length && !asked.vector && !asked.when) return nothing();
 
   const found = yield* run(findCandidates(userId, view, asked));
-  let ranked = rank(found, asked, floor, q, yield* Clock.currentTimeMillis);
+  const now = yield* Clock.currentTimeMillis;
+  let ranked = rank(found, asked, floor, q, now);
   if (q.mode === "search" && reranker?.isReady() && ranked.length > 1)
     ranked = yield* reread(ranked, q.query, reranker, userId, view);
   const chosen = choose(ranked, q);
@@ -114,6 +115,7 @@ const understand = Effect.fnUntraced(function* (
     Effect.catchTag(MODEL_FAILURES, () => Effect.succeedNone),
     Effect.map(Option.getOrElse(() => [null, 0] as const)),
   );
+  const now = yield* DateTime.nowAsDate;
   return {
     floor,
     asked: {
@@ -123,7 +125,7 @@ const understand = Effect.fnUntraced(function* (
           ? [...all.slice(0, (MAX_ASKED * 2) / 3), ...all.slice(-MAX_ASKED / 3)]
           : all,
       vector: values && { values, model: embedder.name },
-      when: days(q.query, yield* DateTime.nowAsDate),
+      when: days(q.query, now),
       session: q.session ?? null,
     },
   };
@@ -145,10 +147,10 @@ function rank(
     .map((c): Ranked => {
       const byWords =
         c.words.reduce((sum, w, i) => {
-          const tf = c.counts[i]!;
+          const tf = c.counts[i] ?? 0;
           return (
             sum +
-            (weight.get(w)! * (tf * (K1 + 1))) /
+            ((weight.get(w) ?? 0) * (tf * (K1 + 1))) /
               (tf + K1 * (1 - B + B * (c.length / averageLength[c.kind])))
           );
         }, 0) / full;
@@ -199,28 +201,30 @@ const reread = Effect.fnUntraced(function* (
       best.map((r) => r.c.id),
     ),
   );
-  const readable = best.filter((r) => texts.has(r.c.id));
+  const readable = best.flatMap((r) => {
+    const text = texts.get(r.c.id);
+    return text === undefined ? [] : [{ r, text }];
+  });
   const opinions = yield* reranker.score(
     question,
-    readable.map((r) => texts.get(r.c.id)!),
+    readable.map(({ text }) => text),
   );
   if (!opinions) return ranked;
-  const reread = readable.map((r, i) => ({
+  const reread = readable.map(({ r }, i) => ({
     ...r,
-    score: 1 / (1 + Math.exp(-(opinions[i]! / RERANK_SPREAD + r.score))),
+    score: 1 / (1 + Math.exp(-((opinions[i] ?? 0) / RERANK_SPREAD + r.score))),
+    before: r.score,
   }));
   // The other turns of a conversation were weaker than those read, so they get a share of the least of these.
   const least = new Map<string, { before: number; after: number }>();
-  readable.forEach((r, i) => {
-    const { conversation } = r.c;
-    if (conversation !== null)
-      least.set(conversation, {
-        before: r.score,
-        after: Math.min(least.get(conversation)?.after ?? 1, reread[i]!.score),
+  for (const { c, score, before } of reread)
+    if (c.conversation !== null)
+      least.set(c.conversation, {
+        before,
+        after: Math.min(least.get(c.conversation)?.after ?? 1, score),
       });
-  });
   const others = unread.flatMap((r) => {
-    const l = least.get(r.c.conversation!);
+    const l = r.c.conversation === null ? undefined : least.get(r.c.conversation);
     return l ? [{ ...r, score: (l.after * r.score) / l.before }] : [];
   });
   const byScore = (a: Ranked, b: Ranked) => b.score - a.score;
@@ -281,6 +285,10 @@ function choose(ranked: Ranked[], q: Query): Ranked[] {
   return chosen;
 }
 
+/** What a fact said until it was replaced. */
+const before = (f: { was: string | null; was_until: Date | null }): string =>
+  f.was && f.was_until ? ` (until ${day(f.was_until)}: ${oneLine(f.was, 200)})` : "";
+
 /** The chosen records as an agent sees them, as many as fit the budget. One erased since it was found is left out. */
 const show = Effect.fnUntraced(function* (
   userId: string,
@@ -324,11 +332,10 @@ const show = Effect.fnUntraced(function* (
     if (!from) continue;
     const room = Math.min(out.length < 2 ? firstChars(q.budget) : REST_CHARS, left * 4 - 80);
     if (room < 120 && out.length) break;
-    const shown = e
-      ? shownTurn(e, weight, Math.max(120, room))
-      : f!.text + (f!.was ? ` (until ${day(f!.was_until!)}: ${oneLine(f!.was, 200)})` : "");
+    const shown =
+      "user_text" in from ? shownTurn(from, weight, Math.max(120, room)) : from.text + before(from);
     left -= estimateTokens(shown) + 20;
-    out.push({
+    const item: RecallItem = {
       id: c.id,
       type: c.kind,
       text: shown,
@@ -338,10 +345,10 @@ const show = Effect.fnUntraced(function* (
       space: from.space,
       trust: trustName(c.trust),
       score: Math.round(score * 1e4) / 1e4,
-    });
+    };
+    out.push(item);
     ids.push(c.id, ...(f?.was_id ? [f.was_id] : []));
-    if (c.conversation !== null && !first.has(c.conversation))
-      first.set(c.conversation, out.at(-1)!);
+    if (c.conversation !== null && !first.has(c.conversation)) first.set(c.conversation, item);
     if (left <= 0) break;
   }
   if (q.mode === "search" && first.size && left > 0)

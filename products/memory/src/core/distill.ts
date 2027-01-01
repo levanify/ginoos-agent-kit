@@ -72,17 +72,16 @@ const Answer = dropping(asked);
 const Reading = dropping({ ...asked, said_again: asked.said_again.pipe(withDefault([])) });
 const readAnswer = Schema.decodeUnknownEffect(Reading);
 export const SCHEMA = (() => {
-  const { $schema: _, ...schema } = inputJsonSchema(Answer, { side: "output" }) as Record<
-    string,
-    unknown
-  >;
-  return strip(schema) as object;
+  const { $schema: _, ...schema } = inputJsonSchema(Answer, { side: "output" });
+  return withoutBounds(schema);
 })();
 
-/** Providers reject numeric bounds in structured output. */
 function strip(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(strip);
-  if (typeof node !== "object" || node === null) return node;
+  return typeof node === "object" && node !== null ? withoutBounds(node) : node;
+}
+/** Providers reject numeric bounds in structured output. */
+function withoutBounds(node: object): object {
   return Object.fromEntries(
     Object.entries(node)
       .filter(([k]) => k !== "minimum" && k !== "maximum")
@@ -216,7 +215,8 @@ export const distil = (model: Distils, { people, price, monthlyTokenLimit }: Dis
         const batch = yield* asUser(userId)(next(userId, muted, [...pass.suspects.keys()]));
         if (!batch) break;
         // Nobody is asking, so this has to: they may have left meanwhile, and then nobody reads this memory for them.
-        if (!(yield* mayOpen(people, yield* people.identity(whose.person), whose)))
+        const identity = yield* people.identity(whose.person);
+        if (!(yield* mayOpen(people, identity, whose)))
           return yield* new Problem({
             ours: "This person is no longer in the organization that this memory belongs to.",
           });
@@ -321,9 +321,10 @@ export const distil = (model: Distils, { people, price, monthlyTokenLimit }: Dis
         const c = yield* complete(user);
         const answer = yield* Effect.mapError(
           readAnswer(c.json),
-          () =>
+          (cause) =>
             new UnusableAnswer({
               ours: "The answer did not have the agreed shape.",
+              cause,
               inputTokens: c.inputTokens,
               outputTokens: c.outputTokens,
             }),
@@ -449,7 +450,7 @@ const keep = Effect.fnUntraced(function* (
           + (select count(*) from facts where user_id = $1 and id = any($4::text[]))::int as n`,
     [userId, eventIds, batch.events.map((e) => e.text_hash), knownIds],
   );
-  if (still.rows[0]!.n !== eventIds.length + knownIds.length) return { events: 0, facts: 0 };
+  if (still.rows[0]?.n !== eventIds.length + knownIds.length) return { events: 0, facts: 0 };
 
   let added = 0;
   for (const f of answer.facts) {

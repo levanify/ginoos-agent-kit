@@ -130,6 +130,7 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
           const done = yield* work;
           if (models.embedder.instant)
             yield* embedRows(query, models.embedder, 200, who.userId).pipe(
+              // oxlint-disable-next-line kit/no-or-die -- the built-in table asks nobody, so nothing can fail but what we wrote
               Effect.catchTag(MODEL_FAILURES, Effect.die),
             );
           return done;
@@ -390,12 +391,13 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
         const project = change.project === undefined ? old.project : change.project;
         // The user has chosen: neither the fact it contradicted nor a rejected wording stays open.
         const settle = Effect.fnUntraced(function* (winner: string) {
+          const now = yield* DateTime.nowAsDate;
           if (old.disputes)
             yield* closeFacts(
               who.userId,
               [old.disputes].filter((x) => x !== winner),
               winner,
-              yield* DateTime.nowAsDate,
+              now,
               who.clientId,
             );
           yield* query(
@@ -454,7 +456,10 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
    * cannot drift; and the same facts always give the same text, so it does not disturb prompt caches.
    */
   /** `named` puts the id before each fact, for an agent that may go on to open, replace or forget one. */
-  const brief = Effect.fn("Memory.brief")(function* (input: BriefQuery = {}, named = false) {
+  const brief = Effect.fn("Memory.brief")(function* (
+    input: BriefQuery = {},
+    named: boolean = false,
+  ) {
     const q = yield* taken.BriefQuery(input);
     const view = yield* reading;
     return yield* run(
@@ -618,12 +623,12 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
           `select ${FACT_COLUMNS} from facts f where ${where} order by f.since desc, f.id limit $9 offset $10`,
           [...args, filter.limit ?? 100, filter.offset ?? 0],
         )).rows;
-        const total = (yield* query<{ n: number }>(
+        const [counted] = (yield* query<{ n: number }>(
           `select count(*)::int as n from facts f where ${where}`,
           args,
-        )).rows[0]!.n;
+        )).rows;
         yield* shown(rows.map((f) => f.id));
-        return { facts: rows.map(toFact), total };
+        return { facts: rows.map(toFact), total: counted?.n ?? 0 };
       }),
     );
   });
@@ -638,13 +643,13 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
           platform: filter.platform,
           space: filter.space,
         });
-        const total = (yield* query<{ n: number }>(
+        const [counted] = (yield* query<{ n: number }>(
           `select count(*)::int as n from (select 1 from events e where e.user_id = $1 and ${visible("e", 2, 3)} and ($4::text is null or e.platform = $4) and ($5::text is null or e.space = $5) group by e.platform, e.session) x`,
           [who.userId, view.spaces, view.muted, filter.platform ?? null, filter.space ?? null],
-        )).rows[0]!.n;
+        )).rows;
         yield* shown(rows.flatMap((s) => s.title_id ?? []));
         return {
-          total,
+          total: counted?.n ?? 0,
           sessions: rows.map(
             (r) =>
               ({
@@ -745,17 +750,13 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
           [],
         );
         // What was said until now, also what never got here. The conversation may go on.
+        const now = yield* Clock.currentTimeMillis;
         if ("session" in which)
           yield* markSession(
             who.userId,
             which.platform,
             which.session,
-            dateAt(
-              rows.reduce(
-                (last, r) => Math.max(last, r.at.getTime()),
-                yield* Clock.currentTimeMillis,
-              ),
-            ),
+            dateAt(rows.reduce((last, r) => Math.max(last, r.at.getTime()), now)),
           );
         return receipt;
       }),
@@ -942,25 +943,21 @@ function fit(
   sections: { title: string; share: number; lines: { id?: string; text: string }[] }[],
   budget: number,
 ): { lines: string[]; ids: string[] } {
-  const taken = sections.map(() => 0);
+  const filling = sections.map((s) => ({ ...s, taken: 0 }));
   let left = budget;
-  const take = (i: number, allowance: number) => {
-    const s = sections[i]!;
-    while (taken[i]! < s.lines.length) {
-      const cost =
-        estimateTokens(s.lines[taken[i]!]!.text) +
-        1 +
-        (taken[i] === 0 ? estimateTokens(s.title) + 2 : 0);
+  const take = (s: (typeof filling)[number], allowance: number) => {
+    for (const { text } of s.lines.slice(s.taken)) {
+      const cost = estimateTokens(text) + 1 + (s.taken === 0 ? estimateTokens(s.title) + 2 : 0);
       if (cost > allowance || cost > left) return;
       allowance -= cost;
       left -= cost;
-      taken[i]!++;
+      s.taken++;
     }
   };
-  sections.forEach((s, i) => take(i, budget * s.share));
-  sections.forEach((_, i) => take(i, left));
-  const chosen = sections
-    .map((s, i) => ({ title: s.title, lines: s.lines.slice(0, taken[i]) }))
+  for (const s of filling) take(s, budget * s.share);
+  for (const s of filling) take(s, left);
+  const chosen = filling
+    .map((s) => ({ title: s.title, lines: s.lines.slice(0, s.taken) }))
     .filter((s) => s.lines.length);
   return {
     lines: chosen.flatMap((s) => [`${s.title}:`, ...s.lines.map((l) => l.text)]),

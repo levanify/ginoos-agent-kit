@@ -73,11 +73,12 @@ const make = Effect.fnUntraced(function* ({ people, ...options }: MemoriesOption
   });
   const tick = Effect.gen(function* () {
     yield* orLogged("embedding failed, will retry", embedPending);
-    if (distilled)
-      yield* Effect.forEach(yield* due(), (userId) => distilOne(distilled, userId), {
-        concurrency: USERS_AT_ONCE,
-        discard: true,
-      });
+    if (!distilled) return;
+    const waiting = yield* due();
+    yield* Effect.forEach(waiting, (userId) => distilOne(distilled, userId), {
+      concurrency: USERS_AT_ONCE,
+      discard: true,
+    });
   }).pipe(here);
 
   const begun = yield* FiberSet.make();

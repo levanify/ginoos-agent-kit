@@ -49,7 +49,8 @@ export function clean(text: string, maxChars: number): string {
   // What is cut here lies well inside what the last line cuts anyway; it bounds the work in between.
   const out = redact(
     clip(withoutInjected(text), maxChars * 4)
-      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+      // All control characters but tabs, line breaks and the ones after U+007F.
+      .replace(/[^\P{Cc}\t\n\r\u0080-\u009F]/gu, "")
       .replace(/\r\n?/g, "\n"),
   )
     .toWellFormed()
@@ -139,12 +140,12 @@ export function tokenize(text: string, max = 20_000): Token[] {
         push(run[0], from, from + run[0].length);
         continue;
       }
-      const chars = [...run[0]];
+      const chars = Array.from(run[0]);
       let pos = from;
       for (let i = 0; i < Math.max(1, chars.length - 1); i++) {
         const pair = chars.slice(i, i + 2).join("");
         push(pair, pos, pos + pair.length);
-        pos += chars[i]!.length;
+        pos += chars[i]?.length ?? 0;
       }
     }
   }
@@ -180,17 +181,18 @@ export function snippet(text: string, weight: Map<string, number>, maxChars: num
   const hits = tokenize(text).filter((t) => weight.has(t.word));
   if (!hits.length) return `${text.slice(0, maxChars).toWellFormed()}...`;
   let best = { from: 0, score: -1 };
-  for (let i = 0; i < hits.length; i++) {
+  for (const [i, { start }] of hits.entries()) {
     const seen = new Set<string>();
     let score = 0;
-    for (let j = i; j < hits.length && hits[j]!.end - hits[i]!.start <= maxChars; j++) {
-      const { word } = hits[j]!;
-      if (!seen.has(word)) {
-        seen.add(word);
-        score += weight.get(word)!;
+    for (let j = i; j < hits.length; j++) {
+      const hit = hits[j];
+      if (!hit || hit.end - start > maxChars) break;
+      if (!seen.has(hit.word)) {
+        seen.add(hit.word);
+        score += weight.get(hit.word) ?? 0;
       }
     }
-    if (score > best.score) best = { from: hits[i]!.start, score };
+    if (score > best.score) best = { from: start, score };
   }
   // Some lead-in helps the reader; start on a word.
   let from = Math.max(0, Math.min(best.from - Math.floor(maxChars / 5), text.length - maxChars));

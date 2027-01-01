@@ -36,14 +36,14 @@ const MONTHS = [
   "november",
   "december",
 ];
-const LENGTH: Record<string, number> = { day: 1, week: 7, month: 30.4, year: 365 };
 /** "Three weeks ago" is rarely exact, so the days around it count too. */
-const SLACK: Record<string, (n: number) => number> = {
-  day: () => 1,
-  week: (n) => 2 + n / 2,
-  month: (n) => 8 + 2 * n,
-  year: () => 60,
+const UNITS: Record<string, { days: number; slack: (n: number) => number }> = {
+  day: { days: 1, slack: () => 1 },
+  week: { days: 7, slack: (n) => 2 + n / 2 },
+  month: { days: 30.4, slack: (n) => 8 + 2 * n },
+  year: { days: 365, slack: () => 60 },
 };
+const RECENTLY: Record<string, number> = { week: 14, weekend: 9, month: 62, year: 730 };
 
 const N = `(\\d{1,3}|${Object.keys(NUMBERS)
   .sort((a, b) => b.length - a.length)
@@ -73,32 +73,37 @@ export function days(question: string, now: Date): Span | null {
   const year = (month: number, day: number) =>
     now.getFullYear() - (new Date(now.getFullYear(), month, day).getTime() > now.getTime() ? 1 : 0);
 
-  let m = AGO.exec(text);
-  if (m) {
-    const n = count(m[1]!);
-    const middle = today - n * LENGTH[m[2]!]! * DAY;
-    const slack = SLACK[m[2]!]!(n) * DAY;
+  const [, unitsAgo = "", unitAgo = ""] = AGO.exec(text) ?? [];
+  const ago = UNITS[unitAgo];
+  if (ago) {
+    const n = count(unitsAgo);
+    const middle = today - n * ago.days * DAY;
+    const slack = ago.slack(n) * DAY;
     return span(middle - slack, middle + DAY + slack);
   }
   if (/\byesterday\b/.test(text)) return span(today - DAY, today);
-  if ((m = WEEKDAY.exec(text))) {
-    const back = ((now.getDay() - DAYS.indexOf(m[1]!) + 7) % 7 || 7) * DAY;
+  const weekday = DAYS.indexOf(WEEKDAY.exec(text)?.[1] ?? "");
+  if (weekday >= 0) {
+    const back = ((now.getDay() - weekday + 7) % 7 || 7) * DAY;
     return span(today - back, today - back + DAY);
   }
-  if ((m = RECENT.exec(text)))
-    return span(today - { week: 14, weekend: 9, month: 62, year: 730 }[m[1]!]! * DAY, today + DAY);
-  if ((m = SPAN.exec(text)))
-    return span(today - (count(m[1]!) * LENGTH[m[2]!]! + 1) * DAY, today + DAY);
-  if ((m = DATE.exec(text))) {
-    const month = MONTHS.indexOf(m[1] ?? m[4]!);
-    const day = Number(m[2] ?? m[3]);
+  const recent = RECENTLY[RECENT.exec(text)?.[1] ?? ""];
+  if (recent !== undefined) return span(today - recent * DAY, today + DAY);
+  const [, unitsBack = "", unitBack = ""] = SPAN.exec(text) ?? [];
+  const back = UNITS[unitBack];
+  if (back) return span(today - (count(unitsBack) * back.days + 1) * DAY, today + DAY);
+  const date = DATE.exec(text);
+  if (date) {
+    const month = MONTHS.indexOf(date[1] ?? date[4] ?? "");
+    const day = Number(date[2] ?? date[3]);
     if (day < 1 || day > 31) return null;
-    const at = new Date(m[5] ? Number(m[5]) : year(month, day), month, day).getTime();
+    const at = new Date(date[5] ? Number(date[5]) : year(month, day), month, day).getTime();
     return span(at - DAY, at + 2 * DAY);
   }
-  if ((m = MONTH.exec(text))) {
-    const month = MONTHS.indexOf(m[1]!);
-    const y = m[2] ? Number(m[2]) : year(month, 1);
+  const named = MONTH.exec(text);
+  if (named) {
+    const month = MONTHS.indexOf(named[1] ?? "");
+    const y = named[2] ? Number(named[2]) : year(month, 1);
     return span(new Date(y, month, 1).getTime(), new Date(y, month + 1, 1).getTime());
   }
   return null;

@@ -136,8 +136,10 @@ const exported = Effect.fnUntraced(function* (memory: Memory, ask: Ask) {
       "content-disposition": `attachment; filename="memory-${day}.${ending}"`,
     },
   });
-  if (ask.query.format === "markdown")
-    return new Response(yield* memory.exportMarkdown(), file("text/markdown", "md"));
+  if (ask.query.format === "markdown") {
+    const markdown = yield* memory.exportMarkdown();
+    return new Response(markdown, file("text/markdown", "md"));
+  }
   const lines = yield* memory.exportLines;
   return yield* streamed(
     lines.pipe(
@@ -229,9 +231,9 @@ const ADDRESSES: readonly Route<
   route("PATCH", "/clients/:id", (ask) =>
     Effect.gen(function* () {
       const { userId } = yield* owner;
-      return Response.json({
-        client: yield* connections.update(userId, idOf(ask), yield* sent(ask, ClientChange)),
-      });
+      const change = yield* sent(ask, ClientChange);
+      const client = yield* connections.update(userId, idOf(ask), change);
+      return Response.json({ client });
     }),
   ),
 

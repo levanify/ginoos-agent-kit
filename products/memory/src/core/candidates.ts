@@ -79,7 +79,8 @@ export const findCandidates = Effect.fnUntraced(function* (
     picking.push(w);
   }
   // Every word is common: read the rows that hold all of the rarest few, and the newest that hold any.
-  const common = picking.length === 1 && often(picking[0]!) >= COMMON;
+  const [rarest, second] = picking;
+  const common = rarest !== undefined && second === undefined && often(rarest) >= COMMON;
   const terms = (common ? known.slice(0, 4) : picking).map((w) => `'${prefix}:${w}'`);
 
   const args: Value[] = [
@@ -158,12 +159,13 @@ const sizes = Effect.fnUntraced(function* (userId: string, view: View) {
   const now = yield* Clock.currentTimeMillis;
   const kept = counted.get(key);
   if (kept && kept.until > now) return kept.size;
-  const size = (yield* query<Size>(
+  const [found] = (yield* query<Size>(
     `select e.n + f.n as n, e.len as events, f.len as facts from
       (select count(*)::int as n, coalesce(avg(length), 1)::float as len from events t where user_id = $1 and ${visible("t", 2, 3)}) e,
       (select count(*)::int as n, coalesce(avg(length), 1)::float as len from facts t where user_id = $1 and status = 'active' and ${visible("t", 2, 3)}) f`,
     [userId, view.spaces, view.muted],
-  )).rows[0]!;
+  )).rows;
+  const size = found ?? { n: 0, events: 1, facts: 1 };
   if (counted.size > KEPT_SIZES) counted.clear();
   if (size.n > KEEP_SIZES_FROM) counted.set(key, { size, until: now + 60_000 });
   return size;

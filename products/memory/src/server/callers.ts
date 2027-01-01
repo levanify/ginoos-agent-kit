@@ -54,7 +54,8 @@ export class Here extends Context.Service<
 
 /** The same answer whether there is no such memory or it is not theirs. */
 const allowed = Effect.fnUntraced(function* (identity: Identity, whose: Whose) {
-  if (!(yield* mayOpen(yield* People, identity, whose)))
+  const people = yield* People;
+  if (!(yield* mayOpen(people, identity, whose)))
     return yield* new NotFound({ message: "You have no memory there." });
   return whose;
 });

@@ -43,11 +43,10 @@ export const recall = action({
   run: ({ query, id, project }) =>
     inMemory(
       Effect.fnUntraced(function* (memory) {
-        if (id)
-          return reply(
-            { ...about, ids: [id] },
-            { content: text(describe(yield* memory.open(id))) },
-          );
+        if (id) {
+          const opened = yield* memory.open(id);
+          return reply({ ...about, ids: [id] }, { content: text(describe(opened)) });
+        }
         if (!query?.trim()) {
           const brief = yield* memory.brief({ project, budget: 1200 }, true);
           return reply(

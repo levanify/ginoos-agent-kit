@@ -25,7 +25,13 @@ export class Problem extends Schema.TaggedError<Problem, { readonly brand: uniqu
 export class UnusableAnswer extends Schema.TaggedError<
   UnusableAnswer,
   { readonly brand: unique symbol }
->()("UnusableAnswer", { ...words, inputTokens: Schema.Finite, outputTokens: Schema.Finite }) {
+>()("UnusableAnswer", {
+  ...words,
+  inputTokens: Schema.Finite,
+  outputTokens: Schema.Finite,
+  /** It can hold what the model said, so the log gets no more than its kind. */
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
   override get message(): string {
     return both(this);
   }
@@ -87,9 +93,9 @@ export function forLog(e: unknown): string {
 function kindOf(e: unknown): string {
   if (!(e instanceof Error)) return typeof e;
   const why = ["reason" in e && e.reason, "code" in e && e.code].find(
-    (word) => typeof word === "string" && /^\w{1,40}$/.test(word),
+    (word): word is string => typeof word === "string" && /^\w{1,40}$/.test(word),
   );
-  return `${e.name}${why ? ` ${String(why)}` : ""}${e.cause === undefined ? "" : `, ${kindOf(e.cause)}`}`;
+  return `${e.name}${why ? ` ${why}` : ""}${e.cause === undefined ? "" : `, ${kindOf(e.cause)}`}`;
 }
 
 /** Whoever reads the log may use any logger, so what failed is put into our own words here, and is never handed on whole. */
