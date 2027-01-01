@@ -23,6 +23,8 @@ export const unrecorded: Recorder = { record: () => Effect.void, recorded: Effec
 const MOST_AT_ONCE = 100;
 /** While Agent Access is away. More than this is lost, so that memory stays bounded. */
 const MOST_WAITING = 5_000;
+/** For one try. Our own `call` gives up after ten seconds, and that of a program may never do. */
+const LONGEST = "15 seconds";
 const PAUSES = [500, 2_000, 8_000];
 /**
  * For `recorded`. Docker kills a server ten seconds after it asked it to stop, and the server needs some
@@ -56,6 +58,11 @@ export const makeRecorder = Effect.fnUntraced(function* (
       const actions = waiting.slice(0, most);
       const error = yield* send(actions).pipe(
         Effect.as(null),
+        // Agent Access knows an action by its id, so one that it did take is not written down twice.
+        Effect.timeoutOrElse({
+          duration: LONGEST,
+          orElse: () => Effect.succeed({ code: "upstream" }),
+        }),
         Effect.catch(({ code }) => Effect.succeed({ code })),
         // A program can give a `call` of its own. Whatever that throws may pass, such as `fetch failed`.
         Effect.catchDefect(() => Effect.succeed({ code: "upstream" })),
