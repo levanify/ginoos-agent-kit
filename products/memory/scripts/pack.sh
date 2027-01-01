@@ -9,6 +9,7 @@ node "$(dirname "$0")/../../../scripts/bundle.ts" products/memory "$work/packed"
 # Without a version, because the address in the README ends with this name.
 mv "$work"/packed/agent-memory-sdk-*.tgz "$out/agent-memory-sdk.tgz"
 
+# (`grep --quiet` would leave before curl is done, and that counts as a failure.)
 # A home and a port of its own: what follows must not touch the memory of whoever runs this.
 npm_config_cache=$(npm config get cache)
 export npm_config_cache HOME="$work/home" AGENT_MEMORY_HOME="$work/home/.agent-memory"
@@ -29,8 +30,8 @@ memory() { "$work/global/bin/agent-memory" "$@"; }
 memory start --port "$port" || { cat "$AGENT_MEMORY_HOME/server.log"; exit 1; }
 memory remember "Uses metric units"
 memory recall "kilometres or miles" | grep "Uses metric units"
-curl --fail --silent --show-error "http://127.0.0.1:$port/" | grep --quiet "<html"
-curl --fail --silent --show-error "http://127.0.0.1:$port/js/update.js" | grep --quiet "export function update"
+curl --fail --silent --show-error "http://127.0.0.1:$port/" | grep "<html" > /dev/null
+curl --fail --silent --show-error "http://127.0.0.1:$port/js/update.js" | grep "export function update" > /dev/null
 memory connect codex
 memory status
 memory stop

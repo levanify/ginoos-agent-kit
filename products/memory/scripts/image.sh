@@ -23,7 +23,7 @@ trap 'end $? "${1:-}"' EXIT
 [ $# = 1 ] || compose build
 compose up --detach --wait --no-build
 memory() { compose exec -T --env AGENT_MEMORY_OWNER_KEY="$key" --env AGENT_MEMORY_HOME=/tmp/m server agent-memory "$@"; }
-curl --fail --silent --show-error "http://127.0.0.1:$port/js/update.js" | grep --quiet "export function update"
+curl --fail --silent --show-error "http://127.0.0.1:$port/js/update.js" | grep "export function update" > /dev/null
 memory login http://127.0.0.1:7490
 memory remember "Uses metric units"
 compose restart server
