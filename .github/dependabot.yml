@@ -1,0 +1,35 @@
+# For the whole repository: once a month, and at most one pull request of each kind, because each runs every check.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/", "/packages/*", "/products/**", "/apps/**"]
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    cooldown: { default-days: 7 }
+    groups:
+      libraries: { patterns: ["*"], update-types: [minor, patch] }
+      # Those need work in the code, so they wait for somebody in a pull request of their own.
+      new-majors: { patterns: ["*"], update-types: [major] }
+      weaknesses: { applies-to: security-updates, patterns: ["*"] }
+    ignore:
+      # scripts/standard.mjs names these versions for all parts, and is changed together with them.
+      - dependency-name: effect
+      - dependency-name: "@effect/*"
+      - dependency-name: typescript
+      - dependency-name: oxlint
+      - dependency-name: oxlint-tsgolint
+      - dependency-name: oxfmt
+      # It follows the version of Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*", "/products/office/.github/actions/*"]
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: docker
+    directories: ["/", "/products/*", "/products/office/packaging/container"]
+    schedule: { interval: monthly }
+    groups: { images: { patterns: ["*"] } }
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
