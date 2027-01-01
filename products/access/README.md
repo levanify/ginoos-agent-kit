@@ -53,7 +53,7 @@ Every product of Agent Kit is connected in the same way:
 
 | Product | Address on your own computer | MCP address | Agents may | |
 | --- | --- | --- | --- | --- |
-| Agent Office | `http://localhost:4100` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-office-sdk#set-up-agent-access) |
+| Agent Office | `http://localhost:4100` | `/mcp` | read, write | [Steps](../office/README.md#set-up-agent-access) |
 | Agent Whiteboard | `http://localhost:4400` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-whiteboard-sdk#set-up-agent-access) |
 | Agent Tables | `http://localhost:4500` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-tables-sdk#set-up-agent-access) |
 | Agent Sites | `http://localhost:8787` | `/mcp` | read, write, publish | [Steps](../sites/README.md#set-up-agent-access) |

@@ -1,0 +1,47 @@
+.ao-doc { --accent: #1f5eff; position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; background: var(--paper); overflow: hidden; }
+.ao-doc-bar { flex: none; gap: 1px; container: ao-doc-bar / inline-size; }
+.ao-doc-bar > * { flex: none; }
+@container ao-doc-bar (width < 1220px) { .ao-doc .ao-bar-part[data-until="1"] { display: none; } .ao-doc .ao-bar-more, .ao-doc .ao-bar-more [data-until="1"] { display: block; } }
+@container ao-doc-bar (width < 1165px) { .ao-doc .ao-bar-part[data-until="2"] { display: none; } .ao-doc .ao-bar-more [data-until="2"] { display: block; } }
+@container ao-doc-bar (width < 1000px) { .ao-doc .ao-bar-gap { margin: 0 3px; } .ao-doc-bar .ao-choice { max-width: 96px; } .ao-doc-menus .ao-press > svg { display: none; } }
+.ao-doc .ao-status { container: ao-doc-status / inline-size; }
+.ao-doc-unmarked > svg { flex: none; }
+.ao-doc-unmarked > span { overflow: hidden; text-overflow: ellipsis; }
+@container ao-doc-status (width < 680px) { .ao-doc-unmarked { flex: none; } .ao-doc-unmarked > span { display: none; } }
+.ao-doc-middle { position:relative; flex: 1; display: flex; min-height: 0; }
+.ao-doc-desk { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--desk); }
+.ao-doc-picture { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ao-doc-scroll { position: absolute; inset: 0; overflow: auto; cursor: text; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+.ao-doc-over { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ao-doc-over[data-picture="yes"] .ao-caret { display: none; }
+.ao-margin-mark { position: absolute; inset: 0 auto auto 0; display: inline-flex; align-items: center; gap: 3px; height: 24px; min-width: 24px; padding: 0 4px; border: 1px solid #ecd9a4; border-radius: var(--radius-s); background: #fff8e3; color: #7a5b0c; font-size: 11px; font-weight: 600; pointer-events: auto; }
+.ao-margin-mark:hover { background: #fdefc4; }
+.ao-edge-bar { position: absolute; inset: auto auto 14px 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--lift); }
+.ao-doc .ao-page-number { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ao-doc .ao-page-number .ao-input { width: 40px; height: 22px; padding: 0 4px; border-color: transparent; background: transparent; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ao-doc .ao-page-number .ao-input:hover { border-color: var(--line-2); }
+.ao-doc .ao-page-number .ao-input:focus { border-color: var(--accent); background: var(--paper); }
+.ao-doc .ao-jump[aria-current="true"], .ao-doc .ao-jump[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.ao-doc .ao-jump mark { background: #ffe9a8; color: inherit; border-radius: 2px; }
+.ao-doc .ao-outline { gap: 0; padding: 8px 6px; }
+.ao-outline-line { position: relative; display: flex; align-items: center; }
+.ao-outline-fold { flex: none; width: 24px; height: 24px; border: 0; padding: 0; border-radius: var(--radius-s); color: inherit; background: transparent; cursor: pointer; }
+.ao-outline-fold:is(:hover, :focus-visible) { color: var(--accent); background: var(--accent-soft); }
+.ao-outline-line[data-level="1"] { padding-inline-start: 14px; }
+.ao-outline-line[data-level="2"] { padding-inline-start: 28px; }
+.ao-outline-line[data-level="3"] { padding-inline-start: 42px; }
+.ao-outline-line:is([data-level="4"], [data-level="5"]) { padding-inline-start: 56px; }
+.ao-outline-line:not([data-level="0"]) .ao-jump b { font-weight: 400; }
+.ao-outline-keys { position: absolute; inset: 2px 2px auto auto; display: flex; border-radius: var(--radius-s); background: var(--paper); opacity: 0; pointer-events: none; }
+.ao-outline-keys .ao-press { height: 24px; min-width: 24px; padding: 0; }
+.ao-outline-line:hover .ao-outline-keys, .ao-outline-keys:focus-within { opacity: 1; pointer-events: auto; }
+.ao-doc .ao-signs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; margin-block: 10px; }
+.ao-doc .ao-signs .ao-press { min-width: 0; height: 34px; padding: 0; font-size: 17px; justify-content: center; }
+.ao-doc .ao-sample-words { padding: 7px 10px; border-radius: var(--radius-s); background: var(--desk); }
+.ao-doc .ao-plain-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: 12px; }
+.ao-doc .ao-thread[data-shown="yes"] { border-color: var(--accent); }
+.ao-doc .ao-thread[data-change="delete"] p, .ao-doc .ao-thread[data-change="move-from"] p { text-decoration: line-through; color: var(--ink-2); }
+.ao-doc .ao-jump[role="option"] b { font-weight: 400; }
+.ao-doc .ao-jump[aria-selected="true"] b { font-weight: 600; }
+
+.ao-doc-middle:has(> .ao-live-sheet) > :not(.ao-live-sheet) { visibility: hidden; }

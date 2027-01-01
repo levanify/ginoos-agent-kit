@@ -2,10 +2,11 @@
 
 ## Try it locally
 
-You need Docker, and the products next to this repository: `pnpm siblings` puts them there. Then use two terminals.
+You need Docker. Use two terminals.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm --filter @office/app build
 pnpm demo
 ```
 
@@ -28,7 +29,7 @@ It needs FFmpeg and Chromium. Studio is at `http://127.0.0.1:19675/studio`, with
 | --- | --- | --- |
 | `pnpm suite` | Tables, Whiteboard, Brain, Memory and Video, with their panels. `KIT_VIDEO_RENDER=1` also renders a video | |
 | `pnpm links` | Kanban, CRM and Harness | |
-| `pnpm pilot` | Office and Sites | Docker, Bun. Stop the demo first |
+| `pnpm pilot` | Office and Sites | Docker. Stop the demo first |
 
 They start everything on this computer with temporary data, and use the checkouts next to this repository.
 [pilot/revisions.txt](../pilot/revisions.txt) has the commits that are known to work together. CI uses these for each

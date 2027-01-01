@@ -208,5 +208,5 @@ Not there yet: more than one process for the same boards. Open boards are held i
 | [`app`](app) | The app that puts them together |
 
 [Agent Tables](../tables) and
-[Agent Office](https://github.com/levanify/agent-office-sdk) do the same for records and for
+[Agent Office](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office) do the same for records and for
 documents, spreadsheets and slides.

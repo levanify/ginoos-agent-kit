@@ -31,7 +31,7 @@ pnpm siblings    # puts the products next to this repository, for the pilot
 pnpm suite       # Tables, Whiteboard, Brain, Memory and Video through Kit, with their panels
 pnpm links       # Kanban, CRM and Harness
 pnpm bench       # how much a model must read of all tools, by product and tool. Needs the products beside this folder
-pnpm pilot       # Office and Sites. Needs Docker and Bun
+pnpm pilot       # Office and Sites. Needs Docker
 ```
 
 One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` to your browser, or run

@@ -14,8 +14,8 @@ const KINDS = [
   "optionalDependencies",
 ] as const;
 export interface Job {
-  /** What the runner has to get first. */
-  needs?: ("ffmpeg" | "poppler" | "engine" | "namespaces" | "history")[];
+  /** What the runner has to get first. `history` is every commit. `engine` and `samples` are actions of Office. */
+  needs?: ("ffmpeg" | "poppler" | "namespaces" | "history" | "engine" | "samples")[];
   /** The image of a Postgres server beside the job. */
   postgres?: string;
   /** Into how many jobs it is split. Each gets `SHARD`, such as `3/14`. */
