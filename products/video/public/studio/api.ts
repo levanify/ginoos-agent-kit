@@ -14,12 +14,18 @@ const refused = (status: number, message: string) => Object.assign(new Error(mes
 /** The status of a refusal, or undefined if there was no answer. */
 export const statusOf = (error: unknown) =>
   error instanceof Error && "status" in error && typeof error.status === "number" ? error.status : undefined;
+/** For reading, which is done again. What somebody made is never given up. */
+const longestRead = 60_000;
 async function answer(url: string, body?: object, headers: Record<string, string> = {}) {
   const file = body instanceof File;
+  const signal = body ? null : AbortSignal.timeout(longestRead);
   const response = await fetch("/api" + url, {
+    signal,
     method: body ? "POST" : "GET",
     headers: { ...(body && { "Content-Type": file ? body.type : "application/json" }), ...headers },
     body: file ? body : body ? JSON.stringify(body) : null,
+  }).catch((error) => {
+    throw signal?.aborted ? new Error("The server does not answer.") : error;
   });
   if (response.status === 401) throw refused(401, "Sign in again.");
   const data = await response.json();

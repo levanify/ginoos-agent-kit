@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+Fixed: a long render could lose the encoder, and then its film, when the database did not answer once or something else
+went wrong while the render kept its place. Old files in a bucket were not removed any more after such an error, until the
+next start. And HyperFrames, if it did not stop when it was told to, kept every later film waiting. Now each of these goes
+on. Studio looks again if the server does not answer for a minute. Nothing has to be set, and nothing that is stored changes.
+
 ## 0.5.1 (1 January 2027)
 
 Fixed: when a program that serves Video itself closes it while a change is under way, whoever sent the change now
