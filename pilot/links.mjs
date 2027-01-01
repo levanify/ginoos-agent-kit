@@ -8,23 +8,14 @@ import { Effect, Exit, Scope } from "effect";
 import { makeGateway } from "../products/harness/packages/harnesses/src/gateway.ts";
 import { projectOf } from "../products/harness/packages/server/src/people.ts";
 import { connectedProducts } from "../products/harness/packages/server/src/products.ts";
+import { open } from "./products.mjs";
 import { withSuite } from "./suite.mjs";
 
 await withSuite(19870, async (suite) => {
   const { world, owner, bob, org, person, front, products, logs, settings } = suite;
   const { add, connect, actions, close } = suite;
-  await add("kanban", async ({ origin, people }) => {
-    const { application } = await import("../../agent-kanban-sdk/dist/http.js");
-    const { Kanban } = await import("../../agent-kanban-sdk/dist/index.js");
-    const board = await Kanban.open("memory:");
-    return { app: application(board, people, origin), stop: () => board.close() };
-  });
-  await add("crm", async ({ origin, people }) => {
-    const { application } = await import("../../agent-crm-sdk/dist/src/http.js");
-    const { Database } = await import("../../agent-crm-sdk/dist/src/database.js");
-    const db = await Database.open("memory:");
-    return { app: application(db, origin, people), stop: () => db.close() };
-  });
+  await add("kanban", open.kanban);
+  await add("crm", open.crm);
 
   // Harness has one connection to Kit for each person, and hands it to the agents that it runs.
   const harness = await world.project("Harness");

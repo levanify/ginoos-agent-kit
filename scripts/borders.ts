@@ -198,7 +198,13 @@ function isNamed(all: Packages, owner: string, name: string, isTool: boolean) {
     return name in given || `@types/${name.replace(/^@/, "").replace("/", "__")}` in given;
   });
 }
-/** Folders that nothing would look at. */
+/** What the repository has once, at the top. In a part nothing reads it, and somebody would change the wrong one. */
+const ONCE =
+  /(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lockb?|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|\.node-version|\.?renovate\.json5?|dependabot\.ya?ml)$|^[^/]+\/[^/]+\/(\.github\/|scripts\/(standard|bench)\.mjs$)|(^|\/)vendor\/.*\.tgz$/;
+/** The steps of Office that our own workflows call. */
+const ACTIONS = "products/office/.github/actions/";
+
+/** Folders that nothing would look at, and files that nothing would read. */
 export function unseen(files: string[], all: Packages, workspace: string): Problem[] {
   const problems: Problem[] = [];
   const parts = partsOf(all);
@@ -213,6 +219,18 @@ export function unseen(files: string[], all: Packages, workspace: string): Probl
       ]);
   for (const path of files.filter((path) => /^(packages|products|apps)\/[^/]+$/.test(path)))
     problems.push([path, "Put it into the folder of a part. Nothing looks at it here."]);
+  for (const path of files)
+    if (
+      partOf(path) !== "." &&
+      ONCE.test(path) &&
+      !path.startsWith(ACTIONS) &&
+      !/(^|\/)fixtures\//.test(path) &&
+      !APART.some((folder) => path.startsWith(`${folder}/`))
+    )
+      problems.push([
+        path,
+        "Remove it. The repository has this once, at the top, and reads no other.",
+      ]);
   for (const path of manifestsIn(files))
     if (!isLinked(posix.dirname(path)) && !APART.includes(posix.dirname(path)))
       problems.push([

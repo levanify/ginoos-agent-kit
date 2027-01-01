@@ -100,7 +100,6 @@ export const partsOfPage = {
   review: [...both, 'sorts', 'buttons', 'comments'],
   form: [...both, 'values', 'button'],
 } as const
-export type PageKind = keyof typeof partsOfPage
 type FieldInput = NonNullable<PageInput['fields']>[number]
 
 const mostAtFirst = 8

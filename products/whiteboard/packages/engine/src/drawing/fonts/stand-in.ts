@@ -1,5 +1,3 @@
-import type { FontKey } from '../model/drawing.ts'
-import { digitWidths } from './digit-widths.data.ts'
 import { fontFiles } from './font-files.data.ts'
 import { looksMono, looksNarrow, looksSerif, sameWidths, similarLook } from './stand-ins.data.ts'
 
@@ -27,8 +25,4 @@ export function standInFor(asked: string): StandIn {
             : 'Liberation Sans'),
     match: 'similar',
   }
-}
-export function digitWidth({ family, bold, italic }: FontKey): number {
-  const widths = digitWidths.get(standInFor(family).family) ?? [0.5, 0.5, 0.5, 0.5]
-  return widths[(bold ? 1 : 0) + (italic ? 2 : 0)] ?? widths[0]
 }
