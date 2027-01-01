@@ -15,7 +15,7 @@ import {
   trimmed,
   withDefault,
 } from "@agent-kit/product/effect/schema";
-import { Schema, SchemaTransformation } from "effect";
+import { Schema, SchemaTransformation, Struct } from "effect";
 
 /**
  * How far a record can be trusted, decided by the server from the channel it came through and never
@@ -33,7 +33,7 @@ export const TRUST = {
 } as const;
 export type TrustName = keyof typeof TRUST;
 export const trustName = (n: number): TrustName =>
-  (Object.keys(TRUST) as TrustName[]).find((k) => TRUST[k] === n) ?? "external";
+  Struct.keys(TRUST).find((k) => TRUST[k] === n) ?? "external";
 
 /** Spaces keep lives apart (personal, work). A connection writes to one and reads only those granted. */
 export const SpaceName = Schema.String.pipe(
@@ -57,7 +57,7 @@ const lineOf = (max: number) =>
         Schema.makeFilter((s: string) => s !== "", {
           message: "Too small: expected string to have >=1 characters",
         }),
-        Schema.makeFilter((s: string) => [...s].length <= max, {
+        Schema.makeFilter((s: string) => Array.from(s).length <= max, {
           message: `Too big: expected string to have <=${max} characters`,
         }),
       ),
@@ -82,6 +82,7 @@ const noDay = "Invalid input: expected date, received Date";
 const Day = Schema.instanceOf(Date).check(
   Schema.makeFilter((d: Date) => !Number.isNaN(d.getTime()), { message: noDay }),
 );
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a date is made of whatever came in, as JavaScript does it, and `Day` looks at what came out
 const asDay = (at: unknown) => new Date(at as string);
 const When = Schema.Unknown.pipe(
   Schema.decodeTo(
@@ -138,7 +139,7 @@ export const EventInput = dropping({
     message: "a turn needs some text",
   }),
 );
-export type EventInput = Plain<Schema.Codec.Encoded<typeof EventInput>>;
+export type EventInput = Plain<typeof EventInput.Encoded>;
 
 /**
  * preference  how the user wants agents to behave ("answer in British English")
@@ -147,7 +148,7 @@ export type EventInput = Plain<Schema.Codec.Encoded<typeof EventInput>>;
  * note        anything else worth keeping
  */
 export const FactKind = Schema.Literals(["preference", "profile", "project", "note"]);
-export type FactKind = Schema.Schema.Type<typeof FactKind>;
+export type FactKind = typeof FactKind.Type;
 
 /**
  * active      currently believed
@@ -156,7 +157,7 @@ export type FactKind = Schema.Schema.Type<typeof FactKind>;
  * archived    an agent was asked to forget it; hidden, and the user can restore or erase it
  */
 export const FactStatus = Schema.Literals(["active", "superseded", "disputed", "archived"]);
-export type FactStatus = Schema.Schema.Type<typeof FactStatus>;
+export type FactStatus = typeof FactStatus.Type;
 
 export const MAX_FACT_CHARS = 500;
 export const FactInput = dropping({
@@ -168,7 +169,7 @@ export const FactInput = dropping({
   /** When it became true, if that is not now. */
   since: optional(When),
 });
-export type FactInput = Plain<Schema.Codec.Encoded<typeof FactInput>>;
+export type FactInput = Plain<typeof FactInput.Encoded>;
 
 /** One line of our own export. Unlike other imports it is put back as it was, trust and history included. */
 const RecordId = Schema.String.check(Schema.isPattern(/^[ef]_[a-z0-9]{6,40}$/));
@@ -224,7 +225,7 @@ export const SavedRecord = oneOf("type", [
     at: WhenOrNull,
   }),
 ]);
-export type SavedRecord = Plain<Schema.Codec.Encoded<typeof SavedRecord>>;
+export type SavedRecord = Plain<typeof SavedRecord.Encoded>;
 
 /** What the user can change about a fact. `status: 'active'` confirms, restores or settles a dispute in its favour. */
 export const FactChange = dropping({
@@ -239,7 +240,7 @@ export const FactChange = dropping({
     { message: "change a fact or archive it, not both at once" },
   ),
 );
-export type FactChange = Plain<Schema.Codec.Encoded<typeof FactChange>>;
+export type FactChange = Plain<typeof FactChange.Encoded>;
 
 export interface Fact {
   id: string;
@@ -294,7 +295,7 @@ export const BriefQuery = dropping({
   /** The calling session, left out of "recent sessions". */
   session: optional(Id),
 });
-export type BriefQuery = Plain<Schema.Codec.Encoded<typeof BriefQuery>>;
+export type BriefQuery = Plain<typeof BriefQuery.Encoded>;
 
 export const RecallQuery = dropping({
   query: trimmed.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(20_000)),
@@ -311,7 +312,7 @@ export const RecallQuery = dropping({
   limit: numberFrom(1, 50).pipe(withDefault(12)),
   budget: numberFrom(50, 16_000).pipe(withDefault(4000)),
 });
-export type RecallQuery = Plain<Schema.Codec.Encoded<typeof RecallQuery>>;
+export type RecallQuery = Plain<typeof RecallQuery.Encoded>;
 
 export interface RecallItem {
   /** `f_...` for a fact, `e_...` for an event. Pass it to open() for the whole record. */
@@ -403,11 +404,11 @@ export const ClientChange = dropping({
   ),
   muted: optional(Schema.Boolean),
 });
-export type ClientChange = Plain<Schema.Codec.Encoded<typeof ClientChange>>;
+export type ClientChange = Plain<typeof ClientChange.Encoded>;
 
 export const Page = { limit: optional(numberFrom(1, 500)), offset: optional(numberFrom(0)) };
 export const PageQuery = dropping(Page);
-export type PageQuery = Plain<Schema.Schema.Type<typeof PageQuery>>;
+export type PageQuery = Plain<typeof PageQuery.Type>;
 export const FactsQuery = dropping({
   status: optional(FactStatus),
   kind: optional(FactKind),
@@ -416,13 +417,13 @@ export const FactsQuery = dropping({
   q: optional(Schema.String),
   ...Page,
 });
-export type FactsQuery = Plain<Schema.Schema.Type<typeof FactsQuery>>;
+export type FactsQuery = Plain<typeof FactsQuery.Type>;
 export const SessionsQuery = dropping({
   platform: optional(Id),
   space: optional(SpaceName),
   ...Page,
 });
-export type SessionsQuery = Plain<Schema.Schema.Type<typeof SessionsQuery>>;
+export type SessionsQuery = Plain<typeof SessionsQuery.Type>;
 
 /** History from elsewhere. `events` and `facts` come in as an agent's word at most; `records` are lines of our own export, put back as they were. */
 export const ImportInput = dropping({
@@ -432,7 +433,7 @@ export const ImportInput = dropping({
   facts: many(FactInput, 500).pipe(withDefault([])),
   records: many(SavedRecord, 500).pipe(withDefault([])),
 });
-export type ImportInput = Plain<Schema.Codec.Encoded<typeof ImportInput>>;
+export type ImportInput = Plain<typeof ImportInput.Encoded>;
 export type ImportResult = IngestResult & { facts: number };
 
 /** One record in full, with what surrounds it. */
