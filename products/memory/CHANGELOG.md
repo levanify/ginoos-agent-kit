@@ -3,6 +3,10 @@
 The newest version first. A release takes its notes from here. Earlier notes are in the
 [releases](https://github.com/levanify/agent-memory-sdk/releases).
 
+## Unreleased
+
+`compose.yaml` has a fixed name, `agent-memory-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
+
 ## 0.11.1
 
 Released on 1 January 2027. Fixed: when a program that serves Memory itself closes it while a change is under way,
