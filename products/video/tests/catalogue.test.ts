@@ -1,6 +1,6 @@
 /**
  * catalogue.json lists everything that others can call, with the tests that fail when it breaks. Here it is compared
- * with what the code offers. scripts/standard.mjs checks that the tests exist.
+ * with what the code offers. `pnpm standard` at the top checks that the tests exist.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

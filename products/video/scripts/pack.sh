@@ -5,26 +5,8 @@ mkdir -p "$1"
 out=$(cd "$1" && pwd)
 work=$(mktemp -d)
 trap 'kill "${server:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
-mkdir "$work/source" "$work/user"
-git archive HEAD | tar -x -C "$work/source"
-
-# The vendored packages travel inside the package, which pnpm packs only from a flat node_modules.
-cd "$work/source"
-pnpm install --frozen-lockfile --prefer-offline --config.node-linker=hoisted
-# What they need and this package installs anyway is taken off their lists. Otherwise `npm install -g` takes Effect, their
-# peer, for a part of this file and leaves its folder empty.
-node --input-type=module --eval '
-  import { readFileSync, writeFileSync } from "node:fs";
-  const read = (path) => JSON.parse(readFileSync(path, "utf8"));
-  const own = read("package.json");
-  for (const name of own.bundleDependencies) {
-    const path = `node_modules/${name}/package.json`;
-    const { peerDependencies, peerDependenciesMeta, ...rest } = read(path);
-    const missing = Object.keys(peerDependencies ?? {}).filter((each) => !own.dependencies[each]);
-    if (missing.length) throw new Error(`${name} needs ${missing}, which package.json does not list.`);
-    writeFileSync(path, JSON.stringify(rest, null, 2));
-  }'
-pnpm pack --config.node-linker=hoisted --pack-destination "$out"
+mkdir "$work/user"
+node "$(dirname "$0")/../../../scripts/bundle.ts" products/video "$out"
 
 cd "$work/user"
 echo '{ "private": true, "type": "module" }' > package.json

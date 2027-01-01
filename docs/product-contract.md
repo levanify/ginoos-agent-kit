@@ -13,7 +13,7 @@ normal MCP answers. Models do not see that, and other clients ignore it.
 5. `agent-access connect --name Invoices --url https://invoices.example.com --handle invoices`, then
    `agent-access permit Invoices --to "Acme" --scopes read,write`.
 
-[Agent Video](https://github.com/levanify/agent-video-sdk) is the smallest complete example.
+[Agent Video](../products/video) is the smallest complete example.
 
 A product on Effect gets the steps 1 to 4 from `@agent-kit/product/effect`: it lists its actions once, and the package makes
 MCP, the HTTP routes, OpenAPI, the contract and the reports from them. See the

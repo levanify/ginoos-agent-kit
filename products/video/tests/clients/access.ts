@@ -1,4 +1,4 @@
-// Optional integration with an adjacent Agent Access checkout, no network or pre-existing identities.
+// Optional integration with Agent Access in the folder beside this one, no network or pre-existing identities.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -34,7 +34,7 @@ type Support = {
 const temp = await mkdtemp(join(tmpdir(), "video-access-"));
 try {
   const support = join(temp, "support.mjs");
-  const cwd = resolve(process.env.ACCESS_CHECKOUT || "../agent-access-sdk");
+  const cwd = resolve(process.env.ACCESS_CHECKOUT || "../access");
   execFileSync(
     "node_modules/.bin/esbuild",
     [

@@ -1,6 +1,10 @@
+# The name of the volume begins with this. With another one, the service starts empty.
+name: agent-video-sdk
 services:
   video:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/video/Dockerfile
     init: true
     shm_size: 1gb
     restart: unless-stopped

@@ -5,20 +5,22 @@ pnpm install
 pnpm check         # standard, lint, format, types and tests: run this before you finish
 pnpm fix           # formats and sorts imports
 pnpm test:browser  # Studio and the panel in Chromium: run it after a change in public/, composition.ts or stack.ts
-pnpm test:night    # many more random cases, and the films of the examples: after a change of renders or cuts
+pnpm test:nightly  # many more random cases, and the films of the examples: after a change of renders or cuts
 node --test tests/store.test.ts   # one file
 TEST_DATABASE_URL=postgres://… pnpm test   # the same tests on a server: run it after a change in the store
+pnpm test:package  # packs the last commit, installs the package as people do and starts it
+pnpm test:image    # builds the image, starts it and renders a film in it. Needs Docker
 ```
 
 You need Node 26, FFmpeg and Chromium. On a Mac, set `CHROMIUM` to Chrome and `PRODUCER_HEADLESS_SHELL_PATH` to a
 `chrome-headless-shell`.
 
 A project is a structured timeline (`Cut`) with immutable media. Every edit saves a new revision. People use it in
-Studio, and agents use the same actions over MCP and HTTP. New products are copied from this one, so keep it simple.
+Studio, and agents use the same actions over MCP and HTTP. Keep it simple.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -98,7 +100,7 @@ Studio, and agents use the same actions over MCP and HTTP. New products are copi
 | The compact editor beside a chat | `public/panel-state.ts` decides, `public/panel.ts` shows and does |
 
 The code uses [Effect](https://effect.website) 4. Patterns with examples are in
-[agent-kit/docs/effect.md](https://github.com/levanify/agent-kit/blob/main/docs/effect.md). For Effect itself read
+[docs/effect.md](../../docs/effect.md). For Effect itself read
 `node_modules/effect/AGENTS.md`: what you remember is probably version 3.
 
 ## A new action
@@ -124,7 +126,7 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 | Every action has a scope, a Kit contract and an example that runs | types, `tests/actions.test.ts`, `tests/contract.test.ts` |
 | HTTP, OpenAPI and MCP offer the same | `tests/contract.test.ts` |
 | A released tool keeps its name. If its input or Kit contract changes, its `actionVersion` rises | `tests/contract.test.ts` with `tests/kit-contract.json` |
-| Every tool, address, export, method of the client and command is in `catalogue.json` with a test | `tests/catalogue.test.ts`, `scripts/standard.mjs` |
+| Every tool, address, export, method of the client and command is in `catalogue.json` with a test | `tests/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Agent Access hears once of everything that an agent does, and never what somebody wrote | `tests/report.test.ts`, `tests/actions.test.ts` |
 | A test compares lists in full, with `has` of `tests/support.ts` | lint, with `scripts/exact-lists.grit` |
 | One film is rendered at a time, and a late one publishes nothing | `tests/lease.test.ts`, in every order of events |
@@ -132,13 +134,13 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 | A cut operation can be taken back, and a restored revision is the same as before | `tests/engine.test.ts`, with random cuts |
 | The panel calls tools with `toolName`, so it works under any name of the product | `tests/browser/panel.test.ts` |
 | Every store method names an `Actor` (a person, their organization and maybe an agent) and the least role. A stranger learns nothing, not even that a project exists | `tests/store.test.ts`, which the compiler keeps complete |
-| Only services touch the database | lint, `scripts/standard.mjs` |
+| Only services touch the database | lint, `../../scripts/standard.mjs` |
 | What is written because of what was read stays right when many ask at once: `changes` holds a lock on the project, and unique constraints do the rest | `tests/together.test.ts`, on a server |
 | Another organization sees and changes nothing, at any address and with any tool | `tests/actions.test.ts`, which fails for a new address until it is tried |
 | A released schema step never changes. Databases in use have run it | `tests/schema.test.ts` |
 | A write that is sent twice happens once | `tests/actions.test.ts` |
-| Each file imports only what its kind may, by the table above. Rules are pure, and the client takes nothing of the server | `scripts/standard.mjs`, lint |
-| An expected refusal is an error of `src/errors.ts` in the type, and nothing is thrown for what a caller can cause | types, `scripts/standard.mjs` |
+| Each file imports only what its kind may, by the table above. Rules are pure, and the client takes nothing of the server | `../../scripts/standard.mjs`, lint |
+| An expected refusal is an error of `src/errors.ts` in the type, and nothing is thrown for what a caller can cause | types, `../../scripts/standard.mjs` |
 | Browser code imports only types from `src`. The server sends it without types, and there is no build | `tests/http.test.ts` |
 | Typed text is a draft of its film until it is saved. An answer never writes over it, and a selection follows its clip or goes away (`keep.ts`) | `tests/page-state.test.ts`, `tests/keep.test.ts`, `tests/browser/studio.test.ts`, `tests/browser/panel.test.ts` |
 | Pages decide in one pure `update`, which takes what happened and gives the new state and what to ask for | `tests/page-state.test.ts` |
@@ -160,4 +162,4 @@ What no check can see:
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
   the check.
 - Releases are plain numbers such as `0.4.0`: in `package.json`, `src/product.ts` and `CHANGELOG.md`, which says what changed
-  for users.
+  for users. The tag `video-v0.4.0` releases Video alone.

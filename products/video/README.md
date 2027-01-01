@@ -6,9 +6,11 @@ Open a shared video timeline in a browser, edit it with a coding agent, and resu
 
 ## Run locally
 
-Use Node 26, pnpm 10.11.1 (`npm install --global pnpm@10.11.1`), FFmpeg with FFprobe, Chromium and DejaVu Sans. On Debian the system packages are `ffmpeg chromium fonts-dejavu-core`. If Chromium is elsewhere, set `PRODUCER_HEADLESS_SHELL_PATH` to its executable.
+Use Node 26, pnpm 10.34.11 (`npm install --global pnpm@10.34.11`), FFmpeg with FFprobe, Chromium and DejaVu Sans. On Debian the system packages are `ffmpeg chromium fonts-dejavu-core`. If Chromium is elsewhere, set `PRODUCER_HEADLESS_SHELL_PATH` to its executable.
 
 ```sh
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/video
 pnpm install --frozen-lockfile
 export OWNER_KEY="$(openssl rand -hex 32)"
 pnpm start
@@ -103,7 +105,7 @@ An owner can grant viewer, commenter or editor access through **Share**. Viewer 
 
 ## Connect through Agent Kit
 
-With [Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/installation.md), Claude and Codex use one Kit address for Video and the other products.
+With [Agent Kit](../../docs/installation.md), Claude and Codex use one Kit address for Video and the other products.
 
 1. Connect Video to the Agent Access server that Kit uses, as described above, and start it with the settings in `video.env`. Keep the personal demo database separate.
 
@@ -127,11 +129,11 @@ The page **Agent actions** of Agent Access lists what agents did in Video, with 
 ```sh
 pnpm check          # Repository standard, lint, format, types and tests, with a real encoding
 pnpm test:browser   # Studio and the compact panel in Chromium, from import to export
-pnpm test:night     # Many more random cases, and the films of the examples. Runs every night on GitHub
+pnpm test:nightly   # Many more random cases, and the films of the examples. Runs every night on GitHub
 pnpm build          # JavaScript and declarations in dist
 pnpm verify         # All of the above
 pnpm test:codex     # The installed Codex as a client, no model turn
-pnpm test:access    # OAuth with a built agent-access-sdk beside this checkout
+pnpm test:access    # OAuth with Agent Access, from the folder beside this one
 pnpm demo           # Write demo.mp4 and the editable demo.zip
 ```
 
