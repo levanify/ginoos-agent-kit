@@ -14,6 +14,12 @@ import { testDb } from "./helpers.js";
 
 const id = "s_0000000000000001",
   other = "s_0000000000000002";
+it("finds a selector whose name has spaces around it", () => {
+  const plan = planFromInventory([{ id, title: "A", author: null, attachments: [] }], ["A"], {
+    " note ": (u, h) => u === h.title,
+  });
+  expect(plan).toMatchObject({ needs: ["note"], cells: [{ unit: "A", need: "note", ids: [id] }] });
+});
 it("reports missing files, unopened evidence and exclusions separately", () => {
   const plan = planFromInventory(
     [{ id, title: "A", author: null, attachments: [other] }],

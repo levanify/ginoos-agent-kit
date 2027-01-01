@@ -62,12 +62,17 @@ export const planFromInventory = <T extends ResearchHeader>(
     const needs = yield* readAs(dimensions(64))(Object.keys(selectors));
     const roster = yield* readAs(dimensions(500))(units);
     const cells = [];
+    // A name is trimmed as it is read, so a selector is found by its place and not by its name.
+    const selecting = Object.values(selectors).flatMap((matches, i) => {
+      const need = needs[i];
+      return need === undefined ? [] : [{ need, matches }];
+    });
     for (const unit of roster)
-      for (const need of needs) {
+      for (const { need, matches } of selecting) {
         const ids = new Set<string>();
         let missing = false;
         for (const header of rows) {
-          const match = selectors[need]!(unit, header);
+          const match = matches(unit, header);
           if (match === "files") {
             if (!header.attachments.length) missing = true;
             else for (const id of header.attachments) ids.add(id);
