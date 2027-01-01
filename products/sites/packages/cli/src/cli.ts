@@ -2,10 +2,10 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { parseArgs } from "node:util";
-import { Cause, Effect, Result, Schema } from "effect";
+import { Cause, Effect, Result, Schema, Struct } from "effect";
 import packageJson from "../package.json" with { type: "json" };
 import * as commands from "./commands.ts";
-import { CliError, EXIT, failed, usage } from "./errors.ts";
+import { CliError, EXIT, failed, reasonOf, usage } from "./errors.ts";
 import { noColour } from "./settings.ts";
 
 const HELP = `agent-sites ${packageJson.version}: move sites between folders and any Agent Sites server
@@ -99,7 +99,10 @@ const COMMANDS: Record<string, Command> = {
     needs: ["what"],
     options: ["server", "name", "data", "collection"],
     run: ([what = ""], values) =>
-      commands.importSite(what, { ...values, data: values.data as string | undefined }),
+      commands.importSite(what, {
+        ...values,
+        data: typeof values.data === "string" ? values.data : undefined,
+      }),
   },
   move: {
     needs: ["site"],
@@ -121,7 +124,7 @@ function parse(args: string[], command: string | undefined) {
   const data = { type: command === "import" ? "string" : "boolean" } as const;
   return Result.try({
     try: () => parseArgs({ args, allowPositionals: true, options: { ...OPTIONS, data } }),
-    catch: (error) => usage((error as Error).message),
+    catch: (error) => usage(reasonOf(error)),
   });
 }
 
@@ -142,7 +145,7 @@ const main = Effect.fn("main")(function* (argv: string[]) {
     return yield* usage(`Missing <${needs[args.length]}>. See: agent-sites --help`);
   if (args.length > needs.length + optional)
     return yield* usage(`Unexpected "${args[needs.length + optional]}". See: agent-sites --help`);
-  const extra = (Object.keys(values) as (keyof Values)[]).find(
+  const extra = Struct.keys(values).find(
     (option) => option !== "json" && !options.includes(option),
   );
   if (extra) return yield* usage(`"${name}" has no option --${extra}. See: agent-sites --help`);
@@ -155,7 +158,7 @@ const askKey = (origin: string) => {
   if (!stdin.isTTY)
     return Effect.tryPromise({
       try: () => text(stdin),
-      catch: (error) => failed((error as Error).message),
+      catch: (error) => failed(reasonOf(error)),
     });
   return Effect.callback<string>((resume) => {
     stderr.write(`Make a key at ${origin}/connect and paste it here (it will not show): `);

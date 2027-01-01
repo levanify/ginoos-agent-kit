@@ -87,7 +87,7 @@ const pullInto = Effect.fn("pullInto")(function* (
   server: Server,
   info: SiteInfo,
   where: string | undefined,
-  includeData = false,
+  includeData: boolean = false,
 ) {
   const folder = where ?? (yield* Effect.fromResult(checkSlug(info.slug)));
   const kind = yield* kindOf(folder);
@@ -176,7 +176,7 @@ export const push = Effect.fn("push")(function* (
         ),
         Effect.catchIf(
           ({ code }) => code === "conflict",
-          Effect.fnUntraced(function* (error) {
+          Effect.fnUntraced(function* (error: CliError) {
             // An earlier push may have arrived although its reply did not: then this is already saved.
             const packed = yield* server.download(link.site, false);
             const newest = yield* unpack(packed);
@@ -258,16 +258,12 @@ export const create = Effect.fn("create")(function* (
   yield* checkRoom(folder, [MANIFEST_PATH], owned);
   const { site, text, json } = yield* sendNew(server, plain(files), findings, options.name);
   // The manifest may be new; the folder and the site must start out the same.
-  const manifest = files.get(MANIFEST_PATH) as Uint8Array;
+  const manifest = [...files].filter(([path]) => path === MANIFEST_PATH);
   const note = linkFile(
     { server: server.origin, site: site.id, slug: site.slug, version: site.draftVersion },
     files,
   );
-  yield* replaceFiles(
-    folder,
-    new Map<string, Uint8Array | string>([[MANIFEST_PATH, manifest], note]),
-    owned,
-  );
+  yield* replaceFiles(folder, new Map<string, Uint8Array | string>([...manifest, note]), owned);
   return { text: `${text}\nEdit the files, then: agent-sites push ${folder}`, json };
 });
 

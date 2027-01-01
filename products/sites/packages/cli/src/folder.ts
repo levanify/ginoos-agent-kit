@@ -71,7 +71,9 @@ export const readLink = Effect.fn("readLink")(function* (folder: string) {
     if (problem) return yield* damaged(`lists "${path}", which ${problem}`);
   }
   // A hash that is not one matches no file, so its file counts as changed.
-  const hashes = new Map(Object.entries(files as Record<string, string>));
+  const hashes = new Map(
+    Object.entries(files).map(([path, hash]) => [path, typeof hash === "string" ? hash : ""]),
+  );
   const link: Link = { server, site, slug, version, files: hashes };
   return link;
 });
@@ -230,9 +232,7 @@ const remove = Effect.fn("remove")(function* (folder: string, path: string) {
   yield* onDisk(() => rm(place, { force: true }));
   const parts = path.split("/");
   while (parts.pop() && parts.length) {
-    const wasEmpty = yield* onDisk(() => rmdir(join(folder, ...parts))).pipe(
-      Effect.match({ onFailure: () => false, onSuccess: () => true }),
-    );
+    const wasEmpty = yield* Effect.isSuccess(onDisk(() => rmdir(join(folder, ...parts))));
     if (!wasEmpty) return;
   }
 });

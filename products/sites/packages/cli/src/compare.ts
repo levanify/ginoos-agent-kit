@@ -1,5 +1,6 @@
-import { type ArchivedDocument, knownJson } from "@agent-sites/format";
+import { knownJson } from "@agent-sites/format";
 import { type Archive, jsonLines } from "./contents.ts";
+import { isObject } from "./json.ts";
 import { sha256 } from "./names.ts";
 
 interface Digest {
@@ -18,13 +19,9 @@ export function compare(source: Archive, copy: Archive) {
   const documents = ({ data }: Archive, collection: string) =>
     digest(
       jsonLines(data.get(collection)).map((line) => {
-        const {
-          id,
-          data,
-          createdAt,
-          updatedAt,
-          outside = true,
-        } = knownJson(line) as ArchivedDocument;
+        const document = knownJson(line);
+        if (!isObject(document)) return line;
+        const { id, data, createdAt, updatedAt, outside = true } = document;
         return canonical({ id, data, createdAt, updatedAt, outside });
       }),
     );
@@ -43,7 +40,7 @@ export function compare(source: Archive, copy: Archive) {
 
 /** JSON with sorted keys: databases may give them back in another order. */
 const canonical = (value: unknown) =>
-  JSON.stringify(value, (_, part) =>
+  JSON.stringify(value, (_, part: unknown) =>
     typeof part === "object" && part !== null && !Array.isArray(part)
       ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)))
       : part,
