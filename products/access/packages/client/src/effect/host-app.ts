@@ -12,6 +12,7 @@ import {
   bearerOf,
   bytes,
   createBrowser,
+  formOf,
   fromJson,
   fromOurPage,
   go,
@@ -192,8 +193,8 @@ export const hostApp = Effect.fnUntraced(function* (
       case "GET /enter":
         return yield* enter(request, url.searchParams);
       case "POST /enter": {
-        const sent = yield* Effect.promise(() => request.text());
-        return yield* enter(request, new URLSearchParams(sent));
+        const form = yield* formOf(request);
+        return yield* enter(request, form);
       }
       case "POST /signout":
         yield* fromOurPage(request, origin);

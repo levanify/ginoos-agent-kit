@@ -7,6 +7,7 @@ import {
   bearerOf,
   createBrowser,
   escaped,
+  formOf,
   fromOurPage,
   go,
   hmacKey,
@@ -119,8 +120,7 @@ export const justMe = Effect.fnUntraced(function* (
     );
   const signIn = Effect.fnUntraced(function* (request: Request) {
     yield* fromOurPage(request, origin);
-    const body = yield* Effect.promise(() => request.text());
-    const given = new URLSearchParams(body);
+    const given = yield* formOf(request);
     const to = given.get("return");
     if (!(yield* isSame(given.get("key") ?? "", ownerKey)))
       return form(to, "That is not the owner key.");

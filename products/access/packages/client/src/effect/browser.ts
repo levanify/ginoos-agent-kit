@@ -1,6 +1,6 @@
 /** What every way of signing in needs: signed cookies, safe redirects, and a small page. */
 import { Clock, Effect, Option, Schema } from "effect";
-import { refused } from "./errors.ts";
+import { AccessRefused, refused } from "./errors.ts";
 
 export interface Browser {
   /**
@@ -120,6 +120,16 @@ export const fromOurPage = (
   request.headers.get("origin") === origin
     ? Effect.void
     : Effect.fail(refused("forbidden", problem));
+
+/** What somebody sent with a form. Their connection can break off in the middle of it. */
+export const formOf = (request: Request) =>
+  Effect.tryPromise({
+    try: () => request.text(),
+    catch: (cause) =>
+      new AccessRefused({
+        ...{ code: "invalid", message: "The form did not arrive in full. Send it again.", cause },
+      }),
+  }).pipe(Effect.map((sent) => new URLSearchParams(sent)));
 
 /** The token that an agent sent. */
 export const bearerOf = (request: Request) =>
