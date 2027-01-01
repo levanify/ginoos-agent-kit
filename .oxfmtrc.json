@@ -10,6 +10,7 @@
     "**/dist/**",
     "**/generated/**",
     "**/reference/**",
+    "**/released/**",
     "**/evals/baselines/**",
     "**/pnpm-lock.yaml",
     "**/*.md",
