@@ -1,5 +1,6 @@
-import { type Base, type Field, savedAs, type Table } from "./model.ts";
+import type { Base, Field, Table } from "./model.ts";
 import { type Refusal, refuse } from "./refusal.ts";
+import { savedAs } from "./saved.ts";
 import { type Json, type Put, same, treeOf } from "./tree.ts";
 
 /** A field or a table without what ties it to a source, for a copy that stands on its own. */

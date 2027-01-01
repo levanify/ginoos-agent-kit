@@ -5,7 +5,6 @@ import { last, Puts } from "./edits/edit.ts";
 import { mostRecords } from "./edits/records.ts";
 import { mostFields, mostTables } from "./edits/tables.ts";
 import {
-  asField,
   type Base,
   colors,
   emptyBase,
@@ -21,6 +20,7 @@ import {
 } from "./model.ts";
 import { decimalSignOf } from "./numbers.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
+import { asField } from "./saved.ts";
 import { apply, type Json, same, treeOf } from "./tree.ts";
 import { valueIn } from "./values.ts";
 

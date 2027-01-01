@@ -4,7 +4,6 @@ import { mostInCell } from "./files.ts";
 import { chartWith, type Use } from "./flat-chart.ts";
 import { withoutParts } from "./keys.ts";
 import {
-  asField,
   type Base,
   type Color,
   type ColorBy,
@@ -21,6 +20,7 @@ import {
 import { placeText, pointOf } from "./places.ts";
 import { doneOf } from "./plan.ts";
 import { groups, query } from "./query.ts";
+import { asField } from "./saved.ts";
 import { summaryIn } from "./summaries.ts";
 import { isMany } from "./tree.ts";
 import { canPlace } from "./view-fields.ts";

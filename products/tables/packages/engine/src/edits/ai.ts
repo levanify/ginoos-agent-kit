@@ -1,7 +1,8 @@
 import { Schema } from "effect";
 import { aiOf, printOf, promptIn } from "../ai.ts";
-import { type AiSetting, aiWhens, asField, type Field, type Table } from "../model.ts";
+import { type AiSetting, aiWhens, type Field, type Table } from "../model.ts";
 import { isRefusal, type Refusal, refuse } from "../refusal.ts";
+import { asField } from "../saved.ts";
 import { trimmedText, withDefault } from "../schema.ts";
 import { type Json, partsIn, same } from "../tree.ts";
 import type { Puts } from "./edit.ts";

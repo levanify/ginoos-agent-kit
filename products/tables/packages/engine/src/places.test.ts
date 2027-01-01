@@ -687,7 +687,7 @@ describe("fields that find records by equal values", () => {
     expect(after.total).toBe(first.total);
     expect(shared.total).toBeGreaterThan(first.total);
     expect(Math.max(first.took, shared.took, after.took)).toBeLessThan(2_000);
-  }, 60_000);
+  });
 });
 
 describe("maps", () => {

@@ -3,8 +3,9 @@ import { type Change, type Done, type RawEdit, step, undoOf, whichOf } from "./c
 import { type Context, Puts } from "./edits/edit.ts";
 import { noteChange, startsOf } from "./edits/keeping.ts";
 import { repeated, tooManyLinks } from "./edits/limits.ts";
-import { type Base, type Field, savedAs, type Table } from "./model.ts";
+import type { Base, Field, Table } from "./model.ts";
 import { isRefusal, type Refusal, type Role, refuse } from "./refusal.ts";
+import { savedAs } from "./saved.ts";
 import type { Both } from "./sight.ts";
 import { apply, type Json, type Put, partsIn, same, textsIn, treeOf, valueAt } from "./tree.ts";
 import { find } from "./values.ts";

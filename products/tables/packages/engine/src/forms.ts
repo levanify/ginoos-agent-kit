@@ -4,7 +4,6 @@ import { filesIn, isPicture } from "./files.ts";
 import { asFilter } from "./filters.ts";
 import { withoutParts } from "./keys.ts";
 import {
-  asField,
   type Base,
   canAsk,
   emptyBase,
@@ -21,6 +20,7 @@ import {
 } from "./model.ts";
 import { passesAll } from "./query.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
+import { asField } from "./saved.ts";
 import type { Json } from "./tree.ts";
 import { find, valueIn } from "./values.ts";
 

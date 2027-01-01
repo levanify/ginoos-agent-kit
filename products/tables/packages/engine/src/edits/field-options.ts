@@ -1,7 +1,6 @@
 import { rulesIn } from "../filters.ts";
 import { parseFormula } from "../formula.ts";
 import {
-  asField,
   type Base,
   type Field,
   type FieldOf,
@@ -12,6 +11,7 @@ import {
   type Value,
 } from "../model.ts";
 import { isRefusal, type Refusal, refuse } from "../refusal.ts";
+import { asField } from "../saved.ts";
 import type { Json } from "../tree.ts";
 import { valueIn } from "../values.ts";
 import { dayAsked } from "./keeping.ts";

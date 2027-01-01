@@ -10,13 +10,13 @@ import {
   isChart,
   type Row,
   type Source,
-  savedAs,
   type Table,
   type Value,
   type View,
   type Widget,
 } from "./model.ts";
 import type { Role } from "./refusal.ts";
+import { savedAs } from "./saved.ts";
 import { isMany, type Json, type Put, same, treeOf, valueAt } from "./tree.ts";
 
 type Items<Item> = Readonly<Record<string, Item>>;

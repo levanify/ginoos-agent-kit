@@ -1,6 +1,7 @@
 import { nameOf, numberText, textOf } from "./cells.ts";
 import type { Change } from "./change.ts";
-import { type Base, cellOf, type Field, type FieldOf, type Table } from "./model.ts";
+import type { Base, Field, FieldOf, Table } from "./model.ts";
+import { cellOf } from "./saved.ts";
 import { asWords, isMany, type Json, type Put, partsIn, same, textsIn, valueAt } from "./tree.ts";
 
 /** The links in the values of a record: which records it leads to. */

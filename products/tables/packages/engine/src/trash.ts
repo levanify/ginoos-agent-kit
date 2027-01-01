@@ -15,11 +15,11 @@ import {
   inOrder,
   isWorkedOut,
   recordsOf,
-  savedAs,
   type Table,
   type Value,
 } from "./model.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
+import { savedAs } from "./saved.ts";
 import { syncedProblem } from "./synced.ts";
 import { apply, inverse, isMany, type Json, type Put, valueAt } from "./tree.ts";
 

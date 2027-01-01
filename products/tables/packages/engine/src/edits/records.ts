@@ -11,12 +11,12 @@ import {
   type Row,
   recordId,
   recordsOf,
-  savedAs,
   type Table,
   type Value,
 } from "../model.ts";
 import { makerOf } from "../people.ts";
 import { isRefusal, type Refusal, refuse } from "../refusal.ts";
+import { savedAs } from "../saved.ts";
 import { list, trimmedText, withDefault } from "../schema.ts";
 import { type Json, type Put, same, textsIn } from "../tree.ts";
 import { find, type NewOption, valueIn } from "../values.ts";
