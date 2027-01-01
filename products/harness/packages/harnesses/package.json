@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
-    "./effect": "./src/effect.ts"
+    "./effect": "./src/effect.ts",
+    "./testing": "./test/mock-model.ts"
   },
   "dependencies": {
     "@agent-kit/product": "workspace:*",

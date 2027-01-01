@@ -6,7 +6,7 @@ import "./home.css";
 import OneSite from "./OneSite.vue";
 
 const prompt = `Set up Agent Kit for me. Read
-https://raw.githubusercontent.com/levanify/agent-kit-demo-app/main/SETUP.md
+https://raw.githubusercontent.com/levanify/ginoos-agent-kit/main/apps/demo/SETUP.md
 and follow it. Ask me which products I want before you start.
 If there is an app in this folder, connect it too,
 so that people sign in once for everything.`;

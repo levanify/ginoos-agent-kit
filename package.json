@@ -10,7 +10,7 @@
   "packageManager": "pnpm@10.34.11",
   "scripts": {
     "start": "node src/main.ts",
-    "build:packages": "pnpm --filter \"{packages/*}\" --filter \"@agent-access/client\" --filter \"@agent-doc-parser/client\" run build",
+    "build:packages": "pnpm --filter \"{packages/*}\" --filter \"@agent-access/client\" --filter \"@agent-access/cli\" --filter \"@agent-doc-parser/client\" run build",
     "prepare": "[ -n \"$ONE_PART\" ] || pnpm run build:packages",
     "test": "node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
     "bench": "PRODUCTS=\"${PRODUCTS:-$PWD/..}\" node scripts/bench.mjs tsx evals/tools.ts",

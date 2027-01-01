@@ -64,7 +64,7 @@ Every product of Agent Kit is connected in the same way:
 The command knows these. On a server, give it the `https://` address of the product. `pnpm agent-access` alone shows
 what else it can do: list, change and disconnect projects, and replace a lost secret.
 
-For a whole kit at once, the [setup of Agent Kit](https://github.com/levanify/agent-kit-demo-app/tree/main/kit) asks a
+For a whole kit at once, the [setup of Agent Kit](../../apps/demo/kit) asks a
 few questions, then sets up Agent Access and the products you choose.
 
 ## The same server for a company or for the public
