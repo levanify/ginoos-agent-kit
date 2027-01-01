@@ -47,17 +47,20 @@ export const either = (one: AbortSignal | undefined, other: AbortSignal | undefi
 
 /** The server says something every 15 seconds. Without that, the connection is dead. */
 const SILENT_MS = 45_000;
+/** For a whole answer. Longer than the server waits for its database, so that its own answer comes first. */
+const ANSWER_MS = 120_000;
+/** The same with pictures, which take a while over a slow line. A server waits no longer for a request either. */
+const PICTURES_MS = 300_000;
 
 export function createHarnessClient(options: ClientOptions) {
   const base = options.baseUrl.replace(/\/$/, "");
   const send = options.fetch ?? fetch;
 
-  const call = async (method: string, path: string, body?: unknown, signal = options.signal) => {
-    signal?.throwIfAborted();
+  const call = async (signal: AbortSignal, method: string, path: string, body?: unknown) => {
     const given = options.token;
     const token = typeof given === "function" ? await unlessAborted(signal, given()) : given;
     const response = await send(`${base}/v1${path}`, {
-      ...(signal && { signal }),
+      signal,
       method,
       headers: {
         ...(token && { authorization: `Bearer ${token}` }),
@@ -74,11 +77,12 @@ export function createHarnessClient(options: ClientOptions) {
       response.status,
     );
   };
-  const json = async <T>(method: string, path: string, body?: unknown): Promise<T> =>
-    (await call(method, path, body)).json();
-  const done = async (method: string, path: string, body?: unknown): Promise<void> => {
-    await call(method, path, body);
-  };
+  const json = <T>(method: string, path: string, body?: unknown, ms = ANSWER_MS): Promise<T> =>
+    within(ms, options.signal, async (signal) => (await call(signal, method, path, body)).json());
+  const done = (method: string, path: string, body?: unknown): Promise<void> =>
+    within(ANSWER_MS, options.signal, async (signal) => {
+      await call(signal, method, path, body);
+    });
   const one = (id: string) => `/conversations/${encodeURIComponent(id)}`;
 
   return {
@@ -115,12 +119,19 @@ export function createHarnessClient(options: ClientOptions) {
     deleteConversation: (id: string) => done("DELETE", one(id)),
 
     /** Starts a turn. The model decides which harness runs it. */
-    send: (id: string, message: Message) => json<Sent>("POST", `${one(id)}/messages`, message),
+    send: (id: string, message: Message) =>
+      json<Sent>(
+        ...(["POST", `${one(id)}/messages`, message] as const),
+        message.images?.length ? PICTURES_MS : ANSWER_MS,
+      ),
     answer: (id: string, requestId: string, answer: Answer) =>
       done("POST", `${one(id)}/requests/${encodeURIComponent(requestId)}`, answer),
     /** An image of a message, by the id in the message. */
-    image: async (id: string, imageId: string): Promise<Blob> =>
-      (await call("GET", `${one(id)}/images/${encodeURIComponent(imageId)}`)).blob(),
+    image: (id: string, imageId: string): Promise<Blob> =>
+      within(ANSWER_MS, options.signal, async (signal) => {
+        const path = `${one(id)}/images/${encodeURIComponent(imageId)}`;
+        return (await call(signal, "GET", path)).blob();
+      }),
     interrupt: (id: string) => done("POST", `${one(id)}/interrupt`),
 
     /**
@@ -138,7 +149,7 @@ export function createHarnessClient(options: ClientOptions) {
       while (!signal?.aborted) {
         try {
           const path = `${one(id)}/events?after=${seen}`;
-          const response = await call("GET", path, undefined, signal);
+          const response = await within(SILENT_MS, signal, (limited) => call(limited, "GET", path));
           for await (const event of readEvents(response)) {
             failures = 0;
             refused = false;
@@ -165,9 +176,26 @@ export function createHarnessClient(options: ClientOptions) {
 
 export type HarnessClient = ReturnType<typeof createHarnessClient>;
 
+/** Gives up when `work` takes longer, and when `signal` is aborted. What it asked for may be done all the same. */
+async function within<T>(
+  ms: number,
+  signal: AbortSignal | undefined,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  signal?.throwIfAborted();
+  const late = new AbortController();
+  const message = `The server did not answer within ${ms / 1_000} seconds. What you asked for may have been done.`;
+  const timer = setTimeout(() => late.abort(new DOMException(message, "TimeoutError")), ms);
+  const both = either(signal, late.signal) ?? late.signal;
+  try {
+    return await unlessAborted(both, work(both));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Fails as soon as the signal is aborted, also when the work never ends. */
-async function unlessAborted<T>(signal: AbortSignal | undefined, work: Promise<T>): Promise<T> {
-  if (!signal) return work;
+async function unlessAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
   let stop = () => {};
   const aborted = new Promise<never>((_, refuse) => {
     stop = () => refuse(signal.reason);
