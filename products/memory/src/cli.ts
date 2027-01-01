@@ -78,16 +78,16 @@ async function main(): Promise<void> {
       help: { type: "boolean", short: "h" },
     },
   });
-  if (flags.help) return void console.log(HELP);
+  if (flags.help) return console.log(HELP);
   const local = await import("./cli/local.js");
 
   switch (command) {
     case "help":
     case "--help":
     case "-h":
-      return void console.log(HELP);
+      return console.log(HELP);
     case "--version":
-      return void console.log((await import("./version.js")).VERSION);
+      return console.log((await import("./version.js")).VERSION);
 
     case "serve": {
       const { runServer } = await import("./server/main.js");
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
         rerank,
       });
       if (reconnect.length)
-        return void console.log(
+        return console.log(
           `Running at ${url}\nThe address changed. Connect your agents again:\n${reconnect.map((p) => `  agent-memory connect ${p}`).join("\n")}`,
         );
       if (rerank === "on")
@@ -131,13 +131,13 @@ async function main(): Promise<void> {
       return;
     }
     case "stop":
-      return void console.log((await local.stop(env)) ? "Stopped." : "It was not running.");
+      return console.log((await local.stop(env)) ? "Stopped." : "It was not running.");
 
     case "status": {
       const { HOST_IDS } = await import("./adapters/hosts/types.js");
       const config = local.readConfig(env);
       if (!config.url)
-        return void console.log(
+        return console.log(
           'Not set up. Run "agent-memory start", or "agent-memory login <url>" for a server elsewhere.',
         );
       const up = await local.healthy(config.url);
@@ -169,7 +169,7 @@ async function main(): Promise<void> {
         return;
       }
       if (!local.ownerKeyInUse(env))
-        return void console.log(`Stored     sign in at ${config.url} to see it`);
+        return console.log(`Stored     sign in at ${config.url} to see it`);
       const s = await (await client()).stats();
       console.log(
         `Stored     ${s.events} turns in ${s.sessions} conversations, ${s.facts.active} ${s.facts.active === 1 ? "fact" : "facts"}${s.facts.disputed ? `, ${s.facts.disputed} to settle in the dashboard` : ""}`,
@@ -194,13 +194,13 @@ async function main(): Promise<void> {
       // The key goes on the terminal, never into the address, where history and logs would keep it.
       const key = local.ownerKeyInUse(env);
       console.log(key ? `${config.url}\nSign in with this key: ${key}` : config.url);
-      const opener =
+      const [opener, ...before]: [string, ...string[]] =
         process.platform === "darwin"
           ? ["open"]
           : process.platform === "win32"
             ? ["cmd", "/c", "start", ""]
             : ["xdg-open"];
-      spawn(opener[0]!, [...opener.slice(1), config.url], { stdio: "ignore", detached: true })
+      spawn(opener, [...before, config.url], { stdio: "ignore", detached: true })
         .on("error", () => {})
         .unref();
       return;
@@ -240,11 +240,12 @@ async function main(): Promise<void> {
           );
         const token = (env.AGENT_MEMORY_TOKEN || (await ask("Key for this agent: "))).trim();
         const me = await new MemoryClient({ url, token, platform }).me();
-        if (hostFor(platform)) {
+        const host = hostFor(platform);
+        if (host) {
           // Hooks send whole turns, which the server takes only with a key. It would refuse each one, and nobody would see it.
           if (me.channel !== "hook" || !me.scopes.includes("write"))
             throw new Error(
-              `This cannot save what you do in ${hostFor(platform)!.name}. Make a key that may read and change memory, on the page that the dashboard links under Connections.`,
+              `This cannot save what you do in ${host.name}. Make a key that may read and change memory, on the page that the dashboard links under Connections.`,
             );
           if (me.platform !== platform)
             throw new Error(
@@ -275,13 +276,16 @@ async function main(): Promise<void> {
       );
       if (!hostFor(platform)) {
         report(planned);
-        return void console.log(
+        return console.log(
           `\nThis server is yours alone, so an app cannot sign in to it. One that takes a key instead gets this one, as a bearer token:\n${token}\nFor apps that insist on signing in, run the server with Agent Access (docs/self-hosting.md).`,
         );
       }
       const result = connect(platform, { ...where, url: config.url, token });
       const { clientId } = await new MemoryClient({ url: config.url, token, platform }).me();
-      const known = (await c.clients()).find((x) => x.id === clientId)!;
+      const known = need(
+        (await c.clients()).find((x) => x.id === clientId),
+        "The server does not list this agent.",
+      );
       const readSpaces = flags.read?.split(",") ?? (flags.space ? [flags.space] : undefined);
       await c.updateClient(clientId, {
         ...(known.name === platform && { name: result.name }),
@@ -310,18 +314,18 @@ async function main(): Promise<void> {
     case "recall": {
       const c = await client();
       const text = args.length ? (await c.recall(args.join(" "))).text : (await c.brief()).text;
-      return void console.log(text || "Nothing found.");
+      return console.log(text || "Nothing found.");
     }
     case "remember": {
       const fact = await (
         await client()
       ).remember(need(args.join(" "), "What should be remembered?"));
-      return void console.log(`Saved (${fact.id}).`);
+      return console.log(`Saved (${fact.id}).`);
     }
     case "distill":
     case "distil": {
       const r = await (await client(600_000)).consolidate();
-      return void console.log(`Read ${r.events} turns and wrote ${r.facts} facts.`);
+      return console.log(`Read ${r.events} turns and wrote ${r.facts} facts.`);
     }
 
     case "import": {
@@ -398,6 +402,7 @@ async function main(): Promise<void> {
           : undefined;
       if (key) await (await import("./client/index.js")).signIn({ url, ownerKey: key });
       const { connections, ownerKey: _, ...config } = local.readConfig(env);
+      const agents = Object.keys(connections ?? {});
       // Tokens belong to the server that issued them.
       local.saveConfig(env, {
         ...config,
@@ -406,7 +411,7 @@ async function main(): Promise<void> {
         ...(config.url === url && { connections }),
       });
       console.log(
-        `This computer now uses ${url}.${config.url !== url && Object.keys(connections ?? {}).length ? ` Connect your agents again: ${Object.keys(connections!).join(", ")}.` : ""}`,
+        `This computer now uses ${url}.${config.url !== url && agents.length ? ` Connect your agents again: ${agents.join(", ")}.` : ""}`,
       );
       if (!key)
         console.log(

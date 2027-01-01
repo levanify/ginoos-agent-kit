@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { Edit } from "../edits.js";
-import type { Env } from "../home.js";
+import { isObject, type Env } from "../home.js";
 
 /**
  * Our names for the moments a host can report. Hosts name and split them differently.
@@ -12,6 +12,8 @@ import type { Env } from "../home.js";
  */
 export const HOOK_EVENTS = ["start", "prompt", "tool", "response", "stop"] as const;
 export type HookEvent = (typeof HOOK_EVENTS)[number];
+export const isHookEvent = (event: string): event is HookEvent =>
+  HOOK_EVENTS.some((known) => known === event);
 export const HOST_IDS = [
   "claude-code",
   "codex",
@@ -71,7 +73,7 @@ export interface Host {
   /** Stdout that hands context to the model. An event is missing where the host offers no way to do that. */
   inject: Partial<Record<"start" | "prompt", (context: string, payload: Payload) => unknown>>;
   /** `always`: the payload never has the whole story. Otherwise read only if the answer is missing. */
-  transcript?: { always: boolean; line(record: Payload): TranscriptLine };
+  transcript?: { always: boolean; line: (record: Payload) => TranscriptLine };
   /** Everything connect writes for this host apart from the skill. */
   edits(context: ConnectContext): Edit[];
   /** Runs hooks without the user's PATH, so the command must name its programs in full. */
@@ -83,8 +85,7 @@ export const SERVER = "agent-memory";
 
 export const str = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
-export const obj = (value: unknown): Payload =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Payload) : {};
+export const obj = (value: unknown): Payload => (isObject(value) ? value : {});
 /** Text of a message whose content is a string or a list of parts. */
 export function textOf(content: unknown): string | undefined {
   if (!Array.isArray(content)) return str(content);

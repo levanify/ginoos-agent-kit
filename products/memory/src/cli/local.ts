@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  codeOf,
   configFile,
   isObject,
   memoryHome,
@@ -34,7 +35,9 @@ const SETTINGS = {
 } as const;
 type Setting = keyof typeof SETTINGS;
 type Settings = { [name in Setting]?: string | undefined };
-const NAMES = Object.keys(SETTINGS) as Setting[];
+const NAMES = Object.keys(SETTINGS).filter((name): name is Setting =>
+  Object.hasOwn(SETTINGS, name),
+);
 /** `start` has options for these. */
 const OPTIONS = ["llm", "embed", "rerank"] as const satisfies Setting[];
 export type StartOptions = Pick<Settings, (typeof OPTIONS)[number]> & { port?: number | undefined };
@@ -86,7 +89,7 @@ export async function healthy(url: string, timeoutMs = 1500): Promise<boolean> {
 function launch(env: Env, local: NonNullable<LocalConfig["local"]>): ChildProcess {
   mkdirSync(memoryHome(env), { recursive: true, mode: 0o700 });
   const log = openSync(logFile(env), "a", 0o600);
-  const child = spawn(process.execPath, [process.argv[1]!, "serve"], {
+  const child = spawn(process.execPath, [...process.argv.slice(1, 2), "serve"], {
     detached: true,
     stdio: ["ignore", log, log],
     env: {
@@ -115,8 +118,10 @@ export async function start(
   const saved: Settings = before.local ?? {};
   const given: Settings = options;
   // A folder is meant from here, and a hook may start the server from anywhere.
-  const now = (n: Setting) =>
-    n === "models" && env[SETTINGS[n]] ? resolve(env[SETTINGS[n]]!) : env[SETTINGS[n]];
+  const now = (n: Setting) => {
+    const value = env[SETTINGS[n]];
+    return n === "models" && value ? resolve(value) : value;
+  };
   // An option counts until another one is given. The rest follows the environment, whenever it says something.
   const asked: Settings = {
     ...pick(OPTIONS, now),
@@ -196,7 +201,7 @@ export function ownerKey(env: Env): string {
       flag: "wx",
     });
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    if (codeOf(e) !== "EEXIST") throw e;
   }
   return readFileSync(keyFile(env), "utf8").trim();
 }

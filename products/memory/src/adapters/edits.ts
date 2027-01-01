@@ -69,13 +69,15 @@ export function plan(
   const changes: PlannedChange[] = [];
   for (const file of new Set(edits.map((e) => e.file))) {
     const mine = edits.filter((e) => e.file === file);
+    const [first] = mine;
+    if (!first) continue;
     const before = existsSync(file) ? readFileSync(file, "utf8") : null;
     const { text, had } =
-      mine[0]!.kind === "file"
-        ? wholeFile(mine[0] as Edit & { kind: "file" }, direction, before)
-        : mine[0]!.kind === "toml"
-          ? toml(mine[0] as Edit & { kind: "toml" }, direction, before)
-          : json(mine, direction, before, isOurs);
+      first.kind === "file"
+        ? wholeFile(first, direction, before)
+        : first.kind === "toml"
+          ? toml(first, direction, before)
+          : json(file, mine, direction, before, isOurs);
     if (text === before) continue;
     changes.push({
       path: file,
@@ -91,7 +93,7 @@ export function plan(
               : [e.path.join(".")],
       ),
       secret: mine.some((e) => e.secret),
-      backup: before !== null && !had && mine[0]!.kind !== "file",
+      backup: before !== null && !had && first.kind !== "file",
     });
   }
   return changes;
@@ -170,13 +172,13 @@ function toml(
 }
 
 function json(
+  file: string,
   edits: Edit[],
   direction: "add" | "remove",
   before: string | null,
   isOurs: (item: unknown) => boolean,
 ): Result {
   if (direction === "remove" && before === null) return { text: null, had: false };
-  const file = edits[0]!.file;
   const root = parse(file, before);
   let had = false;
   let changed = false;
@@ -184,9 +186,9 @@ function json(
     if (edit.kind === "file" || edit.kind === "toml")
       throw new Error(`Cannot mix kinds of edits in ${file}`);
     const parents = walk(file, root, edit.path.slice(0, -1), direction === "add");
-    const last = edit.path.at(-1)!;
+    const last = edit.path.at(-1);
     const holder = parents?.at(-1);
-    if (!parents || !holder) continue;
+    if (!parents || !holder || last === undefined) continue;
     const old = holder[last];
     if (edit.kind === "need") {
       if (direction === "add" && old === undefined) {
@@ -197,7 +199,8 @@ function json(
     }
     if (edit.kind === "item" && old !== undefined && !Array.isArray(old))
       throw new Error(`${file}: ${edit.path.join(".")} is not a list, so nothing was changed.`);
-    const list = edit.kind === "item" ? ((old as unknown[] | undefined) ?? []) : undefined;
+    const list: unknown[] | undefined =
+      edit.kind === "item" ? (Array.isArray(old) ? old : []) : undefined;
     const index = list ? list.findIndex(isOurs) : -1;
     const present = list ? index >= 0 : old !== undefined;
     had ||= present;
@@ -217,12 +220,12 @@ function json(
       else {
         delete holder[last];
         // Then the containers that this left empty, from the inside out, unless they were there before us.
-        for (
-          let i = parents.length - 1;
-          i > 0 && Object.keys(parents[i]!).length === 0 && !hadBefore(file, edit.path.slice(0, i));
-          i--
-        ) {
-          delete parents[i - 1]![edit.path[i - 1]!];
+        for (let i = parents.length - 1; i > 0; i--) {
+          const [holder, emptied] = parents.slice(i - 1, i + 1);
+          const key = edit.path[i - 1];
+          if (!holder || !emptied || key === undefined) break;
+          if (Object.keys(emptied).length > 0 || hadBefore(file, edit.path.slice(0, i))) break;
+          delete holder[key];
         }
       }
     }
@@ -268,14 +271,15 @@ function hadBefore(file: string, path: string[]): boolean {
 /** The objects along a path, the root first. */
 function walk(file: string, root: Json, path: string[], create: boolean): Json[] | undefined {
   const found = [root];
+  let at = root;
   for (const key of path) {
-    const at = found.at(-1)!;
     if (at[key] === undefined && create) at[key] = {};
     const next = at[key];
     if (next === undefined) return undefined;
     if (!isObject(next))
       throw new Error(`${file}: ${key} is not an object, so nothing was changed.`);
     found.push(next);
+    at = next;
   }
   return found;
 }

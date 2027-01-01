@@ -91,6 +91,7 @@ export const MCP_ONLY = {
   },
 } satisfies Record<string, McpOnly>;
 export type McpOnlyId = keyof typeof MCP_ONLY;
+export const isMcpOnly = (id: string): id is McpOnlyId => Object.hasOwn(MCP_ONLY, id);
 
 export const INSTRUCTIONS_SNIPPET = `I keep one memory for all my AI agents, in the agent-memory tools.
 - At the start of a conversation, call recall with no arguments.

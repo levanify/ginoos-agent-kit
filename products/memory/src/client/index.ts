@@ -84,7 +84,7 @@ export async function signIn({
   );
 }
 
-type Query = Record<string, string | number | boolean | undefined>;
+type Query = Record<string, unknown>;
 
 export class MemoryClient {
   private readonly base: string;
@@ -103,7 +103,7 @@ export class MemoryClient {
   }
   /** What an agent should know when a conversation starts. */
   brief(query: BriefQuery = {}): Promise<BriefResult> {
-    return this.json("GET", `/v1/brief${search(query as Query)}`);
+    return this.json("GET", `/v1/brief${search({ ...query })}`);
   }
   recall(query: RecallQuery | string): Promise<RecallResult> {
     return this.json("POST", "/v1/recall", typeof query === "string" ? { query } : query);
@@ -180,14 +180,17 @@ export class MemoryClient {
   }
   /** The same, for a memory that may not fit in this one. */
   async exportStream(format: "jsonl" | "markdown" = "jsonl"): Promise<ReadableStream<Uint8Array>> {
-    return (await this.send("GET", `/v1/export${search({ format })}`)).body!;
+    const { body } = await this.send("GET", `/v1/export${search({ format })}`);
+    return body ?? new Blob().stream();
   }
   import(data: ImportInput): Promise<ImportResult> {
     return this.json("POST", "/v1/import", data);
   }
 
   private async json<T>(method: string, path: string, body?: unknown): Promise<T> {
-    return (await (await this.send(method, path, body)).json()) as T;
+    const response = await this.send(method, path, body);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server gives what the types say, which the tests of the contract show. Looking at each answer needs a library, and this client has none
+    return (await response.json()) as T;
   }
 
   private async send(method: string, path: string, body?: unknown): Promise<Response> {
@@ -236,9 +239,7 @@ function errorIn(body: unknown): { code?: string | undefined; message?: string |
 }
 const seg = encodeURIComponent;
 function search(query: Query): string {
-  const pairs = Object.entries(query).filter(
-    (p): p is [string, string | number | boolean] => p[1] !== undefined,
-  );
+  const pairs = Object.entries(query).filter(([, value]) => value !== undefined);
   return pairs.length
     ? `?${new URLSearchParams(pairs.map(([k, v]) => [k, String(v)])).toString()}`
     : "";

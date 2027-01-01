@@ -16,6 +16,6 @@ export const HOSTS: Record<HostId, Host> = {
   copilot,
   "muse-code": museCode,
 };
-export const hostFor = (id: string): Host | undefined =>
-  Object.hasOwn(HOSTS, id) ? HOSTS[id as HostId] : undefined;
+const isHost = (id: string): id is HostId => Object.hasOwn(HOSTS, id);
+export const hostFor = (id: string): Host | undefined => (isHost(id) ? HOSTS[id] : undefined);
 export * from "./types.js";

@@ -41,6 +41,8 @@ export function readJson(file: string): unknown {
 }
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+/** What the system says went wrong, such as "ENOENT". */
+export const codeOf = (error: unknown): unknown => (isObject(error) ? error["code"] : undefined);
 const words = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined;
 
@@ -51,12 +53,12 @@ export const configFile = (env: Env): string => join(memoryHome(env), "config.js
  * replace the keys in it, and every agent would silently lose its connection.
  */
 export function readConfig<T extends Config>(file: string): T {
-  if (!existsSync(file)) return {} as T;
-  const config = readJson(file);
+  const config = existsSync(file) ? readJson(file) : {};
   if (typeof config !== "object" || config === null)
     throw new Error(
       `${file} is damaged: it is not valid JSON. Correct it, or move it away to start over.`,
     );
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- our own file: what a hook takes from it is looked at in connectionFor, and a wrong value in the rest shows at its use
   return config as T;
 }
 export const saveConfig = (file: string, config: Config): void =>

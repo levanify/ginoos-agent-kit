@@ -7,6 +7,7 @@ import { apply, plan, repositoryOf, type Edit, type FileChange } from "./edits.j
 import { configFile, memoryName, readConfig, saveConfig, type Config, type Env } from "./home.js";
 import {
   HOOK_EVENTS,
+  HOST_IDS,
   HOSTS,
   hostFor,
   mcpUrl,
@@ -14,12 +15,18 @@ import {
   type Host,
   type HostId,
 } from "./hosts/index.js";
-import { INSTRUCTIONS_SNIPPET, MCP_ONLY, type McpOnlyId } from "./mcp-only.js";
+import {
+  INSTRUCTIONS_SNIPPET,
+  isMcpOnly,
+  MCP_ONLY,
+  type McpOnly,
+  type McpOnlyId,
+} from "./mcp-only.js";
 import { moveWaiting } from "./spool.js";
 
 export type { FileChange } from "./edits.js";
 export type Platform = HostId | McpOnlyId;
-export const PLATFORMS = [...Object.keys(HOSTS), ...Object.keys(MCP_ONLY)] as Platform[];
+export const PLATFORMS: Platform[] = [...HOST_IDS, ...Object.keys(MCP_ONLY).filter(isMcpOnly)];
 
 export interface DisconnectOptions {
   /** `project` writes the hooks and the skill into `dir` instead, for one repository. Never the token. */
@@ -118,9 +125,9 @@ export function connect(platform: string, options: ConnectOptions): ConnectResul
 export function disconnect(platform: string, options: DisconnectOptions = {}): ConnectResult {
   const host = hostFor(platform);
   if (!host) {
-    const { name } = mcpOnly(platform);
+    const { id, name } = mcpOnly(platform);
     return {
-      platform: platform as Platform,
+      platform: id,
       name,
       kind: "mcp",
       changes: [],
@@ -150,7 +157,7 @@ export function disconnect(platform: string, options: DisconnectOptions = {}): C
   if (!options.dryRun) {
     apply(changes);
     if (configChanged) {
-      const { [host.id]: _, ...connections } = config.connections!;
+      const { [host.id]: _, ...connections } = config.connections ?? {};
       saveConfig(where.config, { ...config, connections });
     }
   }
@@ -168,10 +175,10 @@ export function disconnect(platform: string, options: DisconnectOptions = {}): C
 }
 
 function manual(platform: string, url: string): ConnectResult {
-  const { name, steps, note } = mcpOnly(platform);
+  const { id, name, steps, note } = mcpOnly(platform);
   const mcp = mcpUrl(url);
   return {
-    platform: platform as Platform,
+    platform: id,
     name,
     kind: "mcp",
     changes: [],
@@ -191,14 +198,10 @@ function manual(platform: string, url: string): ConnectResult {
   };
 }
 
-function mcpOnly(platform: string) {
-  if (!Object.hasOwn(MCP_ONLY, platform))
+function mcpOnly(platform: string): McpOnly & { id: McpOnlyId } {
+  if (!isMcpOnly(platform))
     throw new Error(`Unknown platform "${platform}". Known: ${PLATFORMS.join(", ")}.`);
-  return MCP_ONLY[platform as McpOnlyId] as {
-    name: string;
-    steps: (url: string) => string[];
-    note?: string;
-  };
+  return { id: platform, ...MCP_ONLY[platform] };
 }
 
 function checkUrl(url: string): string {

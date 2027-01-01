@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs
 import { basename, join } from "node:path";
 import { type MemoryClient, MemoryHttpError } from "../client/index.js";
 import type { EventInput } from "../types.js";
-import { connectionFor, isObject, memoryHome, writePrivate, type Env } from "./home.js";
+import { codeOf, connectionFor, isObject, memoryHome, writePrivate, type Env } from "./home.js";
 
 const MAX_WAITING = 200;
 const PER_RUN = 20;
@@ -73,7 +73,7 @@ export function moveWaiting(platform: string, from: string, to: string, env: Env
     try {
       renameSync(file, join(dir(env), `${platform}.${to}.${rest}.${from}.json`));
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+      if (codeOf(e) !== "ENOENT") throw e;
     }
   }
 }
@@ -105,7 +105,8 @@ export async function flush(
 ): Promise<void> {
   // The newest goes with the oldest, so the turn that just ended does not queue behind an old backlog.
   const files = waiting(`${platform}.${memory}`, env);
-  const batch = files.length > PER_RUN ? [...files.slice(0, PER_RUN - 1), files.at(-1)!] : files;
+  const batch =
+    files.length > PER_RUN ? [...files.slice(0, PER_RUN - 1), ...files.slice(-1)] : files;
   await Promise.all(
     batch.map(async (file) => {
       const sent = read(file);

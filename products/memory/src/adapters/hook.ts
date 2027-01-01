@@ -11,10 +11,9 @@ import { withPrompt } from "../turns.js";
 import type { EventInput } from "../types.js";
 import { connectionFor, userHome, type Env } from "./home.js";
 import {
-  HOOK_EVENTS,
   hostFor,
+  isHookEvent,
   obj,
-  type HookEvent,
   type HookInput,
   type Host,
   type Payload,
@@ -66,12 +65,11 @@ async function handle(
   out: { text: string },
 ): Promise<void> {
   const host = hostFor(platform);
-  if (!host || env.AGENT_MEMORY_DISABLE === "1" || !HOOK_EVENTS.includes(event as HookEvent))
-    return;
+  if (!host || env.AGENT_MEMORY_DISABLE === "1" || !isHookEvent(event)) return;
   const connection = connectionFor(host.id, env);
   if (!connection) return;
   const payload = obj(JSON.parse(stdin));
-  const input = host.parse(payload, event as HookEvent);
+  const input = host.parse(payload, event);
   if (!input) return;
   // Requests end a little before the deadline, so that a failed one is still handled.
   const client = new MemoryClient({
@@ -90,7 +88,7 @@ async function handle(
     env,
     out,
   );
-  await run[event as HookEvent]();
+  await run[event]();
 }
 
 class Run {
@@ -317,7 +315,8 @@ export async function hookMain(
   let out = "";
   try {
     const chunks: Buffer[] = [];
-    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    const input: AsyncIterable<Buffer> = process.stdin;
+    for await (const chunk of input) chunks.push(chunk);
     out = await runHook(platform, event, Buffer.concat(chunks).toString("utf8"), env);
   } catch {
     /* As above. */
