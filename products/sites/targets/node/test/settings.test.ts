@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { People } from "@agent-access/client/effect";
@@ -55,6 +55,16 @@ test("with nothing set it runs on localhost, and keeps the keys it makes", async
   });
   expect(await readdir(DATA_DIR)).toEqual(["keys.json"]);
   expect(readSettings({ DATA_DIR, PORT: "9000" }).config.sitesHost).toBe("localhost:9000");
+});
+
+test("a damaged file of keys is named, and nothing of what it holds", async () => {
+  const folder = await mkdtemp(join(DATA_DIR, "damaged-"));
+  await writeFile(join(folder, "keys.json"), '{"MASTER_KEY": "half-of-a-key');
+  const read = Effect.flip(settings.readSettings({ DATA_DIR: folder }));
+  const { message } = Effect.runSync(read);
+  expect(message).toContain(`${join(folder, "keys.json")} is damaged`);
+  expect(message).not.toContain("half-of-a-key");
+  await rm(folder, { recursive: true });
 });
 
 test("with Agent Access set, this machine needs no owner key and makes none", () => {
