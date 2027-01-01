@@ -1,5 +1,7 @@
 # The whole service on one machine. Put a proxy with TLS in front of it before others can reach it.
 # It starts once .env says who may use it: see docs/self-hosting.md.
+# Fixed, because the volume is called after it: in another folder the data would seem to be gone.
+name: agent-memory-sdk
 services:
   server:
     build:
