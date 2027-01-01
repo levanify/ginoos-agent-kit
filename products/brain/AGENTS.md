@@ -20,7 +20,7 @@ node --import tsx src/cli.ts serve    # the server and dashboard on http://local
 | Kind | Where | What it is | May import |
 | --- | --- | --- | --- |
 | data | `src/types.ts`, `src/ids.ts`, `src/fields.ts`, `src/errors.ts` and 4 more | schemas, IDs and errors | data |
-| rules | `src/rules/`, `web/update.ts`, `web/address.ts`, `web/policy.ts` and 2 more | product logic and calculations, as plain functions | rules, data |
+| rules | `src/rules/`, `web/update.ts`, `web/address.ts`, `web/policy.ts` and 3 more | product logic and calculations, as plain functions | rules, data |
 | settings | `src/config.ts` | what the program is told from outside, read once with Config | settings, data |
 | services | `src/core/`, `src/analysis.ts`, `src/research.ts`, `src/cli/` and 1 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `src/actions/` | one definition for each thing that an agent or a program can do | actions, services, rules, data |

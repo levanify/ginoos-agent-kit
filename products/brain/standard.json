@@ -131,6 +131,11 @@
       "holds": "where everything on the map stands"
     },
     {
+      "path": "web/answer.ts",
+      "kind": "rules",
+      "holds": "what is in an answer whose type only the one who asked knows"
+    },
+    {
       "path": "web/words.ts",
       "kind": "rules",
       "holds": "dates, numbers and sizes as people read them"
