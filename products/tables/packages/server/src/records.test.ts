@@ -232,10 +232,11 @@ test("the trash forgets after 30 days", async () => {
   const database = await newStore();
   const { ann, base } = await shared("editor", database);
   await ann.edit(base, 1, remove("r_ada"));
-  const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+  const old = new Date();
+  old.setUTCDate(old.getUTCDate() - 31);
   await database.run(
     "UPDATE changes SET content = jsonb_set(content::jsonb, '{at}', to_jsonb($1::text))::text WHERE base = $2 AND revision = 2",
-    [old, base],
+    [old.toISOString(), base],
   );
   expect((await ann.send("GET", `/api/bases/${base}/trash`)).body.count).toBe(0);
   expect((await ann.bringBack(base, ["tables/t_people/records/r_ada"])).status).toBe(404);

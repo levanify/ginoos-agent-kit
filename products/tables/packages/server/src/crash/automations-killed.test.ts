@@ -108,6 +108,7 @@ test("what a change sets off is done once if the program is killed after the cha
   await first.edit(...greeting.setUp);
   const began = performance.now();
   await first.edit(greeting.comes);
+  // oxlint-disable-next-line kit/no-real-clock -- it only finds the middle, and the rounds below correct it
   let wait = (performance.now() - began) / 2;
   expect(await first.runs()).toHaveLength(greeting.workflows);
   for (let round = 0; ; round++) {
@@ -158,6 +159,7 @@ test("a schedule that was missed runs once after a kill, and one that ran does n
     past = (new Date().getUTCMinutes() + 30) % 60;
   /** Starts it at so many minutes after Often was due on the third day. */
   const againAt = (minutes: number) =>
+    // oxlint-disable-next-line kit/no-real-clock -- it measures nothing: the clock of the program is set so far ahead
     program.again(Date.parse(`${later}T13:00:00Z`) + (past + minutes) * minute - Date.now());
   await base.edit(
     flow("Often", "schedule", [log("Often")], {

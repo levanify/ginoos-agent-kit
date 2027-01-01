@@ -532,10 +532,7 @@ test("a keyed operation commits once across HTTP and MCP and only the same conne
     says: "Add one",
     edits: [add("r_liz", { Name: "Liz" })],
   };
-  const [a, b] = await Promise.all([
-    await request(pass, "/edits", body),
-    await request(pass, "/edits", body),
-  ]);
+  const [a, b] = await Promise.all([request(pass, "/edits", body), request(pass, "/edits", body)]);
   const result = await a.json();
   expect(result).toMatchObject({ revision: 2, made: ["r_liz"] });
   expect(await b.json()).toEqual(result);

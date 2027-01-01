@@ -3,7 +3,7 @@ import { pretendPeople } from "@agent-access/client/testing";
 import type { emptyBase, RawEdit } from "@agent-tables/engine";
 import { LiveBase } from "@agent-tables/react";
 import { peopleOf } from "@agent-tables/server";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { closing, newStore, serve } from "../../../packages/server/src/test-server.ts";
 
 type Way = (send: () => Promise<Response>) => Promise<Response>;
@@ -44,13 +44,14 @@ async function setUp() {
   const ways: Record<Who, Way[]> = { ann: [], ben: [] },
     sent: { readonly who: Who; readonly path: string; readonly body: Record<string, unknown> }[] =
       [];
+  const answered: Who[] = [];
   vi.stubGlobal("fetch", (address: string, init: RequestInit = {}) => {
     const { hostname, pathname, search } = new URL(address),
       who = hostname as Who,
       send = () => direct(who, `${pathname}${search}`, init);
     if (init.method !== "POST") return send();
     sent.push({ who, path: pathname.split("/").at(-1) ?? "", body: JSON.parse(String(init.body)) });
-    return (ways[who].shift() ?? ((go) => go()))(send);
+    return (ways[who].shift() ?? ((go) => go()))(send).finally(() => answered.push(who));
   });
   /** What arrives over the open line waits here while it is held. */
   const held: Record<Who, (() => void)[] | undefined> = { ann: undefined, ben: undefined },
@@ -164,8 +165,9 @@ async function setUp() {
   );
   await vi.waitFor(() => expect(ann.view().waiting).toBe(0));
   sent.length = 0;
+  answered.length = 0;
   return {
-    ...{ ann, page, sent, ways },
+    ...{ ann, page, sent, answered, ways },
     /** All jobs on the server, by their record. */
     kept: async (table = "t_jobs") => {
       const { base } = await (await direct("ann", `/api/bases/${id}`)).json();
@@ -311,7 +313,7 @@ test("an edit comes over the open line before its answer, and stays there once",
   expect(shown(ann)).toEqual({ r_1: "Roof" });
 });
 test("the answer comes before a change of somebody else that was first, and waits for it", async () => {
-  const { ann, page, hold, sent, kept } = await setUp(),
+  const { ann, page, hold, sent, answered, kept } = await setUp(),
     ben = await page("ben"),
     release = hold("ann");
   ben.edit([add("r_ben", "By Ben")], "Ben adds");
@@ -319,7 +321,9 @@ test("the answer comes before a change of somebody else that was first, and wait
   ann.edit([add("r_ann", "By Ann")], "Ann adds");
   ann.edit([write("r_ann", "Again by Ann")], "Ann writes");
   await vi.waitFor(() => expect(sent.filter(({ who }) => who === "ann")).toHaveLength(1));
-  await new Promise((done) => setTimeout(done, 300));
+  await vi.waitFor(() => expect(answered).toContain("ann"));
+  // For the page to read the answer.
+  await new Promise((done) => setImmediate(done));
   // Nothing is out of order meanwhile, and what Ann wrote still shows.
   expect(sent.filter(({ who }) => who === "ann")).toHaveLength(1);
   expect(ann.view().waiting).toBe(2);
@@ -372,6 +376,8 @@ test("the server restarts: what was typed meanwhile and what others did come tog
 });
 test("whoever is signed out sees it, sends nothing more and can write nothing new", async () => {
   const { ann, signOut, sent, kept } = await setUp();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
   signOut("ann");
   ann.edit([add("r_2", "Door")], "Add a door");
   ann.edit([write("r_2", "Red door")], "Paint it");
@@ -381,7 +387,8 @@ test("whoever is signed out sees it, sends nothing more and can write nothing ne
   );
   // What was typed is still there to read, and counts as not saved.
   expect([ann.view().waiting, shown(ann)]).toEqual([2, { r_1: "Roof", r_2: "Red door" }]);
-  await new Promise((done) => setTimeout(done, 1_200));
+  // It would have asked again many times by then.
+  await vi.advanceTimersByTimeAsync(60_000);
   expect(sent).toHaveLength(1);
   await ann.undo();
   expect(sent).toHaveLength(1);
@@ -511,7 +518,7 @@ test("the page is connected again once a lost request got through", async () => 
   await vi.waitFor(() => expect(ann.view().connected).toBe(true), 3_000);
 });
 test("an edit that is saved while an undo is on its way can be undone too", async () => {
-  const { ann, ways } = await setUp(),
+  const { ann, sent, ways } = await setUp(),
     { opened, open } = gate();
   ann.edit([add("r_2", "Door")], "Add a door");
   await saved(ann);
@@ -520,7 +527,7 @@ test("an edit that is saved while an undo is on its way can be undone too", asyn
     return send();
   });
   const undone = ann.undo();
-  await new Promise((done) => setTimeout(done, 50));
+  await vi.waitFor(() => expect(sent.at(-1)?.path).toBe("undo"));
   ann.edit([add("r_3", "Wall")], "Add a wall");
   await vi.waitFor(() => expect(ann.view().waiting).toBe(0));
   open();

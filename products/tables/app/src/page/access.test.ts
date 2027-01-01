@@ -20,24 +20,19 @@ import { peopleOf } from "@agent-tables/server";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { Dialog } from "../../../packages/react/src/controls/dialog.tsx";
 import { Access } from "../../../packages/react/src/editor/dialogs/access.tsx";
 import { startValues } from "../../../packages/react/src/editor/fields.ts";
 import { pasteEdits } from "../../../packages/react/src/editor/views/clipboard.ts";
 import { fillEdits } from "../../../packages/react/src/editor/views/fill.ts";
 import { closing, serve } from "../../../packages/server/src/test-server.ts";
 
-const said = vi.hoisted(() => ({ done: (): void => undefined }));
-vi.mock("../../../packages/react/src/controls/dialog.tsx", async (load) => {
-  const real = await load<typeof import("../../../packages/react/src/controls/dialog.tsx")>();
-  return {
-    ...real,
-    // The button that saves needs a browser, so what it does is kept here.
-    Dialog: (props: Parameters<typeof real.Dialog>[0]) => {
-      said.done = props.done ?? said.done;
-      return real.Dialog(props);
-    },
-  };
-});
+/** The button that saves needs a browser, so what it does is kept here. */
+const said = { done: (): void => undefined };
+const Frame: typeof Dialog = (props) => {
+  said.done = props.done ?? said.done;
+  return createElement(Dialog, props);
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -266,6 +261,7 @@ test("the dialog shows the rules, and saving it as it is changes nothing", () =>
     asked: RawEdit[] = [];
   const page = renderToStaticMarkup(
     createElement(Access, {
+      Frame,
       table: jobs(base),
       close: () => undefined,
       act: (edits) => {

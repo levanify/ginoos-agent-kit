@@ -50,6 +50,7 @@ export const replyOf = async (response: Response): Promise<Reply> => ({
   body: await response.json(),
 });
 export const sleep = (milliseconds: number) =>
+  // oxlint-disable-next-line kit/no-real-wait -- a program has to be killed at any moment, also where nothing tells of it
   new Promise<void>((done) => setTimeout(done, milliseconds));
 /** Asks and reads JSON, with these headers each time. */
 const asking =
@@ -253,6 +254,7 @@ export class Program {
     const began = performance.now();
     this.#child?.kill(signal);
     const ended = await this.#ended;
+    // oxlint-disable-next-line kit/no-real-clock -- it is another program, and how long it may take to end is a promise
     return { ...ended, took: performance.now() - began };
   }
   /** Reads its tables. Only once it has ended, for the folder is for one process. */

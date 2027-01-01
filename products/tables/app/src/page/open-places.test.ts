@@ -75,7 +75,7 @@ test("a base that arrives after somebody went on is closed, and the later one st
 });
 test("a link to another place in the open base leaves it open, and counts as another turn", async () => {
   const { go, arrive, base } = setUp();
-  const [, kept, shown] = await Promise.all([undefined, arrive("b_1"), go("/#b_1")]);
+  const [kept, shown] = await Promise.all([arrive("b_1"), go("/#b_1")]);
   expect(shown).toMatchObject({ at: "base", turn: 1 });
   expect(await go("/#b_1/t_1/r_gone")).toMatchObject({ at: "base", turn: 2, start: undefined });
   expect(kept.say).toHaveBeenCalledWith(

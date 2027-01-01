@@ -1,5 +1,4 @@
 /** Databases that a program has put something of its own around, through what others use of the server. */
-import { setTimeout as pause } from "node:timers/promises";
 import { testDatabase } from "@agent-kit/database/testing";
 import { expect, test } from "vitest";
 import { crew } from "./crew.ts";
@@ -185,6 +184,7 @@ test("what is missing is said at once, and nothing goes on without anybody who w
     "The `database` for Agent Tables has no transaction, close. Give it what `openStore` gives",
   );
   expect(start(undefined)).toThrow("has no all, one, run, transaction, close");
-  await pause(50);
+  // Node tells of a promise that nobody watches before the next turn.
+  await new Promise((done) => setImmediate(done));
   expect(lost).toEqual([]);
 });

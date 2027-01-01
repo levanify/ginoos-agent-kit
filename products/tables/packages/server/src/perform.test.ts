@@ -120,8 +120,8 @@ test("it stops only when Agent Access has heard of everything", async () => {
   const here = await room.copy();
   let isClosed = false;
   const closing = here.close().then(() => (isClosed = true));
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  expect([recorded.mock.calls.length, isClosed]).toEqual([1, false]);
+  await expect.poll(() => recorded.mock.calls.length).toBe(1);
+  expect(isClosed).toBe(false);
   hasHeard();
   await closing;
   expect(isClosed).toBe(true);

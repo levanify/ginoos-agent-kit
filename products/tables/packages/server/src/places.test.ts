@@ -15,10 +15,10 @@ async function opened(maps?: MapTiles) {
       headers: { Cookie: ann.cookie, Origin: origin, "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    // oxlint-disable-next-line typescript/no-explicit-any -- each test reads another part of it.
     return {
       status: response.status,
       headers: response.headers,
+      // oxlint-disable-next-line typescript/no-explicit-any -- each test reads another part of it
       body: (await response.json()) as any,
     };
   };

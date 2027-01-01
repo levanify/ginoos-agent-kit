@@ -1,4 +1,4 @@
-import { Worker } from "node:worker_threads";
+import { Worker, type WorkerOptions } from "node:worker_threads";
 import type { Script, ScriptAnswer } from "@agent-tables/engine";
 import { Context, Duration, Effect, Layer, Semaphore } from "effect";
 import { keyOf, mostTime, type ScriptAsked } from "../rules/scripts.ts";
@@ -25,10 +25,16 @@ export class Scripts extends Context.Service<
   Scripts,
   { readonly run: (script: Script) => Effect.Effect<ScriptAnswer> }
 >()("@agent-tables/server/services/scripts") {}
+/** What begins a thread. A test puts one in its place that never says a word. */
+export const StartThread = Context.Reference<(at: URL, options: WorkerOptions) => Worker>(
+  "tables/StartThread",
+  { defaultValue: () => (at, options) => new Worker(at, options) },
+);
 export const scriptsLayer = Layer.effect(
   Scripts,
   Effect.gen(function* () {
     const scope = yield* Effect.scope,
+      startThread = yield* StartThread,
       places = Semaphore.makeUnsafe(workers),
       idle: Worker[] = [],
       all = new Set<Worker>();
@@ -41,7 +47,7 @@ export const scriptsLayer = Layer.effect(
     );
 
     const begin = Effect.gen(function* () {
-      const worker = new Worker(new URL("./script-worker.ts", import.meta.url), {
+      const worker = startThread(new URL("./script-worker.ts", import.meta.url), {
         // Nothing of the server for a script that would get out of its engine.
         env: {},
         resourceLimits: { maxOldGenerationSizeMb: 128 },

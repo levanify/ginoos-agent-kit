@@ -2,9 +2,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Pretender } from "@agent-access/client/testing";
 import {
-  edits as allEdits,
   type Base,
   base as baseShape,
+  edits as allEdits,
   isRefusal,
   type KnownPerson,
   type LiveEvent,
@@ -1345,12 +1345,14 @@ test("what sends the base somewhere is not for people who see a part of it, also
   ]);
   await change([setDeal("r_one", { "Zebra note": "zebra later" })]);
   await clock.pass(60 * minute);
-  await new Promise((done) => setTimeout(done, 50));
+  // The owner sees it there, and why it stopped.
+  const anns = await key(ann);
+  await expect
+    .poll(async () => JSON.stringify((await hook("GET", anns)).body))
+    .toMatch(/"stopped":"[^"]+"/);
   expect(got.join("")).not.toMatch(/zebra later/);
   expect(await hook("GET")).toEqual({ status: 200, body: { hooks: [] } });
   expect((await hook("POST")).status).toBe(403);
-  // The owner sees it there, and why it stopped.
-  expect(JSON.stringify((await hook("GET", await key(ann))).body)).toMatch(/"stopped":"[^"]+"/);
 
   const post = async (path: string, sent: object) =>
     (await ben.send("POST", `/api/bases/${base}/${path}`, sent)).status;

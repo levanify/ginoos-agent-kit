@@ -176,6 +176,7 @@ test("it asks how to print first, and the page gets a title and its shape", () =
       start: "portrait",
       count: 5_000,
       close: nothing,
+      // oxlint-disable-next-line react/no-children-prop -- without JSX the types ask for it here
       children: () => "Content",
     }),
   );
@@ -187,6 +188,7 @@ test("it asks how to print first, and the page gets a title and its shape", () =
       about: "3 records",
       way: "landscape",
       close: nothing,
+      // oxlint-disable-next-line react/no-children-prop -- without JSX the types ask for it here
       children: "Hi",
     }),
   );

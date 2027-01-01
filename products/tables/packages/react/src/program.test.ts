@@ -46,13 +46,16 @@ test("a command is carried out, also after a listener or a command that throws",
 });
 test("what runs beside a part ends when nobody shows it any more", async () => {
   const page = newPage(),
+    began = vi.fn(),
     ended = vi.fn(),
     part = program<readonly string[], Message, Command>([], update, () =>
-      Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(ended))),
+      Effect.andThen(Effect.sync(began), Effect.never).pipe(
+        Effect.onInterrupt(() => Effect.sync(ended)),
+      ),
     );
   const leave = page.subscribe(part, () => undefined);
   page.set(part, { is: "ask", what: "a" });
-  await new Promise((done) => setTimeout(done, 20));
+  await vi.waitFor(() => expect(began).toHaveBeenCalledOnce());
   expect(ended).not.toHaveBeenCalled();
   leave();
   await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce());
@@ -68,8 +71,9 @@ test("a command that is alone ends the one before it", async () => {
       Effect.sync(() => tell({ is: "told", answer: what })).pipe(Effect.delay(20)),
     );
   page.subscribe(part, () => undefined);
+  vi.useFakeTimers();
   for (const what of ["a", "ab", "abc"]) page.set(part, { is: "ask", what });
-  await vi.waitFor(() => expect(page.get(part)).toEqual(["abc"]));
-  await new Promise((done) => setTimeout(done, 40));
+  await vi.advanceTimersByTimeAsync(1_000);
+  vi.useRealTimers();
   expect(page.get(part)).toEqual(["abc"]);
 });

@@ -117,6 +117,8 @@ async function setUp({
     key: async (edits = true) => team.agent(enter("ann"), edits),
   };
 }
+const inOrder = (texts: readonly unknown[]) =>
+  texts.map((text) => String(text)).toSorted((a, b) => (a < b ? -1 : 1));
 type Server = Awaited<ReturnType<typeof setUp>>;
 const writeLog = (text = "Ran") => ({ kind: "add", table: "Log", values: { Text: text } });
 const addWorkflow = (parts: object): RawEdit => ({
@@ -216,11 +218,11 @@ test("a schedule runs once a day while the clocks change, and one single time ru
     }),
   );
   await server.clock.pass(day);
-  expect((await server.log()).toSorted()).toEqual(["Daily", "Once"]);
+  expect(inOrder(await server.log())).toEqual(["Daily", "Once"]);
   await server.stop();
   await server.restart();
   await server.clock.pass(day);
-  expect((await server.log()).toSorted()).toEqual(["Daily", "Daily", "Once"]);
+  expect(inOrder(await server.log())).toEqual(["Daily", "Daily", "Once"]);
 });
 test("what a workflow writes sets off no other workflow, and a person who changes a record does", async () => {
   const server = await setUp();
@@ -492,8 +494,9 @@ test("an email that is taken while the server stops is not sent again", async ()
   await server.edit(addWorkflow({ when: "pressed", steps: [letter] }));
   await server.send("POST", `${server.path}/press`, { workflow: "W", records: ["r_ada"] });
   await expect.poll(() => sent).toHaveLength(1);
+  expect(server.clock.planned).toBeGreaterThan(0);
   const again = server.restart();
-  await new Promise((done) => setTimeout(done, 100));
+  await expect.poll(() => server.clock.planned).toBe(0);
   take();
   await again;
   await server.clock.pass(minute);

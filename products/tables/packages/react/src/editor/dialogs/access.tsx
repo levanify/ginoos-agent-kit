@@ -90,10 +90,13 @@ export function Access({
   act,
   table,
   close,
+  Frame = Dialog,
 }: {
   readonly act: Act;
   readonly table: Table;
   readonly close: () => void;
+  /** Another one in tests, which have no browser to press its button. */
+  readonly Frame?: typeof Dialog;
 }): ReactNode {
   const [see, setSee] = useState<Role>(table.access?.see ?? "viewer"),
     [below, setBelow] = useState<Role>(table.access?.records?.below ?? "viewer"),
@@ -111,7 +114,7 @@ export function Access({
     chosen = by.filter((one) => people.some(({ id }) => id === one)),
     isNobodys = below !== "viewer" && chosen.length === 0;
   return (
-    <Dialog
+    <Frame
       title={say("Who can see {name}", { name: table.name })}
       wide
       close={close}
@@ -214,7 +217,7 @@ export function Access({
           "Owners always see and change everything. What is worked out from something hidden is hidden as well, and so are views, forms, charts and workflows that rest on it. An editor who may not see or change everything can still change records and make personal views, but not how the base is built.",
         )}
       </p>
-    </Dialog>
+    </Frame>
   );
 }
 

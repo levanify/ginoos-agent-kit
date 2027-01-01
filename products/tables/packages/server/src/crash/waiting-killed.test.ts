@@ -58,7 +58,7 @@ const page = (method: string, path: string, body?: unknown) => program.page(meth
 const rowsOf = async (
   base: { read: () => Promise<Answer> },
   name: string,
-): Promise<readonly unknown[]> => {
+): Promise<readonly string[]> => {
   const table = Object.values((await base.read()).base.tables as Record<string, Answer>).find(
     (one) => one.name === name,
   );
@@ -114,7 +114,7 @@ test("a table that follows another base is brought up to a change that was answe
   await program.kill();
   await program.again(minute);
   await expect
-    .poll(async () => (await rowsOf(target, "Copied")).toSorted())
+    .poll(async () => (await rowsOf(target, "Copied")).toSorted((a, b) => (a < b ? -1 : 1)))
     .toEqual(["Ada 2", "Grace"]);
   const revision = await target.revision();
   // And nothing is written again where nothing differs.

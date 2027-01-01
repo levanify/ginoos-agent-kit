@@ -106,6 +106,10 @@ export class TestClock implements Clock {
     this.#now = Date.parse(start);
   }
   readonly now = () => this.#now;
+  /** How much waits for its time. Nothing any more once a server stops. */
+  get planned(): number {
+    return this.#waiting.size;
+  }
   /** Days pass in a test, and looking each minute would take it long. */
   readonly lookEvery = 10 * 60_000;
   readonly after = (milliseconds: number, wake: () => Promise<void>) => {

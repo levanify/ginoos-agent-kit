@@ -103,7 +103,7 @@ test("a file is read by what is in it, whatever its name says", async () => {
   const wide = new Uint8Array([
     0xff,
     0xfe,
-    ...[..."A\tB"].flatMap((letter) => [letter.charCodeAt(0), 0]),
+    ...Array.from("A\tB").flatMap((letter) => [letter.charCodeAt(0), 0]),
   ]);
   expect(await readTableFile(new File([wide], "a.txt"))).toMatchObject({
     sheets: [{ rows: [["A", "B"]] }],

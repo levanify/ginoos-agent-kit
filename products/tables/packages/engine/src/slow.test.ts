@@ -11,9 +11,11 @@ const writeZip = (files: Parameters<typeof zipped>[0]) => Effect.runPromise(zipp
 
 /** Strangers send such things through a form, and while one is read, the server does nothing else. */
 async function expectQuick(work: () => unknown) {
-  const start = performance.now();
+  const start = process.threadCpuUsage();
   await work();
-  expect(performance.now() - start).toBeLessThan(500);
+  // In microseconds, without what other programs on the computer took.
+  const { user, system } = process.threadCpuUsage(start);
+  expect(user + system).toBeLessThan(500_000);
 }
 const base = made(emptyBase, {
   edit: "addTable",

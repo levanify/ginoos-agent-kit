@@ -324,7 +324,7 @@ test("files that waited too long take no room, also when one of two uploads at o
   const both = await Promise.all(
     ["a", "b"].map((one) => ann.upload(base, `${one}.txt`, one.repeat(100))),
   );
-  expect(both.map(({ status }) => status).toSorted()).toEqual([200, 413]);
+  expect(both.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([200, 413]);
   expect((await ann.get(base, old.id)).status).toBe(404);
   const kept = both.find(({ status }) => status === 200)?.file;
   expect((await (await ann.get(base, kept?.id ?? "")).text()).length).toBe(100);

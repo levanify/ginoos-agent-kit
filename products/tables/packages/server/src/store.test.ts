@@ -181,7 +181,9 @@ test("everything belongs to a base, and so to its organization, and goes with it
     `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema()
      AND table_name NOT IN (SELECT conrelid::regclass::text FROM pg_constraint WHERE contype = 'f' AND confdeltype = 'c')`,
   );
-  expect(rows.map(({ name }) => name).toSorted()).toEqual(outside);
+  expect(rows.map(({ name }) => String(name)).toSorted((a, b) => (a < b ? -1 : 1))).toEqual(
+    outside,
+  );
 });
 
 /** Whoever else needs to write in one of these asks its owner, so that its rules are in one file. */

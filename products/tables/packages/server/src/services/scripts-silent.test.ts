@@ -1,21 +1,15 @@
 /** A thread for scripts that starts and never says a word. */
-import { EventEmitter } from "node:events";
+import { Worker } from "node:worker_threads";
 import { Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
-import { expect, test, vi } from "vitest";
-import { Scripts, scriptsLayer } from "./scripts.ts";
+import { expect, test } from "vitest";
+import { Scripts, scriptsLayer, StartThread } from "./scripts.ts";
 
-const threads = vi.hoisted(() => ({ ended: 0 }));
-vi.mock("node:worker_threads", () => ({
-  Worker: class extends EventEmitter {
-    unref = () => undefined;
-    postMessage = () => undefined;
-    terminate = () => {
-      threads.ended++;
-      return Promise.resolve(0);
-    };
-  },
-}));
+let ended = 0;
+const silent = Layer.succeed(StartThread, (_, options) => {
+  const thread = new Worker("setInterval(() => undefined, 60_000)", { ...options, eval: true });
+  return thread.once("exit", () => ended++);
+});
 
 test("scripts do not wait for ever for a thread that does not start", async () => {
   const run = Effect.gen(function* () {
@@ -28,10 +22,10 @@ test("scripts do not wait for ever for a thread that does not start", async () =
     return all.pollUnsafe() === undefined ? "still waiting" : yield* Fiber.join(all);
   });
   const answers = await Effect.runPromise(
-    Effect.provide(run, Layer.provideMerge(scriptsLayer, TestClock.layer())),
+    Effect.provide(run, Layer.provideMerge(Layer.provide(scriptsLayer, silent), TestClock.layer())),
   );
   expect(answers).toEqual(
     Array.from({ length: 3 }, () => ({ problem: "Scripts cannot run on this server" })),
   );
-  expect(threads.ended).toBeGreaterThanOrEqual(3);
+  await expect.poll(() => ended).toBeGreaterThanOrEqual(3);
 });
