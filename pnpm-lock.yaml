@@ -866,12 +866,6 @@ importers:
         specifier: ^2.19.0
         version: 2.19.0
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
       '@types/mailparser':
         specifier: ^3.9.0
         version: 3.9.0
@@ -899,9 +893,6 @@ importers:
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
       typescript:
         specifier: 7.1.2
         version: 7.1.2

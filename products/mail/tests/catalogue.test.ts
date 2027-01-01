@@ -1,5 +1,5 @@
 // catalogue.json lists what others can call. The names come from the code, so nothing can be added or
-// lost without the list, and `pnpm standard` at the top checks that each names a test.
+// lost without the list.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,8 +9,8 @@ import { fake } from "./helpers.ts";
 import { operation } from "./promised.ts";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-const catalogue: Record<string, Record<string, string[]>> = read("catalogue.json");
-const listed = (kind: string) => Object.keys(catalogue[kind] ?? {}).sort();
+const catalogue: Record<string, string[]> = read("catalogue.json");
+const listed = (kind: string) => (catalogue[kind] ?? []).toSorted();
 
 test("the catalogue has every endpoint", async () => {
   const { app } = await fake("gmail", () => new Response(), {
@@ -48,7 +48,7 @@ test("the catalogue has everything that the package exports, and every function 
 });
 
 test("the catalogue has every command that is not for work on this repository", () => {
-  const ours = ["bench", "build", "check", "dev", "format", "lint", "test", "typecheck"];
+  const ours = ["bench", "build", "check", "dev", "format", "lint", "test"];
   // And the jobs of CI.
   ours.push("test:postgres", "test:package", "test:image", "test:nightly");
   const commands = Object.keys(read("package.json").scripts).filter((name) => !ours.includes(name));
