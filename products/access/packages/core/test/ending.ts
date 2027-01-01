@@ -32,7 +32,7 @@ export function ending(database: () => Sql) {
       olive = await world.operator();
       acme = await organization(olive, "Ending");
       boards = await world.project("Endings");
-    }, 60_000);
+    });
     afterEach(() => {
       vi.restoreAllMocks();
       gap.before("nothing asks for this", fails);
@@ -95,7 +95,7 @@ export function ending(database: () => Sql) {
         await Promise.all(world.deferred);
         expect(await isSignedIn(copy)).toBe(false);
         expect(log).toHaveBeenCalledWith(expect.stringContaining("could not be ended"));
-      }, 30_000);
+      });
 
       const faults: Record<string, () => Promise<never>> = {
         "an answer that nobody expected": () => Promise.resolve(undefined as never),
@@ -116,13 +116,13 @@ export function ending(database: () => Sql) {
               asked++;
               return fault();
             };
-            await expect.poll(() => asked, { timeout: 5_000 }).toBeGreaterThan(0);
+            await expect.poll(() => asked).toBeGreaterThan(0);
           } finally {
             world.ports.db.batch = batch;
           }
           await Promise.all(world.deferred);
           expect(await isSignedIn(copy)).toBe(false);
-        }, 30_000);
+        });
 
       test("and does when it works", async () => {
         const eva = await newcomer();
@@ -169,7 +169,7 @@ export function ending(database: () => Sql) {
           await Promise.all([leaves(), removed()]);
           expect(await admins(id)).toBeGreaterThanOrEqual(1);
         }
-      }, 60_000);
+      });
     });
 
     test("an app that is allowed anew while it is removed is not called removed", async () => {

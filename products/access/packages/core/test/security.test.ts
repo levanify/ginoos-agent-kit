@@ -296,7 +296,7 @@ describe("a stranger cannot shut others out", () => {
     await Promise.all(Array.from({ length: 120 }, (_, i) => from(i % 8, "wrong password")));
     expect((await from(99, PASSWORD)).status).toBe(303);
     // Checking a password is slow on purpose, and this checks many.
-  }, 60_000);
+  });
 
   test("of connecting agents, by registering many", async () => {
     const world = await World.start();
@@ -317,7 +317,7 @@ describe("a stranger cannot shut others out", () => {
     expect((await register(99)).status).toBeLessThan(300);
     expect(await registerAgent(world)).toBeTruthy();
     // A thousand registrations, which a busy computer needs time for.
-  }, 60_000);
+  });
 });
 
 test("the audit log takes a trace only when it is an id, and never what somebody wrote", async () => {

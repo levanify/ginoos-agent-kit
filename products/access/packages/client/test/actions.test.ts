@@ -113,7 +113,6 @@ test.each(["refuses", "hangs"])(
     expect(back).toBeLessThan(6_000);
     expect(ended - back).toBeLessThan(500);
   },
-  120_000,
 );
 
 test("a server that stops is not held up by a request that cannot be ended", async () => {

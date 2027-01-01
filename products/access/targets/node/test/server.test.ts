@@ -12,7 +12,7 @@ const folder = await mkdtemp(join(tmpdir(), "agent-access-server-"));
 afterAll(() => rm(folder, { recursive: true }));
 beforeAll(() => {
   execFileSync("pnpm", ["run", "build"], { cwd, stdio: "pipe" });
-}, 60_000);
+});
 
 async function freePort(): Promise<number> {
   const probe = createServer().listen(0, "127.0.0.1");
@@ -88,7 +88,7 @@ test("starts with nothing set, keeps its keys and people, and stops cleanly", as
   expect(JSON.parse(await readFile(join(folder, "keys.json"), "utf8"))).toHaveProperty(
     "MASTER_KEY",
   );
-}, 60_000);
+});
 
 const OWNER_KEY = "given-owner-key-given-owner-key";
 const MASTER_KEY = Buffer.alloc(32, 7).toString("base64");
@@ -97,24 +97,20 @@ test.each([
   ["both keys", { OWNER_KEY, MASTER_KEY }, false],
   ["only MASTER_KEY", { MASTER_KEY }, true],
   ["an empty OWNER_KEY", { OWNER_KEY: "" }, true],
-])(
-  "with %s given, it prints an owner key only when it made that itself",
-  async (_, env, made) => {
-    const home = await mkdtemp(join(folder, "keys-"));
-    const server = await run(await freePort(), { DATA_DIR: home, ...env });
-    await vi.waitFor(() => expect(server.output()).toContain(`${server.origin}/signin`), 15_000);
-    expect(await server.stop()).toBe(0);
-    const output = server.output();
-    for (const given of Object.values(env).filter(Boolean)) expect(output).not.toContain(given);
-    const printed = /owner key:\s+(\S+)/.exec(output)?.[1];
-    if (!made) return expect(printed).toBeUndefined();
-    const keys = JSON.parse(await readFile(join(home, "keys.json"), "utf8")) as {
-      OWNER_KEY: string;
-    };
-    expect(printed).toBe(keys.OWNER_KEY);
-  },
-  60_000,
-);
+])("with %s given, it prints an owner key only when it made that itself", async (_, env, made) => {
+  const home = await mkdtemp(join(folder, "keys-"));
+  const server = await run(await freePort(), { DATA_DIR: home, ...env });
+  await vi.waitFor(() => expect(server.output()).toContain(`${server.origin}/signin`), 15_000);
+  expect(await server.stop()).toBe(0);
+  const output = server.output();
+  for (const given of Object.values(env).filter(Boolean)) expect(output).not.toContain(given);
+  const printed = /owner key:\s+(\S+)/.exec(output)?.[1];
+  if (!made) return expect(printed).toBeUndefined();
+  const keys = JSON.parse(await readFile(join(home, "keys.json"), "utf8")) as {
+    OWNER_KEY: string;
+  };
+  expect(printed).toBe(keys.OWNER_KEY);
+});
 
 /** Stops itself as soon as it has said where it is, which is sooner than anybody else can. */
 const AT_ONCE = `
@@ -131,7 +127,7 @@ test("stops cleanly when it is told to in the moment in which it says that it ru
   });
   expect(await server.exited).toEqual([0, null]);
   expect(server.output()).toContain("Stopping");
-}, 60_000);
+});
 
 test("stops cleanly while it still waits for its database", async () => {
   const silent = createServer().listen(0, "127.0.0.1");
@@ -146,28 +142,24 @@ test("stops cleanly while it still waits for its database", async () => {
   expect(server.output()).not.toContain("is running at");
   socket.destroy();
   silent.close();
-}, 60_000);
+});
 
 test.each([
   ["headers", "POST /signin HTTP/1.1\r\nHost: localhost\r\nContent-"],
   ["body", "POST /oauth2/token HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\n\r\ngrant"],
-])(
-  "stops in time when somebody has sent half of the %s and nothing more",
-  async (_, half) => {
-    const port = await freePort();
-    const server = await run(port, { DATA_DIR: await mkdtemp(join(folder, "half-")) });
-    const healthy = async () => expect((await fetch(`${server.origin}/healthz`)).ok).toBe(true);
-    await vi.waitFor(healthy, 15_000);
-    const socket = connect(port, "localhost").on("error", () => {});
-    await once(socket, "connect");
-    socket.write(half);
-    // An answer to what came later: the half was read.
-    await healthy();
-    expect(await server.stop()).toBe(0);
-    socket.destroy();
-  },
-  60_000,
-);
+])("stops in time when somebody has sent half of the %s and nothing more", async (_, half) => {
+  const port = await freePort();
+  const server = await run(port, { DATA_DIR: await mkdtemp(join(folder, "half-")) });
+  const healthy = async () => expect((await fetch(`${server.origin}/healthz`)).ok).toBe(true);
+  await vi.waitFor(healthy, 15_000);
+  const socket = connect(port, "localhost").on("error", () => {});
+  await once(socket, "connect");
+  socket.write(half);
+  // An answer to what came later: the half was read.
+  await healthy();
+  expect(await server.stop()).toBe(0);
+  socket.destroy();
+});
 
 test("production does not start half configured, and says what to set", async () => {
   const server = await run(await freePort(), { NODE_ENV: "production" });

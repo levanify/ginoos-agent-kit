@@ -11,7 +11,7 @@
     "build": "pnpm --filter @agent-access/client --filter @agent-access/cli --filter @agent-access/node run build",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "format": "oxfmt",
-    "test": "pnpm run build && vitest run",
+    "test": "pnpm run build && vitest run --project unit",
     "standard": "node ../../scripts/standard.mjs",
     "check": "pnpm run standard && oxfmt --check && pnpm run lint && pnpm run build && pnpm run test",
     "dev": "pnpm --filter @agent-access/node dev",
@@ -19,7 +19,7 @@
     "test:containers": "pnpm --filter @agent-access/node run test:containers packages/core targets",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-access ../.. && scripts/image.sh agent-access",
-    "test:nightly": "NIGHTLY=1 vitest run packages/core/test/permitted.test.ts"
+    "test:nightly": "RUNS=1 vitest run --project unit packages/core/test/permitted.test.ts"
   },
   "ci": {
     "test:nightly": {
@@ -27,6 +27,7 @@
     }
   },
   "devDependencies": {
+    "@agent-kit/testing": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
     "playwright": "^1.66.1",

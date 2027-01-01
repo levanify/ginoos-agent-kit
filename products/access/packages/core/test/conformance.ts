@@ -50,7 +50,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       boards = await world.project();
       mia = await join(olive, acme, { name: "Mia Member", email: "mia@example.com" });
       miaId = await idOf(mia, boards);
-    }, 60_000);
+    });
     afterAll(() => harness?.close());
 
     test("member pages continue from the selected directory", async () => {

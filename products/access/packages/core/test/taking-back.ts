@@ -62,7 +62,7 @@ export function takingBack(database: () => Sql) {
       [ours, other] = [await organization(olive, "Ours"), await organization(olive, "Theirs")];
       boards = await world.project("Notes");
       mia = await join(olive, ours, { name: "Max", email: "max@example.com", role: "admin" });
-    }, 60_000);
+    });
 
     let count = 0;
     /** Two links for one address: from a colleague, and from the operator, who vouches for it. */
@@ -339,6 +339,6 @@ export function takingBack(database: () => Sql) {
         expect(await Promise.all(keys.filter(Boolean).map(works))).not.toContain(true);
         expect(await ann.page("/agents")).not.toContain("Kept");
       }
-    }, 60_000);
+    });
   });
 }

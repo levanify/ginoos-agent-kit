@@ -1,6 +1,6 @@
 /** A database that version 0.2.3 made, opened by this one. Part of `conformance.ts`. */
 import type { Scope } from "@agent-access/client";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { MIGRATIONS } from "../src/db/schema.ts";
 import { hashToken } from "../src/ids.ts";
 import { migrate, type Sql, type SqlValue } from "../src/index.ts";
@@ -17,9 +17,11 @@ export function upgrade(open: () => Sql) {
   describe("a server of version 0.2.3", () => {
     let world: World;
     let mia: Browser;
+    // Its tokens are still good then.
+    const goBack = () => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(released.at) });
+    beforeEach(goBack);
     beforeAll(async () => {
-      // Its tokens are still good then.
-      vi.useFakeTimers({ toFake: ["Date"], now: new Date(released.at) });
+      goBack();
       const db = open();
       await migrate(db, MIGRATIONS.slice(0, STEPS));
       const tables: Record<string, Record<string, SqlValue>[]> = released.rows;
@@ -36,7 +38,6 @@ export function upgrade(open: () => Sql) {
       mia = new Browser(world);
       for (const [name, value] of Object.entries(released.cookies)) mia.cookies.set(name, value);
     });
-    afterAll(() => void vi.useRealTimers());
 
     const inKit = async (token: string) =>
       (await world.call(projects.kit, "products", { token })).map(

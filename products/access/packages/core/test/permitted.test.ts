@@ -3,7 +3,7 @@
  * membership. The model below says it in a few lines, and the server has to agree with it.
  */
 import { type ProjectKind, SCOPES, type Scope } from "@agent-access/client";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { all, sql } from "../src/db/sql.ts";
 import type { Statement } from "../src/index.ts";
 import { allowPage } from "./cast.ts";
@@ -109,9 +109,12 @@ async function become({ chosen, allowed, asked, member }: State) {
   await world.ports.db.batch(statements);
 }
 
+const began = Date.now();
+/** Passes last a minute. */
+const stopClock = () => void vi.useFakeTimers({ toFake: ["Date"], now: began });
+beforeEach(stopClock);
 beforeAll(async () => {
-  // Passes last a minute.
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+  stopClock();
   world = await World.start();
   olive = await world.operator();
   acme = await organization(olive);
@@ -137,8 +140,7 @@ beforeAll(async () => {
         ]);
   }
   ({ access_token: token } = await connectAgent(mia, kit, acme, undefined, undefined, ["*"]));
-}, 60_000);
-afterAll(() => void vi.useRealTimers());
+});
 
 test("a connection gets exactly the products that the rule gives it", async () => {
   for (const state of STATES) {
@@ -155,11 +157,11 @@ test("a connection gets exactly the products that the rule gives it", async () =
     });
     expect(got, JSON.stringify(state)).toEqual(new Map(wanted));
   }
-}, 60_000);
+});
 
 test("a pass from before gives no more than it did, and no more than the rule gives now", async () => {
   // All pairs take a while, so that is for the night. Each state and each product is in some.
-  const step = process.env.NIGHTLY ? 1 : 9;
+  const step = process.env.RUNS ? 1 : 9;
   for (const given of [FULL, { ...FULL, allowed: ["read"] } satisfies State]) {
     await become(given);
     const passes = new Map(
@@ -185,7 +187,7 @@ test("a pass from before gives no more than it did, and no more than the rule gi
       }
     }
   }
-}, 600_000);
+});
 
 test("a choice is kept as it was meant, whatever the form says", async () => {
   await become(FULL);
@@ -221,4 +223,4 @@ test("a choice is kept as it was meant, whatever the form says", async () => {
       expect(row ? JSON.parse(row.kit_targets) : []).toEqual(wanted);
     }
   }
-}, 60_000);
+});
