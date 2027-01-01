@@ -8,11 +8,12 @@ WORKDIR /repository
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json effect.json ./
 COPY packages/ packages/
 COPY products/access/ products/access/
+# ONE_PART: the packages that it uses are built below, and the others not at all.
 # A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
 RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')" && \
-    pnpm install --frozen-lockfile --filter "@agent-access/node..." --filter "@agent-access/cli..."
+    ONE_PART=1 pnpm install --frozen-lockfile --filter "@agent-access/node..." --filter "@agent-access/cli..."
 RUN pnpm --filter "@agent-access/node..." --filter "@agent-access/cli..." --if-present run build
 
 FROM base
