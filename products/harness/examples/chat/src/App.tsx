@@ -33,35 +33,40 @@ export function App({ client, me }: { client: HarnessClient; me: Me }) {
   const chat = useConversation(client, id);
   const conversation = conversations.find((one) => one.id === id);
 
-  const attempt = useCallback(async (work: () => Promise<unknown>) => {
+  const failed = useCallback((error: Error) => setProblem(error.message), []);
+  const attempt = async (work: () => Promise<unknown>) => {
     setProblem(undefined);
     try {
       await work();
       return true;
     } catch (error) {
-      setProblem((error as Error).message);
+      failed(error as Error);
       return false;
     }
-  }, []);
-  const refresh = useCallback(async () => setConversations(await client.conversations()), [client]);
+  };
+  const refresh = useCallback(() => client.conversations().then(setConversations), [client]);
 
   useEffect(() => {
-    void attempt(async () => {
-      const offered = await client.models();
-      setModels(offered.models);
-      setTools(offered.tools);
-      setModel((current) =>
-        offered.models.some((one) => one.id === current) ? current : (offered.models[0]?.id ?? ""),
-      );
-    });
+    client
+      .models()
+      .then((offered) => {
+        setModels(offered.models);
+        setTools(offered.tools);
+        setModel((current) =>
+          offered.models.some((one) => one.id === current)
+            ? current
+            : (offered.models[0]?.id ?? ""),
+        );
+      })
+      .catch(failed);
     const onHash = () => setId(fromUrl());
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
-  }, [client, attempt]);
+  }, [client, failed]);
 
   // The first message gives a conversation its title. A turn can be over before it was seen to run.
   const turn = chat.view.turns.at(-1)?.id;
-  useEffect(() => void attempt(refresh), [refresh, attempt, turn, chat.running]);
+  useEffect(() => void refresh().catch(failed), [refresh, failed, turn, chat.running]);
 
   const open = (next: string | undefined) => {
     location.hash = next ?? "";
@@ -141,7 +146,7 @@ export function App({ client, me }: { client: HarnessClient; me: Me }) {
               <select
                 value={conversation.approval}
                 onChange={({ target }) =>
-                  attempt(async () => {
+                  void attempt(async () => {
                     const approval = target.value as "ask" | "auto";
                     await client.updateConversation(conversation.id, { approval });
                     await refresh();
@@ -155,14 +160,14 @@ export function App({ client, me }: { client: HarnessClient; me: Me }) {
             <button
               type="button"
               className="plain"
-              onClick={() =>
-                confirm("Delete this conversation and its files?") &&
-                attempt(async () => {
+              onClick={() => {
+                if (!confirm("Delete this conversation and its files?")) return;
+                void attempt(async () => {
                   await client.deleteConversation(conversation.id);
                   open(undefined);
                   await refresh();
-                })
-              }
+                });
+              }}
             >
               Delete
             </button>
@@ -205,7 +210,7 @@ export function App({ client, me }: { client: HarnessClient; me: Me }) {
           }}
           onSend={send}
           onProblem={setProblem}
-          onStop={() => attempt(chat.interrupt)}
+          onStop={() => void attempt(chat.interrupt)}
         />
       </main>
       {settingsOpen && <Settings client={client} me={me} onClose={() => setSettingsOpen(false)} />}
