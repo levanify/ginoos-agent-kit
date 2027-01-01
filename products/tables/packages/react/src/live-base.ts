@@ -105,13 +105,19 @@ const ask = Effect.fnUntraced(function* <T>(
     message: messageIn(answer) ?? say("The base could not be opened"),
   });
 });
-/** The same as a promise, which rejects with that reason, or with `NoConnection` if nothing came back. */
+/** The same as a promise, which rejects with that reason, or with the error of `fetch` if nothing came back. */
 const get = <T>(
   address: string,
   shape: Schema.ConstraintDecoder<T>,
   body?: object,
   method?: string,
-): Promise<T> => Effect.runPromise(ask(address, shape, body, method));
+): Promise<T> =>
+  Effect.runPromise(
+    Effect.catchTag(ask(address, shape, body, method), "NoConnection", ({ cause }) =>
+      // oxlint-disable-next-line kit/no-or-die -- no crash: so the promise rejects with that very error, which callers know
+      Effect.die(cause),
+    ),
+  );
 
 /**
  * A base that lives on a server. Edits show at once and are sent one after another in the background.

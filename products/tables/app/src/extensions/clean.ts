@@ -2,25 +2,25 @@ import { type Field, fieldsOf, type RawEdit, type Row, type Table } from "@agent
 import { say } from "@agent-tables/react";
 
 /** Each way to clean a text up, with the words for it. */
-export const ways = () =>
-  ({
-    trim: say("Take away extra spaces"),
-    sentence: say("Start with a capital"),
-    title: say("Capital For Each Word"),
-    upper: say("ALL CAPITALS"),
-    lower: say("all small letters"),
-  }) as const;
-export type CleanWay = keyof ReturnType<typeof ways>;
-export const separators = () =>
-  ({
-    " ": say("a space"),
-    ",": say("a comma"),
-    ";": say("a semicolon"),
-    "-": say("a dash"),
-    "/": say("a slash"),
-    "\n": say("a new line"),
-  }) as const;
-export type Separator = keyof ReturnType<typeof separators>;
+export const wayNames = ["trim", "sentence", "title", "upper", "lower"] as const;
+export type CleanWay = (typeof wayNames)[number];
+export const ways = (): Readonly<Record<CleanWay, string>> => ({
+  trim: say("Take away extra spaces"),
+  sentence: say("Start with a capital"),
+  title: say("Capital For Each Word"),
+  upper: say("ALL CAPITALS"),
+  lower: say("all small letters"),
+});
+export const separatorNames = [" ", ",", ";", "-", "/", "\n"] as const;
+export type Separator = (typeof separatorNames)[number];
+export const separators = (): Readonly<Record<Separator, string>> => ({
+  " ": say("a space"),
+  ",": say("a comma"),
+  ";": say("a semicolon"),
+  "-": say("a dash"),
+  "/": say("a slash"),
+  "\n": say("a new line"),
+});
 /** A field never splits into more than this. What is left stays together in the last one. */
 export const mostParts = 5;
 const mostAtOnce = 5_000;

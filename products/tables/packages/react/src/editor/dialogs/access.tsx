@@ -2,11 +2,11 @@ import {
   type Field,
   fieldsOf,
   isWorkedOut,
-  keysOf,
   nameField,
   type Role,
   type Table,
 } from "@agent-tables/engine";
+import { keysOf } from "@agent-tables/engine/parts";
 import { type ReactNode, use, useState } from "react";
 import { MayNow } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";

@@ -3,7 +3,6 @@ import {
   type ButtonWidget,
   canAsk,
   canFill,
-  cellOf,
   colors,
   type Dashboard,
   type Deed,
@@ -12,11 +11,11 @@ import {
   inOrder,
   isWorkedOut,
   type Json,
-  keysOf,
   type ReviewWidget,
   type Table,
   type Value,
 } from "@agent-tables/engine";
+import { cellOf, keysOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { DraftValue } from "../../cells/draft.tsx";
 import { ValueInput } from "../../cells/input.tsx";

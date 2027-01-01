@@ -4,21 +4,17 @@ import {
   type Base,
   type barcodes,
   type Cell,
-  cellOf,
   type dateLooks,
-  entriesOf,
   type Field,
   type FieldOf,
   type Filter,
   fieldsOf,
   fieldTakes,
   formulaShown,
-  isMany,
   isWorkedOut,
   type Json,
   type Kind,
   keepRules,
-  keysOf,
   type Option,
   promptShown,
   rulesIn,
@@ -26,6 +22,7 @@ import {
   type Table,
   takesFrom,
 } from "@agent-tables/engine";
+import { cellOf, entriesOf, isMany, keysOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { typed, ValueInput } from "../../cells/input.tsx";
 import { ratingSigns } from "../../cells/show.tsx";

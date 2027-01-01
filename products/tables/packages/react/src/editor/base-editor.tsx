@@ -6,11 +6,11 @@ import {
   groupedPages,
   inOrder,
   isRefusal,
-  keysOf,
   type RawEdit,
   type Table,
   tablesFromSheets,
 } from "@agent-tables/engine";
+import { keysOf } from "@agent-tables/engine/parts";
 import { Effect } from "effect";
 import { Fragment, type ReactNode } from "react";
 import { mayBuildIn } from "../cells/base-now.ts";

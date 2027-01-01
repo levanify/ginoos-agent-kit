@@ -1,4 +1,5 @@
-import { type HeldFile, mostAsked, packFile, textsIn } from "@agent-tables/engine";
+import { type HeldFile, mostAsked, packFile } from "@agent-tables/engine";
+import { textsIn } from "@agent-tables/engine/parts";
 import type { Draft } from "../../cells/draft.tsx";
 import type { Update } from "../../program.ts";
 import { say } from "../../words/say.ts";

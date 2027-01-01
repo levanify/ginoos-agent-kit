@@ -1,7 +1,6 @@
 import {
   type Answers,
   type Asked,
-  cellOf,
   filesIn,
   type HeldFile,
   hasOptions,
@@ -10,8 +9,8 @@ import {
   type OpenForm,
   prefilled,
   type Refusal,
-  textsIn,
 } from "@agent-tables/engine";
+import { cellOf, textsIn } from "@agent-tables/engine/parts";
 import { Effect } from "effect";
 import type { ReactNode } from "react";
 import { useRef } from "react";

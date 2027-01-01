@@ -1,12 +1,12 @@
 import {
   canType,
-  cellOf,
   type Field,
   fieldsOf,
   type Scope,
   type Table,
   type Written,
 } from "@agent-tables/engine";
+import { cellOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { ValueInput } from "../../cells/input.tsx";
 import { IconPress } from "../../controls/press.tsx";

@@ -1,4 +1,4 @@
-import { entriesOf } from "@agent-tables/engine";
+import { entriesOf } from "@agent-tables/engine/parts";
 import { speak, type Words } from "./say.ts";
 
 /** Each list is loaded only when somebody chooses its language. */

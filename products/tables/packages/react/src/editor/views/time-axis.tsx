@@ -1,4 +1,5 @@
-import { type Color, keysOf, planOf, type Row, type Scale } from "@agent-tables/engine";
+import { type Color, planOf, type Row, type Scale } from "@agent-tables/engine";
+import { keysOf } from "@agent-tables/engine/parts";
 import { type ReactNode, useRef } from "react";
 import { IconPress, Press } from "../../controls/press.tsx";
 import { say } from "../../words/say.ts";

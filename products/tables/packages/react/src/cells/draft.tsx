@@ -1,12 +1,12 @@
 import {
   type Base,
   canType,
-  cellOf,
   type Field,
   fieldsOf,
   type Json,
   type Table,
 } from "@agent-tables/engine";
+import { cellOf } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { Popup } from "../controls/popup.tsx";
 import { IconPress } from "../controls/press.tsx";

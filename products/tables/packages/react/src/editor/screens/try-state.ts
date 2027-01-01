@@ -3,9 +3,9 @@ import {
   type RawEdit,
   type Refusal,
   type Tried,
-  treeOf,
   type Workflow,
 } from "@agent-tables/engine";
+import { treeOf } from "@agent-tables/engine/parts";
 import type { BaseView } from "../../host.ts";
 import type { Update } from "../../program.ts";
 

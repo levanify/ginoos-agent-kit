@@ -2,7 +2,6 @@ import {
   atLeast,
   type Base,
   type ButtonWidget,
-  cellOf,
   type Dashboard,
   type FormWidget,
   filesIn,
@@ -18,6 +17,7 @@ import {
   type Value,
   writable,
 } from "@agent-tables/engine";
+import { cellOf } from "@agent-tables/engine/parts";
 import { Effect } from "effect";
 import { type ReactNode, useRef, useState } from "react";
 import { type MayWrite, useMayWrite } from "../../cells/base-now.ts";

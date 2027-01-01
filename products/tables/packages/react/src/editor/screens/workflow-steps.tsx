@@ -8,8 +8,8 @@ import {
   sourceOf,
   stepLevels,
   type Table,
-  withPart,
 } from "@agent-tables/engine";
+import { withPart } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
 import { IconPress } from "../../controls/press.tsx";

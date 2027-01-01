@@ -5,7 +5,6 @@ import {
   type Filter,
   fieldsIn,
   howOf,
-  isMany,
   type Json,
   type Kind,
   type RawEdit,
@@ -16,6 +15,7 @@ import {
   type Value,
   type View,
 } from "@agent-tables/engine";
+import { isMany } from "@agent-tables/engine/parts";
 import type { KeyboardEvent } from "react";
 import type { MayWrite } from "../cells/base-now.ts";
 import type { BaseHost } from "../host.ts";

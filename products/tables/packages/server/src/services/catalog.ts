@@ -6,9 +6,9 @@ import {
   emptyBase,
   type HeldFile,
   type Role,
-  treeOf,
   withoutSources,
 } from "@agent-tables/engine";
+import { treeOf } from "@agent-tables/engine/parts";
 import { Context, Effect, Layer, type Result } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
 import { type Actor, mayOnlyRead } from "../rules/people.ts";

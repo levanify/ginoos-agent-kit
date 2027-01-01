@@ -2,7 +2,6 @@ export type { AiCellNow, AiHome, AiNow, AiQueue } from "./ai-host.ts";
 export { ChooseFiles } from "./controls/choose-files.tsx";
 export { PopupPress } from "./controls/popup.tsx";
 export { IconPress, Press } from "./controls/press.tsx";
-export { whenChosen } from "./controls/when-chosen.ts";
 export { BaseApp } from "./editor/base-app.tsx";
 export { BaseEditor } from "./editor/base-editor.tsx";
 export { FormPage } from "./editor/form-page.tsx";

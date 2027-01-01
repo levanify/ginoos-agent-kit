@@ -1,5 +1,6 @@
 import { People } from "@agent-access/client/effect";
-import { flatView, type Incoming, incomingCsv, treeOf } from "@agent-tables/engine";
+import { flatView, type Incoming, incomingCsv } from "@agent-tables/engine";
+import { treeOf } from "@agent-tables/engine/parts";
 import { Context, Effect, Layer } from "effect";
 import { isNo, orNo } from "../data/as-values.ts";
 import { type Fails, type Outage, orRefuse, refuse } from "../data/refusals.ts";

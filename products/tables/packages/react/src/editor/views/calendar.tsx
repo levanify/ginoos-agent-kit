@@ -1,12 +1,12 @@
 import {
   type Color,
   colorsIn,
-  keysOf,
   nameOf,
   type RawEdit,
   type Row,
   type Scale,
 } from "@agent-tables/engine";
+import { keysOf } from "@agent-tables/engine/parts";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
 import { IconPress, Press } from "../../controls/press.tsx";

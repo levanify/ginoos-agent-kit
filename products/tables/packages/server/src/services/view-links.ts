@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { Database } from "@agent-kit/database/effect";
-import { type Base, filesNamed, flatView, type HeldFile, treeOf } from "@agent-tables/engine";
+import { type Base, filesNamed, flatView, type HeldFile } from "@agent-tables/engine";
+import { treeOf } from "@agent-tables/engine/parts";
 import { isoDateTime, stored, text } from "@agent-tables/engine/schema";
 import { Context, Effect, Layer, Schema } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";

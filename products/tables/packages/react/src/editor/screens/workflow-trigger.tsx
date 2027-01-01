@@ -3,13 +3,13 @@ import {
   fieldsOf,
   hasRecord,
   type Kind,
-  keysOf,
   nextAfter,
   type Schedule,
   type Table,
   type Workflow,
   weekdays,
 } from "@agent-tables/engine";
+import { keysOf } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { useMinute } from "../../controls/hooks/use-minute.ts";
 import { Press } from "../../controls/press.tsx";

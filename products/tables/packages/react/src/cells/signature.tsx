@@ -1,6 +1,5 @@
 import {
   type Cell,
-  cellOf,
   type FieldOf,
   type Ink,
   inkOf,
@@ -9,6 +8,7 @@ import {
   longestSigned,
   signedAs,
 } from "@agent-tables/engine";
+import { cellOf } from "@agent-tables/engine/parts";
 import { type PointerEvent, type ReactNode, useState } from "react";
 import { Dialog } from "../controls/dialog.tsx";
 import { Press } from "../controls/press.tsx";

@@ -14,12 +14,12 @@ import {
   type RawEdit,
   type Role,
   Sight,
-  savedAs,
   showsMore,
   trashName,
   undoOf,
   wasAt,
 } from "@agent-tables/engine";
+import { savedAs } from "@agent-tables/engine/parts";
 import { Context, Effect, Layer } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
 import {

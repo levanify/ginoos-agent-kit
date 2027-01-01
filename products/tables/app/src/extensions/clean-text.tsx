@@ -1,4 +1,4 @@
-import { keysOf, recordsOf } from "@agent-tables/engine";
+import { recordsOf } from "@agent-tables/engine";
 import {
   type Extension,
   type ExtensionProps,
@@ -6,25 +6,32 @@ import {
   Press,
   say,
   sayCount,
-  whenChosen,
 } from "@agent-tables/react";
-import { type ReactNode, useState } from "react";
+import { type ChangeEvent, type ReactNode, useState } from "react";
 import {
-  type CleanWay,
   changesOf,
   cleanEdits,
   mostParts,
   type Separator,
+  separatorNames,
   separators,
   splitEdits,
   splitOf,
   textFields,
+  wayNames,
   ways,
 } from "./clean.ts";
 
 const mostShown = 8;
-type Task = CleanWay | "split";
-type Scope = "all" | "view" | "chosen";
+const tasks = [...wayNames, "split"] as const;
+type Task = (typeof tasks)[number];
+const scopes = ["all", "view", "chosen"] as const;
+type Scope = (typeof scopes)[number];
+/** The page gives a text, so it is looked up in what there was to choose. */
+const chosenIn = <One extends string>(
+  among: readonly One[],
+  { currentTarget: { value } }: ChangeEvent<HTMLSelectElement>,
+) => among.find((one) => one === value);
 
 function CleanText({
   mayWrite,
@@ -94,9 +101,9 @@ function CleanText({
         <select
           className="ao-input"
           value={task}
-          onChange={whenChosen([...keysOf(ways()), "split"], setTask)}
+          onChange={(event) => setTask(chosenIn(tasks, event) ?? task)}
         >
-          {keysOf(ways()).map((way) => (
+          {wayNames.map((way) => (
             <option key={way} value={way}>
               {ways()[way]}
             </option>
@@ -110,9 +117,9 @@ function CleanText({
           <select
             className="ao-input"
             value={separator}
-            onChange={whenChosen(keysOf(separators()), setSeparator)}
+            onChange={(event) => setSeparator(chosenIn(separatorNames, event) ?? separator)}
           >
-            {keysOf(separators()).map((one) => (
+            {separatorNames.map((one) => (
               <option key={one} value={one}>
                 {separators()[one]}
               </option>
@@ -125,7 +132,7 @@ function CleanText({
         <select
           className="ao-input"
           value={scope}
-          onChange={whenChosen(["all", "view", "chosen"], setScope)}
+          onChange={(event) => setScope(chosenIn(scopes, event) ?? scope)}
         >
           <option value="all">{say("All records")}</option>
           <option value="view">{say("The records of this view")}</option>

@@ -16,12 +16,11 @@ import {
   refuse,
   request,
   sameRules,
-  savedAs,
   type Table,
   takenBack,
   type trashName,
-  valueAt,
 } from "@agent-tables/engine";
+import { savedAs, valueAt } from "@agent-tables/engine/parts";
 
 /** What was deleted, newest first. */
 export interface Trash {

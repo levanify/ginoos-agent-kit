@@ -1,6 +1,5 @@
 import {
   type Base,
-  cellOf,
   type Field,
   type FieldOf,
   type Filter,
@@ -12,6 +11,7 @@ import {
   type Table,
   type Value,
 } from "@agent-tables/engine";
+import { cellOf } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { ValueInput } from "../../cells/input.tsx";
 import { Picker } from "../../cells/picker.tsx";

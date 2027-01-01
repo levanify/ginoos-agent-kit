@@ -8,8 +8,8 @@ import {
   type Json,
   type Refusal,
   refuse,
-  treeOf,
 } from "@agent-tables/engine";
+import { treeOf } from "@agent-tables/engine/parts";
 
 /** In bytes. */
 export interface FileLimits {

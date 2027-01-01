@@ -1,12 +1,5 @@
-import {
-  type Base,
-  type Dashboard,
-  inOrder,
-  keysOf,
-  needsRecord,
-  type Widget,
-  withPart,
-} from "@agent-tables/engine";
+import { type Base, type Dashboard, inOrder, needsRecord, type Widget } from "@agent-tables/engine";
+import { keysOf, withPart } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
 import { whenChosen } from "../../controls/when-chosen.ts";

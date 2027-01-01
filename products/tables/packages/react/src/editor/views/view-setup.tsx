@@ -6,13 +6,13 @@ import {
   fieldsOf,
   isNumeric,
   isOwnLink,
-  keysOf,
   type Push,
   type Scale,
   scalesOf,
   type Table,
   type View,
 } from "@agent-tables/engine";
+import { keysOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { PopupPress } from "../../controls/popup.tsx";
 import { say } from "../../words/say.ts";

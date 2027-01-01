@@ -1,15 +1,13 @@
 import {
   type Base,
   type ChartWidget,
-  isKeyOf,
-  keysOf,
   lostInChart,
   partsOfChart,
   type Row,
   type Table,
   type ViewChart,
-  withPart,
 } from "@agent-tables/engine";
+import { isKeyOf, keysOf, withPart } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
 import { Press } from "../../controls/press.tsx";

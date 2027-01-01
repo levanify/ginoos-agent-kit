@@ -3,7 +3,6 @@ import {
   type Base,
   type ChartWidget,
   cell,
-  entriesOf,
   type Field,
   fieldsOf,
   howOf,
@@ -13,6 +12,7 @@ import {
   type Table,
   type ViewChart,
 } from "@agent-tables/engine";
+import { entriesOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { say } from "../../words/say.ts";
 import { isDay } from "../fields.ts";

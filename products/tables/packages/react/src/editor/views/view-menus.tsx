@@ -3,10 +3,10 @@ import {
   type ColorBy,
   colors,
   fieldsOf,
-  keysOf,
   type Table,
   type View,
 } from "@agent-tables/engine";
+import { keysOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { IconPress, Press } from "../../controls/press.tsx";
 import { whenChosen } from "../../controls/when-chosen.ts";
