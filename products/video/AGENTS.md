@@ -7,7 +7,7 @@ pnpm check         # standard, lint, format, types and tests
 pnpm fix           # formats
 pnpm test:browser  # Studio and the panel in Chromium: run it after a change in public/, composition.ts or stack.ts
 pnpm test:nightly  # many more random cases, and the films of the examples: after a change of renders or cuts
-node --test tests/store.test.ts   # one file
+pnpm test tests/store.test.ts   # one file
 TEST_DATABASE_URL=postgres://… pnpm test   # the same tests on a server: run it after a change in the store
 pnpm test:package  # packs the last commit, installs the package as people do and starts it
 pnpm test:image    # builds the image, starts it and renders a film in it. Needs Docker
@@ -68,7 +68,7 @@ The code uses [Effect](https://effect.website) 4. Patterns with examples are in
    runs over MCP and HTTP, as every role, twice, and against an old revision.
 4. Add the tool to the table in `docs/api.md`, and methods to `src/calls.ts` and `src/promises.ts` if programs need it,
    which then need an example in `tests/client.test.ts`.
-5. Run `UPDATE_CONTRACT=1 node --test tests/contract.test.ts` to record its contract. `tests/released.test.ts` compares
+5. Run `UPDATE_CONTRACT=1 pnpm test tests/contract.test.ts` to record its contract. `tests/released.test.ts` compares
    what was released with what is offered now.
 6. List it in `catalogue.json`: the tool and its two addresses. Break it on purpose, and see the named test fail.
 

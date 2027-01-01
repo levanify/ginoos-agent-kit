@@ -2,15 +2,16 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { pretendPeople } from "@agent-access/client/testing";
 import { openDatabase } from "@agent-kit/database";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { createClient } from "../src/client.ts";
 import { Refusal } from "../src/engine.ts";
 import { MIGRATIONS } from "../src/schema.ts";
 import { createVideo, type Render } from "../src/server.ts";
-import { atEnd, lasting, options, origin, setup } from "./support.ts";
+import { lasting, options, origin, setup } from "./support.ts";
 
 const film = Uint8Array.of(1, 2, 3);
 const makes: Render = async () => film;

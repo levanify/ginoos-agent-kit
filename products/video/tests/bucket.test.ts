@@ -1,7 +1,8 @@
 /** Media and films in a bucket instead of the database. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { actor, atEnd, cutOf, database, listening, openStore, sameFile } from "./services.ts";
+import { atEnd, listening } from "@agent-kit/testing";
+import { test } from "vitest";
+import { actor, cutOf, database, openStore, sameFile } from "./services.ts";
 
 test("films and media can be in a bucket, and an edit or a refused file leaves nothing there for long", async (t) => {
   const objects = new Map<string, Uint8Array>();

@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { unzipSync } from "fflate";
 import type { Locator } from "playwright";
+import { type TestContext, test } from "vitest";
 import { folder, has, tone } from "../support.ts";
 import { hold, listen, lose, openBrowser, writes } from "./support.ts";
 
@@ -20,7 +21,7 @@ async function studio(t: TestContext) {
   page.setDefaultTimeout(12000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  t.after(() => assert.deepEqual(errors, []));
+  atEnd(t, () => assert.deepEqual(errors, []));
   const click = (selector: string) => page.locator(selector).click();
   const saved = (revision: number) =>
     page.locator("#saved", { hasText: `r${revision} · Saved` }).waitFor();

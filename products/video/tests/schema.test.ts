@@ -4,10 +4,11 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { MIGRATIONS } from "../src/schema.ts";
 import { migrate, STEPS } from "../src/sqlite.ts";
-import { actor, atEnd, cutOf, database, folder, openStore, sameFile } from "./services.ts";
+import { actor, cutOf, database, folder, openStore, sameFile } from "./services.ts";
 
 /**
  * The first 16 letters of the SHA-256 of each released step. Add one for a new step. If an old one differs,

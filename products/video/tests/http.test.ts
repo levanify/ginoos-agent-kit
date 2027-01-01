@@ -1,6 +1,6 @@
 /** What the server refuses, and the bytes it sends. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { bearer, origin, setup } from "./support.ts";
 
 test("malformed requests, other origins and input limits", async (t) => {

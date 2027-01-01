@@ -3,9 +3,10 @@
  * what is saved or read there.
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { must } from "@agent-kit/testing";
 import { Effect, Option, Redacted, Result, Schema } from "effect";
 import { strToU8, zipSync } from "fflate";
+import { test } from "vitest";
 import { createClient, VideoError } from "../src/client.ts";
 import {
   makeVideoClient,
@@ -15,7 +16,7 @@ import {
   WrongAddress,
   WrongArchive,
 } from "../src/effect.ts";
-import { blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
+import { blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
 
 const scenes = [
   { text: "One", seconds: 2 },

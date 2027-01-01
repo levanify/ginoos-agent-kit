@@ -1,10 +1,11 @@
 /** Who gets in, and what they may do there. tests/actions.test.ts tries each action as each role. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { readPeople } from "@agent-access/client";
+import { atEnd, must } from "@agent-kit/testing";
+import { test } from "vitest";
 import { z } from "zod";
 import { createVideo } from "../src/server.ts";
-import { atEnd, bearer, database, must, options, origin, setup } from "./support.ts";
+import { bearer, database, options, origin, setup } from "./support.ts";
 
 test("owner login and agent authorization use separate credentials", async (t) => {
   const owner = "example-owner-key-for-tests";

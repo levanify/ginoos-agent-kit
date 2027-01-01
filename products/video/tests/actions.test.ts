@@ -5,11 +5,12 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { type TestContext, test } from "node:test";
 import { ROLES } from "@agent-access/client";
+import { must } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { z } from "zod";
 import type { ActionName } from "../src/actions.ts";
-import { bearer, blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
 
 type Prepared = { video: string; revision: number; clip: string; sound: string; comment: string };
 type Example = {

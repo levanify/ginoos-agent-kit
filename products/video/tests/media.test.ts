@@ -1,21 +1,12 @@
 /** Real files through FFmpeg, Chromium and HyperFrames. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
+import { atEnd, must } from "@agent-kit/testing";
+import { test } from "vitest";
 import { createClient } from "../src/client.ts";
 import { createVideo } from "../src/server.ts";
-import {
-  atEnd,
-  blackThenWhite,
-  ffmpeg,
-  lasting,
-  must,
-  options,
-  origin,
-  setup,
-  tone,
-} from "./support.ts";
+import { blackThenWhite, ffmpeg, lasting, options, origin, setup, tone } from "./support.ts";
 
 test("a cut becomes an MP4, and editing it ends the export", async (t) => {
   const { sdk } = await setup(t);

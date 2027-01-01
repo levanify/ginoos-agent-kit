@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { pretendPeople } from "@agent-access/client/testing";
 import type { KitTool } from "@agent-kit/product";
+import { atEnd, type Ending, must } from "@agent-kit/testing";
 import { z } from "zod";
 import { createClient } from "../src/client.ts";
 import { createVideo, peopleOf, type Render } from "../src/server.ts";
-import { atEnd, database, must, type Test } from "./services.ts";
+import { database } from "./services.ts";
 
-export { actor, atEnd, database, folder, lasting, must, NIGHT, sameFile } from "./services.ts";
+export { actor, database, folder, lasting, runs, sameFile } from "./services.ts";
 
 export const origin = "http://localhost:4800";
 export const options = peopleOf(origin);
@@ -29,7 +30,7 @@ export function invite() {
 type Setup = { render: Render; url: string; cast: ReturnType<typeof invite> };
 
 /** A server for these people. `key` is an agent of Alice in Studio, and `read` one that may only read. */
-export async function setup(t: Test, { render, url, cast = invite() }: Partial<Setup> = {}) {
+export async function setup(t: Ending, { render, url, cast = invite() }: Partial<Setup> = {}) {
   const { people, org, alice, bob } = cast;
   const key = people.allow(alice.id, { organization: org });
   const read = people.allow(alice.id, { organization: org, scopes: ["read"] });

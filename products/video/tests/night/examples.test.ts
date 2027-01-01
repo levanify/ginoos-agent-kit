@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
+import { test } from "vitest";
 import { ffmpeg, folder, has } from "../support.ts";
 
 const run = (cwd: string, example: string, ...args: string[]) =>

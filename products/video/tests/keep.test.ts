@@ -1,9 +1,9 @@
 /** What the pages do when a cut changes below somebody, or an answer gets lost. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import { addOnce, follow } from "../public/studio/keep.ts";
-import { NIGHT } from "./support.ts";
+import { runs } from "./support.ts";
 
 test("a selection follows its clip through any change, or goes away", async () => {
   const letter = fc.constantFrom("a", "b", "c", "d");
@@ -36,7 +36,7 @@ test("a selection follows its clip through any change, or goes away", async () =
           assert.deepEqual(without(found), without(after.indexOf(clip)));
       },
     ),
-    { numRuns: NIGHT ? 20_000 : 1000 },
+    runs(1000),
   );
   assert.ok(followed > 100, `Only ${followed} were followed, so this shows little`);
   assert.equal(

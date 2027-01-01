@@ -1,10 +1,11 @@
 /** What a browser loads and what only people may do, address by address. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { must } from "@agent-kit/testing";
 import { strFromU8, unzipSync } from "fflate";
+import { test } from "vitest";
 import { z } from "zod";
 import manifest from "../package.json" with { type: "json" };
-import { bearer, blackThenWhite, has, must, origin, sameFile, setup, tone } from "./support.ts";
+import { bearer, blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
 
 test("the health check and the API description name the version of the package", async (t) => {
   const { app } = await setup(t);

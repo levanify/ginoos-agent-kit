@@ -1,6 +1,6 @@
 /** What Agent Access hears about agents: everything that they did, once, and nothing that anybody wrote. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { Refusal } from "../src/engine.ts";
 import { bearer, has, origin, setup, tone } from "./support.ts";
 

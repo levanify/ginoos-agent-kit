@@ -4,11 +4,12 @@ import { execFile, spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { type TestContext, test } from "node:test";
 import { promisify } from "node:util";
+import { atEnd, must } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { z } from "zod";
 import { listen } from "../browser/support.ts";
-import { folder, has, must, tone } from "../support.ts";
+import { folder, has, tone } from "../support.ts";
 
 const reply = z.object({
   id: z.number(),
@@ -31,7 +32,7 @@ async function codex(t: TestContext) {
     env: { ...process.env, CODEX_HOME: home, VIDEO_ACCESS: token },
     stdio: ["pipe", "pipe", "inherit"],
   });
-  t.after(() => child.kill());
+  atEnd(t, () => child.kill());
   const waiting = new Map<number, (message: z.output<typeof reply>) => void>();
   createInterface({ input: child.stdout }).on("line", (line) => {
     const message = reply.safeParse(JSON.parse(line));
@@ -118,7 +119,8 @@ test("Codex finds the tools and the panel, and edits a cut", { timeout: 90_000 }
   assert.ok(frame.some(({ type, data }) => type === "image" && must(data).length > 1000));
 });
 
-test("Claude Code connects", { skip: !process.env.CLAUDE_BIN && "Set CLAUDE_BIN" }, async (t) => {
+// Set CLAUDE_BIN to ask it too.
+test("Claude Code connects", { skip: !process.env.CLAUDE_BIN }, async (t) => {
   const { origin, token } = await listen(t);
   const home = folder(t);
   const headers = { Authorization: "Bearer " + token };

@@ -1,9 +1,10 @@
 /** The compact editor in a sandboxed frame, with a page that speaks MCP Apps as a chat app does. */
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
 import { PREFIX_META } from "@agent-kit/product/panel";
 import { showPanel } from "@agent-kit/product/testing";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { blackThenWhite, has, setup } from "../support.ts";
 import { openBrowser } from "./support.ts";
 
@@ -29,7 +30,7 @@ async function panel(
   page.setDefaultTimeout(10000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  t.after(() => assert.deepEqual(errors, []));
+  atEnd(t, () => assert.deepEqual(errors, []));
   const called: string[] = [];
   await showPanel(page, {
     // Kit writes the handle into the page, and offers the tools under that name.

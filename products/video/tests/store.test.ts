@@ -1,17 +1,9 @@
 /** What the database keeps, for whom, and what happens after a lost answer, a crash or a slow worker. */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
 import { ROLES, type Role } from "@agent-access/client";
-import {
-  actor,
-  atEnd,
-  cutOf,
-  database,
-  lasting,
-  openStore,
-  type Store,
-  sameFile,
-} from "./services.ts";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
+import { actor, cutOf, database, lasting, openStore, type Store, sameFile } from "./services.ts";
 
 type Actor = Parameters<Store["read"]>[0];
 

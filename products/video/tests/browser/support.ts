@@ -1,9 +1,10 @@
-import type { TestContext } from "node:test";
 import { readPeople } from "@agent-access/client";
+import { atEnd, listening, must } from "@agent-kit/testing";
 import { type Request as Asked, type Browser, chromium, type Page } from "playwright";
+import type { TestContext } from "vitest";
 import { createClient } from "../../src/client.ts";
 import { createVideo, peopleOf } from "../../src/server.ts";
-import { atEnd, database, listening, must } from "../services.ts";
+import { database } from "../services.ts";
 
 /** Chromium, or the browser at `CHROMIUM`. It closes after the test. */
 export async function openBrowser(t: TestContext): Promise<Browser> {
@@ -12,7 +13,7 @@ export async function openBrowser(t: TestContext): Promise<Browser> {
     // On a Mac it would ask for the keychain of the person who runs the tests.
     args: ["--use-mock-keychain", "--password-store=basic"],
   });
-  t.after(() => browser.close());
+  atEnd(t, () => browser.close());
   return browser;
 }
 

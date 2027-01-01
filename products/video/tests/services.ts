@@ -1,16 +1,14 @@
 /** The services of Video with promises, for tests that ask one thing after the other, and what such a test needs. */
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buffer } from "node:stream/consumers";
 import type { Principal, Scope } from "@agent-access/client";
 import { type Database as OpenDatabase, openDatabase } from "@agent-kit/database";
 import { Database, DatabaseUnavailable, Files } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import { bridge, reading } from "@agent-kit/product/effect";
+import { atEnd, type Ending } from "@agent-kit/testing";
 import { Clock, Effect, Layer, Result, Schema } from "effect";
 import type { ActorShape } from "../src/actor.ts";
 import { type Cut, cut, type Media, type Video } from "../src/cut.ts";
@@ -110,39 +108,31 @@ const servicesOver = (db: OpenDatabase) =>
 export const createStore = (db: OpenDatabase): Store => promisesOf(servicesOver(db));
 
 const Taken = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
-/** Set by the checks that run at night, which try many more cases. */
-export const NIGHT = process.env.NIGHT === "1";
-
-/** The value, or a failed test that says what was missing. */
-export function must<T>(value: T, what = "a value"): NonNullable<T> {
-  if (value === undefined || value === null) throw Error("Expected " + what);
-  return value;
-}
-
-export type Test = { after(end: () => unknown): void };
-const ends = new WeakMap<Test, (() => unknown)[]>();
-/** Like `t.after`, and what began last ends first: a server before its database, and that before its folder. */
-export function atEnd(t: Test, end: () => unknown) {
-  const list = ends.get(t) ?? [];
-  if (!list.length) {
-    ends.set(t, list);
-    t.after(async () => {
-      for (const end of list.reverse()) await end();
-    });
-  }
-  list.push(end);
-}
+/** Set at night, when random tests try this many times more cases. */
+export const isNight = Boolean(process.env.RUNS);
+export const runs = (usual: number) => ({ numRuns: usual * Number(process.env.RUNS || 1) });
 
 /** An empty database: built in, or a new one on the server in TEST_DATABASE_URL. */
-export async function database(t: Test) {
+export async function database(t: Ending) {
   const { url, remove } = await testDatabase();
   atEnd(t, remove);
   return url;
 }
 /** One that is still there when it is opened again. */
-export async function lasting(t: Test) {
+export async function lasting(t: Ending) {
   const url = await database(t);
   return url === "memory:" ? join(folder(t), "video") : url;
+}
+
+/**
+ * Lets real work go on while the clock is pretended, such as a query to this database. It waits for no time: if the
+ * work has not ended after this, a test fails, or has to ask for more.
+ */
+export async function giveWay(db?: OpenDatabase) {
+  for (let i = 0; i < 20; i++) {
+    await db?.one("SELECT 1 AS way");
+    await new Promise(setImmediate);
+  }
 }
 
 /**
@@ -150,7 +140,7 @@ export async function lasting(t: Test) {
  * remembers nothing, so a new one is what a restart gives. It closes the one before it, whose timers would keep the
  * test from ending.
  */
-export async function rows(t: Test) {
+export async function rows(t: Ending) {
   const db = await openDatabase({ url: await database(t), name: "video", migrations: MIGRATIONS });
   atEnd(t, () => db.close());
   let open: Store | undefined;
@@ -212,7 +202,7 @@ export function actor(name: string, organization: string | null = "studio", conn
 }
 
 /** A folder that is gone after the test. */
-export function folder(t: Test) {
+export function folder(t: Ending) {
   const path = mkdtempSync(join(tmpdir(), "video-test-"));
   atEnd(t, () => rmSync(path, { recursive: true, force: true }));
   return path;
@@ -232,29 +222,3 @@ export const made = <S extends Schema.ConstraintDecoder<unknown>>(
 ): S["Type"] => Schema.decodeUnknownSync(schema)(value, reading);
 export const takes = (schema: Schema.ConstraintDecoder<unknown>, value: unknown) =>
   Result.isSuccess(Schema.decodeUnknownResult(schema)(value, reading));
-
-/** A server on a free port, for what looks at Video from outside or is asked by it. Gives its address. */
-export async function listening(
-  t: Test,
-  answer: (request: Request) => Response | Promise<Response>,
-) {
-  const server = createServer(async (asked, response) => {
-    const { method = "GET", url = "/", headers } = asked;
-    const request = new Request(`http://${headers.host}${url}`, {
-      method,
-      headers: Object.entries(headers).map(([name, value]) => [name, String(value)]),
-      body: method === "GET" ? null : new Uint8Array(await buffer(asked)),
-    });
-    const given = await answer(request);
-    response.setHeaders(given.headers);
-    response.writeHead(given.status).end(await given.bytes());
-  }).listen(0, "127.0.0.1");
-  await once(server, "listening");
-  atEnd(t, () => {
-    server.close();
-    server.closeAllConnections();
-  });
-  const address = must(server.address());
-  if (typeof address === "string") throw Error("No port");
-  return `http://127.0.0.1:${address.port}`;
-}

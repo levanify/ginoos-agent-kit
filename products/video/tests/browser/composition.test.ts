@@ -1,12 +1,13 @@
 /** What a cut looks like, measured in the browser that renders it. */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { must } from "@agent-kit/testing";
 import { Effect } from "effect";
 import * as fc from "fast-check";
+import { type TestContext, test } from "vitest";
 import { video } from "../../src/cut.ts";
 import { compose } from "../../src/film.ts";
 import { made } from "../services.ts";
-import { must, NIGHT } from "../support.ts";
+import { runs } from "../support.ts";
 import { openBrowser } from "./support.ts";
 
 type Clip = { text: string; start: number; seconds: number; size?: number; position?: string };
@@ -118,6 +119,6 @@ test("no two texts at one place cover each other, whenever they come and go", as
               `${a.text} and ${b.text}`,
             );
     }),
-    { numRuns: NIGHT ? 1000 : 40 },
+    runs(40),
   );
 });

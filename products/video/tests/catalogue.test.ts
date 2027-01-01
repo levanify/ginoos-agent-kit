@@ -2,7 +2,7 @@
  * catalogue.json lists everything that others can call, and here it is compared with what the code offers.
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import catalogue from "../catalogue.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
 import { createClient } from "../src/client.ts";

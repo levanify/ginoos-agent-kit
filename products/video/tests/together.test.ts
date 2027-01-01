@@ -3,8 +3,9 @@
  * copies of Video have them. A built-in database takes one after the other, but between the queries of one others come.
  */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
-import { actor, atEnd, cutOf, database, must, openStore, type Store } from "./services.ts";
+import { atEnd, must } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
+import { actor, cutOf, database, openStore, type Store } from "./services.ts";
 
 const alice = actor("Alice");
 const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });

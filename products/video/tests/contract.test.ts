@@ -1,12 +1,13 @@
 /** What agents, Kit and programs were promised. HTTP, OpenAPI and MCP must offer the same. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkContract } from "@agent-kit/product/check";
+import { must } from "@agent-kit/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { test } from "vitest";
 import { z } from "zod";
-import { bearer, has, must, options, setup } from "./support.ts";
+import { bearer, has, options, setup } from "./support.ts";
 
 const root = new URL("../", import.meta.url);
 

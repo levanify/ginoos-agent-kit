@@ -1,15 +1,16 @@
 /** The rules of a cut: what it can hold, and that no edit loses or invents anything. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { atEnd, must } from "@agent-kit/testing";
 import { Schema } from "effect";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import * as model from "../src/cut.ts";
 import * as effect from "../src/effect.ts";
 import * as engine from "../src/engine.ts";
 import { made, openStore, takes } from "./services.ts";
-import { actor, atEnd, database, has, must, NIGHT } from "./support.ts";
+import { actor, database, has, runs } from "./support.ts";
 
-const many = { numRuns: NIGHT ? 20_000 : 500 };
+const many = runs(500);
 const ID = "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f";
 const OTHER = "0b8f6d1e-3c1a-4a55-8b4e-7a1d2c3b4a5f";
 const updated = "2026-12-30T12:00:00.000Z";
@@ -418,7 +419,7 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
         }
       },
     ),
-    { numRuns: NIGHT ? 2000 : 60 },
+    runs(60),
   );
 });
 

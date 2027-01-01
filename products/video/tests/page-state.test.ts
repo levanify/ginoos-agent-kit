@@ -1,12 +1,12 @@
 /** What Studio and the panel decide, without a browser: what happened goes in, the new state and the requests come out. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { must } from "@agent-kit/testing";
+import { test } from "vitest";
 import * as panel from "../public/panel-state.ts";
 import * as studio from "../public/studio/state.ts";
 import { update } from "../public/studio/update.ts";
 import type { Cut, Video } from "../src/cut.ts";
 import { cutOf } from "./services.ts";
-import { must } from "./support.ts";
 
 const film = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
