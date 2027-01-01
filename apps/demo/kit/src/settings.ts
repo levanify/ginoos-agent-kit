@@ -8,7 +8,7 @@ export const isAsking = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
 /** pnpm gives the settings of this repository to what it runs. Each SDK is installed with its own. */
 const OURS =
-  /^p?npm_config_(overrides|only_built_dependencies|strict_dep_builds|minimum_release_age\w*|block_exotic_subdeps)$/i;
+  /^p?npm_config_(overrides|(only|ignored)_built_dependencies|strict_dep_builds|minimum_release_age\w*|block_exotic_subdeps)$/i;
 /** For our own tools, such as git, pnpm and Docker. Never for a product. */
 export const environment: NodeJS.ProcessEnv = Object.fromEntries(
   Object.entries(env).filter(([name]) => !OURS.test(name)),
