@@ -1,3 +1,5 @@
+# Fixed, because the volume is called after it: in another folder the data would seem to be gone.
+name: agent-crm-sdk
 services:
   crm:
     build:

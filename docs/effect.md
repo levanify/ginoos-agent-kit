@@ -168,8 +168,7 @@ export const openNotes = (url: string) => {
 
 ## Pages (`pages`)
 
-One model, messages that say what happened, and one pure `update`. It returns side effects as data, so a test sees them without a browser.
-The change ID comes in with the message, and `update` stops the second click.
+One model, messages that say what happened, and one pure `update`. It returns side effects as data. The message has the change ID, so a second click does nothing.
 
 ```ts
 // public/state.ts

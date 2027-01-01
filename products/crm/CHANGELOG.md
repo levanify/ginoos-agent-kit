@@ -1,3 +1,7 @@
+# Unreleased
+
+- `compose.yaml` has a fixed name, `agent-crm-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
+
 # v0.5.2 · The client does not wait without end
 
 1 January 2027

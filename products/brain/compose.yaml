@@ -2,6 +2,8 @@
 #   echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env      then add there AGENT_BRAIN_LLM and its key (for labels or facts), and who can sign in:
 #                                                                AGENT_ACCESS_URL, _ID and _SECRET, or HOST_APP_URL and _SECRET, or OWNER_KEY
 #   docker compose up -d
+# Fixed, because the volume is called after it: in another folder the data would seem to be gone.
+name: agent-brain-sdk
 services:
   server:
     build:
