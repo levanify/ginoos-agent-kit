@@ -7,11 +7,13 @@ import {
   Effect,
   Fiber,
   Layer,
+  References,
   type Schedule,
   Schema,
 } from "effect";
 import { PersistedQueue } from "effect/persistence";
 import { type SqlClient, SqlError } from "effect/sql";
+import { closing } from "./closing.ts";
 import { Database } from "./database.ts";
 import { type DatabaseError, errorOf } from "./errors.ts";
 import { holdProcess, quietClock, quietly } from "./quiet.ts";
@@ -42,6 +44,13 @@ CREATE INDEX agent_jobs_next ON agent_jobs (queue_name, visible_at) WHERE state 
 CREATE INDEX agent_jobs_dead ON agent_jobs (queue_name, sequence) WHERE state = 'failed';
 CREATE INDEX agent_jobs_old ON agent_jobs (state, updated_at) WHERE state <> 'pending';
 `;
+
+/**
+ * One more step, after `JOBS_STEP`. With it, a job remembers the number of the call that stored it, and the log has that
+ * number for each try. Without it, and for jobs from before, everything works as it did. Servers of the release before
+ * can work on the same table.
+ */
+export const JOBS_CALL_STEP = "ALTER TABLE agent_jobs ADD COLUMN call text";
 
 /** A worker that died is noticed after this time, and somebody else then takes its job. */
 const LEASE_SECONDS = 30;
@@ -87,6 +96,8 @@ export interface DeadJob {
   readonly at: Date;
   /** The names of the errors and where they came from, without their texts. */
   readonly why: string;
+  /** The number of the call that stored it, as Agent Kit and the log have it. Null without one, or without `JOBS_CALL_STEP`. */
+  readonly call?: string | null | undefined;
 }
 export interface Try {
   readonly id: string;
@@ -151,8 +162,26 @@ const Dead = Schema.Struct({
   tries: Schema.Number,
   at: Schema.Date,
   why: Schema.String,
+  call: Schema.NullOr(Schema.String),
 });
-const DEAD = `queue_name AS job, id, attempts AS tries, updated_at AS at, coalesce(last_failure, '') AS why`;
+const deadIn = (hasCall: boolean) =>
+  `queue_name AS job, id, attempts AS tries, updated_at AS at, coalesce(last_failure, '') AS why,
+   ${hasCall ? "call" : "NULL::text AS call"}`;
+/** Whether the product has `JOBS_CALL_STEP`. */
+const knowsCalls = (db: Database["Service"]) =>
+  db
+    .one(
+      "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('agent_jobs') AND attname = 'call' AND NOT attisdropped",
+    )
+    .pipe(
+      Effect.map((row) => row !== undefined),
+      Effect.orElseSucceed(() => false),
+    );
+const CALL = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+/** The number of the call that this code works for. `@agent-kit/product` puts it into the log of the call. */
+const callNow = Effect.map(References.CurrentLogAnnotations, ({ trace }) =>
+  typeof trace === "string" && CALL.test(trace) ? trace : undefined,
+);
 const Untold = Schema.Struct({ ...Dead.fields, sequence: Schema.Number, element: Schema.String });
 
 /** A failure of the queue is always one of the database under it. */
@@ -188,6 +217,7 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
       Effect.gen(function* () {
         const db = yield* Database;
         const factory = yield* PersistedQueue.PersistedQueueFactory;
+        const hasCall = yield* knowsCalls(db);
         const change = (text: string, name: string, id: string) =>
           Effect.map(db.run(text, [name, id]), (count) => count > 0);
         return Jobs.of({
@@ -196,13 +226,21 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
             const queue = yield* queueOf(job).pipe(
               Effect.provideService(PersistedQueue.PersistedQueueFactory, factory),
             );
-            yield* queue
+            const offer = queue
               .offer(payload, {
                 id,
                 delay,
                 deduplicate: again ? "untilExecuted" : "untilRemoved",
               })
               .pipe(Effect.catch(ofDatabase));
+            const call = hasCall ? yield* callNow : undefined;
+            // Only if this made it: a job that was there already belongs to another call. In a transaction `now()` stands still.
+            const link = (call: string) =>
+              db.run(
+                "UPDATE agent_jobs SET call = $3 WHERE queue_name = $1 AND id = $2 AND created_at = now()",
+                [job.name, id, call],
+              );
+            yield* call === undefined ? offer : db.transaction(Effect.andThen(offer, link(call)));
           }),
           state: ({ name }, id) =>
             Effect.map(
@@ -218,7 +256,7 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
             db
               .rows(Dead)
               .all(
-                `SELECT ${DEAD} FROM agent_jobs WHERE state = 'failed' ORDER BY updated_at DESC, sequence DESC LIMIT $1`,
+                `SELECT ${deadIn(hasCall)} FROM agent_jobs WHERE state = 'failed' ORDER BY updated_at DESC, sequence DESC LIMIT $1`,
                 [most],
               ),
           revive: ({ name }, id) =>
@@ -264,20 +302,40 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
       Effect.gen(function* () {
         const queue = yield* queueOf(job);
         const db = yield* Database;
-        const attempt = (payload: Payload, { id, attempts }: { id: string; attempts: number }) => {
+        const hasCall = yield* knowsCalls(db);
+        /** Without an answer the job runs all the same. The number is only for the log. */
+        const callOf = (id: string) =>
+          db
+            .one<{ call: string | null }>(
+              "SELECT call FROM agent_jobs WHERE queue_name = $1 AND id = $2",
+              [job.name, id],
+            )
+            .pipe(
+              Effect.map((row) => row?.call ?? undefined),
+              Effect.orElseSucceed(() => undefined),
+            );
+        const attempt = Effect.fnUntraced(function* (
+          payload: Payload,
+          { id, attempts }: { id: string; attempts: number },
+        ) {
+          const call = hasCall ? yield* callOf(id) : undefined;
           const work = handler(payload, { id, number: attempts });
-          return (job.longest === undefined ? work : Effect.timeout(work, job.longest)).pipe(
+          const about = { job: job.name, id, try: attempts, of: job.tries };
+          yield* (job.longest === undefined ? work : Effect.timeout(work, job.longest)).pipe(
             Effect.withSpan("Jobs.try", { attributes: { job: job.name, id, try: attempts } }),
             Effect.catchCause((cause) => {
               // A worker that is stopped never comes here. This is work that ended itself this way.
               const message = whyOf(cause);
-              return Effect.logWarning("A try of a job failed", message).pipe(
-                Effect.annotateLogs({ job: job.name, id, try: attempts, of: job.tries }),
-                Effect.andThen(new TryFailed({ message })),
+              return Effect.andThen(
+                Effect.logWarning("A try of a job failed", message),
+                new TryFailed({ message }),
               );
             }),
+            Effect.andThen(call === undefined ? Effect.void : Effect.logInfo("A job did its work")),
+            // `call` and not `trace`: a job that stores the next one would hand that on for ever.
+            Effect.annotateLogs(call === undefined ? about : { ...about, call }),
           );
-        };
+        });
         const read = Schema.decodeUnknownEffect(
           Schema.fromJsonString(Schema.toCodecJson(job.payload)),
         );
@@ -286,7 +344,7 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
           db.transaction(
             Effect.gen(function* () {
               const row = yield* db.rows(Untold).one(
-                `SELECT ${DEAD}, sequence, element FROM agent_jobs
+                `SELECT ${deadIn(hasCall)}, sequence, element FROM agent_jobs
                  WHERE queue_name = $1 AND state = 'failed' AND told IS NULL AND sequence > $2
                  ORDER BY sequence LIMIT 1 FOR UPDATE SKIP LOCKED`,
                 [job.name, after],
@@ -296,7 +354,10 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
               found(sequence, dead.id);
               yield* db.run("UPDATE agent_jobs SET told = now() WHERE sequence = $1", [sequence]);
               yield* Effect.logError("A job is dead", dead.why).pipe(
-                Effect.annotateLogs({ job: job.name, id: dead.id, tries: dead.tries }),
+                Effect.annotateLogs({
+                  ...{ job: job.name, id: dead.id, tries: dead.tries },
+                  ...(dead.call && { call: dead.call }),
+                }),
               );
               const payload = yield* Effect.option(read(element));
               if (onDead && payload._tag === "Some")
@@ -353,8 +414,10 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
           { concurrency: 1 },
         );
         yield* Effect.addFinalizer(() =>
-          Fiber.interruptAll(all).pipe(
-            Effect.timeoutOption(LONGEST_STOP),
+          closing(
+            `the jobs ${job.name}`,
+            Effect.timeoutOption(Fiber.interruptAll(all), LONGEST_STOP),
+          ).pipe(
             Effect.flatMap((done) =>
               done._tag === "Some"
                 ? Effect.void

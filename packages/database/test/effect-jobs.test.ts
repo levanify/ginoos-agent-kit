@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { Effect, Exit, Layer, Logger, Schedule, Schema, Scope } from "effect";
+import { Effect, Exit, Layer, Logger, References, Schedule, Schema, Scope } from "effect";
 import {
   Database,
   type DeadJob,
   type Handler,
+  JOBS_CALL_STEP,
   JOBS_STEP,
   type Job,
   Jobs,
@@ -26,12 +27,18 @@ const jobs = <A, E, R>(work: (jobs: Jobs["Service"]) => Effect.Effect<A, E, R>) 
   Effect.flatMap(Jobs, work);
 
 /** Servers on one database, each with its own connections, and what they logged. */
-async function place(t: TestContext) {
+async function place(t: TestContext, steps = [CARDS, JOBS_STEP, JOBS_CALL_STEP]) {
   const url = await newUrl(t);
   const logs: string[] = [];
-  const log = Logger.layer([Logger.make(({ message }) => void logs.push(JSON.stringify(message)))]);
+  const about: Readonly<Record<string, unknown>>[] = [];
+  const log = Logger.layer([
+    Logger.make(({ message, fiber }) => {
+      logs.push(JSON.stringify(message));
+      about.push({ says: [message].flat()[0], ...fiber.getRef(References.CurrentLogAnnotations) });
+    }),
+  ]);
   const base = Jobs.layer().pipe(
-    Layer.provideMerge(Database.layer({ url, name: "video", migrations: [CARDS, JOBS_STEP] })),
+    Layer.provideMerge(Database.layer({ url, name: "video", migrations: steps })),
     Layer.provideMerge(log),
   );
   // In memory, there is one database for all of them.
@@ -49,7 +56,7 @@ async function place(t: TestContext) {
     atEnd(t, stop);
     return stop;
   };
-  return { ...one, work, logs, url };
+  return { ...one, work, logs, about, url };
 }
 async function start<R, E>(t: TestContext, layer: Layer.Layer<R, E>) {
   const scope = Effect.runSync(Scope.make());
@@ -254,4 +261,77 @@ test("A note of a dead job that never ends is given up, and later ones are told"
   });
   await until(async () => (await run(titles)).length === 1);
   assert.deepEqual(await run(titles), ["v:2"]);
+});
+
+const CALL = "0a1b2c3d-2222-4333-8444-555555555555";
+const OTHER = "ffffffff-2222-4333-8444-555555555555";
+/** As `@agent-kit/product` marks what a call does. */
+const inCall = (trace: string) => Effect.annotateLogs({ trace });
+
+test("The number of a call leads to each try of its job, and ends there", async (t) => {
+  const { run, work, about } = await place(t);
+  const next = job({ ...render, name: "video.tell" });
+  const offer = (id: string) => jobs((all) => all.offer(render, cut, { id, again: true }));
+  const stateOf = (id: string) => run(jobs((all) => all.state(render, id)));
+  // The second offer does nothing, so the job belongs to the first call.
+  await run(offer("v:1").pipe(inCall(CALL)));
+  await run(offer("v:1").pipe(inCall(OTHER)));
+  await run(use((db) => db.transaction(offer("v:2").pipe(inCall(CALL)))));
+  await run(offer("v:3"));
+  // What no call of Kit can have is not kept.
+  await run(offer("v:4").pipe(inCall("the words of somebody")));
+  await work(render, (_, { id, number }) =>
+    Effect.gen(function* () {
+      yield* Effect.logInfo("working");
+      if (id === "v:2" || number === 1) return yield* Effect.fail(new Error("no"));
+      return yield* (yield* Jobs).offer(next, cut, { id });
+    }).pipe(Effect.orDie),
+  );
+  await until(async () => (await stateOf("v:1")) === "done" && (await stateOf("v:2")) === "dead");
+  await until(async () => (await stateOf("v:3")) === "done" && (await stateOf("v:4")) === "done");
+  await until(() => about.some(({ says }) => says === "A job is dead"));
+  const linesOf = (id: string) => about.filter((line) => line.id === id);
+  const line = { job: "video.render", id: "v:1", of: 3, call: CALL };
+  assert.deepEqual(linesOf("v:1"), [
+    { ...line, says: "working", try: 1 },
+    { ...line, says: "A try of a job failed", try: 1 },
+    { ...line, says: "working", try: 2 },
+    { ...line, says: "A job did its work", try: 2 },
+  ]);
+  assert.deepEqual(linesOf("v:2").at(-1), {
+    ...{ says: "A job is dead", job: "video.render", id: "v:2", tries: 3, call: CALL },
+  });
+  const [dead] = await run(jobs((all) => all.dead()));
+  assert.equal(dead?.call, CALL);
+  for (const id of ["v:3", "v:4"]) assert(linesOf(id).every((line) => !("call" in line)));
+  // A job that stores the next one would hand the number on for ever.
+  const numbers = use((db) =>
+    db.all<{ call: string | null }>("SELECT call FROM agent_jobs WHERE queue_name = 'video.tell'"),
+  );
+  assert.deepEqual(new Set((await run(numbers)).map(({ call }) => call)), new Set([null]));
+  // Once it is done, the ID may come again, and then it is the job of that call.
+  await run(offer("v:1").pipe(inCall(OTHER)));
+  await until(() => linesOf("v:1").some(({ call }) => call === OTHER));
+});
+
+test("Without the step for numbers, and with jobs from before it, everything works as it did", async (t) => {
+  const { run, work, about } = await place(t, [CARDS, JOBS_STEP]);
+  const stateOf = (id: string) => run(jobs((all) => all.state(render, id)));
+  await run(jobs((all) => all.offer(render, cut, { id: "v:1" })).pipe(inCall(CALL)));
+  const stop = await work(render, () => Effect.void);
+  await until(async () => (await stateOf("v:1")) === "done");
+  assert.deepEqual(await run(jobs((all) => all.dead())), []);
+  await stop();
+  // The next release adds the step while this server still runs, and it goes on storing jobs without a number.
+  await run(use((db) => db.run(JOBS_CALL_STEP)));
+  await run(jobs((all) => all.offer(render, cut, { id: "v:2" })).pipe(inCall(CALL)));
+  const layer = Jobs.layer().pipe(Layer.provide(Layer.succeedContext(await run(Effect.context()))));
+  const seen: string[] = [];
+  const scope = Effect.runSync(Scope.make());
+  atEnd(t, () => run(Scope.close(scope, Exit.void)));
+  const worker = Jobs.worker(render, (_, { id }) => Effect.sync(() => void seen.push(id)));
+  await run(Layer.buildWithScope(Layer.provide(worker, layer) as Layer.Layer<never>, scope));
+  await until(async () => (await stateOf("v:2")) === "done");
+  assert.deepEqual(seen, ["v:2"]);
+  assert(about.every((line) => !("call" in line)));
 });
