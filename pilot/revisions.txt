@@ -1,5 +1,5 @@
 agent-access-sdk 5bdef2001d67b6a85e09d401e0d3f9c23b4910fb
-agent-brain-sdk b55d9ce58acd00b0a13e852597cb446977f58686
+agent-brain-sdk 6910a312998a6822d90632a9c1f98e96e8c013b0
 agent-crm-sdk 9d242938f4262329fbba55c7d423dcba92ad5889
 agent-harness-sdk 7ca4f612dcd840411de0a90459cfb1215524977e
 agent-kanban-sdk 44cf8c416dabe4bcb6834df8603159e7f6442335
@@ -8,4 +8,4 @@ agent-office-sdk ba59c463a999985031976edbc4196ebf2fd454c8
 agent-sites-sdk f06cab14cdbaf10b896228953382485111897659
 agent-tables-sdk 6f3954339a538006f1a41b202a9c6d82c9c771f2
 agent-video-sdk 112b2882b84f80c8ef593266fadc7b4e989c475c
-agent-whiteboard-sdk 54252110e833eb8f0691e75c2b2c6882337573e2
+agent-whiteboard-sdk ae48386da195c7defe24ff33f966da1459fb6fa0
