@@ -462,8 +462,9 @@ export const events = <R>(
         1,
       );
     const all = beats ? Stream.merge(texts, beats, { haltStrategy: "left" }) : texts;
-    // Node keeps the headers back until there is something to send.
-    const parts = Stream.concat(Stream.make(NOTHING), all).pipe(
+    // Node keeps the headers back until there is something to send. Not with `concat`: the source would begin later, and
+    // miss what comes until then.
+    const parts = Stream.merge(Stream.make(NOTHING), all).pipe(
       Stream.map((text) => encoder.encode(text)),
       Stream.interruptWhen(Deferred.await(stopping)),
     );
