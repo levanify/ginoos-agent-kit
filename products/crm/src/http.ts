@@ -7,7 +7,7 @@ import type { Database } from "./database.ts";
 import { alone, together } from "./live.ts";
 import { appAt } from "./web.ts";
 
-/** What the bridge of the database answers once it is closed. CRM itself has no refusal with this status. */
+/** What the bridge of the database answers once it is closed. Agent Access or the program can say it too, while the database is open. */
 const CLOSED = 503;
 
 /** `people` is Agent Access. Without it, members sign in with the tokens that this CRM gave them. */
@@ -53,7 +53,7 @@ export function application(db: Database, origin: string, people?: People) {
       // At once when it can, so that closing the database waits for a request from the moment it is given.
       const given = answer?.(request) ?? handler.then((made) => made(request));
       return given.then((response) => {
-        if (response.status === CLOSED)
+        if (response.status === CLOSED && db.isClosed)
           tell(
             request,
             isLate

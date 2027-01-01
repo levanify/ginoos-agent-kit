@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
+import { pretendPeople } from "@agent-access/client/testing";
 import { application } from "../src/http.ts";
 import { LOCAL } from "../src/session.ts";
 import { crmOf, membersOf, place, rowsOf } from "./crew.ts";
@@ -104,6 +105,24 @@ test("a request that the end of the database leaves without an answer hears it, 
   assert.match(told[1] ?? "", /GET \/v1\/:kind\/:id .*the database is closed/);
   assert.match(told[2] ?? "", /GET \(no route\) /);
   assert.doesNotMatch(lines.join(), /secret|Noor/);
+});
+
+test("a 503 of the program itself is not logged as the end of the database", async (t) => {
+  const error = t.mock.method(console, "error", () => {});
+  const { use } = await place(t);
+  const origin = "http://crm.example";
+  const resource = `${origin}/mcp`;
+  const people = pretendPeople({ origin, resource, scopes: ["read"] });
+  people.handle = async () => new Response("Back at noon", { status: 503 });
+  await use(async (db) => {
+    const { fetch } = application(db, origin, people);
+    const answer = await fetch(new Request(`${origin}/people`));
+    assert.deepEqual(
+      [answer.status, await answer.text()],
+      [503, "Back at noon"],
+    );
+  });
+  assert.equal(error.mock.callCount(), 0);
 });
 
 test("a program that never closes its database ends when its work is done", async (t) => {
