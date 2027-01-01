@@ -23,8 +23,9 @@ const rows = (cohorts: Cohort[]): Deal[] =>
   cohorts.flatMap((c) => c.deals.map((r) => ({ ...r, c, ref: c.tag + "/" + r.project })));
 const settled = (ds: Deal[]) => ds.filter((d) => d.state === "settled");
 const funded = (ds: Deal[]) => ds.filter((d) => d.state !== "declined");
-const top = (ds: Deal[], f = short) =>
-  must(ds.toSorted((a, b) => f(b) - f(a) || a.ref.localeCompare(b.ref))[0]);
+/** Nothing where there is no deal to choose from. */
+const top = (ds: Deal[], f = short): Deal | undefined =>
+  ds.toSorted((a, b) => f(b) - f(a) || a.ref.localeCompare(b.ref))[0];
 function leaders(ds: Deal[], group: (d: Deal) => string, metric: (ds: Deal[]) => number) {
   return [...Map.groupBy(ds, group)]
     .map(([name, page]) => ({ name, score: metric(page), n: page.length }))
@@ -195,12 +196,15 @@ export function questions(cohorts: Cohort[], seed: string) {
       at(4),
       "Find the largest realized positive plan miss. Name the qualified project, its partner, the shortfall and how much of that was an actual loss below cost.",
       cash,
-      (_, s) => ({
-        worstProject: top(s).ref,
-        lead: top(s).lead,
-        miss: short(top(s)),
-        capitalLoss: loss(top(s)),
-      }),
+      (_, s) => {
+        const worst = must(top(s));
+        return {
+          worstProject: worst.ref,
+          lead: worst.lead,
+          miss: short(worst),
+          capitalLoss: loss(worst),
+        };
+      },
     );
     add(
       "vintage",
@@ -373,7 +377,7 @@ export function questions(cohorts: Cohort[], seed: string) {
       cash,
       (_, s) => {
         const first = must(controls(s)[0]),
-          worst = top(s.filter(waived)),
+          worst = must(top(s.filter(waived))),
           next = must(controls(s.filter((d) => d !== worst))[0]);
         return {
           priority: first.name,
@@ -396,7 +400,7 @@ export function questions(cohorts: Cohort[], seed: string) {
         return {
           signalControl: leader?.name ?? null,
           visibleMiss: leader?.score ?? null,
-          largest: leader ? top(visible.filter((d) => d.waiver === leader.name)).ref : null,
+          largest: leader ? must(top(visible.filter((d) => d.waiver === leader.name))).ref : null,
           allWaivedMiss: sum(pool, short),
         };
       },
@@ -488,7 +492,7 @@ export function questions(cohorts: Cohort[], seed: string) {
           book: winner.name,
           bookLoss: winner.score,
           firmLoss: sum(s, loss),
-          tail: top(s, loss).ref,
+          tail: must(top(s, loss)).ref,
         };
       },
     );

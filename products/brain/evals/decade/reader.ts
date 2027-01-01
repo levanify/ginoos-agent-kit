@@ -93,7 +93,7 @@ export function ledger(scope: string, data: Map<string, string>) {
             ? Number(capture(change, /replace with (\d+)/)[0])
             : initial;
     }
-    const [central, downside] = forecast;
+    const [central = NaN, downside = NaN] = forecast;
     const diff = target - paid;
     return {
       ref,
@@ -116,10 +116,10 @@ export function ledger(scope: string, data: Map<string, string>) {
       miss: Math.max(0, diff),
       upside: Math.max(0, -diff),
       loss: Math.max(0, cost - paid),
-      bias: must(central) - paid,
-      central: Math.abs(must(central) - paid),
-      downside: Math.abs(must(downside) - paid),
-      floor: Math.abs(Math.min(must(central), must(downside)) - paid),
+      bias: central - paid,
+      central: Math.abs(central - paid),
+      downside: Math.abs(downside - paid),
+      floor: Math.abs(Math.min(central, downside) - paid),
       error: Math.abs(diff),
     };
   });
@@ -166,27 +166,40 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
   const good = w.filter((r) => !r.miss),
     best = pick(good, "upside"),
     bad = pick(s, "miss");
-  const d = must(a.find((r) => r.project === q.project));
+  /** The project that a question names. Most ask about many. */
+  const asked = () =>
+    must(
+      a.find((r) => r.project === q.project),
+      "the project of the question",
+    );
   const declines = sheets.flatMap((t) => t.declines);
   const leading = rank(w, "policy", "miss");
   const missed = (r: Row) => r.miss > 0;
   switch (q.fields[0] ?? "") {
-    case "lead":
+    case "lead": {
+      const d = asked();
       return { lead: d.lead, invested: d.cost, waivedControl: d.policy, target: d.target };
-    case "delivered":
+    }
+    case "delivered": {
+      const d = asked();
       return { delivered: d.delivered, voteDate: d.when, prior: d.prior, waivedControl: d.policy };
-    case "obligor":
+    }
+    case "obligor": {
+      const d = asked();
       return {
         obligor: d.legal,
         finalCash: d.paid,
         adjustment: d.paid - d.initial,
         capitalLoss: d.loss,
       };
-    case "disposition":
+    }
+    case "disposition": {
       if (declines.includes(must(q.project)))
         return { disposition: "declined", deployed: 0, multiple: null };
+      const d = asked();
       if (!["disputed", "open"].includes(d.status)) throw new Error("Unexpected status");
       return { disposition: d.status, finalCash: null, realizedMiss: null, invested: d.cost };
+    }
     case "reviewed":
       return {
         reviewed: a.length + declines.length,
@@ -281,11 +294,11 @@ function calculate(q: Question, sheets: ReturnType<typeof ledger>[]): Answer["va
         improved: s.filter((r) => r.floor < r.error).length,
       };
     case "earlyWaivers": {
-      const frac = (old: boolean) => must(rate(on(a, old), (r) => r.waived));
+      const frac = (old: boolean) => rate(on(a, old), (r) => r.waived);
       return {
         earlyWaivers: frac(true),
         lateWaivers: frac(false),
-        change: frac(false) - frac(true),
+        change: (frac(false) ?? 0) - (frac(true) ?? 0),
       };
     }
     case "partner": {
