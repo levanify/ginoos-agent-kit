@@ -173,8 +173,7 @@ export interface ProductAbout<
   /** The ID of what a call was about, from what was asked and answered. Never what somebody wrote. */
   readonly item?: (given: unknown, data: unknown) => string | undefined;
   /**
-   * What Agent Access hears of a refusal with this status. Left out: `unconfirmed` for a write that ended with 500,
-   * `failed` for anything else from 500 on, else `refused`.
+   * What Agent Access hears of a refusal with this status. Left out: `failed` from 500 on, else `refused`.
    * Without an action it was a route that is none.
    */
   readonly outcomeOf?: (status: number, action?: AnyAction) => Outcome;
@@ -317,10 +316,7 @@ const report = Effect.fnUntraced(function* (
   const ms = Number((yield* Clock.currentTimeNanos) - started) / 1e6;
   yield* record({ ...named, outcome: status < 400 ? "ok" : outcomeOf(status, action), ms });
 });
-const usualOutcome = (status: number, action?: AnyAction): Outcome => {
-  if (isInDoubt({ status }, action)) return "unconfirmed";
-  return status >= 500 ? "failed" : "refused";
-};
+const usualOutcome = (status: number): Outcome => (status >= 500 ? "failed" : "refused");
 /** For a route that is no action, such as an upload: Agent Access hears of it in the same way. */
 export const recorded = Effect.fnUntraced(function* <R, S, E extends Refusal | Respond, RWork>(
   product: Product<R>,

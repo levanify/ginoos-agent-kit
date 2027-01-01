@@ -51,8 +51,8 @@ test("after a mistake of ours nobody is told that nothing was changed", async ()
   assert.deepEqual(tool._meta, { kit: { unconfirmed: true } });
   assert.equal(look._meta, undefined);
   assert.deepEqual(outcomes, [
-    ["save", "unconfirmed"],
-    ["save", "unconfirmed"],
+    ["save", "failed"],
+    ["save", "failed"],
     ["look", "failed"],
   ]);
 });
