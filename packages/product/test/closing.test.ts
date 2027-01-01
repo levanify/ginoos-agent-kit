@@ -182,7 +182,7 @@ test("an answer is done when all of it is read, and one that nobody reads is cut
   const began = performance.now();
   await close();
   assert.equal(await all, [1, 2, 3, 4, 5, 6].map((n) => `part ${n}`).join(""));
-  assert.match(await heard, /^data: a\n\n/);
+  assert.match(await heard, /^:\n\ndata: a\n\n/);
   await assert.rejects(unread.text(), /closed before/);
   assert.ok(performance.now() - began >= 1_990);
   assert.equal(saved.at(-1), "closed");

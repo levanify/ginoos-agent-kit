@@ -104,6 +104,16 @@ test("who asks only for the headers leaves nothing running", async () => {
   assert.equal(running, 0);
 });
 
+test("the source of events begins at once, also when nobody reads them yet", async () => {
+  const begun = Promise.withResolvers<void>();
+  const source = Stream.make({ data: "1" }, { data: "2" }).pipe(
+    Stream.onStart(Effect.sync(() => begun.resolve())),
+  );
+  const answer = await Effect.runPromise(events(source, { beat: "1 hour" }));
+  await begun.promise;
+  assert.equal(await answer.text(), ":\n\ndata: 1\n\ndata: 2\n\n");
+});
+
 test("a body that breaks off is not taken for a whole one", async () => {
   const half = (text: string) =>
     new ReadableStream({
@@ -156,7 +166,7 @@ test("a header and an event hold only what they are given", async () => {
   assert.match(cookie("a", "b", { path: "/x; Domain=evil" }), /; Path=\/x%3B%20Domain=evil;/);
   const event = { event: "a\ndata: b", id: "1\r\nretry: 5", data: "c" };
   const answer = await Effect.runPromise(events(Stream.make(event)));
-  assert.equal(await answer.text(), "event: a data: b\ndata: c\nid: 1 retry: 5\n\n");
+  assert.equal(await answer.text(), ":\n\nevent: a data: b\ndata: c\nid: 1 retry: 5\n\n");
 });
 
 test("a whole program answers over standard input, and ends with it", async () => {

@@ -136,7 +136,8 @@ export const app = httpApp({
   before an action, `body: (codes) => schema` is for a product with its own `refusals.json`. Left out, the document is as before. New products say it.
 - An `Ask` has `request url params query header() cookie() peer`, and the effects `text json bytes form`. `params["*"]` is the rest of a path.
 - `cookie(name, value, options)` is safe by default. `streamed(stream, init)` answers with bytes. `events(stream, { beat: "20 seconds" })` answers with
-  server-sent events; they stop when who listens leaves or the server stops.
+  server-sent events; they stop when who listens leaves or the server stops. They begin with a comment, because Node sends no headers before the first
+  byte. `streamed` cannot do that: on Node its headers come with its first bytes.
 - The body is held to `maxBytes`, also of a route in `open`. One that does not say how long it is, is counted while it is read, so after `before` and `by`. For an upload as a stream give the route `{ maxBytes: Infinity }` and
   read `ask.request.body`.
 

@@ -2,10 +2,31 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import type { ReadableStream as WebStream } from "node:stream/web";
 import { test } from "node:test";
-import { Context, Deferred, Effect, Exit, Logger, Scope } from "effect";
-import { httpApp, route } from "../src/effect/index.ts";
+import {
+  Context,
+  Deferred,
+  type Duration,
+  Effect,
+  Exit,
+  Logger,
+  Queue,
+  Scope,
+  Stream,
+} from "effect";
+import {
+  events,
+  httpApp,
+  route,
+  type ServerEvent,
+  Stopping,
+  webHandler,
+} from "../src/effect/index.ts";
 import { serve } from "../src/effect/node.ts";
 import { app, Notes, stored } from "./notes.ts";
 
@@ -31,10 +52,107 @@ test("a server on Node answers, streams until it stops, and then ends", async ()
   while (!text) await new Promise((resolve) => setTimeout(resolve, 5));
   await Effect.runPromise(Scope.close(scope, Exit.void));
   await reading;
-  assert.match(text, /^data: a\ndata: b\n\n/);
+  assert.match(text, /^:\n\ndata: a\ndata: b\n\n/);
   assert.ok(performance.now() - began < 2_000);
   await assert.rejects(fetch(`${url}/healthz`));
 });
+
+/** What the `EventSource` of Node hears, until it heard `end`. */
+const listener = `
+  const source = new EventSource(process.argv[1]);
+  source.onopen = () => console.log("open");
+  for (const kind of ["message", "named", "end"])
+    source.addEventListener(kind, ({ type, data, lastEventId }) => {
+      console.log(JSON.stringify([type, data, lastEventId]));
+      if (type === "end") process.exit();
+    });`;
+
+for (const isBeating of [false, true])
+  for (const host of ["serve", "webHandler"])
+    test(`a quiet stream has its headers at once with ${host} and ${isBeating ? "a" : "no"} beat, and then its events`, async (t) => {
+      const queue = await Effect.runPromise(Queue.unbounded<ServerEvent>());
+      let isOver = Promise.withResolvers<void>();
+      const source = Stream.fromQueue(queue).pipe(
+        Stream.ensuring(Effect.sync(() => isOver.resolve())),
+      );
+      const live = (beat: Duration.Input) => () => events(source, isBeating ? { beat } : {});
+      const app = httpApp({
+        routes: [
+          route("GET", "/live", live("1 minute")),
+          route("GET", "/often", live("50 millis")),
+        ],
+      });
+      // By itself it is one for the whole process, and the server of another test has stopped already.
+      const stopping = Deferred.makeUnsafe<void>();
+      const withStop = Effect.provideService(Stopping, stopping);
+      const scope = Scope.makeUnsafe();
+      let stop = () => Effect.runPromise(Scope.close(scope, Exit.void));
+      let port: number;
+      if (host === "serve") {
+        const serving = Scope.provide(serve(app, { port: 0 }), scope);
+        ({ port } = await Effect.runPromise(withStop(serving)));
+      } else {
+        const handle = await Effect.runPromise(withStop(webHandler(app)));
+        const server = createServer(async ({ url }, response) => {
+          const { status, headers, body } = await handle(new Request(`http://a.test${url}`));
+          response.writeHead(status, Object.fromEntries(headers));
+          const parts = Readable.fromWeb(body as WebStream);
+          response.on("close", () => parts.destroy());
+          parts.pipe(response);
+        });
+        await once(server.listen(0, "127.0.0.1"), "listening");
+        ({ port } = server.address() as AddressInfo);
+        stop = async () => {
+          Deferred.doneUnsafe(stopping, Exit.void);
+          server.close();
+        };
+      }
+      t.after(() => stop());
+      const url = `http://127.0.0.1:${port}`;
+
+      const caller = new AbortController();
+      const late = setTimeout(() => caller.abort(new Error("No headers came.")), 1_000);
+      const answer = await fetch(`${url}/live`, { signal: caller.signal });
+      clearTimeout(late);
+      assert.equal(answer.headers.get("content-type"), "text/event-stream");
+      const reader = answer.body?.pipeThrough(new TextDecoderStream()).getReader();
+      let text = (await reader?.read())?.value ?? "";
+      assert.match(text, /^:\n\n/);
+      Queue.offerAllUnsafe(queue, [{ data: "1" }, { event: "named", id: "7", data: "2\n3" }]);
+      while (!text.includes("3\n")) text += (await reader?.read())?.value;
+      const said = text.replaceAll(":\n\n", "");
+      assert.ok(said.startsWith("data: 1\n\nevent: named\ndata: 2\ndata: 3\nid: 7\n"), text);
+      caller.abort();
+      await isOver.promise;
+
+      isOver = Promise.withResolvers<void>();
+      const args = [
+        "--experimental-eventsource",
+        "--input-type=module",
+        "--eval",
+        listener,
+        `${url}/often`,
+      ];
+      const own = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "inherit"] });
+      t.after(() => own.kill("SIGKILL"));
+      let heard = String((await once(own.stdout, "data"))[0]);
+      own.stdout.on("data", (part) => {
+        heard += part;
+      });
+      assert.equal(heard, "open\n");
+      Queue.offerAllUnsafe(queue, [{ data: "1" }, { event: "named", id: "7", data: "2\n3" }]);
+      // So that some beats come between them.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      Queue.offerAllUnsafe(queue, [{ event: "end", data: "4" }]);
+      await once(own, "close");
+      const lines = ['["message","1",""]', '["named","2\\n3","7"]', '["end","4","7"]'];
+      assert.deepEqual(heard.trim().split("\n"), ["open", ...lines]);
+      await isOver.promise;
+
+      const last = await fetch(`${url}/often`);
+      await stop();
+      assert.match(await last.text(), /^(:\n\n)+$/);
+    });
 
 test("when who asked leaves, a write goes on, and what may stop is no error in the log", async () => {
   const said: unknown[] = [];

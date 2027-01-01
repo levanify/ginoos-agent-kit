@@ -443,6 +443,8 @@ const eventText = ({ event, id, data }: ServerEvent) =>
     ...data.split(/\r\n|\r|\n/).map((line) => `data: ${line}`),
     ...(id === undefined ? [] : [`id: ${oneLine(id)}`]),
   ].join("\n");
+/** A comment. Who listens does not hear it. */
+const NOTHING = ":\n\n";
 /** Server-sent events. They end when who listens goes away, or the server stops. */
 export const events = <R>(
   source: Stream.Stream<ServerEvent, never, R>,
@@ -456,11 +458,12 @@ export const events = <R>(
     const beats =
       beat &&
       Stream.drop(
-        Stream.map(Stream.tick(beat), () => ":\n\n"),
+        Stream.map(Stream.tick(beat), () => NOTHING),
         1,
       );
     const all = beats ? Stream.merge(texts, beats, { haltStrategy: "left" }) : texts;
-    const parts = all.pipe(
+    // Node keeps the headers back until there is something to send.
+    const parts = Stream.concat(Stream.make(NOTHING), all).pipe(
       Stream.map((text) => encoder.encode(text)),
       Stream.interruptWhen(Deferred.await(stopping)),
     );
