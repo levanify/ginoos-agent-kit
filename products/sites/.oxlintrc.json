@@ -1,0 +1,789 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "ignorePatterns": [
+    "**/vendor/**",
+    "**/dist/**",
+    "**/reference/**",
+    "**/fixtures/**",
+    "**/generated/**",
+    "**/generated.*",
+    "**/*.generated.*",
+    "**/*.data.*"
+  ],
+  "rules": {
+    "import/extensions": [
+      "error",
+      "always",
+      {
+        "ignorePackages": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "evals/**",
+        "packages/cli/build.ts",
+        "packages/client/build.ts",
+        "packages/core/build.ts",
+        "scripts/**",
+        "targets/cloudflare/dev.mjs"
+      ],
+      "rules": {
+        "effecttsgo/abort-controller-in-effect": "off",
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/crypto-random-uuid-in-effect": "off",
+        "effecttsgo/effect-fn-opportunity": "off",
+        "effecttsgo/effect-try-without-catch": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-console-in-effect": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/global-error-in-effect-catch": "off",
+        "effecttsgo/global-error-in-effect-failure": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-random-in-effect": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/global-timers-in-effect": "off",
+        "effecttsgo/leaking-requirements": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/no-static-layer-on-service": "off",
+        "effecttsgo/prefer-schema-tagged-error": "off",
+        "effecttsgo/prefer-unsafe-constructor": "off",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "effecttsgo/promise-all-in-effect": "off",
+        "effecttsgo/promise-race-in-effect": "off",
+        "effecttsgo/run-effect-inside-effect": "off",
+        "effecttsgo/schema-class-missing-brand": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/schema-sync-in-effect": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/try-catch-in-effect-gen": "off",
+        "effecttsgo/unknown-in-effect-catch": "off",
+        "effecttsgo/unsafe-effect-type-assertion": "off",
+        "effecttsgo/yield-in-call-argument": "off",
+        "eslint/no-script-url": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": "off",
+        "kit/keep-cause": "off",
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-dying-loop": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": ["examples/**", "packages/client/src/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "pages"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/cli/src/**",
+        "packages/core/src/data/**",
+        "packages/core/src/db/**",
+        "packages/core/src/sites/**",
+        "packages/core/src/sources/**",
+        "targets/cloudflare/src/**",
+        "targets/node/src/**"
+      ],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "services"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/format/src/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/core/src/console/**",
+        "packages/core/src/http/**",
+        "packages/core/src/mcp/**"
+      ],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "edge"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/core/src/contracts.ts",
+        "packages/core/src/errors.ts",
+        "packages/core/src/ids.ts",
+        "packages/core/src/library.ts",
+        "packages/core/src/ports.ts",
+        "packages/core/src/stored.ts",
+        "packages/core/src/time.ts",
+        "packages/core/src/who.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/core/src/log.ts",
+        "packages/core/src/people.ts",
+        "packages/core/src/sessions.ts",
+        "packages/core/src/standing.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "services"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/index.ts"],
+      "rules": {
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/config.ts"],
+      "rules": {
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "settings"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/actors.ts", "packages/core/src/search.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "rules"
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/platform.ts"],
+      "rules": {
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "start"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/page-data.ts"],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "actions"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/cli/src/cli.ts",
+        "targets/cloudflare/src/index.ts",
+        "targets/node/src/main.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "start"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/cli/src/checks.ts",
+        "packages/cli/src/compare.ts",
+        "packages/cli/src/conflicts.ts",
+        "packages/cli/src/convert.ts",
+        "packages/cli/src/json.ts",
+        "packages/cli/src/names.ts",
+        "packages/core/src/data/access.ts",
+        "packages/core/src/sites/check.ts",
+        "packages/core/src/sites/slug.ts",
+        "packages/core/src/sources/echo.ts",
+        "packages/core/src/sources/schedule.ts",
+        "targets/node/src/postgres-query.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "rules"
+          }
+        ],
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["targets/node/src/http.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "edge"
+          }
+        ],
+        "kit/no-catch-all": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/cli/src/contents.ts",
+        "packages/cli/src/errors.ts",
+        "targets/node/src/blobs/accounts.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["targets/cloudflare/src/site-data.ts", "targets/node/src/server.ts"],
+      "rules": {
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "runtime"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/client/src/index.ts"],
+      "rules": {
+        "effecttsgo/async-function": "error",
+        "effecttsgo/crypto-random-uuid": "error",
+        "effecttsgo/extends-native-error": "error",
+        "effecttsgo/global-console": "error",
+        "effecttsgo/global-date": "error",
+        "effecttsgo/global-fetch": "error",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/global-random": "error",
+        "effecttsgo/global-timers": "error",
+        "effecttsgo/missing-concurrency-option": "error",
+        "effecttsgo/new-promise": "error",
+        "effecttsgo/schema-sync": "error",
+        "effecttsgo/strict-effect-provide": "error",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index"
+          }
+        ],
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-or-die": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/mcp/tools/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "actions"
+          }
+        ],
+        "kit/no-catch-all": "error"
+      }
+    },
+    {
+      "files": ["packages/cli/src/settings.ts", "targets/node/src/settings.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "settings"
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/cli/src/commands.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "actions"
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/mcp/tool.ts"],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "actions"
+          }
+        ],
+        "kit/no-catch-all": "error"
+      }
+    },
+    {
+      "files": ["packages/client/src/generated/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/async-function": "error",
+        "effecttsgo/crypto-random-uuid": "error",
+        "effecttsgo/extends-native-error": "error",
+        "effecttsgo/global-console": "error",
+        "effecttsgo/global-fetch": "error",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/global-random": "error",
+        "effecttsgo/global-timers": "error",
+        "effecttsgo/missing-concurrency-option": "error",
+        "effecttsgo/new-promise": "error",
+        "effecttsgo/schema-sync": "error",
+        "effecttsgo/strict-effect-provide": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-catch-all": "error",
+        "kit/no-clock-in-rules": "error",
+        "kit/no-effect-promise": "error",
+        "kit/no-json-parse": "error",
+        "kit/no-promise-lock": "error",
+        "kit/no-run": "error",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/core/src/console/styles.ts",
+        "packages/core/src/mcp/guide.ts",
+        "packages/core/src/mcp/starters.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-catch-all": "error",
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["packages/core/src/mcp/preview/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "pages"
+          }
+        ],
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/console/generated/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-catch-all": "error",
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["packages/core/src/mcp/preview/shared.ts"],
+      "rules": {
+        "effecttsgo/async-function": "error",
+        "effecttsgo/crypto-random-uuid": "error",
+        "effecttsgo/extends-native-error": "error",
+        "effecttsgo/global-console": "error",
+        "effecttsgo/global-fetch": "error",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/global-random": "error",
+        "effecttsgo/global-timers": "error",
+        "effecttsgo/missing-concurrency-option": "error",
+        "effecttsgo/new-promise": "error",
+        "effecttsgo/schema-sync": "error",
+        "effecttsgo/strict-effect-provide": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-catch-all": "error",
+        "kit/no-clock-in-rules": "error",
+        "kit/no-effect-promise": "error",
+        "kit/no-json-parse": "error",
+        "kit/no-promise-lock": "error",
+        "kit/no-run": "error",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["packages/core/src/mcp/preview/generated/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/async-function": "error",
+        "effecttsgo/crypto-random-uuid": "error",
+        "effecttsgo/extends-native-error": "error",
+        "effecttsgo/global-console": "error",
+        "effecttsgo/global-fetch": "error",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "effecttsgo/global-random": "error",
+        "effecttsgo/global-timers": "error",
+        "effecttsgo/missing-concurrency-option": "error",
+        "effecttsgo/new-promise": "error",
+        "effecttsgo/schema-sync": "error",
+        "effecttsgo/strict-effect-provide": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-catch-all": "error",
+        "kit/no-clock-in-rules": "error",
+        "kit/no-effect-promise": "error",
+        "kit/no-json-parse": "error",
+        "kit/no-promise-lock": "error",
+        "kit/no-run": "error",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
+      "files": ["**/*.tsx"],
+      "rules": {
+        "react/jsx-key": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/**", "packages/format/src/**", "packages/client/src/**"],
+      "rules": {
+        "import/no-nodejs-modules": "error",
+        "eslint/no-restricted-globals": [
+          "error",
+          {
+            "name": "Buffer",
+            "message": "This package also runs in Workers and browsers. Use Uint8Array."
+          },
+          {
+            "name": "global",
+            "message": "This package also runs in Workers and browsers. Use globalThis."
+          },
+          {
+            "name": "process",
+            "message": "This package also runs in Workers and browsers. Its host says what the environment holds."
+          }
+        ]
+      }
+    }
+  ]
+}

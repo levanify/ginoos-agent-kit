@@ -33,7 +33,7 @@ const WORD: Range[] = [
   [65, 90],
   [95, 95],
   [97, 122],
-]; // biome-ignore format: a table
+];
 const SPACE: Range[] = [
   [9, 13],
   [32, 32],
@@ -45,12 +45,12 @@ const SPACE: Range[] = [
   [0x205f, 0x205f],
   [0x3000, 0x3000],
   [0xfeff, 0xfeff],
-]; // biome-ignore format: a table
+];
 const LINE_END: Range[] = [
   [10, 10],
   [13, 13],
   [0x2028, 0x2029],
-]; // biome-ignore format: a table
+];
 
 const outside = (ranges: Range[]): Range[] =>
   [[-1, -1] as Range, ...ranges]

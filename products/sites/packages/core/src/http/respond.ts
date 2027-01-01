@@ -22,7 +22,7 @@ export function siteOrigin(config: Origins, slug: string, draft: boolean): strin
  */
 export function returnPath(value: string | null): string {
   if (!value || value.length > 2_000) return "/";
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what we refuse
+  // oxlint-disable-next-line eslint/no-control-regex -- control characters are what we refuse
   return /^\/(?![/\\])[^\x00-\x1f\x7f]*$/.test(value) ? value : "/";
 }
 

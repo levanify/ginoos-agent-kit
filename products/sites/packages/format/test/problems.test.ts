@@ -45,7 +45,7 @@ const wrongs = [
   {},
   { a: 1 },
   { "Not a name": {} },
-]; // biome-ignore format: a list
+];
 
 type Path = (string | number)[];
 const placesIn = (value: unknown, path: Path = []): Path[] => [
