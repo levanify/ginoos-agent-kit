@@ -8,7 +8,8 @@ beforeAll(async () => { t = await openTest(); app = await openApp(t); });
 afterAll(() => t.close());
 
 /** Ids and times differ in each run. */
-const plain = (text: string) => text.replace(/\b([ef])_[0-9a-z]{6,}\b/gi, '$1_ID').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'UUID').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'TIME').replace(/\b20\d\d-\d\d-\d\d\b/g, 'DAY').replace(/\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b/g, 'DAY');
+// The address of a panel follows its page, and the shared part of that changes without this product.
+const plain = (text: string) => text.replace(/(ui:\/\/[\w-]+\/)[0-9a-f]{16}\.html/g, '$1PAGE.html').replace(/\b([ef])_[0-9a-z]{6,}\b/gi, '$1_ID').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'UUID').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'TIME').replace(/\b20\d\d-\d\d-\d\d\b/g, 'DAY').replace(/\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b/g, 'DAY');
 /** An export goes by id, and ids are random: which of two facts comes first says nothing. */
 const inOrder = (text: string) => text.startsWith('{"type":"agent-memory"') ? text.split('\n').sort().join('\n') : text;
 /** The order of the keys in an object says nothing. */

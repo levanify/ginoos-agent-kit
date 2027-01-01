@@ -181,8 +181,11 @@ test('there is a call for every tool, and every tool has an address', () => {
   expect([...new Set(calls.map(([name]) => name))].toSorted()).toEqual([...routes.keys()].toSorted())
 })
 /** The version is another one with each release. */
+// The address of a panel follows its page, and the shared part of that changes without this product.
 const pretty = (said: unknown) =>
-  `${JSON.stringify(said, null, 1).replace(/"version": "\d+\.\d+\.\d+"/, '"version": "{version}"')}\n`
+  `${JSON.stringify(said, null, 1)
+    .replace(/"version": "\d+\.\d+\.\d+"/, '"version": "{version}"')
+    .replace(/(ui:\/\/[\w-]+\/)[0-9a-f]{16}\.html/g, '$1{page}.html')}\n`
 test('what a client reads before it calls stays the same', async () => {
   const hello = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } }
   await expect(pretty(await rpc('initialize', hello))).toMatchFileSnapshot('answers/mcp-initialize.txt')

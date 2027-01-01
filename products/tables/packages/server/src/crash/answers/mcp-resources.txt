@@ -2,7 +2,7 @@
  "result": {
   "resources": [
    {
-    "uri": "ui://agent-tables/a681c2423b38c4e9.html",
+    "uri": "ui://agent-tables/{page}.html",
     "name": "Tables",
     "mimeType": "text/html;profile=mcp-app"
    }
