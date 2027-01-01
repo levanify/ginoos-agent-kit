@@ -6,11 +6,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
+  # A new push to a pull request stops the old run. On `main` every commit has its own, because each looks only at itself.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 jobs:
   plan:
-    # Which parts the change can break. On `main` all of them, so that a link that the plan does not know is seen there.
+    # Which parts the change can break. Everything together runs at night.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -18,57 +19,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # With the old contents too. Without a login git cannot get them later, and the plan compares them.
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: ./.github/actions/prepare
       - run: pnpm borders
       - run: pnpm standard
       - id: plan
         run: |
-          node scripts/changed.ts --list ${{ github.event_name == 'push' && '--all' || '' }}
-          echo "jobs=$(node scripts/changed.ts --jobs ${{ github.event_name == 'push' && '--all' || '' }})" >> "$GITHUB_OUTPUT"
+          node scripts/changed.ts --list
+          jobs=$(node scripts/changed.ts --jobs)
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+        env:
+          # On `main`, what was there before the push.
+          BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
   part:
     needs: plan
     if: needs.plan.outputs.jobs != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
-    name: ${{ matrix.part }} ${{ matrix.script }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    services:
-      postgres:
-        # Without a name, GitHub starts none.
-        image: ${{ matrix.script == 'test:postgres' && 'postgres:18' || '' }}
-        env: { POSTGRES_PASSWORD: test }
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      # This builds the shared packages too.
-      - run: pnpm install --frozen-lockfile
-      # The same script that an agent runs.
-      - run: |
-          if [ "$SCRIPT" = test:postgres ]; then export TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres; fi
-          pnpm -C "$FOLDER" run "$SCRIPT"
-        env:
-          FOLDER: ${{ matrix.folder }}
-          SCRIPT: ${{ matrix.script }}
-          # The runner has Chrome, so nothing is downloaded.
-          CHROMIUM: /usr/bin/google-chrome
+    uses: ./.github/workflows/parts.yml
+    with:
+      jobs: ${{ needs.plan.outputs.jobs }}
   check:
     # The one name that branch protection asks for, whatever ran.
     name: gate
@@ -77,7 +47,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - run: '[[ "$PLAN $PART" =~ ^success\ (success|skipped)$ ]]'
+      # Skipped is fine only when there was nothing to run.
+      - run: '[[ "$PLAN $PART" = "success success" || ( "$PLAN $PART" = "success skipped" && "$JOBS" = "[]" ) ]]'
         env:
           PLAN: ${{ needs.plan.result }}
           PART: ${{ needs.part.result }}
+          JOBS: ${{ needs.plan.outputs.jobs }}

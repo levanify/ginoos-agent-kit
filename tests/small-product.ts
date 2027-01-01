@@ -72,7 +72,12 @@ const FILES: Record<string, string> = {
     devDependencies: uses("@biomejs/biome", "@effect/tsgo", "@types/node", "typescript"),
   }),
 };
-const COPIED = [".node-version", ".github/workflows/guard.yml", "scripts/standard.mjs"];
+const COPIED = [
+  ".node-version",
+  ".github/workflows/guard.yml",
+  "scripts/standard.mjs",
+  "scripts/imports.ts",
+];
 
 export interface Folder {
   readonly folder: string;
@@ -149,10 +154,7 @@ export async function smallProduct() {
     cpSync(path === "scripts/standard.mjs" ? STANDARD : join(here, path), join(folder, path));
   }
   const biome = JSON.parse(readFileSync(join(here, "standard/lint.json"), "utf8"));
-  write(
-    "biome.json",
-    JSON.stringify({ ...biome, files: { includes: ["**", "!**/scripts/standard.mjs"] } }),
-  );
+  write("biome.json", JSON.stringify({ ...biome, files: { includes: ["**", "!scripts"] } }));
   write(
     ".github/workflows/ci.yml",
     "on:\n  pull_request:\nconcurrency:\n  group: ci\n  cancel-in-progress: true\njobs:\n  check:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - run: pnpm check\n",

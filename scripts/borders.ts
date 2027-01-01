@@ -1,98 +1,243 @@
 #!/usr/bin/env node
 /**
- * Who may import whom across the parts of this repository: node scripts/borders.ts
- * Products and Kit use the shared packages, by name. Nothing uses a product, so that each can be installed and released alone.
+ * Who may use whom across the parts of this repository: node scripts/borders.ts [folder of the repository]
+ * Products and Kit use the shared packages by name, and of another product only what `OFFERED` names.
  * What the folders inside one part may import is in the `standard.json` of that part.
+ * It needs no install, because the judge runs it from `main` over the files of a change.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { posix } from "node:path";
-import { folderOf, git, isShared, type Parts, parts } from "./parts.ts";
+import { importsIn, strip } from "./imports.ts";
+import {
+  APART,
+  circles,
+  filesHere,
+  isShared,
+  linkedBy,
+  manifestsIn,
+  ownerOf,
+  type Packages,
+  packagesHere,
+  partOf,
+  partsOf,
+} from "./parts.ts";
 
-/** A test that starts a product behind Kit uses the helpers of Kit's own. */
-const mayReach = (from: string, to: string) =>
-  /^products\/[^/]+\/pilot\//.test(from) && to.startsWith("pilot/");
+/** The packages of a product or app that others may use, and who. Everything else is called at its address. */
+export const OFFERED: Record<string, "everyone" | string[]> = {
+  "products/access/packages/client": "everyone",
+  "products/access/packages/cli": ["apps/demo"],
+  "products/doc-parser/packages/client": ["products/brain", "apps/demo"],
+  "products/harness/packages/client": ["apps/demo"],
+  "products/harness/packages/core": ["apps/demo"],
+  "products/harness/packages/harnesses": ["apps/demo"],
+  "products/harness/packages/server": ["apps/demo"],
+};
+/** What one part must never have, and why. */
+const NEVER: [part: string, name: string, why: string][] = [
+  [
+    "products/mail",
+    "@agent-kit/product",
+    "Mail has no tools for AI, because of Google's rules on access to mail",
+  ],
+];
+/** What is found although no package.json names it: modules that a build tool makes, and names of a tsconfig. */
+const MADE = /^(virtual:|cloudflare:|bun:|#|\/|https?:|data:|vite\/client$)/;
+const KITS_TESTS = /^(tests|evals|scripts|standard)\//;
 
-/** What is wrong, as [file, sentence]. `texts` has the text of each file with code. */
-export function broken(all: Parts, texts: Map<string, string>): [string, string][] {
-  const problems: [string, string][] = [];
-  const names = new Map([...all].map(([folder, { manifest }]) => [manifest.name, folder]));
-  const judge = (path: string, from: string, to: string) => {
-    if (from === to || isShared(to)) return;
-    if (isShared(from))
-      problems.push([
-        path,
-        `Shared code must not use ${to === "." ? "Kit" : to}. Let the caller pass in what differs.`,
-      ]);
-    else
-      problems.push([
-        path,
-        `${from === "." ? "Kit" : from} must not use ${to === "." ? "Kit itself" : to}. Move what both need into packages/, or call the product at its address.`,
-      ]);
-  };
+type Problem = [path: string, says: string];
+const manifestOf = (folder: string) => (folder === "." ? "package.json" : `${folder}/package.json`);
+const say = (folder: string) => (folder === "." ? "Kit" : folder);
+const nameOf = (wanted: string) => wanted.split("/", wanted.startsWith("@") ? 2 : 1).join("/");
+
+/** Whether a file or package of the part `from` may use the package `to`. */
+function crossing(from: string, to: string): string | undefined {
+  const there = partOf(to);
+  if (from === there || isShared(to)) return;
+  if (isShared(from))
+    return `Shared code must not use ${say(to)}. Let the caller pass in what differs.`;
+  const open = OFFERED[to];
+  if (open === "everyone" || open?.includes(from)) return;
+  return `${say(from)} must not use ${to === "." ? "Kit itself" : to}. Move what both need into packages/, or call the product at its address.`;
+}
+
+/** `texts` has the text of each file with code. */
+export function broken(all: Packages, texts: Map<string, string>): Problem[] {
+  const problems: Problem[] = [];
+  const folders = new Map([...all].map(([folder, { manifest }]) => [manifest.name, folder]));
   for (const [folder, { manifest, uses }] of all) {
-    const path = folder === "." ? "package.json" : `${folder}/package.json`;
-    for (const used of uses) judge(path, folder, used);
-    for (const kind of ["dependencies", "devDependencies"] as const)
-      for (const [name, wanted] of Object.entries(manifest[kind] ?? {}))
-        if (isShared(names.get(name) ?? "") && wanted !== "workspace:*")
+    const path = manifestOf(folder);
+    const twice = folders.get(manifest.name);
+    if (!manifest.name || twice !== folder)
+      problems.push([
+        path,
+        `Give it a name of its own. ${twice ?? "Nothing"} has ${manifest.name} too.`,
+      ]);
+    for (const used of uses) {
+      const wrong = crossing(partOf(folder), used);
+      if (wrong) problems.push([path, wrong]);
+      // Whoever takes an open package gets what it uses. So that has to be open as well.
+      const { name } = all.get(used)?.manifest ?? {};
+      if (
+        folder in OFFERED &&
+        !isShared(used) &&
+        !(used in OFFERED) &&
+        !manifest.devDependencies?.[name ?? ""] &&
+        partOf(used) === partOf(folder) &&
+        !isBundled(manifest)
+      )
+        problems.push([
+          path,
+          `Others may use this package, but not ${used}, which it needs. Name both in OFFERED of scripts/borders.ts, or neither.`,
+        ]);
+    }
+    for (const kind of ["dependencies", "devDependencies", "optionalDependencies"] as const)
+      for (const [name, wanted] of Object.entries(manifest[kind] ?? {})) {
+        if (folders.has(name) && wanted !== "workspace:*")
           problems.push([
             path,
             `Write "workspace:*" for ${name}, so that everyone uses the code that is here.`,
           ]);
+        for (const [part, never, why] of NEVER)
+          if (part === partOf(folder) && name === never)
+            problems.push([path, `Remove ${name}. ${why}.`]);
+      }
+    const root = all.get(partOf(folder))?.manifest;
+    if (partOf(folder) !== "." && manifest.version && root && manifest.version !== root.version)
+      problems.push([
+        path,
+        `Its version is ${manifest.version}, and that of ${partOf(folder)} is ${root.version}. All packages of a product are released together, with one number.`,
+      ]);
   }
+  for (const way of circles(all))
+    problems.push([
+      manifestOf(way[0] ?? "."),
+      `This goes round in a circle: ${way.join(" -> ")}. Nothing can be built first.`,
+    ]);
+
   for (const [path, text] of texts) {
-    const from = folderOf(path);
-    for (const [, wanted = ""] of text.matchAll(
-      /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"'\n]+)["']/g,
-    )) {
+    const owner = ownerOf(all, path);
+    if (owner === undefined) continue;
+    const from = partOf(path);
+    const isTool = isTest(path) || /["'](vitest|node:test)["']/.test(text);
+    const found: Problem[] = [];
+    const look = (wanted: string) => {
       if (wanted.startsWith(".")) {
         const target = posix.join(posix.dirname(path), wanted);
-        if (folderOf(target) !== from && !mayReach(path, target))
-          if (isShared(folderOf(target)))
-            problems.push([
-              path,
-              `Import ${all.get(folderOf(target))?.manifest.name ?? target} by its name, and not by its path.`,
-            ]);
-          else judge(path, from, folderOf(target));
-      } else {
-        const name = wanted.split("/", wanted.startsWith("@") ? 2 : 1).join("/");
-        const to = names.get(name);
-        if (to === undefined || to === from) continue;
-        judge(path, from, to);
-        if (isShared(to) && !all.get(from)?.uses.includes(to))
-          problems.push([
+        const to = partOf(target);
+        if (
+          to === from &&
+          owner in OFFERED &&
+          posix.relative(owner, target).startsWith("..") &&
+          !isTool
+        )
+          found.push([
             path,
-            `Add ${name} to the package.json of ${from}. It is found here only by luck.`,
+            `Others may use this package, so it must not reach out of its folder to ${target}.`,
           ]);
+        if (to === from) return;
+        if (isShared(to))
+          found.push([
+            path,
+            `Import ${all.get(to)?.manifest.name ?? to} by its name, and not by its path.`,
+          ]);
+        else
+          found.push([
+            path,
+            crossing(from, to) ?? `Import ${to} by its name, and not by its path.`,
+          ]);
+        return;
       }
-    }
+      const name = nameOf(wanted);
+      if (isBuiltin(wanted) || MADE.test(wanted) || name === all.get(owner)?.manifest.name) return;
+      const to = folders.get(name);
+      const wrong = to !== undefined && crossing(from, to);
+      if (wrong) found.push([path, wrong]);
+      else if (!isNamed(all, owner, name, isTool))
+        found.push([path, `Add ${name} to ${manifestOf(owner)}. It is found here only by luck.`]);
+    };
+    for (const [, wanted = ""] of text.matchAll(
+      /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"'\n]+)["']/g,
+    ))
+      look(wanted);
+    // The quick look also finds imports in texts and comments. So where it says something, the file is taken apart.
+    if (!found.length) continue;
+    const real = new Set(importsIn(strip(text)).map(({ wanted }) => wanted));
+    found.length = 0;
+    for (const wanted of real) look(wanted);
+    problems.push(...found);
   }
+  return problems;
+}
+const isTest = (path: string) =>
+  /(^|\/)(tests?|e2e|evals|checks|scripts)\/|\.(test|spec|testing|config|cases)\.|(^|\/)build\.[cm]?[jt]s$/.test(
+    path,
+  );
+/** A package whose build puts all it needs into one file brings nothing along. */
+const isBundled = (manifest: { scripts?: Record<string, string> }) =>
+  /\besbuild\b.*--bundle\b/.test(manifest.scripts?.build ?? "");
+/** The package.json of the file itself has to name what ships. For tests and tools also the one of the whole part counts. */
+function isNamed(all: Packages, owner: string, name: string, isTool: boolean) {
+  return [owner, ...(isTool ? [partOf(owner)] : [])].some((folder) => {
+    const { dependencies, devDependencies, peerDependencies, optionalDependencies } =
+      all.get(folder)?.manifest ?? {};
+    const given = {
+      ...dependencies,
+      ...devDependencies,
+      ...peerDependencies,
+      ...optionalDependencies,
+    };
+    return name in given || `@types/${name.replace(/^@/, "").replace("/", "__")}` in given;
+  });
+}
+/** Folders that nothing would look at. */
+export function unseen(files: string[], all: Packages, workspace: string): Problem[] {
+  const problems: Problem[] = [];
+  const parts = partsOf(all);
+  const isLinked = linkedBy(workspace);
+  for (const part of new Set(
+    files.filter((path) => /^(packages|products|apps)\/[^/]+\//.test(path)).map(partOf),
+  ))
+    if (!parts.has(part))
+      problems.push([
+        part,
+        "Add a package.json with a `check` script, and the folder to pnpm-workspace.yaml. Nothing looks at this folder.",
+      ]);
+  for (const path of files.filter((path) => /^(packages|products|apps)\/[^/]+$/.test(path)))
+    problems.push([path, "Put it into the folder of a part. Nothing looks at it here."]);
+  for (const path of manifestsIn(files))
+    if (!isLinked(posix.dirname(path)) && !APART.includes(posix.dirname(path)))
+      problems.push([
+        path,
+        "Name its folder in pnpm-workspace.yaml. Without that it gets no versions of the lockfile, and no rule holds in it.",
+      ]);
   return problems;
 }
 
 if (import.meta.main) {
-  const files = git("ls-files", "-z")
-    .split("\0")
-    .filter((path) => path && existsSync(path));
+  if (process.argv[2]) process.chdir(process.argv[2]);
+  const files = filesHere();
   const code = files.filter(
     (path) =>
       /\.[cm]?[jt]sx?$/.test(path) &&
       !/(^|\/)(vendor|fixtures|generated)\//.test(path) &&
-      !isTestOfTop(path),
+      // The tests of Kit test the packages too, from inside. The pilot starts the products themselves.
+      !(partOf(path) === "." && (KITS_TESTS.test(path) || path.startsWith("pilot/"))) &&
+      !/^products\/[^/]+\/pilot\//.test(path),
   );
-  const problems = broken(
-    parts(files),
-    new Map(code.map((path) => [path, readFileSync(path, "utf8")])),
-  );
+  const all = packagesHere(files);
+  const problems = [
+    ...unseen(files, all, readFileSync("pnpm-workspace.yaml", "utf8")),
+    ...Object.keys(OFFERED)
+      .filter((folder) => all.has(partOf(folder)) && !all.has(folder))
+      .map((folder): Problem => ["scripts/borders.ts", `OFFERED names ${folder}, which is gone.`]),
+    ...broken(all, new Map(code.map((path) => [path, readFileSync(path, "utf8")]))),
+  ];
   for (const [path, says] of problems) console.error(`${path}\n  ${says}`);
   console.error(
     problems.length
-      ? `\n${problems.length} imports cross a border.`
-      : "No import crosses a border.",
+      ? `\n${problems.length} times something crosses a border.`
+      : "Nothing crosses a border.",
   );
   process.exitCode = problems.length ? 1 : 0;
-}
-/** The tests of Kit test the packages too, from inside. */
-function isTestOfTop(path: string) {
-  return folderOf(path) === "." && /^(tests|evals|pilot|scripts|standard)\//.test(path);
 }

@@ -5,10 +5,13 @@ This repository holds Kit at the top, the code that all share in `packages/`, an
 
 - `pnpm check:changed` runs what your change can break, and nothing else. Run it before you finish. CI runs the same.
 - After a change in `packages/`, run `pnpm build:packages`. Products import what was built.
-- A product uses shared code by name, and never another product. `tests/borders.test.ts` holds that.
+- A product uses shared code by name, and never another product. The clients that a product offers to others are named in
+  `OFFERED` of `scripts/borders.ts`. An app in `apps/` puts products together, and nothing uses an app.
 - A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
 - The tag `crm-v0.5.2` releases CRM alone, and `agent-kit-v0.3.2` releases Kit. A merge releases nothing.
-- The tests `test:browser`, `test:postgres`, `test:package` and `test:image` of a part run in CI, side by side. The last needs Docker.
+- The scripts `test:browser`, `test:postgres`, `test:package`, `test:image` and others in `JOBS` of `scripts/changed.ts` run in
+  CI, side by side. What such a job needs stands under `ci` in the package.json of the part. All of them run together at night.
+- `scripts/bundle.ts` packs a product with our packages inside, and `scripts/image-lib.sh` starts images to look at them.
 - `scripts/join/` brings an old repository in, with its history.
 
 ## Kit
@@ -17,7 +20,7 @@ Kit is one MCP address in front of all products. It stores nothing. Agent Access
 may use, and each product decides again. Nobody reads every change here, so what no check covers has to be right by itself.
 
 ```sh
-npm install --global pnpm@10.11.1   # with the Node version in .node-version
+npm install --global pnpm@10.34.11   # with the Node version in .node-version
 pnpm install
 pnpm check       # the standard, lint, types and tests: run this before you finish. CI runs the same
 pnpm format      # fixes what it can

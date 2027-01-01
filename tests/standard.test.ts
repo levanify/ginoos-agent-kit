@@ -93,7 +93,7 @@ const catalogued = "tests/panels.test.ts";
 const title = "The home view asks for an item by its name";
 
 /** The step that sees whether all others passed. */
-const GATE = `- run: '[[ "$PLAN $PART" =~ `;
+const GATE = `- run: '[[ "$PLAN $PART" = "success success" || ( "$PLAN $PART" = "success skipped" && "$JOBS" = "[]" ) ]]'`;
 const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   "a long file": [/src\/new\.ts[\s\S]*700 lines/, ({ edit }) => edit("src/new.ts", () => long)],
   "a long file with a limit of its own": [
@@ -250,10 +250,10 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       ),
   ],
   "a slow job": [
-    /Give the job `part`/,
+    /Give the job `plan`/,
     ({ edit }) =>
       edit(".github/workflows/ci.yml", (text) =>
-        text.replace("timeout-minutes: 10", "timeout-minutes: 60"),
+        text.replace("timeout-minutes: 5", "timeout-minutes: 60"),
       ),
   ],
   "a required job that runs nothing": [

@@ -1,0 +1,53 @@
+name: Prepare a part
+description: Node, pnpm, the libraries of one part, the packages it uses, and the tools it says it needs under `ci`.
+inputs:
+  folder:
+    description: The folder of the part. `.` is Kit.
+    default: .
+  needs:
+    description: Tools of the runner, separated by spaces.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+    - id: store
+      shell: bash
+      env:
+        FOLDER: ${{ inputs.folder }}
+      run: |
+        echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+        echo "part=$(echo "${FOLDER/#./kit}" | tr / -)" >> "$GITHUB_OUTPUT"
+    # One store for each part, because all together are 3.4 GB. Only `main` writes, and every pull request can read that.
+    - if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.store.outputs.part }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.store.outputs.part }}-
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ steps.store.outputs.part }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - shell: bash
+      env:
+        FOLDER: ${{ inputs.folder }}
+      run: scripts/install.sh "$FOLDER"
+    - if: contains(inputs.needs, 'ffmpeg') || contains(inputs.needs, 'poppler')
+      shell: bash
+      env:
+        NEEDS: ${{ inputs.needs }}
+      run: |
+        names=$(echo "$NEEDS" | tr ' ' '\n' | sed -n 's/^ffmpeg$/ffmpeg/p; s/^poppler$/poppler-utils/p')
+        get() { sudo apt-get install --yes --no-install-recommends $names; }
+        get || (sudo apt-get update && get)
+    # The sandbox of Harness makes user namespaces, which Ubuntu forbids to most programs.
+    - if: contains(inputs.needs, 'namespaces')
+      shell: bash
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+    - if: contains(inputs.needs, 'engine')
+      uses: ./products/office/.github/actions/engine

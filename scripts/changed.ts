@@ -4,80 +4,138 @@
  *   pnpm check:changed                     runs `check` of each part that differs from origin/main
  *   node scripts/changed.ts --list        only names them, each with the reason
  *   node scripts/changed.ts --jobs        the jobs for CI, as JSON. With --all for every part, with --nightly for the night
- * A part says what it can do by the names of its scripts. See JOBS.
+ *   node scripts/changed.ts --lost        the jobs that `main` has and this change would take away. CI refuses them
+ * A part says what it can do by the names of its scripts, see JOBS, and what these need under `ci` in its package.json.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { parse } from "yaml";
-import { closure, folderOf, git, isShared, type Manifest, type Parts, parts } from "./parts.ts";
+import { posix } from "node:path";
+import {
+  git,
+  isShared,
+  type Job,
+  type Manifest,
+  ownerOf,
+  type Packages,
+  packagesAt,
+  packagesHere,
+  partOf,
+  partsOf,
+  usersOf,
+} from "./parts.ts";
 
 type Kind = "dependencies" | "devDependencies" | "optionalDependencies";
+type Edges = Record<string, string>;
 export interface Lock {
   settings?: unknown;
   overrides?: unknown;
+  patchedDependencies?: unknown;
   importers?: Record<string, { [kind in Kind]?: Record<string, { version: string }> }>;
   packages?: Record<string, { resolution?: unknown }>;
-  snapshots?: Record<
-    string,
-    { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> }
-  >;
+  snapshots?: Record<string, { dependencies?: Edges; optionalDependencies?: Edges }>;
 }
 
-/** The scripts of a part that are a job of their own in CI, so that all run side by side. */
+/** The scripts of a part that are a job of their own in CI, so that all run side by side. `check` comes first, because it finds most. */
 export const JOBS = [
   "check",
-  "test:browser",
   "test:postgres",
+  "test:browser",
   "test:package",
   "test:image",
+  "test:containers",
+  "test:service",
+  "test:sandbox",
+  "test:infra",
   "test:new",
+  "test:installed",
 ];
-/** What every part is built, checked or released with. */
-const FOR_ALL =
-  /^(\.github\/|scripts\/(standard|bench|deploy|changed|parts|borders)\.m?[jt]s$|\.node-version$|\.npmrc$|pnpm-workspace\.yaml$|tsconfig\.json$|effect\.json$)/;
+/** GitHub refuses more jobs than this in one matrix. */
+const MOST = 256;
+/** What belongs to Kit alone. Everything else at the top counts for every part, also what is new and that nobody thought of. */
+const KITS =
+  /^((src|tests|pilot|evals|docs|scripts\/join)\/|scripts\/(plugins|siblings|fleet|image|pack)\.\w+$|[^/]+\.md$|(Dockerfile|compose\.yaml|LICENSE|\.env\.example|\.dockerignore|biome\.json|catalogue\.json|standard\.json)$)/;
+/** What judges the code, and does not change how it runs. So every part runs `check` and nothing more. */
+const JUDGES = /^scripts\/(standard|imports|borders|parts|bench)\.\w+$/;
+/** Words and pictures about the code. `check` reads some of them. In these folders they are part of the program. */
+const WORDS =
+  /^(?!(.*\/)?(src|assets|skills|plugins?|web|app|public)\/).*(\.(md|png|jpe?g|svg|gif)|(^|\/)LICENSE)$/;
+/** What stays in a package, and reaches nobody who uses it. */
+const INSIDE = /(^|\/)(tests?|evals|docs|e2e)\/|\.(test|spec)\./;
+
+export interface Hit {
+  why: string;
+  /** Only `check`, or every job that the part has. */
+  only: "check" | "all";
+}
+export interface Change {
+  files: string[];
+  now: Packages;
+  /** The packages before the change. What is gone is only there. */
+  before?: Packages;
+  locks?: [Lock, Lock];
+  manifests?: [Manifest, Manifest];
+  workspaces?: [object, object];
+}
 
 /** Each part that the changed files can break, with the first reason. */
-export function affected(
-  all: Parts,
-  files: string[],
-  { locks, manifests }: { locks?: [Lock, Lock]; manifests?: [Manifest, Manifest] } = {},
-) {
-  const found = new Map<string, string>();
-  const add = (folder: string, why: string) => found.has(folder) || found.set(folder, why);
-  const everyone = (why: string) => {
-    for (const folder of all.keys()) if (!isShared(folder)) add(folder, why);
+export function affected({ files, now, before = now, locks, manifests, workspaces }: Change) {
+  const found = new Map<string, Hit>();
+  const here = partsOf(now);
+  const add = (folder: string, why: string, only: Hit["only"] = "all") => {
+    const part = partOf(folder === "." ? folder : `${folder}/`);
+    // The shared packages are tested with Kit, at the top. A part that is gone has nothing left to check, but Kit has.
+    const where = isShared(part) || !here.has(part) ? "." : part;
+    const old = found.get(where);
+    if (!old || (old.only === "check" && only === "all")) found.set(where, { why, only });
+  };
+  const everyone = (why: string, only: Hit["only"] = "all") => {
+    for (const part of here) if (!isShared(part)) add(part, why, only);
+  };
+  const differs = (pair: [object, object] | undefined, keys: (key: string) => boolean) => {
+    if (!pair) return true;
+    const some = (side: object) =>
+      JSON.stringify(
+        Object.entries(side)
+          .filter(([key]) => keys(key))
+          .sort(),
+      );
+    return some(pair[0]) !== some(pair[1]);
   };
   for (const path of files) {
-    const folder = folderOf(path);
-    if (isShared(folder)) {
-      // The shared packages are tested with Kit, at the top.
-      add(".", path);
-      for (const each of all.keys())
-        if (!isShared(each) && closure(all, each).has(folder)) add(each, path);
+    const part = partOf(path);
+    if (part !== ".") {
+      add(part, path, WORDS.test(path) ? "check" : "all");
+      if (WORDS.test(path) || INSIDE.test(path.slice(part.length))) continue;
+      for (const all of [now, before]) {
+        const owner = ownerOf(all, path);
+        if (owner === undefined) continue;
+        // What stands at the top of a product, such as its tsconfig.json, goes into the build of each package below.
+        const changed =
+          owner === part && /^tsconfig[^/]*\.json$|^effect\.json$/.test(posix.basename(path))
+            ? [...all.keys()].filter((folder) => partOf(folder) === part)
+            : [owner];
+        for (const user of usersOf(all, changed)) add(user, path);
+      }
     } else if (path === "pnpm-lock.yaml") {
-      for (const each of all.keys())
-        if (!isShared(each) && (!locks || used(locks[0], each) !== used(locks[1], each)))
-          add(each, path);
-      if (locks)
-        for (const each of all.keys())
-          if (isShared(each) && used(locks[0], each) !== used(locks[1], each)) add(".", path);
-    } else if (
-      path === "package.json" &&
-      (!manifests ||
-        ["packageManager", "pnpm", "engines"].some(
-          (key) => JSON.stringify(manifests[0][key]) !== JSON.stringify(manifests[1][key]),
-        ))
-    )
-      everyone(path);
-    else if (FOR_ALL.test(path)) everyone(path);
-    // A product that is gone has nothing left to check, but Kit has.
-    else add(all.has(folder) ? folder : ".", path);
+      for (const each of here)
+        if (!locks || used(locks[0], each) !== used(locks[1], each)) add(each, path);
+    } else if (path === "pnpm-workspace.yaml") {
+      // Which versions a part gets, and which folders are linked, is in the lockfile.
+      if (differs(workspaces, (key) => !["packages", "catalog", "catalogs"].includes(key)))
+        everyone(path);
+      else add(".", path, "check");
+    } else if (path === "package.json") {
+      if (differs(manifests, (key) => ["packageManager", "pnpm", "engines"].includes(key)))
+        everyone(path);
+      else add(".", path);
+    } else if (KITS.test(path)) add(".", path, WORDS.test(path) ? "check" : "all");
+    else everyone(path, JUDGES.test(path) ? "check" : "all");
   }
   return found;
 }
 
 /** All versions in the lockfile that a part gets, as one text. What a shared package needs only for its own tests counts for that package. */
-function used(lock: Lock, folder: string) {
+function used(lock: Lock, part: string) {
   const seen = new Set<string>();
   const visit = (key: string) => {
     if (seen.has(key)) return;
@@ -86,75 +144,173 @@ function used(lock: Lock, folder: string) {
     for (const [name, version] of Object.entries({ ...dependencies, ...optionalDependencies }))
       visit(lock.snapshots?.[version] ? version : `${name}@${version}`);
   };
+  const entered = new Map<string, number>();
   const importer = (at: string, kinds: readonly Kind[]) => {
+    if ((entered.get(at) ?? 0) >= kinds.length) return;
+    entered.set(at, kinds.length);
+    // A link is the way from this importer to the other one.
     for (const kind of kinds)
       for (const [name, { version }] of Object.entries(lock.importers?.[at]?.[kind] ?? {}))
-        if (version.startsWith("link:")) {
-          const shared = `packages/${version.split("/").at(-1)}`;
-          if (!seen.has(shared)) {
-            seen.add(shared);
-            importer(shared, ["dependencies", "optionalDependencies"]);
-          }
-        } else visit(lock.snapshots?.[version] ? version : `${name}@${version}`);
+        if (version.startsWith("link:"))
+          importer(posix.normalize(posix.join(at, version.slice("link:".length))), [
+            "dependencies",
+            "optionalDependencies",
+          ]);
+        else visit(lock.snapshots?.[version] ? version : `${name}@${version}`);
   };
-  importer(folder, ["dependencies", "devDependencies", "optionalDependencies"]);
+  for (const at of Object.keys(lock.importers ?? {}))
+    if (at === part || (at !== "." && partOf(`${at}/`) === part))
+      importer(at, ["dependencies", "devDependencies", "optionalDependencies"]);
   const resolutions = [...seen].map(
     (key) => `${key} ${JSON.stringify(lock.packages?.[key.replace(/\(.*/, "")]?.resolution ?? "")}`,
   );
-  return [
-    JSON.stringify(lock.overrides ?? {}),
-    JSON.stringify(lock.settings ?? {}),
-    ...resolutions.sort(),
-  ].join("\n");
+  const settings = [lock.overrides, lock.settings, lock.patchedDependencies].map((each) =>
+    JSON.stringify(each ?? {}),
+  );
+  return [...settings, ...resolutions.sort()].join("\n");
 }
 
-export function jobs(all: Parts, folders: Iterable<string>, names: string[]) {
-  return [...folders].flatMap((folder) =>
-    names
-      .filter((name) => all.get(folder)?.manifest.scripts?.[name])
-      .map((script) => ({ part: folder === "." ? "kit" : folder.split("/")[1], folder, script })),
+export interface Run {
+  /** What the list of jobs on GitHub shows. */
+  name: string;
+  part: string;
+  folder: string;
+  script: string;
+  needs: string;
+  postgres: string;
+  shard: string;
+  minutes: number;
+}
+export function jobs(
+  all: Packages,
+  hits: Iterable<readonly [string, Hit]>,
+  isNight = false,
+): Run[] {
+  const runs = [...hits].flatMap(([folder, { only }]) => {
+    const { scripts = {}, ci = {} } = all.get(folder)?.manifest ?? {};
+    const part = folder === "." ? "kit" : (folder.split("/")[1] ?? folder);
+    for (const name of Object.keys(ci))
+      if (!scripts[name])
+        throw Error(`${folder}/package.json: "ci" names ${name}, and there is no such script.`);
+    const names = isNight
+      ? Object.keys(scripts).filter((name) => /^nightly:|^test:nightly$/.test(name))
+      : JOBS.filter((name) => scripts[name] && (only === "all" || name === "check"));
+    return names
+      .flatMap((name) => (isNight ? [name] : (ci[name]?.split ?? [name])))
+      .flatMap((script) => {
+        const {
+          needs = [],
+          postgres = script === "test:postgres" ? "pgvector/pgvector:pg18" : "",
+          shards = 1,
+          minutes = 60,
+        }: Job = ci[script] ?? {};
+        return Array.from({ length: shards }, (_, at) => {
+          const shard = shards > 1 ? `${at + 1}/${shards}` : "";
+          return {
+            name: [part, script, shard].filter(Boolean).join(" "),
+            part,
+            folder,
+            script,
+            needs: needs.join(" "),
+            postgres,
+            shard,
+            minutes: isNight ? minutes : 10,
+          };
+        });
+      });
+  });
+  // `check` of every part starts before anything else, because GitHub starts them in this order.
+  runs.sort(
+    (a, b) => Number(!a.script.startsWith("check")) - Number(!b.script.startsWith("check")),
   );
+  if (runs.length > MOST)
+    throw Error(
+      `${runs.length} jobs, and GitHub runs at most ${MOST} of one matrix. Put some together.`,
+    );
+  return runs;
+}
+/** The jobs of parts that are still here, which were there before and are not any more. */
+export function lost(before: Packages, now: Packages) {
+  const every = (all: Packages) =>
+    jobs(
+      all,
+      [...partsOf(all)]
+        .filter((part) => !isShared(part))
+        .map((part) => [part, { why: "", only: "all" }] as const),
+    );
+  const have = new Set(every(now).map(({ folder, script }) => `${folder} ${script}`));
+  return [
+    ...new Set(
+      every(before)
+        .filter(({ folder }) => now.has(folder))
+        .map(({ folder, script }) => `${folder} ${script}`),
+    ),
+  ].filter((each) => !have.has(each));
 }
 
 if (import.meta.main) {
   const has = (flag: string) => process.argv.includes(flag);
-  const all = parts();
-  const sides = [...all.keys()].filter((folder) => !isShared(folder));
-  let found = new Map(sides.map((folder) => [folder, "everything was asked for"]));
+  const now = packagesHere();
+  const everything = [...partsOf(now)]
+    .filter((part) => !isShared(part))
+    .map((part): [string, Hit] => [part, { why: "everything was asked for", only: "all" }]);
+  let found = new Map(everything);
   if (!has("--all") && !has("--nightly")) {
     // A clone of one branch does not know `main`. Without a network, the one from before has to do.
     try {
-      git("fetch", "--quiet", "origin", "+main:refs/remotes/origin/main");
+      if (!process.env.BASE) git("fetch", "--quiet", "origin", "+main:refs/remotes/origin/main");
     } catch {}
-    const base = git("merge-base", process.env.BASE ?? "origin/main", "HEAD").trim();
-    const files = [
-      ...git("diff", "--name-only", "--no-renames", "-z", base).split("\0"),
-      ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0"),
-    ].filter(Boolean);
+    const main = process.env.BASE || "origin/main";
+    if (has("--lost")) {
+      // In a pull request GitHub checks out the merge with `main`. So what is new on `main` is there too.
+      const gone = lost(packagesAt(main), now);
+      for (const each of gone)
+        console.error(
+          `${each}: \`main\` runs this, and the change takes it away. Keep the script, or ask the owner.`,
+        );
+      process.exit(gone.length ? 1 : 0);
+    }
+    const base = git("merge-base", main, "HEAD").trim();
+    const before = packagesAt(base);
+    // Without `--no-renames` git names only the new place of a file that moved.
+    const files = git("diff", "--name-only", "--no-renames", "-z", base)
+      .split("\0")
+      .filter(Boolean);
+    files.push(
+      ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean),
+    );
     const both = <T>(path: string, read: (text: string) => T): [T, T] => [
       read(git("show", `${base}:${path}`)),
       read(existsSync(path) ? readFileSync(path, "utf8") : "{}"),
     ];
-    found = affected(all, files, {
+    // Only here, so that the judge can run `--lost` without an install.
+    const { parse } = await import("yaml");
+    found = affected({
+      files,
+      now,
+      before,
       ...(files.includes("pnpm-lock.yaml") && {
         locks: both("pnpm-lock.yaml", (text): Lock => parse(text)),
       }),
       ...(files.includes("package.json") && {
         manifests: both("package.json", (text): Manifest => JSON.parse(text)),
       }),
+      ...(files.includes("pnpm-workspace.yaml") && {
+        workspaces: both("pnpm-workspace.yaml", (text): object => parse(text)),
+      }),
     });
   }
-  if (has("--jobs"))
-    console.log(
-      JSON.stringify(jobs(all, found.keys(), has("--nightly") ? ["test:nightly"] : JOBS)),
-    );
+  if (has("--jobs")) console.log(JSON.stringify(jobs(now, found, has("--nightly"))));
   else {
-    for (const [folder, why] of found) console.log(`${folder === "." ? "Kit" : folder}: ${why}`);
+    for (const [folder, { why, only }] of found)
+      console.log(
+        `${folder === "." ? "Kit" : folder}${only === "check" ? " (only `check`)" : ""}: ${why}`,
+      );
     if (!found.size) console.log("Nothing changed.");
     if (!has("--list")) {
       const run = (...args: string[]) => spawnSync("pnpm", args, { stdio: "inherit" }).status === 0;
       const failed: string[] = [];
-      // What a product imports of the shared packages is their build.
+      // What a product imports of another package is its build.
       if (!run("run", "build:packages")) failed.push("packages");
       if (!run("run", "borders")) failed.push("the borders");
       for (const folder of found.keys())

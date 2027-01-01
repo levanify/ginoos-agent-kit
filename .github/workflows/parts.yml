@@ -1,0 +1,50 @@
+name: Parts
+# Runs a list of jobs that `scripts/changed.ts --jobs` made. Each is one script of one part.
+on:
+  workflow_call:
+    inputs:
+      jobs:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.jobs) }}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.minutes }}
+    services:
+      postgres:
+        # Without a name, GitHub starts none.
+        image: ${{ matrix.postgres }}
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every commit, without the old contents of the files, for whoever asks git what a branch changes.
+          fetch-depth: ${{ contains(matrix.needs, 'history') && '0' || '1' }}
+          filter: ${{ contains(matrix.needs, 'history') && 'blob:none' || '' }}
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          folder: ${{ matrix.folder }}
+          needs: ${{ matrix.needs }}
+      # The same script that an agent runs.
+      - run: |
+          # Only for a job that has a server: tests take an empty address for one that does not answer.
+          if [ -n "$POSTGRES" ]; then export TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres; fi
+          pnpm -C "$FOLDER" run "$SCRIPT"
+        env:
+          FOLDER: ${{ matrix.folder }}
+          SCRIPT: ${{ matrix.script }}
+          SHARD: ${{ matrix.shard }}
+          POSTGRES: ${{ matrix.postgres }}
+          # The runner has Chrome, so nothing is downloaded.
+          CHROMIUM: /usr/bin/google-chrome
+          PRODUCER_HEADLESS_SHELL_PATH: /usr/bin/google-chrome
