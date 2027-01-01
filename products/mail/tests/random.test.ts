@@ -19,7 +19,7 @@ const text = fc
     ),
   )
   .map((parts) => parts.join(""));
-// biome-ignore lint/suspicious/noControlCharactersInRegex: These are the characters that mail cannot carry.
+// oxlint-disable-next-line eslint/no-control-regex -- These are the characters that mail cannot carry.
 const writable = text.map((s) => s.replace(/[\u0000-\u0009\u000b-\u001f\u007f\ufeff]/g, ""));
 
 test("text that becomes HTML and text again is the same text", async () => {

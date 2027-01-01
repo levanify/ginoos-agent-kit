@@ -149,14 +149,19 @@ type Box = Mailbox["box"];
 
 /** What can happen after a first request to send. */
 const events = {
-  "the same request again": async (_, box) => void (await box.send("d", "v1", "first")),
+  "the same request again": async (_, box) => {
+    await box.send("d", "v1", "first");
+  },
   "the same request twice at once": async (_, box) => {
     const send = () => box.send("d", "v1", "first").catch((e: Error) => e.message);
     assert.deepEqual(...((await Promise.all([send(), send()])) as [unknown, unknown]));
   },
-  "the same draft under another key": async (_, box) => void (await box.send("d", "v1", "second")),
-  "the first key for a newer draft": async (m, box) =>
-    void (await box.send("d", m.revision(), "first")),
+  "the same draft under another key": async (_, box) => {
+    await box.send("d", "v1", "second");
+  },
+  "the first key for a newer draft": async (m, box) => {
+    await box.send("d", m.revision(), "first");
+  },
   "an edit, a review and Send now": async (m, box) => {
     const saved = await box.drafts.save({
       ...input,
@@ -166,8 +171,12 @@ const events = {
     });
     await box.send("d", saved.revision, "edited " + saved.revision);
   },
-  "a look at the state": async (_, box) => void (await box.status("first")),
-  "a sync": async (_, box) => void (await box.sync()),
+  "a look at the state": async (_, box) => {
+    await box.status("first");
+  },
+  "a sync": async (_, box) => {
+    await box.sync();
+  },
   "the message appears in Sent": async (m) => m.appear(),
   [reconnected]: async (m, box) => {
     await box.disconnect();
@@ -241,7 +250,9 @@ test("a message is delivered at most once in any longer story", async () => {
     events: fc.array(fc.constantFrom(...names), { minLength: 3, maxLength: 9 }),
   });
   await fc.assert(
-    fc.asyncProperty(story, async (s) => void (await follow(s.provider, s.first, s.events))),
+    fc.asyncProperty(story, async (s) => {
+      await follow(s.provider, s.first, s.events);
+    }),
     { numRuns: runs },
   );
 });

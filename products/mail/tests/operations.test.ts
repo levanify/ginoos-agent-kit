@@ -12,7 +12,7 @@ import {
   type Submission,
 } from "../src/sdk.ts";
 import type { createMail } from "../src/sdk.ts";
-import { browserOf, client, input, must, setup, whoOf } from "./helpers.ts";
+import { browserOf, client, input, must, setup, whoOf, withHeaders } from "./helpers.ts";
 import { operation } from "./promised.ts";
 
 type Mail = ReturnType<typeof createMail>;
@@ -106,7 +106,7 @@ const examples: Record<Name, Example> = {
   "account.sync": {
     run: (mail, { a }) => mail.account(a.id).sync(),
     async proves(_, { a, db }) {
-      assert.ok(Date.now() - (await db.account(whoOf(a), a.id)).synced < 60000);
+      assert.ok((await db.account(whoOf(a), a.id)).synced > a.synced);
     },
   },
   "account.open": {
@@ -213,14 +213,10 @@ for (const [name, { run, proves, again = proves, own }] of Object.entries(exampl
     await assert.rejects(run(browserOf(k.app), k), refuses(401));
     const agent = browserOf({
       request: (url: string, init: RequestInit) =>
-        k.app.request(url, {
-          ...init,
-          headers: {
-            ...init.headers,
-            cookie: "",
-            authorization: "Bearer " + k.people.allow(k.one.id),
-          },
-        }),
+        k.app.request(
+          url,
+          withHeaders(init, { cookie: "", authorization: "Bearer " + k.people.allow(k.one.id) }),
+        ),
     } as typeof k.app);
     await assert.rejects(run(agent, k), refuses(401));
     // Somebody who left the organization has nothing any more of what they connected there, also not in another one.

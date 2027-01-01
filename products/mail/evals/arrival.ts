@@ -18,7 +18,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mock } from "node:test";
 import { setImmediate as turn } from "node:timers/promises";
 import { createMail, type Folder, type Provider, type Query } from "../src/sdk.ts";
 
@@ -50,8 +49,13 @@ function random(seed: number) {
 let now = Date.UTC(2026, 5, 1, 8);
 let activity = 0;
 let asking = 0;
-let broken: unknown;
-mock.timers.enable({ apis: ["Date"], now });
+let broken: Error | undefined;
+const asError = (error: unknown) =>
+  error instanceof Error ? error : new Error(String(error), { cause: error });
+globalThis.Date = new Proxy(Date, {
+  construct: (real, given, made) => Reflect.construct(real, given.length ? given : [now], made),
+  get: (real, name) => (name === "now" ? () => now : Reflect.get(real, name)),
+});
 type Timer = { at: number; every: number | undefined; run: () => void };
 const timers = new Set<Timer>();
 function timer(run: () => void, wait = 0, every?: number) {
@@ -99,7 +103,6 @@ async function play(finished: () => boolean) {
     if (ready.length) continue;
     now = Math.max(now, Math.min(...[...timers].map(({ at }) => at)));
     assert(now < end, "Mail is still missing after a week");
-    mock.timers.setTime(now);
     for (const one of [...timers].filter(({ at }) => at <= now)) {
       if (one.every) one.at += one.every;
       else timers.delete(one);
@@ -343,7 +346,7 @@ globalThis.fetch = async (input, init = {}) => {
     return Response.json(answer);
   } catch (error) {
     // The server would only note that the provider is unavailable.
-    broken ??= error;
+    broken ??= asError(error);
     throw error;
   }
 };
@@ -511,7 +514,7 @@ try {
   let done = false;
   void Promise.all(boxes.map(live)).then(
     () => (done = true),
-    (error: unknown) => (broken ??= error),
+    (error: unknown) => (broken ??= asError(error)),
   );
   await play(() => done);
   const result = {

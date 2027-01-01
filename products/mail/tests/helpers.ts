@@ -73,6 +73,16 @@ after(async () => {
     await remove();
   }
 });
+/**
+ * Lets whatever runs beside the test go on. The database answers in the order in which it was asked, so others have got
+ * what they asked for meanwhile, however slow this computer is.
+ */
+export async function giveWay({ db }: Store) {
+  for (let i = 0; i < 40; i++) {
+    await db.run("SELECT 1");
+    await new Promise(setImmediate);
+  }
+}
 /** What 30 seconds do after a server ended in the middle of its work: its mailboxes are free again. */
 export async function unclaimed(url: string) {
   const db = await Store.open({ url, key });
@@ -100,16 +110,19 @@ export const inputs = (id: string, revision: string, thread: string) =>
     status: { key: "k" },
     update: { ids: [id], action: { type: "trash" } },
   }) satisfies Record<(typeof operation.options)[number], unknown>;
+/** What a request has, and these headers too. */
+export const withHeaders = (init: RequestInit | undefined, more: Record<string, string>) => {
+  const headers = new Headers(init?.headers);
+  for (const [name, value] of Object.entries(more)) headers.set(name, value);
+  return { ...init, headers };
+};
 type App = { request: (url: string, init?: RequestInit) => Promise<Response> };
 /** The SDK as somebody's browser uses it: over HTTP, keeping the cookies that the server sets. */
 export function browserOf(app: App, cookie = "") {
   return createMail({
     baseUrl: origin,
     fetch: async (url, init) => {
-      const res = await app.request(String(url), {
-        ...init,
-        headers: { ...init?.headers, cookie },
-      });
+      const res = await app.request(String(url), withHeaders(init, { cookie }));
       const set = res.headers.get("set-cookie")?.split(";")[0];
       if (set) cookie = [cookie, set].filter(Boolean).join("; ");
       return res;

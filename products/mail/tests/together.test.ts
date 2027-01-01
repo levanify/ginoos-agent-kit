@@ -12,6 +12,7 @@ import {
   browserOf,
   client,
   fake,
+  giveWay,
   grant,
   header,
   input,
@@ -22,7 +23,7 @@ import {
   post,
 } from "./helpers.ts";
 import { backgroundSync } from "./promised.ts";
-import { appFor } from "./promised.ts";
+import { appFor, newAccount } from "./promised.ts";
 import { Service } from "./promised.ts";
 import { mime } from "./promised.ts";
 import { Store } from "./promised.ts";
@@ -50,7 +51,7 @@ async function strict(expires: number) {
       live.renewals++;
       live.refresh = right ? "refresh-" + live.renewals : "none";
       live.access = right ? "access-" + live.renewals : "none";
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await giveWay(m.db);
       if (!right) return new Response(null, { status: 400 });
       return json({ access_token: live.access, refresh_token: live.refresh, expires_in: 3600 });
     }
@@ -92,7 +93,7 @@ test("requests that need a new token at the same moment share a renewal that fai
   const m = await fake("gmail", async (path) => {
     if (path !== "/token") return absent();
     asked++;
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await giveWay(m.db);
     return new Response(null, { status: 503 });
   });
   await m.db.change(m.a, { grant: { ...grant, expires: 0 } });
@@ -120,7 +121,7 @@ test("eight requests to send one draft, on two servers, deliver it once", async 
   const m = await fake("gmail", async (path) => {
     if (path === "/drafts/send") {
       deliveries++;
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await giveWay(m.db);
       return json({ id: "sent" });
     }
     const payload = { headers: [{ name: "From", value: input.from }] };
@@ -142,7 +143,7 @@ test("eight requests to send one draft, on two servers, deliver it once", async 
 
 test("the background syncs of two servers sync a mailbox once", async () => {
   const m = await fake("gmail", async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await giveWay(m.db);
     return json({ historyId: "1" });
   });
   const other = await another(m);
@@ -199,11 +200,14 @@ test("changes of different fields at the same moment all stay", async () => {
 });
 
 test("a mailbox waits for the server that works with it, and is free again when that one stopped", async () => {
-  const { db, a, who, box } = await fake("gmail", () => json({ historyId: "1" }));
+  const { db, a, one, who, box, sdk } = await fake("gmail", () => json({ historyId: "1" }));
+  const free = newAccount(one.id, "gmail", "free@example.com", grant);
+  await db.insert(free);
   const stopped = await db.claim(who, a.id);
   let synced = false;
   const sync = box.sync().then(() => (synced = true));
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  // Another mailbox, whose sync began later, is done.
+  await sdk.account(free.id).sync();
   assert.equal(synced, false);
   // As it is 30 seconds after a server went away.
   await db.db.run("UPDATE accounts SET busy_until = now() - interval '1 second'");
@@ -211,7 +215,13 @@ test("a mailbox waits for the server that works with it, and is free again when 
   // The one that was slow and not gone must not free what another server holds now.
   const { release } = await db.claim(who, a.id);
   await stopped.release();
-  assert.ok((await db.db.one<{ by: string | null }>("SELECT busy_by AS by FROM accounts"))?.by);
+  assert.ok(
+    (
+      await db.db.one<{ by: string | null }>("SELECT busy_by AS by FROM accounts WHERE id = $1", [
+        a.id,
+      ])
+    )?.by,
+  );
   await release();
 });
 

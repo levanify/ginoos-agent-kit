@@ -2,11 +2,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { People } from "@agent-access/client/effect";
 import { Context, Effect, Exit, Layer, Redacted, References, Scope } from "effect";
 import { TestClock } from "effect/testing";
-import { Background, clock } from "../src/background.ts";
+import { backgroundLayer, clock } from "../src/background.ts";
 import { AccountId } from "../src/inputs.ts";
 import { mail } from "../src/layers.ts";
 import { Mailboxes } from "../src/mailbox.ts";
@@ -14,6 +13,7 @@ import { Database, type DatabaseError, Store } from "../src/store.ts";
 import {
   client,
   fake,
+  giveWay,
   grant,
   input,
   key,
@@ -33,11 +33,11 @@ const faults = {
   "a database that fails once": (db) => Effect.andThen(db.run(goesAway), Effect.never),
   "a service that never answers": () => Effect.never,
 } satisfies Record<string, Fault>;
-/** Lets time go by. The clock is pretended and the database is real, so it gets a moment after each step. */
-const pass = Effect.fnUntraced(function* (seconds: number) {
+/** Lets time go by. The clock is pretended and the database is real, so the work goes on after each step. */
+const pass = Effect.fnUntraced(function* (db: Promised, seconds: number) {
   for (let i = 0; i < seconds / 10; i++) {
     yield* TestClock.adjust("10 seconds");
-    yield* Effect.promise(() => pause(20));
+    yield* Effect.promise(() => giveWay(db));
   }
 });
 const silently = Effect.provideService(References.MinimumLogLevel, "None");
@@ -69,7 +69,7 @@ async function office({ answer = () => Response.json({ historyId: "1" }), ...giv
       given.storeOf?.(db.real, Context.get(db.context, Database)) ?? db.real,
     ),
     known = people.people;
-  const parts = Background.layer.pipe(
+  const parts = backgroundLayer.pipe(
     Layer.provideMerge(mail({ setup: { origin, push: {}, clients: { gmail } }, fetch: fetched })),
     Layer.provideMerge(Layer.provideMerge(kept, Layer.succeedContext(db.context))),
     Layer.provideMerge(
@@ -88,7 +88,7 @@ async function office({ answer = () => Response.json({ historyId: "1" }), ...giv
   return {
     ...{ db, ann, ben, work },
     begin: () => work(Effect.asVoid(Layer.buildWithScope(clock, scope))),
-    pass: (seconds: number) => work(pass(seconds)),
+    pass: (seconds: number) => work(pass(db, seconds)),
     /** Whose mailbox was synced. */
     synced: async () =>
       (await db.accounts()).filter((a) => a.synced > 0).map((a) => a.email.split("@")[0]),
@@ -172,20 +172,20 @@ const renewing = async (fault: Fault) => {
   const kept = Store.make(Redacted.make(key)).pipe(
     Effect.provideService(Database, { ...real, run }),
   );
-  return { a, seen, kept };
+  return { a, db, seen, kept };
 };
 for (const [name, fault] of Object.entries(faults))
   test("a mailbox stays claimed during a long sync, also after " + name, async () => {
-    const { a, seen, kept } = await renewing(fault);
+    const { a, db, seen, kept } = await renewing(fault);
     const work = Effect.gen(function* () {
       const scope = yield* Scope.make(),
         store = yield* kept;
       yield* Scope.provide(store.claim(person("ann"), AccountId.make(a.id)), scope);
-      yield* pass(15);
+      yield* pass(db, 15);
       // The one that failed is made up for before the 30 seconds of the claim are over.
-      yield* pass(14);
+      yield* pass(db, 14);
       const { renewals } = seen;
-      yield* pass(60);
+      yield* pass(db, 60);
       yield* Effect.forkDetach(Scope.close(scope, Exit.void));
       return renewals;
     });
@@ -201,12 +201,14 @@ test("whoever waits for a mailbox hears after a minute that it is busy, and noth
   const use = Mailboxes.use((all) =>
     all.alone(person(o.ann.owner), AccountId.make(o.ann.id), () => Effect.sync(() => ++worked)),
   );
+  let heard: unknown = "waits";
   const waiting = o.work(use).then(
-    () => "worked",
-    (error: unknown) => (error instanceof Error && "code" in error ? error.code : error),
+    () => (heard = "worked"),
+    (error: unknown) => (heard = error instanceof Error && "code" in error ? error.code : error),
   );
   await o.pass(90);
-  assert.equal(await Promise.race([waiting, pause(1000, "waits")]), "busy");
+  assert.equal(heard, "busy");
+  await waiting;
   await release();
   await o.pass(10);
   assert.equal(worked, 0);

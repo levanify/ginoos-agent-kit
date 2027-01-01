@@ -5,7 +5,7 @@ import { type JustMe, layerJustMe, People, type PeopleShape } from "@agent-acces
 import { Context, Effect, Exit, Layer, ManagedRuntime, Redacted, Scope } from "effect";
 import * as accounts from "../src/accounts.ts";
 import { operations, run } from "../src/actions.ts";
-import { Background } from "../src/background.ts";
+import { Background, backgroundLayer, backgroundOfSamples } from "../src/background.ts";
 import * as sample from "../src/demo.ts";
 import type { Push } from "../src/facts.ts";
 import { graph } from "../src/graph.ts";
@@ -92,11 +92,11 @@ export const newAccount = (
 const m = (id: string) => MessageId.make(id);
 const messageOf = (row: Message | Detail) => row as unknown as stored.Kept;
 const sendOf = (s: Submission) => s as unknown as stored.Submission;
-type Begun = Omit<typeof stored.Connecting.Type, "verifier" | "accountId"> & {
+type Begun = Omit<stored.Connecting, "verifier" | "accountId"> & {
   verifier: string;
   accountId?: string | undefined;
 };
-type Parts = Layer.Success<ReturnType<typeof stores.Store.layer>>;
+type Parts = Layer.Success<ReturnType<typeof stores.storeLayer>>;
 type OpenOptions = { url: string; key: Buffer; pool?: number; file?: string };
 
 export class Store {
@@ -112,7 +112,7 @@ export class Store {
     this.real = Context.get(context, stores.Store);
   }
   static async open({ key, ...place }: OpenOptions) {
-    const runtime = ManagedRuntime.make(stores.Store.layer({ ...place, key: Redacted.make(key) }));
+    const runtime = ManagedRuntime.make(stores.storeLayer({ ...place, key: Redacted.make(key) }));
     return new Store(runtime, await runtime.context());
   }
   run<A, E>(work: Effect.Effect<A, E, Parts>) {
@@ -347,8 +347,8 @@ type FileOf = Parameters<ReturnType<typeof graph>["upload"]>[1];
 type Pretended = { readonly people: PeopleShape };
 const builtBackground = (people?: Pretended) => {
   const layer = people
-    ? Layer.provide(Background.layer, Layer.succeed(People, people.people))
-    : Background.ofSamples;
+    ? Layer.provide(backgroundLayer, Layer.succeed(People, people.people))
+    : backgroundOfSamples;
   return Layer.buildWithScope(layer, Scope.makeUnsafe());
 };
 /** One person who has the owner key. */

@@ -10,6 +10,7 @@ import { createServer as listener, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import { createMail, MailError, type Provider, type Submission } from "../src/sdk.ts";
 import { input, key, must, unclaimed } from "./helpers.ts";
 import { mime } from "./promised.ts";
@@ -175,8 +176,7 @@ before(async () => {
     const state = new URL((await one.mail.connect(provider)).url).searchParams.get("state");
     const back = await one.visit("/oauth/" + provider + "?code=x&state=" + state);
     assert.equal(back.headers.get("location"), "/?connected=1");
-    while (!(await one.mail.overview()).accounts[0]?.synced)
-      await new Promise((r) => setTimeout(r, 50));
+    while (!(await one.mail.overview()).accounts[0]?.synced) await pause(50);
     one.child.kill("SIGTERM");
     await one.ended;
     connected[provider] = cwd;
@@ -259,10 +259,16 @@ for (const provider of ["gmail", "outlook"] as const)
       const cwd = join(folder, provider + " stop"),
         { box, url } = await standIn(provider);
       cpSync(must(connected[provider]), cwd, { recursive: true });
-      const { mail, child, ended } = await start(cwd, url);
+      const { mail, visit, child, ended } = await start(cwd, url);
       const id = must((await mail.overview()).accounts[0]).id;
-      box.delivered = () => child.kill("SIGTERM");
-      box.slow = new Promise((r) => setTimeout(r, 300));
+      /** Until the server takes no more requests, as it does when it stops. */
+      const stops = async () => {
+        while (await visit("/").then(Boolean, () => false)) await pause(20);
+      };
+      box.delivered = () => {
+        child.kill("SIGTERM");
+        box.slow = stops();
+      };
       assert.equal((await mail.account(id).send("d", "v1", "first")).state, "submitted");
       await ended;
       assert.equal(child.exitCode, 0);

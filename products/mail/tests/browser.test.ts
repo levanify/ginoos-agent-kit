@@ -6,7 +6,7 @@ import { chromium, type Page } from "playwright";
 import { expect } from "playwright/test";
 import { listen } from "../src/http.ts";
 import { createMail, type Overview } from "../src/sdk.ts";
-import { client, input, origin, must, setup, store } from "./helpers.ts";
+import { client, input, origin, must, setup, store, withHeaders } from "./helpers.ts";
 import { appFor, Service } from "./promised.ts";
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
 const label = (p: Page, name: string) => p.getByLabel(name, { exact: true });
@@ -16,10 +16,7 @@ async function owner(p: Page) {
   const api = createMail({
     baseUrl: new URL(p.url()).origin,
     fetch: (url, init) =>
-      fetch(url, {
-        ...init,
-        headers: { ...init?.headers, cookie: "mailBrowser=" + must(cookie).value },
-      }),
+      fetch(url, withHeaders(init, { cookie: "mailBrowser=" + must(cookie).value })),
   });
   const account = must((await api.overview()).accounts[0]);
   return { ...api, account, box: api.account(account.id) };

@@ -326,7 +326,9 @@ test("whatever happens, one save runs at a time, and only what was reviewed is s
           if (state === "rejected") refused.add(command.key);
           tell({ is: "answered", state, key: "k" + n });
         };
-        for (const [message, how] of story) message === "server" ? answer(how) : tell(message);
+        for (const [message, how] of story)
+          if (message === "server") answer(how);
+          else tell(message);
       },
     ),
     { numRuns: runs * 5 },

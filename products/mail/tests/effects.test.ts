@@ -6,7 +6,17 @@ import { setTimeout as pause } from "node:timers/promises";
 import { Effect, Exit, Layer, Logger, Scope, Tracer } from "effect";
 import { createMail } from "../src/client.ts";
 import { listen } from "../src/http.ts";
-import { client, fake, input, must, origin, setup, signedIn, store } from "./helpers.ts";
+import {
+  client,
+  fake,
+  input,
+  must,
+  origin,
+  setup,
+  signedIn,
+  store,
+  withHeaders,
+} from "./helpers.ts";
 import { appFor, backgroundSync, mime, newAccount, Service } from "./promised.ts";
 
 const raw = await mime({ ...input, subject: "Private subject", text: "Private text" });
@@ -37,6 +47,12 @@ const silent = ({ signal }: RequestInit) =>
 const until = async (check: () => boolean) => {
   while (!check()) await pause(5);
 };
+/** Whether a server still takes requests. */
+const isOpen = (url: string) =>
+  fetch(url).then(
+    () => true,
+    () => false,
+  );
 /** Listens as the program does. */
 async function listening(answer: (request: Request) => Effect.Effect<Response>) {
   const scope = Scope.makeUnsafe();
@@ -87,7 +103,7 @@ test("a browser that leaves in the middle of a send changes nothing about it", a
   await assert.rejects(asked);
   // The server stops now too, and waits for the end of the send.
   const closed = server.close();
-  await pause(50);
+  while (await isOpen(server.url)) await pause(5);
   answered();
   await closed;
   assert.equal((await box.status("key")).state, "submitted");
@@ -265,8 +281,7 @@ test("the SDK for Effect gives the same answers, and says whether there was one"
   const { app, one, a } = await setup();
   const mail = createMail({
     baseUrl: origin,
-    fetch: (url, init) =>
-      app.request(String(url), { ...init, headers: { ...init?.headers, cookie: one.cookie } }),
+    fetch: (url, init) => app.request(String(url), withHeaders(init, { cookie: one.cookie })),
   });
   const run = Effect.runPromise;
   assert.equal((await run(mail.overview())).accounts[0]?.id, a.id);
