@@ -1,5 +1,6 @@
 /** What stands in the middle: the page that was chosen, or what a search finds. */
 import { CalendarDays, Download, Plus, Upload } from "lucide-react";
+import { useState } from "react";
 import type { Workspace } from "../src/model.ts";
 import { search } from "../src/search.ts";
 import { Board } from "../src/views.tsx";
@@ -111,6 +112,7 @@ function Extra({ page, w }: { page: Page; w: Workspace }) {
 }
 
 function Title({ page, name }: { page: Page; name: string }) {
+  const [now] = useState(() => new Date());
   if (page !== "Today")
     return (
       <div>
@@ -121,7 +123,7 @@ function Title({ page, name }: { page: Page; name: string }) {
     <div>
       <small>
         <CalendarDays size={15} />
-        {new Date().toLocaleDateString("en-US", {
+        {now.toLocaleDateString("en-US", {
           weekday: "long",
           month: "long",
           day: "numeric",

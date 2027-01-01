@@ -6,7 +6,7 @@ import { CannotRun } from "./errors.ts";
 import { databaseHere } from "./live.ts";
 import { restrict, review } from "./restriction.ts";
 import { LOCAL, OrganizationId } from "./session.ts";
-import { Stored } from "./stored.ts";
+import { Stored, storedLayer } from "./stored.ts";
 
 const usage = new CannotRun({
   message: `Expected one of
@@ -27,11 +27,14 @@ const start = Effect.gen(function* () {
   if (action !== "review" && !(action === "restrict" && id)) return yield* usage;
   const work = Effect.gen(function* () {
     const rows = (yield* Stored).of(OrganizationId.make(organization));
-    if (action !== "restrict" || !id) return yield* Console.table(yield* rows.read(review));
+    if (action !== "restrict" || !id) {
+      const shown = yield* rows.read(review);
+      return yield* Console.table(shown);
+    }
     yield* rows.write((all) => restrict(all, id, Number(version)));
     yield* Console.log("Restricted linked task to its creator:", id);
   });
   const database = databaseHere({ create: false });
-  yield* Effect.provide(work, Stored.layer.pipe(Layer.provide(database)));
+  yield* Effect.provide(work, storedLayer.pipe(Layer.provide(database)));
 });
 runProduct(start, Layer.empty, { ends: true });

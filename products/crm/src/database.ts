@@ -3,9 +3,9 @@ import type { Database as Open } from "@agent-kit/database/effect";
 import { bridge } from "@agent-kit/product/effect";
 import { Effect, Layer } from "effect";
 import { databaseAt, type Place } from "./live.ts";
-import { Stored } from "./stored.ts";
+import { Stored, storedLayer } from "./stored.ts";
 
-const layerOf = (place: Place) => Stored.layer.pipe(Layer.provideMerge(databaseAt(place)));
+const layerOf = (place: Place) => storedLayer.pipe(Layer.provideMerge(databaseAt(place)));
 type Holds = Stored | Open;
 
 export class Database {

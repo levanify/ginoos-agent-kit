@@ -27,7 +27,7 @@ export class Refused extends Schema.TaggedError<Refused, { readonly brand: uniqu
   {
     code: Code,
     message: Schema.String,
-    status: Schema.Number,
+    status: Schema.Finite,
   },
 ) {}
 /** No answer, or none that can be read. Whether a change was saved is not known, so repeat it with the same key. */
@@ -37,7 +37,7 @@ export class NoAnswer extends Schema.TaggedError<NoAnswer, { readonly brand: uni
     message: Schema.String,
     cause: Schema.Defect(),
     /** Of an answer that came and is none of CRM, such as the page of a proxy. */
-    status: Schema.optional(Schema.Number),
+    status: Schema.optional(Schema.Finite),
   },
 ) {}
 export const noAnswer = (cause: unknown) =>
@@ -93,7 +93,7 @@ export const call = Effect.fn("crm.call")(function* <S extends Schema.Constraint
   );
   const { ok, status } = response;
   const read = Effect.mapError(unreadable(status));
-  const value = yield* read(Schema.decodeUnknownEffect(Json)(text));
+  const value = yield* read(Schema.decodeEffect(Json)(text));
   if (ok) return yield* read(Schema.decodeUnknownEffect(answer)(value));
   const { code, error } = yield* read(Schema.decodeUnknownEffect(Said)(value));
   return yield* new Refused({

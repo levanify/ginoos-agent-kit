@@ -46,7 +46,7 @@ function shown(key: string, value: unknown, r: Draft, members: Member[]) {
   if (key === "ownerId") return members.find((member) => member.id === value)?.name;
   if (key === "amount") return money(r.amount ?? 0, r.currency);
   if (key === "occurredAt") return new Date(String(value)).toLocaleString();
-  return typeof value === "object" ? JSON.stringify(value) : String(value);
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 const edit = (editing: Editing) => tell({ is: "edit", editing });

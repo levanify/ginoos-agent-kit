@@ -217,7 +217,8 @@ const routesOf = <K extends Kind>(kind: K) =>
       errors: saved,
       run: Effect.fn("create")(function* ({ key, data }) {
         const crm = yield* Crm;
-        return yield* crm.create(kind, yield* Effect.fromResult(data), key);
+        const sent = yield* Effect.fromResult(data);
+        return yield* crm.create(kind, sent, key);
       }),
     }),
     action({
@@ -232,7 +233,8 @@ const routesOf = <K extends Kind>(kind: K) =>
       errors: [...saved, Stale],
       run: Effect.fn("update")(function* ({ id, key, data }) {
         const crm = yield* Crm;
-        return yield* crm.update(kind, id, yield* Effect.fromResult(data), key);
+        const sent = yield* Effect.fromResult(data);
+        return yield* crm.update(kind, id, sent, key);
       }),
     }),
   ] as const;
@@ -259,7 +261,8 @@ export const routes = [
     errors: saved,
     run: Effect.fn("import_people")(function* ({ key, data }) {
       const crm = yield* Crm;
-      return yield* crm.importPeople(yield* Effect.fromResult(data), key);
+      const sent = yield* Effect.fromResult(data);
+      return yield* crm.importPeople(sent, key);
     }),
   }),
   action({

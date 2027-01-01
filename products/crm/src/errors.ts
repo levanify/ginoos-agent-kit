@@ -29,6 +29,12 @@ export class AccessAway extends refusal<AccessAway>()("AccessAway", as("unavaila
   readonly anywhere = true;
 }
 
+/** A file of the page is missing. That is a mistake of ours: `pnpm build` makes them all. */
+export class PageMissing extends Schema.TaggedError<
+  PageMissing,
+  { readonly brand: unique symbol }
+>()("PageMissing", { file: Schema.String, cause: Schema.Defect() }) {}
+
 /** Why a program ends before it did anything. It says what whoever started it can do. */
 export class CannotRun extends Schema.TaggedError<CannotRun, { readonly brand: unique symbol }>()(
   "CannotRun",

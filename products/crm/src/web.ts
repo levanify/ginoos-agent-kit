@@ -12,11 +12,11 @@ import {
 import { Context, Effect, Result, Schema } from "effect";
 import type { Sent } from "./actions.ts";
 import {
-  Broken,
   Forbidden,
   Invalid,
   NotFound,
   NotJson,
+  PageMissing,
   SignedOut,
   TooLarge,
   Unsupported,
@@ -30,13 +30,15 @@ import { version } from "./version.ts";
 
 const V1 = "/v1";
 const web = new URL(import.meta.url.endsWith(".ts") ? "../dist/web/" : "../web/", import.meta.url);
-const nowhere = Effect.suspend(() => Effect.fail(new NotFound({ message: "Not found" })));
-/** A file of the page. One that is missing is a mistake of ours: `pnpm build` makes them all. */
+const nowhere = Effect.failSync(() => new NotFound({ message: "Not found" }));
 const pageFile = (name: string) =>
-  Effect.tryPromise({
-    try: () => readFile(new URL(name, web), "utf8"),
-    catch: () => new Broken({ message: `${name} is missing. Build the page.` }),
-  }).pipe(Effect.catchTag("Broken", (error) => Effect.die(error)));
+  // oxlint-disable-next-line kit/no-or-die -- the page is a part of the program, as the code is
+  Effect.orDie(
+    Effect.tryPromise({
+      try: () => readFile(new URL(name, web), "utf8"),
+      catch: (cause) => new PageMissing({ file: name, cause }),
+    }),
+  );
 const CSP =
   "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 const TYPES = { css: "text/css", js: "text/javascript" };
@@ -87,12 +89,11 @@ const bodyOf = Effect.fnUntraced(function* (ask: Ask) {
   if (!ask.header("content-type")?.startsWith("application/json"))
     return Result.fail(new NotJson({ message: "Expected application/json" }));
   const malformed = new Invalid({ message: "Malformed JSON" });
+  const sent = yield* Effect.result(ask.text);
   // One that is too large is no JSON either, but its sender has to know why.
-  return Result.mapError(yield* Effect.result(ask.text), (why) =>
-    why instanceof TooLarge ? why : malformed,
-  ).pipe(
+  return Result.mapError(sent, (why) => (Schema.is(TooLarge)(why) ? why : malformed)).pipe(
     Result.flatMap((text) =>
-      Schema.decodeUnknownResult(Json)(text).pipe(Result.mapError(() => malformed)),
+      Schema.decodeResult(Json)(text).pipe(Result.mapError(() => malformed)),
     ),
   );
 });

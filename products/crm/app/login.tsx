@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import { signIn } from "./browser.ts";
+import { text } from "./forms/fields.tsx";
 
 export const logo = (
   <div className="logo">
@@ -18,7 +19,7 @@ export function Outside({ asksToken, message }: { asksToken: boolean; message: s
         className="panel"
         onSubmit={(event) => {
           event.preventDefault();
-          signIn(String(new FormData(event.currentTarget).get("token")).trim());
+          signIn(text(new FormData(event.currentTarget), "token").trim());
         }}
       >
         {logo}

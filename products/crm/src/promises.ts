@@ -105,10 +105,11 @@ export class CrmClient {
     const { url, organization, member } = this;
     const connection = { url, token: this.#token, organization, member };
     const asked = Effect.flatMap(newId, (fresh) =>
-      call(connection, { method, path, data, key: key ?? fresh }, Schema.Any),
+      call(connection, { method, path, data, key: key ?? fresh }, Schema.Unknown),
     );
     return Effect.runPromise(Effect.result(asked)).then((answer) => {
-      if (Result.isSuccess(answer)) return answer.success;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the caller says what comes back
+      if (Result.isSuccess(answer)) return answer.success as T;
       const { failure } = answer;
       const { message, status } = failure;
       if (failure._tag === "Refused") throw new CrmError(failure.code, message, status);

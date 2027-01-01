@@ -64,7 +64,7 @@ const checked = <S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,
   data: Data,
 ): Result.Result<S["Type"], string> =>
-  Result.mapError(Schema.decodeUnknownResult(schema, reading)(data), (error) =>
+  Result.mapError(Schema.decodeResult(schema, reading)(data), (error) =>
     explain(error)
       .map(({ path, message }) => `${path.join(".")} ${message}`)
       .join(", "),

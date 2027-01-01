@@ -112,7 +112,8 @@ export const membersIn = (rows: Rows) => {
       role = "editor",
       token?: Redacted.Redacted,
     ) {
-      const id = MemberId.make(yield* newId);
+      const fresh = yield* newId;
+      const id = MemberId.make(fresh);
       const given = token ?? (yield* newToken);
       const called = yield* Effect.fromResult(read(Name, name));
       const as = yield* Effect.fromResult(read(Role, role));

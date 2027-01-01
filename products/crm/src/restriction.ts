@@ -37,12 +37,13 @@ export const restrict = Effect.fn("restrict")(function* (rows: Rows, id: string,
     return yield* new Stale({
       message: "Version changed. Review the task again.",
     });
+  const now = yield* DateTime.now;
   const task = {
     ...before,
     private: true,
     ownerId: before.createdBy,
     version: version + 1,
-    updatedAt: DateTime.formatIso(yield* DateTime.now),
+    updatedAt: DateTime.formatIso(now),
   };
   const body = JSON.stringify(task);
   yield* rows.run("UPDATE records SET body=$3 WHERE organization=$1 AND id=$2", [id, body]);

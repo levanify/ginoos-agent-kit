@@ -13,7 +13,10 @@ export interface FormProps<K extends Kind> {
   busy: boolean;
 }
 
-export const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+export const text = (form: FormData, name: string) => {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+};
 /** An empty field takes the value away. */
 export const orNull = (form: FormData, name: string) => text(form, name) || null;
 

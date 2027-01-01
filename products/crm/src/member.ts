@@ -6,7 +6,7 @@ import { CannotRun } from "./errors.ts";
 import { databaseHere } from "./live.ts";
 import { type Members, membersIn } from "./members.ts";
 import { LOCAL, OrganizationId } from "./session.ts";
-import { Stored } from "./stored.ts";
+import { Stored, storedLayer } from "./stored.ts";
 
 const usage = new CannotRun({
   message: `Expected one of
@@ -57,7 +57,7 @@ const start = Effect.gen(function* () {
   const database = databaseHere({ create: command === "add" });
   const print = yield* Effect.flatMap(Stored, (stored) =>
     stored.of(OrganizationId.make(organization)).write((rows) => work(membersIn(rows))),
-  ).pipe(Effect.provide(Stored.layer.pipe(Layer.provide(database))));
+  ).pipe(Effect.provide(storedLayer.pipe(Layer.provide(database))));
   // After the commit, so that nobody is given a token that was not saved.
   yield* print;
 });
