@@ -1,0 +1,94 @@
+{
+  "add_voiceover": {
+    "version": 1,
+    "shape": "9809b551a0400ddb"
+  },
+  "analyze_media": {
+    "version": 1,
+    "shape": "32b4e832124adaf4"
+  },
+  "comment_video": {
+    "version": 1,
+    "shape": "4c8cc1d8da53a97c"
+  },
+  "create_video": {
+    "version": 1,
+    "shape": "4b48b4a9d5c35e0f"
+  },
+  "cut_video": {
+    "version": 1,
+    "shape": "3b4b8a6536081503"
+  },
+  "edit_video": {
+    "version": 1,
+    "shape": "9e7468aca42b91d7"
+  },
+  "import_media": {
+    "version": 1,
+    "shape": "6df2e283183fb856"
+  },
+  "inspect_frame": {
+    "version": 1,
+    "shape": "0525621ee6a31e94"
+  },
+  "inspect_media": {
+    "version": 1,
+    "shape": "960f94459f9cfc0e"
+  },
+  "list_comments": {
+    "version": 1,
+    "shape": "0bc18c6d34677496"
+  },
+  "list_media": {
+    "version": 1,
+    "shape": "0bc18c6d34677496"
+  },
+  "list_videos": {
+    "version": 1,
+    "shape": "f2a1dd2d692531ee"
+  },
+  "open_video": {
+    "version": 1,
+    "shape": "9dbba7759234fb2a"
+  },
+  "read_revision": {
+    "version": 1,
+    "shape": "d75ed6b234a5971b"
+  },
+  "read_subtitles": {
+    "version": 1,
+    "shape": "358344093c57a7f9"
+  },
+  "read_video": {
+    "version": 1,
+    "shape": "0bc18c6d34677496"
+  },
+  "render_status": {
+    "version": 1,
+    "shape": "9dbba7759234fb2a"
+  },
+  "render_video": {
+    "version": 1,
+    "shape": "605a7bdf7490331e"
+  },
+  "resolve_comment": {
+    "version": 1,
+    "shape": "ee03948aba901bf8"
+  },
+  "restore_video": {
+    "version": 1,
+    "shape": "a3e8ef708912858c"
+  },
+  "set_subtitles": {
+    "version": 1,
+    "shape": "4724c9eaf9205dd5"
+  },
+  "start_render": {
+    "version": 1,
+    "shape": "906c3f2e549e26d9"
+  },
+  "video_history": {
+    "version": 1,
+    "shape": "0bc18c6d34677496"
+  }
+}

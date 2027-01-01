@@ -1,0 +1,13 @@
+services:
+  video:
+    build: .
+    init: true
+    shm_size: 1gb
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:4800:4800"
+    volumes:
+      - video:/srv/video/data
+volumes:
+  video:
