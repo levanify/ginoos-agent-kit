@@ -34,14 +34,14 @@ const html = (page: object, status = 200) =>
 const to = (location: string) => new Response(null, { status: 303, headers: { location } });
 const text = (form: FormData, name: string) => String(form.get(name));
 
+const isShown = (error: No): error is Extract<No, { status: number }> =>
+  error._tag !== "Respond" && "status" in error;
 /** What goes wrong at a page is a page too. */
 const page =
   <R,>(answer: (ask: Ask) => Effect.Effect<Response, No, R>) =>
   (ask: Ask): Effect.Effect<Response, No, R> =>
-    Effect.catch(answer(ask), (error) =>
-      error._tag === "Respond" || !("status" in error)
-        ? Effect.fail(error)
-        : Effect.succeed(html(<NotPossible message={error.message} />, error.status)),
+    Effect.catchIf(answer(ask), isShown, (error) =>
+      Effect.succeed(html(<NotPossible message={error.message} />, error.status)),
     );
 
 const home = Effect.fn("home")(function* ({ request }: Ask) {
