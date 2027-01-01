@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readPeople } from "@agent-access/client";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { startGateway } from "../../agent-harness-sdk/packages/harnesses/src/gateway.ts";
-import { projectOf } from "../../agent-harness-sdk/packages/server/src/people.ts";
-import { connectedProducts } from "../../agent-harness-sdk/packages/server/src/products.ts";
+import { startGateway } from "../products/harness/packages/harnesses/src/gateway.ts";
+import { projectOf } from "../products/harness/packages/server/src/people.ts";
+import { connectedProducts } from "../products/harness/packages/server/src/products.ts";
 import { withSuite } from "./suite.mjs";
 
 await withSuite(19870, async (suite) => {

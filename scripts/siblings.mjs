@@ -21,7 +21,7 @@ const BUILD = {
 };
 const NEEDS = {
   suite: ["tables", "whiteboard", "video"],
-  links: ["harness", "kanban", "crm"],
+  links: ["kanban", "crm"],
   pilot: ["office", "sites"],
 };
 const part = NEEDS[process.argv.slice(2).find((word) => Object.hasOwn(NEEDS, word))];
