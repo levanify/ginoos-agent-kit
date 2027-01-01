@@ -8,7 +8,7 @@ import { CLIENT_JS } from "@agent-sites/client";
 import { findFile, MANIFEST_PATH, typeOf } from "@agent-sites/format";
 import { Effect, Schema } from "effect";
 import { Sites, type SiteWithRole, type Version } from "../../contracts.ts";
-import { refuse } from "../../errors.ts";
+import { type ErrorCode, refuse } from "../../errors.ts";
 import { readData } from "../../page-data.ts";
 import { PREVIEW_HTML, PREVIEW_URI } from "../preview/generated/view.ts";
 import type { PreviewFiles } from "../preview/shared.ts";
@@ -94,6 +94,9 @@ function toBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(at, at + 8_192));
   return btoa(binary);
 }
+
+/** What a page hears. Every other refusal is about what it asked. */
+const STATUS: Partial<Record<ErrorCode, number>> = { not_found: 404, unavailable: 503 };
 
 /** What the page would get from `/_sites/me` and `/_sites/data`, for the person in this chat. */
 const answerPage = Effect.fnUntraced(function* (
@@ -200,7 +203,7 @@ export const previewTools = {
         const answer = yield* Effect.match(answerPage(site, version, path), {
           onSuccess: (body) => ({ status: 200, body: JSON.stringify(body) }),
           onFailure: ({ code, message }) => ({
-            status: code === "not_found" ? 404 : 400,
+            status: STATUS[code] ?? 400,
             body: JSON.stringify({ error: { code, message } }),
           }),
         });

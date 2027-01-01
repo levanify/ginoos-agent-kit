@@ -51,12 +51,16 @@ export class SiteData extends Context.Service<SiteData, { of(siteId: string): Sq
   "@agent-sites/core/ports/SiteData",
 ) {}
 
+/**
+ * Files by their key. Drivers fail with `Unavailable` when the storage does not answer or is too busy. Every other
+ * failure is a defect, such as a wrong key or a full disk: whoever asks can do nothing about it.
+ */
 export class Blobs extends Context.Service<
   Blobs,
   {
-    put(key: string, bytes: Uint8Array): Effect.Effect<void>;
-    get(key: string): Effect.Effect<Uint8Array | null>;
-    delete(keys: string[]): Effect.Effect<void>;
+    put(key: string, bytes: Uint8Array): Effect.Effect<void, Unavailable>;
+    get(key: string): Effect.Effect<Uint8Array | null, Unavailable>;
+    delete(keys: string[]): Effect.Effect<void, Unavailable>;
   }
 >()("@agent-sites/core/ports/Blobs") {}
 

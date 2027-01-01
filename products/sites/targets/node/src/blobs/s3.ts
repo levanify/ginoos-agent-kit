@@ -1,21 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { attempt, type Blobs, certain, fault, LibraryFailed, plainBytes } from "@agent-sites/core";
 import { AwsClient } from "aws4fetch";
-import { Cache, Cause, Clock, Effect, Exit, Redacted, Schedule, Schema } from "effect";
-import {
-  LONGEST_SEND,
-  type S3Account,
-  type S3Credentials,
-  type S3Options,
-  type S3Role,
-} from "./accounts.ts";
+import { Cache, Clock, Effect, Exit, Redacted, Schedule, Schema } from "effect";
+import type { S3Account, S3Credentials, S3Options, S3Role } from "./accounts.ts";
+import { Away, inTime, isBusy, passing, told } from "./trouble.ts";
 
 /** Something is wrong with the bucket or its keys, and nothing that a caller can do. */
 const broken = (message: string) => Effect.die(new Error(message));
 
 export function s3Blobs(
   { bucket, region, endpoint }: S3Options,
-  credentials: Effect.Effect<S3Credentials>,
+  credentials: Effect.Effect<S3Credentials, Away>,
 ): Blobs["Service"] {
   const base = endpoint
     ? `${endpoint.replace(/\/$/, "")}/${bucket}`
@@ -30,36 +25,41 @@ export function s3Blobs(
       ...{ region, service: "s3", retries: 4 },
     });
     const init = { method, body: body ? plainBytes(body) : null };
-    const answer = yield* attempt((signal) =>
-      client.fetch(`${base}/${path}`, { ...init, signal }).then(whole),
-    ).pipe(
-      // A connection that was cut. All three methods give the same when they are done twice.
-      Effect.retry({ schedule: again, times: 2 }),
-      Effect.catchTag("LibraryFailed", fault),
-      Effect.timeoutOrElse({
-        duration: LONGEST_SEND,
-        orElse: () =>
-          broken(`S3 ${method} had no complete answer within a minute. Check bucket ${bucket}.`),
-      }),
+    const answer = yield* inTime(
+      `S3 ${method}`,
+      attempt((signal) =>
+        client.fetch(`${base}/${path}`, { ...init, signal }).then(whole),
+      ).pipe(
+        // A connection that was cut. All three methods give the same when they are done twice.
+        Effect.retry({ schedule: again, times: 2 }),
+        Effect.catchTag("LibraryFailed", lost(`S3 ${method}`)),
+      ),
     );
     if (answer.ok || (answer.status === 404 && method !== "PUT")) return answer;
-    return yield* broken(
-      `S3 ${method} failed with ${answer.status} ${codeIn(answer.bytes)}. Check bucket ${bucket}.`,
-    );
+    const why = `S3 ${method} failed with ${answer.status} ${codeIn(answer.bytes)}.`;
+    if (isBusy(answer.status)) return yield* new Away({ why });
+    return yield* broken(`${why} Check bucket ${bucket}.`);
   });
+  const asked = (...input: Parameters<typeof send>) => told(`bucket ${bucket}`, send(...input));
   return {
-    put: (key, bytes) => Effect.asVoid(send("PUT", key, bytes)),
+    put: (key, bytes) => Effect.asVoid(asked("PUT", key, bytes)),
     get: Effect.fnUntraced(function* (key) {
-      const { ok, bytes } = yield* send("GET", key);
+      const { ok, bytes } = yield* asked("GET", key);
       if (ok) return bytes;
       if (codeIn(bytes) === "NoSuchBucket")
         return yield* broken(`S3 bucket ${bucket} does not exist.`);
       return null;
     }),
     delete: (keys) =>
-      Effect.forEach(keys, (key) => send("DELETE", key), { concurrency: 20, discard: true }),
+      Effect.forEach(keys, (key) => asked("DELETE", key), { concurrency: 20, discard: true }),
   };
 }
+
+/** Without an answer: for a while, or because of a wrong setting. */
+const lost = (what: string) => (failed: LibraryFailed) => {
+  const code = passing(failed.cause);
+  return code ? new Away({ why: `${what} failed with ${code}.` }) : fault(failed);
+};
 
 const again = Schedule.jittered(Schedule.exponential("100 millis"));
 
@@ -84,8 +84,12 @@ const Role = Schema.Struct({
 });
 
 /** Keys to sign with. Those of a role are asked for once, and again shortly before they end. */
-export const awsCredentials = (account: S3Account): Effect.Effect<Effect.Effect<S3Credentials>> =>
+export const awsCredentials = (
+  account: S3Account,
+): Effect.Effect<Effect.Effect<S3Credentials, Away>> =>
   account.kind === "keys" ? Effect.succeed(Effect.succeed(account.keys)) : roleCredentials(account);
+
+const ROLE = "AWS, asked for the keys of this task,";
 
 interface Lent {
   keys: S3Credentials;
@@ -99,16 +103,29 @@ const askRole = Effect.fnUntraced(function* ({ url, token, tokenFile }: S3Role) 
   const response = yield* Effect.tryPromise({
     try: (signal) => fetch(url, { headers: authorization ? { authorization } : {}, signal }),
     catch: (cause) => new LibraryFailed({ cause }),
-  }).pipe(Effect.catchTag("LibraryFailed", fault));
+  }).pipe(Effect.catchTag("LibraryFailed", lost(ROLE)));
+  if (isBusy(response.status))
+    return yield* new Away({ why: `${ROLE} answered with ${response.status}.` });
   if (!response.ok) return yield* broken(`AWS container credentials returned ${response.status}.`);
-  const body: unknown = yield* certain(() => response.json());
-  const role = yield* Schema.decodeUnknownEffect(Role)(body);
+  const body: unknown = yield* Effect.catchTag(
+    attempt(() => response.json()),
+    "LibraryFailed",
+    lost(ROLE),
+  );
+  const role = yield* Effect.catchTag(Schema.decodeUnknownEffect(Role)(body), "SchemaError", () =>
+    broken(`${ROLE} gave something else.`),
+  );
   const keys: S3Credentials = {
     accessKeyId: role.AccessKeyId,
     secretAccessKey: Redacted.make(role.SecretAccessKey),
     ...(role.Token && { sessionToken: Redacted.make(role.Token) }),
   };
   return { keys, expires: Date.parse(role.Expiration) };
+});
+
+const soon = Effect.timeoutOrElse({
+  duration: "5 seconds",
+  orElse: () => new Away({ why: `${ROLE} had no answer within five seconds.` }),
 });
 
 const borrow = Effect.fnUntraced(function* (account: S3Role) {
@@ -120,7 +137,7 @@ const borrow = Effect.fnUntraced(function* (account: S3Role) {
   );
   const clock = yield* Clock.Clock;
   const left = ({ expires }: Lent) => expires - clock.currentTimeMillisUnsafe();
-  const roles = yield* Cache.makeWith((_: "role") => Effect.timeout(load, 5_000), {
+  const roles = yield* Cache.makeWith((_: "role") => soon(load), {
     capacity: 1,
     timeToLive: (exit) =>
       Exit.isSuccess(exit) ? Math.max(0, left(exit.value) - REFRESH_BEFORE_MS) : 0,
@@ -138,6 +155,6 @@ const roleCredentials = (account: S3Role) =>
       const lent = yield* Effect.exit(current);
       if (Exit.isSuccess(lent)) return lent.value.keys;
       // The endpoint may be down for a moment only.
-      return before()?.keys ?? (yield* Effect.die(Cause.squash(lent.cause)));
+      return before()?.keys ?? (yield* Effect.failCause(lent.cause));
     }),
   );

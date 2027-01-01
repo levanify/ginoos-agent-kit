@@ -228,6 +228,8 @@ const clockOf = (ports: Pick<Ports, "now">) => {
   });
 };
 
+const isAway = Schema.is(Unavailable);
+
 const supplied = (context: Omit<Context, "services">) => {
   return Layer.mergeAll(
     logs,
@@ -238,9 +240,9 @@ const supplied = (context: Omit<Context, "services">) => {
     ),
     Layer.succeed(SiteData, { of: (siteId) => lateSql(() => context.ports.siteData(siteId)) }),
     Layer.succeed(BlobsService, {
-      put: (key, bytes) => Effect.promise(() => context.ports.blobs.put(key, bytes)),
-      get: (key) => Effect.promise(() => context.ports.blobs.get(key)),
-      delete: (keys) => Effect.promise(() => context.ports.blobs.delete(keys)),
+      put: (key, bytes) => expecting(() => context.ports.blobs.put(key, bytes), isAway),
+      get: (key) => expecting(() => context.ports.blobs.get(key), isAway),
+      delete: (keys) => expecting(() => context.ports.blobs.delete(keys), isAway),
     }),
     Layer.succeed(OutboundService, {
       send: (request) =>

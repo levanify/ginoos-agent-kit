@@ -1,11 +1,16 @@
+import { execFileSync } from "node:child_process";
+import fs, { mkdtemp, open, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Blobs, providerOf } from "@agent-sites/core";
 import { conformance } from "@agent-sites/core/testing";
-import { ConfigProvider, Effect, Exit, Fiber, Redacted } from "effect";
+import { ConfigProvider, Effect, Exit, Fiber, Logger, Option, Redacted } from "effect";
 import { TestClock } from "effect/testing";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { azureBlobs } from "../src/blobs/azure.ts";
+import { fileBlobs } from "../src/blobs/files.ts";
 import { awsCredentials, s3Blobs } from "../src/blobs/s3.ts";
 import { readS3Account } from "../src/settings.ts";
 import { type Fault, faulty, moveUntil } from "./faults.ts";
@@ -40,42 +45,67 @@ if (azurite)
     ),
   );
 
-/** What `ask` gives while the storage has this fault, on a clock that moves as far as it has to. */
+/** What `ask` gives while the storage has this fault, on a clock that moves as far as it has to, and the log. */
 const during = (
-  storage: Awaited<ReturnType<typeof faulty>>,
+  storage: Pick<Awaited<ReturnType<typeof faulty>>, "faults">,
   faults: Fault[],
-  ask: Effect.Effect<unknown>,
-) =>
-  Effect.gen(function* () {
+  ask: Effect.Effect<unknown, { code: string }>,
+) => {
+  const lines: string[] = [];
+  const logs = Logger.layer([Logger.make(({ message }) => void lines.push(String(message)))]);
+  return Effect.gen(function* () {
     storage.faults.push(...faults);
     const asking = yield* Effect.forkChild(Effect.exit(ask));
     yield* moveUntil(() => asking.pollUnsafe() !== undefined);
-    return yield* Fiber.join(asking);
-  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise);
+    const exit = yield* Fiber.join(asking);
+    const refusal = Option.getOrNull(Exit.findErrorOption(exit));
+    return { isDone: Exit.isSuccess(exit), code: refusal?.code, exit: String(exit), lines };
+  }).pipe(Effect.provide([TestClock.layer(), logs]), Effect.runPromise);
+};
 const all = (blobs: Blobs["Service"]) => [
   blobs.put("site/file", new Uint8Array([1])),
   blobs.get("site/file"),
   blobs.delete(["site/file"]),
 ];
-
-test("S3 that is silent, cuts the connection or refuses holds up nothing for ever", async () => {
-  const storage = await faulty((_, response) => response.end("file"));
-  const blobs = s3Blobs(
-    { bucket: "files", region: "us-east-1", endpoint: storage.url },
-    Effect.succeed({ accessKeyId: "key", secretAccessKey: Redacted.make("secret") }),
-  );
-  for (const ask of all(blobs)) {
-    for (const fault of ["silent", "half"] as const)
-      expect(String(await during(storage, [fault], ask))).toMatch(/no complete answer within/);
-    expect(String(await during(storage, ["refused"], ask))).toMatch(/403 AccessDenied/);
-    for (const fault of ["cut", "busy"] as const)
-      expect(Exit.isSuccess(await during(storage, [fault], ask))).toBe(true);
-    expect(Exit.isFailure(await during(storage, ["cut", "cut", "cut"], ask))).toBe(true);
-  }
-  storage.close();
+/** The caller may try again, and whoever runs the server reads why. */
+const away = (why: RegExp, place: string) => ({
+  code: "unavailable",
+  lines: [expect.stringMatching(why)],
+  exit: expect.not.stringContaining(place),
 });
 
-test("Azure that is silent holds up nothing for ever, also not the start", async () => {
+test("S3 that does not answer or is too busy is unavailable, and a wrong key is a fault of ours", async () => {
+  const storage = await faulty((_, response) => response.end("file"));
+  const s3At = (endpoint: string) =>
+    s3Blobs(
+      { bucket: "files", region: "us-east-1", endpoint },
+      Effect.succeed({ accessKeyId: "key", secretAccessKey: Redacted.make("secret") }),
+    );
+  for (const ask of all(s3At(storage.url))) {
+    for (const fault of ["silent", "half"] as const)
+      expect(await during(storage, [fault], ask)).toMatchObject(
+        away(/no complete answer within a minute\. Check bucket files\./, "bucket"),
+      );
+    expect(await during(storage, ["refused"], ask)).toMatchObject({
+      ...{ code: undefined, exit: expect.stringMatching(/403 AccessDenied/), lines: [] },
+    });
+    for (const fault of ["cut", "busy"] as const)
+      expect(await during(storage, [fault], ask)).toMatchObject({ isDone: true, lines: [] });
+    expect(await during(storage, ["cut", "cut", "cut"], ask)).toMatchObject(
+      away(/failed with \w+\. Check bucket files\./, "bucket"),
+    );
+    const busy = Array.from({ length: 5 }, () => "busy" as const);
+    expect(await during(storage, busy, ask)).toMatchObject(away(/503 SlowDown/, "bucket"));
+  }
+  storage.close();
+  for (const ask of all(s3At(storage.url)))
+    expect(await during(storage, [], ask)).toMatchObject(away(/ECONNREFUSED/, "bucket"));
+  // Nobody has this name, and waiting does not change that.
+  for (const ask of all(s3At("http://[")))
+    expect(await during(storage, [], ask)).toMatchObject({ isDone: false, code: undefined });
+});
+
+test("Azure that does not answer or is too busy is unavailable, also at the start", async () => {
   const storage = await faulty((_, response) => response.writeHead(201).end());
   const key = Buffer.from("key").toString("base64");
   const open = azureBlobs(
@@ -86,12 +116,49 @@ test("Azure that is silent holds up nothing for ever, also not the start", async
     },
     "files",
   );
-  const late = /no complete answer within/;
-  expect(String(await during(storage, ["silent"], open))).toMatch(late);
-  for (const ask of all(await Effect.runPromise(open)))
+  const late = away(/no complete answer within a minute\. Check container files\./, "container");
+  expect(await during(storage, ["silent"], open)).toMatchObject(late);
+  const blobs = await Effect.runPromise(open);
+  for (const ask of all(blobs)) {
     for (const fault of ["silent", "half"] as const)
-      expect(String(await during(storage, [fault], ask))).toMatch(late);
+      expect(await during(storage, [fault], ask)).toMatchObject(late);
+    expect(await during(storage, ["refused"], ask)).toMatchObject({
+      ...{ isDone: false, code: undefined, lines: [] },
+    });
+    const busy = Array.from({ length: 4 }, () => "busy" as const);
+    expect(await during(storage, busy, ask)).toMatchObject(away(/status 503/, "container"));
+  }
   storage.close();
+  for (const ask of all(blobs))
+    expect(await during(storage, [], ask)).toMatchObject(away(/asked: \w+\. Check/, "container"));
+});
+
+test("a disk that does not answer is unavailable, and a folder that cannot be written is a fault of ours", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "agent-sites-"));
+  const blobs = fileBlobs(folder);
+  const calm = { faults: [] };
+  await Effect.runPromise(blobs.put("site/file", new Uint8Array([1])));
+  const [name = ""] = (await readdir(folder, { recursive: true })).filter((each) => each[2]);
+  const path = join(folder, name);
+  await rm(path);
+  // Whoever opens it waits for somebody who writes.
+  execFileSync("mkfifo", [path]);
+  expect(await during(calm, [], blobs.get("site/file"))).toMatchObject(
+    away(/no complete answer within a minute\. Check the disk with/, folder),
+  );
+  const writer = await open(path, "w");
+  await writer.close();
+
+  const busy = vi.spyOn(fs, "readFile").mockRejectedValue(
+    Object.assign(new Error("too many open files"), { code: "EMFILE" }),
+  );
+  expect(await during(calm, [], blobs.get("site/file"))).toMatchObject(away(/EMFILE/, folder));
+  busy.mockRestore();
+
+  const nowhere = fileBlobs(path);
+  expect(await during(calm, [], nowhere.put("site/file", new Uint8Array([1])))).toMatchObject({
+    ...{ isDone: false, code: undefined, lines: [] },
+  });
 });
 
 test("the role of an ECS task is fetched once, reused, and replaced before it expires", async () => {
