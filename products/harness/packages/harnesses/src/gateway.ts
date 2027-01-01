@@ -1,9 +1,9 @@
-import { lookup as resolve } from "node:dns";
 import http from "node:http";
 import https from "node:https";
-import { BlockList, isIP, type LookupFunction } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { pipeline } from "node:stream";
 import { newId } from "@agent-kit/product/effect";
+import { isPublicAddress, publicLookup } from "@agent-kit/product/effect/outbound";
 import {
   type Credential,
   type Gateway,
@@ -277,7 +277,7 @@ function forward(
 
   const outgoing = (target.protocol === "https:" ? https : http).request(
     target,
-    { method: request.method, headers, ...(!trusted && { lookup: publicLookup }) },
+    { method: request.method, headers, ...(!trusted && { lookup }) },
     (incoming) => {
       const status = incoming.statusCode ?? 502;
       if (status < 200 || status > 599) {
@@ -322,48 +322,18 @@ function refuse(response: http.ServerResponse, status: number, message: string):
   response.end(JSON.stringify({ error: { type: "gateway_error", message } }));
 }
 
-/** Checks the address that is then connected to, so a name cannot change its mind in between. */
-const publicLookup: LookupFunction = (hostname, options, callback) => {
-  resolve(hostname, { ...options, all: true }, (error, addresses) => {
-    if (error) return callback(error, "", 0);
-    const blocked = addresses.some(({ address }) => isPrivate(address));
-    const [first] = addresses;
-    if (blocked || !first) return callback(new Invalid({ message: "Private address" }), "", 0);
-    if (options.all) callback(null, addresses);
-    else callback(null, first.address, first.family);
-  });
+/** Networks that only have IPv6 reach IPv4 through these addresses. A harness is not sent there. */
+const isPublic = (address: string) => isPublicAddress(address) && !address.startsWith("64:ff9b:");
+
+const isPrivate = (host: string): boolean => {
+  const address = host.replace(/^\[|\]$/g, "");
+  if (isIP(address)) return !isPublic(address);
+  return address === "localhost" || address.endsWith(".localhost");
 };
 
-const privateAddresses = new BlockList();
-for (const [network, prefix] of [
-  ["0.0.0.0", 8],
-  ["10.0.0.0", 8],
-  ["100.64.0.0", 10],
-  ["127.0.0.0", 8],
-  ["169.254.0.0", 16],
-  ["172.16.0.0", 12],
-  ["192.0.0.0", 24],
-  ["192.168.0.0", 16],
-  ["198.18.0.0", 15],
-  ["224.0.0.0", 3],
-] as const) {
-  privateAddresses.addSubnet(network, prefix, "ipv4");
-}
-const globalUnicast = new BlockList();
-globalUnicast.addSubnet("2000::", 3, "ipv6");
-// Ranges that carry an IPv4 address inside.
-const translated = new BlockList();
-translated.addSubnet("2002::", 16, "ipv6");
-translated.addSubnet("2001::", 32, "ipv6");
-
-function isPrivate(host: string): boolean {
-  const address = host.replace(/^\[|\]$/g, "");
-  switch (isIP(address)) {
-    case 4:
-      return privateAddresses.check(address, "ipv4");
-    case 6:
-      return !globalUnicast.check(address, "ipv6") || translated.check(address, "ipv6");
-    default:
-      return address === "localhost" || address.endsWith(".localhost");
-  }
-}
+const lookup: LookupFunction = (host, options, callback) =>
+  publicLookup(host, options, (error, found, family) => {
+    const addresses = typeof found === "string" ? [found] : found.map(({ address }) => address);
+    if (error || addresses.every(isPublic)) return callback(error, found, family);
+    callback(new Invalid({ message: "Private address" }), "", 0);
+  });

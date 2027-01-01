@@ -8,23 +8,15 @@ export function RecordLink({ w, item }: { w: Workspace; item: Item }) {
   const { name } = item.record;
   const r: Draft = item.record;
   return (
-    <button
-      type="button"
-      className="item"
-      onClick={() => tell({ is: "open", item })}
-    >
+    <button type="button" className="item" onClick={() => tell({ is: "open", item })}>
       <Avatar name={name} />
       <span className="fill">
         <b>{name}</b>
         <small>
-          {[r.title, r.sector, r.stage, r.email || r.domain, r.due]
-            .filter(Boolean)
-            .join(" · ")}
+          {[r.title, r.sector, r.stage, r.email || r.domain, r.due].filter(Boolean).join(" · ")}
         </small>
       </span>
-      {r.companyId && (
-        <small>{w.companies.find((c) => c.id === r.companyId)?.name}</small>
-      )}
+      {r.companyId && <small>{w.companies.find((c) => c.id === r.companyId)?.name}</small>}
       <ArrowUpRight size={16} />
     </button>
   );

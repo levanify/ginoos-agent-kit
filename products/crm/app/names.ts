@@ -59,11 +59,7 @@ export const itemsOf = (w: Workspace): Item[] => [
 ];
 
 type FieldOf<T> = T extends unknown ? keyof T : never;
-type ValueOf<T, F> = T extends unknown
-  ? F extends keyof T
-    ? T[F]
-    : never
-  : never;
+type ValueOf<T, F> = T extends unknown ? (F extends keyof T ? T[F] : never) : never;
 /** The fields of records of every kind, each of them optional. Any record fits, and so does the start of one. */
 export type Draft = {
   [F in FieldOf<Row<Kind>>]?: ValueOf<Row<Kind>, F> | undefined;

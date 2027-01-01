@@ -47,8 +47,7 @@ function changed(before: Data, now: Data): Result.Result<Data, string> {
     (key) => JSON.stringify(before[key]) !== JSON.stringify(now[key]),
   );
   const restricts =
-    (keys.includes("private") && now.private) ||
-    (keys.includes("team") && !before.team);
+    (keys.includes("private") && now.private) || (keys.includes("team") && !before.team);
   if (restricts)
     return Result.fail(
       "This was saved already, and others can see it. That cannot be changed any more.",
@@ -65,34 +64,24 @@ const checked = <S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,
   data: Data,
 ): Result.Result<S["Type"], string> =>
-  Result.mapError(Schema.decodeUnknownResult(schema, reading)(data), (error) =>
+  Result.mapError(Schema.decodeResult(schema, reading)(data), (error) =>
     explain(error)
       .map(({ path, message }) => `${path.join(".")} ${message}`)
       .join(", "),
   );
 /** However often it is sent, the server does it once, because the key stays the same. */
-const request = (
-  { kind, record }: Form,
-  data: Data,
-  key: string,
-): Result.Result<Call, string> =>
+const request = ({ kind, record }: Form, data: Data, key: string): Result.Result<Call, string> =>
   record
-    ? Result.map(
-        checked<(typeof Edits)[Kind]>(Edits[kind], data),
-        (changes) => ({
-          ...{
-            method: "PATCH",
-            path: `${kind}/${encodeURIComponent(record.id)}`,
-          },
-          ...{ data: { version: record.version, changes }, key },
-        }),
-      )
-    : Result.map(
-        checked<(typeof Creates)[Kind]>(Creates[kind], data),
-        (input) => ({
-          ...{ method: "POST", path: kind, data: input, key },
-        }),
-      );
+    ? Result.map(checked<(typeof Edits)[Kind]>(Edits[kind], data), (changes) => ({
+        ...{
+          method: "PATCH",
+          path: `${kind}/${encodeURIComponent(record.id)}`,
+        },
+        ...{ data: { version: record.version, changes }, key },
+      }))
+    : Result.map(checked<(typeof Creates)[Kind]>(Creates[kind], data), (input) => ({
+        ...{ method: "POST", path: kind, data: input, key },
+      }));
 
 /** What comes next: a request, or nothing any more. */
 export type Step =
@@ -109,8 +98,7 @@ export function submit(
   const { saved, unanswered } = filing;
   return Result.gen(function* () {
     const rest = saved ? yield* changed(saved.data, data) : data;
-    if (saved && !unanswered.length && !Object.keys(rest).length)
-      return { is: "done", filing };
+    if (saved && !unanswered.length && !Object.keys(rest).length) return { is: "done", filing };
     const record = saved?.record ?? form.record;
     const same = unanswered[0]?.call.key ?? key;
     const call = yield* request({ kind: form.kind, record }, rest, same);
@@ -128,14 +116,10 @@ export function answered(
 ): Result.Result<Step, readonly [Filing, string]> {
   const sent = unanswered[at];
   const typed = unanswered[0];
-  if (!sent || !typed)
-    return Result.succeed({ is: "done", filing: nothingYet });
+  if (!sent || !typed) return Result.succeed({ is: "done", filing: nothingYet });
   const filing: Filing = { saved: { record, data: sent.data }, unanswered: [] };
   if (at === 0) return Result.succeed({ is: "done", filing });
-  return Result.mapError(
-    submit(filing, form, typed.data, key),
-    (why) => [filing, why] as const,
-  );
+  return Result.mapError(submit(filing, form, typed.data, key), (why) => [filing, why] as const);
 }
 /** The one at `at` was refused. Left out: there was no answer. */
 export function refused(
@@ -146,8 +130,7 @@ export function refused(
   if (refusal?.code === "key_reused" && at + 1 < filing.unanswered.length)
     return { is: "ask", at: at + 1, filing };
   // Who is not let in does not learn whether something was saved before.
-  const isKnown =
-    refusal && refusal.status < 500 && ![401, 403].includes(refusal.status);
+  const isKnown = refusal && refusal.status < 500 && ![401, 403].includes(refusal.status);
   return {
     is: "refused",
     filing: isKnown ? { ...filing, unanswered: [] } : filing,

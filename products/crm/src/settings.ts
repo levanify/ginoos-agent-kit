@@ -14,8 +14,7 @@ const isSafe = (origin: string) =>
   /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(origin);
 const Origin = Schema.String.check(
   Schema.makeFilter<string>(isSafe, {
-    message:
-      "Set CRM_ORIGIN to a secure address without a path, such as https://crm.example.com",
+    message: "Set CRM_ORIGIN to a secure address without a path, such as https://crm.example.com",
   }),
 );
 /** 0 is any port that is free. */
@@ -32,10 +31,9 @@ export const readToken = settings({
   token: Config.Redacted("CRM_TOKEN").pipe(Config.withDefault(undefined)),
 });
 export const readServer = settings({
-  port: Config.schema(
-    Schema.FiniteFromString.pipe(Schema.decodeTo(Port)),
-    "PORT",
-  ).pipe(Config.withDefault(4620)),
+  port: Config.schema(Schema.FiniteFromString.pipe(Schema.decodeTo(Port)), "PORT").pipe(
+    Config.withDefault(4620),
+  ),
   host: text("HOST"),
   origin: given(Config.schema(Origin, "CRM_ORIGIN")),
   /** Of the first member. */
@@ -43,11 +41,7 @@ export const readServer = settings({
   token: given(Config.Redacted("CRM_TOKEN")),
   /** Any of them says that Agent Access knows the people. Its client reads them, and refuses a part of them. */
   access: Config.map(
-    Config.all([
-      text("AGENT_ACCESS_URL"),
-      text("AGENT_ACCESS_ID"),
-      text("AGENT_ACCESS_SECRET"),
-    ]),
+    Config.all([text("AGENT_ACCESS_URL"), text("AGENT_ACCESS_ID"), text("AGENT_ACCESS_SECRET")]),
     (names) => names.some((name) => name !== undefined),
   ),
 });

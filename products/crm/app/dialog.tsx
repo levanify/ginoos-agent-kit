@@ -5,8 +5,8 @@ import { DealForm } from "./forms/deal.tsx";
 import { InteractionForm } from "./forms/interaction.tsx";
 import { PersonForm } from "./forms/person.tsx";
 import { TaskForm } from "./forms/task.tsx";
-import { type Editing, itemsOf, singular } from "./names.ts";
 import type { Choices, Dialog as Shown } from "./model.ts";
+import { type Editing, itemsOf, singular } from "./names.ts";
 import { tell } from "./store.ts";
 
 export function Dialog({
@@ -20,10 +20,8 @@ export function Dialog({
   error: string;
   busy: boolean;
 }) {
-  const record =
-    focus.mode === "edit" ? focus.editing.record : focus.item.record;
-  const latest =
-    record && itemsOf(w).find((item) => item.record.id === record.id);
+  const record = focus.mode === "edit" ? focus.editing.record : focus.item.record;
+  const latest = record && itemsOf(w).find((item) => item.record.id === record.id);
   return (
     <>
       <h2>
@@ -47,9 +45,8 @@ export function Dialog({
           <details key={change.version}>
             <summary>
               v{change.version} ·{" "}
-              {w.members.find((member) => member.id === change.actor)?.name ??
-                change.actor}{" "}
-              · {change.via} · {new Date(change.at).toLocaleString()}
+              {w.members.find((member) => member.id === change.actor)?.name ?? change.actor} ·{" "}
+              {change.via} · {new Date(change.at).toLocaleString()}
             </summary>
             <pre>{JSON.stringify(change.record, null, 2)}</pre>
           </details>

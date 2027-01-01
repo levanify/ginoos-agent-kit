@@ -1,8 +1,8 @@
 /** What the page does with what happens, without a browser. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import type { Item } from "../app/names.ts";
+import { test } from "vitest";
 import type { Command, Dialog, Failure, Message, Model } from "../app/model.ts";
+import type { Item } from "../app/names.ts";
 import { alertOf, start, update } from "../app/state.ts";
 import type { Workspace } from "../src/model.ts";
 
@@ -38,9 +38,7 @@ function desk(given = start()) {
     tell,
     now: () => model,
     /** The dialog that is open, of one mode. */
-    open<Mode extends Dialog["mode"]>(
-      mode: Mode,
-    ): Extract<Dialog, { mode: Mode }> {
+    open<Mode extends Dialog["mode"]>(mode: Mode): Extract<Dialog, { mode: Mode }> {
       const { dialog } = model;
       assert.equal(dialog?.mode, mode);
       return dialog as Extract<Dialog, { mode: Mode }>;
@@ -154,10 +152,7 @@ test("a save closes its own dialog, says so for a while, and asks for news", () 
   page.tell({ is: "saved", at: 0, record, key: "new" });
   assert.deepEqual(page.does(), ["wait", "load"]);
   page.open("view");
-  assert.deepEqual(
-    [page.now().notice, page.now().saving],
-    ["Saved", undefined],
-  );
+  assert.deepEqual([page.now().notice, page.now().saving], ["Saved", undefined]);
   const notice = page.now().notices;
   page.tell({ is: "said", notice: notice - 1 });
   assert.equal(page.now().notice, "Saved");
@@ -250,10 +245,7 @@ test("what failed after its form was closed is said on the page", () => {
   page.tell({ is: "visit", page: "people" });
   assert.equal(alertOf(page.now()), "");
   page.fail({ message: "Failed to fetch" });
-  assert.equal(
-    alertOf(page.now()),
-    "This page could not be brought up to date. Failed to fetch",
-  );
+  assert.equal(alertOf(page.now()), "This page could not be brought up to date. Failed to fetch");
 });
 
 test("a new deal starts in the pipeline that is open, at its first stage", () => {
@@ -308,10 +300,7 @@ test("of several files the last one is imported, and what it says is what is sho
 test("Escape and a visit close what is in the way", () => {
   const page = loaded();
   const is = (model: Model) => [model.menu, model.choosing, model.query];
-  for (const close of [
-    { is: "escape" },
-    { is: "create", kind: "tasks" },
-  ] satisfies Message[]) {
+  for (const close of [{ is: "escape" }, { is: "create", kind: "tasks" }] satisfies Message[]) {
     page.tell({ is: "press New" });
     page.tell({ is: "search", query: "noor" });
     page.tell(close);

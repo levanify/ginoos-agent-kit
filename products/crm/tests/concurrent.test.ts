@@ -1,10 +1,10 @@
 /** Requests that come at the same moment, to one server or to several that share a database. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { type TestContext, test } from "node:test";
-import { setTimeout as after } from "node:timers/promises";
 import { pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { Database } from "../src/database.ts";
 import { codeOf, crmOf, directoryOf, membersOf, rowsOf } from "./crew.ts";
 
@@ -14,7 +14,7 @@ async function servers(t: TestContext) {
   const shared = url !== "memory:";
   const one = await Database.open(url);
   const two = shared ? await Database.open(url) : one;
-  t.after(async () => {
+  atEnd(t, async () => {
     await one.close();
     if (shared) await two.close();
     await remove();
@@ -33,11 +33,7 @@ async function colleagues(t: TestContext) {
   return { alex: crm(one, alex), again: crm(two, alex), pat: crm(two, pat) };
 }
 /** Does it `times` times at once, in turn as each of them, and gives every answer or the code of its refusal. */
-const atOnce = <A, T>(
-  times: number,
-  who: A[],
-  work: (one: A, n: number) => T,
-) =>
+const atOnce = <A, T>(times: number, who: A[], work: (one: A, n: number) => T) =>
   Promise.all(
     Array.from({ length: times }, async (_, n) => {
       const one = who[n % who.length];
@@ -89,7 +85,11 @@ test("the same import from two people at once adds each person and company once"
     const { added } = await crm.importPeople({ csv, commit: true });
     return added;
   });
-  assert.deepEqual(answers.sort(), [0, 0, 0, 0, 0, 50]);
+  assert.equal(answers.length, 6);
+  assert.deepEqual(
+    answers.filter((added) => added !== 0),
+    [50],
+  );
   assert.equal((await alex.list("people", {})).total, 50);
   assert.equal((await alex.list("companies", {})).total, 7);
 });
@@ -104,9 +104,7 @@ test("somebody whose first requests come at once is one member", async (t) => {
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
   for (let n = 0; n < 20; n++) access.person(`Person ${n}`, team);
-  const directories = await Promise.all(
-    [one, two].map((db) => directoryOf(db, access, team)),
-  );
+  const directories = await Promise.all([one, two].map((db) => directoryOf(db, access, team)));
   // Some of them read the list of everybody as well.
   const ids = await atOnce(12, directories, async (at, n) => {
     if (n % 3 === 0) await at.readAll();
@@ -122,17 +120,13 @@ test("a write waits for another one of its organization, and for nobody else", a
   const [here, elsewhere] = [randomUUID(), randomUUID()];
   const done: string[] = [];
   const add = (db: Database, organization: string, name: string) =>
-    membersOf(db, organization, (members) => members.add(name)).then(() =>
-      done.push(name),
-    );
-  const [started, end] = [
-    Promise.withResolvers<void>(),
-    Promise.withResolvers<void>(),
-  ];
+    membersOf(db, organization, (members) => members.add(name)).then(() => done.push(name));
+  const [started, end] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   const first = membersOf(one, here, async (members) => {
     await members.add("First");
     started.resolve();
     await end.promise;
+    done.push("First");
   });
   await started.promise;
   const second = add(two, here, "Second");
@@ -145,13 +139,13 @@ test("a write waits for another one of its organization, and for nobody else", a
       );
       assert.deepEqual(list, []);
     }
-    await after(100);
-    assert.deepEqual(done, shared ? ["Elsewhere"] : []);
   } finally {
     end.resolve();
   }
   await first;
   await second;
+  // Elsewhere began after the second write, and had ended before the first one.
+  assert.deepEqual(done, [...(shared ? ["Elsewhere"] : []), "First", "Second"]);
   const all = await membersOf(one, here, (members) => members.list());
   assert.deepEqual(
     all.map(({ name }) => name),

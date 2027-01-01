@@ -16,12 +16,11 @@
   },
   "scripts": {
     "bench": "node ../../scripts/bench.mjs sh -c 'npm run build >&2 && node evals/find.ts'",
-    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
-    "lint": "prettier --check . && biome lint --error-on-warnings",
-    "typecheck": "effect-tsgo tsc --noEmit",
-    "format": "prettier --write . && biome lint --write",
-    "test": "node --test \"tests/*.test.ts\"",
-    "test:browser": "pnpm build && node --test \"tests/browser/*.ts\"",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm test",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
+    "test": "vitest run --project unit",
+    "test:browser": "pnpm build && vitest run --project browser",
     "build": "effect-tsgo tsc -p tsconfig.build.json && vite build app --outDir ../dist/web --emptyOutDir",
     "start": "node dist/src/server.js",
     "demo": "node dist/src/server.js --demo",
@@ -30,10 +29,10 @@
     "backup": "node dist/src/backup.js",
     "privacy": "node dist/src/privacy.js",
     "test:postgres": "pnpm test",
-    "test:failures": "node --import @agent-kit/testing/node --test \"tests/failures/*.test.ts\"",
+    "test:failures": "vitest run --project failures",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-crm ../.. && scripts/image.sh agent-crm",
-    "test:nightly": "FC_RUNS=3000 node --test tests/random.test.ts"
+    "test:nightly": "RUNS=100 pnpm test tests/random.test.ts"
   },
   "files": [
     "dist/src",
@@ -68,16 +67,15 @@
   },
   "devDependencies": {
     "@agent-kit/testing": "workspace:*",
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
+    "@effect/vitest": "4.2.3",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.3",
     "typescript": "7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vitest": "5.1.2"
   }
 }

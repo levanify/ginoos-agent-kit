@@ -142,6 +142,8 @@ it.each([
   "https://[::ffff:10.0.0.1]/mcp",
   "https://[fd00::1]/mcp",
   "https://169.254.169.254/latest",
+  "https://168.63.129.16/metadata",
+  "https://[64:ff9b::101:101]/mcp",
   "https://localhost/mcp",
   "file:///etc/passwd",
   "nonsense",
@@ -168,13 +170,15 @@ it.each([
   strange.close();
 });
 
-it("connects to no public name that points inside", async () => {
+it.each([
+  ["127.0.0.1", 4],
+  ["::1", 6],
+  ["64:ff9b::101:101", 6],
+])("connects to no public name that points to %s", async (address, family) => {
   const inside = "inside.example.com";
   const names = vi.fn((_: string, __: object, done: (error: null, all: LookupAddress[]) => void) =>
-    done(null, [{ address: "127.0.0.1", family: 4 }]),
+    done(null, [{ address, family }]),
   );
-  vi.spyOn(dns, "lookup").mockImplementation(names as unknown as typeof dns.lookup);
-  syncBuiltinESMExports();
   let connections = 0;
   const listening = net.createServer((socket) => {
     connections++;
@@ -182,6 +186,9 @@ it("connects to no public name that points inside", async () => {
   });
   await new Promise<void>((done) => listening.listen(0, "127.0.0.1", done));
   const { port } = listening.address() as AddressInfo;
+  // Only now, because whoever listens looks up an address too.
+  vi.spyOn(dns, "lookup").mockImplementation(names as unknown as typeof dns.lookup);
+  syncBuiltinESMExports();
   const url = `https://${inside}:${port}/mcp`;
   const given = await gateway.grant({ type: "login" }, [{ name: "x", url }]);
   expect((await fetch(given.mcpServers[0]?.url ?? "")).status).toBe(502);

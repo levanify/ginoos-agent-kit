@@ -22,24 +22,24 @@ export interface Call {
 }
 const Code = Schema.declare((code): code is RefusalCode => isCode(code));
 /** The CRM said no. */
-export class Refused extends Schema.TaggedError<
-  Refused,
-  { readonly brand: unique symbol }
->()("Refused", {
-  code: Code,
-  message: Schema.String,
-  status: Schema.Number,
-}) {}
+export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()(
+  "Refused",
+  {
+    code: Code,
+    message: Schema.String,
+    status: Schema.Finite,
+  },
+) {}
 /** No answer, or none that can be read. Whether a change was saved is not known, so repeat it with the same key. */
-export class NoAnswer extends Schema.TaggedError<
-  NoAnswer,
-  { readonly brand: unique symbol }
->()("NoAnswer", {
-  message: Schema.String,
-  cause: Schema.Defect(),
-  /** Of an answer that came and is none of CRM, such as the page of a proxy. */
-  status: Schema.optional(Schema.Number),
-}) {}
+export class NoAnswer extends Schema.TaggedError<NoAnswer, { readonly brand: unique symbol }>()(
+  "NoAnswer",
+  {
+    message: Schema.String,
+    cause: Schema.Defect(),
+    /** Of an answer that came and is none of CRM, such as the page of a proxy. */
+    status: Schema.optional(Schema.Finite),
+  },
+) {}
 export const noAnswer = (cause: unknown) =>
   new NoAnswer({
     message: cause instanceof Error ? cause.message : String(cause),
@@ -54,8 +54,7 @@ const unreadable = (status: number) => (cause: unknown) =>
   });
 /** Longer than the server lets one statement take, so that its own answer comes first. */
 const LONGEST = "2 minutes";
-const SILENT =
-  "CRM did not answer within 2 minutes. If you sent a change, it may have been saved.";
+const SILENT = "CRM did not answer within 2 minutes. If you sent a change, it may have been saved.";
 const Json = Schema.fromJsonString(Schema.Unknown);
 const Said = Schema.Struct({
   code: Schema.optional(Schema.Unknown),
@@ -63,9 +62,7 @@ const Said = Schema.Struct({
 });
 
 /** `answer` says what comes back. */
-export const call = Effect.fn("crm.call")(function* <
-  S extends Schema.ConstraintDecoder<unknown>,
->(
+export const call = Effect.fn("crm.call")(function* <S extends Schema.ConstraintDecoder<unknown>>(
   { url, token, organization, member }: Connection,
   { method, path, data, key }: Call,
   answer: S,
@@ -86,9 +83,7 @@ export const call = Effect.fn("crm.call")(function* <
       fetch(`${url}/v1/${path}`, {
         ...{ method, headers, signal },
         ...(hasBody && { body: JSON.stringify(data) }),
-      }).then((response) =>
-        response.text().then((text) => ({ response, text })),
-      ),
+      }).then((response) => response.text().then((text) => ({ response, text }))),
     catch: noAnswer,
   }).pipe(
     Effect.timeoutOrElse({
@@ -98,7 +93,7 @@ export const call = Effect.fn("crm.call")(function* <
   );
   const { ok, status } = response;
   const read = Effect.mapError(unreadable(status));
-  const value = yield* read(Schema.decodeUnknownEffect(Json)(text));
+  const value = yield* read(Schema.decodeEffect(Json)(text));
   if (ok) return yield* read(Schema.decodeUnknownEffect(answer)(value));
   const { code, error } = yield* read(Schema.decodeUnknownEffect(Said)(value));
   return yield* new Refused({

@@ -1,0 +1,519 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "ignorePatterns": [
+    "**/vendor/**",
+    "**/dist/**",
+    "**/reference/**",
+    "**/fixtures/**",
+    "**/generated/**",
+    "**/generated.*",
+    "**/*.generated.*",
+    "**/*.data.*"
+  ],
+  "jsPlugins": ["./lint/plugin.ts"],
+  "rules": {
+    "react/no-danger": "error",
+    "eslint/no-restricted-globals": [
+      "error",
+      {
+        "name": "fetch",
+        "message": "Ask `Outside` on the server, and the SDK in web/run.ts on the page."
+      }
+    ],
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [],
+        "patterns": [
+          {
+            "group": [
+              "@modelcontextprotocol/**",
+              "*mcp*",
+              "**/*mcp*",
+              "@agent-kit/**",
+              "agent-kit*",
+              "openai",
+              "@openai/**",
+              "@anthropic-ai/**",
+              "@google/genai",
+              "ai",
+              "@ai-sdk/**",
+              "effect/ai",
+              "effect/ai/**",
+              "@effect/ai-*"
+            ],
+            "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+          },
+          {
+            "group": ["node:sqlite"],
+            "message": "Only src/store.ts reads and writes the database. Add a method to Store."
+          },
+          {
+            "group": ["**/web/**"],
+            "message": "The server does not know the page."
+          }
+        ]
+      }
+    ],
+    "eslint/no-console": "error"
+  },
+  "overrides": [
+    {
+      "files": ["web/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "pages"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["build.mjs", "evals/**", "lint/**", "pack.mjs", "scripts/**"],
+      "rules": {
+        "effecttsgo/abort-controller-in-effect": "off",
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/crypto-random-uuid-in-effect": "off",
+        "effecttsgo/effect-fn-opportunity": "off",
+        "effecttsgo/effect-try-without-catch": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-console-in-effect": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-date-in-effect": "off",
+        "effecttsgo/global-error-in-effect-catch": "off",
+        "effecttsgo/global-error-in-effect-failure": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-random-in-effect": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/global-timers-in-effect": "off",
+        "effecttsgo/leaking-requirements": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/no-static-layer-on-service": "off",
+        "effecttsgo/prefer-schema-tagged-error": "off",
+        "effecttsgo/prefer-unsafe-constructor": "off",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "effecttsgo/promise-all-in-effect": "off",
+        "effecttsgo/promise-race-in-effect": "off",
+        "effecttsgo/run-effect-inside-effect": "off",
+        "effecttsgo/schema-class-missing-brand": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/schema-sync-in-effect": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/try-catch-in-effect-gen": "off",
+        "effecttsgo/unknown-in-effect-catch": "off",
+        "effecttsgo/unsafe-effect-type-assertion": "off",
+        "effecttsgo/yield-in-call-argument": "off",
+        "eslint/no-script-url": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": "off",
+        "kit/keep-cause": "off",
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-dying-loop": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": ["src/sdk.ts"],
+      "rules": {
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "runtime"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": [
+        "src/background.ts",
+        "src/demo.ts",
+        "src/gmail.ts",
+        "src/graph.ts",
+        "src/mailbox.ts",
+        "src/mime.ts",
+        "src/notifications.ts",
+        "src/oauth.ts",
+        "src/outside.ts",
+        "src/remote.ts",
+        "src/seal.ts",
+        "src/setup.ts",
+        "src/store.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "services"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/http.ts"],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "edge",
+            "isOwnEdge": true
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/layers.ts", "src/main.ts"],
+      "rules": {
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "start"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": [
+        "src/facts.ts",
+        "src/failures.ts",
+        "src/inputs.ts",
+        "src/stored.ts",
+        "src/types.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data"
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["src/accounts.ts", "src/calls.ts", "src/content.ts", "src/search.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "rules"
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["src/client.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "client"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/server.ts"],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "edge"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/actions.ts"],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "actions"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/settings.ts"],
+      "rules": {
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "settings"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["src/sdk.ts", "src/calls.ts", "src/types.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["**", "!./calls.ts", "!./types.ts"],
+                "message": "The SDK has no dependencies. It runs in the browser and is published alone."
+              }
+            ]
+          }
+        ],
+        "eslint/no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": ["src/store.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "@modelcontextprotocol/**",
+                  "*mcp*",
+                  "**/*mcp*",
+                  "@agent-kit/**",
+                  "!@agent-kit/database/effect",
+                  "agent-kit*",
+                  "openai",
+                  "@openai/**",
+                  "@anthropic-ai/**",
+                  "@google/genai",
+                  "ai",
+                  "@ai-sdk/**",
+                  "effect/ai",
+                  "effect/ai/**",
+                  "@effect/ai-*"
+                ],
+                "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+              },
+              {
+                "group": ["**/web/**"],
+                "message": "The server does not know the page."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/outside.ts", "src/layers.ts", "src/client.ts"],
+      "rules": {
+        "eslint/no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": ["web/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "@modelcontextprotocol/**",
+                  "*mcp*",
+                  "**/*mcp*",
+                  "@agent-kit/**",
+                  "agent-kit*",
+                  "openai",
+                  "@openai/**",
+                  "@anthropic-ai/**",
+                  "@google/genai",
+                  "ai",
+                  "@ai-sdk/**",
+                  "effect/ai",
+                  "effect/ai/**",
+                  "@effect/ai-*"
+                ],
+                "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+              },
+              {
+                "group": ["**/src/**", "!**/src/sdk.ts", "!**/src/types.ts", "node:*"],
+                "message": "The page talks to the server through src/sdk.ts only, and takes its types from src/types.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["tests/**", "evals/**"],
+      "rules": {
+        "eslint/no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": [
+                  "@modelcontextprotocol/**",
+                  "*mcp*",
+                  "**/*mcp*",
+                  "@agent-kit/**",
+                  "!@agent-kit/database/testing",
+                  "agent-kit*",
+                  "openai",
+                  "@openai/**",
+                  "@anthropic-ai/**",
+                  "@google/genai",
+                  "ai",
+                  "@ai-sdk/**",
+                  "effect/ai",
+                  "effect/ai/**",
+                  "@effect/ai-*"
+                ],
+                "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+              },
+              {
+                "group": ["node:sqlite"],
+                "message": "Only src/store.ts reads and writes the database. Add a method to Store."
+              },
+              {
+                "group": ["**/web/**", "!**/web/state.ts", "!**/web/composing.ts"],
+                "message": "A test of the page without a browser takes its state. The rest is tested in the browser."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/failures.ts"],
+      "rules": {
+        "mail/fixed-texts": "error"
+      }
+    },
+    {
+      "files": ["web/**"],
+      "rules": {
+        "mail/html-sinks": "error"
+      }
+    },
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "mail/waiting": "error"
+      }
+    }
+  ]
+}

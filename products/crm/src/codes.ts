@@ -12,6 +12,8 @@ export const REFUSALS = {
   unsupported: 405,
   /** Somebody changed the record since it was read. */
   stale: 409,
+  /** What is stored has changed since, or has this already. */
+  conflict: 409,
   /** The key was used for another request. */
   key_reused: 409,
   /** The key was used, and its receipt was withdrawn after a privacy change. */
@@ -19,8 +21,10 @@ export const REFUSALS = {
   too_large: 413,
   not_json: 415,
   internal: 500,
-  /** Agent Access does not answer. */
+  /** Agent Access does not answer. It is 503 when the database does not. */
   unavailable: 502,
+  /** Somebody else is changing the same. Nothing was saved. */
+  busy: 503,
 } as const;
 export type RefusalCode = keyof typeof REFUSALS;
 export const isCode = (code: unknown): code is RefusalCode =>
