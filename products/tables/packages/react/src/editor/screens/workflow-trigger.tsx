@@ -11,6 +11,7 @@ import {
   weekdays,
 } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
+import { useMinute } from "../../controls/hooks/use-minute.ts";
 import { Press } from "../../controls/press.tsx";
 import { whenChosen } from "../../controls/when-chosen.ts";
 import type { BaseHost } from "../../host.ts";
@@ -176,7 +177,7 @@ function ScheduleEditor({
   readonly schedule: Schedule;
   readonly change: (schedule: Schedule) => void;
 }): ReactNode {
-  const next = nextAfter(schedule, Date.now());
+  const next = nextAfter(schedule, useMinute());
   return (
     <>
       <div className="ao-pair">

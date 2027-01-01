@@ -131,6 +131,16 @@ interface About {
   /** What the server keeps for this base. Undefined without a server. */
   readonly kept: Resource<Secrets> | undefined;
 }
+/** The steps, each with what it can use, and what can be used after the last one. */
+function scopesOf(base: Base, start: Scope, steps: readonly Step[]) {
+  const seen: { readonly step: Step; readonly before: Scope }[] = [];
+  let end = start;
+  for (const step of steps) {
+    seen.push({ step, before: end });
+    end = afterStep(base, end, step);
+  }
+  return { seen, end };
+}
 /** Steps in order, each with what the ones before it found. */
 export function Steps({
   about,
@@ -150,13 +160,7 @@ export function Steps({
   readonly level?: number;
 }): ReactNode {
   const { base } = about;
-  let scope = start;
-  const seen = steps.map((step) => {
-    const before = scope;
-    scope = afterStep(base, scope, step);
-    return { step, before };
-  });
-  const end = scope;
+  const { seen, end } = scopesOf(base, start, steps);
   const kinds = (
     level < stepLevels ? ([...plainKinds, "if", "repeat"] as const) : plainKinds
   ).filter(

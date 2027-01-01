@@ -22,6 +22,7 @@ import {
 import { type PointerEvent, type ReactNode, useContext } from "react";
 import { mayBuildIn } from "../../cells/base-now.ts";
 import { Markdown } from "../../cells/rich.tsx";
+import { useMinute } from "../../controls/hooks/use-minute.ts";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
 import { Press } from "../../controls/press.tsx";
 import { ExtensionsHere, ExtensionWidget } from "../../extensions/extension.tsx";
@@ -73,7 +74,8 @@ export function DashboardScreen({
   const [{ choices, editing, asNumbers, drag, own, shown, told, isPrinting }, tell] = useProgram(
     () => program(start, update),
   );
-  const extensions =
+  const minute = useMinute(),
+    extensions =
       useContext(ExtensionsHere)?.list.filter(({ widget }) => widget !== undefined) ?? [],
     mayBuild = !isApp && mayBuildIn(view),
     { widgets } = dashboard,
@@ -355,7 +357,7 @@ export function DashboardScreen({
       {!isPrinting ? null : (
         <Printing
           title={dashboard.name}
-          about={new Date().toLocaleDateString(language(), { dateStyle: "long" })}
+          about={new Date(minute).toLocaleDateString(language(), { dateStyle: "long" })}
           start="landscape"
           close={() => tell({ is: "print", on: false })}
         >

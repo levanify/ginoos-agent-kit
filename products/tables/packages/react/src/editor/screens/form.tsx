@@ -15,6 +15,7 @@ import { type ReactNode, useState } from "react";
 import { mayBuildIn } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
 import { Confirm } from "../../controls/dialog.tsx";
+import { useMinute } from "../../controls/hooks/use-minute.ts";
 import { Press } from "../../controls/press.tsx";
 import type { BaseHost, BaseView } from "../../host.ts";
 import { heldHere } from "../../local-file.ts";
@@ -41,7 +42,8 @@ export function FormScreen({
   readonly now: BaseView;
   readonly form: Form;
 }): ReactNode {
-  const [linking, setLinking] = useState<Field>();
+  const [linking, setLinking] = useState<Field>(),
+    minute = useMinute();
   const table = base.tables[form.table],
     mayEdit = mayBuildIn({ role, limited }),
     address = host.formAddress?.(form.id),
@@ -72,7 +74,7 @@ export function FormScreen({
             : {}),
       },
     ]);
-  const isOver = form.closes !== undefined && Date.parse(form.closes) <= Date.now();
+  const isOver = form.closes !== undefined && Date.parse(form.closes) <= minute;
   return (
     <div className="at-split">
       {!mayEdit ? null : (
