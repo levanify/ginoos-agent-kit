@@ -1,6 +1,8 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Effect } from "effect";
+import { until } from "@agent-kit/testing";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startReader } from "../src/core/cross-encoder.js";
 import { rerankers } from "./reranker.js";
@@ -89,10 +91,16 @@ describe("the process that reads", () => {
     );
     return {
       ended: Effect.runPromise(ended),
+      /** For a test that moves the time. */
+      ask: score,
       score: (question: string, passages: string[], patienceMs: number) =>
         Effect.runPromise(score(question, passages, patienceMs)),
     };
   };
+
+  /** No time goes by but what the test lets go by. */
+  const standingStill = <A, E>(work: Effect.Effect<A, E>) =>
+    Effect.runPromise(Effect.provide(work, TestClock.layer()));
 
   it("answers each question with its own scores", async () => {
     const reader = await start();
@@ -106,16 +114,21 @@ describe("the process that reads", () => {
 
   it("keeps nobody waiting, and takes no more than it can do", async () => {
     const reader = await start();
-    const from = Date.now();
-    const four = [1, 2, 3, 4].map(() => reader.score("slow", ["a"], 200));
-    expect(await four[3]).toBeNull();
-    expect(Date.now() - from).toBeLessThan(150);
-    expect(await Promise.all(four)).toEqual([null, null, null, null]);
-    expect(Date.now() - from).toBeLessThan(1400);
-    // What came too late does not become the answer to another question.
-    await vi.waitFor(async () => expect(await reader.score("fast", ["ccc"], 1000)).toEqual([3]), {
-      timeout: 5000,
-    });
+    const slow = reader.ask("slow", ["a"], 200);
+    await standingStill(
+      Effect.gen(function* () {
+        const three = yield* Effect.forEach([1, 2, 3], () =>
+          Effect.forkChild(slow, { startImmediately: true }),
+        );
+        expect(yield* slow).toBeNull();
+        yield* TestClock.adjust(200);
+        expect(yield* Effect.forEach(three, (one) => Fiber.join(one))).toEqual([null, null, null]);
+        // What came too late does not become the answer to another question.
+        const ask = Effect.runPromiseWith(yield* Effect.context());
+        const next = reader.ask("fast", ["ccc"], 1000);
+        expect(yield* Effect.promise(() => until(() => ask(next)))).toEqual([3]);
+      }),
+    );
   });
 
   it("may crash or hang without anyone else noticing", async () => {
@@ -130,9 +143,17 @@ describe("the process that reads", () => {
     expect(await crashed.score("fast", ["a"], 10_000)).toBeNull();
 
     const hung = await start(0);
-    expect(await hung.score("hang", ["a"], 100)).toBeNull();
-    await new Promise((r) => setTimeout(r, 20));
-    expect(await hung.score("fast", ["a"], 100)).toBeNull();
+    await standingStill(
+      Effect.gen(function* () {
+        const first = yield* Effect.forkChild(hung.ask("hang", ["a"], 100), {
+          startImmediately: true,
+        });
+        yield* TestClock.adjust(100);
+        expect(yield* Fiber.join(first)).toBeNull();
+        yield* TestClock.adjust(1);
+        expect(yield* hung.ask("fast", ["a"], 100)).toBeNull();
+      }),
+    );
     expect(await hung.ended).toBe("SIGKILL");
   });
 
