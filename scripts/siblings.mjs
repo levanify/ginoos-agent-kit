@@ -19,7 +19,7 @@ const BUILD = {
   "agent-kanban-sdk": ["pnpm", "build"],
 };
 const NEEDS = {
-  suite: ["tables", "whiteboard", "brain", "memory", "video"],
+  suite: [],
   links: ["harness", "kanban", "crm"],
   pilot: ["sites"],
 };

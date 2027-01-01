@@ -31,7 +31,10 @@ export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged
 ```
 
 Every one has `_tag`, `status`, `code`, `message`, `next?` and is an `Error`. An edge says `message` and then `next`. Everything
-else that fails is a defect: it is logged, and outside gets `refusals.broken` (500).
+else that fails is a defect: it is logged, and outside gets `refusals.broken` (500). That one never says that nothing was changed, because the change
+may be saved by then. Over MCP a write also has `_meta.kit.unconfirmed`. If your product has words or a `tool` of
+its own, hand on the action: `refusedTool(refusal, action)`. The answer has a short reference, and the log has the same one (`reference`). With
+words of your own, write `{reference}` where it belongs: `"That did not work. Quote {reference} when you ask about it."`
 `yield* respond(Response.redirect(url, 303))` ends a request with any answer.
 
 ## Actions
@@ -161,7 +164,8 @@ files({ "/page.js": new URL("../public/page.ts", import.meta.url) });  // routes
 ```
 
 SIGINT and SIGTERM: takes nothing new, ends event streams, finishes what was asked (5 s, then `503`), then closes the layers (reports, database), at most 8 s, exit
-code 0. If it takes longer, it is cut off with exit code 1. `serve(app, { port, lastAnswers: "20 seconds" })` and
+code 0. If it takes longer, it is cut off with exit code 1, and the log names what was still closing: give your own ends a name, as in
+`Effect.addFinalizer(() => closing("the browser", stopBrowser))`. `serve(app, { port, lastAnswers: "20 seconds" })` and
 `runProduct(main, layer, { longestStop: "25 seconds" })` change both, for a host that waits longer. Workers, Bun and tests: `const handle = yield* webHandler(app)` is `(request: Request, peer?) => Promise<Response>`.
 
 `serve` refuses what cannot be a web `Request`, before a route or a hook sees it: `CONNECT` and `TRACE` with 405, and a path or a `Host` that is no
@@ -177,7 +181,8 @@ invitation or a webhook, do not log that error yourself.
 
 **The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
-`runProduct` `Layer.succeed(Logs, "whole")` among the layers. A start that fails says everything, such as which settings are wrong.
+`runProduct` `Layer.succeed(Logs, "whole")` among the layers. In a call from Agent Kit every line of the log has its number as `trace`, also your own
+lines, and a job that the call stored has it as `call` (`JOBS_CALL_STEP` in docs/database.md). A start that fails says everything, such as which settings are wrong.
 
 ## Pages that the server draws
 

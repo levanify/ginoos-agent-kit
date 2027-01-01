@@ -33,6 +33,7 @@ import {
   Joining,
   Outside,
 } from "./client.ts";
+import { closing } from "./closing.ts";
 import {
   type DatabaseError,
   DatabaseNotOpened,
@@ -345,7 +346,11 @@ const open = ({ url, longest, patience, ...options }: Options) =>
       },
     }),
     // A server that no longer answers must not hold up the end of the process.
-    (database) => Effect.promise(() => database.close()).pipe(Effect.timeoutOption("2 seconds")),
+    (database) =>
+      closing(
+        "the database",
+        Effect.promise(() => database.close()).pipe(Effect.timeoutOption("2 seconds")),
+      ),
   );
 const layerOf = <E>(database: Effect.Effect<PromiseDatabase, E, Scope.Scope>) =>
   Layer.effectContext(Effect.flatMap(database, make)).pipe(Layer.provide(Reactivity.layer));

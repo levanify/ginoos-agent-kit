@@ -12,7 +12,8 @@ This repository holds Kit at the top, the code that all share in `packages/`, an
 - The scripts `test:browser`, `test:postgres`, `test:package`, `test:image` and others in `JOBS` of `scripts/changed.ts` run in
   CI, side by side. What such a job needs stands under `ci` in the package.json of the part. All of them run together at night.
 - Three ways to ship: `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a
-  built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript. `scripts/image-lib.sh` starts images.
+  built product, and `scripts/slice.ts` takes one that Node runs from its TypeScript, which `scripts/pack-slice.sh` packs for a release.
+  `scripts/image-lib.sh` starts images.
 - `scripts/join/` brings an old repository in, with its history.
 
 ## Kit
@@ -57,6 +58,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/product/src/effect/length.ts` | edge | how long an answer is, where that is known without waiting |
 | `packages/product/src/effect/lanes.ts` | services | one change at a time for one item |
 | `packages/product/src/effect/underway.ts` | edge | what is at work, for an end that waits for it |
+| `packages/product/src/effect/closing.ts` | edge | what is closing just now, for an end that takes too long |
 | `packages/product/src/effect/logs.ts` | actions | what the log says of a mistake of ours, without the words of a person |
 | `packages/product/src/effect/action.ts` | actions | what an action is |
 | `packages/product/src/effect/product.ts` | actions | a product, and the one place where every call of an action passes |
@@ -130,6 +132,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | A test of what an agent observes | `tests/`, with the stand-ins in `tests/support.ts` |
 | A test with real products | `pilot/`, with `pilot/suite.mjs` |
 | What Kit and all products must have | `scripts/standard.mjs` |
+| A lint rule for all code, or one of our own | `.oxlintrc.json`, `scripts/lint/`, then `docs/repository-standard.md` |
 
 ## Rules
 
@@ -146,7 +149,8 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
 | `packages/product` has no dependencies and runs in a browser, but for `check.ts`. Only `src/effect/` uses Effect, and only its `node.ts` uses Node | `packages/product/test/check.test.ts` |
 | Kit and all products meet the same standard, the one on `main` | the guard on each pull request |
-| No known way around the standard works | `tests/standard.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
+| No known way around the standard works | `tests/standard.test.ts`, `tests/new-tools.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
+| Each lint rule of our own refuses bad code and lets good code through, and every rule about Effect is decided on | `tests/lint.test.ts` |
 | The examples of `docs/effect.md` compile and meet the standard | `tests/effect-guide.test.ts` |
 | Folders that have moved to Effect stay moved, and imports go only where the map allows | the standard, from `standard.json` |
 

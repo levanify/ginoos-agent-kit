@@ -11,7 +11,7 @@ await withSuite(19770, async (suite) => {
   const elsewhere = await organization(owner, "Elsewhere");
   await add("tables", async ({ origin, people }) => {
     const { createTables, openStore } = await import(
-      "../../agent-tables-sdk/packages/server/src/index.ts"
+      "../products/tables/packages/server/src/index.ts"
     );
     const database = await openStore({ url: "memory:" });
     const { app, close } = createTables({ people, database, origin });
@@ -19,13 +19,13 @@ await withSuite(19770, async (suite) => {
   });
   await add("whiteboard", async ({ origin, people }) => {
     const { createWhiteboard } = await import(
-      "../../agent-whiteboard-sdk/packages/server/src/index.ts"
+      "../products/whiteboard/packages/server/src/index.ts"
     );
     const { app, close } = await createWhiteboard({ people, database: "memory:", origin });
     return { app, stop: close };
   });
   await add("brain", async ({ origin, people }) => {
-    const { createApp, createBrain, openDb } = await import("../../agent-brain-sdk/src/index.ts");
+    const { createApp, createBrain, openDb } = await import("../products/brain/src/index.ts");
     const db = await openDb("memory:");
     await createBrain(db, await people.identity(person), {
       name: "Research",
@@ -36,24 +36,24 @@ await withSuite(19770, async (suite) => {
       models: { organiser: null, embedder: null },
       origin,
       people,
-      webDir: resolve("../agent-brain-sdk/web"),
+      webDir: resolve("products/brain/web"),
     });
     return { app, stop: () => db.close() };
   });
   let memory;
   await add("memory", async ({ origin, people }) => {
-    const { createApp, Service } = await import("../../agent-memory-sdk/src/server/index.ts");
+    const { createApp, Service } = await import("../products/memory/src/server/index.ts");
     memory = await Service.open({ database: "memory:", people });
     const app = await createApp({
       service: memory,
       origin,
       people,
-      webDir: resolve("../agent-memory-sdk/web"),
+      webDir: resolve("products/memory/web"),
     });
     return { app, stop: () => memory.close() };
   });
   await add("video", async ({ origin, people }) => {
-    const { createVideo } = await import("../../agent-video-sdk/src/server.ts");
+    const { createVideo } = await import("../products/video/src/server.ts");
     const { app, close } = await createVideo({ people, database: "memory:", origin });
     return { app, stop: close };
   });

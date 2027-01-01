@@ -1,0 +1,43 @@
+{
+  "name": "agent-whiteboard-sdk",
+  "version": "0.9.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @agent-whiteboard/app dev",
+    "build": "pnpm --filter @agent-whiteboard/app build",
+    "start": "pnpm --filter @agent-whiteboard/app start",
+    "typecheck": "effect-tsgo tsc -p .",
+    "lint": "biome check --error-on-warnings .",
+    "test": "vitest run",
+    "test:browser": "pnpm build && vitest run --root app",
+    "texts": "node app/src/texts/main.ts",
+    "format": "biome check --write .",
+    "bench": "node ../../scripts/bench.mjs node evals/layout.ts",
+    "standard": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check",
+    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm texts --check && pnpm test",
+    "test:postgres": "vitest run packages/server app",
+    "test:package": "scripts/pack.sh ../../dist/files",
+    "test:image": "docker build --file Dockerfile --tag agent-whiteboard ../.. && scripts/image.sh agent-whiteboard",
+    "test:nightly": "PAIRS=all vitest run packages/engine/src/pairs any-text --shard=${SHARD:-1/1}"
+  },
+  "ci": {
+    "test:nightly": {
+      "shards": 4
+    }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
+    "@effect/vitest": "4.2.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

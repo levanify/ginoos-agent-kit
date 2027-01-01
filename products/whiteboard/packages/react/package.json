@@ -1,0 +1,21 @@
+{
+  "name": "@agent-whiteboard/react",
+  "version": "0.9.1",
+  "description": "The board editor for React, and the live connection to a server.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./editor.css": "./src/editor.css"
+  },
+  "dependencies": {
+    "@agent-whiteboard/engine": "workspace:*",
+    "@effect/atom-react": "4.2.3",
+    "effect": "4.2.3",
+    "react": "19.3.1"
+  }
+}

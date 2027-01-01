@@ -134,7 +134,7 @@ try {
   };
   if (videoDemo) {
     await start(
-      "../agent-video-sdk",
+      "products/video",
       process.execPath,
       ["src/main.ts"],
       {

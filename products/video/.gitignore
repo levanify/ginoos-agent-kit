@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+.env
+*.env
+.env.*
+*.mp4
+*.sqlite*
+*.log
+artifacts/
+demo.zip

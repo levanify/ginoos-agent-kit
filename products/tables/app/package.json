@@ -1,0 +1,32 @@
+{
+  "name": "@agent-tables/app",
+  "version": "0.11.0",
+  "description": "Tables that run by itself: the page, and the server that serves it.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "node --watch src/main.ts --dev",
+    "build": "vite build",
+    "start": "NODE_ENV=production node src/main.ts"
+  },
+  "dependencies": {
+    "@agent-access/client": "workspace:*",
+    "@agent-kit/product": "workspace:*",
+    "@agent-tables/engine": "workspace:*",
+    "@agent-tables/react": "workspace:*",
+    "@agent-tables/server": "workspace:*",
+    "@effect/atom-react": "4.2.3",
+    "@effect/platform-node": "4.2.3",
+    "effect": "4.2.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "scheduler": "0.28.0"
+  },
+  "devDependencies": {
+    "@rolldown/plugin-babel": "0.3.2",
+    "@vitejs/plugin-react": "6.3.1",
+    "babel-plugin-react-compiler": "1.0.0",
+    "vite": "8.4.4"
+  }
+}
