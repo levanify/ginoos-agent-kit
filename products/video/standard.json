@@ -1,0 +1,209 @@
+{
+  "map": [
+    {
+      "path": "src/cut.ts",
+      "kind": "data",
+      "holds": "what a cut is made of: scenes, layers, sounds, subtitles, media and notes"
+    },
+    {
+      "path": "src/errors.ts",
+      "kind": "data",
+      "holds": "how something is refused, with its status"
+    },
+    {
+      "path": "src/actor.ts",
+      "kind": "data",
+      "holds": "who asks, in which organization, and what they reach"
+    },
+    {
+      "path": "src/address.ts",
+      "kind": "data",
+      "holds": "the address of this server, and of a film on it"
+    },
+    {
+      "path": "src/schema.ts",
+      "kind": "data",
+      "holds": "the steps of the database. A table, column or index is a new step at the end"
+    },
+    {
+      "path": "src/timeline.ts",
+      "kind": "rules",
+      "holds": "what an operation makes of a cut, and which cuts fit their media"
+    },
+    {
+      "path": "src/composition.ts",
+      "kind": "rules",
+      "holds": "the page that HyperFrames renders and the player shows"
+    },
+    {
+      "path": "src/stack.ts",
+      "kind": "rules",
+      "holds": "which layers and captions stand above each other"
+    },
+    {
+      "path": "src/subtitles.ts",
+      "kind": "rules",
+      "holds": "SRT and WebVTT"
+    },
+    {
+      "path": "src/listen.ts",
+      "kind": "rules",
+      "holds": "what FFmpeg says about cuts and silence"
+    },
+    {
+      "path": "src/settings.ts",
+      "kind": "settings",
+      "holds": "everything that the server is told from outside"
+    },
+    {
+      "path": "src/projects.ts",
+      "kind": "services",
+      "holds": "who may open or change a project, and its rows"
+    },
+    {
+      "path": "src/store.ts",
+      "kind": "services",
+      "holds": "what is saved of a project, and who may do it"
+    },
+    {
+      "path": "src/renders.ts",
+      "kind": "services",
+      "holds": "the one encoder: who has it, and what became of each film"
+    },
+    {
+      "path": "src/worker.ts",
+      "kind": "services",
+      "holds": "makes the films that wait, one at a time"
+    },
+    {
+      "path": "src/film.ts",
+      "kind": "services",
+      "holds": "the files of a cut, and its MP4 with HyperFrames"
+    },
+    {
+      "path": "src/media.ts",
+      "kind": "services",
+      "holds": "looks into media files with FFmpeg"
+    },
+    {
+      "path": "src/programs.ts",
+      "kind": "services",
+      "holds": "runs FFmpeg and other programs, and ends them"
+    },
+    {
+      "path": "src/sqlite.ts",
+      "kind": "services",
+      "holds": "takes over the SQLite file of versions up to 0.3.0"
+    },
+    {
+      "path": "src/storage.ts",
+      "kind": "services",
+      "holds": "the database and the files, with everything that is kept in them"
+    },
+    {
+      "path": "src/actions.ts",
+      "kind": "actions",
+      "holds": "something that people or agents can do. MCP, HTTP and OpenAPI are made from it"
+    },
+    {
+      "path": "src/films.ts",
+      "kind": "actions",
+      "holds": "the same for the MP4 of a cut"
+    },
+    {
+      "path": "src/transfer.ts",
+      "kind": "actions",
+      "holds": "what pages and programs do that no tool does: files, the preview and sharing"
+    },
+    {
+      "path": "src/parts.ts",
+      "kind": "actions",
+      "holds": "what several actions take, answer or can end in"
+    },
+    {
+      "path": "src/product.ts",
+      "kind": "edge",
+      "holds": "what Kit and chat apps see: the instructions, the panel and the reports"
+    },
+    {
+      "path": "src/files.ts",
+      "kind": "edge",
+      "holds": "bytes that go in and out over HTTP"
+    },
+    {
+      "path": "src/openapi.ts",
+      "kind": "edge",
+      "holds": "OpenAPI as programs know it"
+    },
+    {
+      "path": "src/browser.ts",
+      "kind": "edge",
+      "holds": "the files of the pages"
+    },
+    {
+      "path": "src/app.ts",
+      "kind": "edge",
+      "holds": "signing in, addresses and pages"
+    },
+    {
+      "path": "src/calls.ts",
+      "kind": "client",
+      "holds": "Video for other programs, over HTTP"
+    },
+    {
+      "path": "src/client.ts",
+      "kind": "index",
+      "holds": "the entry for programs with promises"
+    },
+    {
+      "path": "src/effect.ts",
+      "kind": "index",
+      "holds": "the entry for programs on Effect"
+    },
+    {
+      "path": "src/engine.ts",
+      "kind": "index",
+      "holds": "the entry for the schemas and rules of a cut"
+    },
+    {
+      "path": "src/promises.ts",
+      "kind": "runtime",
+      "holds": "the public functions with promises, and their errors"
+    },
+    {
+      "path": "src/live.ts",
+      "kind": "start",
+      "holds": "which services belong together"
+    },
+    {
+      "path": "src/server.ts",
+      "kind": "start",
+      "holds": "the server inside another program"
+    },
+    {
+      "path": "src/main.ts",
+      "kind": "start",
+      "holds": "the start of the server"
+    },
+    {
+      "path": "public/",
+      "kind": "pages",
+      "holds": "the studio, and the panel beside a chat"
+    },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "commands for who works on this"
+    },
+    {
+      "path": "examples/",
+      "kind": "script",
+      "holds": "programs that use the client"
+    },
+    {
+      "path": "evals/",
+      "kind": "script",
+      "holds": "how well agents edit a film"
+    }
+  ]
+}

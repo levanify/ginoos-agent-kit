@@ -3,5 +3,4 @@ agent-harness-sdk 7ca4f612dcd840411de0a90459cfb1215524977e
 agent-kanban-sdk 44cf8c416dabe4bcb6834df8603159e7f6442335
 agent-office-sdk ba59c463a999985031976edbc4196ebf2fd454c8
 agent-sites-sdk f06cab14cdbaf10b896228953382485111897659
-agent-video-sdk 112b2882b84f80c8ef593266fadc7b4e989c475c
 agent-whiteboard-sdk ae48386da195c7defe24ff33f966da1459fb6fa0

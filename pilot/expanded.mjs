@@ -53,7 +53,7 @@ await withSuite(19770, async (suite) => {
     return { app, stop: () => memory.close() };
   });
   await add("video", async ({ origin, people }) => {
-    const { createVideo } = await import("../../agent-video-sdk/src/server.ts");
+    const { createVideo } = await import("../products/video/src/server.ts");
     const { app, close } = await createVideo({ people, database: "memory:", origin });
     return { app, stop: close };
   });

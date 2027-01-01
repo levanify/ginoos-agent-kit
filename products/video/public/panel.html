@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        /* biome-ignore lint/complexity/noImportantStyles: `hidden` wins over the display of any other rule. */
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        font: 13px/1.45 system-ui;
+        color: #f4f5fa;
+        background: #14151b;
+        padding: 15px;
+      }
+      header,
+      nav,
+      form,
+      .track {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      b {
+        font-size: 15px;
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        background: #282933;
+        border: 1px solid #41424e;
+        border-radius: 6px;
+        padding: 7px;
+        min-width: 0;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover,
+      button.active {
+        background: #564294;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      #display {
+        margin: 12px 0;
+        background: #08090c;
+        aspect-ratio: 16/9;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-radius: 8px;
+      }
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      strong {
+        font-size: clamp(16px, 5vw, 32px);
+        text-align: center;
+        overflow-wrap: anywhere;
+        max-width: 92%;
+      }
+      small,
+      #status {
+        color: #bcbcca;
+      }
+      .track {
+        gap: 3px;
+        flex-wrap: nowrap;
+        overflow: auto;
+        padding: 8px 0;
+      }
+      .track button {
+        background: #3e3366;
+        max-width: 100%;
+        min-width: 35px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .track button.active {
+        border-color: #cabdff;
+      }
+      #bar {
+        width: 100%;
+        accent-color: #b8a2ff;
+        padding: 0;
+        margin: 0;
+      }
+      #notes {
+        max-height: 124px;
+        overflow: auto;
+      }
+      p {
+        overflow-wrap: anywhere;
+        margin: 8px 0;
+      }
+      form {
+        margin-top: 10px;
+      }
+      input[type="text"] {
+        flex: 1;
+      }
+      #seconds {
+        width: 65px;
+      }
+      #status {
+        min-height: 18px;
+      }
+      #render {
+        background: #c0afff;
+        color: #17151d;
+      }
+      h4 {
+        margin: 14px 0 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b id="name">Agent Video</b><small id="rev"></small><button id="refresh">Refresh</button
+      ><button id="full">Studio</button>
+    </header>
+    <div id="display">Opening timeline…</div>
+    <input type="range" min="0" max="1" step=".01" value="0" id="bar" aria-label="Time" />
+    <div class="track" id="track"></div>
+    <nav>
+      <span id="clock"></span><button id="back">←</button><button id="next">→</button
+      ><button id="split">Split here</button><button id="render">Render</button>
+    </nav>
+    <form id="edit">
+      <input id="caption" aria-label="Title card" type="text" maxlength="80" /><input
+        id="seconds"
+        aria-label="Seconds"
+        type="number"
+        min=".125"
+        max="180"
+        step="any"
+      /><button type="button" id="apply">Apply</button>
+    </form>
+    <p id="status" role="status"></p>
+    <h4>Review</h4>
+    <div id="notes"></div>
+    <form id="comment">
+      <input id="message" type="text" required maxlength="2000" placeholder="Comment at playhead" /><button
+        type="button"
+        id="post"
+      >
+        Post
+      </button>
+    </form>
+    <script>
+      /* panel.ts */
+    </script>
+  </body>
+</html>
