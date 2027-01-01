@@ -142,7 +142,6 @@ export const words: Words = {
   'It is the result of a formula': '这是公式的结果',
   'It is a number': '这是一个数字',
   'The browser did not keep this': '浏览器未能保存此内容',
-  'or drop it here': '或拖放到此处',
   'What happened': '发生了什么',
   'This file could not be read': '无法读取此文件',
   'Go along a line on the left': '沿左侧线条前往',
