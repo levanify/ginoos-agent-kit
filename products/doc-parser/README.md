@@ -13,6 +13,8 @@ your product ──► @agent-doc-parser/client ──► API ──► queue �
 You need Docker, and about 8 GB of free memory.
 
 ```bash
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/doc-parser
 echo "DOC_PARSER_KEY=$(openssl rand -hex 24)" > .env
 docker compose up -d
 docker compose up -d --scale worker=4     # reads four files at a time
@@ -80,12 +82,13 @@ For scans in other languages, pass `languages: ['en', 'zh-Hans']`. The names are
 
 ## Develop
 
-With Node 26 and pnpm (`npm install --global pnpm@10.11.1`):
+With Node 26 and pnpm (`npm install --global pnpm@10.34.11`), in this folder:
 
 ```bash
 pnpm install
 pnpm check                                                                 # standard, lint, types, tests
-DOC_PARSER_URL=http://localhost:5001 DOC_PARSER_KEY=... pnpm test:service  # against a real service
+pnpm test:service                                                          # starts the real service in Docker and asks it
+DOC_PARSER_URL=http://localhost:5001 DOC_PARSER_KEY=... pnpm test:service  # asks the one that runs there
 ```
 
 [docs/design.md](docs/design.md) says what was decided and why.

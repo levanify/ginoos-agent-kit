@@ -1,15 +1,15 @@
-# Working in this repository
+# Working on Doc Parser
 
 Read `docs/design.md` first, and before changing how the service is run also `docs/self-hosting.md`. Then make the
 change, and run `pnpm check` until it passes. It is what CI runs, and it decides whether a change is done. Nobody reads
 every change, so what it does not check has to be right by itself.
 
-We run [Docling](https://docling.ai) as it is. This repository holds a client for products, and the settings of the
+We run [Docling](https://docling.ai) as it is. This folder holds a client for products, and the settings of the
 service. It has no server, no sign-in and no MCP tools of its own.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ service. It has no server, no sign-in and no MCP tools of its own.
 | `packages/client/src/endings.ts` | rules | Which files are worth sending, and which have pages. |
 | `packages/client/src/failures.ts` | data | The kinds of failure, with their status and advice. |
 | `packages/client/test/` | tests | Tests of the client, and the stand-in for the service. |
-| `scripts/` | script | The shared standard and the benchmark runner. |
+| `scripts/` | script | What a release attaches, and the test with the real service. |
 
 | Kind | What it is | May import |
 | --- | --- | --- |
@@ -53,14 +53,14 @@ service. It has no server, no sign-in and no MCP tools of its own.
 | --- | --- |
 | `packages/client` uses web APIs only: no `node:` imports, `Buffer` or `process` | lint, and `types: []` in its build |
 | The package needs `effect` in one exact version, and nothing else | `test/package.test.ts` |
-| Everything that a product can call is in `catalogue.json` with its tests | `catalogue.test.ts`, `scripts/standard.mjs` |
+| Everything that a product can call is in `catalogue.json` with its tests | `catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Parsing ends in time with a result or one of the three refusals, whatever the service says | `answers.test.ts` |
 | Compose and Kubernetes have the same versions, limits and rights. Images have exact versions | `test/deploy.test.ts` |
 | A worker reaches the queue and nothing else | `test/deploy.test.ts` |
 | Every ending that the client reads has an example that the real service reads | the type of `EXAMPLES` in `live.test.ts`, CI |
 | Hostile and damaged files end as `hostile.ts` says, and the next file is read | `live.test.ts`, CI, more at night |
 | Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
-| At most 500 lines in a file | `scripts/standard.mjs` |
+| At most 500 lines in a file | `../../scripts/standard.mjs` |
 
 ## Judgment
 
@@ -76,8 +76,10 @@ Nothing fails when you skip these, so read them.
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
   the check.
 - Comments say why, not what. No dead code, no speculative options.
-- Releases are plain numbers. Say in `CHANGELOG.md` what changes for users.
+- Releases are plain numbers. `package.json` and `packages/client/package.json` have the same one. Say in `CHANGELOG.md` what
+  changes for users.
+- Products import the client from `dist`. After a change of it, run `pnpm build` before you check a product that uses it.
 
-Commands: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm format` fixes
-what it can. `RUNS=5000 pnpm test` tries more random cases. With `DOC_PARSER_URL` and `DOC_PARSER_KEY` set,
-`pnpm test:service` asks a real service, which `docker compose up -d` starts.
+Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm format` fixes
+what it can. `RUNS=5000 pnpm test` tries more random cases. `pnpm test:service` lets a real service read
+real files: the one at `DOC_PARSER_URL`, with `DOC_PARSER_KEY`, or else one that it starts in Docker and removes again.

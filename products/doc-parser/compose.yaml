@@ -3,6 +3,7 @@
 #   docker compose up -d
 #   docker compose up -d --scale worker=4       more files at a time
 # Sizes, and what to change first when it is slow: docs/self-hosting.md
+name: agent-doc-parser-sdk
 x-docling: &docling
   image: ghcr.io/docling-project/docling-serve-cpu:v1.43.0
   restart: unless-stopped

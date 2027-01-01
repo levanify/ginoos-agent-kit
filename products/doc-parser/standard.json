@@ -48,7 +48,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "The shared standard and the benchmark runner."
+      "holds": "What a release attaches, and the test with the real service."
     }
   ]
 }
