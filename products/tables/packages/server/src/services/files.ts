@@ -177,11 +177,15 @@ export class Files extends Context.Service<
             }
           }),
           tidy: Effect.gen(function* () {
+            // What is wrong with one base must not keep the files of all others.
             for (const { base } of yield* db.all<{ base: string }>(
               'SELECT DISTINCT base FROM base_files WHERE NOT used AND added < $1',
               [yield* since],
             ))
-              yield* turns.save(base, forgetUnused(base))
+              yield* Effect.ignoreCause(turns.save(base, forgetUnused(base)), {
+                log: 'Error',
+                message: `The unused files of base ${base} could not be deleted:`,
+              })
             yield* contents.sweep
           }),
           find: (base, id) =>

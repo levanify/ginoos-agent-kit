@@ -38,7 +38,7 @@ const layout = (db: DatabaseSync) => db.prepare('SELECT type, name, sql FROM sql
  * The first 16 letters of the SHA-256 of each released step. Add one for a new step. If an old one differs, undo your
  * change to that step: databases that ran it will not run it again.
  */
-const released = ['9bcdf751966add45']
+const released = ['9bcdf751966add45', '098422433f0eca4e']
 const releasedForSqlite = [
   'ea52729893da4e8e',
   '648fa48d418ee789',

@@ -1,3 +1,4 @@
+import { repeating } from '@agent-kit/database/effect'
 import type { LiveEvent, PersonHere, Role } from '@agent-tables/engine'
 import { Context, type Duration, Effect, Exit, Layer, Queue, type Scope, Stream } from 'effect'
 import { isNo, orNo } from '../data/as-values.ts'
@@ -29,7 +30,9 @@ interface Guest {
 type Why = Extract<LiveEvent, { kind: 'closed' }>['why']
 
 /** How often everybody on a line is asked for again. Who left an organization is out within this and a minute. */
-const usualCheck: Duration.Input = '10 seconds'
+const usualCheck: Duration.Input = '10 seconds',
+  longestAsk: Duration.Input = '10 seconds',
+  longestCheck: Duration.Input = '1 minute'
 
 /** Who has which base open, and what each of them is told. */
 export class Rooms extends Context.Service<
@@ -109,7 +112,7 @@ export class Rooms extends Context.Service<
           yield* Effect.forEach(
             [...guests.values()],
             (guest) =>
-              Effect.map(Effect.exit(guest.who.now), (given) => {
+              Effect.map(Effect.exit(Effect.timeout(guest.who.now, longestAsk)), (given) => {
                 // Whoever cannot be asked for in time is treated as gone. Their page tries again by itself.
                 const actor = Exit.isSuccess(given) ? given.value : undefined
                 if (actor === undefined || actor.person.id !== guest.here.id) end(guest, 'signed_out')
@@ -125,12 +128,12 @@ export class Rooms extends Context.Service<
               )
               .pipe(
                 Effect.andThen(crowd.load(base)),
+                // The other bases wait for this one.
+                Effect.timeout(longestAsk),
                 Effect.ignoreCause({ log: 'Error', message: 'Asking who can open a base failed:' }),
               )
         })
-        yield* going
-          .start('Asking who is still here', check)
-          .pipe(Effect.delay(checkEvery), Effect.forever, Effect.forkScoped)
+        yield* repeating('Asking who is still here', { every: checkEvery, longest: longestCheck }, going.watch(check))
         yield* Effect.addFinalizer(() => Effect.sync(() => guests.clear()))
 
         inbox.listen(
