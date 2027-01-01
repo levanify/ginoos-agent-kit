@@ -60,7 +60,7 @@ for (const isFirst of [true, false])
   });
 
 test("a request that the end of the database leaves without an answer hears it, and the log has a line", async (t) => {
-  const { use } = await place(t);
+  const { env, use } = await place(t);
   const lines: string[] = [];
   t.mock.method(console, "error", (...said: unknown[]) => {
     lines.push(said.join(" "));
@@ -90,8 +90,30 @@ test("a request that the end of the database leaves without an answer hears it, 
     const stuck = assert.rejects(held);
     await began.promise;
     const cut = ask("/v1/people", "POST");
+    const tool = {
+      name: "crm_create_company",
+      arguments: { key: "k", data: { name: "Noor" } },
+    };
+    const called = fetch(
+      new Request(`${origin}/mcp`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          ...{ jsonrpc: "2.0", id: 7, method: "tools/call", params: tool },
+        }),
+      }),
+    );
     await db.close();
-    assert.deepEqual(await cut, [503, "closed"]);
+    assert.deepEqual(await cut, [503, "stopped"]);
+    const answer = await (await called).json();
+    assert.match(JSON.stringify(answer), /It may have been saved/);
+    // The built-in database has one connection. There the call is cut while it signs in, before its ID is read.
+    if (env.DATABASE_URL)
+      assert.deepEqual([answer.id, answer.result.isError], [7, true]);
     await stuck;
     assert.deepEqual(await ask("/v1/people/secret-id?q=secret"), [
       503,
@@ -99,11 +121,13 @@ test("a request that the end of the database leaves without an answer hears it, 
     ]);
     assert.deepEqual(await ask("/secret"), [503, "closed"]);
   });
-  const told = lines.filter((line) => line.includes("was not answered"));
+  // Each one that was cut, and the first that came too late.
+  const told = lines.filter((line) => / was (cut|refused): /.test(line));
   assert.equal(told.length, 3, lines.join("\n"));
-  assert.match(told[0] ?? "", /POST \/v1\/\S+ .*closed before it was done/);
-  assert.match(told[1] ?? "", /GET \/v1\/:kind\/:id .*the database is closed/);
-  assert.match(told[2] ?? "", /GET \(no route\) /);
+  const cuts = told.slice(0, 2).join("\n");
+  assert.match(cuts, /POST \/v1\/\S+ was cut: /);
+  assert.match(cuts, /POST \/mcp was cut: /);
+  assert.match(told[2] ?? "", /GET \/v1\/:kind\/:id was refused: /);
   assert.doesNotMatch(lines.join(), /secret|Noor/);
 });
 
