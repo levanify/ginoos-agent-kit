@@ -1,0 +1,31 @@
+{
+  "name": "agent-access-sdk",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.11.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=1 run build",
+    "typecheck": "effect-tsgo tsc -p .",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "standard": "node scripts/standard.mjs",
+    "check": "pnpm run standard && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "dev": "pnpm --filter @agent-access/node dev",
+    "agent-access": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "0.28.2",
+    "playwright": "^1.66.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
