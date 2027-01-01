@@ -7,7 +7,7 @@ import { pretendDemo } from "./pretend-demo.ts";
 test("a product that does not listen is ended after a minute with all that it started, and then the others", {
   timeout: 240_000,
 }, async (t) => {
-  const port = 47_300;
+  const port = 27_300;
   const demo = pretendDemo(t, port);
   demo.put("deaf-tables", "");
   const { child, says, ended, said } = demo.start([], { DEMO_PRODUCTS: "tables" });
