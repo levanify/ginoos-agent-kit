@@ -1,5 +1,6 @@
 /** The addresses for programs, hooks and the dashboard: what each takes, and which call of a memory answers it. No rules live here. */
 import { People, type Respond } from "@agent-access/client/effect";
+import type { Database, DatabaseError } from "@agent-kit/database/effect";
 import { type Ask, type No, respond, route, type Route, streamed } from "@agent-kit/product/effect";
 import { dropping } from "@agent-kit/product/effect/schema";
 import { Cause, Context, DateTime, Effect, Exit, Result, Schema, Stream } from "effect";
@@ -287,8 +288,9 @@ const enter = (origin: string) =>
   });
 
 /** Whether the server is well. */
-export const isWell = Effect.map(admin.query("select 1"), () =>
-  Response.json({ ok: true, version: VERSION }),
+export const isWell: Effect.Effect<Response, DatabaseError, Database> = Effect.map(
+  admin.query("select 1"),
+  () => Response.json({ ok: true, version: VERSION }),
 );
 
 /**
