@@ -32,6 +32,7 @@ import {
   saved,
   seenIds,
   signedIn,
+  untilGivenUp,
 } from './answers.ts'
 import { addToCopy, forgetCopies, keepCopy, readCopy } from './board-copies.ts'
 import { type Keep, keptInBrowser } from './browser-rows.ts'
@@ -360,7 +361,7 @@ export class LiveBoard implements FileHost<BoardReader> {
   /** Until the server says anything at all. What was not sent before then can still be taken back unheard. */
   async #reach(): Promise<void> {
     for (let wait = 500; !this.#connected && this.#closed === undefined; wait = Math.min(wait * 2, 15_000)) {
-      const response = await fetch(this.#asMe('members')).catch(() => undefined)
+      const response = await fetch(this.#asMe('members'), { signal: untilGivenUp() }).catch(() => undefined)
       if (response !== undefined && response.status < 500) return
       await Promise.race([pause(wait), this.#back.promise])
     }
@@ -440,6 +441,7 @@ export class LiveBoard implements FileHost<BoardReader> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+        signal: untilGivenUp('sending'),
       }).catch(() => undefined)
       const answer: unknown = await response?.json().catch(() => undefined)
       if (response?.ok === true && answer !== undefined) {
@@ -754,7 +756,7 @@ export class LiveBoard implements FileHost<BoardReader> {
     this.#tell()
   }
   async #listenAgain(): Promise<void> {
-    const response = await fetch(this.#asMe('')).catch(() => undefined)
+    const response = await fetch(this.#asMe(''), { signal: untilGivenUp() }).catch(() => undefined)
     if (this.#closed !== undefined) return
     if (response?.status === 401) this.#end('signed_out')
     else if (response?.status === 404) this.#end('no_access')

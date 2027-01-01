@@ -52,7 +52,7 @@ export const tests = (
             include: [...include],
             ...(exclude && { exclude: ["**/node_modules/**", ...exclude] }),
             setupFiles: ["@agent-kit/testing/setup", ...setup],
-            ...(globalSetup && { globalSetup }),
+            globalSetup: ["@agent-kit/testing/own-temp", ...(globalSetup ? [globalSetup] : [])],
             ...(atOnce && { maxWorkers: atOnce }),
             provide: { surroundings: { keep, allow } },
             // These only end what hangs.

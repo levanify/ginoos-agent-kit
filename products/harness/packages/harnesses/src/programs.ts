@@ -1,5 +1,6 @@
 /** The programs that we start. Each one lives in a scope, and nothing of it outlives that. */
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import { PartFailed, SessionLost } from "@levanify/harness-core/effect";
 import { Deferred, Effect, Exit, Scope } from "effect";
@@ -8,12 +9,27 @@ import { ProgramEnded } from "./errors.ts";
 /** Half of what a program has to save its state, before it is told to end, and half of it after. */
 const HALF = "1 second";
 
+/** All that a program starts inherits it, so it can be found again wherever it went. */
+const MARK = "HARNESS_PROGRAM";
 /**
- * Ends the group when this server is gone, also when it was killed and could do nothing itself. It reads from a pipe
- * that only the server holds open, and gives the program the moment that it has to save its state. No `--` before the
- * group: the shell of Debian refuses it.
+ * Ends what is left of a program. It reads from a pipe that only the server holds open, and a line says that the group
+ * has ended. Without one the server is gone, also when it was killed and could do nothing itself: then it gives the
+ * program the moment that it has to save its state, and ends the group. No `--` before the group: the shell of Debian
+ * refuses it.
+ *
+ * Agents give their commands groups of their own, and one that goes on by itself has lost its parent too. Those are found
+ * by their mark, which only Linux shows.
  */
-const GUARD = "read -r _; sleep 1; kill -TERM -$1; sleep 1; kill -KILL -$1";
+const GUARD = `
+if ! read -r _; then sleep 1; kill -TERM -$1; sleep 1; kill -KILL -$1; fi
+for signal in TERM KILL KILL; do
+  left=$(grep -ls "$2" /proc/[0-9]*/environ)
+  [ "$left" ] || exit 0
+  for one in $left; do one=\${one#/proc/}; kill -$signal \${one%/environ}; done
+  sleep 1
+done`;
+/** That takes three seconds at most. */
+const LEFT = "5 seconds";
 
 export type Program = {
   readonly child: ChildProcess;
@@ -42,16 +58,29 @@ const killGroup = (child: ChildProcess, signal: NodeJS.Signals) =>
     { log: false },
   );
 
-const guardOf = (child: ChildProcess, path: string | undefined) => {
+const guardOf = (child: ChildProcess, mark: string, path: string | undefined) => {
   const missing = Deferred.makeUnsafe<Error>();
-  if (child.pid === undefined) return { missing, end() {} };
-  const guard = spawn("/bin/sh", ["-c", GUARD, "sh", String(child.pid)], {
+  const done = Deferred.makeUnsafe<void>();
+  const isDone = () => Deferred.doneUnsafe(done, Exit.void);
+  if (child.pid === undefined) return { missing, clearUp: Effect.void };
+  const guard = spawn("/bin/sh", ["-c", GUARD, "sh", String(child.pid), mark], {
     ...{ cwd: "/", env: { PATH: path }, detached: true },
     stdio: ["pipe", "ignore", "ignore"],
   });
-  guard.on("error", (error) => Deferred.doneUnsafe(missing, Exit.succeed(error)));
+  guard.once("exit", isDone);
+  guard.once("error", (error) => {
+    Deferred.doneUnsafe(missing, Exit.succeed(error));
+    isDone();
+  });
   guard.stdin.on("error", () => {});
-  return { missing, end: () => void guard.kill("SIGKILL") };
+  return {
+    missing,
+    /** Once the group has ended. */
+    clearUp: Effect.suspend(() => {
+      guard.stdin.end("\n");
+      return Effect.timeoutOption(Deferred.await(done), LEFT);
+    }),
+  };
 };
 
 type Wanted = {
@@ -62,8 +91,9 @@ type Wanted = {
 };
 /** In its own process group, so that the commands it starts end with it. Whoever calls this ends it. */
 export function spawnProgram({ command, args, cwd, env }: Wanted) {
+  const mark = randomUUID();
   const child = spawn(command, args, {
-    ...{ cwd, env, detached: true },
+    ...{ cwd, env: { ...env, [MARK]: mark }, detached: true },
     stdio: ["pipe", "pipe", "pipe"],
   });
   const ended = Deferred.makeUnsafe<void>();
@@ -74,11 +104,11 @@ export function spawnProgram({ command, args, cwd, env }: Wanted) {
     Deferred.doneUnsafe(absent, Exit.fail(new ProgramEnded({ message })));
   });
   child.stdin.on("error", () => {});
-  return { child, ended, absent, guard: guardOf(child, env.PATH) };
+  return { child, ended, absent, guard: guardOf(child, `${MARK}=${mark}`, env.PATH) };
 }
 type Spawned = ReturnType<typeof spawnProgram>;
 
-/** Its stdin closes, it has a moment to save its state, and then the whole group is ended. */
+/** Its stdin closes, it has a moment to save its state, and then the whole group is ended, and what left the group. */
 export const endProgram = Effect.fnUntraced(function* ({ child, ended, guard }: Spawned) {
   const gone = Effect.timeoutOption(Deferred.await(ended), HALF);
   child.stdin.end();
@@ -88,7 +118,7 @@ export const endProgram = Effect.fnUntraced(function* ({ child, ended, guard }: 
   }
   yield* killGroup(child, "SIGKILL");
   yield* Deferred.await(ended);
-  guard.end();
+  yield* guard.clearUp;
 });
 /** Without its guard it still ends with the server whenever the server ends in order. */
 export const watchGuard = ({ guard }: Spawned) =>

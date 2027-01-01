@@ -1,8 +1,9 @@
 # Working on Agent Video
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 ```sh
-pnpm install
-pnpm check         # standard, lint, format, types and tests: run this before you finish
+pnpm check         # standard, lint, format, types and tests
 pnpm fix           # formats and sorts imports
 pnpm test:browser  # Studio and the panel in Chromium: run it after a change in public/, composition.ts or stack.ts
 pnpm test:nightly  # many more random cases, and the films of the examples: after a change of renders or cuts
@@ -12,7 +13,7 @@ pnpm test:package  # packs the last commit, installs the package as people do an
 pnpm test:image    # builds the image, starts it and renders a film in it. Needs Docker
 ```
 
-You need Node 26, FFmpeg and Chromium. On a Mac, set `CHROMIUM` to Chrome and `PRODUCER_HEADLESS_SHELL_PATH` to a
+You need FFmpeg and Chromium. On a Mac, set `CHROMIUM` to Chrome and `PRODUCER_HEADLESS_SHELL_PATH` to a
 `chrome-headless-shell`.
 
 A project is a structured timeline (`Cut`) with immutable media. Every edit saves a new revision. People use it in
@@ -158,8 +159,4 @@ What no check can see:
 - Do not render, upload or wait for anybody in a transaction. `files.upload` comes before it, and `save` in it.
 - Without `ORDER BY`, Postgres gives rows in any order. `number` is the order in which rows were made.
 - Never change `tests/fixtures/before-steps.sql`. It is a database that 0.2.0 made.
-- A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check.
-- Releases are plain numbers such as `0.4.0`: in `package.json`, `src/product.ts` and `CHANGELOG.md`, which says what changed
-  for users. The tag `video-v0.4.0` releases Video alone.
+- For a release, raise the version in `package.json` and `src/product.ts`.

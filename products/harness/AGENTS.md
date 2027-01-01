@@ -1,20 +1,22 @@
-# Working in this repository
+# Working on Agent Harness
+
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
 
 Read `docs/design.md` for the reasons, and `docs/extending.md` before you add a harness, a key, a setting or a database.
 `packages/core/src/contracts.ts` and `ports.ts` say what the types are and mean. Do not make a second version of a type from there.
 
 ## Commands
 
-| Command                   | What it does                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `pnpm check`              | Decides whether a change is done: the standard, lint and format, types, tests. CI runs the same |
-| `pnpm vitest run <file>`  | One test file, while you work                                                                   |
-| `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called          |
-| `pnpm format`             | Formats, and fixes what is safe to fix                                                          |
-| `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                                   |
-| `pnpm start`, `pnpm chat` | The server, and the example chat in front of it                                                 |
-| `pnpm test:image`         | Builds the server as an image and starts it. Never publish it: it has Claude Code in it         |
-| `pnpm test:package`       | Makes the files of a release, installs them and starts the server once                          |
+| Command                   | What it does                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm check`              | The standard, lint and format, types, tests                                             |
+| `pnpm vitest run <file>`  | One test file, while you work                                                           |
+| `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called  |
+| `pnpm format`             | Formats, and fixes what is safe to fix                                                  |
+| `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                           |
+| `pnpm start`, `pnpm chat` | The server, and the example chat in front of it                                         |
+| `pnpm test:image`         | Builds the server as an image and starts it. Never publish it: it has Claude Code in it |
+| `pnpm test:package`       | Makes the files of a release, installs them and starts the server once                  |
 
 On a Mac, the tests leave out the labs' own programs, because those may open the user's keychain. Run them with
 `pnpm test:sandbox`. Set `HARNESS_TEST_KEYCHAIN=1` to run them outside Docker only when the person whose keychain it is has said so.
@@ -145,7 +147,5 @@ Every endpoint, exported function and command is in `catalogue.json` with the te
 - Harness versions are pinned, except `agy`. Read `docs/research/` before you raise one, and run everything again.
 - An expected failure is a typed error of `packages/core/src/errors.ts` whose message says what to do next. Programs with promises get it as a `HarnessError`.
 - Trust our own types. Check data where it enters: HTTP, the output of a program, a sandbox.
-- Comments say why, not what. No dead code, and no options that nobody asked for.
 - For a bug, commit the test that fails first, then the fix.
-- Releases are plain numbers. The tag `harness-v0.6.0` releases Harness alone, as files. Never let a release make or attach an image.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
+- A release of Harness is files. Never let a release make or attach an image.

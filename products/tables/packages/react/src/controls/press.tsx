@@ -48,6 +48,3 @@ export function IconPress({
     </button>
   );
 }
-export function BarGap(): ReactNode {
-  return <span className="ao-bar-gap" role="separator" aria-orientation="vertical" />;
-}

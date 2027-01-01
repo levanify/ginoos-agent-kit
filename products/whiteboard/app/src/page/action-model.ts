@@ -1,4 +1,4 @@
-import { type MessageOf, type Plain, updating } from './model.ts'
+import { type Plain, updating } from './model.ts'
 
 /** One thing that a page asks the server for, and what went wrong with the last one. */
 export interface Model {
@@ -12,7 +12,6 @@ interface Messages {
   readonly Done: Plain
   readonly Failed: { readonly error: string }
 }
-export type Message = MessageOf<Messages>
 export const begin = (): Model => ({ busy: false, error: undefined })
 /** A second click while the first one is still at work asks for nothing. */
 export const update = updating<Model, Command, Messages>({

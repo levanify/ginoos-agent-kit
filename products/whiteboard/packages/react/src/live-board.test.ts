@@ -2,15 +2,24 @@ import { board, OpenArtifact } from '@agent-whiteboard/engine'
 import { afterEach, expect, test, vi } from 'vitest'
 import { LiveBoard } from './live-board.ts'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
+interface Line {
+  onmessage: ((event: { readonly data: string }) => void) | undefined
+  onerror: (() => void) | undefined
+}
 /** A server with one board. `hold` keeps back the answers to undo until it is let go. */
 async function open() {
   const file = new OpenArtifact(board, board.empty('Board')),
     snapshot = new TextDecoder().decode(file.save()),
     changes: { id: string; recorded: { undo: never } }[] = []
   let held = Promise.resolve(),
-    line: { onmessage: ((event: { readonly data: string }) => void) | undefined } | undefined
+    line: Line | undefined
+  const lines: Line[] = []
   const answers: Record<string, (body: never) => unknown> = {
     me: () => ({ person: { id: 'u_me', name: 'Me' } }),
     b: () => ({ title: 'Board', role: 'owner', revision: 0, snapshot }),
@@ -33,10 +42,14 @@ async function open() {
   }
   vi.stubGlobal(
     'EventSource',
-    class {
-      onmessage: ((event: { readonly data: string }) => void) | undefined
+    class implements Line {
+      static readonly CLOSED = 2
+      readonly readyState = 2
+      onmessage: Line['onmessage']
+      onerror: Line['onerror']
       constructor() {
         line = this
+        lines.push(this)
       }
       readonly close = () => undefined
     },
@@ -70,6 +83,7 @@ async function open() {
   return {
     elsewhere,
     answers,
+    lines,
     live,
     add,
     labels: () => [...live.view().reader.frames.values()].map((frame) => frame.label),
@@ -175,5 +189,40 @@ test('What this person has seen comes from the server, and what they see now is 
   live.markSeen(['m_3'])
   await new Promise((done) => setTimeout(done, 20))
   expect(live.view().seen?.has('m_3')).toBe(true)
+  live.close()
+})
+
+/** The next request never ends, unless the page gives it up. */
+function stuckOnce() {
+  const limit = AbortSignal.timeout,
+    usual = globalThis.fetch,
+    stuck: string[] = []
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => limit(20))
+  vi.stubGlobal('fetch', (address: string, init?: RequestInit) => {
+    if (stuck.length > 0) return usual(address, init)
+    stuck.push(address)
+    return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
+  })
+  return stuck
+}
+test('A change that the server never answers is sent again', async () => {
+  const { live, add, labels } = await open(),
+    stuck = stuckOnce()
+  add('One')
+  await vi.waitFor(() => expect(live.view().waiting).toBe(0), { timeout: 3_000 })
+  expect(stuck).toHaveLength(1)
+  expect(labels()).toEqual(['One'])
+  live.close()
+})
+test('A page whose line broke connects again, also when the server says nothing at first', async () => {
+  const { live, lines } = await open()
+  await vi.waitFor(() => expect(lines).toHaveLength(1))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const stuck = stuckOnce()
+  lines[0]?.onerror?.()
+  await vi.advanceTimersByTimeAsync(5_000)
+  vi.useRealTimers()
+  expect(stuck).toHaveLength(1)
+  await vi.waitFor(() => expect(lines).toHaveLength(2), { timeout: 3_000 })
   live.close()
 })

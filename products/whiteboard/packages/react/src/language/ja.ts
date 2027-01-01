@@ -142,7 +142,6 @@ export const words: Words = {
   'It is the result of a formula': '数式の結果です',
   'It is a number': '数値です',
   'The browser did not keep this': 'ブラウザーに保存できませんでした',
-  'or drop it here': 'またはここにドロップ',
   'What happened': '起きたこと',
   'This file could not be read': 'このファイルを読み込めませんでした',
   'Go along a line on the left': '左の線をたどる',

@@ -44,12 +44,3 @@ export function degreesTo(x: number, y: number): number {
   const angle = arc(y / x) / toRadians
   return x > 0 ? angle : y >= 0 ? angle + 180 : angle - 180
 }
-export const turned = (
-  degrees: number,
-  aroundX: number,
-  aroundY: number,
-): readonly [number, number, number, number, number, number] => {
-  const c = cosine(degrees),
-    s = sine(degrees)
-  return [c, s, -s, c, aroundX - c * aroundX + s * aroundY, aroundY - s * aroundX - c * aroundY]
-}

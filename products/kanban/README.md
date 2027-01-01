@@ -6,7 +6,7 @@ A project board for people and AI agents. Use the self-hosted app, embed the Typ
 
 ## Try it locally
 
-Use Node 26 and pnpm 10 (`npm install --global pnpm@10.11.1`). There is no database to install: Postgres is built in.
+Use Node 26 and pnpm 10 (`npm install --global pnpm@10.34.11`). There is no database to install: Postgres is built in.
 
 ```sh
 git clone https://github.com/levanify/ginoos-agent-kit.git
@@ -109,7 +109,7 @@ The licence is [Apache-2.0](LICENSE). Third-party notices for bundled code are i
 
 ## In Agent Kit
 
-Connect Kanban to Agent Access as [above](#work-with-your-organization), and set `DATABASE_URL` or a persistent `KANBAN_DB`. Say who may use it through Kit with `agent-access permit`, as [the installation of Agent Kit](https://github.com/levanify/agent-kit/blob/main/docs/installation.md) shows. The names of its tools there begin with its handle, `kanban_`.
+Connect Kanban to Agent Access as [above](#work-with-your-organization), and set `DATABASE_URL` or a persistent `KANBAN_DB`. Say who may use it through Kit with `agent-access permit`, as [the installation of Agent Kit](../../docs/installation.md) shows. The names of its tools there begin with its handle, `kanban_`.
 
 Kit lists authorized project summaries through Home. Open a project with `kanban_project`, then use `kanban_commit` with its `expectedRevision` (zero for a new project) and a fresh `requestId`. Reusing the same intent and identical payload under the same actor, agent, organization and project returns the original result. A changed payload conflicts. Read a task with `kanban_task`. The MCP Apps view can move a task and refresh the board. Use the tools when the host cannot display the view.
 

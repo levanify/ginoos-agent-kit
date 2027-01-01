@@ -14,16 +14,14 @@
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
     "@agent-sites/core": "workspace:*",
-    "@agent-sites/format": "workspace:*",
     "@azure/identity": "^4.14.1",
     "@azure/storage-blob": "^12.34.0",
-    "@effect/platform-node": "4.2.3",
     "aws4fetch": "1.0.20",
     "effect": "4.2.3"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/pg": "^8.23.1",
     "esbuild": "0.28.2",
     "pg": "8.23.1",
