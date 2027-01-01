@@ -1,0 +1,127 @@
+{
+  "map": [
+    {
+      "path": "src/model.ts",
+      "kind": "data",
+      "holds": "projects, tasks, edits and events, and what each may be"
+    },
+    {
+      "path": "src/calls.ts",
+      "kind": "data",
+      "holds": "what goes into each action and what comes out"
+    },
+    {
+      "path": "src/refusals.ts",
+      "kind": "data",
+      "holds": "why something is refused"
+    },
+    {
+      "path": "src/visitor.ts",
+      "kind": "data",
+      "holds": "who asks, for the actions"
+    },
+    {
+      "path": "src/schema.ts",
+      "kind": "data",
+      "holds": "the tables of the database"
+    },
+    {
+      "path": "src/demo.ts",
+      "kind": "data",
+      "holds": "the board that a first visitor sees"
+    },
+    {
+      "path": "src/engine.ts",
+      "kind": "rules",
+      "holds": "what an edit does to a project, and whether it may"
+    },
+    {
+      "path": "src/select.ts",
+      "kind": "rules",
+      "holds": "which tasks a filter finds, and the metrics"
+    },
+    {
+      "path": "src/boards.ts",
+      "kind": "services",
+      "holds": "the boards in the database, one change at a time"
+    },
+    {
+      "path": "src/visit.ts",
+      "kind": "services",
+      "holds": "the boards for one person, with names from Agent Access"
+    },
+    {
+      "path": "src/tools.ts",
+      "kind": "actions",
+      "holds": "what people and agents can do"
+    },
+    {
+      "path": "src/edge.ts",
+      "kind": "edge",
+      "holds": "the actions over HTTP and MCP, and the page"
+    },
+    {
+      "path": "src/settings.ts",
+      "kind": "settings",
+      "holds": "everything that is read from the environment"
+    },
+    {
+      "path": "src/http.ts",
+      "kind": "start",
+      "holds": "the board inside the server of a host"
+    },
+    {
+      "path": "src/server.ts",
+      "kind": "start",
+      "holds": "the server of its own"
+    },
+    {
+      "path": "src/promises.ts",
+      "kind": "runtime",
+      "holds": "the published SDK with promises"
+    },
+    {
+      "path": "src/index.ts",
+      "kind": "index",
+      "holds": "what the package exports"
+    },
+    {
+      "path": "src/effect.ts",
+      "kind": "index",
+      "holds": "what it exports for programs with Effect"
+    },
+    {
+      "path": "web/model.ts",
+      "kind": "data",
+      "holds": "all that the page knows, and what can happen to it"
+    },
+    {
+      "path": "web/drafts.ts",
+      "kind": "rules",
+      "holds": "what a form shows, and which edits come from it"
+    },
+    {
+      "path": "web/update.ts",
+      "kind": "rules",
+      "holds": "what follows when something happens on the page"
+    },
+    {
+      "path": "web/",
+      "kind": "pages",
+      "holds": "the page: what it shows, its buttons, and what it asks the server"
+    },
+    {
+      "path": "test/",
+      "kind": "tests",
+      "holds": "the tests, those in a browser in `test/browser`"
+    },
+    {
+      "path": "evals/",
+      "kind": "script",
+      "holds": "how much an agent reads for typical jobs"
+    },
+    { "path": "examples/", "kind": "script", "holds": "hosts to start from" },
+    { "path": "scripts/", "kind": "script", "holds": "the shared standard" },
+    { "path": "build.mjs", "kind": "script", "holds": "makes `dist`" }
+  ]
+}

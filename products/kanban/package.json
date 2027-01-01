@@ -1,0 +1,67 @@
+{
+  "name": "agent-kanban-sdk",
+  "version": "0.5.0",
+  "license": "Apache-2.0",
+  "description": "Embedded Kanban boards for people and agents with Postgres, HTTP and MCP",
+  "type": "module",
+  "packageManager": "pnpm@10.11.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./effect": {
+      "types": "./dist/effect.d.ts",
+      "import": "./dist/effect.js"
+    }
+  },
+  "files": [
+    "CHANGELOG.md",
+    "dist",
+    "docs",
+    "examples",
+    "vendor/LICENSE-*"
+  ],
+  "bin": {
+    "agent-kanban": "dist/server.js"
+  },
+  "scripts": {
+    "build": "rm -rf dist && effect-tsgo tsc && node build.mjs",
+    "start": "node dist/server.js",
+    "dev": "pnpm build && node dist/server.js --demo",
+    "standard": "node scripts/standard.mjs",
+    "lint": "prettier --check . && biome lint --error-on-warnings .",
+    "format": "prettier --write . && biome lint --write .",
+    "typecheck": "pnpm build && effect-tsgo tsc -p web && effect-tsgo tsc -p test",
+    "test": "pnpm build && pnpm unit",
+    "unit": "node --test --test-timeout=120000 test/*.test.ts",
+    "test:browser": "pnpm build && node --test --test-timeout=120000 test/browser/*.browser.ts",
+    "bench": "node scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/reading.ts'",
+    "check": "pnpm standard && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm unit",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.3",
+    "@electric-sql/pglite": "0.6.4",
+    "effect": "4.2.3",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
+    "@agent-kit/database": "file:vendor/agent-kit-database-0.2.0.tgz",
+    "@agent-kit/product": "file:vendor/agent-kit-product-0.2.0.tgz",
+    "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
+    "lucide": "^1.96.0",
+    "prettier": "^3.10.3",
+    "typescript": "7.1.2"
+  }
+}
