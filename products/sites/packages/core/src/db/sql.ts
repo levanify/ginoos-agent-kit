@@ -10,6 +10,7 @@ export function sql(strings: TemplateStringsArray, ...params: SqlValue[]): State
 
 /** For a batch without a guard, where a failed one is a bug. */
 export const run = (db: Sql, statements: Statement[]): Effect.Effect<SqlResult[]> =>
+  // oxlint-disable-next-line kit/no-or-die -- without a guard in the batch, none can fail
   Effect.catchTag(db.batch(statements), "GuardFailed", (failed) => Effect.die(failed));
 
 /** The rows of one statement. Our own statement says which columns they have. */

@@ -98,6 +98,7 @@
     "@agent-sites/core attempt",
     "@agent-sites/core certain",
     "@agent-sites/core discard",
+    "@agent-sites/core fault",
     "@agent-sites/core handle",
     "@agent-sites/core isLocalHost",
     "@agent-sites/core migrate",

@@ -234,6 +234,7 @@ export const openArchive = Effect.fn("Transfer.openArchive")(function* (
     dataBytes: 0,
     // It was read to its end once, so by now a failure would be ours.
     entries: scan(body).pipe(
+      // oxlint-disable-next-line kit/no-or-die -- these are the same bytes in our memory
       Stream.orDie,
       Stream.flatMap(({ place: header, bytes }) => {
         const place = places.get(withoutDot(header.name));
@@ -241,6 +242,7 @@ export const openArchive = Effect.fn("Transfer.openArchive")(function* (
         return place && wanted
           ? Stream.succeed({
               place,
+              // oxlint-disable-next-line kit/no-or-die -- these are the same bytes in our memory
               bytes: Effect.catchTag(bytes, "Unreadable", ({ cause }) => Effect.die(cause)),
             })
           : Stream.empty;

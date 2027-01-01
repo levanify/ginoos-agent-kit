@@ -72,6 +72,18 @@ describe("the app origin", () => {
     expect(await declared.json()).toMatchObject({ error: { code: "limit" } });
   });
 
+  it("says that a request arrived damaged when its body breaks off", async () => {
+    const broken = () =>
+      new ReadableStream({
+        pull: (controller) => controller.error(new Error("The connection was lost")),
+      });
+    const sent = await browser.once(`${APP}/transfer/up_1`, post(broken()));
+    expect([sent.status, await sent.json()]).toEqual([
+      400,
+      { error: { code: "invalid", message: "The request arrived damaged. Send it again." } },
+    ]);
+  });
+
   it("receives and sends archives", async () => {
     const upload = await browser.once(`${APP}/transfer/up_1`, { ...post("abc"), method: "PUT" });
     expect(await upload.json()).toEqual({ version: 3, files: 1 });

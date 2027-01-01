@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { attempt, type Blobs, certain, LibraryFailed, plainBytes } from "@agent-sites/core";
+import { attempt, type Blobs, certain, fault, plainBytes } from "@agent-sites/core";
 import { AwsClient } from "aws4fetch";
 import { Cache, Cause, Clock, Effect, Exit, Redacted, Schedule, Schema } from "effect";
 import {
@@ -35,7 +35,7 @@ export function s3Blobs(
     ).pipe(
       // A connection that was cut. All three methods give the same when they are done twice.
       Effect.retry({ schedule: again, times: 2 }),
-      Effect.catchTag("LibraryFailed", ({ cause }) => Effect.die(cause)),
+      Effect.catchTag("LibraryFailed", fault),
       Effect.timeoutOrElse({
         duration: LONGEST_SEND,
         orElse: () =>
@@ -96,10 +96,9 @@ const askRole = Effect.fnUntraced(function* ({ url, token, tokenFile }: S3Role) 
   const authorization = tokenFile
     ? (yield* certain(() => readFile(tokenFile, "utf8"))).trim()
     : token && Redacted.value(token);
-  const response = yield* Effect.tryPromise({
-    try: (signal) => fetch(url, { headers: authorization ? { authorization } : {}, signal }),
-    catch: (cause) => new LibraryFailed({ cause }),
-  }).pipe(Effect.catchTag("LibraryFailed", ({ cause }) => Effect.die(cause)));
+  const response = yield* certain((signal) =>
+    fetch(url, { headers: authorization ? { authorization } : {}, signal }),
+  );
   if (!response.ok) return yield* broken(`AWS container credentials returned ${response.status}.`);
   const body: unknown = yield* certain(() => response.json());
   const role = yield* Schema.decodeUnknownEffect(Role)(body);

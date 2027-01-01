@@ -142,10 +142,13 @@ export function limitBody(request: Request, maxBytes: number): Result.Result<Req
   return Result.succeed(new Request(request.url, init));
 }
 
-/** Reads a body that `limitBody` may have limited. */
-export const readBody = <A>(read: () => Promise<A>): Effect.Effect<A, SiteError> =>
+/** Reads a body that `limitBody` may have limited. It can also break off, or be no form at all. */
+export const readBody = <A>(
+  read: () => Promise<A>,
+  damaged = "The request arrived damaged. Send it again.",
+): Effect.Effect<A, SiteError> =>
   Effect.catchTag(attempt(read), "LibraryFailed", ({ cause }) =>
-    isSiteError(cause) ? Effect.fail(cause) : Effect.die(cause),
+    Effect.fail(isSiteError(cause) ? cause : refuse("invalid", damaged)),
   );
 
 export const bytesOf = (request: Request) =>

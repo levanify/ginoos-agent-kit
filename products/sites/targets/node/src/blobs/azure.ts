@@ -1,4 +1,4 @@
-import { attempt, type Blobs, certain } from "@agent-sites/core";
+import { attempt, type Blobs, certain, fault } from "@agent-sites/core";
 import { DefaultAzureCredential } from "@azure/identity";
 import { BlobServiceClient, RestError } from "@azure/storage-blob";
 import { Effect, Redacted } from "effect";
@@ -35,10 +35,10 @@ export const azureBlobs = Effect.fnUntraced(function* (account: AzureAccount, na
         ),
       ).pipe(
         Effect.map((bytes) => new Uint8Array(bytes)),
-        Effect.catchTag("LibraryFailed", ({ cause }) =>
-          cause instanceof RestError && cause.statusCode === 404
+        Effect.catchTag("LibraryFailed", (failed) =>
+          failed.cause instanceof RestError && failed.cause.statusCode === 404
             ? Effect.succeed(null)
-            : Effect.die(cause),
+            : fault(failed),
         ),
       ),
     delete: (keys) =>

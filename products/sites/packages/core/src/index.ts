@@ -4,7 +4,7 @@ export type * from "./contracts.ts";
 export { migrate } from "./db/schema.ts";
 export { sqliteFailure } from "./db/sql.ts";
 export { type ErrorCode, refuse, type SiteError } from "./errors.ts";
-export { attempt, certain, discard, LibraryFailed, plainBytes } from "./library.ts";
+export { attempt, certain, discard, fault, LibraryFailed, plainBytes } from "./library.ts";
 export { logs } from "./log.ts";
 export { chores, handle, platformLayer, tick } from "./platform.ts";
 export {
