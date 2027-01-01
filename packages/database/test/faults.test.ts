@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pooled } from "@agent-kit/testing";
 import { heard, sweep } from "@agent-kit/testing/effect";
-import { Effect, Exit, Layer, Schema } from "effect";
+import { Cause, Effect, Exit, Layer, Schema } from "effect";
 import {
   type Database,
   type DatabaseUnavailable,
@@ -48,6 +48,36 @@ test("A statement fails once: before it arrives, or so that only its answer is l
   const exit = await run(Effect.exit(both("three", "four")));
   assert(Exit.isFailure(exit));
   assert.deepEqual(await run(titles), ["one", "two", "three", "four"]);
+});
+
+test("A connection that is lost in a part of a transaction is an error that a caller can act on, and no crash", async (t) => {
+  const { runPromise: run } = await opened(t);
+  const inside = use((db) => db.transaction(add("one")));
+  const causeOf = async (work: Effect.Effect<unknown, Effect.Error<typeof inside>, Database>) => {
+    const exit = await run(Effect.exit(use((db) => db.transaction(work))));
+    assert(Exit.isFailure(exit));
+    return exit.cause.reasons.map((reason) =>
+      Cause.isFailReason(reason) ? reason.error._tag : reason._tag,
+    );
+  };
+  // At the statement, and after it, when the part is closed.
+  for (const statement of [/INSERT INTO cards/, /^RELEASE SAVEPOINT/]) {
+    failOnce(t, statement);
+    assert.deepEqual(await causeOf(inside), ["DatabaseUnavailable"]);
+  }
+  // Whoever goes on after it saves nothing either.
+  failOnce(t, /INSERT INTO cards/);
+  const goesOn = Effect.andThen(Effect.ignoreCause(inside), add("two"));
+  assert.deepEqual(await causeOf(goesOn), ["DatabaseUnavailable"]);
+  failOnce(t, /INSERT INTO cards/);
+  assert.deepEqual(await causeOf(Effect.ignoreCause(inside)), ["DatabaseUnavailable"]);
+  // The built-in database has no connection that can be cut.
+  if (isServer) {
+    const cut = use((db) => db.run("SELECT pg_terminate_backend(pg_backend_pid())"));
+    const cutInside = use((db) => db.transaction(Effect.andThen(add("three"), cut)));
+    assert.deepEqual(await causeOf(cutInside), ["DatabaseUnavailable"]);
+  }
+  assert.deepEqual(await run(titles), []);
 });
 
 test("It also fails for old code, and a fault that never came fails the test", async (t) => {

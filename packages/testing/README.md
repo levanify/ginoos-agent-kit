@@ -11,7 +11,7 @@ anywhere else, and no image has it.
 With Node:
 
 ```sh
-node --import @agent-kit/testing/node --test "tests/*.test.ts"
+node --import @agent-kit/testing/node --test --test-global-setup=../../packages/testing/src/own-temp.ts "tests/*.test.ts"
 ```
 
 With Vitest, the whole `vitest.config.ts` of a product. Each group is one `vitest run --project unit`:
@@ -33,6 +33,7 @@ A test with `.only` fails. A group can have a `globalSetup`, more `setup` files,
   programs that a test starts. Programs that are not Node are not blocked.
 - Keys, proxies, `GIT_*` and the settings of the product are gone from `process.env`. What a computer needs to work
   stays, and everything that begins with `TEST_`.
+- A run has a temporary folder of its own, which is deleted at its end, also with what programs left that were killed.
 - `keep: ["PRODUCT_TESTS"]` keeps a setting, and `allow: ["postgres"]` reaches another host. Without the shared setup,
   both are for `guard({ afterEach, afterAll }, { keep, allow })`.
 - A test that is about the attempt itself asks `attempted()`, which gives what was tried and lets the test pass.
@@ -152,6 +153,7 @@ Do not wait for real in a test. Move the clock:
 | `./failures` | `failureTests`, `STUBBORN` | the ten tests of above |
 | `./program` | `ready` | the last line of a test program |
 | `./vitest` | `tests` | the setup of Vitest |
+| `./own-temp` | for `globalSetup` of a runner | a temporary folder for one run |
 | `./effect` | `heard` | a log that fails the test when a job failed in the background and the test did not expect it |
 | | `sweep` | stops an action at each of its steps, does it again, and checks what is there |
 | `./browser` | `openBrowser`, `openTab` | a page that fails the test when its script fails or it asks for the internet |

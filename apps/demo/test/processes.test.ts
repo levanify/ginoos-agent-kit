@@ -24,7 +24,7 @@ const newRunner = (t: TestContext) => {
 const taken = new Set<number>();
 /** A server that answers with its own environment. */
 const program = async (name: string) => {
-  const port = await promised(freePort(47_100, taken));
+  const port = await promised(freePort(27_100, taken));
   const code = `console.log("began"); require("http").createServer((q, r) => r.end(JSON.stringify(process.env))).listen(${port}, "127.0.0.1")`;
   return {
     ...{ name, command: process.execPath, args: ["-e", code], env: { OWN: "yes" } },

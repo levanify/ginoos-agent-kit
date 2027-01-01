@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { phrase } from '../language/phrase.ts'
 import { askBeside } from './hooks/ask-beside.ts'
 
 export interface FileWish {
@@ -58,30 +57,5 @@ export function ChooseFiles({
       <FileField {...wish} />
       {chosen === undefined ? null : <span className="ao-chosen-file">{chosen}</span>}
     </span>
-  )
-}
-export function DropFiles(wish: FileWish): ReactNode {
-  return (
-    <>
-      <button
-        type="button"
-        className="ao-drop-files"
-        disabled={wish.off}
-        onClick={(event) => {
-          askBeside(event.currentTarget)
-        }}
-        onDragOver={(event) => {
-          event.preventDefault()
-        }}
-        onDrop={(event) => {
-          event.preventDefault()
-          wish.onFiles([...event.dataTransfer.files])
-        }}
-      >
-        <b>{wish.says}</b>
-        <span>{phrase('or drop it here')}</span>
-      </button>
-      <FileField {...wish} />
-    </>
   )
 }

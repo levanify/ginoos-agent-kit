@@ -49,6 +49,7 @@ export const JOBS = [
   "test:infra",
   "test:new",
   "test:installed",
+  "test:products",
 ];
 /** They get a Postgres, if the part does not name another one. */
 const ON_POSTGRES = ["test:postgres", "test:failures"];
@@ -56,7 +57,7 @@ const ON_POSTGRES = ["test:postgres", "test:failures"];
 const MOST = 256;
 /** What belongs to Kit alone. Everything else at the top counts for every part, also what is new and that nobody thought of. */
 const KITS =
-  /^((src|tests|pilot|evals|docs|scripts\/join|\.claude-plugin)\/|scripts\/(plugins|siblings|image|pack|fails-first|failures)\.\w+$|[^/]+\.md$|(Dockerfile|compose\.yaml|LICENSE|\.env\.example|\.dockerignore|biome\.json|kit\.oxlintrc\.json|catalogue\.json|standard\.json)$)/;
+  /^((src|tests|pilot|evals|docs|\.claude-plugin|\.agents)\/|scripts\/(plugins|image|pack|fails-first|failures)\.\w+$|[^/]+\.md$|(Dockerfile|compose\.yaml|LICENSE|\.env\.example|\.dockerignore|\.git-blame-ignore-revs|kit\.oxlintrc\.json|catalogue\.json|knip\.json|standard\.json)$)/;
 /** What judges the code, and does not change how it runs. So every part runs `check` and nothing more. */
 const JUDGES =
   /^scripts\/((standard|imports|borders|parts|bench)\.\w+$|lint\/)|^\.ox(lint|fmt)rc\.json$/;
@@ -325,6 +326,7 @@ if (import.meta.main) {
       // What a product imports of another package is its build.
       if (!run("run", "build:packages")) failed.push("packages");
       if (!run("run", "borders")) failed.push("the borders");
+      if (!run("run", "unused")) failed.push("what nothing uses");
       for (const folder of found.keys())
         if (!failed.includes("packages") && !run("-C", folder, "run", "check")) failed.push(folder);
       console.log(

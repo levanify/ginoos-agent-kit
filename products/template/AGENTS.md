@@ -1,8 +1,9 @@
 # Working on Notes
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 ```sh
-pnpm install
-pnpm check          # standard, the linter with types, and tests: run this before you finish. CI runs the same
+pnpm check          # standard, the linter with types, and tests
 pnpm fix            # formats and sorts imports
 pnpm test:browser   # after a change in public/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
 pnpm test:failures  # what goes wrong with every server one day. Needs TEST_DATABASE_URL=postgres://... of an empty Postgres
@@ -13,7 +14,7 @@ pnpm test:kit       # with the real Agent Access and Kit, from this repository
 pnpm test tests/store.test.ts   # one file
 ```
 
-You need the Node version in `.node-version`. There is no build: Node and the browser get the files as they are.
+There is no build: Node and the browser get the files as they are.
 <!-- <only-template> -->
 
 New products start from this folder, so every line here is copied into all of them. Add only what every product needs, and
@@ -86,10 +87,5 @@ These need judgment:
 - Name a test in the catalogue only if it fails when the entry breaks. Break it once to find out.
 - The page decides in `update` of `public/state.ts`, which asks nobody and draws nothing. So a test can try it without a browser.
 - A second way to do the same thing gets copied. Change the first one, or delete it.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the
-  check.
 - A benchmark never fails a change. If `pnpm bench` says WORSE, say in the pull request why that is worth it.
 - Look at what you built: call it as each person with `pnpm try`, and take a picture after a change of the page or panel.
-- A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
-- Releases are plain numbers. Raise `version` in `package.json`, merge, and publish a GitHub release `notes-v0.2.0`. The first part is the name of the folder.
-- `../../scripts/standard.mjs` judges every product.

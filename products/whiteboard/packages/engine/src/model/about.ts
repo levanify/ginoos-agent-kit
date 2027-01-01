@@ -11,7 +11,6 @@ export const mostValues = 20
 export const valueName = lastingText('ValueName', 60, /^[A-Za-z][A-Za-z0-9_.:-]*$/)
 const valueText = lastingText('ValueText', 1000)
 const named = record({ name: valueName, value: valueText })
-export type NamedValue = typeof named.Type
 /** What programs keep on a frame, such as its ID in another system. Always in the order of the names. */
 export const frameData = rewritten(
   Schema.Array(named).check(Schema.isMinLength(1), Schema.isMaxLength(mostValues)),

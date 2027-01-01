@@ -170,6 +170,23 @@ test("refuses a folder that nothing looks at", () => {
   );
 });
 
+test("a part brings nothing that the repository has once", () => {
+  const found = (path: string) => unseen([path], graph(), "packages:\n  - products/*\n");
+  for (const path of [
+    ...["pnpm-lock.yaml", "packages/core/bun.lock", ".npmrc", ".nvmrc", ".node-version"],
+    ...[".github/workflows/ci.yml", ".github/dependabot.yml", "renovate.json"],
+    ...["scripts/standard.mjs", "scripts/bench.mjs", "vendor/agent-access-client-0.5.1.tgz"],
+  ])
+    assert.match(found(`products/crm/${path}`).join(), /has this once/, path);
+  for (const path of [
+    ...["pnpm-lock.yaml", ".github/dependabot.yml", "scripts/standard.mjs"],
+    ...["products/crm/scripts/pack.sh", "products/crm/vendor/LICENSE-lucide"],
+    ...["products/office/.github/actions/engine/action.yml"],
+    ...["products/crm/tests/fixtures/app/pnpm-lock.yaml"],
+  ])
+    assert.doesNotMatch(found(path).join(), /has this once/, path);
+});
+
 test("a product may use its own files, the shared packages and what is published", () => {
   const text = `import { a } from "./a.ts";\nimport "@x/shared/part";\nimport "effect";\n`;
   assert.deepEqual(says("products/crm/src/b.ts", text), []);

@@ -13,7 +13,7 @@ import { sameAsReleased } from "./released.ts";
 
 /** Forty in a row that nobody uses, so that the last two digits say which one it is. */
 async function firstPort(): Promise<number> {
-  for (let first = 47_600; first < 49_000; first += 100) {
+  for (let first = 27_600; first < 29_000; first += 100) {
     const all = await Promise.all(Array.from({ length: 40 }, (_, at) => isFree(first + at)));
     if (all.every(Boolean)) return first;
   }

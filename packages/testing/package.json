@@ -17,6 +17,10 @@
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"
     },
+    "./own-temp": {
+      "types": "./dist/own-temp.d.ts",
+      "default": "./dist/own-temp.js"
+    },
     "./effect": {
       "types": "./dist/effect.d.ts",
       "default": "./dist/effect.js"

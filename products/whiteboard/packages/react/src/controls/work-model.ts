@@ -1,4 +1,4 @@
-import { type MessageOf, type Plain, updating } from './model.ts'
+import { type Plain, updating } from './model.ts'
 
 /** Work that a button starts and that takes a while. */
 export interface Model {
@@ -8,7 +8,6 @@ interface Messages {
   readonly Asked: { readonly work: () => Promise<unknown> }
   readonly Ended: Plain
 }
-export type Message = MessageOf<Messages>
 export type Command = { readonly _tag: 'Start'; readonly work: () => Promise<unknown> }
 export const begin = (): Model => ({ isBusy: false })
 /** A second press while the first one is still at work starts nothing. */

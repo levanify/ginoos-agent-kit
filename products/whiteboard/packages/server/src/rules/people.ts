@@ -39,9 +39,4 @@ export function agentOf(identity: AgentIdentity, trace: string | null): Agent {
     mayEdit: scopes.includes('write'),
   }
 }
-/** Behind /mcp and /v1, where only agents get. */
-export function agentIn(actor: Actor): Agent {
-  if (actor.via !== 'agent') throw new Error('Only agents get here')
-  return actor
-}
 export const mayOnlyRead = 'This agent is for reading only. Its person can connect it again and let it change boards'

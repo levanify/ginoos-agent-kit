@@ -1,13 +1,12 @@
 # Working on Agent Whiteboard
 
-A board that people and agents change at the same time. The same edits run in the page and on the server. Nobody reads
-every change here, so what no check covers has to be right by itself.
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
+A board that people and agents change at the same time. The same edits run in the page and on the server.
 
 ```sh
-npm install --global pnpm@10.34.11   # with the Node version in ../../.node-version
-pnpm install        # the whole repository. In this folder run everything below
 pnpm dev            # http://localhost:4400
-pnpm check          # the standard, lint, types, texts and tests: run this before you finish. CI runs the same
+pnpm check          # the standard, lint, types, texts and tests
 pnpm test:browser   # builds the page and uses it in a real browser. CI runs it too
 pnpm test:package   # packs what a release attaches, and starts it
 pnpm test:image     # builds the image and uses it. Needs Docker
@@ -145,8 +144,4 @@ These need judgment:
 - Tests hand most requests over without a network. What depends on the real server, such as how a request arrives,
   belongs in `app/src/start.test.ts`.
 - Tests check what a user or an agent can see.
-- How Effect is written here is in [`docs/effect.md`](../../docs/effect.md). What all products share is in `../../packages/`, and
-  `../../scripts/standard.mjs` judges every product. The [guide at the top](../../AGENTS.md) says how to change them.
-- A bug fix starts with a test that fails without it. Commits read `type(scope): subject`. Releases are plain numbers.
-  The tag `whiteboard-v0.9.1` releases Whiteboard, and the workflow attaches the app.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
+- How Effect is written here is in [`docs/effect.md`](../../docs/effect.md).

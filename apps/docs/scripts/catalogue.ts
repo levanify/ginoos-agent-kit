@@ -25,8 +25,10 @@ export function readCatalogue(text: string): Catalogue {
   if (strange.length) throw new Error(`catalogue.json has unknown kinds: ${strange.join(", ")}.`);
   const names = (kind: Kind): string[] => {
     const entries = (given as Partial<Record<Kind, unknown>>)[kind] ?? {};
+    if (Array.isArray(entries) && entries.every((name) => typeof name === "string")) return entries;
+    // Older ones name the tests of each entry too.
     if (typeof entries !== "object" || entries === null || Array.isArray(entries))
-      throw new Error(`"${kind}" of catalogue.json is no object.`);
+      throw new Error(`"${kind}" of catalogue.json is no list of names.`);
     return Object.keys(entries);
   };
   return {

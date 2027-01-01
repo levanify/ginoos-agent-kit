@@ -12,9 +12,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
     "@agent-sites/core": "workspace:*",
-    "@agent-sites/format": "workspace:*",
     "effect": "4.2.3"
   },
   "devDependencies": {

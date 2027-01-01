@@ -85,10 +85,6 @@ export function withoutRepeats(mail: Mail, kept: Kept[], domains: string[]): str
   return `${rest}\n\n[Earlier messages it carries, kept on their own: ${from.slice(0, 3).map((k) => `${k.author?.replace(/\s*<.*/, '') || 'unknown'}, ${day(k.at)} (${k.id})`).join('; ')}${from.length > 3 ? ` and ${from.length - 3} more` : ''}]`.trim();
 }
 
-/** A subject without "Re:", "Fwd:" and what mail systems put before it. */
-export const bareTitle = (title: string): string => title.replace(/^(?:\s*(?:re|fwd?|aw|wg|sv|vs|tr|rv|antw|ref|回复|答复|转发)(?:\s*\[\d+\])?\s*[:：]|\s*\[(?:external|ext|外部)\]\s*:?)+\s*/i, '').trim();
-export const isForward = (title: string): boolean => /^(?:\s*\[(?:external|ext)\]\s*)?(?:fwd?|wg|tr|rv|转发)\s*[:：]/i.test(title);
-
 /** The part a quote is from: the best trusted that holds it, or the least when it runs across several. */
 export function saidIn(parts: Part[], quote: string): Part {
   const byTrust = [...parts].sort((a, b) => b.trust - a.trust || Number(b.own) - Number(a.own));

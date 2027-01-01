@@ -73,4 +73,3 @@ export function compareText(a: string, b: string): number {
   if (x.folded.length !== y.folded.length) return Math.sign(x.folded.length - y.folded.length)
   return x.folded < y.folded ? -1 : 1
 }
-export const sameText = (a: string, b: string): boolean => a === b || lower(a) === lower(b)

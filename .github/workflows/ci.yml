@@ -26,6 +26,7 @@ jobs:
       - uses: ./.github/actions/prepare
       - run: pnpm borders
       - run: pnpm standard
+      - run: pnpm unused
       - id: plan
         run: |
           # A merge that holds just what its pull request held was tested there.
