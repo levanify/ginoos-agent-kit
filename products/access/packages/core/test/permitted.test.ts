@@ -159,10 +159,14 @@ test("a connection gets exactly the products that the rule gives it", async () =
   }
 });
 
-test("a pass from before gives no more than it did, and no more than the rule gives now", async () => {
-  // All pairs take a while, so that is for the night. Each state and each product is in some.
-  const step = process.env.RUNS ? 1 : 9;
-  for (const given of [FULL, { ...FULL, allowed: ["read"] } satisfies State]) {
+test.each<[string, State]>([
+  ["everything", FULL],
+  ["only reading", { ...FULL, allowed: ["read"] }],
+])(
+  "a pass from before, for %s, gives no more than it did, and no more than the rule gives now",
+  async (_, given) => {
+    // All pairs take a while, so that is for the night. Each state and each product is in some.
+    const step = process.env.RUNS ? 1 : 9;
     await become(given);
     const passes = new Map(
       (await world.call(kit, "products", { token })).map(({ handle, pass }) => [
@@ -186,8 +190,8 @@ test("a pass from before gives no more than it did, and no more than the rule gi
         expect((await world.ask(next, "agent", { token: pass })).status).toBe(404);
       }
     }
-  }
-});
+  },
+);
 
 test("a choice is kept as it was meant, whatever the form says", async () => {
   await become(FULL);
