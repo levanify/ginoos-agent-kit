@@ -37,5 +37,6 @@ export function findFile<Entry>(
   // site.json names data sources and their addresses, which are the editors' business.
   const served = (path: string) => path !== MANIFEST_PATH && Object.hasOwn(files, path);
   const found = findPath(served, pathname, fallback);
-  return found && { ...found, entry: files[found.path] as Entry };
+  const entry = found && files[found.path];
+  return found && entry ? { ...found, entry } : null;
 }

@@ -39,7 +39,10 @@ export const compilePattern = (source: string, compiling: Work) =>
     if (source.length > MAX_LENGTH) return yield* bad(`is longer than ${MAX_LENGTH} characters`);
     const states: State[] = [{ kind: "match", next: [] }];
     const start = yield* build(yield* parse(source, compiling), 0, states, compiling);
-    const costs = states.map(({ next, set }) => 3 + next.length + (set?.cost ?? 0));
+    const priced = states.map((state) => ({
+      ...state,
+      cost: 3 + state.next.length + (state.set?.cost ?? 0),
+    }));
 
     // Which step last visited a state, so that each is followed once per character. Steps are counted
     // across texts, which saves clearing this for each of them.
@@ -54,17 +57,16 @@ export const compilePattern = (source: string, compiling: Work) =>
         const pending = [start];
         const codePoint = text.codePointAt(at);
         // First what the previous character led to, then a new attempt from here.
-        for (const state of waiting) pending.push(state.next[0] as number);
-        while (pending.length) {
-          const index = pending.pop() as number;
-          if (visited[index] === step) continue;
+        for (const state of waiting) pending.push(...state.next);
+        for (let index = pending.pop(); index !== undefined; index = pending.pop()) {
+          const state = priced[index];
+          if (!state || visited[index] === step) continue;
           visited[index] = step;
-          if (!work.spend(costs[index] as number)) return false;
-          const { kind, next, set } = states[index] as State;
+          if (!work.spend(state.cost)) return false;
+          const { kind, next, set } = state;
           if (kind === "match") return true;
           if (kind === "one") {
-            if (codePoint !== undefined && set?.has(codePoint))
-              reached.push(states[index] as State);
+            if (codePoint !== undefined && set?.has(codePoint)) reached.push(state);
           } else if (
             kind === "fork" ||
             (kind === "start" && at === 0) ||
@@ -142,12 +144,13 @@ const parse = (source: string, compiling: Work) =>
 
     const alternatives: () => Compiled<Node> = () =>
       Result.gen(function* () {
-        const parts = [yield* sequence()];
+        const first = yield* sequence();
+        const parts = [first];
         while (isNext("|")) {
           at++;
           parts.push(yield* sequence());
         }
-        return parts.length === 1 ? (parts[0] as Node) : { kind: "any", parts };
+        return parts.length === 1 ? first : { kind: "any", parts };
       });
 
     const sequence: () => Compiled<Node> = () =>

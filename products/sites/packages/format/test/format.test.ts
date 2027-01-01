@@ -133,7 +133,7 @@ test("checking documents is charged for what it costs, and builds no message nob
   expect(steps({ pattern: "[\\p{L}\\p{N}\\p{P}]b" }, text)).toBeGreaterThan(200_000);
   expect(steps({ required: Array(1_000).fill("a") }, { a: 1 })).toBeGreaterThan(5_000);
   expect(
-    steps({ additionalProperties: false }, Object.fromEntries([...text].map((_, i) => [i, 0]))),
+    steps({ additionalProperties: false }, Object.fromEntries(Array.from(text, (_, i) => [i, 0]))),
   ).toBeLessThan(1_000);
 });
 
