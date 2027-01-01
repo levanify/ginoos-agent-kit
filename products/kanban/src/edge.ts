@@ -301,3 +301,52 @@ export const kanbanApp = (origin: string) => {
       request.method === "HEAD" ? new Response(null, response) : response,
   });
 };
+
+const isMcp = (path: string) => path === "/mcp";
+const INTERNAL = -32603;
+const Question = Schema.fromJsonString(
+  Schema.Struct({
+    id: Schema.Union([Schema.String, Schema.Number]),
+    method: Schema.String,
+  }),
+);
+/** The question of an agent, which has to be in the answer. Somebody may have sent only half of it. */
+const questionIn = (copy: Request) =>
+  Effect.tryPromise({
+    try: () => copy.text(),
+    catch: () => new Invalid({ message: "The body did not arrive" }),
+  }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Question)),
+    Effect.timeout("1 second"),
+    Effect.orElseSucceed(() => ({ id: null, method: "" })),
+  );
+/** What an answer needs when `request` is cut. Take it before anybody reads the body. */
+export const copyOf = (request: Request) =>
+  isMcp(new URL(request.url).pathname) && !request.bodyUsed
+    ? request.clone()
+    : request;
+/**
+ * The answer to a request that the end of the boards cut. That is after ten seconds: eight for what is under way, and
+ * two for the database. Nobody knows whether it was saved.
+ */
+export const cutOff = Effect.fnUntraced(function* (
+  copy: Request,
+  paths: readonly string[],
+) {
+  const { broken, json, tool } = kanban.refusals;
+  const { pathname } = new URL(copy.url);
+  // Another path could be somebody's words.
+  const path = paths.includes(pathname) ? pathname : "another address";
+  yield* Effect.logError(
+    `${copy.method} ${path} was cut: the boards closed before it was done`,
+  );
+  if (!isMcp(pathname) || copy.method !== "POST")
+    return Response.json(json(broken), { status: broken.status });
+  const { id, method } = yield* questionIn(copy);
+  return Response.json({
+    ...{ jsonrpc: "2.0", id },
+    ...(method === "tools/call"
+      ? { result: { ...tool(broken), resultType: "complete" } }
+      : { error: { code: INTERNAL, message: broken.message } }),
+  });
+});

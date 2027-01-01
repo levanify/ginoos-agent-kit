@@ -194,10 +194,54 @@ test("the end of the boards waits for the saves that began", async (t) => {
 });
 
 test("a request that never ends does not hold up the end for ever, and gets an answer", async (t) => {
-  const { app, db, people } = await setup(t);
+  const { app, db, people, agent, post } = await setup(t);
+  const { headers } = agent(["read", "write"]);
   people.who = () => new Promise(() => undefined);
-  const answer = app.request(origin + "/");
+  people.agent = () => new Promise(() => undefined);
+  const logged: string[] = [];
+  for (const level of ["log", "error"] as const)
+    t.mock.method(console, level, (...said: unknown[]) => {
+      logged.push(said.join(" "));
+    });
+  const ask = (id: number, method: string, params: object) =>
+    post("/mcp", { jsonrpc: "2.0", id, method, params }, headers);
+  const page = app.request(origin + "/");
+  const unknown = app.request(origin + "/words-of-somebody");
+  const call = ask(7, "tools/call", {
+    name: "commit",
+    arguments: create(null),
+  });
+  const list = ask(8, "tools/list", {});
+  const half = app.fetch(
+    new Request(origin + "/mcp", {
+      ...{ method: "POST", headers, duplex: "half" },
+      body: new ReadableStream({
+        start: (body) => body.enqueue(new TextEncoder().encode('{"id":9,')),
+      }),
+    }),
+  );
   await db.close();
-  const { status } = await answer;
-  assert.equal(status, 500);
+
+  assert.equal((await page).status, 500);
+  assert.equal((await unknown).status, 500);
+  const done = await call;
+  assert.equal(done.status, 200);
+  const { id, result } = await done.json();
+  assert.equal(id, 7);
+  assert.equal(result.isError, true);
+  // Agent Kit tells the agent that it may have been saved.
+  assert.equal(result._meta.kit.unconfirmed, true);
+  const message = "Request failed";
+  assert.deepEqual(await (await list).json(), {
+    ...{ jsonrpc: "2.0", id: 8 },
+    error: { code: -32603, message },
+  });
+  assert.equal((await (await half).json()).id, null);
+  const cut = logged.filter((line) => line.includes("was cut"));
+  const named = ["GET / ", "GET another address ", "POST /mcp "];
+  assert.deepEqual(
+    named.map((name) => cut.filter((line) => line.includes(name)).length),
+    [1, 1, 3],
+  );
+  assert.doesNotMatch(logged.join("\n"), /words-of-somebody/);
 });

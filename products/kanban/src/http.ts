@@ -3,22 +3,23 @@ import type { People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
 import { handlerOf } from "@agent-kit/product/effect";
 import { Effect } from "effect";
-import { kanban, kanbanApp } from "./edge.js";
+import { copyOf, cutOff, kanbanApp } from "./edge.js";
 import { type Kanban, runOn } from "./promises.js";
-
-const { broken, json } = kanban.refusals;
-/** The boards closed before it was done, and waited as long as they could. Nobody knows whether it was saved. */
-const cut = () => Response.json(json(broken), { status: broken.status });
 
 export function application(db: Kanban, people: People, origin: string) {
   const app = kanbanApp(origin);
   const handle = handlerOf(app);
   const services = layerFrom(people, ["read", "write"]);
+  const all = [...(app.open ?? []), ...app.routes];
+  const paths = all.map(({ path }) => path);
   return {
-    fetch: (request: Request) =>
-      runOn(db, Effect.provide(handle(request), services)).catch(cut),
+    fetch: (request: Request) => {
+      const copy = copyOf(request);
+      const work = Effect.provide(handle(request), services);
+      return runOn(db, work).catch(() => runOn(db, cutOff(copy, paths)));
+    },
     /** Every address that it answers. */
-    routes: [...(app.open ?? []), ...app.routes].flatMap(({ methods, path }) =>
+    routes: all.flatMap(({ methods, path }) =>
       methods.map((method) => ({ method, path })),
     ),
   };
