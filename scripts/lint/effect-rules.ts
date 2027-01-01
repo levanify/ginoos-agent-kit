@@ -6,12 +6,14 @@ import {
   type Context,
   callOf,
   isFunction,
+  madeFrom,
   type Node,
   namesOf,
   nodesAt,
   partOf,
   type Rule,
   stepsAfter,
+  typeOf,
   withParts,
   worksOn,
 } from "./tree.ts";
@@ -70,6 +72,23 @@ const isOfDatabase = (handler: Node, context: Context) =>
     .filter((each) => !isFunction(each) && callOf(each, new Set(["Effect"])) === undefined)
     .flatMap((each) => withParts(context, each))
     .some((each) => IS_DATABASE.test(context.sourceCode.getText(each)));
+/**
+ * `Effect.die(Cause.squash(done.cause))`, also with names between, where `done` came from the database. Whoever takes
+ * such an error apart first and knows `DatabaseUnavailable` may end with a crash, because only the bugs are left then.
+ */
+const diesOfDatabase = (node: Node, context: Context) => {
+  const [given] = nodesAt(node.parent, "arguments");
+  const error = given?.type === "Identifier" ? madeFrom(context, given) : given;
+  if (!error || callOf(error, namesOf(context, "Cause")) !== "squash") return false;
+  const isIn = (from: Node, wanted: RegExp) =>
+    withParts(context, from)
+      .flatMap((part) => [...below(part)])
+      .filter((each) => each.type === "Identifier")
+      .flatMap((each) => [each, ...nodesAt(typeOf(context, each))])
+      .some((each) => wanted.test(context.sourceCode.getText(each)));
+  const around = [...above(node)].find(isFunction) ?? context.sourceCode.ast;
+  return isIn(error, IS_DATABASE) && !isIn(around, /^Database(Unavailable|Busy)$/);
+};
 
 const dies = (wanted: "database" | "other", message: string): Rule => ({
   create: (context) => {
@@ -83,6 +102,9 @@ const dies = (wanted: "database" | "other", message: string): Rule => ({
           handler !== undefined ||
           (isDie(name) && handsOn(node)) ||
           /^orDie/.test(partOf(node, modules) ?? "");
+        const isHidden = !isCrash && wanted === "database" && isDie(name);
+        if (isHidden && diesOfDatabase(node, context))
+          context.report({ node, message: `${message} ${GUIDE}` });
         if (!isCrash) return;
         const kind = handler && isOfDatabase(handler, context) ? "database" : "other";
         if (kind === wanted) context.report({ node, message: `${message} ${GUIDE}` });
