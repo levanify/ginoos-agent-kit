@@ -36,14 +36,15 @@ export function createMail(options: Options = {}) {
           cause,
         }),
     });
-  return callsOf<Asked>((path, body) =>
+  return callsOf<Asked>(<Answer>(path: string, body: unknown) =>
     Effect.gen(function* () {
       const [url, init] = requestOf(path, body, options);
       const res = yield* tried((signal) =>
         (options.fetch ?? globalThis.fetch)(url, { ...init, signal }),
       );
-      const data = yield* tried(() => res.json());
-      if (res.ok) return data;
+      const data = yield* tried((): Promise<unknown> => res.json());
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The server has the same types, and src/calls.ts says which call gives what.
+      if (res.ok) return data as Answer;
       const { code, message } = yield* Schema.decodeUnknownEffect(Refused)(data).pipe(
         Effect.mapError(
           (cause) => new MailUnreachable({ message: "The answer is not from Agent Mail.", cause }),

@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { type AddressObject, simpleParser } from "mailparser";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { nameOf, safe, typeOf } from "./content.ts";
-import { MimeFailed, mimeTooLarge } from "./failures.ts";
+import { kindOf, MimeFailed, mimeTooLarge } from "./failures.ts";
 import type { Draft } from "./inputs.ts";
 import type { Detail } from "./stored.ts";
 import type { Address } from "./types.ts";
@@ -40,7 +40,7 @@ export const mime = Effect.fn("Mime.write")(function* (d: Draft, parent?: Before
   compiled.keepBcc = true;
   const raw = yield* Effect.tryPromise({
     try: () => compiled.build(),
-    catch: () => new MimeFailed({ doing: "write" }),
+    catch: (cause) => new MimeFailed({ doing: "write", reason: kindOf(cause) }),
   });
   if (raw.length > 36700160) return yield* mimeTooLarge();
   return raw.toString("base64url");
@@ -54,7 +54,7 @@ export const readMime = Effect.fn("Mime.read")(function* (raw: string) {
   const options = { skipImageLinks: true, skipHtmlToText: false };
   const m = yield* Effect.tryPromise({
     try: () => simpleParser(Buffer.from(raw, "base64url"), options),
-    catch: () => new MimeFailed({ doing: "read" }),
+    catch: (cause) => new MimeFailed({ doing: "read", reason: kindOf(cause) }),
   });
   return {
     from: addresses(m.from)[0] ?? { email: "" },

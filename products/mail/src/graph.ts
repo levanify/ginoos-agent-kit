@@ -201,7 +201,8 @@ export function graph(remote: Remote) {
     return rows;
   });
   const metadata: Mailbox["metadata"] = Effect.fn("Graph.metadata")(function* (id) {
-    return summary(a, yield* read(Raw, "/messages/" + enc(id) + "?$select=" + fields));
+    const row = yield* read(Raw, "/messages/" + enc(id) + "?$select=" + fields);
+    return summary(a, row);
   });
   const take = takeWith(remote, metadata);
   const open: Mailbox["open"] = Effect.fn("Graph.open")(function* (id) {
@@ -361,7 +362,8 @@ export function graph(remote: Remote) {
       }
     a.folders = lookup;
     a.aliases = [a.email];
-    c.settings = String(yield* Clock.currentTimeMillis);
+    const now = yield* Clock.currentTimeMillis;
+    c.settings = String(now);
   });
   /** One page of what changed in a folder. Adds the categories that it saw to `cats`. */
   const syncFolder = Effect.fn("Graph.syncFolder")(function* (folder: string, cats: Set<string>) {

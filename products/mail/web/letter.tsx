@@ -28,7 +28,7 @@ export function Letter({ m }: { m: Detail }) {
       {m.html && !text ? (
         <div
           className="letter"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: the one place for it, after `safe` on the server
+          // oxlint-disable-next-line react/no-danger -- the one place for it, after `safe` on the server
           dangerouslySetInnerHTML={{ __html: html }}
         />
       ) : (

@@ -82,7 +82,7 @@ function runComposing(command: ComposingCommand): Effect.Effect<ComposingMessage
       });
     // The page does this one itself, because the composer is gone then.
     case "finish":
-      return Effect.succeed(undefined);
+      return Effect.undefined;
   }
 }
 /** What came of a command, or nothing when nobody waits for it. */

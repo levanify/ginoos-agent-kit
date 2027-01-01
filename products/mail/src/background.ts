@@ -23,7 +23,7 @@ import type { Local } from "./stored.ts";
 /** Even a first sync of a large mailbox is done by then, and if not, the next one goes on where it stopped. */
 const longestSync = "30 minutes";
 
-export class Background extends Context.Service<Background>()("agent-mail/Background", {
+export class Background extends Context.Service<Background>()("agent-mail-sdk/background", {
   make: Effect.fnUntraced(function* (identity: People["Service"]["identity"]) {
     const store = yield* Store,
       mailboxes = yield* Mailboxes;
@@ -106,17 +106,16 @@ export class Background extends Context.Service<Background>()("agent-mail/Backgr
       idle: FiberSet.awaitEmpty(syncs),
     };
   }),
-}) {
-  static readonly layer = Layer.effect(
-    Background,
-    Effect.flatMap(People, ({ identity }) => Background.make(identity)),
-  );
-  /** Nobody has an account at a server with sample mail. */
-  static readonly ofSamples = Layer.effect(
-    Background,
-    Background.make(() => Effect.succeed(null)),
-  );
-}
+}) {}
+export const backgroundLayer = Layer.effect(
+  Background,
+  Effect.flatMap(People, ({ identity }) => Background.make(identity)),
+);
+/** Nobody has an account at a server with sample mail. */
+export const backgroundOfSamples = Layer.effect(
+  Background,
+  Background.make(() => Effect.succeed(null)),
+);
 /** Looks every minute. One that fails, because the database is away for a moment, is made up for by the next. */
 export const clock = Layer.effectDiscard(
   Effect.flatMap(Background, ({ look }) =>

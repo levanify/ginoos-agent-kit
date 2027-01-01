@@ -63,7 +63,7 @@ const longestWait = "1 minute";
 const newAccountId = Effect.map(Effect.sync(randomUUID), (id) => AccountId.make(id));
 const newMessage = Effect.map(Effect.sync(randomUUID), (id) => MessageId.make(id));
 
-export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail/Mailboxes", {
+export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mailbox/Mailboxes", {
   make: Effect.gen(function* () {
     const store = yield* Store,
       remotes = yield* Remotes,
@@ -169,8 +169,9 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail/Mailboxe
         yield* store.record(a, sent);
         return sent;
       });
+      const seen = yield* Effect.result(look);
       // Sent may not yet be visible there, and then nothing is known that was not known before.
-      return Result.getOrElse(yield* Effect.result(look), () => s);
+      return Result.getOrElse(seen, () => s);
     });
     /** Reads what is new. Whatever happens, the account keeps how far it came, and says what went wrong. */
     const sync = Effect.fn("Mailboxes.sync")(function* (a: Local) {
@@ -313,10 +314,8 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail/Mailboxe
         at,
         subject: current.subject,
       };
-      return yield* reconcile(
-        a,
-        yield* a.demo ? sendSample(a, s, current) : sendOnce(a, s, current),
-      );
+      const answered = yield* a.demo ? sendSample(a, s, current) : sendOnce(a, s, current);
+      return yield* reconcile(a, answered);
     });
     const status = Effect.fn("Mailboxes.status")(function* (a: Local, key: SendKey) {
       const s = yield* store.submission(a, key);
@@ -340,7 +339,10 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail/Mailboxe
       const known = (wanted: string, isMove: boolean) =>
         a.collections.some((c) => c.id === wanted && (c.kind === "folder") === isMove);
       if ("id" in x && !known(x.id, x.type === "move")) return yield* failures.missing();
-      const changed = a.demo ? demoUpdate(yield* store.get(a, m.id), x) : yield* box.update(m, x);
+      const change = x;
+      const changed = yield* a.demo
+        ? Effect.map(store.get(a, m.id), (kept) => demoUpdate(kept, change))
+        : box.update(m, change);
       if (changed.id !== m.id) yield* store.drop(a, m.id);
       yield* store.put(a, changed);
     });
@@ -407,6 +409,5 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail/Mailboxe
       isBusy: (id: AccountId) => RcMap.has(lanes, id),
     };
   }),
-}) {
-  static readonly layer = Layer.effect(Mailboxes, Mailboxes.make);
-}
+}) {}
+export const mailboxesLayer = Layer.effect(Mailboxes, Mailboxes.make);

@@ -14,6 +14,11 @@ export const size = (n: number) =>
     : n < 1048576
       ? Math.ceil(n / 1024) + " KB"
       : (n / 1048576).toFixed(1) + " MB";
+/** What a person wrote into a field of a form. */
+export const written = (form: FormData, field: string) => {
+  const value = form.get(field);
+  return typeof value === "string" ? value : "";
+};
 export const stamp = (n: number) =>
   new Date(n).toLocaleDateString() === new Date().toLocaleDateString()
     ? new Date(n).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })

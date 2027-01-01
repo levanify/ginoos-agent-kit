@@ -112,7 +112,8 @@ export const find = Effect.fn("Mail.find")(function* ({ who }: By, input: unknow
 const takeSearch = inputs.take(inputs.Search, "error");
 export const search = Effect.fn("Mail.search")(function* ({ who }: By, input: unknown) {
   const store = yield* Store;
-  return yield* store.search(who, yield* Effect.fromResult(takeSearch(input)));
+  const query = yield* Effect.fromResult(takeSearch(input));
+  return yield* store.search(who, query);
 });
 
 type Mail = Mailboxes["Service"] & { readonly store: Store["Service"] };
@@ -184,7 +185,8 @@ export const newsOfGmail = Effect.fn("Mail.newsOfGmail")(function* <E>(
     { push, origin } = yield* Setup;
   const google = push?.google;
   if (!google || !(yield* isFromGoogle(authorization, origin, google.serviceAccount))) return false;
-  const { subscription, message } = yield* taken(inputs.PubSub, yield* body);
+  const sent = yield* body;
+  const { subscription, message } = yield* taken(inputs.PubSub, sent);
   if (subscription !== google.subscription) return false;
   const event = yield* parsed(Buffer.from(message.data, "base64").toString());
   const { emailAddress } = yield* taken(inputs.GmailEvent, event);

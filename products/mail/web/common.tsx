@@ -10,7 +10,7 @@ export function Avatar({ name }: { name: string }) {
     ["#ebe2fa", "#7349a3"],
   ];
   const [background, color] =
-    colors[[...name].reduce((a, x) => a + x.charCodeAt(0), 0) % colors.length] ?? [];
+    colors[Array.from(name).reduce((a, x) => a + x.charCodeAt(0), 0) % colors.length] ?? [];
   return (
     <span className="avatar" style={{ background, color }}>
       {name

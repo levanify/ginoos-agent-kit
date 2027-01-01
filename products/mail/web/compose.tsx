@@ -6,6 +6,11 @@ import { useModel, useSend } from "./page.ts";
 import { addresses, size } from "./words.ts";
 
 const kinds = { new: "New message", reply: "Reply", replyAll: "Reply all", forward: "Forward" };
+const STYLES = [
+  ["bold", Bold],
+  ["italic", Italic],
+  ["insertUnorderedList", List],
+] as const;
 type Tell = (message: ComposingMessage) => void;
 export function Compose({ composer, model: c }: { composer: number; model: Composing }) {
   const { accounts } = useModel().info,
@@ -19,11 +24,11 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
   useEffect(() => {
     const el = editor.current;
     if (!el) return;
-    // biome-ignore lint/plugin: `safe` on the server has cleaned the draft, and it must be editable
+    // oxlint-disable-next-line mail/html-sinks -- `safe` on the server has cleaned the draft, and it must be editable
     if (first.html) el.innerHTML = first.html;
     else el.innerText = first.text;
     if (kind.startsWith("reply") || editing) el.focus();
-  }, []);
+  }, [first, kind, editing]);
   useEffect(() => {
     if (!dirty) return;
     const before = (e: BeforeUnloadEvent) => {
@@ -79,7 +84,7 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
             <span>To</span>
             <input
               aria-label="To"
-              // biome-ignore lint/a11y/noAutofocus: whoever opens an empty message types the recipient first
+              // Whoever opens an empty message types the recipient first.
               autoFocus={!m || kind === "forward"}
               placeholder="Recipients"
               {...typed("to")}
@@ -104,7 +109,7 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
             <input placeholder="Subject" aria-label="Subject" {...typed("subject")} />
           </label>
         </fieldset>
-        {/* biome-ignore lint/a11y/useSemanticElements: a textarea cannot hold bold text and lists */}
+        {/* No textarea, because that cannot hold bold text and lists. */}
         <div
           className="editor"
           contentEditable={!busy}
@@ -188,7 +193,7 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
             >
               <Trash2 />
             </button>
-            {(["bold", "italic", "insertUnorderedList"] as const).map((cmd, i) => (
+            {STYLES.map(([cmd, Picture]) => (
               <button
                 type="button"
                 key={cmd}
@@ -197,7 +202,7 @@ export function Compose({ composer, model: c }: { composer: number; model: Compo
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => format(cmd)}
               >
-                {[<Bold />, <Italic />, <List />][i]}
+                <Picture />
               </button>
             ))}
             <label className="attach" title="Attach files">

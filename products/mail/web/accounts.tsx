@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronDown, X } from "lucide-react";
 import type { Provider } from "../src/types.ts";
 import { Icon, Modal, ProviderIcon } from "./common.tsx";
 import { useModel, useSend } from "./page.ts";
-import { missingText } from "./words.ts";
+import { missingText, written } from "./words.ts";
 
 const providerNames = { gmail: "Gmail", outlook: "Outlook" };
 export function Accounts() {
@@ -47,8 +47,8 @@ export function Accounts() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
-                const name = String(data.get("name")),
-                  signature = String(data.get("signature"));
+                const name = written(data, "name"),
+                  signature = written(data, "signature");
                 send({ is: "settingsWanted", accountId: a.id, name, signature });
               }}
             >

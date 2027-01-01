@@ -2,12 +2,12 @@ import { mkdirSync } from "node:fs";
 import { People, layer as peopleOf } from "@agent-access/client/effect";
 import { NodeRuntime } from "@effect/platform-node";
 import { Cause, Console, Effect, Exit, Layer, Option, Redacted, References } from "effect";
-import { Background, clock } from "./background.ts";
+import { backgroundLayer, backgroundOfSamples, clock } from "./background.ts";
 import { listen } from "./http.ts";
 import { mail } from "./layers.ts";
 import { makeServer } from "./server.ts";
 import { settings } from "./settings.ts";
-import { placeInFolder, Store } from "./store.ts";
+import { placeInFolder, storeLayer } from "./store.ts";
 
 type Given = Effect.Success<typeof settings>;
 /** Runs until somebody stops it. */
@@ -26,8 +26,8 @@ const inFolder = Effect.andThen(
 const program = Effect.gen(function* () {
   const given = yield* settings;
   if (!given.live) {
-    const parts = Layer.provideMerge(Background.ofSamples, mail({ setup: given.setup })).pipe(
-      Layer.provideMerge(Store.layer(given)),
+    const parts = Layer.provideMerge(backgroundOfSamples, mail({ setup: given.setup })).pipe(
+      Layer.provideMerge(storeLayer(given)),
     );
     return yield* Effect.provide(serve(given), parts);
   }
@@ -36,9 +36,9 @@ const program = Effect.gen(function* () {
   const place = { ...given, url: Redacted.value(url) ? url : yield* inFolder };
   const people = peopleOf({ origin, resource: origin + "/mcp", project: "mail", scopes: [] });
   const parts = clock.pipe(
-    Layer.provideMerge(Background.layer),
+    Layer.provideMerge(backgroundLayer),
     Layer.provideMerge(mail({ setup })),
-    Layer.provideMerge(Store.layer(place)),
+    Layer.provideMerge(storeLayer(place)),
     Layer.provideMerge(people),
   );
   return yield* Effect.provide(

@@ -66,7 +66,7 @@ const waitOf = (said: string | null, now: number) => {
   return seconds > 0 ? 1000 * seconds : 60000;
 };
 
-export class Remotes extends Context.Service<Remotes>()("agent-mail/Remotes", {
+export class Remotes extends Context.Service<Remotes>()("agent-mail-sdk/remote/Remotes", {
   make: Effect.gen(function* () {
     const store = yield* Store,
       auth = yield* Authorization,
@@ -135,9 +135,8 @@ export class Remotes extends Context.Service<Remotes>()("agent-mail/Remotes", {
     });
     return { of };
   }),
-}) {
-  static readonly layer = Layer.effect(Remotes, Remotes.make);
-}
+}) {}
+export const remotesLayer = Layer.effect(Remotes, Remotes.make);
 
 type Load = (id: MessageId) => Effect.Effect<Summary, Trouble>;
 /**
@@ -164,7 +163,7 @@ export const takeWith = ({ a, store }: Remote, metadata: Load) => {
       });
       const reasons = results.flatMap((r) => (Result.isFailure(r) ? [r.failure] : []));
       const refused = reasons.find((e) => e._tag === "AccessEnded" || e._tag === "Throttled");
-      if (refused) return yield* Effect.fail(refused);
+      if (refused) return yield* refused;
       const known = group.every((id) => missed.has(id));
       for (const [n, id] of group.entries()) {
         missed.delete(id);
@@ -177,7 +176,7 @@ export const takeWith = ({ a, store }: Remote, metadata: Load) => {
       const [first] = reasons;
       if (!first || reasons.length < 4) continue;
       if (known) return;
-      return yield* Effect.fail(first);
+      return yield* first;
     }
   });
 };

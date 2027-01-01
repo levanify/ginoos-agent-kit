@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { People } from "@agent-access/client/effect";
 import { Cause, Effect, Option, Result, Stream } from "effect";
 import * as actions from "./actions.ts";
-import { NotJson, notTheClient, saidIn, signedOut, tooLarge } from "./failures.ts";
+import { kindOf, NotJson, notTheClient, saidIn, signedOut, tooLarge } from "./failures.ts";
 import { WrongSetting } from "./settings.ts";
 
 const guard = {
@@ -45,7 +45,10 @@ const bodyOf = Effect.fnUntraced(function* (request: Request, most: number) {
   const parts: Uint8Array[] = [];
   let size = 0;
   yield* Stream.runForEach(
-    Stream.fromReadableStream({ evaluate: () => body, onError: () => new NotJson() }),
+    Stream.fromReadableStream({
+      evaluate: () => body,
+      onError: (cause) => new NotJson({ reason: kindOf(cause) }),
+    }),
     (part) => {
       size += part.length;
       if (size > most) return Effect.fail(tooLarge());

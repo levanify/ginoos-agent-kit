@@ -4,6 +4,7 @@ import type { Action } from "../src/types.ts";
 import { Icon, Modal } from "./common.tsx";
 import { useModel, useSend } from "./page.ts";
 import { viewOf } from "./state.ts";
+import { written } from "./words.ts";
 
 function Dialog({
   name,
@@ -77,7 +78,7 @@ export function Filters() {
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget),
-            val = (k: string) => String(f.get(k) || "") || undefined;
+            val = (k: string) => written(f, k) || undefined;
           const query = {
             accountId: q.accountId,
             folder: "all" as const,

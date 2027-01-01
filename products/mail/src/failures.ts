@@ -32,14 +32,21 @@ export class Unreachable extends Schema.TaggedError<Unreachable, Brand>()("Unrea
   connected: Schema.Boolean,
   reason: Schema.String,
 }) {}
-/** The library for the format of mails gave up on this one. Its own words could quote the mail. */
+/** What kind of error it was, for our logs. Its own words stay out, because they can quote a mail. */
+export const kindOf = (error: unknown) => (error instanceof Error ? error.name : "unknown");
+/** The library for the format of mails gave up on this one. */
 export class MimeFailed extends Schema.TaggedError<MimeFailed, Brand>()("MimeFailed", {
   doing: Schema.Literals(["read", "write"]),
+  reason: Schema.String,
 }) {}
 /** Somebody sent something else than JSON, or left in the middle of it. */
-export class NotJson extends Schema.TaggedError<NotJson, Brand>()("NotJson", {}) {}
+export class NotJson extends Schema.TaggedError<NotJson, Brand>()("NotJson", {
+  reason: Schema.String,
+}) {}
 /** An answer of our own broke off before it was sent. */
-export class AnswerBroke extends Schema.TaggedError<AnswerBroke, Brand>()("AnswerBroke", {}) {}
+export class AnswerBroke extends Schema.TaggedError<AnswerBroke, Brand>()("AnswerBroke", {
+  reason: Schema.String,
+}) {}
 export type { AccessEnded, Conflict, Missing, ProviderFailed, Refused, Throttled, Unclear };
 /** All that the provider side of an account can fail with. */
 export type RemoteFailure =

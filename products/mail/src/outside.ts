@@ -1,6 +1,6 @@
 // Every request that leaves this server starts here, so none follows a redirect or waits forever.
 import { Context, Effect, Layer, Schema, SchemaTransformation } from "effect";
-import { NotJson, unknownAnswer, Unreachable } from "./failures.ts";
+import { kindOf, NotJson, unknownAnswer, Unreachable } from "./failures.ts";
 
 export type Answer = {
   readonly status: number;
@@ -32,44 +32,45 @@ function unreachable(error: unknown) {
       NEVER.includes(String(code)) || ["connect", "getaddrinfo"].includes(String(syscall)),
   );
   const connected = !reasons.length || before.length < reasons.length;
-  const reason = String(known[0]?.code ?? (error instanceof Error ? error.name : "unknown"));
+  const code = known[0]?.code;
+  const reason =
+    typeof code === "string" || typeof code === "number" ? String(code) : kindOf(error);
   return new Unreachable({ connected, reason });
 }
 
 export class Outside extends Context.Service<
   Outside,
   { readonly ask: (url: URL, about: Ask) => Effect.Effect<Answer, Unreachable> }
->()("agent-mail/Outside") {
-  /** `given` is for tests. The `fetch` of the program is looked up for every request. */
-  static readonly layer = (given?: typeof fetch) =>
-    Layer.succeed(
-      Outside,
-      Outside.of({
-        ask: Effect.fn("Outside.ask")(function* (url, { seconds, ...init }) {
-          // Neither the path nor the query, because both can hold what somebody searched for.
-          yield* Effect.annotateCurrentSpan({ host: url.host, method: init.method ?? "GET" });
-          const send = given ?? globalThis.fetch;
-          const answer = yield* Effect.tryPromise({
-            try: (signal) =>
-              send(url, { ...init, redirect: "error", signal }).then((res) =>
-                res
-                  .text()
-                  .then((text) => ({ status: res.status, ok: res.ok, headers: res.headers, text })),
-              ),
-            catch: unreachable,
-          }).pipe(
-            Effect.interruptible,
-            Effect.timeoutOrElse({
-              duration: seconds * 1000,
-              orElse: () => Effect.fail(new Unreachable({ connected: true, reason: "timeout" })),
-            }),
-          );
-          yield* Effect.annotateCurrentSpan({ status: answer.status });
-          return answer;
-        }),
+>()("agent-mail-sdk/outside") {}
+/** `given` is for tests. The `fetch` of the program is looked up for every request. */
+export const outsideLayer = (given?: typeof fetch) =>
+  Layer.succeed(
+    Outside,
+    Outside.of({
+      ask: Effect.fn("Outside.ask")(function* (url, { seconds, ...init }) {
+        // Neither the path nor the query, because both can hold what somebody searched for.
+        yield* Effect.annotateCurrentSpan({ host: url.host, method: init.method ?? "GET" });
+        const send = given ?? globalThis.fetch;
+        const answer = yield* Effect.tryPromise({
+          try: (signal) =>
+            send(url, { ...init, redirect: "error", signal }).then((res) =>
+              res
+                .text()
+                .then((text) => ({ status: res.status, ok: res.ok, headers: res.headers, text })),
+            ),
+          catch: unreachable,
+        }).pipe(
+          Effect.interruptible,
+          Effect.timeoutOrElse({
+            duration: seconds * 1000,
+            orElse: () => Effect.fail(new Unreachable({ connected: true, reason: "timeout" })),
+          }),
+        );
+        yield* Effect.annotateCurrentSpan({ status: answer.status });
+        return answer;
       }),
-    );
-}
+    }),
+  );
 
 /** Reads an answer in the shape of `schema`. Why it does not fit is not said, because that quotes mail. */
 export const shaped = <A>(schema: Schema.ConstraintDecoder<A>) => {
@@ -86,6 +87,6 @@ export const numeric = Schema.Unknown.pipe(
 /** Reads a text that came from outside and is checked later. */
 export const parsed = (text: string) =>
   Effect.mapError(
-    Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(text),
-    () => new NotJson(),
+    Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text),
+    (cause) => new NotJson({ reason: kindOf(cause) }),
   );

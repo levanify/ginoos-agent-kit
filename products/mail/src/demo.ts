@@ -113,9 +113,11 @@ export const seed = Effect.fn("Demo.seed")(function* (
 ) {
   const now = yield* Clock.currentTimeMillis;
   const about = { owner, organization };
+  const workId = yield* fresh,
+    homeId = yield* fresh;
   const work: Local = {
     ...newAccount({
-      ...{ ...about, id: AccountId.make(yield* fresh), provider: "gmail" },
+      ...{ ...about, id: AccountId.make(workId), provider: "gmail" },
       email: "alex@studiowest.example",
     }),
     ...{ name: "Studio West", partial: false, synced: now },
@@ -123,7 +125,7 @@ export const seed = Effect.fn("Demo.seed")(function* (
   };
   const home: Local = {
     ...newAccount({
-      ...{ ...about, id: AccountId.make(yield* fresh), provider: "outlook" },
+      ...{ ...about, id: AccountId.make(homeId), provider: "outlook" },
       email: "alex@outlook.example",
     }),
     ...{ name: "Personal", partial: false, synced: now },
@@ -136,10 +138,11 @@ export const seed = Effect.fn("Demo.seed")(function* (
   yield* store.insert(home);
   for (const [i, [name, subject, text, tag]] of rows.entries()) {
     const a = [2, 5, 7, 11, 12, 15].includes(i) ? home : work,
-      files = filesOf(i);
+      files = filesOf(i),
+      id = yield* fresh;
     const m: Detail = {
       accountId: a.id,
-      id: MessageId.make(yield* fresh),
+      id: MessageId.make(id),
       thread: yield* fresh,
       from: { name, email: name.toLowerCase().replace(" ", ".") + "@example.org" },
       to: [{ email: a.email }],
@@ -162,9 +165,10 @@ export const seed = Effect.fn("Demo.seed")(function* (
     yield* store.put(a, m);
     if (i !== 0) continue;
     const asked = "Can we find a quiet place for the whole team this September?";
+    const askedId = yield* fresh;
     yield* store.put(a, {
       ...m,
-      id: MessageId.make(yield* fresh),
+      id: MessageId.make(askedId),
       date: m.date - 86400000,
       from: { email: work.email, name: "Alex Morgan" },
       to: [m.from],
@@ -187,7 +191,7 @@ export const demoDraft = Effect.fn("Demo.draft")(function* (
   parent?: Detail,
   prior?: Detail,
 ): Effect.fn.Return<Detail> {
-  const id = d.draftId ?? DraftId.make(yield* fresh);
+  const id = d.draftId ?? (yield* Effect.map(fresh, (text) => DraftId.make(text)));
   return {
     accountId: a.id,
     id: MessageId.make(id),

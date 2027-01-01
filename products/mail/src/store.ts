@@ -93,13 +93,13 @@ const Listed = Schema.Struct({ ...Row.fields, id: Schema.String });
 const Body = Schema.Struct({ body: Schema.String });
 
 /** What the server keeps. Nothing else reads or writes the database. */
-export class Store extends Context.Service<Store>()("agent-mail/Store", {
+export class Store extends Context.Service<Store>()("agent-mail-sdk/store", {
   make: Effect.fnUntraced(function* (key: Key) {
     const db = yield* Database;
     const seal = sealed(sealWith(key));
-    /** What was stored with our own key has our own shape. Anything else is a bug, or a database of somebody else. */
     const sure = <A>(read: Result.Result<A, Unreadable>) =>
       Effect.catchTag(Effect.fromResult(read), "Unreadable", (error) =>
+        // oxlint-disable-next-line kit/no-or-die -- What our own key wrote has our own shape. Anything else is a bug, or a database of somebody else.
         Effect.andThen(Effect.logError(error.message), Effect.die(error)),
       );
     const unreadable = new Set<string>();
@@ -116,7 +116,8 @@ export class Store extends Context.Service<Store>()("agent-mail/Store", {
     /** Those that this person may use now. */
     const accounts = Effect.fn("Store.accounts")(function* ({ owner, organizations }: Who) {
       const mine = "SELECT body, organization FROM accounts WHERE " + allowed + " ORDER BY number";
-      return yield* accountsIn(yield* rows.all(mine, [owner, [...organizations]]));
+      const value = yield* rows.all(mine, [owner, [...organizations]]);
+      return yield* accountsIn(value);
     });
     /**
      * Those of everybody, for the work that no request asked for. One that cannot be read is left out, so that the mail of
@@ -412,16 +413,15 @@ export class Store extends Context.Service<Store>()("agent-mail/Store", {
       transaction: <A, E, R>(work: Effect.Effect<A, E, R>) => db.transaction(work),
     };
   }),
-}) {
-  /** `url` is a server, a folder, `memory:` or the SQLite file of 0.1.0. `file` fills a new database on a server. */
-  static readonly layer = ({ key, file, ...where }: Place) => {
-    const seal = sealed(sealWith(key));
-    const tables = ["accounts", "messages", "submissions", "meta", "sends", "doubted"];
-    const sqlite = { file, tables, upgrade: upgradeWith(seal) };
-    const database = Database.layer({ ...where, name: "mail", migrations: MIGRATIONS, sqlite });
-    return Layer.effect(Store, Store.make(key)).pipe(Layer.provideMerge(database));
-  };
-}
+}) {}
+/** `url` is a server, a folder, `memory:` or the SQLite file of 0.1.0. `file` fills a new database on a server. */
+export const storeLayer = ({ key, file, ...where }: Place) => {
+  const seal = sealed(sealWith(key));
+  const tables = ["accounts", "messages", "submissions", "meta", "sends", "doubted"];
+  const sqlite = { file, tables, upgrade: upgradeWith(seal) };
+  const database = Database.layer({ ...where, name: "mail", migrations: MIGRATIONS, sqlite });
+  return Layer.effect(Store, Store.make(key)).pipe(Layer.provideMerge(database));
+};
 type Place = Pick<Options, "url" | "pool"> & {
   readonly key: Key;
   readonly file?: string | undefined;

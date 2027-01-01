@@ -131,7 +131,8 @@ function labelsFor(x: Action, m: Summary) {
 export function gmail(remote: Remote): Mailbox {
   const { a, store, read, request } = remote;
   const metadata: Mailbox["metadata"] = Effect.fn("Gmail.metadata")(function* (id) {
-    return summary(a, yield* read(Raw, "/messages/" + enc(id) + "?format=metadata"));
+    const row = yield* read(Raw, "/messages/" + enc(id) + "?format=metadata");
+    return summary(a, row);
   });
   const take = takeWith(remote, metadata);
   /** Gmail names the draft of a message only in the list of all drafts. */
@@ -214,7 +215,8 @@ export function gmail(remote: Remote): Mailbox {
     let c = a.checkpoints;
     if (!c.history || Number(c.settings || 0) < now - 3600000) {
       yield* settings;
-      c.settings = String(yield* Clock.currentTimeMillis);
+      const ended = yield* Clock.currentTimeMillis;
+      c.settings = String(ended);
     }
     const news = c.history ? yield* changes(c.history) : undefined;
     if (news) {
@@ -223,7 +225,8 @@ export function gmail(remote: Remote): Mailbox {
     } else {
       // The first sync, or Gmail no longer knows what changed since the last one.
       const { historyId } = yield* read(Profile, "/profile");
-      yield* store.doubt(a, yield* store.list(a));
+      const known = yield* store.list(a);
+      yield* store.doubt(a, known);
       a.checkpoints = c = { settings: c.settings ?? "", history: historyId };
     }
     const older: MessageId[] = [];
