@@ -2,11 +2,11 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: ecaf52e8cf74a156 -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: abf55f5f01961059 -->
 
 # Agent Kit: everything it offers
 
-Version 0.3.1: 3 tools, 3 endpoints, 159 functions, 1 command, 1 panel. [About Agent Kit](/integrate/kit)
+Version 0.3.1: 3 tools, 3 endpoints, 190 functions, 1 command, 1 panel. [About Agent Kit](/integrate/kit)
 
 Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/catalogue.json) names them.
 
@@ -24,8 +24,8 @@ Agents call these over MCP.
 
 What the server answers: your own code, its own pages, and signing in.
 
-- `GET /healthz`
 - `GET /.well-known/oauth-protected-resource/mcp`
+- `GET /healthz`
 - `POST /mcp`
 
 ## Functions
@@ -41,8 +41,46 @@ What the packages export.
 - `openFiles`
 - `roleStep`
 
+### `@agent-kit/database/effect`
+
+- `ChangeIdReused`
+- `ConstraintViolation`
+- `Database`
+- `DatabaseErrors`
+- `DatabaseNotOpened`
+- `DatabaseUnavailable`
+- `FILES_STEP`
+- `FileTooLarge`
+- `Files`
+- `JOBS_CALL_STEP`
+- `JOBS_STEP`
+- `Jobs`
+- `LockTimeout`
+- `ONCE_STEP`
+- `QueryFailed`
+- `SerializationFailure`
+- `StorageUnavailable`
+- `UniqueViolation`
+- `bucketSettings`
+- `databaseSettings`
+- `forgetReceipts`
+- `isSqlite`
+- `job`
+- `once`
+- `printOf`
+- `receiptsIn`
+- `repeating`
+- `roleStep`
+
+### `@agent-kit/database/effect/testing`
+
+- `jobsDone`
+- `testLayer`
+- `testUrl`
+
 ### `@agent-kit/database/testing`
 
+- `failOnce`
 - `testDatabase`
 
 ### `@agent-kit/product`
@@ -80,6 +118,7 @@ What the packages export.
 - `answerLine`
 - `answerMcp`
 - `bridge`
+- `closing`
 - `cookie`
 - `describe`
 - `dropping`
@@ -139,6 +178,14 @@ What the packages export.
 - `serve`
 - `serveStdio`
 - `textFile`
+
+### `@agent-kit/product/effect/outbound`
+
+- `AddressRefused`
+- `NoAnswer`
+- `isPublicAddress`
+- `publicLookup`
+- `sendPublic`
 
 ### `@agent-kit/product/effect/schema`
 
@@ -202,39 +249,44 @@ What the packages export.
 
 - `showPanel`
 
-### `@agent-kit/database/effect`
+### `@agent-kit/testing`
 
-- `Database`
-- `DatabaseErrors`
-- `UniqueViolation`
-- `ConstraintViolation`
-- `QueryFailed`
-- `DatabaseUnavailable`
-- `DatabaseNotOpened`
-- `LockTimeout`
-- `SerializationFailure`
-- `roleStep`
-- `isSqlite`
-- `FILES_STEP`
-- `Files`
-- `FileTooLarge`
-- `StorageUnavailable`
-- `Jobs`
-- `JOBS_STEP`
-- `job`
-- `ChangeIdReused`
-- `ONCE_STEP`
-- `once`
-- `receiptsIn`
-- `printOf`
-- `forgetReceipts`
-- `bucketSettings`
-- `databaseSettings`
+- `FAULTS`
+- `atEnd`
+- `attempted`
+- `cleanEnvironment`
+- `freePort`
+- `guard`
+- `listening`
+- `misbehaving`
+- `must`
+- `pooled`
+- `pretendStorage`
+- `recorded`
+- `until`
 
-### `@agent-kit/database/effect/testing`
+### `@agent-kit/testing/browser`
 
-- `testLayer`
-- `testUrl`
+- `openBrowser`
+- `openTab`
+
+### `@agent-kit/testing/effect`
+
+- `heard`
+- `sweep`
+
+### `@agent-kit/testing/failures`
+
+- `STUBBORN`
+- `failureTests`
+
+### `@agent-kit/testing/program`
+
+- `ready`
+
+### `@agent-kit/testing/vitest`
+
+- `tests`
 
 ## Commands
 

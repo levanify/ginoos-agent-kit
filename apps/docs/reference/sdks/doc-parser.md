@@ -2,11 +2,11 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 09b94b894345383c -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 76ae2e067c33427f -->
 
 # Doc Parser: everything it offers
 
-Version 0.4.0: 11 functions. [About Doc Parser](/sdks/doc-parser)
+Version 0.4.0: 12 functions. [About Doc Parser](/sdks/doc-parser)
 
 Each entry has a test that uses it. [catalogue.json](https://github.com/levanify/ginoos-agent-kit/blob/main/products/doc-parser/catalogue.json) names them.
 
@@ -27,6 +27,7 @@ What the packages export.
 - `DocParser`
 - `DocParser.layer`
 - `DocParser.make`
+- `docParserLayer`
 - `FileUnreadable`
 - `ParserRefused`
 - `ParserUnavailable`
