@@ -60,6 +60,9 @@ const JUDGES =
 /** Words and pictures about the code. `check` reads some of them. In these folders they are part of the program. */
 const WORDS =
   /^(?!(.*\/)?(src|assets|skills|plugins?|web|app|public)\/).*(\.(md|png|jpe?g|svg|gif)|(^|\/)LICENSE)$/;
+/** The documentation links to the guides of everything, also to single headings in them. */
+const GUIDE = /\.md$/;
+const DOCS = "apps/docs";
 /** What stays in a package, and reaches nobody who uses it. */
 const INSIDE = /(^|\/)(tests?|evals|docs|e2e)\/|\.(test|spec)\./;
 
@@ -104,6 +107,7 @@ export function affected({ files, now, before = now, locks, manifests, workspace
   };
   for (const path of files) {
     const part = partOf(path);
+    if (GUIDE.test(path) && here.has(DOCS)) add(DOCS, path, "check");
     if (part !== ".") {
       add(part, path, WORDS.test(path) ? "check" : "all");
       if (WORDS.test(path) || INSIDE.test(path.slice(part.length))) continue;

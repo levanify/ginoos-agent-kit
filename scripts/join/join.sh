@@ -11,6 +11,8 @@ work=$(mktemp -d); trap 'rm -rf "${work:?}"' EXIT
 part() {
   local repository=$1 name=$2 folder=$3
   git clone --quiet --no-hardlinks --single-branch --branch main "$old/$repository" "$work/$name"
+  # The film of the docs was kept three times, 75 MB. `scripts/film.ts` of the docs fetches it from the old repository.
+  if [ "$name" = docs ]; then git -C "$work/$name" filter-repo --force --quiet --prune-empty never --path public/film.mp4 --invert-paths; fi
   git -C "$work/$name" filter-repo --force --quiet --tag-rename "":"$name-" \
     ${folder:+--to-subdirectory-filter "$folder"} \
     --message-callback "return re.sub(rb'(?<![\w/&-])#(\d+)\b', rb'$repository#\1', message)"
