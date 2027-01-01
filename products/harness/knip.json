@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": ["@effect/language-service", "react"],
-  "ignoreBinaries": ["agy"],
+  "ignoreDependencies": ["react"],
+  "ignoreBinaries": ["agy", "effect-tsgo", "oxfmt"],
   "workspaces": {
     ".": {
       "entry": ["evals/*.ts"]

@@ -19,7 +19,6 @@ const functionsOf = (name: string, module: object) =>
 /** What is only for whoever works on this product. */
 const ours = [
   "build",
-  "typecheck",
   "lint",
   "format",
   "standard",
@@ -36,7 +35,7 @@ const ours = [
 
 it("lists in catalogue.json every endpoint, function and command, and nothing else", async () => {
   const catalogue = await read("catalogue.json");
-  const listed = (kind: string) => Object.keys(catalogue[kind]).sort();
+  const listed = (kind: string) => [...catalogue[kind]].sort();
   const endpoints = server.app.routes
     .filter(({ method }) => method !== "ALL")
     .map(({ method, path }) => `${method} ${path}`);
