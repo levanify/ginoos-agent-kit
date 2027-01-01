@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { broken, unseen } from "../scripts/borders.ts";
+import { broken, uncopied, unseen } from "../scripts/borders.ts";
 import { linked, type Manifest } from "../scripts/parts.ts";
 
 const use = (...names: string[]) => Object.fromEntries(names.map((name) => [name, "workspace:*"]));
@@ -235,4 +235,15 @@ test("refuses a product in the package.json of another, and an old version of sh
   const mail = { name: "mail", dependencies: { crm: "1.0.0", "@x/shared": "0.1.0" } };
   const found = says("products/mail/src/a.ts", "", { "products/mail": mail });
   assert.match(found.join("\n"), /must not use products\/crm[\s\S]*Write "workspace:\*"/);
+});
+test("an image copies only what is here", () => {
+  const files = ["package.json", "products/crm/src/a.ts", "products/crm/web/page.html"];
+  const copies = (text: string) => uncopied(files, new Map([["Dockerfile", text]])).map(String);
+  assert.deepEqual(
+    copies(
+      "COPY package.json ./\nCOPY --chown=node products/crm/ products/*/web/ x/\nCOPY --from=build /out ./\nCOPY . .",
+    ),
+    [],
+  );
+  assert.match(copies("COPY package.json \\\n  effect.json ./").join(), /copy effect\.json/);
 });
