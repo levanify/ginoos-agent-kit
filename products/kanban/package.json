@@ -58,7 +58,6 @@
     "@agent-kit/product": "workspace:*",
     "@biomejs/biome": "2.6.12",
     "@effect/tsgo": "0.81.1",
-    "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",

@@ -1,0 +1,79 @@
+{
+  // What no file uses: files, exports and packages. `pnpm unused` looks at the whole repository, because only that shows it.
+  // Packages that nothing uses are found at night, because that needs an install of all parts.
+  // A file that is started by its path, and not imported, stands under `entry`. Give every other exception a reason.
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  // JSX wants one function under three names.
+  "exclude": ["duplicates"],
+  // The evidence of Office holds the checksum of each file, so exports are taken out there when the file changes anyway.
+  "ignoreIssues": { "products/office/**": ["exports", "types"] },
+  // Trials from before Office was built, which nothing runs.
+  "ignore": ["products/office/experiments/**"],
+  "ignoreDependencies": [
+    // The editor reads it in `effect.json`.
+    "@effect/language-service",
+    // The packages that travel inside a published product need these, and npm installs only what the product names itself.
+    "@electric-sql/pglite",
+    "aws4fetch",
+    "pg",
+    // Started or read at their path in `node_modules`.
+    "@effect/tsgo",
+    "@openai/codex",
+    "oxlint",
+    "oxlint-tsgolint",
+    "tsc",
+    "world-atlas",
+    // Named in a tsconfig, or installed by the user of a package that a test plays.
+    "react",
+    "react-dom"
+  ],
+  // Programs of the computer, and of another folder.
+  "ignoreBinaries": ["agy", "codex", "esbuild", "ffmpeg", "ffprobe", "kubectl", "openssl", "pdf.*"],
+  // What a server sends at this address, and what a test takes from the folder of Access.
+  "ignoreUnresolved": ["/_sites/client.js", "./three.core.js", "packages/core/test/support.ts"],
+  "workspaces": {
+    ".": { "entry": ["scripts/**/*.{ts,mjs}", "{tests,evals,pilot}/*.{ts,mjs}"] },
+    "packages/*": {
+      "entry": [
+        "src/{index,contract,check,panel,page,testing,node,effect,browser,child}.ts",
+        "src/effect/{index,node,schema,testing}.ts",
+        "src/html/jsx-runtime.ts",
+        "assets/*.js",
+        "test/**/*.{ts,tsx}"
+      ]
+    },
+    "{products,apps}/**": {
+      "entry": [
+        "src/{index,main,cli,client,server,effect,testing}.{ts,tsx}",
+        "src/{effect/index,effect/testing,share-element,sandbox/worker,mcp/preview/{frame,view}}.ts",
+        "src/{backup,mcp,member,privacy}.ts",
+        "{web,app,public}/**/{app,main,panel,page}.{ts,tsx,js}",
+        "{scripts,evals,examples,lint,pilot,models,web/dev}/**/*.{ts,mjs,js}",
+        "{test,tests}/**/*.{ts,tsx,mjs}",
+        "src/**/*.test.{ts,tsx}",
+        "*.config.ts",
+        "{build,pack}.mjs"
+      ]
+    },
+    // Its tests use what was built, in `dist/`, which is not there before a build.
+    "products/kanban": {
+      "entry": [
+        "src/{index,server,effect,demo,edge,http,promises,tools}.ts",
+        "web/app.ts",
+        "{evals,examples}/*.{ts,mjs}",
+        "test/**/*.ts",
+        "build.mjs"
+      ]
+    },
+    "products/office/**": {
+      "entry": [
+        "{packaging,run,factory,lint}/**/*.{ts,tsx,mjs}",
+        "src/server/{start,local-chat,start-example-chat,backup,restore}.ts",
+        "src/{deploy/worker-slot,calculator/every-answer}.ts",
+        "src/**/{main,page,small-page}.{ts,tsx}",
+        "src/**/*.test.{ts,tsx}"
+      ]
+    }
+  }
+}

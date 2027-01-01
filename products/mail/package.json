@@ -52,7 +52,6 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@effect/tsgo": "0.81.1",
-    "@types/mailparser": "^3.9.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.4",

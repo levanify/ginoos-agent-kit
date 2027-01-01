@@ -29,6 +29,7 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | Eight strict compiler settings | They catch what agents get wrong most |
 | Tests take the browser from `CHROMIUM` | One setting works for every product |
 | Lint errors for floating and misused promises, import cycles and `any` | They compile and fail later |
+| No file and no export that nothing uses: `pnpm unused`, and at night also no package. `knip.json` holds the exceptions | An agent reads it, and copies it |
 | A reason behind every silenced rule, and no skipped test | Silence hides the next mistake |
 | At most 2,000 lines in a file. A longer one may only shrink | An agent reads all of it |
 | With Effect: a map of the folders, and imports only between kinds that may use each other | A new file has one right place, and the logic cannot leak into the edge or a page |
