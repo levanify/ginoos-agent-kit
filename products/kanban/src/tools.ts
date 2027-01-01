@@ -4,13 +4,7 @@ import { action, reply } from "@agent-kit/product/effect";
 import { DateTime, Effect, Exit } from "effect";
 import { Boards, READ_ONLY } from "./boards.js";
 import { calls } from "./calls.js";
-import {
-  Conflict,
-  Forbidden,
-  Invalid,
-  Missing,
-  Unreachable,
-} from "./refusals.js";
+import { Conflict, Forbidden, Invalid, Missing, Unreachable } from "./refusals.js";
 import { report } from "./select.js";
 import { commit, enter, find, involved, overview } from "./visit.js";
 import { Visitor } from "./visitor.js";
@@ -39,15 +33,13 @@ export const tools = [
     ...read,
     ...calls.projects,
     name: "projects",
-    description:
-      "Find active projects by name or key. Open a project with project.",
+    description: "Find active projects by name or key. Open a project with project.",
     kit: { retry: "read", actionVersion: 1, home: { search: "text" } },
     run: Effect.fnUntraced(function* ({ text, after }) {
       const needle = text?.toLowerCase() ?? "";
       const all = yield* (yield* enter).list;
       const projects = all.filter(
-        (p) =>
-          !p.archived && (p.key + " " + p.name).toLowerCase().includes(needle),
+        (p) => !p.archived && (p.key + " " + p.name).toLowerCase().includes(needle),
       );
       const shown = projects.slice(after, after + 30);
       return yield* said(
@@ -101,8 +93,7 @@ export const tools = [
     name: "members",
     description: "Find eligible assignees by name. Use the returned member ID.",
     kit: { retry: "read", actionVersion: 1 },
-    run: ({ text, after }) =>
-      Effect.flatMap(find(text ?? "", after, 100), (found) => said(found)),
+    run: ({ text, after }) => Effect.flatMap(find(text ?? "", after, 100), (found) => said(found)),
   }),
   action({
     ...read,
@@ -130,8 +121,7 @@ export const tools = [
     ...read,
     ...calls.project,
     name: "project",
-    description:
-      "Read a project, ordered tasks, columns, cycles and saved views.",
+    description: "Read a project, ordered tasks, columns, cycles and saved views.",
     kit: { retry: "read", actionVersion: 1 },
     opensPanel: true,
     run: Effect.fnUntraced(function* ({ project }) {
@@ -148,10 +138,7 @@ export const tools = [
     run: Effect.fnUntraced(function* ({ filter = {}, project }) {
       const found = yield* (yield* enter).search(filter, project);
       return yield* said(
-        found.map(
-          ({ description, comments, checklist, links, references, ...task }) =>
-            task,
-        ),
+        found.map(({ description, comments, checklist, links, references, ...task }) => task),
       );
     }),
   }),
@@ -159,8 +146,7 @@ export const tools = [
     ...read,
     ...calls.metrics,
     name: "metrics",
-    description:
-      "Count tasks, estimates, overdue and blocked work and average cycle hours.",
+    description: "Count tasks, estimates, overdue and blocked work and average cycle hours.",
     kit: { retry: "read", actionVersion: 1 },
     run: Effect.fnUntraced(function* ({ project, filter = {} }) {
       const board = yield* (yield* enter).get(project);
@@ -172,8 +158,7 @@ export const tools = [
     ...read,
     ...calls.history,
     name: "history",
-    description:
-      "Read activity in revision order, after an exclusive revision.",
+    description: "Read activity in revision order, after an exclusive revision.",
     kit: { retry: "read", actionVersion: 1 },
     run: Effect.fnUntraced(function* ({ project, after, limit }) {
       return yield* said(yield* (yield* enter).history(project, after, limit));
@@ -207,9 +192,7 @@ export const tools = [
 ];
 
 export type ToolName = Exclude<(typeof tools)[number]["name"], "people">;
-export const toolNames = tools.flatMap(({ name }) =>
-  name === "people" ? [] : [name],
-);
+export const toolNames = tools.flatMap(({ name }) => (name === "people" ? [] : [name]));
 
 /** For what watches the server. However the database fails, it is not well. */
 export const isWell = Effect.gen(function* () {

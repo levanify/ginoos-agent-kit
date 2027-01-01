@@ -242,9 +242,7 @@ const timeless = (p: Project): unknown =>
   );
 const people = [ana, ben, cleo];
 const inboxes = (db: Kanban, organization = "red") =>
-  Promise.all(
-    people.map((who) => db.for(session(who, { organization })).inbox()),
-  );
+  Promise.all(people.map((who) => db.for(session(who, { organization })).inbox()));
 
 test("every kind of edit changes what it says and tells whom it concerns", async (t) => {
   for (const [kind, { edit, changes, tells, onlyNew }] of Object.entries(edits))
@@ -258,10 +256,7 @@ test("every kind of edit changes what it says and tells whom it concerns", async
       const event = await by.commit({ project, edits: [edit] });
       const after = await w.get(project);
       if (before)
-        assert.deepEqual(
-          timeless(after),
-          timeless({ ...before, ...changes(before), revision: 2 }),
-        );
+        assert.deepEqual(timeless(after), timeless({ ...before, ...changes(before), revision: 2 }));
       else
         assert.deepEqual(
           [after.name, after.description, after.owner, after.tasks],
@@ -292,15 +287,10 @@ test("every kind of edit is for members who may write, and settings for the owne
                 db
                   .for(session(actor, { admin, write, members, organization }))
                   .commit({ project, edits: [edit] });
-              const allowed =
-                inside && write && (!owner || admin || actor === ana);
+              const allowed = inside && write && (!owner || admin || actor === ana);
               const all = async () => {
                 const w = db.for(session(ana, { organization }));
-                return [
-                  await w.list(),
-                  await w.search(),
-                  await inboxes(db, organization),
-                ];
+                return [await w.list(), await w.search(), await inboxes(db, organization)];
               };
               const before = await all();
               if (allowed) await assert.doesNotReject(attempt, who);
@@ -323,8 +313,7 @@ test("what is archived takes no edits until it is restored", async (t) => {
       });
   await attempt({ type: "configure", archived: true })();
   for (const { edit, owner } of Object.values(edits))
-    if (!owner)
-      await assert.rejects(attempt(edit), { code: "conflict" }, edit.type);
+    if (!owner) await assert.rejects(attempt(edit), { code: "conflict" }, edit.type);
   assert.deepEqual(await w.search(), [], "Nor is it found without its key");
   await attempt({ type: "configure", archived: false })();
   await attempt({ type: "archive", task: "WEB-4", archived: false })();
@@ -339,14 +328,8 @@ test("every edit of what is not there is refused", async (t) => {
     [{ type: "archive", task: "WEB-9", archived: true }, "missing"],
     [{ type: "move", task: "WEB-9", column: "todo" }, "missing"],
     [{ type: "move", task: "WEB-1", column: "nowhere" }, "invalid"],
-    [
-      { type: "move", task: "WEB-1", column: "todo", before: "WEB-1" },
-      "invalid",
-    ],
-    [
-      { type: "move", task: "WEB-1", column: "todo", before: "WEB-2" },
-      "invalid",
-    ],
+    [{ type: "move", task: "WEB-1", column: "todo", before: "WEB-1" }, "invalid"],
+    [{ type: "move", task: "WEB-1", column: "todo", before: "WEB-2" }, "invalid"],
     [{ type: "create", column: "nowhere", fields: { title: "x" } }, "invalid"],
     [{ type: "create", fields: { title: "x", kind: "subtask" } }, "invalid"],
     [
@@ -387,16 +370,13 @@ test("every edit of what is not there is refused", async (t) => {
   assert.deepEqual(await w.get(project), before);
   // The page expects revision 0 of a new project.
   const again = { type: "createProject", name: "Again" } as const;
-  await assert.rejects(
-    () => w.commit({ project, expectedRevision: 0, edits: [again] }),
-    { code: "conflict", message: "Project key already in use" },
-  );
-  await assert.rejects(
-    () => w.commit({ project: "NEW", edits: [edits.move.edit] }),
-    {
-      code: "missing",
-    },
-  );
+  await assert.rejects(() => w.commit({ project, expectedRevision: 0, edits: [again] }), {
+    code: "conflict",
+    message: "Project key already in use",
+  });
+  await assert.rejects(() => w.commit({ project: "NEW", edits: [edits.move.edit] }), {
+    code: "missing",
+  });
 });
 
 /** For each filter a value and the tasks that it finds. WEB-4 is only found in the archive. */
@@ -447,8 +427,7 @@ const filters: Record<keyof Filter, [Filter, string[]][]> = {
 test("every filter finds what it names, alone and with others", async (t) => {
   const w = (await prepare(t)).for(session(ben));
   const all = (await w.get(project)).tasks.map(({ id }) => id);
-  const found = async (filter: Filter) =>
-    (await w.search(filter, project)).map((x) => x.id);
+  const found = async (filter: Filter) => (await w.search(filter, project)).map((x) => x.id);
   const rows = Object.values(filters).flat();
   for (const [filter, expected] of rows)
     assert.deepEqual(
@@ -484,16 +463,14 @@ test("what is done or canceled is closed, blocks nothing and is not late", async
       { type: "move", task: "WEB-3", column: "no" },
     ],
   });
-  const found = async (filter: Filter) =>
-    (await w.search(filter)).map(({ id }) => id);
+  const found = async (filter: Filter) => (await w.search(filter)).map(({ id }) => id);
   assert.deepEqual(await found({ closed: true }), ["WEB-5", "WEB-1", "WEB-3"]);
   assert.deepEqual(await found({ blocked: true }), []);
   assert.deepEqual(await found({ overdue: true }), []);
 });
 test("a task is late from the day after its deadline", async (t) => {
   const p = await (await prepare(t)).for(session(ana)).get(project);
-  const late = (today: string) =>
-    select(p, { overdue: true }, today).map(({ id }) => id);
+  const late = (today: string) => select(p, { overdue: true }, today).map(({ id }) => id);
   assert.deepEqual(late("2020-01-01"), []);
   assert.deepEqual(late("2020-01-02"), ["WEB-3"]);
   assert.equal(taskOf(p, "WEB-3").completed, null);

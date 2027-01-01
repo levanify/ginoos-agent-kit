@@ -34,9 +34,7 @@ test("every tool, address, function, command and panel is in the catalogue", asy
       ...["open", "for", "ping", "close"].map((name) => "Kanban." + name),
       ...Object.keys(workspace).map((name) => "workspace." + name),
       ...Object.keys(effects).map((name) => "effect " + name),
-      ...effects.edit.members.map(
-        ({ fields }) => "edit " + fields.type.literal,
-      ),
+      ...effects.edit.members.map(({ fields }) => "edit " + fields.type.literal),
       ...Object.keys(effects.filters.fields).map((name) => "filter " + name),
     ],
     commands: [...Object.keys(json("package.json").bin), "agent-kanban --demo"],
@@ -48,9 +46,5 @@ test("every tool, address, function, command and panel is in the catalogue", asy
   const catalogue = json("catalogue.json");
   assert.deepEqual(Object.keys(catalogue), Object.keys(there));
   for (const [kind, names] of Object.entries(there))
-    assert.deepEqual(
-      Object.keys(catalogue[kind]).sort(),
-      [...names].sort(),
-      kind,
-    );
+    assert.deepEqual(Object.keys(catalogue[kind]).sort(), [...names].sort(), kind);
 });

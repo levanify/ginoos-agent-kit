@@ -63,11 +63,7 @@ export async function setup(t: TestContext, given?: Kanban) {
     request: (url: string, init?: RequestInit) =>
       kanban.fetch(new Request(new URL(url, origin), init)),
   };
-  const post = async (
-    path: string,
-    data: unknown = {},
-    headers: Record<string, string> = {},
-  ) =>
+  const post = async (path: string, data: unknown = {}, headers: Record<string, string> = {}) =>
     app.request(origin + path, {
       method: "POST",
       headers: {
@@ -81,33 +77,24 @@ export async function setup(t: TestContext, given?: Kanban) {
   /** An agent of Anna. A delegated one comes through Agent Kit. */
   function agent(scopes: Scope[], { delegated = false } = {}) {
     const headers = {
-      authorization:
-        "Bearer " +
-        people.allow(a.id, { organization: org, scopes, name: "Planner" }),
+      authorization: "Bearer " + people.allow(a.id, { organization: org, scopes, name: "Planner" }),
       accept: "application/json, text/event-stream",
     };
     if (delegated) {
       const who = people.agent.bind(people);
       people.agent = async (request) => {
         const found = await who(request);
-        return found instanceof Response
-          ? found
-          : { ...found, kit: { personal: false } };
+        return found instanceof Response ? found : { ...found, kit: { personal: false } };
       };
     }
     const rpc = async (method: string, params: object = {}) => {
-      const response = await post(
-        "/mcp",
-        { jsonrpc: "2.0", id: 1, method, params },
-        headers,
-      );
+      const response = await post("/mcp", { jsonrpc: "2.0", id: 1, method, params }, headers);
       return (await response.json()).result;
     };
     return {
       headers,
       rpc,
-      call: (name: string, args: object = {}) =>
-        rpc("tools/call", { name, arguments: args }),
+      call: (name: string, args: object = {}) => rpc("tools/call", { name, arguments: args }),
     };
   }
   return { app, db, people, org, other, a, b, c, post, agent, asked };

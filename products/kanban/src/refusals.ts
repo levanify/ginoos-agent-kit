@@ -28,9 +28,7 @@ export interface Problem {
 /** All that is wrong with an input, in one line. */
 export const sayProblems = (problems: readonly Problem[]) =>
   problems
-    .map(({ path, message, more }) =>
-      more ? `and ${more} more` : path.join(".") + " " + message,
-    )
+    .map(({ path, message, more }) => (more ? `and ${more} more` : path.join(".") + " " + message))
     .join(", ");
 export type Refused = Invalid | Forbidden | Missing | Conflict;
 

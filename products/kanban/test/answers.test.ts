@@ -43,8 +43,7 @@ function asData(told: Told | undefined): Told {
   assert(told);
   const { body } = structuredClone(told);
   const { content = [] } =
-    (body as { result?: { content?: { text: string }[] } } | null)?.result ??
-    {};
+    (body as { result?: { content?: { text: string }[] } } | null)?.result ?? {};
   for (const part of content) part.text = JSON.parse(part.text);
   return { ...told, body };
 }
@@ -96,17 +95,9 @@ const CHANGED: Record<string, (released: Told, said: Told) => Told> = {
   // One sentence in place of a dump of Zod, and "Invalid params" in place of "Internal error".
   "no such resource": () => rpcError(104, -32602, "There is no such resource."),
   "no address": () =>
-    rpcError(
-      105,
-      -32602,
-      "Invalid resources/read request: params.uri must be a string",
-    ),
+    rpcError(105, -32602, "Invalid resources/read request: params.uri must be a string"),
   "no tool": () =>
-    rpcError(
-      109,
-      -32602,
-      "Invalid tools/call request: params.name must be a string",
-    ),
+    rpcError(109, -32602, "Invalid tools/call request: params.name must be a string"),
   // It is JSON, but no message. "Parse error" is only for what is no JSON.
   "no message": () => noMessage,
   "an agent POST /mcp": () => noMessage,
@@ -241,10 +232,7 @@ const bodies: [string, unknown][] = [
       cycle: { id: "c", name: "C", start: "2026-02-02", end: "2026-02-01" },
     }),
   ],
-  [
-    "commit",
-    change({ type: "saveView", view: { name: "V", filter: { text: 1 } } }),
-  ],
+  ["commit", change({ type: "saveView", view: { name: "V", filter: { text: 1 } } })],
   ["commit", change(update({ title: "  Next  ", labels: [" a "] }))],
   ["commit", { ...change(update({ title: "Once" })), requestId: "one" }],
   ["commit", { ...change(update({ title: "Once" })), requestId: "one" }],
@@ -418,17 +406,11 @@ test("every door says the same as in version 0.4.0", async (t) => {
   );
   await note(
     "a call with a trace",
-    post(
-      "/api/projects",
-      {},
-      { ...kit, "x-kit-trace": "0b0e4d8e-2f0a-4a53-9a53-1f6f5a3b2c1d" },
-    ),
+    post("/api/projects", {}, { ...kit, "x-kit-trace": "0b0e4d8e-2f0a-4a53-9a53-1f6f5a3b2c1d" }),
   );
 
   // Each release has another version. It is in the panel too, and the address of the panel is made from what is in it.
-  const { version } = JSON.parse(
-    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
-  );
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const panel = createHash("sha256")
     .update(readFileSync(new URL("../dist/web/panel.html", import.meta.url)))
     .digest("hex")
@@ -445,7 +427,6 @@ test("every door says the same as in version 0.4.0", async (t) => {
     return !isDeepStrictEqual(now, expected);
   });
   // All of them at once, because one cause often changes many.
-  for (const name of wrong)
-    t.diagnostic(name + "\n" + JSON.stringify(said[name]));
+  for (const name of wrong) t.diagnostic(name + "\n" + JSON.stringify(said[name]));
   assert.deepEqual(wrong, []);
 });

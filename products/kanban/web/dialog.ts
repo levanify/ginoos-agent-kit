@@ -99,7 +99,5 @@ export function showSaving({ dialog, jobs }: Model) {
   if (!form || !dialog?.saves) return;
   const job = jobs.find(({ id }) => id === dialog.id);
   $("section", form).inert = job !== undefined;
-  form
-    .querySelector("footer .primary")
-    ?.toggleAttribute("disabled", job?.state === "sent");
+  form.querySelector("footer .primary")?.toggleAttribute("disabled", job?.state === "sent");
 }

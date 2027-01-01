@@ -4,8 +4,7 @@ import { create, project, setup } from "./support.ts";
 
 const commit = "/api/commit";
 const edits = (...edits: object[]) => ({ project, edits });
-const update = (assignee: string) =>
-  edits({ type: "update", task: "WEB-1", fields: { assignee } });
+const update = (assignee: string) => edits({ type: "update", task: "WEB-1", fields: { assignee } });
 const comment = edits({ type: "comment", task: "WEB-1", body: "Look" });
 
 test("listing tools asks nobody, and an edit asks once about the people in it", async (t) => {
@@ -33,9 +32,7 @@ test("listing tools asks nobody, and an edit asks once about the people in it", 
 
 test("the largest change asks about everybody in it in two questions", async (t) => {
   const { people, org, a, post, asked } = await setup(t);
-  const team = Array.from({ length: 200 }, (_, i) =>
-    people.person("Teammate " + i, org),
-  );
+  const team = Array.from({ length: 200 }, (_, i) => people.person("Teammate " + i, org));
   const half = (start: number) => team.slice(start, start + 100);
   for (const [i, { cookie }] of half(0).entries()) {
     const { id } = team[100 + i] ?? a;
@@ -129,11 +126,9 @@ test("a name in place of an ID is refused with what to do", async (t) => {
 
 test("everybody in a large organization can be found by name", async (t) => {
   const { people, org, agent, asked } = await setup(t);
-  for (let i = 0; i < 2500; i++)
-    people.person("Teammate " + String(i).padStart(4, "0"), org);
+  for (let i = 0; i < 2500; i++) people.person("Teammate " + String(i).padStart(4, "0"), org);
   const { call } = agent(["read"]);
-  const members = async (args: object) =>
-    (await call("members", args)).structuredContent;
+  const members = async (args: object) => (await call("members", args)).structuredContent;
   const last = await members({ text: "teammate 2499" });
   assert.equal(last.members.length, 1);
   assert.deepEqual([last.partial, last.next], [false, undefined]);
@@ -157,10 +152,6 @@ test("a directory that ignores the offset gives a partial answer", async (t) => 
   const call = people.call;
   people.call = ((operation: "members", input: { principals: [] }) =>
     call(operation, { principals: input.principals })) as typeof people.call;
-  const response = await post(
-    "/api/members",
-    { text: "nobody" },
-    { cookie: a.cookie },
-  );
+  const response = await post("/api/members", { text: "nobody" }, { cookie: a.cookie });
   assert.deepEqual(await response.json(), { members: [], partial: true });
 });

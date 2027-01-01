@@ -6,8 +6,7 @@ const commit = "/api/commit";
 
 test("only current members get in, and only current members are assigned", async (t) => {
   const { people, org, a, b, c, post } = await setup(t);
-  const status = async (...request: Parameters<typeof post>) =>
-    (await post(...request)).status;
+  const status = async (...request: Parameters<typeof post>) => (await post(...request)).status;
   assert.equal(await status(commit, create(b.id)), 401);
   assert.equal(await status(commit, create(b.id), { cookie: c.cookie }), 403);
   assert.equal(
@@ -19,22 +18,12 @@ test("only current members get in, and only current members are assigned", async
   );
   assert.equal(await status(commit, create(c.id), { cookie: a.cookie }), 400);
   assert.equal(await status(commit, create(b.id), { cookie: a.cookie }), 200);
-  const found = await post(
-    "/api/search",
-    { filter: { assignee: b.id } },
-    { cookie: b.cookie },
-  );
+  const found = await post("/api/search", { filter: { assignee: b.id } }, { cookie: b.cookie });
   assert.equal((await found.json())[0].id, "WEB-1");
   people.leave(b.id, org);
-  assert.equal(
-    await status("/api/project", { project }, { cookie: b.cookie }),
-    403,
-  );
+  assert.equal(await status("/api/project", { project }, { cookie: b.cookie }), 403);
   const next = [{ type: "create", fields: { title: "Next", assignee: b.id } }];
-  assert.equal(
-    await status(commit, { project, edits: next }, { cookie: a.cookie }),
-    400,
-  );
+  assert.equal(await status(commit, { project, edits: next }, { cookie: a.cookie }), 400);
 });
 
 test("agents keep to their scopes and organization, and changes carry their name", async (t) => {
@@ -96,8 +85,7 @@ test("who is said to be a member, or an agent of it, has to be one", async (t) =
   const { people, org, other, a, post } = await setup(t);
   const anna = await people.identity(a.id);
   assert(anna);
-  const status = async (headers = {}) =>
-    (await post("/api/workspace", {}, headers)).status;
+  const status = async (headers = {}) => (await post("/api/workspace", {}, headers)).status;
   people.who = async () => anna;
   assert.equal(await status(), 200);
   people.who = async () => ({ ...anna, principals: [`person:${a.id}`] });

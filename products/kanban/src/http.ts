@@ -18,8 +18,6 @@ export function application(db: Kanban, people: People, origin: string) {
         runOn(db, cutOff(request, paths)),
       ),
     /** Every address that it answers. */
-    routes: all.flatMap(({ methods, path }) =>
-      methods.map((method) => ({ method, path })),
-    ),
+    routes: all.flatMap(({ methods, path }) => methods.map((method) => ({ method, path }))),
   };
 }

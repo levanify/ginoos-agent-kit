@@ -24,16 +24,10 @@ const keys = ["WEB", "APP"] as const;
 const one = <T>(...from: T[]) => fc.constantFrom(...from);
 /** Too much of what is unusual, and every change would be refused. */
 const usually = <T, U>(usual: T, unusual: fc.Arbitrary<U>) =>
-  fc.oneof(
-    { weight: 5, arbitrary: fc.constant(usual) },
-    { weight: 1, arbitrary: unusual },
-  );
+  fc.oneof({ weight: 5, arbitrary: fc.constant(usual) }, { weight: 1, arbitrary: unusual });
 const seldom = <T>(value: fc.Arbitrary<T>) => usually(undefined, value);
 
-const task = fc.oneof(
-  { weight: 9, arbitrary: one("WEB-1", "WEB-2") },
-  one("WEB-3", "APP-1"),
-);
+const task = fc.oneof({ weight: 9, arbitrary: one("WEB-1", "WEB-2") }, one("WEB-3", "APP-1"));
 const column = fc.oneof(
   { weight: 9, arbitrary: one("backlog", "todo", "doing", "review", "done") },
   one("later"),
@@ -58,13 +52,7 @@ const columns = fc
     fc.record({
       id: column,
       name: one("A", "B"),
-      stage: one<Column["stage"]>(
-        "backlog",
-        "todo",
-        "active",
-        "done",
-        "canceled",
-      ),
+      stage: one<Column["stage"]>("backlog", "todo", "active", "done", "canceled"),
       limit: one(null, 1, 2),
     }),
     { minLength: 3, maxLength: 6, selector: ({ id }) => id },
@@ -81,9 +69,7 @@ const edit = fc.oneof(
   { weight: 5, arbitrary: made({ title, fields }) },
   {
     weight: 4,
-    arbitrary: fc
-      .record({ task, fields })
-      .map((e): Edit => ({ type: "update", ...e }) as Edit),
+    arbitrary: fc.record({ task, fields }).map((e): Edit => ({ type: "update", ...e }) as Edit),
   },
   {
     weight: 4,
@@ -123,8 +109,7 @@ function made(of: { title: fc.Arbitrary<string>; fields: typeof fields }) {
   return fc
     .record({ ...of, column: seldom(column), before: seldom(task) })
     .map(
-      ({ title, fields, ...e }) =>
-        ({ type: "create", fields: { ...fields, title }, ...e }) as Edit,
+      ({ title, fields, ...e }) => ({ type: "create", fields: { ...fields, title }, ...e }) as Edit,
     );
 }
 const step = fc.record({
@@ -203,10 +188,7 @@ async function everything(db: Kanban) {
 const timeless = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value, (name, each) =>
-      each &&
-      ["at", "created", "updated", "started", "completed"].includes(name)
-        ? "then"
-        : each,
+      each && ["at", "created", "updated", "started", "completed"].includes(name) ? "then" : each,
     ),
   );
 /** Undefined when it was refused. Anything but a refusal is a bug. */
@@ -251,13 +233,10 @@ function sound(p: Project) {
 
 const stories = (check: (steps: Step[]) => Promise<void>) =>
   fc.assert(
-    fc.asyncProperty(
-      fc.array(step, { minLength: 5, maxLength: 25 }),
-      (steps) => {
-        story++;
-        return check([...start, ...steps]);
-      },
-    ),
+    fc.asyncProperty(fc.array(step, { minLength: 5, maxLength: 25 }), (steps) => {
+      story++;
+      return check([...start, ...steps]);
+    }),
     runs,
   );
 
@@ -284,18 +263,14 @@ test(
         const other = organizations.find((org) => org !== organization) ?? "";
         assert.deepEqual(after[other], before[other], "Others see nothing");
         const revisions = (all: Everything) =>
-          all[organization]?.projects.find((p) => p.key === each.project)
-            ?.revision ?? 0;
-        if (!event || event.revision <= revisions(before))
-          assert.deepEqual(after, before);
+          all[organization]?.projects.find((p) => p.key === each.project)?.revision ?? 0;
+        if (!event || event.revision <= revisions(before)) assert.deepEqual(after, before);
         else assert.equal(revisions(after), revisions(before) + 1);
         for (const { projects, history, inboxes } of Object.values(after)) {
           projects.forEach(sound);
           assert.deepEqual(
             history.map((events) => events.map(({ revision }) => revision)),
-            projects.map((p) =>
-              Array.from({ length: p.revision }, (_, i) => i + 1),
-            ),
+            projects.map((p) => Array.from({ length: p.revision }, (_, i) => i + 1)),
           );
           for (const [i, notices] of inboxes.entries())
             assert(notices.every((n) => n.author.id !== people[i]?.id));
@@ -325,15 +300,9 @@ test(
         const change = changeOf(now, each);
         const session = sessionOf(each);
         const asked = await few.for(session).concerns(change);
-        const members = people.filter(
-          ({ id }) => id === each.actor.id || asked.includes(id),
-        );
+        const members = people.filter(({ id }) => id === each.actor.id || asked.includes(id));
         const first = await attempt(all, session, change);
-        const second = await attempt(
-          few,
-          { ...session, members, asked },
-          change,
-        );
+        const second = await attempt(few, { ...session, members, asked }, change);
         assert.deepEqual(timeless(second ?? null), timeless(first ?? null));
         now = await everything(all);
         assert.deepEqual(timeless(await everything(few)), timeless(now));
@@ -342,40 +311,28 @@ test(
   },
 );
 
-test(
-  "the history of a project makes the same project again",
-  slow,
-  async (t) => {
-    const [db, again] = [await openKanban(t), await openKanban(t)];
-    await stories(async (steps) => {
-      for (const each of steps)
-        await attempt(
-          db,
-          sessionOf(each),
-          changeOf(await everything(db), each),
-        );
-      const done = await everything(db);
-      for (const [organization, { projects, history }] of Object.entries(done))
-        for (const [i, { key }] of projects.entries())
-          for (const { author, edits } of history[i] ?? [])
-            await again
-              .for({
-                organization: nameOf(organization),
-                actor: author,
-                members: people,
-                admin: true,
-                write: true,
-              })
-              .commit({ project: key, edits: edits.map((e) => e.action) });
-      const kept = (all: Everything) =>
-        Object.values(all).map(({ projects }) => projects);
-      assert.deepEqual(
-        timeless(kept(await everything(again))),
-        timeless(kept(done)),
-      );
-    });
-  },
-);
+test("the history of a project makes the same project again", slow, async (t) => {
+  const [db, again] = [await openKanban(t), await openKanban(t)];
+  await stories(async (steps) => {
+    for (const each of steps)
+      await attempt(db, sessionOf(each), changeOf(await everything(db), each));
+    const done = await everything(db);
+    for (const [organization, { projects, history }] of Object.entries(done))
+      for (const [i, { key }] of projects.entries())
+        for (const { author, edits } of history[i] ?? [])
+          await again
+            .for({
+              organization: nameOf(organization),
+              actor: author,
+              members: people,
+              admin: true,
+              write: true,
+            })
+            .commit({ project: key, edits: edits.map((e) => e.action) });
+    const kept = (all: Everything) => Object.values(all).map(({ projects }) => projects);
+    assert.deepEqual(timeless(kept(await everything(again))), timeless(kept(done)));
+  });
+});
 
 test("nothing that somebody sends makes a tool fail", async (t) => {
   const { a, post } = await setup(t);
@@ -383,16 +340,7 @@ test("nothing that somebody sends makes a tool fail", async (t) => {
   await post("/api/commit", create(a.id), headers);
   const value = fc.oneof(
     fc.jsonValue(),
-    one<unknown>(
-      "WEB",
-      "WEB-1",
-      -1,
-      1e300,
-      0.5,
-      "__proto__",
-      "\u0000",
-      "' OR 1=1",
-    ),
+    one<unknown>("WEB", "WEB-1", -1, 1e300, 0.5, "__proto__", "\u0000", "' OR 1=1"),
   );
   const names = [
     ...["project", "task", "text", "after", "before", "limit", "through"],

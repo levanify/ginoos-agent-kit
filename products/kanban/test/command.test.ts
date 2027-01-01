@@ -29,12 +29,7 @@ function folder(t: TestContext) {
   return path;
 }
 /** Starts it, and gives its first line of output and a way to stop it. */
-async function start(
-  t: TestContext,
-  cwd: string,
-  settings: Settings,
-  ...args: string[]
-) {
+async function start(t: TestContext, cwd: string, settings: Settings, ...args: string[]) {
   const PORT = settings.PORT ?? (await freePort());
   const child: ChildProcess = spawn(process.execPath, [command, ...args], {
     cwd,
@@ -90,9 +85,7 @@ test("the command serves one person with a key, and keeps their work", async (t)
   const { url, remove } = await testDatabase();
   t.after(remove);
   const place: Settings =
-    url === "memory:"
-      ? { KANBAN_DB: "work" }
-      : { DATABASE_URL: url, DATABASE_POOL: "2" };
+    url === "memory:" ? { KANBAN_DB: "work" } : { DATABASE_URL: url, DATABASE_POOL: "2" };
   const settings = { OWNER_KEY, ...place };
   const first = await start(t, cwd, settings);
   const ask = await fetch(first.origin, { redirect: "manual" });

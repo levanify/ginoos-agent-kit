@@ -8,9 +8,7 @@ const root = new URL("../", import.meta.url);
 
 /** The shared packages are not published: build.mjs puts them into dist/, with their types. */
 test("the package runs, and has its types, with only its dependencies", () => {
-  const { dependencies } = JSON.parse(
-    readFileSync(new URL("package.json", root), "utf8"),
-  );
+  const { dependencies } = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
   const files = readdirSync(new URL("dist/", root), {
     recursive: true,
     encoding: "utf8",
@@ -32,10 +30,7 @@ test("the package runs, and has its types, with only its dependencies", () => {
   }
   // What the bundled code needs, in the version that it was tested with.
   const inside = JSON.parse(
-    readFileSync(
-      new URL("node_modules/@agent-kit/database/package.json", root),
-      "utf8",
-    ),
+    readFileSync(new URL("node_modules/@agent-kit/database/package.json", root), "utf8"),
   ).dependencies;
   for (const name of ["pg", "@electric-sql/pglite"])
     assert.equal(dependencies[name], inside[name], name);

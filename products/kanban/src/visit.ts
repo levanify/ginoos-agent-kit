@@ -27,10 +27,7 @@ const memberIn =
     `member:${org}:${id}`;
 
 /** An answer for each of them, in the same order. */
-const ask = Effect.fn("visit.ask")(function* (
-  principals: Principal[],
-  offset = 0,
-) {
+const ask = Effect.fn("visit.ask")(function* (principals: Principal[], offset = 0) {
   const people = yield* People;
   const answers = yield* people
     .call("members", { principals, ...(offset ? { offset } : {}) })
@@ -46,9 +43,7 @@ const ask = Effect.fn("visit.ask")(function* (
 });
 const askOne = (principal: Principal, offset = 0) =>
   Effect.flatMap(ask([principal], offset), ([answer]) =>
-    answer
-      ? Effect.succeed(answer)
-      : new Forbidden({ message: "Directory unavailable" }),
+    answer ? Effect.succeed(answer) : new Forbidden({ message: "Directory unavailable" }),
   );
 /** Those of these people who are members now. */
 const current = Effect.fn("visit.current")(function* (ids: string[]) {
@@ -56,9 +51,7 @@ const current = Effect.fn("visit.current")(function* (ids: string[]) {
   const { organization } = yield* Visitor;
   // One text that is not an ID makes Agent Access refuse the whole question. A host app has wider IDs.
   const isId = kind === "access" ? /^\w+$/ : /^[\w.@|-]+$/;
-  const principals = ids
-    .filter((id) => isId.test(id))
-    .map(memberIn(organization));
+  const principals = ids.filter((id) => isId.test(id)).map(memberIn(organization));
   const members: Member[] = [];
   for (let at = 0; at < principals.length; at += MOST_ASKED)
     for (const answer of yield* ask(principals.slice(at, at + MOST_ASKED)))
@@ -79,19 +72,13 @@ export const enter = Effect.gen(function* () {
 /** The start of the directory, for a visitor who is in it. */
 const start = Effect.gen(function* () {
   const { actor, organization } = yield* Visitor;
-  const [all, self] = yield* ask([
-    everybody(organization),
-    memberIn(organization)(actor.id),
-  ]);
-  if (!all || !self)
-    return yield* new Forbidden({ message: "Directory unavailable" });
+  const [all, self] = yield* ask([everybody(organization), memberIn(organization)(actor.id)]);
+  if (!all || !self) return yield* new Forbidden({ message: "Directory unavailable" });
   return { all, workspace: yield* open(namesOf(self.people)) };
 });
 
 /** Those who have or reported a task of a project, and are members now. */
-export const involved = Effect.fn("visit.involved")(function* (
-  project: string,
-) {
+export const involved = Effect.fn("visit.involved")(function* (project: string) {
   const { tasks } = yield* (yield* enter).get(project);
   const ids = tasks.flatMap(({ assignee, reporter }) =>
     assignee ? [assignee, reporter] : [reporter],
@@ -117,8 +104,7 @@ export const commit = Effect.fn("visit.commit")(function* (change: Change) {
       Effect.flatMap(open(members, [...asked]), (own) => own.commit(change)),
     );
     // A task can get another assignee while we ask. Then the change was refused, and we ask about them too.
-    if (Result.isSuccess(done) || !(yield* askMore))
-      return yield* Effect.fromResult(done);
+    if (Result.isSuccess(done) || !(yield* askMore)) return yield* Effect.fromResult(done);
   }
 });
 
@@ -133,11 +119,7 @@ export const overview = Effect.gen(function* () {
 });
 
 /** People by name. It reads no further than the page that was asked for. */
-export const find = Effect.fn("visit.find")(function* (
-  text: string,
-  after: number,
-  count: number,
-) {
+export const find = Effect.fn("visit.find")(function* (text: string, after: number, count: number) {
   const { organization } = yield* Visitor;
   const needle = text.toLowerCase();
   const matches: Member[] = [];

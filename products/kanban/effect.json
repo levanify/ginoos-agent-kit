@@ -172,12 +172,7 @@
             }
           },
           {
-            "include": [
-              "evals/**/*",
-              "examples/**/*",
-              "scripts/**/*",
-              "build.mjs"
-            ],
+            "include": ["evals/**/*", "examples/**/*", "scripts/**/*", "build.mjs"],
             "options": {
               "diagnosticSeverity": {
                 "anyUnknownInErrorContext": "off",

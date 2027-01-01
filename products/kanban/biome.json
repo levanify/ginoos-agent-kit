@@ -6,12 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/vendor",
-      "!scripts/standard.mjs",
-      "!scripts/bench.mjs"
-    ]
+    "includes": ["**", "!**/vendor", "!scripts/standard.mjs", "!scripts/bench.mjs"]
   },
   "formatter": {
     "enabled": false
@@ -55,12 +50,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "src/boards.ts",
-        "src/promises.ts",
-        "src/schema.ts",
-        "test/**"
-      ],
+      "includes": ["src/boards.ts", "src/promises.ts", "src/schema.ts", "test/**"],
       "linter": {
         "rules": {
           "style": {

@@ -6,8 +6,7 @@ import { create, lastingPlace, origin, project, setup } from "./support.ts";
 
 test("everybody gets the files of the page, and only who is signed in the page", async (t) => {
   const { app, a } = await setup(t);
-  const get = (path: string, headers = {}) =>
-    app.request(origin + path, { headers });
+  const get = (path: string, headers = {}) => app.request(origin + path, { headers });
   for (const [path, type] of [
     ["/app.js", /javascript/],
     ["/style.css", /css/],
@@ -34,11 +33,7 @@ test("another spelling of an address leads nowhere", async (t) => {
   const list = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
   for (const [good, body, others] of [
     ["/mcp", list, ["/MCP", "//mcp", "/%6dcp", "/mcp/", "/x/../MCP"]],
-    [
-      "/api/commit",
-      create(null),
-      ["/API/commit", "/api/COMMIT", "/api//commit", "/%61pi/commit"],
-    ],
+    ["/api/commit", create(null), ["/API/commit", "/api/COMMIT", "/api//commit", "/%61pi/commit"]],
   ] as const)
     for (const who of [{ cookie: a.cookie, origin }, headers]) {
       const send = async (path: string) => {
@@ -53,8 +48,7 @@ test("another spelling of an address leads nowhere", async (t) => {
         });
         return response.status;
       };
-      for (const path of others)
-        assert([401, 403, 404].includes(await send(path)), path);
+      for (const path of others) assert([401, 403, 404].includes(await send(path)), path);
       // The real address is found, but with a cookie nobody comes in where the agents do.
       const isShut = [401, 404].includes(await send(good));
       assert.equal(isShut, good === "/mcp" && who !== headers, good);
@@ -63,8 +57,7 @@ test("another spelling of an address leads nowhere", async (t) => {
 
 test("the page learns who somebody is and how to connect an agent", async (t) => {
   const { org, other, a, c, post, agent } = await setup(t);
-  const me = async (cookie: string) =>
-    (await post("/api/me", {}, { cookie })).json();
+  const me = async (cookie: string) => (await post("/api/me", {}, { cookie })).json();
   const { organizations, connecting } = await me(a.cookie);
   assert.deepEqual(organizations, [
     { id: org, name: "Team" },
@@ -81,8 +74,7 @@ test("the page learns who somebody is and how to connect an agent", async (t) =>
 test("a page of one person does nothing for another who signed in", async (t) => {
   const { a, b, post } = await setup(t);
   const page = (cookie: string) => ({ cookie, "x-member": a.id });
-  const send = (path: string, body: object, cookie: string) =>
-    post(path, body, page(cookie));
+  const send = (path: string, body: object, cookie: string) => post(path, body, page(cookie));
   const me = await post("/api/me", {}, { cookie: a.cookie });
   assert.deepEqual((await me.json()).person, { id: a.id, name: "Anna" });
   const refused = await send("/api/commit", create(null), b.cookie);
@@ -165,11 +157,7 @@ test("the end of the boards waits for the saves that began", async (t) => {
   t.after(() => first.close());
   const { post, a } = await setup(t, first);
   const save = (key: string) =>
-    post(
-      "/api/commit",
-      { ...create(null), project: key },
-      { cookie: a.cookie },
-    );
+    post("/api/commit", { ...create(null), project: key }, { cookie: a.cookie });
   const saves = ["ONE", "TWO", "THREE"].map(save);
   const end = first.close();
   // It comes too late, so it starts nothing.
@@ -185,11 +173,7 @@ test("the end of the boards waits for the saves that began", async (t) => {
   const { projects: kept } = await (
     await again.post("/api/projects", {}, { cookie: again.a.cookie })
   ).json();
-  assert.deepEqual(kept.map(({ key }: { key: string }) => key).sort(), [
-    "ONE",
-    "THREE",
-    "TWO",
-  ]);
+  assert.deepEqual(kept.map(({ key }: { key: string }) => key).sort(), ["ONE", "THREE", "TWO"]);
   await second.close();
 });
 

@@ -33,9 +33,7 @@ async function place(t: TestContext) {
       const db = await Kanban.open(where);
       return work(db).finally(() => db.close());
     },
-    async directly<T>(
-      work: (db: Awaited<ReturnType<typeof openDatabase>>) => Promise<T>,
-    ) {
+    async directly<T>(work: (db: Awaited<ReturnType<typeof openDatabase>>) => Promise<T>) {
       const db = await openDatabase({
         url: where,
         name: "kanban",
@@ -51,8 +49,7 @@ const TABLES =
 test("a query without the organization finds and changes nothing of others", async (t) => {
   const { kanban, directly } = await place(t);
   await kanban(async (db) => {
-    for (const name of ["red", "blue"])
-      await db.for(session(name)).commit(change(name));
+    for (const name of ["red", "blue"]) await db.for(session(name)).commit(change(name));
   });
   await directly(async (db) => {
     const tables = (await db.all<{ name: string }>(TABLES)).map((x) => x.name);
@@ -61,19 +58,12 @@ test("a query without the organization finds and changes nothing of others", asy
       db.transaction(work, {
         as: { role: ROLE, settings: { "app.org": org } },
       });
-    const orgs = (sql: Transaction, table: string) =>
-      sql.all(`SELECT DISTINCT org FROM ${table}`);
+    const orgs = (sql: Transaction, table: string) => sql.all(`SELECT DISTINCT org FROM ${table}`);
     for (const table of tables) {
       assert.equal((await db.all(`SELECT * FROM ${table}`)).length, 2, table);
-      assert.deepEqual(
-        await as("red", (sql) => orgs(sql, table)),
-        [{ org: "red" }],
-        table,
-      );
+      assert.deepEqual(await as("red", (sql) => orgs(sql, table)), [{ org: "red" }], table);
       assert.deepEqual(await as("", (sql) => orgs(sql, table)), [], table);
-      const count = await as("red", (sql) =>
-        sql.run(`UPDATE ${table} SET org = org`),
-      );
+      const count = await as("red", (sql) => sql.run(`UPDATE ${table} SET org = org`));
       assert.equal(count, 1, table);
       await assert.rejects(
         as("red", (sql) => sql.run(`UPDATE ${table} SET org = 'blue'`)),
@@ -82,17 +72,9 @@ test("a query without the organization finds and changes nothing of others", asy
       );
     }
     for (const table of tables)
-      assert.equal(
-        await as("red", (sql) => sql.run(`DELETE FROM ${table}`)),
-        1,
-        table,
-      );
+      assert.equal(await as("red", (sql) => sql.run(`DELETE FROM ${table}`)), 1, table);
     for (const table of tables)
-      assert.deepEqual(
-        await db.all(`SELECT org FROM ${table}`),
-        [{ org: "blue" }],
-        table,
-      );
+      assert.deepEqual(await db.all(`SELECT org FROM ${table}`), [{ org: "blue" }], table);
   });
 });
 

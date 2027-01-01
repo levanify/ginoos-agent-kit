@@ -50,8 +50,7 @@ export const step = (title = "", done = false) =>
       value="${title}"
     />${small("remove", "Remove", "X")}
   </header>`;
-const everybody = () =>
-  Array.from(now().people, ([id, name]) => ({ id, name }));
+const everybody = () => Array.from(now().people, ([id, name]) => ({ id, name }));
 const list = (text: string, between: RegExp) =>
   text
     .split(between)
@@ -103,9 +102,7 @@ const task: Form<"task"> = ({ id }, p) => {
           ${input("labels", "Labels (comma separated)", v.labels.join(", "))}
           ${dropdown("cycle", "Cycle", [blank("No cycle"), ...options(p.cycles, v.cycle)])}
         </div>
-        <details
-          ${(v.parent || v.blockedBy.length || v.links.length || v.estimate) && "open"}
-        >
+        <details ${(v.parent || v.blockedBy.length || v.links.length || v.estimate) && "open"}>
           <summary>Planning and links</summary>
           <div class="grid">
             ${dropdown("parent", "Parent", [blank("None"), ...options(others, v.parent)])}
@@ -115,9 +112,7 @@ const task: Form<"task"> = ({ id }, p) => {
           ${area("links", "Attachments (one HTTP or HTTPS link per line)", v.links.join("\n"))}
           ${v.links.map((link) => html`<a rel="noreferrer" target="_blank" href="${link}">${link}</a>`)}
         </details>
-        <header>
-          <b>Checklist</b>${small("step", "Add checklist item", "Plus")}
-        </header>
+        <header><b>Checklist</b>${small("step", "Add checklist item", "Plus")}</header>
         <div id="steps" data-list="checklist" aria-label="Checklist">
           ${v.checklist.map((x) => step(x.title, x.done))}
         </div>
@@ -125,8 +120,7 @@ const task: Form<"task"> = ({ id }, p) => {
         ${t?.comments.map(
           (c) =>
             html`<article>
-              <b>${c.author.name}</b> ${c.author.agent?.name} ·
-              ${c.at.slice(0, 10)}
+              <b>${c.author.name}</b> ${c.author.agent?.name} · ${c.at.slice(0, 10)}
               <p>${c.body}</p>
             </article>`,
         )}
@@ -161,9 +155,7 @@ export function taskForm(p: Project, t?: Task, column = "") {
     const { content } = task(about, p);
     return open({
       title: t.id,
-      content: html`<fieldset disabled>
-        ${content(valuesOf.task(p, about))}
-      </fieldset>`,
+      content: html`<fieldset disabled>${content(valuesOf.task(p, about))}</fieldset>`,
       save: () => click({ type: "archive", task: t.id, archived: false }),
       submit: "Restore task",
     });
@@ -184,9 +176,7 @@ export function taskForm(p: Project, t?: Task, column = "") {
 
 export const colForm = (c: Column) =>
   html`<header data-id="${c.id}">
-    <input required aria-label="Column name" value="${c.name}" /><select
-      aria-label="Stage"
-    >
+    <input required aria-label="Column name" value="${c.name}" /><select aria-label="Stage">
       ${choices(stages, c.stage)}</select
     ><input
       aria-label="WIP limit"
@@ -197,33 +187,21 @@ export const colForm = (c: Column) =>
     />${small("up", "Move left", "ChevronUp")}${small("remove", "Remove column", "X")}
   </header>`;
 const columnsIn = (form: HTMLFormElement) =>
-  Array.from(
-    form.querySelectorAll<HTMLElement>("#columns header"),
-    (row): Column => {
-      const stage = $<HTMLSelectElement>("select", row).value;
-      return {
-        id: row.dataset.id ?? "",
-        name: $<HTMLInputElement>("[aria-label='Column name']", row).value,
-        limit: Number($<HTMLInputElement>("[type=number]", row).value) || null,
-        stage: stages.find((x) => x === stage) ?? "active",
-      };
-    },
-  );
+  Array.from(form.querySelectorAll<HTMLElement>("#columns header"), (row): Column => {
+    const stage = $<HTMLSelectElement>("select", row).value;
+    return {
+      id: row.dataset.id ?? "",
+      name: $<HTMLInputElement>("[aria-label='Column name']", row).value,
+      limit: Number($<HTMLInputElement>("[type=number]", row).value) || null,
+      stage: stages.find((x) => x === stage) ?? "active",
+    };
+  });
 const settings: Form<"settings"> = () => ({
   content: (v) =>
     html`${input("name", "Name", v.name, html`required`)}${area("description", "Description", v.description)}
-      <header>
-        <b>Workflow and work limits</b>${small("addCol", "New column", "Plus")}
-      </header>
-      <p>
-        Move tasks out before removing a column. An empty limit means unlimited
-        work.
-      </p>
-      <div
-        id="columns"
-        data-list="columns"
-        aria-label="Workflow and work limits"
-      >
+      <header><b>Workflow and work limits</b>${small("addCol", "New column", "Plus")}</header>
+      <p>Move tasks out before removing a column. An empty limit means unlimited work.</p>
+      <div id="columns" data-list="columns" aria-label="Workflow and work limits">
         ${v.columns.map(colForm)}
       </div>`,
   read(from) {
@@ -257,21 +235,14 @@ const cycle: Form<"cycle"> = () => ({
   },
 });
 export const cycleForm = (_: Project, chosen: string) =>
-  edit(
-    { form: "cycle", about: { id: chosen || crypto.randomUUID() } },
-    { title: "Cycle" },
-  );
+  edit({ form: "cycle", about: { id: chosen || crypto.randomUUID() } }, { title: "Cycle" });
 
 const view: Form<"view"> = () => ({
-  content: ({ name }) =>
-    input("name", "View name", name, html`required autofocus`),
+  content: ({ name }) => input("name", "View name", name, html`required autofocus`),
   read: (from) => ({ name: read(new FormData(from), "name") }),
 });
 export const viewForm = () =>
-  edit(
-    { form: "view", about: { filter: now().filter } },
-    { title: "Save shared view" },
-  );
+  edit({ form: "view", about: { filter: now().filter } }, { title: "Save shared view" });
 
 const forms: { [Name in FormName]: Form<Name> } = {
   task,
@@ -280,11 +251,7 @@ const forms: { [Name in FormName]: Form<Name> } = {
   view,
 };
 const drafts: {
-  [Name in FormName]: (
-    about: Abouts[Name],
-    before: Fields[Name],
-    mine: Fields[Name],
-  ) => Draft;
+  [Name in FormName]: (about: Abouts[Name], before: Fields[Name], mine: Fields[Name]) => Draft;
 } = {
   task: (about, before, mine) => ({ form: "task", about, before, mine }),
   settings: (about, before, mine) => ({
@@ -298,19 +265,14 @@ const drafts: {
 };
 type Subject<Name extends FormName> = { form: Name; about: Abouts[Name] };
 /** The form as it would show this project now, with the values as it gives them back, for example without spaces around a text. */
-function shown<Name extends FormName>(
-  { form, about }: Subject<Name>,
-  p: Project,
-) {
+function shown<Name extends FormName>({ form, about }: Subject<Name>, p: Project) {
   const { content, read } = forms[form](about, p);
   const place = document.createElement("form");
   show(place, content(valuesOf[form](p, about)));
   return { place, content, read, values: read(place) };
 }
-export const valuesNow = <Name extends FormName>(
-  subject: Subject<Name>,
-  p: Project,
-) => shown(subject, p).values;
+export const valuesNow = <Name extends FormName>(subject: Subject<Name>, p: Project) =>
+  shown(subject, p).values;
 
 /** One click, without a form in which to choose. */
 export const click = (edit: Edit) =>
@@ -339,8 +301,7 @@ function edit<Name extends FormName>(
       const { values: before, read } = shown(subject, start);
       const mine = read(form);
       const data = new FormData(form);
-      for (const name in mine)
-        if (data.get("keep " + name) === "theirs") mine[name] = before[name];
+      for (const name in mine) if (data.get("keep " + name) === "theirs") mine[name] = before[name];
       const draft = drafts[subject.form](subject.about, before, mine);
       dispatch({ type: "submit", draft, requestId: crypto.randomUUID() });
     },
@@ -349,9 +310,7 @@ function edit<Name extends FormName>(
 
 /** What a field is called and what is in it, in the words of the form. */
 function inWords(form: HTMLFormElement, name: string) {
-  const words = (
-    el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
-  ) =>
+  const words = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) =>
     "selectedOptions" in el
       ? el.selectedOptions[0]?.text.trim()
       : el.type === "checkbox"
@@ -378,31 +337,22 @@ const choice = ({ label, text }: ReturnType<typeof inWords>, name: string) =>
   html`<fieldset class="clash">
     <legend>${label}</legend>
     <label
-      ><input type="radio" name="keep ${name}" value="mine" checked />Mine, as
-      it is in the form</label
+      ><input type="radio" name="keep ${name}" value="mine" checked />Mine, as it is in the
+      form</label
     >
     <label
-      ><input type="radio" name="keep ${name}" value="theirs" />Theirs:
-      ${text || "empty"}</label
+      ><input type="radio" name="keep ${name}" value="theirs" />Theirs: ${text || "empty"}</label
     >
   </fieldset>`;
 
 /** Somebody else changed the same. Shows both, and keeps what was typed. */
-export function ask({
-  draft,
-  project,
-  clashes,
-  all,
-}: Extract<Command, { type: "ask" }>) {
+export function ask({ draft, project, clashes, all }: Extract<Command, { type: "ask" }>) {
   const { place, content } = shown(draft, project);
   const section = $("section", modal);
   show(
     section,
-    html`<p role="alert">
-        Somebody else changed this too. Choose what to keep, and save again.
-      </p>
-      ${clashes.map((name) => choice(inWords(place, name), name))}
-      ${content(all)}`,
+    html`<p role="alert">Somebody else changed this too. Choose what to keep, and save again.</p>
+      ${clashes.map((name) => choice(inWords(place, name), name))} ${content(all)}`,
   );
   section.scrollTop = 0;
   draw();
@@ -420,10 +370,7 @@ export const projectForm = () =>
     )}${area("description", "Description")}`,
     save(form) {
       const data = new FormData(form);
-      const [name, description] = [
-        read(data, "name"),
-        read(data, "description"),
-      ];
+      const [name, description] = [read(data, "name"), read(data, "description")];
       dispatch({
         type: "create",
         change: {
@@ -455,18 +402,13 @@ export function filterForm(p: Project) {
         ${input("label", "Label", filter.label, html`maxlength="160"`)}${input("dueBy", "Due by", filter.dueBy, html`type="date"`)}
       </div>
       <header>
-        <input
-          type="checkbox"
-          name="overdue"
-          id="late"
-          ${filter.overdue && "checked"}
-        /><label for="late">Overdue</label
-        ><input
-          type="checkbox"
-          id="blocked"
-          name="blocked"
-          ${filter.blocked && "checked"}
-        /><label for="blocked">Blocked</label>
+        <input type="checkbox" name="overdue" id="late" ${filter.overdue && "checked"} /><label
+          for="late"
+          >Overdue</label
+        ><input type="checkbox" id="blocked" name="blocked" ${filter.blocked && "checked"} /><label
+          for="blocked"
+          >Blocked</label
+        >
       </header>`,
     save(form) {
       const data = new FormData(form);

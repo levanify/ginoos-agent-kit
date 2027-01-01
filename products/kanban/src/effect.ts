@@ -1,15 +1,5 @@
 export { Boards, type Listed, type Workspace } from "./boards.js";
-export {
-  change,
-  edit,
-  event,
-  filters,
-  id,
-  key,
-  notice,
-  project,
-  task,
-} from "./model.js";
+export { change, edit, event, filters, id, key, notice, project, task } from "./model.js";
 export type {
   Author,
   Change,
@@ -25,11 +15,5 @@ export type {
   View,
 } from "./model.js";
 export { boardsIn, type OpenOptions } from "./promises.js";
-export {
-  Conflict,
-  Forbidden,
-  Invalid,
-  Missing,
-  type Refused,
-} from "./refusals.js";
+export { Conflict, Forbidden, Invalid, Missing, type Refused } from "./refusals.js";
 export { report, type Report, select } from "./select.js";

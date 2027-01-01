@@ -3,8 +3,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buffer } from "node:stream/consumers";
 import type { TestContext } from "node:test";
-import type { Browser, Page } from "@playwright/test";
 import { pretendPeople } from "@agent-access/client/testing";
+import type { Browser, Page } from "@playwright/test";
 import { demoBoard } from "../../dist/demo.js";
 import { application } from "../../dist/http.js";
 import { openKanban } from "../support.ts";
@@ -18,9 +18,10 @@ const serverOf = (answer: Answer) =>
     const said = await answer(
       new Request(`http://${headers.host}${url}`, {
         method,
-        headers: Object.entries(headers).map(
-          ([name, value]): [string, string] => [name, String(value)],
-        ),
+        headers: Object.entries(headers).map(([name, value]): [string, string] => [
+          name,
+          String(value),
+        ]),
         ...(method === "POST" ? { body: await buffer(asked) } : {}),
       }),
     );
@@ -54,10 +55,7 @@ export async function board(t: TestContext, browser: Browser) {
   await w.commit(demoBoard(Date.now(), ana.id));
   answer = application(db, people, origin).fetch;
   t.after(() => server.close());
-  async function as(
-    person: { cookie: string },
-    prepare = async (_page: Page) => {},
-  ) {
+  async function as(person: { cookie: string }, prepare = async (_page: Page) => {}) {
     const page = await newPage(t, browser);
     await prepare(page);
     const [name = "", value = ""] = person.cookie.split("=");

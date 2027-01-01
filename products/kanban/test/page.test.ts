@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { type Change, defaults, type Project } from "../dist/index.js";
+import { valuesOf } from "../web/drafts.ts";
 import {
   type Command,
   type Draft,
@@ -10,7 +11,6 @@ import {
   type Message,
   type Model,
 } from "../web/model.ts";
-import { valuesOf } from "../web/drafts.ts";
 import { update } from "../web/update.ts";
 
 const at = "2026-01-01T00:00:00.000Z";
@@ -127,9 +127,7 @@ test("after a lost answer the same change is sent again, until somebody knows", 
   // It was not done, and Ben was first with something else.
   const ben = { ...project, revision: 4 };
   const fourth = after(third.model, changed(ben, "d"));
-  assert.deepEqual(fourth.sent, [
-    { ...mine, expectedRevision: 4, requestId: "d" },
-  ]);
+  assert.deepEqual(fourth.sent, [{ ...mine, expectedRevision: 4, requestId: "d" }]);
 });
 
 test("a refusal gives the form back", () => {
@@ -158,10 +156,10 @@ test("who changed the same is asked, and otherwise both are kept", () => {
 });
 
 test("a form that was closed meanwhile is named, and another one stays", () => {
-  const next = after(
-    ...([filling, submit("a"), { type: "closed", id: 1 }] as const),
-    { type: "opened", dialog: dialog(2) },
-  ).model;
+  const next = after(...([filling, submit("a"), { type: "closed", id: 1 }] as const), {
+    type: "opened",
+    dialog: dialog(2),
+  }).model;
   for (const [message, text] of [
     [refused("full"), /^BETA-1: No$/],
     [{ type: "lost", job: 1 }, /^BETA-1: No answer came/],

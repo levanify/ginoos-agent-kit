@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import type { Scope } from "@agent-access/client";
 import { PREFIX_META, toolName } from "@agent-kit/product/panel";
 import { showPanel, type ToolCall } from "@agent-kit/product/testing";
-import type { Scope } from "@agent-access/client";
 import { create, project, setup } from "../support.ts";
 import { chrome, newPage } from "./chrome.ts";
 
 /** The panel in a chat, on a project with one task. `prefix` is what Kit writes into its page. */
-async function panel(
-  t: TestContext,
-  { prefix = "", scopes = ["read", "write"] as Scope[] } = {},
-) {
+async function panel(t: TestContext, { prefix = "", scopes = ["read", "write"] as Scope[] } = {}) {
   const w = await setup(t);
   const writer = w.agent(["read", "write"], { delegated: !!prefix });
   const { rpc, call } = w.agent(scopes, { delegated: !!prefix });
@@ -26,8 +23,7 @@ async function panel(
   const html: string = contents[0].text;
   const meta = `<meta name="${PREFIX_META}" content="${prefix}">`;
   const calls: ToolCall[] = [];
-  let answer = (args: ToolCall): unknown =>
-    call(args.name.slice(prefix.length), args.arguments);
+  let answer = (args: ToolCall): unknown => call(args.name.slice(prefix.length), args.arguments);
   const page = await newPage(t, await chrome(t));
   await showPanel(page, {
     html: prefix ? html.replace("<!doctype html>", "$&" + meta) : html,

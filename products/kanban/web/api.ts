@@ -14,12 +14,10 @@ export const apiFor =
   (asking: Asking): Api =>
   (name, input) =>
     post(name, input, asking);
-export const whoAmI = (): Promise<Me> =>
-  post("me", {}, { person: "", organization: "" });
+export const whoAmI = (): Promise<Me> => post("me", {}, { person: "", organization: "" });
 
 /** The server said no. Any other error, without a code, means that its answer did not come. For the codes see src/refusals.ts. */
-const refused = (message: string, code: string) =>
-  Object.assign(Error(message), { code });
+const refused = (message: string, code: string) => Object.assign(Error(message), { code });
 
 /** For one request, in milliseconds. */
 const LONGEST = 60_000;
@@ -59,8 +57,5 @@ async function answerTo(
   // An error page of something in between does not say what the server did.
   if (!problem?.error && r.status >= 500)
     throw Error("The server cannot be reached. Try again soon.");
-  throw refused(
-    problem?.message || "Cannot access this workspace",
-    problem?.error || "refused",
-  );
+  throw refused(problem?.message || "Cannot access this workspace", problem?.error || "refused");
 }

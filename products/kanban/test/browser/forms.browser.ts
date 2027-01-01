@@ -10,16 +10,14 @@ const project = "BETA";
 const task = "BETA-1";
 const COLUMNS = "Workflow and work limits";
 type Board = Awaited<ReturnType<typeof board>>;
-const byBen = ({ forBen }: Board, ...edits: Edit[]) =>
-  forBen.commit({ project, edits });
+const byBen = ({ forBen }: Board, ...edits: Edit[]) => forBen.commit({ project, edits });
 const byAna = ({ w }: Board, ...edits: Edit[]) => w.commit({ project, edits });
 const taskOf = async ({ w }: Board, id = task) => {
   const found = (await w.get(project)).tasks.find((t) => t.id === id);
   assert(found);
   return found;
 };
-const open = (page: Page, id = task) =>
-  page.locator(`#content [data-value="${id}"]`).click();
+const open = (page: Page, id = task) => page.locator(`#content [data-value="${id}"]`).click();
 async function save(page: Page, name = "Save changes") {
   const dialog = page.locator("dialog[open]");
   await dialog.getByRole("button", { name, exact: true }).click();
@@ -122,9 +120,7 @@ test("other forms and a new task are saved too while others work", async (t) => 
   await button("Project settings").click();
   await field("Column name").nth(1).fill("Next up");
   const { columns } = await b.w.get(project);
-  const limited = columns.map((c) =>
-    c.id === "todo" ? { ...c, limit: 9 } : c,
-  );
+  const limited = columns.map((c) => (c.id === "todo" ? { ...c, limit: 9 } : c));
   await byAna(b, { type: "configure", description: "Why" });
   await byAna(b, { type: "configure", columns: limited });
   await button("Save changes").click();

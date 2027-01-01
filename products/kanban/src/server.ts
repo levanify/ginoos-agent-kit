@@ -29,9 +29,7 @@ const services = Layer.unwrap(
       resource: origin + "/mcp",
       scopes: ["read", "write"],
     } as const;
-    const people = settings.needsKey
-      ? yield* forWhoStarted(options)
-      : layer(options);
+    const people = settings.needsKey ? yield* forWhoStarted(options) : layer(options);
     const url = Option.getOrElse(
       Option.orElse(databaseUrl, () => file),
       () => (isDemo ? "demo.sqlite" : "kanban.sqlite"),
