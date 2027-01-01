@@ -87,9 +87,7 @@ export function meaning(text: string): number[] | null {
   const sum = Array.from({ length: SIZE }, () => 0);
   for (const id of known) {
     const scale = scales[id] ?? NaN;
-    rows.subarray(id * SIZE, (id + 1) * SIZE).forEach((x, i) => {
-      sum[i] = (sum[i] ?? 0) + x * scale;
-    });
+    for (let i = 0; i < SIZE; i++) sum[i] = (sum[i] ?? 0) + (rows[id * SIZE + i] ?? NaN) * scale;
   }
   return unit(sum);
 }
