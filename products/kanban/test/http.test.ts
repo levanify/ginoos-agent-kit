@@ -203,20 +203,24 @@ test("a request that never ends does not hold up the end for ever, and gets an a
     t.mock.method(console, level, (...said: unknown[]) => {
       logged.push(said.join(" "));
     });
-  const ask = (id: number, method: string, params: object) =>
-    post("/mcp", { jsonrpc: "2.0", id, method, params }, headers);
   const page = app.request(origin + "/");
   const unknown = app.request(origin + "/words-of-somebody");
-  const call = ask(7, "tools/call", {
-    name: "commit",
-    arguments: create(null),
-  });
-  const list = ask(8, "tools/list", {});
-  const half = app.fetch(
+  const message = {
+    ...{ jsonrpc: "2.0", id: 7, method: "tools/call" },
+    params: { name: "commit", arguments: create(null) },
+  };
+  const calls = [message, [message, { ...message, id: 8 }]].map((body) =>
+    post("/mcp", body, headers),
+  );
+  let sent = 0;
+  const endless = app.fetch(
     new Request(origin + "/mcp", {
       ...{ method: "POST", headers, duplex: "half" },
       body: new ReadableStream({
-        start: (body) => body.enqueue(new TextEncoder().encode('{"id":9,')),
+        pull(body) {
+          sent += 1;
+          body.enqueue(new Uint8Array(64 * 1024));
+        },
       }),
     }),
   );
@@ -224,19 +228,15 @@ test("a request that never ends does not hold up the end for ever, and gets an a
 
   assert.equal((await page).status, 500);
   assert.equal((await unknown).status, 500);
-  const done = await call;
-  assert.equal(done.status, 200);
-  const { id, result } = await done.json();
-  assert.equal(id, 7);
-  assert.equal(result.isError, true);
-  // Agent Kit tells the agent that it may have been saved.
-  assert.equal(result._meta.kit.unconfirmed, true);
-  const message = "Request failed";
-  assert.deepEqual(await (await list).json(), {
-    ...{ jsonrpc: "2.0", id: 8 },
-    error: { code: -32603, message },
-  });
-  assert.equal((await (await half).json()).id, null);
+  for (const answer of await Promise.all([...calls, endless])) {
+    assert.equal(answer.status, 500);
+    assert.deepEqual(await answer.json(), {
+      ...{ status: 500, error: "internal" },
+      message: "It may have been saved. Look before you send it again.",
+    });
+  }
+  // Nobody reads a body that is not needed any more.
+  assert(sent < 10, `${sent} parts were read`);
   const cut = logged.filter((line) => line.includes("was cut"));
   const named = ["GET / ", "GET another address ", "POST /mcp "];
   assert.deepEqual(
@@ -244,4 +244,15 @@ test("a request that never ends does not hold up the end for ever, and gets an a
     [1, 1, 3],
   );
   assert.doesNotMatch(logged.join("\n"), /words-of-somebody/);
+});
+
+test("a body that somebody holds already gets an answer", async (t) => {
+  const { app, agent } = await setup(t);
+  const { headers } = agent(["read"]);
+  const request = new Request(origin + "/mcp", {
+    ...{ method: "POST", headers, body: "{}" },
+  });
+  request.body?.getReader();
+  const { status } = await app.fetch(request);
+  assert(status >= 400, String(status));
 });

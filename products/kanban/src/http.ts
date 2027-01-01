@@ -3,7 +3,7 @@ import type { People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
 import { handlerOf } from "@agent-kit/product/effect";
 import { Effect } from "effect";
-import { copyOf, cutOff, kanbanApp } from "./edge.js";
+import { cutOff, kanbanApp } from "./edge.js";
 import { type Kanban, runOn } from "./promises.js";
 
 export function application(db: Kanban, people: People, origin: string) {
@@ -13,11 +13,10 @@ export function application(db: Kanban, people: People, origin: string) {
   const all = [...(app.open ?? []), ...app.routes];
   const paths = all.map(({ path }) => path);
   return {
-    fetch: (request: Request) => {
-      const copy = copyOf(request);
-      const work = Effect.provide(handle(request), services);
-      return runOn(db, work).catch(() => runOn(db, cutOff(copy, paths)));
-    },
+    fetch: (request: Request) =>
+      runOn(db, Effect.provide(handle(request), services)).catch(() =>
+        runOn(db, cutOff(request, paths)),
+      ),
     /** Every address that it answers. */
     routes: all.flatMap(({ methods, path }) =>
       methods.map((method) => ({ method, path })),
