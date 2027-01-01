@@ -27,6 +27,9 @@ importers:
         specifier: 3.1.1
         version: 3.1.1
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:packages/testing
       '@biomejs/biome':
         specifier: 2.6.12
         version: 2.6.12

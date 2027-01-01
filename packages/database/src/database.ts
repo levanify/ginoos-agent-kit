@@ -5,6 +5,7 @@ import {
   allowed,
   BUSY,
   type BuiltInOptions,
+  between,
   builtIn,
   type Connection,
   closed,
@@ -15,7 +16,6 @@ import {
   Turns,
   type Value,
 } from "./driver.ts";
-import { between } from "./faults.ts";
 import { isSqlite, moveFrom, type SqliteSource } from "./sqlite.ts";
 import { after } from "./waiting.ts";
 

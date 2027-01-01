@@ -1,7 +1,6 @@
 /** An empty database for one test: `memory:`, or a new one on the server in TEST_DATABASE_URL. And one that fails. */
 import pg from "pg";
-import type { Driver, Open } from "./driver.ts";
-import { between } from "./faults.ts";
+import { between, type Driver, type Open } from "./driver.ts";
 
 export interface TestDatabase {
   url: string;

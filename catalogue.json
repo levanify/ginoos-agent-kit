@@ -538,6 +538,61 @@
     ],
     "@agent-kit/database/effect/testing testUrl": [
       "packages/database/test/effect-database.test.ts: A database that cannot be opened says why"
+    ],
+    "@agent-kit/database/testing failOnce": [
+      "packages/database/test/faults.test.ts: A statement fails once: before it arrives, or so that only its answer is lost",
+      "packages/database/test/faults.test.ts: It also fails for old code, and a fault that never came fails the test"
+    ],
+    "@agent-kit/database/effect/testing jobsDone": [
+      "packages/database/test/faults.test.ts: `jobsDone` waits for every try of every job"
+    ],
+    "@agent-kit/testing guard": [
+      "packages/testing/test/guard.test.ts: with Node, whoever reaches out fails, also if it hides the error",
+      "packages/testing/test/guard.test.ts: with Vitest, whoever reaches out fails, also if it hides the error"
+    ],
+    "@agent-kit/testing attempted": [
+      "packages/testing/test/guard.test.ts: with Node, whoever reaches out fails, also if it hides the error",
+      "packages/testing/test/guard.test.ts: with Vitest, whoever reaches out fails, also if it hides the error"
+    ],
+    "@agent-kit/testing cleanEnvironment": [
+      "packages/testing/test/guard.test.ts: with Node, whoever reaches out fails, also if it hides the error",
+      "packages/testing/test/guard.test.ts: with Vitest, whoever reaches out fails, also if it hides the error"
+    ],
+    "@agent-kit/testing atEnd": [
+      "packages/testing/test/servers.test.ts: what was opened last closes first, and one that fails does not keep the others open"
+    ],
+    "@agent-kit/testing until": [
+      "packages/testing/test/servers.test.ts: `until` gives what it found, and says what did not happen and why"
+    ],
+    "@agent-kit/testing listening": [
+      "packages/testing/test/servers.test.ts: a handler has an address of its own, and nobody has it after the test"
+    ],
+    "@agent-kit/testing freePort": ["packages/testing/test/servers.test.ts: a free port is free"],
+    "@agent-kit/testing misbehaving": [
+      "packages/testing/test/servers.test.ts: a service misbehaves in each way, and then it is well again"
+    ],
+    "@agent-kit/testing FAULTS": [
+      "packages/testing/test/servers.test.ts: a service misbehaves in each way, and then it is well again"
+    ],
+    "@agent-kit/testing pooled": [
+      "packages/database/test/faults.test.ts: Behind a pooler each transaction has another connection, and the database works there"
+    ],
+    "@agent-kit/testing pretendStorage": [
+      "packages/database/test/files.test.ts: A bucket keeps an object as long as something may need it, and no longer"
+    ],
+    "@agent-kit/testing/effect heard": [
+      "packages/testing/test/effect.test.ts: what went wrong in the background fails the test that did not expect it"
+    ],
+    "@agent-kit/testing/effect sweep": [
+      "packages/testing/test/effect.test.ts: an action that can be stopped anywhere and done again passes, and was stopped at every step",
+      "packages/testing/test/effect.test.ts: half a change, a lock that stays and a refusal of the second try are found, and where",
+      "packages/database/test/faults.test.ts: A transaction that is stopped at any step leaves nothing behind, and two changes without one do"
+    ],
+    "@agent-kit/testing/browser openBrowser": [
+      "packages/testing/test/browser.test.ts: a page of this computer opens, and one with a mistake or a way out fails the test"
+    ],
+    "@agent-kit/testing/browser openTab": [
+      "packages/testing/test/browser.test.ts: a page of this computer opens, and one with a mistake or a way out fails the test"
     ]
   },
   "commands": {

@@ -1,5 +1,9 @@
 /** Who may use whom across the parts of this repository. Each test breaks the rule on purpose. */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { broken, unseen } from "../scripts/borders.ts";
 import { linked, type Manifest } from "../scripts/parts.ts";
@@ -113,6 +117,30 @@ test("refuses a circle, a name that is there twice, and a second version number 
     }).join(),
     /Its version is 1.0.1/,
   );
+});
+test("the test kit stays in tests", () => {
+  const kit = { "packages/testing": { name: "@agent-kit/testing" } };
+  const crm = (kind: "dependencies" | "devDependencies") => ({
+    ...kit,
+    "products/crm": { name: "crm", [kind]: use("@agent-kit/testing") },
+  });
+  const text = 'import "@agent-kit/testing/node";';
+  assert.deepEqual(says("products/crm/test/a.test.ts", text, crm("devDependencies")), []);
+  assert.match(
+    says("products/crm/src/a.ts", text, crm("devDependencies")).join(),
+    /src\/a\.ts: Use @agent-kit\/testing in tests only/,
+  );
+  assert.match(
+    says("products/crm/test/a.test.ts", text, crm("dependencies")).join(),
+    /package\.json: Move @agent-kit\/testing to devDependencies/,
+  );
+});
+test("a product that is cut out of the repository leaves the test kit behind", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "slice-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ["scripts/slice.ts", "products/tables", folder]);
+  assert(existsSync(join(folder, "packages/database/package.json")));
+  assert(!existsSync(join(folder, "packages/testing")));
 });
 test("keeps the tools for AI out of Mail", () => {
   assert.match(
