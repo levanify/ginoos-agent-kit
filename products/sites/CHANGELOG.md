@@ -1,3 +1,7 @@
+# Unreleased
+
+- `compose.yaml` has a fixed name, `agent-sites-sdk`, so that Docker finds the same volumes in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
+
 # v0.7.0 · Written with Effect (1 January 2027)
 
 The tools, the addresses, the format of a site and its exports, the commands, the settings and the database are as they
