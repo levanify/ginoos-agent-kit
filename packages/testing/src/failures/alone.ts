@@ -51,11 +51,12 @@ export async function coldRead(t: Ending, tried: Tried) {
     const cold = await look(action, thing);
     assert.equal(stage.running.left().length, processes, `${action.name} started a program.`);
     const warm = await look(action, thing);
-    assert.equal(
-      listed(cold),
-      listed(warm),
-      `${action.name} asks the database for other things the first time.`,
-    );
+    if (!action.remembers)
+      assert.equal(
+        listed(cold),
+        listed(warm),
+        `${action.name} asks the database for other things the first time.`,
+      );
     for (let at = 0; at < MORE; at += 1) await stage.thing(moreOf(action, tried));
     const full = await look(action, thing);
     assert.equal(

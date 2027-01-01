@@ -1,61 +1,16 @@
 /** The failure tests on a small server. It passes them all, and for each there is a mistake that only such a test finds. */
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { join } from "node:path";
 import { describe, test } from "node:test";
-import pg from "pg";
-import { failureTests, type Thing, type Tried, type World } from "../src/failures/index.ts";
+import { stripVTControlCharacters } from "node:util";
+import { failureTests } from "../src/failures/index.ts";
 import { FAILURES, type FailureName } from "../src/failures/product.ts";
 import { atEnd, type Ending } from "../src/index.ts";
+import { tried } from "./fixtures/tried.ts";
 
-const admin = process.env.TEST_DATABASE_URL;
-const options = { skip: !admin && "they need a real Postgres at TEST_DATABASE_URL" };
-
-/** As `testDatabase` of the database package, which cannot be used here because it uses this one. */
-async function database() {
-  const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
-  const ask = async (text: string) => {
-    const client = new pg.Client(admin);
-    await client.connect();
-    await client.query(text).finally(() => client.end());
-  };
-  await ask(`CREATE DATABASE ${name}`);
-  const url = new URL(admin ?? "");
-  url.pathname = name;
-  return { url: url.href, remove: () => ask(`DROP DATABASE ${name} WITH (FORCE)`) };
-}
-const on = async ({ call }: World): Promise<Thing> => {
-  const { id } = await call("add", { text: "one", change: crypto.randomUUID() });
-  return { id };
-};
-const sent = async ({ call }: World, text: string): Promise<number> =>
-  (await call("sent", { text })).times;
-const tried: Tried = {
-  program: new URL("fixtures/server.ts", import.meta.url),
-  ...{ database, longestWork: 4000 },
-  actions: {
-    list: { input: () => ({}), keeps: "Nobody waits for a list." },
-    sent: { input: (_, text) => ({ text }), keeps: "Nobody waits for a number." },
-    read: { on, input: ({ id }) => ({ id }) },
-    add: {
-      input: (_, text) => ({ text, change: text }),
-      happened: (world, _, text) => sent(world, text),
-      keeps: "It looks at no rights of its own.",
-    },
-    append: {
-      on,
-      input: ({ id }, text) => ({ id, text }),
-      happened: async ({ call }, { id }, text) =>
-        (await call("read", { id })).body.split(text).length - 1,
-    },
-    put: "The queue below is filled with it.",
-    start_program: "The stop below starts one with it.",
-  },
-  losing: { take: ({ tell }) => tell("leave"), restore: ({ tell }) => tell("come") },
-  programs: ({ call }) => call("start_program", {}),
-  queue: {
-    put: ({ call }, change, text) => call("put", { change, text }),
-    isDone: async (world, text) => (await sent(world, text)) === 1,
-  },
-  released: "It was never released before.",
+const options = {
+  skip: !process.env.TEST_DATABASE_URL && "they need a real Postgres at TEST_DATABASE_URL",
 };
 
 /** Runs one of them, with a mistake or without one. */
@@ -90,6 +45,7 @@ const MISTAKES: Readonly<Record<FailureName, Readonly<Record<string, RegExp>>>> 
     "forgets a right": /add changes something, and needs no other right than reading/,
     "knows no organizations": /read works for somebody of another organization/,
     "looks at rights too early": /read works for somebody who lost the right while it waited/,
+    "looks at rights before the change": /append works for somebody who .* waited at `BEGIN`/,
   },
   secrets: {
     "logs addresses": /The log has a token of an address/,
@@ -132,4 +88,20 @@ test("an action that the list does not know is found", options, async () => {
   const [first] = failureTests({ ...tried, actions });
   await assert.rejects(async () => first?.run(t), { message: /`actions` needs each tool/ });
   for (const work of works) await work();
+});
+test("with Vitest it is the same list", options, async () => {
+  const here = join(import.meta.dirname, "fixtures");
+  const vitest = join(here, "../../node_modules/vitest/vitest.mjs");
+  const words = [vitest, "run", "--config=failures.vitest.config.ts", "--reporter=verbose"];
+  const { NODE_TEST_CONTEXT: _, ...env }: NodeJS.ProcessEnv = process.env;
+  const said = await new Promise<string>((done) => {
+    execFile(process.execPath, words, { cwd: here, env }, (_error, out, errors) =>
+      done(stripVTControlCharacters(out + errors)),
+    );
+  });
+  assert.match(said, /✓ .*The failure tests know every action/, said);
+  assert.match(said, /✓ .*Bad neighbour/, said);
+  // The server of this one is wrong, and Vitest has to hear of it.
+  assert.match(said, /× .*Secrets/, said);
+  assert.match(said, /Tests +1 failed \| 2 passed/, said);
 });

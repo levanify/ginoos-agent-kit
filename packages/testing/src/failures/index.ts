@@ -44,13 +44,25 @@ export interface FailureTest {
 }
 
 /** Why parts of a product are left out, by what they are. */
-function reasonsOf({ actions, losing, programs, queue, released }: Tried): [string, unknown][] {
+function reasonsOf({
+  actions,
+  firstUse,
+  losing,
+  programs,
+  queue,
+  released,
+}: Tried): [string, unknown][] {
   return [
     ...Object.entries(actions).map(([name, example]): [string, unknown] => [name, example]),
     ...Object.entries(actions).map(([name, example]): [string, unknown] => [
       `losing the right to ${name}`,
       typeof example === "object" ? example.keeps : undefined,
     ]),
+    ...Object.entries(actions).map(([name, example]): [string, unknown] => [
+      `a fresh server that is asked ${name}`,
+      typeof example === "object" && "remembers" in example ? example.remembers : undefined,
+    ]),
+    ["what the first use saves", firstUse?.why],
     ["losing a right", losing],
     ["a program that does not stop", programs],
     ["a queue", queue],

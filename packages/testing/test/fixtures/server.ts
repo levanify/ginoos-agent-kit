@@ -94,7 +94,8 @@ const noteAt = async (ask: Ask, { id }: Input, who: Who, more = "") => {
   const values = isFree ? [id] : [id, who.home];
   const { rows } = await ask(`SELECT body FROM notes WHERE id = $1${home}${more}`, values);
   if (!rows[0]) throw new Refused("not_found");
-  if (fault !== "looks at rights too early") isHere(who);
+  const isLate = more !== "" && fault === "looks at rights before the change";
+  if (fault !== "looks at rights too early" && !isLate) isHere(who);
   return String(rows[0].body);
 };
 const TOOLS: Readonly<Record<string, Tool>> = {
@@ -145,14 +146,19 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   },
   append: {
     right: "write",
-    run: (input, who) =>
-      inOne("loses an update", async (ask) => {
+    async run(input, who) {
+      if (fault === "looks at rights before the change") {
+        await ask("SELECT 1");
+        isHere(who);
+      }
+      return inOne("loses an update", async (ask) => {
         const lock = fault === "loses an update" ? "" : " FOR UPDATE";
         const body = await noteAt(ask, input, who, lock);
         const next = body.includes(input.text) ? body : `${body} ${input.text}`;
         await ask("UPDATE notes SET body = $2 WHERE id = $1", [input.id, next]);
         return { body: next };
-      }),
+      });
+    },
   },
   put: {
     right: "write",

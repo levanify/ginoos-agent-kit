@@ -1,6 +1,6 @@
 /** What goes wrong with every server one day. `tried` says how CRM is tried, and what is left out and why. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { Database } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import {
@@ -64,6 +64,7 @@ const update = (kind: Kind): Changes => ({
     const changes: Change[] = value;
     return changes.filter(({ record }) => record.name === text).length;
   },
+  behind: ["stale"],
 });
 const aPerson = {
   on: (world: World) => made(world, "people"),
@@ -75,7 +76,10 @@ const tests = failureTests({
   database: testDatabase,
   actions: {
     crm_search: { input: () => ({ kind: "people" }) },
-    crm_settings: { input: () => ({}) },
+    crm_settings: {
+      input: () => ({}),
+      remembers: "The list of everybody counts for a minute.",
+    },
     crm_follow_ups: { input: () => ({}) },
     crm_get: aPerson,
     crm_get_context: aPerson,
@@ -91,8 +95,15 @@ const tests = failureTests({
     crm_update_interaction: update("interactions"),
     crm_update_task: update("tasks"),
   },
+  firstUse: {
+    why: "A person becomes a member with their first request.",
+    async by({ call, callers: { able, elsewhere, losing } }) {
+      for (const who of [able, elsewhere, losing])
+        await call("crm_settings", {}, who);
+    },
+  },
   losing: {
-    // CRM knows them from their first request on.
+    // After `restore` they are a member again with their next request.
     give: ({ call, callers }) => call("crm_settings", {}, callers.losing),
     // Agent Access decides, and CRM hears of it when somebody wants to give them a task.
     async take({ ask, call, callers, tell }) {
@@ -121,4 +132,7 @@ const tests = failureTests({
       ),
     ),
 });
-for (const { name, options, run } of tests) test(name, options, run);
+// Each has a server and a database of its own, and mostly waits.
+describe("what goes wrong one day", { concurrency: 4 }, () => {
+  for (const { name, options, run } of tests) test(name, options, run);
+});

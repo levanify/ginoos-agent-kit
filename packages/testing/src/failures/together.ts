@@ -54,13 +54,13 @@ export async function twoAtOnce(t: Ending, tried: Tried) {
   const stage = await Stage.open(t, tried);
   await stage.learnIdle();
   for (const action of changesOf(tried)) {
-    const { name, again = [] } = action;
+    const { name, again = [], behind = again } = action;
     const places = await stage.placesIn(action);
     assert(places.length > 0, `${name} asked the database for nothing, so nothing was tried.`);
     const call = (thing: Thing, text: string) => () =>
       stage.send(name, stage.input(action, thing, text));
-    const fits = (answer: Answer, where: string) =>
-      assert(answer.ok || again.includes(answer.code), `${name}, ${where}. ${said(answer)}`);
+    const fits = (answer: Answer, codes: readonly string[], where: string) =>
+      assert(answer.ok || codes.includes(answer.code), `${name}, ${where}. ${said(answer)}`);
     for (const place of places) {
       const during = `while another one waited at ${nameOf(place)}`;
       const thing = await stage.thing(action);
@@ -68,7 +68,8 @@ export async function twoAtOnce(t: Ending, tried: Tried) {
       await stage.tap.quiet();
       const arm = (act: () => Promise<Act>) => stage.tap.arm(place, act);
       const twice = await meanwhile(arm, call(thing, text), call(thing, text));
-      for (const answer of [twice.first, twice.second]) fits(answer, `the same change ${during}`);
+      for (const answer of [twice.first, twice.second])
+        fits(answer, again, `the same change ${during}`);
       const count = await stage.count(action, thing, text, { when: `the same change ${during}` });
       assert.equal(count, 1, `${name}: the same change ${during} happened ${count} times.`);
 
@@ -84,7 +85,7 @@ export async function twoAtOnce(t: Ending, tried: Tried) {
         `${name}: of two changes ${during}, none worked. ${said(first)}`,
       );
       for (const [at, answer] of [first, second].entries()) {
-        fits(answer, `another change ${during}`);
+        fits(answer, behind, `another change ${during}`);
         const when = `one of two changes ${during}`;
         const count = await stage.count(action, both, texts[at] ?? "", { has: answer.ok, when });
         assert.equal(

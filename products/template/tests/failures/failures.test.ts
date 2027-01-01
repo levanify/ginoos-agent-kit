@@ -1,6 +1,6 @@
 /** What goes wrong with every server one day. `tried` says how this one is tried, and what is left out and why. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { testDatabase } from "@agent-kit/database/testing";
 import { failureTests, type Thing, type World } from "@agent-kit/testing/failures";
 
@@ -74,4 +74,7 @@ const tests = failureTests({
   queue: "Notes does everything while somebody waits for it.",
   released: "Notes was never released.",
 });
-for (const { name, options, run } of tests) test(name, options, run);
+// Each has a server and a database of its own, and mostly waits.
+describe("what goes wrong one day", { concurrency: 4 }, () => {
+  for (const { name, options, run } of tests) test(name, options, run);
+});

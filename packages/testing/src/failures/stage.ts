@@ -63,7 +63,9 @@ export class Stage {
     const running = await started(t, {
       ...{ file: tried.program, database: tap.url, env: { ...tried.env, ...env } },
     });
-    return new Stage(t, tried, url, tap, running);
+    const stage = new Stage(t, tried, url, tap, running);
+    await tried.firstUse?.by(stage.world);
+    return stage;
   }
   /** From now on, what the server does by itself is left out of what an action does. */
   async learnIdle() {

@@ -33,8 +33,10 @@ export interface Reads {
   readonly at?: string;
   /** Why nobody can lose the right to it while it waits. */
   readonly keeps?: Reason;
+  /** Why a fresh server asks the database for more the first time, such as for a list that it keeps for a minute. */
+  readonly remembers?: Reason;
 }
-export interface Changes extends Omit<Reads, "input"> {
+export interface Changes extends Omit<Reads, "input" | "remembers"> {
   /**
    * `text` is another one for each change. Put it where a person writes something, and make the ID of the change from
    * it, so that the same text is the same change. It may have at most 24 letters and digits.
@@ -44,6 +46,8 @@ export interface Changes extends Omit<Reads, "input"> {
   readonly happened: (world: World, thing: Thing, text: string) => Promise<number>;
   /** The codes that the same change is refused with when it was done already. Left out: it gets the first answer again. */
   readonly again?: readonly string[];
+  /** The codes that a change is refused with when another one came first. Left out: as `again`. */
+  readonly behind?: readonly string[];
 }
 export type Example = Reads | Changes | Reason;
 
@@ -76,6 +80,8 @@ export interface Tried {
   readonly mcp?: string;
   /** One for each action, or why it cannot be tried here. The list of the server is compared with this. */
   readonly actions: Readonly<Record<string, Example>>;
+  /** What a product saves once for each person, whatever they ask first. Many servers at once are tried without it. */
+  readonly firstUse?: { readonly why: Reason; readonly by: (world: World) => Promise<unknown> };
   readonly losing: Losing | Reason;
   /** Makes the server start `STUBBORN`, where it would start a program of its own. Or: why it starts none. */
   readonly programs: ((world: World) => Promise<unknown>) | Reason;
