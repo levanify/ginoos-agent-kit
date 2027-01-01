@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { parse } from 'yaml'
 import { backgroundSync } from './promised.ts'
 import { safe } from '../src/content.ts'
@@ -49,8 +49,14 @@ interface Lock {
   importers: Record<string, { [kind in Kind]?: Record<string, { version: string }> }>
   snapshots: Record<string, { dependencies?: Needs; optionalDependencies?: Needs }>
 }
-/** What a folder gets from the lockfile, which the whole repository shares: packages by name, and other folders. */
-function given(lock: Lock, start: string) {
+/** What a package of this repository wants from whoever installs it. The lockfile does not say that. */
+const peersOf = (folder: string): string[] =>
+  Object.keys(JSON.parse(readFileSync(join('../..', folder, 'package.json'), 'utf8')).peerDependencies ?? {})
+/**
+ * What a folder gets from the lockfile, which the whole repository shares: packages by name, and other folders. Of
+ * another folder it gets what a user would: not what only the development of that one needs.
+ */
+function given(lock: Lock, start: string, peers = peersOf) {
   const names = new Set<string>()
   const folders = new Set<string>()
   const seen = new Set<string>()
@@ -69,27 +75,65 @@ function given(lock: Lock, start: string) {
   const enters = (folder: string) => {
     if (folders.has(folder)) return
     folders.add(folder)
-    const { dependencies, devDependencies, optionalDependencies } = must(lock.importers[folder])
-    for (const kind of [dependencies, devDependencies, optionalDependencies])
+    const { dependencies, devDependencies = {}, optionalDependencies } = must(lock.importers[folder])
+    const wanted = folder === start ? [] : peers(folder)
+    for (const name of wanted) names.add(name)
+    const ours = Object.entries(devDependencies).filter(([name]) => folder === start || wanted.includes(name))
+    for (const kind of [dependencies, Object.fromEntries(ours), optionalDependencies])
       for (const [name, { version }] of Object.entries(kind ?? {})) takes(name, version, folder)
   }
   enters(start)
   return { names: [...names], folders: [...folders] }
 }
+const forbidden =
+  /mcp|modelcontextprotocol|^@agent-kit\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/
+const lockfile = (): Lock => parse(readFileSync('../../pnpm-lock.yaml', 'utf8'))
 test('there is no MCP address, and no package for MCP or for models', async () => {
   const { app, one } = await setup()
   assert.equal((await app.request(origin + '/mcp', post({}, { cookie: one.cookie }))).status, 404)
-  const { names, folders } = given(parse(readFileSync('../../pnpm-lock.yaml', 'utf8')), 'products/mail')
+  const { names, folders } = given(lockfile(), 'products/mail')
   assert.ok(names.includes('effect') && names.includes('mailparser') && names.includes('pg'))
   assert.deepEqual(folders.sort(), ['packages/database', 'products/access/packages/client', 'products/mail'])
-  const forbidden =
-    /mcp|modelcontextprotocol|^@agent-kit\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/
   assert.deepEqual(
     names.filter((name) => forbidden.test(name)),
     // It stores what Mail keeps, and has nothing for MCP or models.
     ['@agent-kit/database'],
     "Mail stays outside Agent Kit, because of Google's rules on AI access to mail. See AGENTS.md.",
   )
+})
+
+test('a package for MCP is found on every way on which Mail would get it', () => {
+  const sdk = '@modelcontextprotocol/sdk'
+  const { version } = must(lockfile().importers['packages/product']?.devDependencies?.[sdk])
+  const wrong: [name: string, version: (folder: string) => string][] = [
+    [sdk, () => version],
+    ['@agent-kit/product', (folder) => 'link:' + relative(folder, 'packages/product')],
+  ]
+  const ways: [folder: string, kind: Kind][] = [
+    ['products/mail', 'dependencies'],
+    ['products/mail', 'devDependencies'],
+    ['products/mail', 'optionalDependencies'],
+    ['packages/database', 'dependencies'],
+    ['packages/database', 'optionalDependencies'],
+    ['products/access/packages/client', 'dependencies'],
+  ]
+  for (const [name, at] of wrong) {
+    for (const [folder, kind] of ways) {
+      const lock = lockfile()
+      const importer = must(lock.importers[folder])
+      importer[kind] = { ...importer[kind], [name]: { version: at(folder) } }
+      assert.ok(given(lock, 'products/mail').names.includes(name), name + ' in ' + kind + ' of ' + folder)
+    }
+    assert.match(name, forbidden)
+    const asPeer = given(lockfile(), 'products/mail', (folder) => [...peersOf(folder), name])
+    assert.ok(asPeer.names.includes(name), name + ' as a peer')
+  }
+  // Another package can bring it along.
+  const lock = lockfile()
+  const [pg] = Object.keys(lock.snapshots).filter((key) => key.startsWith('pg@'))
+  const brings = must(lock.snapshots[must(pg)])
+  brings.dependencies = { ...brings.dependencies, [sdk]: version }
+  assert.ok(given(lock, 'products/mail').names.includes(sdk))
 })
 
 /** Everything that the process prints while the test runs. */
