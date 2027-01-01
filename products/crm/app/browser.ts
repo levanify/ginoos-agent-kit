@@ -21,8 +21,10 @@ export const signInAgain = () => location.reload();
 export async function signOut() {
   sessionStorage.removeItem(TOKEN);
   sessionStorage.removeItem(ORGANIZATION);
-  if (!token)
-    await fetch("/access/signout", { method: "POST", redirect: "manual" });
+  const signal = AbortSignal.timeout(60_000);
+  const how: RequestInit = { method: "POST", redirect: "manual", signal };
+  // Whatever comes of it, the next page shows whether somebody is still signed in.
+  if (!token) await fetch("/access/signout", how).catch(() => {});
   location.assign("/");
 }
 export const forgetOrganization = () => sessionStorage.removeItem(ORGANIZATION);
