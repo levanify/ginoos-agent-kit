@@ -63,12 +63,14 @@ export const convert = Effect.fnUntraced(
   ),
 );
 
-/** Tries again while the service is busy or cannot be reached. The caller sets the deadline. */
+/** Tries again while the service is busy or cannot be reached. The whole file has a deadline too, in `service.ts`. */
 const ask = <A>(to: Connection, path: string, read: Reading<A>, form?: () => FormData) =>
   askOnce(to, path, read, form).pipe(
     Effect.tapErrorTag("NoAnswer", ({ why }) => Ref.set(to.waitsFor, why)),
-    Effect.retry({ schedule: pauses, while: (failure) => failure._tag === "NoAnswer" }),
-    // The pauses never end, so this is only for the types.
+    Effect.retry({
+      schedule: pauses.pipe(Schedule.upTo({ duration: to.settings.timeoutMs })),
+      while: (failure) => failure._tag === "NoAnswer",
+    }),
     Effect.catchTag("NoAnswer", ({ why }) => tooLate(why)),
   );
 

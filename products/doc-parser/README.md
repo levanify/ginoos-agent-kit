@@ -62,7 +62,7 @@ const program = Effect.gen(function* () {
   return yield* parser.parse('quote.pdf', bytes);
 }).pipe(
   Effect.catchTag('FileUnreadable', ({ message, next }) => noteWhy(message, next)),
-  Effect.provide(DocParser.layer({ url: 'http://localhost:5001', key: Redacted.make(key) })),
+  Effect.provide(docParserLayer({ url: 'http://localhost:5001', key: Redacted.make(key) })),
 );
 ```
 

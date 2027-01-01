@@ -8,6 +8,7 @@
     "@agent-doc-parser/client/effect DocParser",
     "@agent-doc-parser/client/effect DocParser.layer",
     "@agent-doc-parser/client/effect DocParser.make",
+    "@agent-doc-parser/client/effect docParserLayer",
     "@agent-doc-parser/client/effect FileUnreadable",
     "@agent-doc-parser/client/effect ParserRefused",
     "@agent-doc-parser/client/effect ParserUnavailable"
