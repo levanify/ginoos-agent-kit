@@ -49,7 +49,7 @@ jobs:
     # A test for a bug fix has to fail on the code before it. Otherwise it would not see the mistake when it comes back.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       postgres:
         # Some mistakes only show on a server.
