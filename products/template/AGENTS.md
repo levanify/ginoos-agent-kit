@@ -9,7 +9,7 @@ pnpm try            # your change at work, without secrets: calls, pictures, or 
 pnpm bench          # does search find the right note? Compares with evals/baselines, and --against main
 pnpm test:update    # records new tools and database steps in tests/released
 pnpm test:kit       # with the real Agent Access and Kit, from this repository
-node --test tests/store.test.ts   # one file
+pnpm test tests/store.test.ts   # one file
 ```
 
 You need the Node version in `.node-version`. There is no build: Node and the browser get the files as they are.

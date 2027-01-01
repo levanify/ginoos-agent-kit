@@ -3,9 +3,9 @@
  * The example then runs over MCP and HTTP, as each role, twice, and against an old revision.
  */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
 import { ROLES } from "@agent-access/client";
 import { Schema } from "effect";
+import { type TestContext, test } from "vitest";
 import type { ActionName } from "../src/actions.ts";
 import { must, setup } from "./support.ts";
 
