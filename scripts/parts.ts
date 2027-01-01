@@ -14,11 +14,8 @@ const KINDS = [
   "optionalDependencies",
 ] as const;
 export interface Job {
-  /**
-   * What the runner has to get first. `history` is every commit without the old contents of the files, for whoever asks
-   * which files a branch changes. `contents` has those too. `engine` and `samples` are actions of Office.
-   */
-  needs?: ("ffmpeg" | "poppler" | "namespaces" | "history" | "contents" | "engine" | "samples")[];
+  /** What the runner has to get first. `history` is every commit. `engine` and `samples` are actions of Office. */
+  needs?: ("ffmpeg" | "poppler" | "namespaces" | "history" | "engine" | "samples")[];
   /** The image of a Postgres server beside the job. */
   postgres?: string;
   /** Into how many jobs it is split. Each gets `SHARD`, such as `3/14`. */

@@ -10,7 +10,7 @@
   "scripts": {
     "check": "pnpm check:static && pnpm check:tests",
     "check:static": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint' 'pnpm typecheck'",
-    "check:tests": "node packages/checks/factory/runtime/tests.ts --quick ${SHARD:+--on=github --workers=4 --share=$SHARD}",
+    "check:tests": "node packages/checks/factory/runtime/tests.ts --quick ${SHARD:+--on=github --share=$SHARD}",
     "check:all": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint' 'pnpm typecheck' --all",
     "typecheck": "node packages/checks/run/types.mjs",
     "lint": "node packages/checks/run/lint.mjs",
@@ -60,7 +60,7 @@
     },
     "check:static": {
       "needs": [
-        "contents"
+        "history"
       ]
     },
     "check:tests": {
@@ -70,7 +70,7 @@
         "engine",
         "samples"
       ],
-      "shards": 14
+      "shards": 20
     },
     "test:service": {
       "needs": [
@@ -79,7 +79,7 @@
     },
     "nightly:tests": {
       "needs": [
-        "contents",
+        "history",
         "poppler",
         "engine",
         "samples"

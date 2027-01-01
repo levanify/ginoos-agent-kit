@@ -51,7 +51,7 @@ it('M04 runs in CI both halves of the check that an agent runs, and lets nothing
   expect(scripts['check']).toBe('pnpm check:static && pnpm check:tests')
   expect(its.filter(({ script }) => script === 'check:static')).toHaveLength(1)
   expect(tests.map(({ shard }) => shard)).toEqual(tests.map((_, i) => `${i + 1}/${tests.length}`))
-  expect(scripts['check:tests']).toContain('${SHARD:+--on=github --workers=4 --share=$SHARD}')
+  expect(scripts['check:tests']).toContain('${SHARD:+--on=github --share=$SHARD}')
   for (const script of ['test:package', 'test:image', 'test:service'])
     expect(its.filter((job) => job.script === script)).toHaveLength(1)
   for (const { minutes } of its) expect(minutes).toBe(10)
@@ -65,14 +65,15 @@ it('M04 runs in CI both halves of the check that an agent runs, and lets nothing
         check: Schema.Struct({
           needs: Schema.Array(Schema.String),
           if: Schema.Literal('always()'),
-          steps: Schema.Tuple([Schema.Struct({ run: Schema.String })]),
+          steps: Schema.NonEmptyArray(Schema.Struct({ run: Schema.String })),
         }),
       }),
     }),
   )(parse(await readFile(join(top, '.github/workflows/ci.yml'), 'utf8'))).jobs
-  expect(check.needs).toEqual(['plan', 'part'])
-  const judged = (PLAN: string, PART: string, JOBS = '[{}]') =>
-    run('bash', ['-c', check.steps[0].run], { env: { PATH: process.env['PATH'], PLAN, PART, JOBS } })
+  expect(check.needs).toEqual(['plan', 'part', 'proof'])
+  const steps = ['set -e', ...check.steps.map((step) => step.run)].join('\n'),
+    judged = (PLAN: string, PART: string, JOBS = '[{}]', PROOF = 'success', EVENT = 'pull_request') =>
+      run('bash', ['-c', steps], { env: { PATH: process.env['PATH'], PLAN, PART, JOBS, PROOF, EVENT } })
   expect((await judged('success', 'success')).code).toBe(0)
   for (const bad of ['failure', 'cancelled', 'skipped']) {
     expect((await judged('success', bad)).code).not.toBe(0)
