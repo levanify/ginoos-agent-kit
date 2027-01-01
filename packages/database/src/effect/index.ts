@@ -34,6 +34,7 @@ export {
 export {
   type DeadJob,
   type Handler,
+  JOBS_CALL_STEP,
   JOBS_STEP,
   type Job,
   Jobs,
