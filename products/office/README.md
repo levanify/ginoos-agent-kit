@@ -18,7 +18,7 @@ Boards and tables are not part of this project any more. They are two projects o
 
 ## Run the app locally
 
-Install Node 26 or newer, pnpm 10.11.1 and Docker with Compose v2. Start Docker first. The editor works without a model API key.
+Install Node 26 or newer, pnpm 10.34.11 and Docker with Compose v2. Start Docker first. The editor works without a model API key.
 
 ```sh
 git clone https://github.com/levanify/ginoos-agent-kit.git

@@ -6,7 +6,7 @@ A project board for people and AI agents. Use the self-hosted app, embed the Typ
 
 ## Try it locally
 
-Use Node 26 and pnpm 10 (`npm install --global pnpm@10.11.1`). There is no database to install: Postgres is built in.
+Use Node 26 and pnpm 10 (`npm install --global pnpm@10.34.11`). There is no database to install: Postgres is built in.
 
 ```sh
 git clone https://github.com/levanify/ginoos-agent-kit.git

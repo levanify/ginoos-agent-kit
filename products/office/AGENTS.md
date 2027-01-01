@@ -5,7 +5,7 @@ This folder is a part of a larger repository, and every command below runs in it
 Spreadsheets, decks, documents and PDF files that people and agents edit together, as packages, a server and an app. Agents write and maintain this code. When a check stops you, read its message: it names the fix.
 
 ```bash
-pnpm install --frozen-lockfile      # Node 26, pnpm 10.11.1, Docker and Chrome. CHROMIUM names another Chrome
+pnpm install --frozen-lockfile      # Node 26, pnpm 10.34.11, Docker and Chrome. CHROMIUM names another Chrome
 pnpm check                      # the standard, types, lint, format, evidence and the quick tests: before you finish
 pnpm test packages/sheet/src/file            # the tests of a folder or a file, while you work
 pnpm lint packages/sheet/src/file            # the same for lint. `pnpm typecheck engine` checks one project

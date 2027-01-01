@@ -12,7 +12,7 @@ Start with the [local setup](README.md#run-the-app-locally). For a small fix, in
 
 ## Verification
 
-Use Node 26, pnpm 10.11.1 and the versions in [package.json](package.json). Every command runs in this folder. Start with the affected package, then run the broader checks.
+Use Node 26, pnpm 10.34.11 and the versions in [package.json](package.json). Every command runs in this folder. Start with the affected package, then run the broader checks.
 
 | Command | Scope |
 | --- | --- |

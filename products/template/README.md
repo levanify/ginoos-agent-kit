@@ -18,7 +18,7 @@ to the first release.
 
 ## Start
 
-You need the Node version in `.node-version`, and pnpm: `npm install --global pnpm@10.11.1`.
+You need the Node version in `.node-version`, and pnpm: `npm install --global pnpm@10.34.11`.
 
 ```sh
 pnpm install

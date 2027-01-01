@@ -6,7 +6,7 @@ There are two ways. To work on the code, start it from this repository. For ever
 
 ## From this repository
 
-You need Node 26 or newer, pnpm 10.11.1 and Docker. Docker runs the database. `node --version` shows which Node you have.
+You need Node 26 or newer, pnpm 10.34.11 and Docker. Docker runs the database. `node --version` shows which Node you have.
 
 ```sh
 pnpm install --frozen-lockfile

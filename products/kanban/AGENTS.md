@@ -1,7 +1,7 @@
 # Working on Agent Kanban
 
 ```sh
-npm install --global pnpm@10.11.1   # with the Node version in .node-version
+npm install --global pnpm@10.34.11   # with the Node version in .node-version
 pnpm install
 pnpm dev            # http://localhost:4610 with demo data
 pnpm check          # the standard, lint, types and tests: run this before you finish. CI runs the same

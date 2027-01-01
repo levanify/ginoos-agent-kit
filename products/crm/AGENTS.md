@@ -1,6 +1,6 @@
 # Working on Agent CRM
 
-Use Node 26 (`.node-version`) and pnpm (`npm install --global pnpm@10.11.1`).
+Use Node 26 (`.node-version`) and pnpm (`npm install --global pnpm@10.34.11`).
 
 ```sh
 pnpm install
