@@ -320,7 +320,7 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
         await expect(ask(query), JSON.stringify(query)).rejects.toThrow(/pooler refuses/);
       }
       await expect(ask("select 1", { statement_timeout: 1000 })).rejects.toThrow(
-        /unsupported startup parameter/,
+        /refuses the startup parameter/,
       );
     } finally {
       await d.close();
