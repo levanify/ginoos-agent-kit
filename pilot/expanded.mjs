@@ -19,7 +19,7 @@ await withSuite(19770, async (suite) => {
   });
   await add("whiteboard", async ({ origin, people }) => {
     const { createWhiteboard } = await import(
-      "../../agent-whiteboard-sdk/packages/server/src/index.ts"
+      "../products/whiteboard/packages/server/src/index.ts"
     );
     const { app, close } = await createWhiteboard({ people, database: "memory:", origin });
     return { app, stop: close };

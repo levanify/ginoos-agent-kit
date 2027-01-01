@@ -5,4 +5,3 @@ agent-memory-sdk 26bfc4fdf784647dcc85b8ae39dc29dd0611ab5f
 agent-office-sdk ba59c463a999985031976edbc4196ebf2fd454c8
 agent-sites-sdk f06cab14cdbaf10b896228953382485111897659
 agent-video-sdk 112b2882b84f80c8ef593266fadc7b4e989c475c
-agent-whiteboard-sdk ae48386da195c7defe24ff33f966da1459fb6fa0
