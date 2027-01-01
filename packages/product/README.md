@@ -206,7 +206,9 @@ export const readNote = (id: string) => run(notes.read(id));   // rejects with t
 One bridge for a program, never one for a request. `rejects(error)` turns an error into the class that callers know, if that is another one.
 `close()` takes nothing new, waits for every `run` and every request of a `webHandler` that began, until its answer is read, and then closes the layer. A
 `run` after it rejects with an `Error`. What takes longer than `longestClose` (8 s) is stopped and rejects too, and the layer has what is left of that time, at
-least 2 s. What cannot be stopped is left behind, and the log says so. **One change belongs into one `run`**: `close` can come between two of them. What was
+least 2 s. What cannot be stopped is left behind, and the log says so. A request that was let in and is cut hears `503` `stopped`, "It may have been saved"; over
+MCP that is an answer with its ID, if the message was read by then. One that comes after `close` hears `503` `closed`, "Try again soon". The log names each
+cut one and the first late one by method and route. **One change belongs into one `run`**: `close` can come between two of them. What was
 started with `runtime.runFork` is not waited for: end it before. A program that never calls `close()` ends when it is done: the timers of loops that the layer
 started do not keep it alive, and every `run` does until it ends. A loop that has work in its hands must keep the program alive itself.
 

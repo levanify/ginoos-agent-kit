@@ -3,9 +3,20 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
-import { test } from "node:test";
-import { Context, Effect, Layer, Logger, Semaphore, Stream } from "effect";
-import { bridge, events, httpApp, route, streamed, webHandler } from "../src/effect/index.ts";
+import { type TestContext, test } from "node:test";
+import { Context, Effect, Layer, Logger, Schema, Semaphore, Stream } from "effect";
+import {
+  action,
+  bridge,
+  type Entered,
+  events,
+  httpApp,
+  mcpRoute,
+  product,
+  route,
+  streamed,
+  webHandler,
+} from "../src/effect/index.ts";
 
 /** Says what happens to it, and refuses work after it closed. */
 class Store extends Context.Service<
@@ -177,10 +188,187 @@ test("an answer is done when all of it is read, and one that nobody reads is cut
   assert.equal(saved.at(-1), "closed");
 });
 
+/** A log that is closed with its layer, and what it was told. */
+function closingLog() {
+  const said: string[] = [];
+  let isOpen = true;
+  const logger = Logger.make(({ message }) => said.push(`${message}${isOpen ? "" : " TOO LATE"}`));
+  const close = Effect.sync(() => {
+    isOpen = false;
+  });
+  const closing = Layer.effectDiscard(Effect.addFinalizer(() => close));
+  return { said, layer: Layer.merge(Logger.layer([logger]), closing) };
+}
+const stuck = Effect.uninterruptible(Effect.never);
+/** Lets what was started go on until it waits for a timer. */
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+};
+/** Only timers are hurried, and not `performance.now`: to `close` no time has gone by, so its layer has all eight seconds too. */
+const hurried = (t: TestContext) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  return async (ms: number) => {
+    await settle();
+    t.mock.timers.tick(ms);
+    await settle();
+  };
+};
+const STOPPED = {
+  code: "stopped",
+  message: "The server stopped before this was done. It may have been saved.",
+};
+const CLOSED = { code: "closed", message: "This server is stopping. Try again soon." };
+
+test("who was cut hears that it may have been saved, and only who was never let in may try again", async (t) => {
+  const passes = hurried(t);
+  const said: unknown[] = [];
+  const logger = Logger.layer([Logger.make(({ message }) => said.push(String(message)))]);
+  const { run, close } = bridge(logger);
+  const app = httpApp({
+    routes: [
+      route("POST", "/boards/:id", () => stuck),
+      route("GET", "/far", () => Effect.never),
+      route("GET", "/soon", () => Effect.succeed(new Response("soon"))),
+    ],
+    headers: { "x-a": "b" },
+  });
+  const handle = await run(webHandler(app));
+  const ask = async (path: string, method = "GET") => {
+    const answer = await handle(new Request(`http://a.test${path}`, { method }));
+    return [answer.status, answer.headers.get("x-a"), await answer.text()];
+  };
+  assert.deepEqual(await ask("/soon"), [200, "b", "soon"]);
+  const [save, far] = [ask("/boards/secret?key=secret", "POST"), ask("/far")];
+  const end = close();
+  const first = await ask("/nowhere/secret");
+  await ask("/far");
+  await passes(7_999);
+  assert.equal(said.length, 1, "nobody is cut before the time is up");
+  await passes(1);
+  const cut = [503, "b", JSON.stringify({ error: STOPPED })];
+  assert.deepEqual(await far, cut);
+  await passes(8_000);
+  assert.deepEqual(await save, cut);
+  await end;
+  for (const answer of [first, await ask("/soon")])
+    assert.deepEqual(answer, [503, "b", JSON.stringify({ error: CLOSED })]);
+  assert.deepEqual(said, [
+    "GET (no route) was refused: this is closed. Later ones are not listed.",
+    "POST /boards/:id was cut: this closed before it was done.",
+    "GET /far was cut: this closed before it was done.",
+    "It is closed, but something cannot be stopped and goes on. Work left behind: 1.",
+  ]);
+});
+
+test("the line about a cut request is written before the log closes, and a log that fails stops no answer", async (t) => {
+  const passes = hurried(t);
+  const app = httpApp({ routes: [route("GET", "/far", () => Effect.never)] });
+  const { said, layer } = closingLog();
+  const broken = Logger.layer([
+    Logger.make(() => {
+      throw new Error("This log is gone.");
+    }),
+  ]);
+  for (const log of [layer, broken]) {
+    const { run, close } = bridge(log);
+    const handle = await run(webHandler(app));
+    const ask = () => handle(new Request("http://a.test/far"));
+    const far = ask();
+    const end = close();
+    await passes(8_000);
+    await end;
+    assert.deepEqual(await (await far).json(), { error: STOPPED });
+    assert.deepEqual(await (await ask()).json(), { error: CLOSED });
+  }
+  assert.equal(said[0], "GET /far was cut: this closed before it was done.");
+});
+
+test("an agent whose call is cut gets an answer with its ID, once that is known, and no body is read for it", async (t) => {
+  const passes = hurried(t);
+  const add = action({
+    ...{ name: "add", scope: "write", description: "Adds it.", input: {} },
+    ...{ answer: Schema.Struct({}), errors: [] },
+    run: () => stuck,
+  });
+  const entered = { scopes: ["write"], services: Context.empty() } as unknown as Entered<never>;
+  const made = product({ name: "a", version: "1", actions: [add] });
+  const app = httpApp({
+    routes: [
+      mcpRoute(made, { by: () => Effect.succeed(entered) }),
+      mcpRoute(made, { path: "/asks", by: () => Effect.never }),
+    ],
+  });
+  const { run, close } = bridge(Layer.empty);
+  const handle = await run(webHandler(app));
+  const ask = async (body: BodyInit, path = "/mcp") => {
+    const headers = {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    };
+    const init = { method: "POST", headers, body, duplex: "half" } as RequestInit;
+    const answer = await handle(new Request(`http://a.test${path}`, init));
+    return [answer.status, await answer.json()];
+  };
+  const call = (id?: number) => ({
+    ...{ jsonrpc: "2.0", ...(id && { id }), method: "tools/call" },
+    params: { name: "add", arguments: {} },
+  });
+  let taken = 0;
+  const endless = new ReadableStream({
+    async pull(controller) {
+      taken++;
+      await new Promise((resolve) => setImmediate(resolve));
+      controller.enqueue(new Uint8Array(10));
+    },
+  });
+  const one = ask(JSON.stringify(call(7)));
+  const some = ask(JSON.stringify([call(8), call(), call(9)]));
+  const notKnown = [ask(JSON.stringify(call(1)), "/asks"), ask(endless, "/asks")];
+  const end = close();
+  const late = ask(JSON.stringify(call(2)));
+  await passes(8_000);
+  await passes(8_000);
+  await end;
+  const text = `Refused (stopped): ${STOPPED.message}`;
+  const no = (id: number) => ({
+    ...{ jsonrpc: "2.0", id },
+    result: { isError: true, content: [{ type: "text", text }] },
+  });
+  assert.deepEqual(await one, [200, no(7)]);
+  assert.deepEqual(await some, [200, [no(8), no(9)]]);
+  for (const answer of notKnown) assert.deepEqual(await answer, [503, { error: STOPPED }]);
+  assert.deepEqual(await late, [503, { error: CLOSED }]);
+  assert.ok(taken < 3, `${taken} parts were taken`);
+});
+
+test("a request is answered also when the layer fails to close", async (t) => {
+  const passes = hurried(t);
+  const breaks = Layer.effectDiscard(Effect.addFinalizer(() => Effect.die("It does not close.")));
+  const { run, close } = bridge(breaks);
+  const handle = await run(webHandler(httpApp({ routes: [route("GET", "/a", () => stuck)] })));
+  const asked = handle(new Request("http://a.test/a"));
+  const end = assert.rejects(close());
+  await passes(8_000);
+  await end;
+  assert.deepEqual(await (await asked).json(), { error: STOPPED });
+});
+
+test("what the program began itself has no number, and the warning goes to the log of the web handler", async (t) => {
+  const passes = hurried(t);
+  const said: unknown[] = [];
+  const logger = Logger.layer([Logger.make(({ message }) => said.push(message))]);
+  const { run, runtime, close } = bridge(Layer.empty);
+  await run(Effect.provide(webHandler(httpApp({ routes: [] })), logger));
+  runtime.runFork(stuck);
+  const end = close();
+  await passes(8_000);
+  await end;
+  assert.match(String(said), /^It is closed, but what it works with has not ended/);
+});
+
 test("it closes in the end although something cannot be stopped, and the log says so", async () => {
   const said: unknown[] = [];
   const logger = Logger.layer([Logger.make(({ message }) => said.push(message))]);
-  const stuck = Effect.uninterruptible(Effect.never);
   const working = bridge(logger, { longestClose: "50 millis" });
   await working.run(Effect.void);
   const work = assert.rejects(working.run(stuck), { message: /closed before it was done/ });
