@@ -1,8 +1,15 @@
 /** What is at work, so that an end can wait for it: first nothing new, then what is under way, and then the rest closes. */
 import { Clock, Context, Duration, Effect, Layer } from "effect";
+import type { Refusal } from "./errors.ts";
 
 /** Hosts kill a program ten seconds after they asked it to stop. */
 export const LONGEST_STOP = Duration.seconds(8);
+
+/** For what was let in and did not end in time. Only what was never let in may say "try again". */
+export const STOPPED: Refusal = {
+  ...{ _tag: "Stopped", status: 503, code: "stopped" },
+  message: "The server stopped before this was done. It may have been saved.",
+};
 
 const A_DAY = Duration.toMillis("1 day");
 /** Keeps the program alive until it is let go. Work that only sleeps would not. */
@@ -48,8 +55,12 @@ export interface AtWork {
   readonly isEnding: () => boolean;
   /** Takes nothing new, and is done when all that began has ended or had this long. */
   readonly end: (longest: Duration.Input) => Promise<void>;
+  /** Fulfilled when nothing is at work after the end began. */
+  readonly isEmpty: Promise<void>;
   /** Gives up what goes on although it was cut, and says how much that is. */
   readonly leaveBehind: () => number;
+  /** With the log that the program gave to its web handler. The bridge itself knows only that of its layer. */
+  told?: Context.Context<never>;
 }
 /** Whether it was done in time. */
 export function within(work: Promise<unknown>, longest: Duration.Input): Promise<boolean> {
@@ -88,8 +99,10 @@ export function makeAtWork(): AtWork {
       return entry;
     },
     isEnding: () => isEnding,
+    isEmpty: empty.promise,
     async end(longest) {
       isEnding = true;
+      if (!all.size) empty.resolve();
       if (!all.size || (await within(empty.promise, longest))) return;
       cut.abort();
     },
@@ -103,6 +116,13 @@ export function makeAtWork(): AtWork {
     },
   };
 }
+/** What one request is answered when it is cut, from when its handler knows that. An agent waits for the ID of its call. */
+export interface IfCut {
+  answer?: (no: Refusal) => Response;
+}
+export const IfCut = Context.Reference<IfCut | null>("@agent-kit/product/IfCut", {
+  defaultValue: () => null,
+});
 /** Of the bridge that this runs in. Elsewhere, whoever opened it says when it ends. */
 export const Underway = Context.Reference<AtWork | null>("@agent-kit/product/Underway", {
   defaultValue: () => null,
