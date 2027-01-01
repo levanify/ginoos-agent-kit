@@ -40,12 +40,20 @@ function tell(message: Message) {
   for (const wanted of allWanted) void perform(wanted);
 }
 
+/** In milliseconds, for a question and the whole of its answer. */
+const LONGEST = 60_000;
+const late = (error: unknown) => {
+  throw error instanceof DOMException && error.name === "TimeoutError"
+    ? Error("The server did not answer. Try again.")
+    : error;
+};
 async function call<Answer>(path: string, input?: object): Promise<Answer> {
   const response = await fetch(`/api/${path}`, {
     method: input ? "POST" : "GET",
+    signal: AbortSignal.timeout(LONGEST),
     ...(input && { body: JSON.stringify(input) }),
-  });
-  const answer = await response.json();
+  }).catch(late);
+  const answer = await response.json().catch(late);
   if (!response.ok) throw Error(answer.error.message, { cause: answer.error.code });
   return answer;
 }
