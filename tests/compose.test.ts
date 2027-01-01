@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
+/** Office had a name before it moved. Another one would leave its volumes behind. */
+const OWN: Record<string, string> = { office: "agent-office" };
 // Whoever copies the template has a folder of their own.
 for (const product of readdirSync("products").filter((name) => name !== "template")) {
   const file = `products/${product}/compose.yaml`;
@@ -10,6 +12,6 @@ for (const product of readdirSync("products").filter((name) => name !== "templat
   const text = readFileSync(file, "utf8");
   if (/^volumes:/m.test(text))
     test(`${product} finds its volumes in every folder`, () => {
-      assert.match(text, new RegExp(`^name: agent-${product}-sdk$`, "m"));
+      assert.match(text, new RegExp(`^name: ${OWN[product] ?? `agent-${product}-sdk`}$`, "m"));
     });
 }
