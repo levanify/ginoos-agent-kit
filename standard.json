@@ -121,6 +121,11 @@
       "holds": "server, standard input, start and stop on Node"
     },
     {
+      "path": "packages/product/src/effect/outbound.ts",
+      "kind": "services",
+      "holds": "requests that cannot reach private systems"
+    },
+    {
       "path": "packages/product/src/effect/bridge.ts",
       "kind": "runtime",
       "holds": "from Effect to promises"
