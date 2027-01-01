@@ -95,11 +95,14 @@ HTTP answers `{"error": "What to do about it", "code": "stale"}`. An MCP tool an
 | `unsupported`   | 405    | The route has no such operation                                                      |
 | `stale`         | 409    | The record changed since it was read. Read it again, then send a new request and key |
 | `key_reused`    | 409    | The key was used for a different request                                             |
+| `conflict`      | 409    | What is stored has changed meanwhile, or has this already                            |
 | `key_withdrawn` | 409    | The key was used, and its receipt was withdrawn when the record became private       |
 | `too_large`     | 413    | The request is over 1.5 MB                                                           |
 | `not_json`      | 415    | The body is not `application/json`                                                   |
 | `internal`      | 500    | A bug. The server log has the cause. Repeat a write with the same key                |
 | `unavailable`   | 502    | Agent Access does not answer. Try again soon                                         |
+| `unavailable`   | 503    | The database does not answer. Try again soon, a change with the same key             |
+| `busy`          | 503    | Somebody else is changing the same, and nothing was saved. Try again with the same key |
 
 ## Follow-up visibility
 

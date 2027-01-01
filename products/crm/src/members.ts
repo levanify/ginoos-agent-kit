@@ -13,10 +13,7 @@ import { MemberId } from "./session.ts";
 import type { Rows } from "./stored.ts";
 
 const Role = Schema.Literals(["editor", "viewer"]);
-const Name = trimmed.check(
-  Schema.isMinCodePoints(1),
-  Schema.isMaxCodePoints(100),
-);
+const Name = trimmed.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(100));
 const Token = Schema.String.check(Schema.isMinCodePoints(20));
 const Stored = Schema.Struct({
   id: Schema.String,
@@ -34,44 +31,31 @@ const Named = Schema.Struct({ person: Schema.String, name: Schema.String });
 
 const hash = (token: Redacted.Redacted) =>
   createHash("sha256").update(Redacted.value(token)).digest("hex");
-const newToken = Effect.sync(() =>
-  Redacted.make(randomBytes(32).toString("hex")),
-);
+const newToken = Effect.sync(() => Redacted.make(randomBytes(32).toString("hex")));
 
 /** The members, in the transaction that `rows` are from. */
 export const membersIn = (rows: Rows) => {
   /** Changes one member. */
-  const change = Effect.fn("Members.change")(function* (
-    ...statement: Parameters<Rows["run"]>
-  ) {
-    if (!(yield* rows.run(...statement)))
-      return yield* new NotFound({ message: "Unknown member" });
+  const change = Effect.fn("Members.change")(function* (...statement: Parameters<Rows["run"]>) {
+    if (!(yield* rows.run(...statement))) return yield* new NotFound({ message: "Unknown member" });
   });
   return {
     list: Effect.map(
       rows
         .rows(Stored)
-        .all(
-          "SELECT id,name,role,active FROM members WHERE organization=$1 ORDER BY added",
-        ),
+        .all("SELECT id,name,role,active FROM members WHERE organization=$1 ORDER BY added"),
       (all) => all.map(memberOf),
     ),
     get: (id: string) =>
       Effect.map(
         rows
           .rows(Stored)
-          .one(
-            "SELECT id,name,role,active FROM members WHERE organization=$1 AND id=$2",
-            [id],
-          ),
+          .one("SELECT id,name,role,active FROM members WHERE organization=$1 AND id=$2", [id]),
         (found) => found && memberOf(found),
       ),
     setRole: Effect.fn("Members.setRole")(function* (id: string, role: string) {
       const given = yield* Effect.fromResult(read(Role, role));
-      yield* change(
-        "UPDATE members SET role=$3 WHERE organization=$1 AND id=$2",
-        [id, given],
-      );
+      yield* change("UPDATE members SET role=$3 WHERE organization=$1 AND id=$2", [id, given]);
     }),
 
     /** With Agent Access: the people behind these members. */
@@ -111,18 +95,14 @@ export const membersIn = (rows: Rows) => {
       );
     }),
     left: (persons: readonly string[]) =>
-      rows.run(
-        "UPDATE members SET active=false WHERE organization=$1 AND person=ANY($2)",
-        [[...persons]],
-      ),
+      rows.run("UPDATE members SET active=false WHERE organization=$1 AND person=ANY($2)", [
+        [...persons],
+      ]),
     ofPerson: (person: string) =>
       Effect.map(
         rows
           .rows(ById)
-          .one(
-            "SELECT id FROM members WHERE organization=$1 AND person=$2 AND active",
-            [person],
-          ),
+          .one("SELECT id FROM members WHERE organization=$1 AND person=$2 AND active", [person]),
         (found) => found?.id,
       ),
 
@@ -132,7 +112,8 @@ export const membersIn = (rows: Rows) => {
       role = "editor",
       token?: Redacted.Redacted,
     ) {
-      const id = MemberId.make(yield* newId);
+      const fresh = yield* newId;
+      const id = MemberId.make(fresh);
       const given = token ?? (yield* newToken);
       const called = yield* Effect.fromResult(read(Name, name));
       const as = yield* Effect.fromResult(read(Role, role));
@@ -148,25 +129,21 @@ export const membersIn = (rows: Rows) => {
       Effect.map(
         rows
           .rows(ById)
-          .one(
-            "SELECT id FROM members WHERE organization=$1 AND token=$2 AND active",
-            [hash(token)],
-          ),
+          .one("SELECT id FROM members WHERE organization=$1 AND token=$2 AND active", [
+            hash(token),
+          ]),
         (found) => found?.id,
       ),
     rotate: Effect.fn("Members.rotate")(function* (id: string) {
       const token = yield* newToken;
-      yield* change(
-        "UPDATE members SET token=$3, active=true WHERE organization=$1 AND id=$2",
-        [id, hash(token)],
-      );
+      yield* change("UPDATE members SET token=$3, active=true WHERE organization=$1 AND id=$2", [
+        id,
+        hash(token),
+      ]);
       return token;
     }),
     revoke: (id: string) =>
-      change(
-        "UPDATE members SET token=NULL, active=false WHERE organization=$1 AND id=$2",
-        [id],
-      ),
+      change("UPDATE members SET token=NULL, active=false WHERE organization=$1 AND id=$2", [id]),
   };
 };
 export type Members = ReturnType<typeof membersIn>;

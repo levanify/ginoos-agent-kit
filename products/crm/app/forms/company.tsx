@@ -1,19 +1,6 @@
-import {
-  Check,
-  Form,
-  type FormProps,
-  Input,
-  Notes,
-  Owner,
-  text,
-} from "./fields.tsx";
+import { Check, Form, type FormProps, Input, Notes, Owner, text } from "./fields.tsx";
 
-export function CompanyForm({
-  w,
-  record,
-  draft,
-  busy,
-}: FormProps<"companies">) {
+export function CompanyForm({ w, record, draft, busy }: FormProps<"companies">) {
   return (
     <Form
       kind="companies"
@@ -30,9 +17,7 @@ export function CompanyForm({
       <Input label="Sector" name="sector" value={draft.sector} />
       <Notes value={draft.notes} />
       <Owner w={w} value={draft.ownerId} />
-      {record && (
-        <Check label="Archived" name="archived" value={draft.archived} />
-      )}
+      {record && <Check label="Archived" name="archived" value={draft.archived} />}
     </Form>
   );
 }

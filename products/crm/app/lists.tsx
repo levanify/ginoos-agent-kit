@@ -3,13 +3,7 @@ import type { Row, Workspace } from "../src/model.ts";
 import { Queue, Timeline } from "../src/views.tsx";
 import { tell } from "./store.ts";
 
-export const Tasks = ({
-  w,
-  tasks,
-}: {
-  w: Workspace;
-  tasks: Row<"tasks">[];
-}) => (
+export const Tasks = ({ w, tasks }: { w: Workspace; tasks: Row<"tasks">[] }) => (
   <Queue
     workspace={w}
     tasks={tasks}
@@ -20,8 +14,6 @@ export const Tasks = ({
 export const Interactions = ({ items }: { items: Row<"interactions">[] }) => (
   <Timeline
     items={items}
-    onOpen={(record) =>
-      tell({ is: "open", item: { kind: "interactions", record } })
-    }
+    onOpen={(record) => tell({ is: "open", item: { kind: "interactions", record } })}
   />
 );

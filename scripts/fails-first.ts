@@ -118,13 +118,17 @@ export function failuresOf(folder: string, files: string[], manifest: Manifest):
   ]);
 }
 
-/** What these tests say about the code of `base`. `helpers` come along. `install` gets a part ready there. */
+/**
+ * What these tests say about the code of `base`. `helpers` come along, all from the commit `from`, or as they are now.
+ * `install` gets a part ready there.
+ */
 export function onOldCode(
   repo: string,
   base: string,
   helpers: string[],
   tests: string[],
   install: (tree: string, part: string) => void,
+  from?: string,
 ): Failure[] {
   const tree = join(mkdtempSync(join(tmpdir(), "before-")), "repo");
   const git = (...words: string[]) => execFileSync("git", words, { cwd: repo, stdio: "pipe" });
@@ -132,7 +136,8 @@ export function onOldCode(
   try {
     for (const path of [...helpers.filter(isTest), ...tests]) {
       mkdirSync(join(tree, dirname(path)), { recursive: true });
-      cpSync(join(repo, path), join(tree, path));
+      if (from) execFileSync("git", ["checkout", "--quiet", from, "--", path], { cwd: tree });
+      else cpSync(join(repo, path), join(tree, path));
     }
     return [...Map.groupBy(tests, partOf)].flatMap(([part, own]) => {
       // A part that is new has no old code.
@@ -182,7 +187,7 @@ function main() {
     return console.log(JSON.stringify([...byPart(open).keys()].sort()));
   if (!open.length) return console.log("No fix needs a proof here.");
   const paths = git("diff", "--name-only", "--diff-filter=d", base, "HEAD").split("\n");
-  const failures = onOldCode(repo, base, paths, testsFor(open, paths), (tree, part) => {
+  const install = (tree: string, part: string) => {
     execFileSync(join(tree, "scripts/install.sh"), [part], { cwd: tree, stdio: "ignore" });
     // Some tests read the page or the program that `pnpm test` builds before it starts them.
     const { scripts }: Manifest = JSON.parse(
@@ -190,12 +195,27 @@ function main() {
     );
     if (/\bbuild\b/.test(scripts?.test ?? ""))
       execFileSync("pnpm", ["run", "build"], { cwd: join(tree, part), stdio: "ignore" });
+  };
+  const said = (failures: Failure[]) => {
+    for (const { name, message } of failures)
+      console.log(
+        `${proves({ name, message }) ? "Fails as it should" : "Proves nothing"}: ${name}\n    ${message.split("\n")[0]}`,
+      );
+    return failures.filter(proves);
+  };
+  // When the tests have another runner by now, or names that came later, they cannot start on the code of `base`.
+  // The tests as they came with the fix, on the code right before it, can.
+  const missing = unproven(
+    open,
+    said(onOldCode(repo, base, paths, testsFor(open, paths), install)),
+  ).filter((fix) => {
+    const own = git("show", "--name-only", "--diff-filter=d", "--format=", fix.id).split("\n");
+    const tests = testsFor([fix], own);
+    if (!tests.length) return true;
+    console.log(`\nOn the code right before: ${fix.subject}`);
+    const proofs = said(onOldCode(repo, `${fix.id}^`, own, tests, install, fix.id));
+    return unproven([fix], proofs).length > 0;
   });
-  const missing = unproven(open, failures.filter(proves));
-  for (const { name, message } of failures)
-    console.log(
-      `${proves({ name, message }) ? "Fails as it should" : "Proves nothing"}: ${name}\n    ${message.split("\n")[0]}`,
-    );
   if (!missing.length) return console.log("\nThe tests see each mistake in the old code.");
   console.error(
     `\nNo test fails on the code as it was. Write one that does, for:\n${missing.map(({ subject }) => `  ${subject}`).join("\n")}\nIf no test can show it, say why in the commit: \`No failing test: …\``,

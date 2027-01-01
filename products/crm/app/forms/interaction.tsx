@@ -16,9 +16,7 @@ import {
 
 /** What a field for a local time shows: the minute, without seconds and zone. */
 const localMinute = (time: Date) =>
-  new Date(time.getTime() - time.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16);
+  new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 export function InteractionForm({
   w,
@@ -27,9 +25,7 @@ export function InteractionForm({
   choices: { followsUp },
   busy,
 }: FormProps<"interactions">) {
-  const [minute] = useState(() =>
-    localMinute(record ? new Date(record.occurredAt) : new Date()),
-  );
+  const [minute] = useState(() => localMinute(record ? new Date(record.occurredAt) : new Date()));
   return (
     <Form
       kind="interactions"
@@ -69,18 +65,10 @@ export function InteractionForm({
           value={draft.channel ?? "Meeting"}
           required
         />
-        <Input
-          label="When"
-          name="occurredAt"
-          type="datetime-local"
-          value={minute}
-          required
-        />
+        <Input label="When" name="occurredAt" type="datetime-local" value={minute} required />
       </div>
       <About w={w} draft={draft} deals={!record} />
-      {!record && (
-        <Check label="Private to me" name="private" value={draft.private} />
-      )}
+      {!record && <Check label="Private to me" name="private" value={draft.private} />}
       <Notes value={draft.notes} />
       {!record && (
         <label className="check">

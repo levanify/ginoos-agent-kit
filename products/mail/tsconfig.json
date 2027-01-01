@@ -1,5 +1,5 @@
 {
-  "extends": "./effect.json",
+  "extends": "../../effect.json",
   "compilerOptions": {
     "target": "ES2024",
     "module": "NodeNext",
@@ -18,5 +18,5 @@
     "jsx": "react-jsx",
     "types": ["node", "react", "react-dom"]
   },
-  "include": ["src", "web", "tests", "evals"]
+  "include": ["src", "web", "tests", "evals", "lint", "vitest.config.ts"]
 }

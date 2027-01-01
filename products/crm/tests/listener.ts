@@ -83,8 +83,7 @@ export const NEVER = "99999999-9999-4999-8999-999999999999";
 
 export function same(name: string, heard: Said[]) {
   const file = new URL(`answers/${name}.json`, import.meta.url);
-  if (process.env.UPDATE_ANSWERS)
-    writeFileSync(file, `${JSON.stringify(heard, null, 1)}\n`);
+  if (process.env.UPDATE_ANSWERS) writeFileSync(file, `${JSON.stringify(heard, null, 1)}\n`);
   assert.ok(existsSync(file), "Run it with UPDATE_ANSWERS=1 first");
   const before: Said[] = JSON.parse(readFileSync(file, "utf8"));
   const by = (all: Said[]) => all.map(({ ask }) => ask);

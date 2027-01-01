@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
 import { lost, type Pipeline, type Workspace } from "../../src/model.ts";
+import type { Choices, Role } from "../model.ts";
+import { tell } from "../store.ts";
 import {
   Check,
   Choose,
@@ -12,16 +14,9 @@ import {
   Owner,
   text,
 } from "./fields.tsx";
-import type { Choices, Role } from "../model.ts";
-import { tell } from "../store.ts";
 
-const pipelines = [
-  "Sales",
-  "Investment",
-  "Fundraising",
-] as const satisfies Pipeline[];
-const change = (choices: Partial<Choices>) =>
-  tell({ is: "change form", choices });
+const pipelines = ["Sales", "Investment", "Fundraising"] as const satisfies Pipeline[];
+const change = (choices: Partial<Choices>) => tell({ is: "change form", choices });
 
 export function DealForm({
   w,
@@ -42,9 +37,7 @@ export function DealForm({
         currency: text(form, "currency"),
         closeDate: orNull(form, "closeDate"),
         source: text(form, "source"),
-        reason: form.has("reason")
-          ? text(form, "reason")
-          : (draft.reason ?? ""),
+        reason: form.has("reason") ? text(form, "reason") : (draft.reason ?? ""),
         roles,
         ...(form.has("restrict") && { team: form.getAll("team") }),
         ownerId: text(form, "ownerId"),
@@ -66,9 +59,7 @@ export function DealForm({
             value={pipeline}
             disabled={!!record}
             onChange={(event) => {
-              const chosen = pipelines.find(
-                (each) => each === event.target.value,
-              );
+              const chosen = pipelines.find((each) => each === event.target.value);
               if (!chosen) return;
               change({ pipeline: chosen, stage: w.pipelines[chosen][0] });
             }}
@@ -80,10 +71,7 @@ export function DealForm({
         </label>
         <label>
           Stage
-          <select
-            value={stage}
-            onChange={(event) => change({ stage: event.target.value })}
-          >
+          <select value={stage} onChange={(event) => change({ stage: event.target.value })}>
             {w.pipelines[pipeline].map((each) => (
               <option key={each}>{each}</option>
             ))}
@@ -106,12 +94,7 @@ export function DealForm({
           required
         />
       </div>
-      <Input
-        label="Expected close"
-        name="closeDate"
-        type="date"
-        value={draft.closeDate}
-      />
+      <Input label="Expected close" name="closeDate" type="date" value={draft.closeDate} />
       <Input label="Source" name="source" value={draft.source} />
       {stage && lost.includes(stage) && (
         <Input label="Reason" name="reason" value={draft.reason} required />
@@ -129,9 +112,7 @@ export function DealForm({
       )}
       <Notes value={draft.notes} />
       <Owner w={w} value={draft.ownerId} />
-      {record && (
-        <Check label="Archived" name="archived" value={draft.archived} />
-      )}
+      {record && <Check label="Archived" name="archived" value={draft.archived} />}
     </Form>
   );
 }
@@ -139,9 +120,7 @@ export function DealForm({
 function Stakeholders({ w, roles }: { w: Workspace; roles: readonly Role[] }) {
   const set = (index: number, part: Partial<Role>) =>
     change({
-      roles: roles.map((role, i) =>
-        i === index ? { ...role, ...part } : role,
-      ),
+      roles: roles.map((role, i) => (i === index ? { ...role, ...part } : role)),
     });
   return (
     <>
@@ -174,9 +153,7 @@ function Stakeholders({ w, roles }: { w: Workspace; roles: readonly Role[] }) {
           <button
             type="button"
             aria-label="Remove role"
-            onClick={() =>
-              change({ roles: roles.filter((_, i) => i !== index) })
-            }
+            onClick={() => change({ roles: roles.filter((_, i) => i !== index) })}
           >
             <X size={16} />
           </button>
@@ -185,9 +162,7 @@ function Stakeholders({ w, roles }: { w: Workspace; roles: readonly Role[] }) {
       <button
         type="button"
         className="outline"
-        onClick={() =>
-          change({ roles: [...roles, { personId: "", role: "" }] })
-        }
+        onClick={() => change({ roles: [...roles, { personId: "", role: "" }] })}
       >
         + Stakeholder
       </button>

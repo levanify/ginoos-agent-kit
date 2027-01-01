@@ -20,9 +20,7 @@ function totals(deals: Row<"deals">[]) {
   const sums = new Map<string, number>();
   for (const { currency = "USD", amount = 0 } of deals)
     sums.set(currency, (sums.get(currency) ?? 0) + amount);
-  return (
-    [...sums].map(([currency, sum]) => money(sum, currency)).join(" · ") || "—"
-  );
+  return [...sums].map(([currency, sum]) => money(sum, currency)).join(" · ") || "—";
 }
 
 interface Overview {
@@ -59,9 +57,7 @@ function Stats({ w, outlook: { due, deals } }: Overview) {
         <button
           type="button"
           key={name}
-          onClick={() =>
-            tell({ is: "visit", page, tab: page === "tasks" ? "Due" : "Open" })
-          }
+          onClick={() => tell({ is: "visit", page, tab: page === "tasks" ? "Due" : "Open" })}
         >
           <span className={`statIcon ${color}`}>
             <Icon size={21} />
@@ -77,15 +73,10 @@ function Stats({ w, outlook: { due, deals } }: Overview) {
   );
 }
 
-const splits = [
-  "Sales",
-  "Investment",
-  "Fundraising",
-] as const satisfies Pipeline[];
+const splits = ["Sales", "Investment", "Fundraising"] as const satisfies Pipeline[];
 function Value({ deals }: { deals: Row<"deals">[] }) {
   const sameCurrency = new Set(deals.map((deal) => deal.currency)).size <= 1;
-  const of = (pipeline: Pipeline) =>
-    deals.filter((deal) => deal.pipeline === pipeline);
+  const of = (pipeline: Pipeline) => deals.filter((deal) => deal.pipeline === pipeline);
   return (
     <section className="panel overview">
       <div className="heading">
@@ -106,10 +97,7 @@ function Value({ deals }: { deals: Row<"deals">[] }) {
               key={pipeline}
               className={`color${i}`}
               style={{
-                flex: of(pipeline).reduce(
-                  (sum, deal) => sum + (deal.amount ?? 0),
-                  0,
-                ),
+                flex: of(pipeline).reduce((sum, deal) => sum + (deal.amount ?? 0), 0),
               }}
             />
           ))}
@@ -155,11 +143,7 @@ export function Today({ w, outlook, tab }: Overview & { tab: string }) {
               View all <ArrowRight size={14} />
             </button>
           </div>
-          <Tabs
-            options={["Open", "Due", "Upcoming"]}
-            chosen={tab}
-            choose={chooseTab}
-          />
+          <Tabs options={["Open", "Due", "Upcoming"]} chosen={tab} choose={chooseTab} />
           <Tasks w={w} tasks={shown} />
           {w.me.role === "editor" && (
             <button
@@ -202,11 +186,7 @@ export function Reports({ w, outlook }: Overview) {
         <section className="panel">
           <h2>Deals without a next step ({withoutNextStep.length})</h2>
           {withoutNextStep.map((record) => (
-            <RecordLink
-              key={record.id}
-              w={w}
-              item={{ kind: "deals", record }}
-            />
+            <RecordLink key={record.id} w={w} item={{ kind: "deals", record }} />
           ))}
           {!withoutNextStep.length && (
             <div className="empty">

@@ -1,397 +1,109 @@
 {
-  "tools": {
-    "search": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them",
-      "tests/search.test.ts: whatever accents, case or form it types",
-      "tests/search.test.ts: an agent finds a record by words from any of its fields, in any order",
-      "tests/search.test.ts: the best match comes first: the whole name, then words of the name, then the rest"
-    ],
-    "get": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: answers for a hidden record as for one that never was"
-    ],
-    "get_context": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: answers for a hidden record as for one that never was"
-    ],
-    "history": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: answers for a hidden record as for one that never was"
-    ],
-    "settings": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/directory.test.ts: a request asks only about the people it concerns, however many there are"
-    ],
-    "follow_ups": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them"
-    ],
-    "create_company": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses a key that was used for something else"
-    ],
-    "create_person": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses a key that was used for something else"
-    ],
-    "create_deal": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses a key that was used for something else",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them",
-      "tests/crm.test.ts: a deal keeps its currency, and has only members in its team",
-      "tests/crm.test.ts: a deal is lost only with a reason, and spaces are none"
-    ],
-    "create_task": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses a key that was used for something else",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them",
-      "tests/crm.test.ts: a task and its meeting stay linked, with the companies and deals of the meeting"
-    ],
-    "log_interaction": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses a key that was used for something else",
-      "tests/crm.test.ts: atomic interaction, retries, stale edits and task history"
-    ],
-    "update_company": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses an old version"
-    ],
-    "update_person": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses an old version"
-    ],
-    "update_deal": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses an old version",
-      "tests/tools.test.ts: answers for a hidden record as for one that never was",
-      "tests/crm.test.ts: a deal keeps its currency, and has only members in its team",
-      "tests/crm.test.ts: a deal is lost only with a reason, and spaces are none"
-    ],
-    "update_interaction": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses an old version",
-      "tests/crm.test.ts: a task and its meeting stay linked, with the companies and deals of the meeting"
-    ],
-    "update_task": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/tools.test.ts: changes nothing when it is sent again",
-      "tests/tools.test.ts: refuses an old version"
-    ]
-  },
-  "endpoints": {
-    "GET /": [
-      "tests/browser/page.ts: a local member works with every kind of record",
-      "tests/organizations.test.ts: agents learn how to sign in, and browsers are sent there",
-      "tests/browser/forms.ts: a slow save closes its own form, and not one that was opened since",
-      "tests/browser/forms.ts: a form that somebody fills in stays when their session ends, and is saved after they sign in",
-      "tests/browser/forms.ts: what somebody wrote is saved as theirs, whoever signs in meanwhile",
-      "tests/browser/forms.ts: an edit shows only what somebody typed once their session ended"
-    ],
-    "GET /assets/:file": [
-      "tests/browser/page.ts: a local member works with every kind of record"
-    ],
-    "GET /health": [
-      "tests/contract.test.ts: the version is the one of the package"
-    ],
-    "GET /openapi.json": [
-      "tests/http.test.ts: the document describes every route of the API and no other"
-    ],
-    "POST /mcp": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/organizations.test.ts: one address serves Kit with plain names and a record view, and everybody else with crm_ names"
-    ],
-    "GET /v1/me": [
-      "tests/http.test.ts: a member of a CRM on its own learns who and where they are",
-      "tests/organizations.test.ts: two organizations in one CRM cannot see or change each other's records, also by guessing ids"
-    ],
-    "GET /v1/workspace": [
-      "tests/http.test.ts: a member of a CRM on its own learns who and where they are",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them"
-    ],
-    "POST /v1/import": [
-      "tests/crm.test.ts: CSV preview, repeated imports and distinct pursuits",
-      "tests/random.test.ts: an import adds what its preview said, and nothing when it is repeated"
-    ],
-    "GET /v1/:kind": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/http.test.ts: a list is narrowed by each filter, and says how many there are"
-    ],
-    "POST /v1/:kind": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/random.test.ts: however requests are repeated and mixed, each key writes once and each version follows the last",
-      "tests/organizations.test.ts: a write for one member is refused when another one is signed in",
-      "tests/browser/forms.ts: saving again after the answer was lost saves once, also when something was corrected since",
-      "tests/browser/forms.ts: what is put back after the answer was lost is put back in the record",
-      "tests/browser/forms.ts: what was made private before it reached the server is never seen by others"
-    ],
-    "GET /v1/:kind/:id": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them"
-    ],
-    "PATCH /v1/:kind/:id": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/tools.test.ts: needs the right scope, role and organization",
-      "tests/random.test.ts: however requests are repeated and mixed, each key writes once and each version follows the last"
-    ],
-    "GET /v1/:kind/:id/context": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them"
-    ],
-    "GET /v1/:kind/:id/history": [
-      "tests/tools.test.ts: gives the same directly, through Kit and over HTTP",
-      "tests/random.test.ts: nobody sees or changes a record through any way in that its rules hide from them"
-    ]
-  },
-  "functions": {
-    "agent-crm-sdk CrmClient": [
-      "tests/exports.test.ts: the client sends a new key with each write, unless it is given one",
-      "tests/exports.test.ts: a refusal reaches an app with its message, code and status, also a code from a newer server"
-    ],
-    "agent-crm-sdk CrmClient.request": [
-      "tests/exports.test.ts: a refusal reaches an app with its message, code and status, also a code from a newer server"
-    ],
-    "agent-crm-sdk CrmClient.me": [
-      "tests/http.test.ts: a member of a CRM on its own learns who and where they are"
-    ],
-    "agent-crm-sdk CrmClient.workspace": [
-      "tests/http.test.ts: a member of a CRM on its own learns who and where they are"
-    ],
-    "agent-crm-sdk CrmClient.list": [
-      "tests/http.test.ts: a list is narrowed by each filter, and says how many there are"
-    ],
-    "agent-crm-sdk CrmClient.get": [
-      "tests/crm.test.ts: restricted and private activity cannot leak via links, search, direct lookup or history"
-    ],
-    "agent-crm-sdk CrmClient.create": [
-      "tests/exports.test.ts: the client sends a new key with each write, unless it is given one"
-    ],
-    "agent-crm-sdk CrmClient.update": [
-      "tests/exports.test.ts: the client sends a new key with each write, unless it is given one"
-    ],
-    "agent-crm-sdk CrmClient.context": [
-      "tests/exports.test.ts: the client sends a new key with each write, unless it is given one"
-    ],
-    "agent-crm-sdk CrmClient.history": [
-      "tests/exports.test.ts: the client sends a new key with each write, unless it is given one"
-    ],
-    "agent-crm-sdk CrmClient.importPeople": [
-      "tests/crm.test.ts: CSV preview, repeated imports and distinct pursuits"
-    ],
-    "agent-crm-sdk CrmError": [
-      "tests/exports.test.ts: a refusal reaches an app with its message, code and status, also a code from a newer server"
-    ],
-    "agent-crm-sdk REFUSALS": [
-      "tests/contract.test.ts: refusals keep their codes and statuses"
-    ],
-    "agent-crm-sdk changes": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk channels": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk closed": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk day": [
-      "tests/exports.test.ts: a day is the date in a time zone, some days from now"
-    ],
-    "agent-crm-sdk filters": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk isKind": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk kinds": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk linksOf": [
-      "tests/exports.test.ts: links are the ids of everything a record points to"
-    ],
-    "agent-crm-sdk lost": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk openTasks": [
-      "tests/exports.test.ts: open tasks are those to do now, by date and then priority"
-    ],
-    "agent-crm-sdk schemas": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk search": [
-      "tests/search.test.ts: whatever accents, case or form it types",
-      "tests/search.test.ts: an agent finds a record by words from any of its fields, in any order",
-      "tests/search.test.ts: the best match comes first: the whole name, then words of the name, then the rest"
-    ],
-    "agent-crm-sdk templates": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk/react Avatar": [
-      "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
-    ],
-    "agent-crm-sdk/react Board": [
-      "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
-    ],
-    "agent-crm-sdk/react Queue": [
-      "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
-    ],
-    "agent-crm-sdk/react Timeline": [
-      "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
-    ],
-    "agent-crm-sdk/react initials": [
-      "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
-    ],
-    "agent-crm-sdk/react money": [
-      "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
-    ],
-    "agent-crm-sdk/react shortDate": [
-      "tests/exports.test.ts: the views show names, dates and money, and say what was clicked"
-    ],
-    "agent-crm-sdk/schema changes": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk/schema channels": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk/schema closed": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk/schema day": [
-      "tests/exports.test.ts: a day is the date in a time zone, some days from now"
-    ],
-    "agent-crm-sdk/schema filters": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk/schema isKind": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk/schema kinds": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk/schema linksOf": [
-      "tests/exports.test.ts: links are the ids of everything a record points to"
-    ],
-    "agent-crm-sdk/schema lost": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk/schema openTasks": [
-      "tests/exports.test.ts: open tasks are those to do now, by date and then priority"
-    ],
-    "agent-crm-sdk/schema schemas": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts"
-    ],
-    "agent-crm-sdk/schema templates": [
-      "tests/exports.test.ts: the lists that forms are made of are what the server accepts",
-      "tests/exports.test.ts: channels and stages keep their names and order, because records hold them"
-    ],
-    "agent-crm-sdk/effect ContextOf": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect Everything": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect History": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect Imported": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect ListOf": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect Myself": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect RowOf": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect NoAnswer": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect Refused": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ],
-    "agent-crm-sdk/effect call": [
-      "tests/exports.test.ts: a program on Effect gets records, typed refusals and lost connections"
-    ]
-  },
-  "commands": {
-    "pnpm start": [
-      "tests/server.test.ts: several servers share one database, and make its first member once",
-      "tests/migrations.test.ts: a file moves once and stays as it was, and what was written since is there",
-      "tests/server.test.ts: the first start makes a member and prints their link once, and the work is there after a restart",
-      "tests/server.test.ts: with Agent Access the server takes agents from there, and tells it the last action before it stops"
-    ],
-    "pnpm demo": [
-      "tests/server.test.ts: the demo has work in it, and keeps nothing"
-    ],
-    "pnpm member list": [
-      "tests/migrations.test.ts: the commands move the file of an earlier version, and still find the data without it",
-      "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
-    ],
-    "pnpm member role": [
-      "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
-    ],
-    "pnpm member add": [
-      "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
-    ],
-    "pnpm member rotate": [
-      "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
-    ],
-    "pnpm member revoke": [
-      "tests/commands.test.ts: members are added, listed, changed, rotated and revoked on the server"
-    ],
-    "pnpm mcp": [
-      "tests/crm.test.ts: client can log, query and edit",
-      "tests/server.test.ts: MCP over stdio needs the token of a member",
-      "tests/concurrent.test.ts: a write waits for another one of its organization, and for nobody else"
-    ],
-    "pnpm backup": [
-      "tests/commands.test.ts: a backup of the built-in database holds everything, starts a new one, and overwrites nothing"
-    ],
-    "pnpm privacy review": [
-      "tests/commands.test.ts: old linked tasks are found and restricted on the server"
-    ],
-    "pnpm privacy restrict": [
-      "tests/commands.test.ts: old linked tasks are found and restricted on the server",
-      "tests/privacy.test.ts: offline privacy recovery protects history and retires cached write responses"
-    ]
-  },
-  "panels": {
-    "get": [
-      "tests/browser/panel.ts: the record view shows the record, follows changes and empties itself when access ends"
-    ]
-  }
+  "tools": [
+    "search",
+    "get",
+    "get_context",
+    "history",
+    "settings",
+    "follow_ups",
+    "create_company",
+    "create_person",
+    "create_deal",
+    "create_task",
+    "log_interaction",
+    "update_company",
+    "update_person",
+    "update_deal",
+    "update_interaction",
+    "update_task"
+  ],
+  "endpoints": [
+    "GET /",
+    "GET /assets/:file",
+    "GET /health",
+    "GET /openapi.json",
+    "POST /mcp",
+    "GET /v1/me",
+    "GET /v1/workspace",
+    "POST /v1/import",
+    "GET /v1/:kind",
+    "POST /v1/:kind",
+    "GET /v1/:kind/:id",
+    "PATCH /v1/:kind/:id",
+    "GET /v1/:kind/:id/context",
+    "GET /v1/:kind/:id/history"
+  ],
+  "functions": [
+    "agent-crm-sdk CrmClient",
+    "agent-crm-sdk CrmClient.request",
+    "agent-crm-sdk CrmClient.me",
+    "agent-crm-sdk CrmClient.workspace",
+    "agent-crm-sdk CrmClient.list",
+    "agent-crm-sdk CrmClient.get",
+    "agent-crm-sdk CrmClient.create",
+    "agent-crm-sdk CrmClient.update",
+    "agent-crm-sdk CrmClient.context",
+    "agent-crm-sdk CrmClient.history",
+    "agent-crm-sdk CrmClient.importPeople",
+    "agent-crm-sdk CrmError",
+    "agent-crm-sdk REFUSALS",
+    "agent-crm-sdk changes",
+    "agent-crm-sdk channels",
+    "agent-crm-sdk closed",
+    "agent-crm-sdk day",
+    "agent-crm-sdk filters",
+    "agent-crm-sdk isKind",
+    "agent-crm-sdk kinds",
+    "agent-crm-sdk linksOf",
+    "agent-crm-sdk lost",
+    "agent-crm-sdk openTasks",
+    "agent-crm-sdk schemas",
+    "agent-crm-sdk search",
+    "agent-crm-sdk templates",
+    "agent-crm-sdk/react Avatar",
+    "agent-crm-sdk/react Board",
+    "agent-crm-sdk/react Queue",
+    "agent-crm-sdk/react Timeline",
+    "agent-crm-sdk/react initials",
+    "agent-crm-sdk/react money",
+    "agent-crm-sdk/react shortDate",
+    "agent-crm-sdk/schema changes",
+    "agent-crm-sdk/schema channels",
+    "agent-crm-sdk/schema closed",
+    "agent-crm-sdk/schema day",
+    "agent-crm-sdk/schema filters",
+    "agent-crm-sdk/schema isKind",
+    "agent-crm-sdk/schema kinds",
+    "agent-crm-sdk/schema linksOf",
+    "agent-crm-sdk/schema lost",
+    "agent-crm-sdk/schema openTasks",
+    "agent-crm-sdk/schema schemas",
+    "agent-crm-sdk/schema templates",
+    "agent-crm-sdk/effect ContextOf",
+    "agent-crm-sdk/effect Everything",
+    "agent-crm-sdk/effect History",
+    "agent-crm-sdk/effect Imported",
+    "agent-crm-sdk/effect ListOf",
+    "agent-crm-sdk/effect Myself",
+    "agent-crm-sdk/effect RowOf",
+    "agent-crm-sdk/effect NoAnswer",
+    "agent-crm-sdk/effect Refused",
+    "agent-crm-sdk/effect call"
+  ],
+  "commands": [
+    "pnpm start",
+    "pnpm demo",
+    "pnpm member list",
+    "pnpm member role",
+    "pnpm member add",
+    "pnpm member rotate",
+    "pnpm member revoke",
+    "pnpm mcp",
+    "pnpm backup",
+    "pnpm privacy review",
+    "pnpm privacy restrict"
+  ],
+  "panels": [
+    "get"
+  ]
 }

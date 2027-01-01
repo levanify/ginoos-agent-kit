@@ -1,16 +1,15 @@
 /** The end of a program with promises, such as the pilot of Agent Kit. A server that is told to stop is in server.test.ts. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
+import { test, vi } from "vitest";
 import { application } from "../src/http.ts";
 import { LOCAL } from "../src/session.ts";
 import { crmOf, membersOf, place, rowsOf } from "./crew.ts";
 import { clean } from "./shell.ts";
 
 const NAMES = ["One", "Three", "Two"];
-const sorted = (records: { name: string }[]) =>
-  records.map(({ name }) => name).sort();
+const sorted = (records: { name: string }[]) => records.map(({ name }) => name).sort();
 
 test("closing the database waits for every change that began, and takes no new one", async (t) => {
   const { use } = await place(t);
@@ -24,9 +23,7 @@ test("closing the database waits for every change that began, and takes no new o
     assert.deepEqual(sorted(await Promise.all(saves)), NAMES);
     await closed;
   });
-  const { items } = await use((db) =>
-    crmOf(db, LOCAL, id).list("companies", {}),
-  );
+  const { items } = await use((db) => crmOf(db, LOCAL, id).list("companies", {}));
   assert.deepEqual(sorted(items), NAMES);
 });
 
@@ -62,7 +59,7 @@ for (const isFirst of [true, false])
 test("a request that the end of the database leaves without an answer hears it, and the log has a line", async (t) => {
   const { env, use } = await place(t);
   const lines: string[] = [];
-  t.mock.method(console, "error", (...said: unknown[]) => {
+  vi.spyOn(console, "error").mockImplementation((...said: unknown[]) => {
     lines.push(said.join(" "));
   });
   const origin = "http://crm.example";
@@ -112,13 +109,9 @@ test("a request that the end of the database leaves without an answer hears it, 
     const answer = await (await called).json();
     assert.match(JSON.stringify(answer), /It may have been saved/);
     // The built-in database has one connection. There the call is cut while it signs in, before its ID is read.
-    if (env.DATABASE_URL)
-      assert.deepEqual([answer.id, answer.result.isError], [7, true]);
+    if (env.DATABASE_URL) assert.deepEqual([answer.id, answer.result.isError], [7, true]);
     await stuck;
-    assert.deepEqual(await ask("/v1/people/secret-id?q=secret"), [
-      503,
-      "closed",
-    ]);
+    assert.deepEqual(await ask("/v1/people/secret-id?q=secret"), [503, "closed"]);
     assert.deepEqual(await ask("/secret"), [503, "closed"]);
   });
   // Each one that was cut, and the first that came too late.
@@ -132,7 +125,7 @@ test("a request that the end of the database leaves without an answer hears it, 
 });
 
 test("a 503 of the program itself is not logged as the end of the database", async (t) => {
-  const error = t.mock.method(console, "error", () => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const { use } = await place(t);
   const origin = "http://crm.example";
   const resource = `${origin}/mcp`;
@@ -141,12 +134,9 @@ test("a 503 of the program itself is not logged as the end of the database", asy
   await use(async (db) => {
     const { fetch } = application(db, origin, people);
     const answer = await fetch(new Request(`${origin}/people`));
-    assert.deepEqual(
-      [answer.status, await answer.text()],
-      [503, "Back at noon"],
-    );
+    assert.deepEqual([answer.status, await answer.text()], [503, "Back at noon"]);
   });
-  assert.equal(error.mock.callCount(), 0);
+  assert.deepEqual(error.mock.calls, []);
 });
 
 test("a program that never closes its database ends when its work is done", async (t) => {

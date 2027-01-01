@@ -1,26 +1,16 @@
 /** What the browser tests do with the page. */
-import type { TestContext } from "node:test";
-import {
-  type Browser,
-  type BrowserContext,
-  chromium,
-  type Page,
-} from "playwright";
+import { atEnd } from "@agent-kit/testing";
+import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
+import type { TestContext } from "vitest";
 
 export async function launch(t: TestContext) {
   const { CHROMIUM } = process.env;
-  const browser = await chromium.launch(
-    CHROMIUM ? { executablePath: CHROMIUM } : {},
-  );
-  t.after(() => browser.close());
+  const browser = await chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : {});
+  atEnd(t, () => browser.close());
   return browser;
 }
 /** Signs somebody in, as another tab of the same browser would. */
-export async function signIn(
-  context: BrowserContext,
-  url: string,
-  cookie: string,
-) {
+export async function signIn(context: BrowserContext, url: string, cookie: string) {
   const [name = "", ...value] = (cookie.split(";")[0] ?? "").split("=");
   await context.addCookies([{ name, value: value.join("="), url }]);
 }
@@ -50,8 +40,7 @@ export async function find(page: Page, name: string) {
   await page.getByPlaceholder("Search your workspace").fill(name);
   await page.locator("article").getByText(name).first().click();
 }
-export const edit = (page: Page) =>
-  page.getByText("Edit", { exact: true }).click();
+export const edit = (page: Page) => page.getByText("Edit", { exact: true }).click();
 
 /** Somebody comes back to the page, and it asks for news. */
 export const comeBack = (page: Page) =>

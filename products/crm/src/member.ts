@@ -6,7 +6,7 @@ import { CannotRun } from "./errors.ts";
 import { databaseHere } from "./live.ts";
 import { type Members, membersIn } from "./members.ts";
 import { LOCAL, OrganizationId } from "./session.ts";
-import { Stored } from "./stored.ts";
+import { Stored, storedLayer } from "./stored.ts";
 
 const usage = new CannotRun({
   message: `Expected one of
@@ -45,14 +45,10 @@ const choose = Effect.suspend(() => {
     );
   if (command === "rotate" && subject && local)
     return Effect.succeed((members: Members) =>
-      Effect.map(members.rotate(subject), (token) =>
-        Console.log(Redacted.value(token)),
-      ),
+      Effect.map(members.rotate(subject), (token) => Console.log(Redacted.value(token))),
     );
   if (command === "revoke" && subject && local)
-    return Effect.succeed((members: Members) =>
-      Effect.as(members.revoke(subject), Effect.void),
-    );
+    return Effect.succeed((members: Members) => Effect.as(members.revoke(subject), Effect.void));
   return Effect.fail(usage);
 });
 const start = Effect.gen(function* () {
@@ -60,10 +56,8 @@ const start = Effect.gen(function* () {
   // Only the first member of all may make a new database.
   const database = databaseHere({ create: command === "add" });
   const print = yield* Effect.flatMap(Stored, (stored) =>
-    stored
-      .of(OrganizationId.make(organization))
-      .write((rows) => work(membersIn(rows))),
-  ).pipe(Effect.provide(Stored.layer.pipe(Layer.provide(database))));
+    stored.of(OrganizationId.make(organization)).write((rows) => work(membersIn(rows))),
+  ).pipe(Effect.provide(storedLayer.pipe(Layer.provide(database))));
   // After the commit, so that nobody is given a token that was not saved.
   yield* print;
 });

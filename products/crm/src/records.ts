@@ -71,9 +71,7 @@ export class Records {
 
   list<K extends Kind>(kind: K): Row<K>[] {
     const table: Map<string, Row<K>> = this.#tables[kind];
-    return [...table.values()].filter((record) =>
-      isVisible(record, this.me.id, this.#dealOf),
-    );
+    return [...table.values()].filter((record) => isVisible(record, this.me.id, this.#dealOf));
   }
   /** Answers the same for a hidden record, one of another organization and one that never was. */
   get<K extends Kind>(kind: K, id: string): Result.Result<Row<K>, NotFound> {
@@ -95,11 +93,7 @@ export class Records {
     return id;
   }
   /** Checks it and has it from now on. */
-  save<K extends Kind>(
-    kind: K,
-    input: unknown,
-    previous?: Row<K>,
-  ): Result.Result<Row<K>, Refused> {
+  save<K extends Kind>(kind: K, input: unknown, previous?: Row<K>): Result.Result<Row<K>, Refused> {
     const meta: Meta = {
       id: previous?.id ?? this.#newId(),
       createdAt: previous?.createdAt ?? this.#now,
@@ -136,25 +130,18 @@ export class Records {
       Result.gen(this, function* () {
         const fields = yield* read(Creates.deals, input);
         yield* this.#linked(fields);
-        if (!previous)
-          for (const id of fields.team ?? []) yield* this.#colleague(id);
+        if (!previous) for (const id of fields.team ?? []) yield* this.#colleague(id);
         if (!templates[fields.pipeline].includes(fields.stage))
           return yield* refuse("Invalid stage for this pipeline");
         if (lost.includes(fields.stage) && !fields.reason)
           return yield* refuse("Provide a pass or loss reason");
         const ownerId = yield* this.#owner(fields, previous);
         const currency = fields.currency ?? "USD";
-        return yield* this.#seenBy(
-          { ...fields, ...meta, ownerId, currency },
-          ownerId,
-        );
+        return yield* this.#seenBy({ ...fields, ...meta, ownerId, currency }, ownerId);
       }),
     interactions: (input, meta, previous) =>
       Result.gen(this, function* () {
-        const { followUp, ...fields } = yield* read(
-          Creates.interactions,
-          input,
-        );
+        const { followUp, ...fields } = yield* read(Creates.interactions, input);
         yield* this.#linked(fields);
         const record: Row<"interactions"> = { ...fields, ...meta };
         // The workplace is frozen when the interaction is logged. Companies that were given win, for backfills.
@@ -191,11 +178,8 @@ export class Records {
           // A task may be more restricted than its source, and never less. Both are fixed after creation.
           if (!previous) {
             if (source.dealIds) {
-              record.dealIds = [
-                ...new Set([...source.dealIds, ...(record.dealIds ?? [])]),
-              ];
-              if (record.dealIds.length > 100)
-                return yield* refuse("Too many linked deals");
+              record.dealIds = [...new Set([...source.dealIds, ...(record.dealIds ?? [])])];
+              if (record.dealIds.length > 100) return yield* refuse("Too many linked deals");
             }
             if (source.private) record.private = true;
           }
@@ -205,27 +189,18 @@ export class Records {
   };
 
   #workplacesOf({ personIds = [] }: Links) {
-    return Result.map(
-      Result.all(personIds.map((id) => this.get("people", id))),
-      (people) => [
-        ...new Set(
-          people
-            .map(({ companyId }) => companyId)
-            .filter((id) => typeof id === "string"),
-        ),
-      ],
-    );
+    return Result.map(Result.all(personIds.map((id) => this.get("people", id))), (people) => [
+      ...new Set(people.map(({ companyId }) => companyId).filter((id) => typeof id === "string")),
+    ]);
   }
   /** Nobody can link to what they cannot see. */
   #linked(record: Links): Result.Result<void, NotFound> {
     return Result.gen(this, function* () {
       if (record.companyId) yield* this.get("companies", record.companyId);
       for (const id of record.personIds ?? []) yield* this.get("people", id);
-      for (const id of record.companyIds ?? [])
-        yield* this.get("companies", id);
+      for (const id of record.companyIds ?? []) yield* this.get("companies", id);
       for (const id of record.dealIds ?? []) yield* this.get("deals", id);
-      for (const { personId } of record.roles ?? [])
-        yield* this.get("people", personId);
+      for (const { personId } of record.roles ?? []) yield* this.get("people", personId);
     });
   }
   /** Whoever left stays the owner of what they had, until somebody else is chosen. */
@@ -238,14 +213,9 @@ export class Records {
   }
   #colleague(id: string): Result.Result<string, Invalid> {
     const member = this.#members.find((one) => one.id === id);
-    return !member || member.former
-      ? refuse("Unknown member")
-      : Result.succeed(id);
+    return !member || member.former ? refuse("Unknown member") : Result.succeed(id);
   }
-  #seenBy<T extends Guarded>(
-    record: T,
-    owner: string,
-  ): Result.Result<T, Invalid> {
+  #seenBy<T extends Guarded>(record: T, owner: string): Result.Result<T, Invalid> {
     return isVisible(record, owner, this.#dealOf)
       ? Result.succeed(record)
       : refuse("Owner cannot access this record");
