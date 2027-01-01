@@ -37,7 +37,14 @@ const settings = {
   connections: Schema.optionalKey(Schema.NullOr(list(Name).check(Schema.isMaxLength(50)))),
 } satisfies Fields<Settings>;
 export const SettingsBody = Schema.Struct(settings);
+/** In one form, because the same ID in capitals is another one in the database. */
+const ownId = Schema.String.check(
+  Schema.isPattern(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/, {
+    message: "Use a UUID in lowercase letters.",
+  }),
+);
 export const NewBody = Schema.Struct({
+  id: Schema.optionalKey(ownId),
   ...settings,
   organization: Schema.optionalKey(Schema.NullOr(text(200))),
 });

@@ -11,8 +11,12 @@ import type { ErrorCode } from "./errors.ts";
 /** What goes over HTTP between the server and its clients, where it is not in `contracts.ts`. */
 
 export type Settings = Partial<ConversationSettings>;
-/** The organization is needed from somebody who is in several. Null: for nobody but themselves. */
-export type NewConversation = Settings & { organization?: string | null };
+export type NewConversation = Settings & {
+  /** A UUID of your own. Ask again with it when you got no answer: there is one conversation, and you get that. */
+  id?: string;
+  /** Needed from somebody who is in several. Null: for nobody but themselves. */
+  organization?: string | null;
+};
 /** The person is whoever asks. */
 export type ClientConversation = Omit<Conversation, "owner" | "person">;
 

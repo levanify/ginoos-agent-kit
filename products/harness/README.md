@@ -81,7 +81,7 @@ Messages can have images: `images: [await imageFrom(file)]`. The next model sees
 
 `context` is for the model only: what the user has selected in your app, or what a memory service found. It stays apart from the user's words, in the stream and in what the next model is told.
 
-The stream picks up where it was after a lost connection or a reload. Every other call fails when its whole answer has not come after 2 minutes, or 5 for a message with images. What it asked for may have been done all the same. The [example chat](examples/chat/src) is a complete client in about 700 lines.
+The stream picks up where it was after a lost connection or a reload. Every other call fails when its whole answer has not come after 2 minutes, or 5 for a message with images. What it asked for may have been done all the same. So give a new conversation an `id`, a UUID that you make: who asks again with the same one gets the conversation that is there. The [example chat](examples/chat/src) is a complete client in about 700 lines.
 
 To run it inside your own Node server, use `createHarnessServer` from `@levanify/harness-server`, or `Engine` from `@levanify/harness-core` with your own storage. It keeps its data in `dataDir`, or in the `database` that you give it: `await openDatabase({ url: "postgres://..." })` from the same package. That one is yours to close. The packages are not on npm yet. Each [release](https://github.com/levanify/ginoos-agent-kit/releases) has them as files. They need each other, so tell pnpm where all of them are:
 

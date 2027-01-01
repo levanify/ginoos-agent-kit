@@ -128,6 +128,13 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     if (!conversation) return yield* new NotFound({ message: "There is no such conversation." });
     return conversation;
   });
+  /** What is there already for whoever asks to make one with this ID. */
+  const madeBefore = Effect.fnUntraced(function* (id: string, { owner, person }: Owner) {
+    const found = yield* store.getConversation(id);
+    if (found && (found.owner !== owner || found.person !== person))
+      return yield* new Conflict({ message: "This ID is taken. Use a new one." });
+    return found;
+  });
   const image = Effect.fn("Engine.image")(function* (conversationId: string, id: string) {
     const found = yield* store.getImage(conversationId, id);
     if (!found) return yield* new NotFound({ message: "There is no such image." });
@@ -260,14 +267,18 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     /** Ends turns that a stopped server left open. Call once, before serving. */
     recover: Effect.provideService(endUnfinishedTurns, Store, store),
 
+    /** With an `id`, a UUID of your own, you can ask again when you got no answer: it makes one, and gives you that. */
     createConversation: Effect.fn("Engine.createConversation")(function* (
       owner: Owner,
       settings: Partial<ConversationSettings> = {},
+      id?: string,
     ) {
       yield* checkTools(settings.tools);
+      const before = id ? yield* madeBefore(id, owner) : undefined;
+      if (before) return before;
       const time = yield* now;
       const conversation: Conversation = {
-        id: yield* newId,
+        id: id ?? (yield* newId),
         ...owner,
         title: settings.title ?? "",
         createdAt: time,
@@ -278,8 +289,14 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
         approval: settings.approval ?? "ask",
         connections: settings.connections ?? null,
       };
-      yield* store.createConversation(conversation);
-      return conversation;
+      const made = Effect.as(store.createConversation(conversation), conversation);
+      return yield* Effect.catchTag(made, "PartFailed", (failed) =>
+        Effect.gen(function* () {
+          // Perhaps only the answer got lost, or the same one was asked for twice at once.
+          const found = yield* madeBefore(conversation.id, owner);
+          return found ?? (yield* failed);
+        }),
+      );
     }),
 
     /** The ones used last come first. For more, pass the last one of the page before. */

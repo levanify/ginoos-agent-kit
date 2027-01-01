@@ -342,11 +342,13 @@ export class Engine {
   recover(): Promise<void> {
     return this.#run(this.#engine.recover);
   }
+  /** With an `id`, a UUID of your own, you can ask again when you got no answer: it makes one, and gives you that. */
   createConversation(
     owner: contracts.Owner,
     settings: Partial<contracts.ConversationSettings> = {},
+    id?: string,
   ): Promise<contracts.Conversation> {
-    return this.#run(this.#engine.createConversation(owner, settings));
+    return this.#run(this.#engine.createConversation(owner, settings, id));
   }
   getConversation(id: string): Promise<contracts.Conversation> {
     return this.#run(this.#engine.getConversation(id));

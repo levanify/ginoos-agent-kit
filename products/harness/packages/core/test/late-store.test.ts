@@ -57,6 +57,41 @@ it.each([
   },
 );
 
+describe("a conversation with an ID that its owner chose", () => {
+  const id = "0b7f9a52-3c1e-4d55-9f0a-6a1d2c3b4e5f";
+  const ben = { ...me, owner: "ben", person: "ben" };
+
+  it("is there once when it was saved and the answer got lost", async () => {
+    const store = memoryStore();
+    const createConversation = vi.fn<Store["createConversation"]>(async (conversation) => {
+      await store.createConversation(conversation);
+      throw new Error("Connection terminated unexpectedly");
+    });
+    const { engine } = engineWith([], {}, { store: { ...store, createConversation } });
+    await expect(engine.createConversation(me, { title: "Plans" }, id)).resolves.toMatchObject({
+      ...{ id, title: "Plans" },
+    });
+    // Whoever did not hear that asks again.
+    await expect(engine.createConversation(me, { title: "Plans" }, id)).resolves.toMatchObject({
+      id,
+    });
+    expect(createConversation).toHaveBeenCalledTimes(1);
+    expect(await engine.listConversations(["me"])).toHaveLength(1);
+  });
+
+  it("is for nobody else, and fails when nothing was saved", async () => {
+    const store = memoryStore();
+    const { engine } = engineWith([], {}, { store });
+    await engine.createConversation(me, {}, id);
+    await expect(engine.createConversation(ben, {}, id)).rejects.toMatchObject({
+      code: "conflict",
+    });
+    const lost = async () => Promise.reject(new Error("Connection terminated unexpectedly"));
+    const other = engineWith([], {}, { store: { ...memoryStore(), createConversation: lost } });
+    await expect(other.engine.createConversation(me, {}, id)).rejects.toThrow(/terminated/);
+  });
+});
+
 /** Asks for as many commands at once as it is told. */
 const asking = (count: number) =>
   fakeHarness("claude", async (_, turn) => {

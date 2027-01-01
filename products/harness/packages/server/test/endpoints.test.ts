@@ -363,6 +363,24 @@ it.each(routes)("%s does what it is for", async (route) => {
   else expect(await state()).toEqual(before);
 });
 
+it("makes one conversation for two requests with the same ID, also at once", async () => {
+  await world({});
+  const client = server.as("ada");
+  const wanted = { id: crypto.randomUUID(), title: "Once", organization: null };
+  const made = await Promise.all([wanted, wanted].map((each) => client.createConversation(each)));
+  made.push(await client.createConversation(wanted));
+  expect(made.map(({ id }) => id)).toEqual([wanted.id, wanted.id, wanted.id]);
+  const all = await client.conversations();
+  expect(all.filter(({ title }) => title === "Once")).toHaveLength(1);
+  const id = wanted.id.toUpperCase();
+  await expect(client.createConversation({ ...wanted, id })).rejects.toMatchObject({
+    ...{ code: "invalid", message: expect.stringContaining("lowercase") },
+  });
+  await expect(server.as("ben").createConversation(wanted)).rejects.toMatchObject({
+    code: "conflict",
+  });
+});
+
 it.each(routes)("%s is there for whom it is for, and for nobody else", async (route) => {
   const { for: kind, gets, asking } = example(route);
   const { call, state } = await world({ asking });

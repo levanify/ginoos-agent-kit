@@ -10,6 +10,8 @@ Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/lev
   failed turn.
 - **The client gives up after 2 minutes** without a whole answer, or 5 for a message with images. The error is a
   `TimeoutError` and says that what was asked for may have been done. In the client for Effect it is `NoAnswer`.
+- **Asking again makes no second conversation.** Give `createConversation` an `id`, a UUID that you make. When you get no
+  answer, ask again with the same one, and you get the conversation that is there.
 - Commands that Claude Code leaves running end with their session, on Linux. On a Mac they still go on.
 - Old files are removed every hour, also after a round that went wrong. Before, such a round was the last one.
 - When a server answers an error with `null` as its JSON, the client says what the status was. It crashed before.
