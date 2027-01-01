@@ -3,6 +3,7 @@ import {
   fieldsOf,
   hasRecord,
   type Kind,
+  keysOf,
   nextAfter,
   type Schedule,
   type Table,
@@ -11,6 +12,7 @@ import {
 } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import type { BaseHost } from "../../host.ts";
 import { attempt } from "../../resource.ts";
 import { say, sayWhen } from "../../words/say.ts";
@@ -65,13 +67,12 @@ export function Trigger({
         <select
           className="ao-input"
           value={when}
-          onChange={(event) => {
-            const next = event.currentTarget.value as Workflow["when"];
+          onChange={whenChosen(keysOf(whens()), (next) =>
             change({
               when: next,
               ...(next === "schedule" && schedule === undefined ? { schedule: daily() } : {}),
-            });
-          }}
+            }),
+          )}
         >
           {Object.entries(whens()).map(([key, says]) => (
             <option key={key} value={key}>
@@ -184,9 +185,7 @@ function ScheduleEditor({
           <select
             className="ao-input"
             value={schedule.every}
-            onChange={(event) =>
-              change(startOf(event.currentTarget.value as Schedule["every"], schedule))
-            }
+            onChange={whenChosen(keysOf(everies()), (every) => change(startOf(every, schedule)))}
           >
             {Object.entries(everies()).map(([key, says]) => (
               <option key={key} value={key}>

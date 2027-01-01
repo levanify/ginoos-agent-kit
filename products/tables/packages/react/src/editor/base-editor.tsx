@@ -6,6 +6,7 @@ import {
   groupedPages,
   inOrder,
   isRefusal,
+  keysOf,
   type RawEdit,
   type Table,
   tablesFromSheets,
@@ -224,7 +225,7 @@ function Editor({
             />
           )}
         </div>
-        {(Object.keys(kinds) as Kind[]).map((kind) => (
+        {keysOf(kinds).map((kind) => (
           <section key={kind}>
             <header className="ao-row">
               <h2>{kinds[kind].name()}</h2>

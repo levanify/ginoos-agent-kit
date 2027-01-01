@@ -1,6 +1,6 @@
 import { nameOf } from "./cells.ts";
 import { type Base, fieldsOf, type Row, type Table } from "./model.ts";
-import { type Json, type Put, same } from "./tree.ts";
+import { isMany, type Json, type Put, same } from "./tree.ts";
 import { readable } from "./values.ts";
 
 const rowAt = (base: Base, table: string, id: string): Row | undefined =>
@@ -28,10 +28,10 @@ export function touchedBy(
       if (field.kind !== "link" || !field.holds) continue;
       const [was, is] = [before, after].map((base) => rowAt(base, table, record)?.values[field.id]);
       if (was === is) continue;
-      for (const id of Array.isArray(was) ? was : [])
-        if (!(Array.isArray(is) && is.includes(id))) touch(field.table, id);
-      for (const id of Array.isArray(is) ? is : [])
-        if (!(Array.isArray(was) && was.includes(id))) touch(field.table, id);
+      for (const id of isMany(was) ? was : [])
+        if (!(isMany(is) && is.includes(id))) touch(field.table, id);
+      for (const id of isMany(is) ? is : [])
+        if (!(isMany(was) && was.includes(id))) touch(field.table, id);
     }
   }
   return touched;

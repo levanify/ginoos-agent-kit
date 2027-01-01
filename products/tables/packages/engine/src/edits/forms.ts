@@ -338,11 +338,7 @@ export const formEdits = [
     (puts, { form: formName, ...input }) => {
       const old = find("form", puts.base.forms, formName);
       if (isRefusal(old)) return old;
-      const questions = mended(
-          puts.base,
-          old.table,
-          old.questions,
-        ) as unknown as FormParts["questions"],
+      const questions = mended(puts.base, old.table, old.questions),
         held = heldBy(
           ...old.questions.map((item) =>
             isSection(item) || !item.when ? undefined : asFilter(item.when),

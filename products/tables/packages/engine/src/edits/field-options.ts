@@ -1,6 +1,7 @@
 import { rulesIn } from "../filters.ts";
 import { parseFormula } from "../formula.ts";
 import {
+  asField,
   type Base,
   type Field,
   type FieldOf,
@@ -18,6 +19,7 @@ import { filterIn, type filterInput, heldBy } from "./rules.ts";
 
 /** Only the parts that say something. */
 export const given = <Parts extends object>(parts: Parts) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parts that are left are some of those that were given
   Object.fromEntries(
     Object.entries(parts).filter(([, part]) => part !== undefined && part !== null),
   ) as {
@@ -95,7 +97,7 @@ export function withOptions(
     ...(description === undefined || description === "" ? {} : { description }),
   };
   if (input.unique === true) {
-    if (fieldTakes(next.kind, "unique")) next = { ...next, unique: true } as Field;
+    if (fieldTakes(next.kind, "unique")) next = asField({ ...next, unique: true });
     else if (old === undefined || !("unique" in old) || old.unique !== true)
       return refuse(
         "invalid",
@@ -113,5 +115,5 @@ export function withOptions(
       : defaultIn(base, next, input.default)
     : refuse("invalid", `A ${next.kind} field takes no default`);
   if (isRefusal(value)) return isKept ? next : value;
-  return value === null ? next : ({ ...next, default: value } as Field);
+  return value === null ? next : asField({ ...next, default: value });
 }

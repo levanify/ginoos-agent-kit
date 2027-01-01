@@ -1,8 +1,8 @@
 import { Schema } from "effect";
-import { type Access, type Field, nameField, type Table } from "../model.ts";
+import { type Access, type Field, nameField, savedAs, type Table } from "../model.ts";
 import { atLeast, isRefusal, type Refusal, type Role, refuse, roles } from "../refusal.ts";
 import { list, text } from "../schema.ts";
-import { type Json, type Put, valueAt } from "../tree.ts";
+import { type Put, valueAt } from "../tree.ts";
 import { find } from "../values.ts";
 import { edit, type Puts, tableIn, tableKey } from "./edit.ts";
 
@@ -20,7 +20,7 @@ function tidy({ see, records, fields = {} }: Access): Access | undefined {
   };
 }
 const accessOf = (puts: Puts, table: string): Access =>
-  (puts.now(`tables/${table}/access`) ?? {}) as Access;
+  savedAs<"access">(puts.now(`tables/${table}/access`)) ?? {};
 const setRules = (puts: Puts, table: string, access: Access): void =>
   puts.set(`tables/${table}/access`, tidy(access) ?? null);
 const ruleOf = (puts: Puts, table: string, field: string): Rule | undefined =>
@@ -60,10 +60,7 @@ export function recallField(
   table: string,
   field: string,
 ): void {
-  const was = deleted.find(({ at }) => at === `tables/${table}/access`)?.before as
-      | Access
-      | null
-      | undefined,
+  const was = savedAs<"access">(deleted.find(({ at }) => at === `tables/${table}/access`)?.before),
     rule = was?.fields?.[field],
     now = accessOf(puts, table),
     named = was?.records?.by.includes(field) === true;
@@ -78,8 +75,8 @@ export function recallField(
     const [top, of, part, record, what, value] = at.split("/");
     if (top !== "tables" || of !== table || part !== "records" || value !== field || after !== null)
       continue;
-    const row = valueAt(puts.base as unknown as Json, `tables/${table}/records/${record}`);
-    if (row !== null && valueAt(row, `${what}`) !== null) puts.set(at, before as string);
+    const row = valueAt(puts.base, `tables/${table}/records/${record}`);
+    if (row !== null && valueAt(row, `${what}`) !== null) puts.set(at, before);
   }
 }
 /** A copy of a field is for the same people. */

@@ -228,7 +228,7 @@ export function FilesCell({
       className="at-cell-shown at-files-cell"
       {...takesFiles(mayEdit ? (chosen) => void addFiles(place, chosen) : undefined)}
       onDoubleClick={(event) => {
-        const thumb = (event.target as Element).closest(".at-thumb"),
+        const thumb = event.target instanceof Element ? event.target.closest(".at-thumb") : null,
           file = files.find(
             (_, at) => event.currentTarget.querySelectorAll(".at-thumb")[at] === thumb,
           );

@@ -1,10 +1,10 @@
 import {
   canType,
+  cellOf,
   type Field,
   fieldsOf,
   type Scope,
   type Table,
-  type Value,
   type Written,
 } from "@agent-tables/engine";
 import type { ReactNode } from "react";
@@ -149,7 +149,7 @@ export function WritesEditor({
                   field.kind === "date" ? { id, name: field.name, order: 0, kind: "text" } : field
                 }
                 value={written.value}
-                save={(value) => put({ value: (value ?? "") as Value })}
+                save={(value) => put({ value: cellOf(value) ?? "" })}
               />
             ) : (
               <span />

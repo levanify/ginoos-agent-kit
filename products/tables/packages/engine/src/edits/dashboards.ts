@@ -1,6 +1,7 @@
 /** Pages: dashboards, app pages and what is on them. */
 import { Schema } from "effect";
 import { rulesIn } from "../filters.ts";
+import { eachOf } from "../keys.ts";
 import {
   type Base,
   chartKinds,
@@ -15,7 +16,7 @@ import {
 } from "../model.ts";
 import { isRefusal, type Refusal, refuse, roles } from "../refusal.ts";
 import { list, text, trimmedText, whole, withDefault } from "../schema.ts";
-import { type Json, same } from "../tree.ts";
+import { same, treeOf } from "../tree.ts";
 import { find } from "../values.ts";
 import { chartIn, chartParts, chartSays, partsOfChart, strangePart } from "./chart-parts.ts";
 import { deleting } from "./deleting.ts";
@@ -86,9 +87,7 @@ type WidgetPart = Exclude<
 >;
 /** What can be set for each kind of widget, besides what they all have. */
 export const widgetParts: Readonly<Record<Widget["kind"], readonly WidgetPart[]>> = {
-  ...(Object.fromEntries(
-    Object.entries(partsOfChart).map(([kind, parts]) => [kind, [...parts, "follows"]]),
-  ) as unknown as Record<keyof typeof partsOfChart, readonly WidgetPart[]>),
+  ...eachOf(partsOfChart, (parts): readonly WidgetPart[] => [...parts, "follows"]),
   list: ["fields", "sorts", "top", "follows"],
   text: ["text", "extension"],
   ...partsOfPage,
@@ -168,7 +167,7 @@ function widgetsIn(
       was = old.find(({ id }) => id === input.id);
     if (was !== undefined) {
       const { place: _from, ...before } = was;
-      if (same(now as unknown as Json, before as unknown as Json))
+      if (same(treeOf(now), treeOf(before)))
         return input.place ? { ...before, place: input.place } : before;
     }
     const widget = widgetIn(base, input, context, held);

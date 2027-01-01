@@ -112,7 +112,7 @@ export const crowdLayer = Layer.effect(
       );
       return {
         organization: typeof row?.organization === "string" ? row.organization : null,
-        shares: sharesIn((row?.shares ?? []) as readonly object[]),
+        shares: sharesIn(row?.shares ?? []),
         there: knownRows(row?.there ?? []),
       } satisfies About;
     });
@@ -271,7 +271,9 @@ export const crowdLayer = Layer.effect(
     });
   }),
 );
-const sharesIn = (rows: readonly object[]): Share[] => shareRows(rows) as Share[];
+const sharesIn = (rows: unknown): Share[] =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only shares that Agent Access has read are written here
+  shareRows(rows) as Share[];
 const isNew = (at: number | undefined, now: number): boolean =>
   at !== undefined && now - at < fresh;
 /** People as records name them, from rows of the crowd. */

@@ -7,24 +7,21 @@ import { repeated, tooManyLinks } from "./edits/limits.ts";
 import { mostRecords } from "./edits/records.ts";
 import { mostTables } from "./edits/tables.ts";
 import { fitting } from "./edits/templates.ts";
+import { isKeyOf } from "./keys.ts";
 import {
   type Base,
-  type Comment,
   type Field,
-  type Form,
   fieldsOf,
   inOrder,
   isWorkedOut,
-  type Row,
   recordsOf,
+  savedAs,
   type Table,
   type Value,
-  type View,
-  type Workflow,
 } from "./model.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
 import { syncedProblem } from "./synced.ts";
-import { apply, inverse, type Json, type Put, valueAt } from "./tree.ts";
+import { apply, inverse, isMany, type Json, type Put, valueAt } from "./tree.ts";
 
 const inTrash = /^tables\/[^/]+(?:\/(?:records|fields|views)\/[^/]+)?$/;
 const parentOf = (place: string): string => place.split("/").slice(0, 2).join("/");
@@ -64,8 +61,8 @@ export function goneIn(puts: readonly Put[]): readonly string[] {
     if (place === parent) continue;
     if (gone.has(parent) || first.get(parent)?.before === null) gone.delete(place);
     else if (partOf(place) === "fields") {
-      const field = final.get(place)?.before as unknown as Field;
-      if (field.kind !== "link") continue;
+      const field = savedAs<"field">(final.get(place)?.before);
+      if (field?.kind !== "link") continue;
       const mirror = `tables/${field.table}/fields/${field.mirror}`;
       if (gone.has(`tables/${field.table}`)) gone.delete(place);
       else if (gone.has(mirror) && places.indexOf(mirror) < places.indexOf(place))
@@ -98,19 +95,19 @@ export function trashName(
   { place, puts }: Gone,
   table = base.tables[tableOf(place)],
 ): InTrash {
-  const part = partOf(place),
+  const part = partOf(place) ?? "tables",
     was = wasAt(puts, place);
-  const kind = trashKinds[(part ?? "tables") as keyof typeof trashKinds];
-  if (part !== "records") {
-    const { name } = was as unknown as Table | Field | View;
+  const kind = isKeyOf(trashKinds, part) ? trashKinds[part] : "table";
+  const row = part === "records" ? savedAs<"record">(was) : null;
+  if (row === null) {
+    const name = valueAt(was, "name");
     return {
       kind,
-      name,
-      ...(part === undefined ? {} : { table: table?.name ?? "a deleted table" }),
+      name: typeof name === "string" ? name : "Unnamed",
+      ...(part === "tables" ? {} : { table: table?.name ?? "a deleted table" }),
     };
   }
-  const row = was as unknown as Row,
-    of = table === undefined ? undefined : { ...table, records: { [row.id]: row } };
+  const of = table === undefined ? undefined : { ...table, records: { [row.id]: row } };
   return {
     kind,
     name: of === undefined ? "Unnamed" : nameOf({ ...base }, of, row.id),
@@ -118,15 +115,12 @@ export function trashName(
   };
 }
 
-const isThere = (base: Base, place: string): boolean =>
-  valueAt(base as unknown as Json, place) !== null;
+const isThere = (base: Base, place: string): boolean => valueAt(base, place) !== null;
 /** What a change took away under one heading, such as the comments of a record. */
-const goneUnder = <Item>(puts: readonly Put[], heading: string): readonly Item[] =>
-  puts
-    .filter(
-      ({ at, before, after }) => at.startsWith(`${heading}/`) && after === null && before !== null,
-    )
-    .map(({ before }) => before as unknown as Item);
+const goneUnder = (puts: readonly Put[], heading: string): readonly Json[] =>
+  puts.flatMap(({ at, before, after }) =>
+    at.startsWith(`${heading}/`) && after === null && before !== null ? [before] : [],
+  );
 const many = (count: number, what: string): string => `${count} ${what}${count === 1 ? "" : "s"}`;
 
 interface Back {
@@ -134,10 +128,12 @@ interface Back {
   /** Says what could not come back. */
   readonly miss: (what: string) => void;
 }
+const nothingLeft = () => refuse("not_there", "Nothing of it is left to bring back");
 function tableBack({ puts, miss }: Back, { place, puts: deleted }: Gone): Refusal | undefined {
   const { base } = puts,
-    was = wasAt(deleted, place) as unknown as Table,
+    was = savedAs<"table">(wasAt(deleted, place)),
     tables = inOrder(base.tables);
+  if (was === null) return nothingLeft();
   if (tables.length >= mostTables)
     return refuse("too_large", `A base holds at most ${mostTables} tables`);
   const name = freeName(tables, was.name),
@@ -150,7 +146,7 @@ function tableBack({ puts, miss }: Back, { place, puts: deleted }: Gone): Refusa
     }
     const target = base.tables[field.table],
       at = `tables/${field.table}/fields/${field.mirror}`,
-      mirror = wasAt(deleted, at) as unknown as Field | null;
+      mirror = savedAs<"field">(wasAt(deleted, at));
     if (target === undefined || mirror === null || isThere(base, at)) {
       miss(`The link ${field.name} of ${name}, because the table it led to is gone`);
       continue;
@@ -163,15 +159,21 @@ function tableBack({ puts, miss }: Back, { place, puts: deleted }: Gone): Refusa
     fields[field.id] = field;
   }
   puts.set(place, { ...was, name, fields });
-  for (const form of goneUnder<Form>(deleted, "forms"))
-    if (form.table === was.id && base.forms[form.id] === undefined)
+  for (const gone of goneUnder(deleted, "forms")) {
+    const form = savedAs<"form">(gone);
+    if (form?.table === was.id && base.forms[form.id] === undefined)
       puts.set(`forms/${form.id}`, form);
-  for (const workflow of goneUnder<Workflow>(deleted, "workflows"))
-    if (workflow.table === was.id && base.workflows[workflow.id] === undefined)
+  }
+  for (const gone of goneUnder(deleted, "workflows")) {
+    const workflow = savedAs<"workflow">(gone);
+    if (workflow?.table === was.id && base.workflows[workflow.id] === undefined)
       puts.set(`workflows/${workflow.id}`, workflow);
-  for (const comment of goneUnder<Comment>(deleted, "comments"))
-    if (comment.table === was.id && was.records[comment.record] !== undefined)
+  }
+  for (const gone of goneUnder(deleted, "comments")) {
+    const comment = savedAs<"comment">(gone);
+    if (comment?.table === was.id && was.records[comment.record] !== undefined)
       puts.set(`comments/${comment.id}`, comment);
+  }
   return undefined;
 }
 /** A field where it was, but not before the field that names the records, and under a name that is free. */
@@ -189,11 +191,13 @@ function oneFieldBack(
   table: Table,
 ): Refusal | undefined {
   const { base } = puts,
-    field = fieldBack(wasAt(deleted, place) as unknown as Field, fieldsOf(table));
+    was = savedAs<"field">(wasAt(deleted, place));
+  if (was === null) return nothingLeft();
+  const field = fieldBack(was, fieldsOf(table));
   puts.set(place, field);
   if (field.kind === "link") {
     const at = `tables/${field.table}/fields/${field.mirror}`,
-      mirror = wasAt(deleted, at) as unknown as Field | null,
+      mirror = savedAs<"field">(wasAt(deleted, at)),
       target = base.tables[field.table];
     if (target === undefined || mirror === null)
       return refuse(
@@ -228,8 +232,9 @@ function recordsBack(
   let most = rows.reduce((most, { number }) => Math.max(most, number), 0);
   const comments = new Set<readonly Put[]>();
   for (const { place, puts: deleted } of items) {
-    const was = wasAt(deleted, place) as unknown as Row,
-      values: Record<string, Value> = {},
+    const was = savedAs<"record">(wasAt(deleted, place));
+    if (was === null) return nothingLeft();
+    const values: Record<string, Value> = {},
       lost: string[] = [];
     for (const [id, value] of Object.entries(was.values)) {
       const field = table.fields[id];
@@ -240,10 +245,7 @@ function recordsBack(
       }
       const now = fitting(puts.base, table, { [id]: value })[0]?.[1];
       if (now !== undefined) values[id] = now;
-      if (
-        now === undefined ||
-        (Array.isArray(value) && Array.isArray(now) && now.length < value.length)
-      )
+      if (now === undefined || (isMany(value) && isMany(now) && now.length < value.length))
         lost.push(field.name);
     }
     const number = numbers.has(was.number) ? most + 1 : was.number;
@@ -258,9 +260,11 @@ function recordsBack(
   }
   const back = new Set(items.map(({ place }) => place));
   for (const deleted of comments)
-    for (const comment of goneUnder<Comment>(deleted, "comments"))
-      if (back.has(`tables/${comment.table}/records/${comment.record}`))
+    for (const gone of goneUnder(deleted, "comments")) {
+      const comment = savedAs<"comment">(gone);
+      if (comment !== null && back.has(`tables/${comment.table}/records/${comment.record}`))
         puts.set(`comments/${comment.id}`, comment);
+    }
   return undefined;
 }
 
@@ -312,7 +316,7 @@ export function broughtBack(base: Base, items: readonly Gone[]): BroughtBack | R
     const table = home(item);
     if (isRefusal(table)) return table;
     const no = step(({ puts }) => {
-      puts.set(item.place, wasAt(item.puts, item.place) as object);
+      puts.set(item.place, wasAt(item.puts, item.place));
       return undefined;
     });
     if (no !== undefined) return no;

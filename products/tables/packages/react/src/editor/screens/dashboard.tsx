@@ -19,7 +19,7 @@ import {
   type Widget,
   withPlace,
 } from "@agent-tables/engine";
-import { type CSSProperties, type PointerEvent, type ReactNode, useContext } from "react";
+import { type PointerEvent, type ReactNode, useContext } from "react";
 import { mayBuildIn } from "../../cells/base-now.ts";
 import { Markdown } from "../../cells/rich.tsx";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
@@ -41,8 +41,12 @@ import { draftOf, type FinishedWidget, finished } from "./widget-draft.ts";
 
 const gap = 14;
 const rowHeight = 52;
-const styleOf = ({ x, y, w, h }: Place) =>
-  ({ "--x": x + 1, "--y": y + 1, "--w": w, "--h": h }) as unknown as CSSProperties;
+const styleOf = ({ x, y, w, h }: Place): object => ({
+  "--x": x + 1,
+  "--y": y + 1,
+  "--w": w,
+  "--h": h,
+});
 /** What an arrow key does to a place. */
 const steps: Readonly<Record<string, readonly [across: number, down: number]>> = {
   ArrowLeft: [-1, 0],

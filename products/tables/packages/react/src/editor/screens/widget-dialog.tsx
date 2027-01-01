@@ -1,6 +1,15 @@
-import { type Base, type Dashboard, inOrder, needsRecord, type Widget } from "@agent-tables/engine";
+import {
+  type Base,
+  type Dashboard,
+  inOrder,
+  keysOf,
+  needsRecord,
+  type Widget,
+  withPart,
+} from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { Rules } from "../dialogs/rules.tsx";
 import { ChartParts, Choose, missingIn, TopInput } from "./chart-fields.tsx";
@@ -26,9 +35,7 @@ const groups = (): readonly (readonly [name: string, kinds: readonly Widget["kin
   [say("To work with"), ["review", "form", "button"]],
   [say("To read"), ["header", "text", "list", "number", "gauge", "pivot"]],
 ];
-const drawn = (Object.keys(kindNames()) as Widget["kind"][]).filter(
-  (kind) => !groups().some(([, all]) => all.includes(kind)),
-);
+const drawn = keysOf(kindNames()).filter((kind) => !groups().some(([, all]) => all.includes(kind)));
 
 export function WidgetDialog({
   base,
@@ -53,8 +60,7 @@ export function WidgetDialog({
   const change = (next: Partial<Draft>) => setDraft({ ...draft, ...next });
   /** Sets a part, or takes it away. */
   const set: SetPart = (part, value) => {
-    const { [part]: _was, ...rest } = draft;
-    setDraft((value === undefined ? rest : { ...rest, [part]: value }) as Draft);
+    setDraft(withPart(draft, part, value));
   };
   const missing = (): string | undefined => {
     if (kind === "button") {
@@ -110,11 +116,11 @@ export function WidgetDialog({
           <select
             className="ao-input"
             value={kind}
-            onChange={(event) => {
+            onChange={whenChosen(keysOf(kindNames()), (next) => {
               // Fields that a review shows may not be ones that a form can ask for, so each starts afresh.
               const { fields: _fields, ...rest } = draft;
-              setDraft({ ...rest, kind: event.currentTarget.value as Widget["kind"] });
-            }}
+              setDraft({ ...rest, kind: next });
+            })}
           >
             {[...groups(), [say("Charts"), drawn] as const].map(([name, kinds]) => (
               <optgroup key={name} label={name}>
@@ -170,6 +176,7 @@ export function WidgetDialog({
               base={base}
               table={table}
               draft={{ ...draft, kind }}
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a chart has these parts under the same names, which TypeScript cannot compare
               set={set as Parameters<typeof ChartParts>[0]["set"]}
             />
           ) : null}

@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { Database } from "@agent-kit/database/effect";
-import { type Base, filesNamed, flatView, type HeldFile, type Json } from "@agent-tables/engine";
+import { type Base, filesNamed, flatView, type HeldFile, treeOf } from "@agent-tables/engine";
 import { isoDateTime, stored, text } from "@agent-tables/engine/schema";
 import { Context, Effect, Layer, Schema } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
@@ -245,7 +245,7 @@ export const viewLinksLayer = ({
             base,
             text,
             print: createHash("sha256").update(text).digest("base64url"),
-            files: new Map(filesNamed(base as unknown as Json).map((file) => [file.id, file])),
+            files: new Map(filesNamed(treeOf(base)).map((file) => [file.id, file])),
           };
         known.delete(place);
         known.set(place, shown);

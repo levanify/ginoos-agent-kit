@@ -350,6 +350,7 @@ export function withFollows(
     if (isRefusal(review)) return review;
     const link = linkIn(base, widget, review, follows.link);
     if (isRefusal(link)) return link;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `linkIn` refused the kinds that follow nothing
     return {
       ...widget,
       follows: { widget: review.id, ...(link === undefined ? {} : { link }) },

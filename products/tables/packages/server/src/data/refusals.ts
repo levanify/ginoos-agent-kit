@@ -62,6 +62,7 @@ export const refuse = <const R extends Reason>(
   reason: R,
   message: string,
 ): Effect.Effect<never, InstanceType<(typeof byReason)[R]>> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the table gives the class of this reason
   Effect.fail(new byReason[reason]({ message }) as InstanceType<(typeof byReason)[R]>);
 /** Whether it is one of ours, and not that something else could not be reached. */
 export const isRefused = (error: Fails): error is Refused =>
@@ -70,4 +71,5 @@ export const isRefused = (error: Fails): error is Refused =>
 export const orRefuse = <T>(given: T | Refusal): Effect.Effect<Exclude<T, Refusal>, Refused> =>
   isRefusal(given)
     ? refuse(given.refused, given.message)
-    : Effect.succeed(given as Exclude<T, Refusal>);
+    : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what is no refusal, and the types cannot follow that while `T` is open
+      Effect.succeed(given as Exclude<T, Refusal>);

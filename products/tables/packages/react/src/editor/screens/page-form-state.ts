@@ -1,9 +1,8 @@
-import { type HeldFile, mostAsked, packFile } from "@agent-tables/engine";
+import { type HeldFile, mostAsked, packFile, textsIn } from "@agent-tables/engine";
 import type { Draft } from "../../cells/draft.tsx";
 import type { Update } from "../../program.ts";
 import { say } from "../../words/say.ts";
 
-type Packed = readonly string[];
 /** A form on a page while somebody fills it in. */
 export interface Model {
   readonly answers: Draft;
@@ -47,7 +46,7 @@ export const update: Update<Model, Message, Command> = (model, message) => {
     }
     case "files added": {
       const { field, files } = message,
-        before = (answers[field] ?? []) as Packed;
+        before = textsIn(answers[field]);
       return [
         {
           ...model,

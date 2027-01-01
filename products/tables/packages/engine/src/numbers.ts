@@ -3,7 +3,7 @@ export type DecimalSign = "." | ",";
 
 /** The sign that this number has before its decimals. Undefined where it can be read both ways, as 1,250 can. */
 function signIn(text: string): DecimalSign | undefined {
-  const marks = [...text].filter((letter) => letter === "." || letter === ","),
+  const marks = Array.from(text).filter((letter) => letter === "." || letter === ","),
     [first, second] = marks;
   if (first === undefined) return undefined;
   if (second === undefined)

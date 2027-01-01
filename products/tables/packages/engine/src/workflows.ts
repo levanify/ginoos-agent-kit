@@ -22,7 +22,7 @@ import { personName } from "./people.ts";
 import { dayOf, passesAll, query } from "./query.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
 import { recordDone } from "./report.ts";
-import { type Json, type Put, valueAt } from "./tree.ts";
+import { asWords, isMany, type Json, type Put, treeOf, valueAt } from "./tree.ts";
 import { readable, ruleField, valueIn } from "./values.ts";
 
 /** What a step did, or would do. */
@@ -399,14 +399,14 @@ class Work {
         for (const id of this.#recordsAt(at, only.of)) {
           const row = table.records[id],
             value = row === undefined ? undefined : cell(this.base, table, row, field);
-          if (!Array.isArray(value)) add(inWords(this.base, table, id, field));
+          if (!isMany(value)) add(inWords(this.base, table, id, field));
           else if (isPerson) for (const person of value) people.add(String(person));
-          else for (const one of value) add(String(one));
+          else for (const one of value) add(asWords(one));
         }
       } else if (only === undefined) add(this.#text(part, at));
       else {
         const value = this.#place(only, at);
-        if (Array.isArray(value)) for (const one of value) add(String(one));
+        if (isMany(value)) for (const one of value) add(asWords(one));
         else add(this.#say(only, at));
       }
     }
@@ -507,7 +507,7 @@ class Work {
         const row = source.records[record];
         if (row === undefined) return [];
         const to = link === undefined ? [record] : cell(this.base, source, row, link);
-        if (!Array.isArray(to) || to.length === 0) return [];
+        if (!isMany(to) || to.length === 0) return [];
         const values = this.#values(table, step.values, { line, of, record });
         return (to as readonly string[]).map((id) => ({ id, values }));
       }),
@@ -575,7 +575,7 @@ class Work {
                   : [
                       {
                         field: field.id,
-                        test: Array.isArray(value) ? ("anyOf" as const) : ("is" as const),
+                        test: isMany(value) ? ("anyOf" as const) : ("is" as const),
                         value,
                       },
                     ],
@@ -687,8 +687,7 @@ class Work {
         .join(", ");
     }
     const value = this.#place(place, at);
-    if (Array.isArray(value) && value.every((one) => typeof one !== "object"))
-      return value.join(", ");
+    if (isMany(value) && value.every((one) => typeof one !== "object")) return value.join(", ");
     return value === null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
   }
   #text(text: string, at: At): string {
@@ -712,7 +711,7 @@ class Work {
         : step.body === undefined
           ? JSON.stringify(this.#whole(line))
           : isJson(headers)
-            ? JSON.stringify(this.#json((jsonIn(step.body) ?? null) as Json, at))
+            ? JSON.stringify(this.#json(treeOf(jsonIn(step.body)), at))
             : fill(step.body, (place) => {
                 const text = this.#say(place, at);
                 return isForm ? encodeURIComponent(text.toWellFormed()) : text;
@@ -740,7 +739,7 @@ class Work {
       const only = onlyPlace(value);
       return only === undefined ? this.#text(value, at) : this.#place(only, at);
     }
-    if (Array.isArray(value)) return value.map((one: Json) => this.#json(one, at));
+    if (isMany(value)) return value.map((one: Json) => this.#json(one, at));
     return typeof value === "object" && value !== null
       ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, this.#json(one, at)]))
       : value;
@@ -779,7 +778,7 @@ const tooLong = (): Refusal =>
   );
 function inside(value: Json, path: readonly string[]): Json {
   let now: Json = value;
-  for (const key of path) now = Array.isArray(now) ? (now[Number(key)] ?? null) : valueAt(now, key);
+  for (const key of path) now = isMany(now) ? (now[Number(key)] ?? null) : valueAt(now, key);
   return now;
 }
 function inWords(base: Base, table: Table, id: string, field: Field): string {

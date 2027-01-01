@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import type { Base } from "./model.ts";
 import { int, list } from "./schema.ts";
-import { type Json, type Put, valueAt } from "./tree.ts";
+import { type Json, type Put, partsIn, valueAt } from "./tree.ts";
 
 /**
  * What a person can be told about. mention: a comment names them. reply: somebody answers in a thread they are
@@ -115,10 +115,10 @@ export function wroteIn(after: Base, puts: readonly Put[]): readonly Wrote[] {
     if (top !== "tables" || part !== "records") continue;
     if (what === "values" && field !== undefined) note(table, record, field, false, before, now);
     if (what !== undefined || now === null) continue;
-    const had = valueAt(before, "values") as Readonly<Record<string, Json>> | null,
-      has = (valueAt(now, "values") ?? {}) as Readonly<Record<string, Json>>;
-    for (const id of new Set([...Object.keys(had ?? {}), ...Object.keys(has)]))
-      note(table, record, id, before === null, had?.[id] ?? null, has[id] ?? null);
+    const had = partsIn(valueAt(before, "values")),
+      has = partsIn(valueAt(now, "values"));
+    for (const id of new Set([...Object.keys(had), ...Object.keys(has)]))
+      note(table, record, id, before === null, had[id] ?? null, has[id] ?? null);
   }
   return wrote;
 }

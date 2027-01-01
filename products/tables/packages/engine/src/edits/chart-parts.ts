@@ -127,12 +127,12 @@ export function chartIn(
   if (second !== undefined && second.id === by?.id)
     return refuse("invalid", `${said} is split by ${second.name} twice`);
   const isStacked = input.stacked === true || (kind === "area" && second !== undefined);
-  if (isStacked && !addsUp(measure as ChartWidget["measure"]))
+  if (isStacked && !addsUp(measure))
     return refuse(
       "invalid",
       `${said} cannot stack the ${measure.how}, because only counts and sums add up`,
     );
-  if (addUp.includes(kind) && !addsUp(measure as ChartWidget["measure"]))
+  if (addUp.includes(kind) && !addsUp(measure))
     return refuse(
       "invalid",
       `${said} cannot show the ${measure.how}, because only counts and sums add up`,

@@ -490,7 +490,7 @@ export function Grid({
           if (
             event.button !== 0 ||
             isWriting ||
-            (event.target as Element).closest("a, button") !== null
+            (event.target instanceof Element && event.target.closest("a, button") !== null)
           )
             return;
           tell({ is: "stop filling" });

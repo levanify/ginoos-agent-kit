@@ -1,5 +1,5 @@
 import { Database, type DatabaseError } from "@agent-kit/database/effect";
-import type { AiCell, Change } from "@agent-tables/engine";
+import { type AiCell, type Change, entriesOf } from "@agent-tables/engine";
 import { Context, Effect, Layer } from "effect";
 import { newId } from "../rules/tokens.ts";
 
@@ -170,11 +170,11 @@ export const aiAsksLayer = Layer.effect(
             gone.cell.push({ place, field, record: id });
         }
         let count = 0;
-        for (const [what, places] of Object.entries(gone))
+        for (const [what, places] of entriesOf(gone))
           if (places.length > 0)
             count += yield* db.run(
               `DELETE FROM ai_asks a USING json_to_recordset($2) AS p (place text, field text, record text, failed boolean)
-               WHERE a.base = $1 AND a.table_id = p.place AND ${settles[what as keyof typeof settles]}`,
+               WHERE a.base = $1 AND a.table_id = p.place AND ${settles[what]}`,
               [base, JSON.stringify(places)],
             );
         return count;

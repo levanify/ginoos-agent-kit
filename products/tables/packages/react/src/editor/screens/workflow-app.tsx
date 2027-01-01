@@ -1,6 +1,7 @@
 import { type AppName, appNames, apps, type Scope, type Step } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import type { BaseHost, Connection, Secrets } from "../../host.ts";
 import { attempt, type Resource, useResource } from "../../resource.ts";
 import { say, sayHeard } from "../../words/say.ts";
@@ -36,14 +37,9 @@ export function AppEditor({
           <select
             className="ao-input"
             value={step.app}
-            onChange={(event) =>
-              change({
-                ...step,
-                app: event.currentTarget.value as AppName,
-                connection: "",
-                fields: {},
-              })
-            }
+            onChange={whenChosen(appNames, (name) =>
+              change({ ...step, app: name, connection: "", fields: {} }),
+            )}
           >
             {appNames.map((name) => (
               <option key={name} value={name}>

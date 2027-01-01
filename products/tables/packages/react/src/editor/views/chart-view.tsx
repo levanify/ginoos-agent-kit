@@ -1,11 +1,14 @@
 import {
   type Base,
   type ChartWidget,
+  isKeyOf,
+  keysOf,
   lostInChart,
   partsOfChart,
   type Row,
   type Table,
   type ViewChart,
+  withPart,
 } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
@@ -25,9 +28,7 @@ import { kindNames } from "../screens/names.ts";
 import { RecordsDialog } from "../screens/record-list.tsx";
 import type { ViewProps } from "./grid.tsx";
 
-const kinds = (Object.keys(kindNames()) as (keyof ReturnType<typeof kindNames>)[]).filter(
-  (kind): kind is ViewChart["kind"] => kind in partsOfChart,
-);
+const kinds = keysOf(kindNames()).filter((kind) => isKeyOf(partsOfChart, kind));
 /** One chart of the records of a view. */
 export function ChartView({
   host,
@@ -143,18 +144,13 @@ function ChartDialog({
         says={say("Shown as")}
         value={draft.kind}
         options={kinds.map((one) => [one, kindNames()[one]])}
-        change={(next) =>
-          next !== undefined && setDraft({ ...draft, kind: next as ViewChart["kind"] })
-        }
+        change={(next) => next !== undefined && setDraft({ ...draft, kind: next })}
       />
       <ChartParts
         base={base}
         table={table}
         draft={draft}
-        set={(part, value) => {
-          const { [part]: _was, ...rest } = draft;
-          setDraft((value === undefined ? rest : { ...rest, [part]: value }) as ChartDraft);
-        }}
+        set={(part, value) => setDraft(withPart(draft, part, value))}
       />
       <span className="ao-quiet">
         {say("It draws the records that pass the filter of this view.")}

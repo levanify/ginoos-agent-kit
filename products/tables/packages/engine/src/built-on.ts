@@ -9,7 +9,7 @@ const optionsOf = (field: Field | undefined): readonly string[] =>
 function loses(base: Base, now: Field | undefined, then: Field | undefined, value: Value): boolean {
   if (then === undefined) return true;
   if (now?.kind !== then.kind) {
-    const read = isWorkedOut(then) ? undefined : valueIn(base, then, value as string);
+    const read = isWorkedOut(then) ? undefined : valueIn(base, then, value);
     return read === undefined || isRefusal(read) || !same(read, value);
   }
   const kept = optionsOf(then);

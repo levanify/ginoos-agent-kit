@@ -4,7 +4,9 @@ import {
   type Base,
   type barcodes,
   type Cell,
+  cellOf,
   type dateLooks,
+  entriesOf,
   type Field,
   type FieldOf,
   type Filter,
@@ -15,6 +17,7 @@ import {
   type Json,
   type Kind,
   keepRules,
+  keysOf,
   type Option,
   promptShown,
   rulesIn,
@@ -25,6 +28,7 @@ import {
 import type { ReactNode } from "react";
 import { typed, ValueInput } from "../../cells/input.tsx";
 import { ratingSigns } from "../../cells/show.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { Rules } from "./rules.tsx";
 
@@ -56,9 +60,10 @@ export interface Draft {
   /** With names in its prompt, and not IDs. */
   readonly ai: AiSetting | undefined;
 }
+const isKind = <K extends Kind>(field: Field | undefined, kind: K): field is FieldOf<K> =>
+  field?.kind === kind;
 export function draftOf(base: Base, table: Table, field: Field | undefined): Draft {
-  const is = <K extends Kind>(kind: K) =>
-      field?.kind === kind ? (field as FieldOf<K>) : undefined,
+  const is = <K extends Kind>(kind: K) => (isKind(field, kind) ? field : undefined),
     start = field !== undefined && "default" in field ? field.default : undefined,
     number = is("number"),
     counting = is("rollup") ?? is("lookup") ?? is("match") ?? is("link"),
@@ -198,12 +203,8 @@ function Choose<One extends string>({
   return (
     <label className="ao-field">
       {says}
-      <select
-        className="ao-input"
-        value={value}
-        onChange={(event) => change(event.currentTarget.value as One)}
-      >
-        {(Object.entries(among) as [One, string][]).map(([one, name]) => (
+      <select className="ao-input" value={value} onChange={whenChosen(keysOf(among), change)}>
+        {entriesOf(among).map(([one, name]) => (
           <option key={one} value={one}>
             {name}
           </option>
@@ -265,7 +266,7 @@ export function FieldParts({
       field={field}
       value={draft.start}
       isLive
-      save={(start) => change({ start: (start ?? undefined) as Cell })}
+      save={(start) => change({ start: cellOf(start) })}
     />
   );
   return (

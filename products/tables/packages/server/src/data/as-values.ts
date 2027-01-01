@@ -18,5 +18,7 @@ export const orNothing = <A, R>(
 /** The other way round, once the transaction is over. */
 export const unlessNo = <A>(given: A): Effect.Effect<Exclude<A, Refused>, Extract<A, Refused>> =>
   isNo(given)
-    ? Effect.fail(given as Extract<A, Refused>)
-    : Effect.succeed(given as Exclude<A, Refused>);
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `isNo` just said so, and the types cannot follow that while `A` is open
+      Effect.fail(given as Extract<A, Refused>)
+    : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same for what is no refusal
+      Effect.succeed(given as Exclude<A, Refused>);

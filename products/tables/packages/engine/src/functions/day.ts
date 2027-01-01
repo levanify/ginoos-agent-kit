@@ -1,3 +1,4 @@
+import { isKeyOf, keysOf } from "../keys.ts";
 import { asText, type Plain } from "./plain.ts";
 
 /*
@@ -137,11 +138,9 @@ const units = {
 export type Unit = keyof typeof units;
 export function unitOf(value: Plain | undefined): Unit | undefined {
   const text = asText(value).trim();
-  return Object.hasOwn(units, text)
-    ? (text as Unit)
-    : (Object.keys(units) as Unit[]).find((unit) =>
-        (units[unit] as readonly string[]).includes(text.toLowerCase()),
-      );
+  return isKeyOf(units, text)
+    ? text
+    : keysOf(units).find((unit) => units[unit].some((name) => name === text.toLowerCase()));
 }
 export const unitNames = Object.values(units)
   .map(([, many]) => many)

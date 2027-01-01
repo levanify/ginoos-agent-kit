@@ -85,7 +85,8 @@ export const numeric =
   (work: (...values: readonly number[]) => number) =>
   (args: readonly Plain[]): Worked => {
     const read = args.map(asNumber);
-    if (!read.includes(null)) return finite(work(...(read as readonly number[])));
+    const given = read.filter((value) => value !== null);
+    if (given.length === read.length) return finite(work(...given));
     return args.some((arg, at) => read[at] === null && !isBlank(arg)) ? undefined : null;
   };
 export function compare(a: Plain, b: Plain): number {

@@ -11,6 +11,7 @@ import {
   type Worked,
 } from "./functions/plain.ts";
 import { type Refusal, refuse } from "./refusal.ts";
+import { isMany } from "./tree.ts";
 
 export type Formula =
   | { readonly kind: "value"; readonly value: Plain }
@@ -238,7 +239,7 @@ export function work(formula: Formula, place: Place): Plain {
       );
     }
     const given = fn.over(args.map(list));
-    return Array.isArray(given) ? (given as readonly Plain[]) : noted(given as Worked);
+    return isMany(given) ? given : noted(given);
   }
   /** What a function gives, which is a list for some. */
   const spread = (part: Formula): Plain | readonly Plain[] => {
@@ -260,7 +261,7 @@ export function work(formula: Formula, place: Place): Plain {
       );
     }
     const value = spread(part);
-    return Array.isArray(value) ? noted(joined(value.map(asText), ", ")) : (value as Plain);
+    return isMany(value) ? noted(joined(value.map(asText), ", ")) : value;
   }
   const value = one(formula);
   return went.wrong === 2 ? errorShown : value;

@@ -13,7 +13,9 @@ const mostMemory = 32 * 1024 * 1024,
 /** What went wrong, with the line in the script. */
 function problemIn(error: unknown): string {
   if (typeof error !== "object" || error === null) return String(error).slice(0, 500);
-  const { name = "Error", message = "", stack = "" } = error as Readonly<Record<string, unknown>>;
+  const about: { readonly name?: unknown; readonly message?: unknown; readonly stack?: unknown } =
+      error,
+    { name = "Error", message = "", stack = "" } = about;
   const line = /\bscript:(\d+)/.exec(String(stack))?.[1],
     says =
       message === "interrupted"

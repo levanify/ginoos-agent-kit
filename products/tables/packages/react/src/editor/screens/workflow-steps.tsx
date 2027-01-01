@@ -8,6 +8,7 @@ import {
   sourceOf,
   stepLevels,
   type Table,
+  withPart,
 } from "@agent-tables/engine";
 import type { ReactNode } from "react";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
@@ -530,13 +531,10 @@ function StepEditor({
       );
   }
 }
-function withOf<One extends Step & { readonly of?: string | undefined }>(
+const withOf = <One extends Step & { readonly of?: string | undefined }>(
   step: One,
   of: string | undefined,
-): One {
-  const { of: _of, ...rest } = step;
-  return (of === undefined ? rest : { ...rest, of }) as One;
-}
+): One => withPart(step, "of", of);
 function FindOrder({
   table,
   sorts,

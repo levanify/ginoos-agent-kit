@@ -25,6 +25,7 @@ import { isRefusal, type Refusal, refuse } from "./refusal.ts";
 import { isZone } from "./schedule.ts";
 import { loosely } from "./schema.ts";
 import { withoutMark, withoutSource } from "./synced.ts";
+import { isMany } from "./tree.ts";
 import { valueIn } from "./values.ts";
 
 const file = Schema.Struct({
@@ -136,17 +137,17 @@ function bareView(table: Table, view: View): View {
     : { ...bare, colorBy: { conditions: colorBy.conditions.map((one) => withBare(table, one)) } };
 }
 /** Field IDs are never the same in two tables, so what a step writes is looked up in all of them. */
-function bareWrites<Writes extends Readonly<Record<string, Written>>>(
+function bareWrites(
   base: Base,
-  values: Writes,
-): Writes {
+  values: Readonly<Record<string, Written>>,
+): Readonly<Record<string, Written>> {
   const holder = (id: string) =>
     Object.values(base.tables).find(({ fields }) => fields[id] !== undefined);
   return Object.fromEntries(
     Object.entries(values).filter(
       ([id, written]) => !("value" in written) || leaves(holder(id), id),
     ),
-  ) as Writes;
+  );
 }
 /**
  * An address can be a key by itself, as with the web hooks of chat programs, so only its host is kept. Headers
@@ -373,10 +374,9 @@ export function baseFromFile(
 }
 /** The value as the field takes it from anybody. This is what keeps out addresses that a browser must not open. */
 function checked(base: Base, field: Field, value: Value): Value | null | Refusal {
-  if (!Array.isArray(value) && field.kind !== "choice")
-    return valueIn(base, field, value as string);
+  if (!isMany(value) && field.kind !== "choice") return valueIn(base, field, value);
   // What was linked or chosen may have been deleted. The base shows it as blank, and so does this.
-  const ids = (Array.isArray(value) ? value : [value]) as readonly string[];
+  const ids = isMany(value) ? value : [String(value)];
   if (field.kind === "link") {
     const there = base.tables[field.table]?.records ?? {};
     return field.holds ? ids.filter((id) => Object.hasOwn(there, id)) : null;
@@ -385,19 +385,19 @@ function checked(base: Base, field: Field, value: Value): Value | null | Refusal
     const there = ids.filter((id) => field.options.some((option) => option.id === id));
     return field.kind === "choice" ? (there[0] ?? null) : there;
   }
-  return valueIn(base, field, [...ids]);
+  return valueIn(base, field, ids);
 }
 /** What the shape alone does not say: IDs that match their places, and parts that point at each other. */
 function wrongIn(base: Base): string | undefined {
   const { zone, people: _people, app: _app, ...parts } = base;
   if (zone !== undefined && !isZone(zone)) return `there is no time zone ${zone}`;
   for (const [what, items] of Object.entries(parts))
-    for (const [id, item] of Object.entries(items as Base["tables"]))
+    for (const [id, item] of Object.entries<{ readonly id: string }>(items))
       if (item.id !== id) return `${what}/${id}`;
   if (Object.keys(base.tables).length > mostTables) return `more than ${mostTables} tables`;
   for (const table of Object.values(base.tables)) {
     for (const part of ["fields", "records", "views"] as const)
-      for (const [id, item] of Object.entries(table[part]))
+      for (const [id, item] of Object.entries<{ readonly id: string }>(table[part]))
         if (item.id !== id) return `${table.name}/${part}/${id}`;
     if (Object.keys(table.fields).length === 0) return `${table.name} has no fields`;
     if (Object.keys(table.views).length === 0) return `${table.name} has no views`;

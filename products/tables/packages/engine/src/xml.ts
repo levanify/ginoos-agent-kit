@@ -9,8 +9,8 @@ const plain = (text: string): string =>
   text.includes("&")
     ? text.replaceAll(
         /&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(\w{1,8}));/gi,
-        (all, hex?: string, number?: string, name = "") => {
-          if (hex === undefined && number === undefined) return named[name] ?? all;
+        (all, hex?: string, number?: string, name?: string) => {
+          if (hex === undefined && number === undefined) return named[name ?? ""] ?? all;
           const code = hex === undefined ? Number(number) : Number.parseInt(hex, 16);
           return code > 0x10ffff ? all : String.fromCodePoint(code);
         },

@@ -90,12 +90,12 @@ export const openBasesLayer = Layer.effect(
       return rows.map(changeIn);
     });
     const snapshot = Effect.fnUntraced(function* (base: string) {
-      const parts = yield* db.all(
+      const parts = yield* db.all<{ revision: unknown; bytes: Uint8Array }>(
         "SELECT revision, bytes FROM snapshots WHERE base = $1 ORDER BY part",
         [base],
       );
       if (parts[0] === undefined) return yield* Effect.die(new Error("This base has no snapshot"));
-      const bytes = Buffer.concat(parts.map(({ bytes }) => bytes as Uint8Array));
+      const bytes = Buffer.concat(parts.map(({ bytes }) => bytes));
       return { base: baseIn(fromJson(bytes.toString())), revision: Number(parts[0].revision) };
     });
 

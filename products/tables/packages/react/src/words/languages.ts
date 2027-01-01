@@ -1,3 +1,4 @@
+import { entriesOf } from "@agent-tables/engine";
 import { speak, type Words } from "./say.ts";
 
 /** Each list is loaded only when somebody chooses its language. */
@@ -17,10 +18,7 @@ const lists = {
 export type Language = keyof typeof lists;
 
 /** The languages that the editor speaks, under their own names. */
-export const languages = Object.entries(lists).map(([id, { name }]) => ({
-  id: id as Language,
-  name,
-}));
+export const languages = entriesOf(lists).map(([id, { name }]) => ({ id, name }));
 
 /** The language and its script, because who reads traditional Chinese may not read simplified. */
 function kindOf(tag: string): string | undefined {

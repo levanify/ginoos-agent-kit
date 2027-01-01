@@ -1,14 +1,15 @@
 import {
   type Base,
-  type Color,
   type ColorBy,
   colors,
   fieldsOf,
+  keysOf,
   type Table,
   type View,
 } from "@agent-tables/engine";
 import type { ReactNode } from "react";
 import { IconPress, Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { colorNames } from "../../words/names.ts";
 import { say } from "../../words/say.ts";
 import { Rules } from "../dialogs/rules.tsx";
@@ -31,7 +32,7 @@ export function HeightMenu({
 }): ReactNode {
   return (
     <div className="at-menu">
-      {(Object.keys(heights()) as (keyof ReturnType<typeof heights>)[]).map((height) => (
+      {keysOf(heights()).map((height) => (
         <button
           key={height}
           type="button"
@@ -105,7 +106,7 @@ export function ColorMenu({
               className="ao-input"
               aria-label={say("Color")}
               value={condition.color}
-              onChange={(event) => set(at, { color: event.currentTarget.value as Color })}
+              onChange={whenChosen(colors, (color) => set(at, { color }))}
             >
               {colors.map((color) => (
                 <option key={color} value={color}>

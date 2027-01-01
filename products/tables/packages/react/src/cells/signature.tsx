@@ -1,5 +1,6 @@
 import {
   type Cell,
+  cellOf,
   type FieldOf,
   type Ink,
   inkOf,
@@ -132,7 +133,7 @@ export function SignDialog({
   readonly save: (value: Json) => void;
   readonly close: () => void;
 }): ReactNode {
-  const [next, setNext] = useState<Json>((value as Json | undefined) ?? null);
+  const [next, setNext] = useState<Json>(value ?? null);
   return (
     <Dialog
       title={field.name}
@@ -142,7 +143,7 @@ export function SignDialog({
         close();
       }}
     >
-      <SignaturePad value={(next ?? undefined) as Cell} label={field.name} save={setNext} />
+      <SignaturePad value={cellOf(next)} label={field.name} save={setNext} />
     </Dialog>
   );
 }

@@ -301,7 +301,8 @@ function Placed({
         ArrowDown: [0, 1],
       },
       way = ways[event.key],
-      pin = pins.find(({ id }) => id === (event.target as HTMLElement).dataset.pin);
+      on = event.target instanceof HTMLElement ? event.target.dataset.pin : undefined,
+      pin = pins.find(({ id }) => id === on);
     if (way !== undefined && event.altKey && pin !== undefined && mayMove) {
       setLook(look);
       write(pin.id, { x: pin.x + (way[0] * 10) / whole, y: pin.y + (way[1] * 10) / whole });

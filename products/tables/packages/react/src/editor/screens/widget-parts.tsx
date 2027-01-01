@@ -3,6 +3,7 @@ import {
   type ButtonWidget,
   canAsk,
   canFill,
+  cellOf,
   colors,
   type Dashboard,
   type Deed,
@@ -10,6 +11,8 @@ import {
   fieldsOf,
   inOrder,
   isWorkedOut,
+  type Json,
+  keysOf,
   type ReviewWidget,
   type Table,
   type Value,
@@ -75,10 +78,10 @@ function WrittenValues({
   const fields = fieldsOf(table).filter(canFill);
   const inputFor = (field: Field) => {
     const value = values[field.id],
-      put = (next: unknown) =>
+      put = (next: Json | undefined) =>
         change({
           ...values,
-          [field.id]: (next ?? (field.kind === "checkbox" ? false : "")) as Value,
+          [field.id]: cellOf(next) ?? (field.kind === "checkbox" ? false : ""),
         });
     if (field.kind === "date")
       return (
@@ -103,7 +106,7 @@ function WrittenValues({
           </label>
         )}
         {isMe ? null : (
-          <DraftValue base={base} table={table} field={field} value={value as string} save={put} />
+          <DraftValue base={base} table={table} field={field} value={value} save={put} />
         )}
       </span>
     );
@@ -416,8 +419,8 @@ export function ButtonParts({
         <Choose
           says={say("What it does")}
           value={does?.kind}
-          options={(Object.keys(deeds) as Deed["kind"][]).map((kind) => [kind, deeds[kind].says()])}
-          change={(kind) => kind !== undefined && put(deeds[kind as Deed["kind"]].fresh)}
+          options={keysOf(deeds).map((kind) => [kind, deeds[kind].says()])}
+          change={(kind) => kind !== undefined && put(deeds[kind].fresh)}
         />
         {does?.kind === "run" ? (
           <Choose

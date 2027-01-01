@@ -1,4 +1,11 @@
-import type { Json, RawEdit, Refusal, Tried, Workflow } from "@agent-tables/engine";
+import {
+  type Json,
+  type RawEdit,
+  type Refusal,
+  type Tried,
+  treeOf,
+  type Workflow,
+} from "@agent-tables/engine";
 import type { BaseView } from "../../host.ts";
 import type { Update } from "../../program.ts";
 
@@ -38,7 +45,8 @@ export const start: Model = {
 /** Undefined for a text that is not JSON yet. */
 export function readData(text: string): { readonly data: Json } | undefined {
   try {
-    return { data: JSON.parse(text) as Json };
+    const data: unknown = JSON.parse(text);
+    return { data: treeOf(data) };
   } catch {
     return undefined;
   }

@@ -10,13 +10,14 @@ import {
   isChart,
   type Row,
   type Source,
+  savedAs,
   type Table,
   type Value,
   type View,
   type Widget,
 } from "./model.ts";
 import type { Role } from "./refusal.ts";
-import { type Json, type Put, same, valueAt } from "./tree.ts";
+import { isMany, type Json, type Put, same, treeOf, valueAt } from "./tree.ts";
 
 type Items<Item> = Readonly<Record<string, Item>>;
 type Ids = ReadonlySet<string>;
@@ -41,9 +42,10 @@ function withParts<Whole extends object>(
 ): Whole {
   const entries = Object.entries(parts).filter(([, part]) => part !== undefined);
   return entries.length === Object.keys(whole).length &&
-    entries.every(([name, part]) => whole[name as keyof Whole] === part)
+    entries.every(([name, part]) => valueAt(whole, name) === part)
     ? whole
-    : (Object.fromEntries(entries) as Whole);
+    : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has every part that is not undefined
+      (Object.fromEntries(entries) as Whole);
 }
 
 const mentioned = new WeakMap<object, readonly string[]>();
@@ -214,7 +216,7 @@ export function makerNames(whole: Base, seen: Pick<Base, "forms" | "workflows">)
     [whole.forms, seen.forms, "A form"],
     [whole.workflows, seen.workflows, "A workflow"],
   ] as const)
-    for (const { id, name } of Object.values(all))
+    for (const { id, name } of Object.values<{ readonly id: string; readonly name: string }>(all))
       if (left[id] === undefined) names.set(name, says).set(`AI for ${name}`, "AI");
       else known.add(name);
   const agents = people.map(({ name }) => ` for ${name}`),
@@ -246,14 +248,10 @@ function through(row: Row, { fields, links, names }: Lens): Row {
   const values = kept<Value>(row.values, (value, id) => {
     // Also values of fields that are deleted: nobody knows any more who could see them.
     if (fields?.has(id) === false) return undefined;
-    const seen = Array.isArray(value) ? links.find(([field]) => field === id)?.[1] : undefined;
-    if (seen === undefined) return value;
-    const ids = (value as readonly string[]).filter((one) => seen.has(one));
-    return ids.length === 0
-      ? undefined
-      : ids.length === (value as readonly string[]).length
-        ? value
-        : ids;
+    const seen = links.find(([field]) => field === id)?.[1];
+    if (seen === undefined || !isMany(value)) return value;
+    const ids = value.filter((one) => seen.has(one));
+    return ids.length === 0 ? undefined : ids.length === value.length ? value : ids;
   });
   const named = <Note extends { readonly by: string }>(note: Note): Note => {
     const by = names.of(note.by);
@@ -587,14 +585,10 @@ function widgetLeft(rules: Rules, widget: Widget): Widget | undefined {
   const some = <Item extends object>(items: readonly Item[]): readonly Item[] =>
     items.every(isLeft) ? items : items.filter(isLeft);
   if (widget.kind === "review") {
-    const { fields, buttons, ...rest } = widget;
-    return rules.restsOnHidden(rest)
-      ? undefined
-      : withParts(widget, {
-          ...rest,
-          fields: some(fields),
-          buttons: buttons && some(buttons),
-        } as Required<typeof widget>);
+    const { fields, buttons, ...rest } = widget,
+      left = { fields: some(fields), ...(buttons === undefined ? {} : { buttons: some(buttons) }) };
+    if (rules.restsOnHidden(rest)) return undefined;
+    return left.fields === fields && left.buttons === buttons ? widget : { ...widget, ...left };
   }
   if (widget.kind !== "list" || widget.fields === undefined)
     return rules.restsOnHidden(widget) ? undefined : widget;
@@ -700,7 +694,7 @@ export function between(was: unknown, is: unknown, at: readonly string[] = []): 
   const look = (before: unknown, after: unknown, place: readonly string[]): void => {
     if (before === after) return;
     if (!branch(before) || !branch(after) || isOne(place)) {
-      const [left, right] = [(before ?? null) as Json, (after ?? null) as Json];
+      const [left, right] = [treeOf(before), treeOf(after)];
       if (!same(left, right)) puts.push({ at: place.join("/"), before: left, after: right });
       return;
     }
@@ -723,19 +717,16 @@ export function isAboutOthersViews(
   person: string,
   ...bases: readonly Base[]
 ): boolean {
-  const isTheirs = (view: unknown) => {
-    const owner = (view as View | null | undefined)?.owner;
-    return owner !== undefined && owner !== person;
-  };
+  const isTheirs = (view: View | null) => view?.owner !== undefined && view.owner !== person;
   return puts.some(({ at, before, after }) => {
     const [top, table = "", part, view = "", inside] = at.split("/");
     if (top !== "tables") return false;
     if (part === undefined)
       return [before, after].some((one) =>
-        Object.values((one as unknown as Table | null)?.views ?? {}).some(isTheirs),
+        Object.values(savedAs<"table">(one)?.views ?? {}).some(isTheirs),
       );
     if (part !== "views") return false;
-    if (inside === undefined) return isTheirs(before) || isTheirs(after);
+    if (inside === undefined) return [before, after].some((one) => isTheirs(savedAs<"view">(one)));
     const all = bases.flatMap((base) => base.tables[table]?.views[view] ?? []);
     // One that is gone by now could have been anybody's.
     return all.length === 0 || all.some(isTheirs);

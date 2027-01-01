@@ -11,7 +11,7 @@ import {
   type Table,
 } from "./model.ts";
 import { isRefusal, type Role } from "./refusal.ts";
-import { type Json, same } from "./tree.ts";
+import { same, treeOf } from "./tree.ts";
 
 /** A view that has a public link. The link works while the person behind it sees all of the base. */
 export interface LinkedView {
@@ -50,7 +50,7 @@ function sameButRecords(before: Base, after: Base): boolean {
     })
   );
 }
-const alike = (a: unknown, b: unknown): boolean => same((a ?? null) as Json, (b ?? null) as Json);
+const alike = (a: unknown, b: unknown): boolean => same(treeOf(a), treeOf(b));
 const isLater = (was: number | undefined, is: number | undefined): boolean =>
   was !== undefined && (is === undefined || is > was);
 const timeOf = (text: string | undefined): number | undefined =>

@@ -1,13 +1,16 @@
 import { type Access, type Base, canType, type Field, type Table } from "./model.ts";
 import { atLeast, type Role } from "./refusal.ts";
-import { type Json, same } from "./tree.ts";
+import { same, treeOf } from "./tree.ts";
 
 /** Whether a rule keeps this role out. */
 export const binds = (lowest: Role | undefined, role: Role): boolean =>
   lowest !== undefined && !atLeast(role, lowest);
 
 /** Whether somebody with this role may not see or change everything. They then change records, and not how the base is built. */
-export const isLimited = (base: Base, role: Role): boolean =>
+export const isLimited = (
+  base: { readonly tables: Readonly<Record<string, Pick<Table, "access">>> },
+  role: Role,
+): boolean =>
   role !== "owner" &&
   Object.values(base.tables).some(
     ({ access }) =>
@@ -49,6 +52,6 @@ export function sameRules(before: Base, after: Base): boolean {
             },
       fields: Object.fromEntries(Object.entries(fields).filter(([id]) => inBoth(id))),
     });
-    return same(plain(was.access) as unknown as Json, plain(is.access) as unknown as Json);
+    return same(treeOf(plain(was.access)), treeOf(plain(is.access)));
   });
 }

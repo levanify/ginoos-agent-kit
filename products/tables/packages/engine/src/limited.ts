@@ -3,10 +3,10 @@ import { type Change, type Done, type RawEdit, step, undoOf, whichOf } from "./c
 import { type Context, Puts } from "./edits/edit.ts";
 import { noteChange, startsOf } from "./edits/keeping.ts";
 import { repeated, tooManyLinks } from "./edits/limits.ts";
-import type { Base, Field, Row, Table, View } from "./model.ts";
+import { type Base, type Field, savedAs, type Table } from "./model.ts";
 import { isRefusal, type Refusal, type Role, refuse } from "./refusal.ts";
 import type { Both } from "./sight.ts";
-import { apply, type Json, type Put, same, valueAt } from "./tree.ts";
+import { apply, type Json, type Put, partsIn, same, textsIn, treeOf, valueAt } from "./tree.ts";
 import { find } from "./values.ts";
 
 const building = () =>
@@ -17,7 +17,7 @@ const building = () =>
 const lockedField = ({ name }: Field) =>
   refuse("not_allowed", `You cannot change ${name}. An owner can say who may`);
 const isTheirs = (view: Json | undefined, person: string): boolean =>
-  (view as unknown as View | null | undefined)?.owner === person;
+  savedAs<"view">(view)?.owner === person;
 
 /**
  * What is left of one edit by somebody who may not see or change everything: only records, comments and their own
@@ -35,9 +35,7 @@ function permitted(
   if (edit === "addFromTemplate") {
     // The template itself may fill such a field, like a default does.
     const table = find("table", base.tables, String(input.table));
-    for (const name of isRefusal(table)
-      ? []
-      : Object.keys((input.values as object | undefined) ?? {})) {
+    for (const name of isRefusal(table) ? [] : Object.keys(partsIn(treeOf(input.values)))) {
       const field = isRefusal(table) ? table : find("field", table.fields, name);
       if (!isRefusal(field) && !isRefusal(table) && isLocked(table, field))
         return lockedField(field);
@@ -45,11 +43,10 @@ function permitted(
   }
   const isOwnView = (at: string): boolean => {
     const place = at.split("/").slice(0, 4).join("/"),
-      put = puts.find((one) => one.at === place),
-      now = valueAt(base as unknown as Json, place);
+      after = puts.find((one) => one.at === place)?.after ?? null,
+      now = valueAt(base, place);
     return (
-      (now === null || isTheirs(now, context.by)) &&
-      (put === undefined || put.after === null || isTheirs(put.after, context.by))
+      (now === null || isTheirs(now, context.by)) && (after === null || isTheirs(after, context.by))
     );
   };
   const left: Put[] = [];
@@ -80,26 +77,25 @@ function permitted(
       left.push(put);
       continue;
     }
-    const row = put.after as unknown as Row,
-      starts = new Map(startsOf(new Puts(base), table, context)),
+    const row = savedAs<"record">(put.after);
+    if (row === null) continue;
+    const starts = new Map(startsOf(new Puts(base), table, context)),
       values = { ...row.values };
     for (const field of Object.values(table.fields)) {
       if (!isLocked(table, field)) continue;
       const start = starts.get(field.id);
-      if (same(values[field.id] as Json | undefined, start as Json | undefined)) continue;
+      if (same(values[field.id], start)) continue;
       if (edit !== "duplicateRecords") return lockedField(field);
       if (start === undefined) delete values[field.id];
       else values[field.id] = start;
     }
-    left.push({ ...put, after: { ...row, values } as unknown as Json });
+    left.push({ ...put, after: treeOf({ ...row, values }) });
   }
   return left;
 }
 
 const idTaken = () =>
   refuse("invalid", "One of the IDs cannot be used. Leave them out to get new ones");
-const listOf = (value: Json | undefined): readonly string[] =>
-  Array.isArray(value) ? (value as readonly string[]) : [];
 /** The same steps for the whole base. What the person does not see is kept as it is, and gets what is new for it. */
 function carried(
   { whole, seen }: Both,
@@ -133,10 +129,10 @@ function carried(
       at.split("/").length === (top === "comments" ? 2 : 4)
     )
       return idTaken();
+    const row = what === undefined ? savedAs<"record">(after) : null;
     if (table === undefined || part !== "records") puts.set(at, after);
-    else if (what === undefined && after !== null) {
-      const row = after as unknown as Row,
-        end = endOf(table),
+    else if (row !== null) {
+      const end = endOf(table),
         known = seen.tables[tableId]?.fields ?? {},
         starts = startsOf(puts, table, context).filter(([field]) => known[field] === undefined);
       const isLast = row.order > end.seen;
@@ -149,10 +145,10 @@ function carried(
       });
     } else if (what === "values") {
       const field = table.fields[value];
-      const had = field?.kind === "link" ? listOf(before) : [],
+      const had = field?.kind === "link" ? textsIn(before) : [],
         // Links to records that they do not see stay, and they do not get to know of them.
-        all = field?.kind === "link" ? listOf(puts.now(at)) : [],
-        wanted = listOf(after),
+        all = field?.kind === "link" ? textsIn(puts.now(at)) : [],
+        wanted = textsIn(after),
         kept = all.filter((one) => wanted.includes(one) || !had.includes(one));
       if (field?.kind === "link") {
         const next = [...kept, ...wanted.filter((one) => !kept.includes(one))];
@@ -162,8 +158,7 @@ function carried(
         about = changed.get(place) ?? ([table, id, []] as const);
       about[2].push(value);
       changed.set(place, about);
-    } else if (what === "stamps")
-      puts.set(at, { ...(puts.now(at) as object | null), ...(after as object | null) });
+    } else if (what === "stamps") puts.set(at, { ...partsIn(puts.now(at)), ...partsIn(after) });
     else puts.set(at, after);
   }
   // A field that they do not see can watch what they changed.
@@ -182,7 +177,7 @@ function mergedWhole(
   const table = find("table", seen.tables, String(edit.table));
   if (isRefusal(table)) return table;
   const take: Record<string, unknown> = {};
-  for (const [name, from] of Object.entries((edit.take as object | undefined) ?? {})) {
+  for (const [name, from] of Object.entries(partsIn(treeOf(edit.take)))) {
     const field = find("field", table.fields, name);
     if (isRefusal(field)) return field;
     take[field.id] = from;
@@ -197,10 +192,8 @@ const inSight = (seen: Base, puts: readonly Put[]): readonly Put[] =>
     if (top !== "tables" || part !== "records" || put.after === null) return [];
     if (what === "values") return fields[value] === undefined ? [] : [put];
     if (what !== undefined) return [];
-    return Object.entries((put.after as unknown as Row).values).flatMap(([field, after]) =>
-      fields[field] === undefined
-        ? []
-        : [{ at: `${put.at}/values/${field}`, before: null, after: after as Json }],
+    return Object.entries(partsIn(valueAt(put.after, "values"))).flatMap(([field, after]) =>
+      fields[field] === undefined ? [] : [{ at: `${put.at}/values/${field}`, before: null, after }],
     );
   });
 

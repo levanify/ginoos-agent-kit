@@ -53,7 +53,7 @@ const isDate = (field: Field) => field.kind === "date" || field.kind === "madeAt
 const fieldIn = (table: Table, id: string | undefined): Field | undefined =>
   id === undefined ? undefined : table.fields[id];
 /** Only amounts that add up can stand on top of each other. */
-export const addsUp = ({ how }: Measure): boolean => how === "count" || how === "sum";
+export const addsUp = ({ how }: Pick<Measure, "how">): boolean => how === "count" || how === "sum";
 
 /** The records behind a widget: those that pass its own filter and the one of the whole dashboard. */
 export function rowsOf(

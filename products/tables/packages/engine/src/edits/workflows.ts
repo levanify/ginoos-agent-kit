@@ -294,9 +294,8 @@ function writesIn(
     } else {
       const wanted =
         typeof given === "object" && "value" in given ? given.value : (given as typeof value.Type);
-      const day = dayOf(wanted);
-      const read =
-        day !== undefined && field.kind === "date" ? String(wanted) : valueIn(base, field, wanted);
+      const isDay = field.kind === "date" && dayOf(wanted) !== undefined;
+      const read = isDay && typeof wanted === "string" ? wanted : valueIn(base, field, wanted);
       if (isRefusal(read)) return read;
       writes[field.id] = { value: read ?? "" };
     }

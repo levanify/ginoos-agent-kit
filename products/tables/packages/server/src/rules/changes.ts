@@ -7,6 +7,7 @@ import {
   type Done,
   inverse,
   isRefusal,
+  type Json,
   mentionsIn,
   type Put,
   type RawEdit,
@@ -15,9 +16,11 @@ import {
   refuse,
   request,
   sameRules,
+  savedAs,
   type Table,
   takenBack,
   type trashName,
+  valueAt,
 } from "@agent-tables/engine";
 
 /** What was deleted, newest first. */
@@ -70,26 +73,19 @@ export const withSameRules = (role: Role, before: Base, done: Done | Refusal): D
 export const rulesIn = (puts: readonly Put[]): readonly NonNullable<Table["access"]>[] =>
   puts.flatMap(({ at, before, after }) =>
     [before, after].flatMap((one) => {
-      const part = one as unknown as Table | null,
-        access = at.endsWith("/access")
-          ? (one as unknown as Table["access"] | null)
-          : /^tables\/[^/]+$/.test(at)
-            ? part?.access
-            : null;
+      const access = at.endsWith("/access")
+        ? savedAs<"access">(one)
+        : /^tables\/[^/]+$/.test(at)
+          ? savedAs<"table">(one)?.access
+          : null;
       return access ?? [];
     }),
   );
-export const isTheirs = (view: unknown, person: string): boolean => {
-  const owner = (view as { readonly owner?: string } | null)?.owner;
+export const isTheirs = (view: Json, person: string): boolean => {
+  const owner = savedAs<"view">(view)?.owner;
   return owner !== undefined && owner !== person;
 };
-export const isGone = (base: Base, place: string): boolean => {
-  const [, table = "", part, id = ""] = place.split("/"),
-    now = base.tables[table];
-  return (
-    (part === undefined ? now : now?.[part as "records" | "fields" | "views"][id]) === undefined
-  );
-};
+export const isGone = (base: Base, place: string): boolean => valueAt(base, place) === null;
 /** The people that a change names in comments, and that were not named there before. */
 export function newlyMentioned(before: Base, after: Base, puts: readonly Put[]): readonly string[] {
   const comments = new Set(

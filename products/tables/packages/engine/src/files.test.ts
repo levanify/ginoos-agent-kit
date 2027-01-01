@@ -234,7 +234,7 @@ test("content decides what is a picture, and how large it is", () => {
   const bytes = (...parts: readonly (string | readonly number[])[]) =>
     Uint8Array.from(
       parts.flatMap((part) =>
-        typeof part === "string" ? [...part].map((one) => one.charCodeAt(0)) : part,
+        typeof part === "string" ? Array.from(part).map((one) => one.charCodeAt(0)) : part,
       ),
     );
   const png = bytes("\x89PNG\r\n\x1A\n", [0, 0, 0, 13], "IHDR", [0, 0, 1, 0, 0, 0, 0, 200]);

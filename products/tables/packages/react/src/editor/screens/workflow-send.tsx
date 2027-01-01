@@ -1,6 +1,7 @@
 import { methods, type Scope, type Step } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { IconPress, Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import type { BaseHost, Secrets } from "../../host.ts";
 import { attempt } from "../../resource.ts";
 import { say } from "../../words/say.ts";
@@ -38,9 +39,7 @@ export function SendEditor({
         <select
           className="ao-input"
           value={method}
-          onChange={(event) =>
-            change({ ...step, method: event.currentTarget.value as (typeof methods)[number] })
-          }
+          onChange={whenChosen(methods, (next) => change({ ...step, method: next }))}
         >
           {methods.map((one) => (
             <option key={one}>{one}</option>

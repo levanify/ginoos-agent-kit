@@ -79,5 +79,6 @@ export function inputOf<Shape extends Fields>(
 ): Schema.Codec<Schema.Struct.Type<Shape>, unknown> {
   const all = Object.keys(shape).length === 0 ? nothing : Schema.Struct(shape);
   // The compiler cannot see through fields that it does not know yet. None of them needs a service to be read.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as said above
   return all as Schema.Top as Schema.Codec<Schema.Struct.Type<Shape>, unknown>;
 }

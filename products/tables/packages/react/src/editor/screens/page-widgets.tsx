@@ -2,6 +2,7 @@ import {
   atLeast,
   type Base,
   type ButtonWidget,
+  cellOf,
   type Dashboard,
   type FormWidget,
   filesIn,
@@ -257,12 +258,12 @@ export function FormShow({
     locked = isEditor ? lockedOf(table, sets, mayWrite) : undefined,
     mayEdit = isEditor && locked === undefined,
     isWaiting = widget.follows !== undefined && only?.record === undefined;
-  const filesOf = (id: string) => filesIn(answers[id] as Value | undefined);
+  const filesOf = (id: string) => filesIn(cellOf(answers[id]));
   const send = () => {
     if (asked.some((one) => one.required && one.isBlank)) return tell({ is: "not whole" });
     const given = Object.fromEntries(
         asked.flatMap(({ field, isBlank }) =>
-          isBlank ? [] : [[field.id, answers[field.id] as Json]],
+          isBlank ? [] : [[field.id, answers[field.id] ?? null]],
         ),
       ),
       values = {

@@ -121,13 +121,19 @@ type Needs<Asks extends readonly Asking<unknown>[]> =
   Asks[number] extends Asking<infer R> ? R : never;
 /** Several of them as one list, which needs whatever any of them needs. */
 export const together = <const Asks extends readonly Asking<unknown>[]>(...asks: Asks) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- whatever one of them needs, all of them may ask for
   asks as readonly Asking<unknown>[] as readonly Asking<Needs<Asks>>[];
 
 const paramsIn = <Path extends string>(path: Path, params: Texts) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the names are the ones that the address has in it
   Object.fromEntries(
     [...path.matchAll(/:(\w+)/g)].map(([, name = ""]) => [name, params[name] ?? ""]),
   ) as At<Path>["params"];
 
+/** Instead of a body or query where the definition has none. Then its type is undefined, as `AskingBy` says. */
+const nothing = <Given>(): Effect.Effect<Given> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the types cannot follow that while `Given` is open
+  Effect.succeed(undefined as Given);
 const askingBy =
   <By, Who>(who: Effect.Effect<By, never, Who>): AskingBy<By, Who> =>
   <const Path extends Address, Body, Query, First, Limits, R>(
@@ -138,10 +144,10 @@ const askingBy =
     const { method, path, first, limit, body, isExact, query, run } = definition;
     const bodyIn = (text: string) =>
       body === undefined
-        ? Effect.succeed(undefined as Body)
+        ? nothing<Body>()
         : Effect.flatMap(parsed(text), (given) => (isExact ? exactly : known)(body, given));
     const queryIn = (given: Texts) =>
-      query === undefined ? Effect.succeed(undefined as Query) : known(query, given);
+      query === undefined ? nothing<Query>() : known(query, given);
     return {
       method,
       path,

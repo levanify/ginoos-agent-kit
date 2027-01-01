@@ -17,6 +17,7 @@ import {
 import { placeIn, pointOf } from "../places.ts";
 import { isRefusal, type Refusal, refuse } from "../refusal.ts";
 import { list, withDefault } from "../schema.ts";
+import { isMany } from "../tree.ts";
 import { dateIn, find, ruleField, valueIn } from "../values.ts";
 import { each, fieldKey } from "./edit.ts";
 
@@ -83,13 +84,15 @@ function endIn(
     if (readWhen(text) !== undefined || dateIn(text, false) === text) return text;
   }
   const read = (one: Value) => {
-    const found = valueIn(base, field, one as string);
+    const found = valueIn(base, field, one);
     return isRefusal(found) && held.has(one) ? one : found;
   };
   if (field.kind !== "choice" && !isList(field)) return read(given);
-  const ids = each(Array.isArray(given) ? (given as readonly string[]) : [given], read);
+  const ids = each(isMany(given) ? given : [given], read);
   if (isRefusal(ids)) return ids;
-  const list = [...new Set(ids.flatMap((one) => (one === null ? [] : one)) as string[])];
+  const list = [
+    ...new Set(ids.flatMap((one) => (one === null ? [] : isMany(one) ? one : [String(one)]))),
+  ];
   if (list.length === 0) return null;
   return field.kind === "choice" && !isListTest(test) && !Array.isArray(given)
     ? (list[0] ?? null)
@@ -130,7 +133,7 @@ function nearIn(
   value: Value | undefined,
   to: Value | undefined,
 ): Rule | Refusal {
-  const middle = value === undefined || value === "" ? undefined : (placeIn(value as string) ?? ""),
+  const middle = value === undefined || value === "" ? undefined : (placeIn(value) ?? ""),
     far = to === undefined || to === "" ? undefined : Number(to);
   if (middle !== undefined && pointOf(middle) === undefined)
     return refuse(

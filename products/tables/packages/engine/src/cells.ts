@@ -26,6 +26,7 @@ import { authorName, personName } from "./people.ts";
 import { passesAll } from "./query.ts";
 import { isRefusal } from "./refusal.ts";
 import { aheadOf } from "./schedule.ts";
+import { isMany } from "./tree.ts";
 
 /** What a cell holds, worked out if nobody types it. Undefined is blank. */
 export type Cell = Value | undefined;
@@ -51,7 +52,7 @@ function linksTo(source: Table, field: string): ReadonlyMap<string, readonly str
     const found = new Map<string, string[]>();
     for (const row of recordsOf(source)) {
       const to = row.values[field];
-      if (!Array.isArray(to)) continue;
+      if (!isMany(to)) continue;
       for (const id of to) {
         const list = found.get(id);
         if (list === undefined) found.set(id, [row.id]);
@@ -68,10 +69,10 @@ export function linked(base: Base, field: FieldOf<"link">, row: Row): readonly s
   if (target === undefined) return [];
   if (!field.holds) return linksTo(target, field.mirror).get(row.id) ?? [];
   const to = row.values[field.id];
-  return Array.isArray(to) ? to.filter((id) => target.records[id] !== undefined) : [];
+  return isMany(to) ? to.filter((id) => target.records[id] !== undefined) : [];
 }
 export const optionsIn = (field: FieldOf<"choice" | "choices">, value: Cell): readonly Option[] => {
-  const ids = Array.isArray(value) ? value : [value];
+  const ids = isMany(value) ? value : [value];
   return field.options.filter(({ id }) => ids.includes(id));
 };
 
@@ -334,7 +335,7 @@ function listed(
     return rows.map((one) => unlessWrong(from, plain(base, taken.target, one, from)));
   }
   const value = cell(base, table, row, field);
-  return Array.isArray(value)
+  return isMany(value)
     ? (value as readonly string[]).map((id) => textOf(base, field, [id], table))
     : [unlessWrong(field, plain(base, table, row, field))];
 }
@@ -343,9 +344,9 @@ function plain(base: Base, table: Table, row: Row, field: Field): Plain {
   const value = cell(base, table, row, field);
   if (field.kind === "checkbox") return value === true;
   if (value === undefined) return null;
-  return Array.isArray(value) || field.kind === "choice" || field.kind === "signature"
+  return isMany(value) || field.kind === "choice" || field.kind === "signature"
     ? textOf(base, field, value, table)
-    : (value as Plain);
+    : value;
 }
 /** Most values that a field shows of the records it finds by equal values, as there can be any number of them. */
 export const mostMatched = 200;
@@ -390,11 +391,7 @@ function together(base: Base, target: Table, all: readonly Row[], field: Taking)
     case undefined: {
       const each = cells
         .flatMap((value) =>
-          value === undefined
-            ? []
-            : Array.isArray(value)
-              ? (value as readonly string[])
-              : [String(value)],
+          value === undefined ? [] : isMany(value) ? (value as readonly string[]) : [String(value)],
         )
         .slice(0, most);
       return each.length === 0 ? undefined : each;
@@ -425,7 +422,7 @@ export function lookedUp(
   table: Table,
 ) {
   const { field: look, table: from } = lookOf(base, field, table);
-  const cells = (Array.isArray(value) ? (value as readonly string[]) : []).map((one): Cell => {
+  const cells = (isMany(value) ? (value as readonly string[]) : []).map((one): Cell => {
     if (
       look.kind === "number" ||
       look.kind === "duration" ||
@@ -502,7 +499,7 @@ export const counterText = (
 export function textOf(base: Base, shown: Field, value: Cell, table?: Table): string {
   if (value === undefined) return "";
   if (showsEach(shown)) {
-    if (table === undefined || !Array.isArray(value)) return String(value);
+    if (table === undefined || !isMany(value)) return String(value);
     const { look, table: from, cells } = lookedUp(base, shown, value, table);
     return showsEach(look)
       ? value.join(", ")
@@ -521,7 +518,7 @@ export function textOf(base: Base, shown: Field, value: Cell, table?: Table): st
         .join(", ");
     case "link": {
       const target = base.tables[field.table];
-      return target === undefined || !Array.isArray(value)
+      return target === undefined || !isMany(value)
         ? ""
         : value.map((id) => nameOf(base, target, id)).join(", ");
     }
@@ -535,9 +532,7 @@ export function textOf(base: Base, shown: Field, value: Cell, table?: Table): st
     case "changedAt":
       return String(value).replace("T", " ").slice(0, 16);
     case "person":
-      return (Array.isArray(value) ? value : [String(value)])
-        .map((id) => personName(base, id))
-        .join(", ");
+      return (isMany(value) ? value : [String(value)]).map((id) => personName(base, id)).join(", ");
     case "duration":
       return typeof value === "number" ? durationText(value, field.seconds) : String(value);
     case "counter":
@@ -549,7 +544,9 @@ export function textOf(base: Base, shown: Field, value: Cell, table?: Table): st
     case "match":
       return typeof value === "number"
         ? String(Number.parseFloat(value.toPrecision(12)))
-        : asText(value as Plain);
+        : isMany(value)
+          ? String(value)
+          : asText(value);
     default:
       return String(value);
   }

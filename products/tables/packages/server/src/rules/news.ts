@@ -125,7 +125,8 @@ export function newsFor(
     const place = placeOf(one.table, one.record);
     // One line is enough for a change that also puts the person in the record.
     for (const [person, on] of watching.get(place) ?? [])
-      if (on && lines.get(`assigned ${person}`)?.places.has(place) !== true) note(person, "change", one);
+      if (on && lines.get(`assigned ${person}`)?.places.has(place) !== true)
+        note(person, "change", one);
   }
   for (const { person, kind, places } of lines.values()) {
     const all = [...places];

@@ -2,7 +2,6 @@ import type { Share } from "@agent-access/client/effect";
 import { Database } from "@agent-kit/database/effect";
 import {
   atLeast,
-  emptyBase,
   find,
   isAboutOthersViews,
   isLimited,
@@ -14,7 +13,6 @@ import {
   roles,
   Sight,
   seenInHistory,
-  type Table,
 } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
 import { Context, Effect, Layer, Schema } from "effect";
@@ -247,11 +245,7 @@ export const basesLayer = Layer.effect(
         );
         if (row === undefined) break;
         const { revision, puts } = changeIn(row);
-        if (
-          rulesIn(puts).some((access) =>
-            isLimited({ ...emptyBase, tables: { t: { access } as Table } }, role),
-          )
-        ) {
+        if (rulesIn(puts).some((access) => isLimited({ tables: { t: { access } } }, role))) {
           until = revision;
           break;
         }

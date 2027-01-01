@@ -1,5 +1,13 @@
 import { cell, nameOf } from "./cells.ts";
-import { type Base, type FieldOf, type Push, recordsOf, type Table, type View } from "./model.ts";
+import {
+  type Base,
+  type Field,
+  type FieldOf,
+  type Push,
+  recordsOf,
+  type Table,
+  type View,
+} from "./model.ts";
 import { nextOf, type Pair, peel } from "./plan.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
 import {
@@ -26,13 +34,10 @@ export function dateFieldsOf(table: Table, view: View): DateFields | Refusal {
     end = table.fields[view.end ?? ""];
   if (start === undefined)
     return refuse("invalid", `${view.name} has no date field, so nothing can move in it`);
-  for (const field of [start, end])
-    if (field !== undefined && field.kind !== "date")
-      return refuse(
-        "invalid",
-        `${field.name} is worked out by itself, so nothing can move in ${view.name}`,
-      );
-  return { start: start as FieldOf<"date">, end: end as FieldOf<"date"> | undefined };
+  const no = ({ name }: Field) =>
+    refuse("invalid", `${name} is worked out by itself, so nothing can move in ${view.name}`);
+  if (start.kind !== "date") return no(start);
+  return end !== undefined && end.kind !== "date" ? no(end) : { start, end };
 }
 export function datesOf(table: Table, { start, end }: DateFields, id: string): Dates {
   const at = (field: FieldOf<"date"> | undefined) => {

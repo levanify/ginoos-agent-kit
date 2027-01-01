@@ -1,6 +1,7 @@
 import {
   type Answers,
   type Asked,
+  cellOf,
   filesIn,
   type HeldFile,
   hasOptions,
@@ -9,7 +10,7 @@ import {
   type OpenForm,
   prefilled,
   type Refusal,
-  type Value,
+  textsIn,
 } from "@agent-tables/engine";
 import { Effect } from "effect";
 import type { ReactNode } from "react";
@@ -26,7 +27,6 @@ import {
   needsLook,
   pagesOf,
   startWith,
-  textsIn,
   updateOf,
 } from "./form-state.ts";
 import { forgetUnfinished, keepUnfinished, readUnfinished } from "./unfinished.ts";
@@ -222,7 +222,7 @@ export function FormPage({
                   <FilesAnswer
                     question={one.question}
                     label={saidOf(one)}
-                    files={filesIn(textsIn(answers[one.field.id]) as Value)}
+                    files={filesIn(textsIn(answers[one.field.id]))}
                     previews={previews}
                     isAdding={adding === one.field.id}
                     isBusy={adding !== undefined}
@@ -327,23 +327,11 @@ function QuestionInput({
           label={said}
           options={field.options}
           isMany={field.kind === "choices"}
-          chosen={
-            Array.isArray(value)
-              ? (value as readonly string[])
-              : typeof value === "string"
-                ? [value]
-                : []
-          }
+          chosen={typeof value === "string" ? [value] : textsIn(value)}
           pick={(ids) => answer(field.kind === "choices" ? ids : (ids[0] ?? null))}
         />
       ) : (
-        <ValueInput
-          field={field}
-          value={value as string | undefined}
-          label={said}
-          isLive
-          save={answer}
-        />
+        <ValueInput field={field} value={cellOf(value)} label={said} isLive save={answer} />
       )}
       {wrong === undefined ? null : (
         <span className="ao-wrong" role="alert">

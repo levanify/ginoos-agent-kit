@@ -21,7 +21,7 @@ import {
   type Workflow,
 } from "./model.ts";
 import { atLeast, isRefusal, type Role } from "./refusal.ts";
-import type { Json } from "./tree.ts";
+import { isBranch, isMany, type Json, treeOf } from "./tree.ts";
 import { valueIn } from "./values.ts";
 
 /** The pages for somebody with this role, in the order of the base. */
@@ -52,9 +52,9 @@ export const linkBetween = (from: Table, to: string): FieldOf<"link"> | undefine
 export function needsRecord({ filter, steps }: Pick<Workflow, "filter" | "steps">): boolean {
   const about = (value: Json): boolean => {
     if (typeof value === "string") return /\{(record|f_\w+)\}/.test(value);
-    if (Array.isArray(value)) return value.some(about);
-    if (typeof value !== "object" || value === null) return false;
-    const one = value as Readonly<Record<string, Json>>,
+    if (isMany(value)) return value.some(about);
+    if (!isBranch(value)) return false;
+    const one = value,
       isOwn = one.of === undefined;
     return (
       (isOwn &&
@@ -68,7 +68,7 @@ export function needsRecord({ filter, steps }: Pick<Workflow, "filter" | "steps"
       Object.values(one).some(about)
     );
   };
-  return rulesIn(filter).length > 0 || about(steps as unknown as Json);
+  return rulesIn(filter).length > 0 || about(treeOf(steps));
 }
 
 /** The review that a widget follows. */
@@ -168,7 +168,7 @@ export function writable(
       if (field === undefined || isWorkedOut(field)) return [];
       if (value === "" || value === false) return [[id, null]];
       const now =
-        field.kind === "person" && Array.isArray(value)
+        field.kind === "person" && isMany(value)
           ? value.map((one) => (one === "me" ? me : one))
           : field.kind === "date" && readWhen(value) !== undefined
             ? (daysOf(value, base.zone)?.from ?? null)

@@ -26,8 +26,9 @@ const noReader = () =>
   say(
     "This browser cannot read barcodes. Chrome on Android and on a Mac can. Here you can type the code instead.",
   );
+declare const BarcodeDetector: DetectorKind | undefined;
 const kindOfDetector = (): DetectorKind | undefined =>
-  (globalThis as { readonly BarcodeDetector?: DetectorKind }).BarcodeDetector;
+  typeof BarcodeDetector === "undefined" ? undefined : BarcodeDetector;
 /** Something that reads this kind of code. Undefined if the browser has none. */
 const detectorFor = Effect.fnUntraced(function* (code: Code) {
   const Kind = kindOfDetector(),

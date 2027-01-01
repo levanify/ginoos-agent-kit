@@ -153,6 +153,7 @@ export {
   type Wrote,
   wroteIn,
 } from "./inbox.ts";
+export * from "./keys.ts";
 export { columns, nudged, type Placed, placesOf, sizeOf, withPlace } from "./layout.ts";
 export { limitedRequest, limitedUndo, pushesOthers, unseenStay } from "./limited.ts";
 export { type LiveEvent, liveEvent, type PersonHere, sentChange, sentUndo } from "./live.ts";
@@ -263,7 +264,18 @@ export {
   trashName,
   wasAt,
 } from "./trash.ts";
-export { apply, inverse, type Json, meet, type Put } from "./tree.ts";
+export {
+  apply,
+  asWords,
+  inverse,
+  isMany,
+  type Json,
+  meet,
+  type Put,
+  textsIn,
+  treeOf,
+  valueAt,
+} from "./tree.ts";
 export { find, readable, ruleField, valueIn } from "./values.ts";
 export {
   canBeLane,

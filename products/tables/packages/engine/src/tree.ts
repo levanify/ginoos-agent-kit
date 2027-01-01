@@ -18,12 +18,31 @@ export interface Put {
   readonly after: Json;
 }
 
-const isBranch = (value: Json | undefined): value is Branch =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+/** `Array.isArray` forgets what is in a list that nobody may change. This does not. */
+export const isMany = <Value>(value: Value): value is Extract<Value, readonly unknown[]> =>
+  Array.isArray(value);
+/** Anything of a base as the tree that it is saved as. What is not there is null. */
+export const treeOf = (part: unknown): Json =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- all of a base comes from schemas of JSON, and the types cannot say so
+  (part ?? null) as Json;
+export const isBranch = (value: Json | undefined): value is Branch =>
+  typeof value === "object" && value !== null && !isMany(value);
+/** What stands below something, by its name. Nothing for a text, a number or a list. */
+export const partsIn = (value: Json | undefined): Branch => (isBranch(value) ? value : {});
+/** What was sent or kept, as one text. A list becomes its parts with commas between them. */
+export const asWords = (value: Json): string =>
+  isMany(value)
+    ? value.map((one) => (one === null ? "" : asWords(one))).join(",")
+    : isBranch(value)
+      ? ""
+      : String(value);
+/** The texts of a list, and nothing for anything else. */
+export const textsIn = (value: Json | undefined): readonly string[] =>
+  isMany(value) ? value.filter((one) => typeof one === "string") : [];
 export function same(a: Json | undefined, b: Json | undefined): boolean {
   if (a === b) return true;
-  if (Array.isArray(a))
-    return Array.isArray(b) && a.length === b.length && a.every((item, at) => same(item, b[at]));
+  if (isMany(a))
+    return isMany(b) && a.length === b.length && a.every((item, at) => same(item, b[at]));
   if (!isBranch(a) || !isBranch(b)) return false;
   const keys = Object.keys(a);
   return (
@@ -31,8 +50,8 @@ export function same(a: Json | undefined, b: Json | undefined): boolean {
     keys.every((key) => Object.hasOwn(b, key) && same(a[key], b[key]))
   );
 }
-export function valueAt(root: Json, at: string): Json {
-  let value: Json | undefined = root;
+export function valueAt(root: object | Json, at: string): Json {
+  let value: Json | undefined = treeOf(root);
   for (const key of at.split("/"))
     value = isBranch(value) && Object.hasOwn(value, key) ? value[key] : undefined;
   return value ?? null;
@@ -43,15 +62,16 @@ export function valueAt(root: Json, at: string): Json {
  * change, so anybody who still holds it sees the old state.
  */
 export function apply<Tree extends object>(root: Tree, puts: readonly Put[]): Tree | Refusal {
-  const own = new WeakSet<object>();
+  const copies = new WeakMap<object, Record<string, Json>>();
   const copied = (value: Json | undefined): Record<string, Json> | undefined => {
     if (!isBranch(value)) return undefined;
-    if (own.has(value)) return value as Record<string, Json>;
+    const own = copies.get(value);
+    if (own !== undefined) return own;
     const copy = { ...value };
-    own.add(copy);
+    copies.set(copy, copy);
     return copy;
   };
-  const next = copied(root as Json) ?? {};
+  const next = copied(treeOf(root)) ?? {};
   for (const { at, before, after } of puts) {
     const keys = at.split("/"),
       last = keys.pop() ?? "";
@@ -68,6 +88,7 @@ export function apply<Tree extends object>(root: Tree, puts: readonly Put[]): Tr
     if (after === null) delete place[last];
     else place[last] = after;
   }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- whoever makes the steps knows what can stand in this tree
   return next as Tree;
 }
 export const inverse = (puts: readonly Put[]): readonly Put[] =>
@@ -81,7 +102,7 @@ export function withoutOldStamps(root: object, puts: readonly Put[]): readonly P
   const last = new Map(
     puts.flatMap(({ at, after }) => (isStamp(at) ? [[at, after] as const] : [])),
   );
-  return puts.filter(({ at }) => !isStamp(at) || same(valueAt(root as Json, at), last.get(at)));
+  return puts.filter(({ at }) => !isStamp(at) || same(valueAt(root, at), last.get(at)));
 }
 
 /** Whether two changes touch the same thing, or one touches what the other is part of. */

@@ -5,11 +5,11 @@ import { last, Puts } from "./edits/edit.ts";
 import { mostRecords } from "./edits/records.ts";
 import { mostFields, mostTables } from "./edits/tables.ts";
 import {
+  asField,
   type Base,
   colors,
   emptyBase,
   type Field,
-  type FieldOf,
   fieldsOf,
   inOrder,
   type Option,
@@ -21,7 +21,7 @@ import {
 } from "./model.ts";
 import { decimalSignOf } from "./numbers.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
-import { apply, type Json, same } from "./tree.ts";
+import { apply, type Json, same, treeOf } from "./tree.ts";
 import { valueIn } from "./values.ts";
 
 /** What a source holds now, as a table of plain fields. Its IDs are the same each time, and match what is here. */
@@ -84,7 +84,7 @@ export function tableFrom(
   if (isRefusal(filled) || table === undefined)
     return isRefusal(filled) ? filled : refuse("invalid", "Nothing came");
   // One step, so that history and undo have a table and not each of its records.
-  const whole = [{ at: `tables/${id}`, before: null, after: table as unknown as Json }];
+  const whole = [{ at: `tables/${id}`, before: null, after: treeOf(table) }];
   return { base: filled.base, puts: whole };
 }
 
@@ -104,8 +104,8 @@ export function broughtIn(
     return refuse("not_there", "The table is no longer filled from elsewhere");
   const at = `tables/${tableId}`,
     puts = new Puts(base),
-    coming = fieldsOf(incoming as Table),
-    rows = recordsOf(incoming as Table);
+    coming = fieldsOf(incoming),
+    rows = recordsOf(incoming);
   if (rows.length > mostRecords)
     return refuse("too_large", `A table holds at most ${mostRecords} records`);
   puts.set(`${at}/source`, source);
@@ -329,7 +329,7 @@ function guessed(about: About, cells: readonly string[], isFirst: boolean): Fiel
 }
 /** The field as it was, with room for longer decimals and for times of day. */
 function likeOld({ synced: _synced, ...old }: Field, guess: Field, about: About): Field {
-  const field = { ...old, ...about } as Field;
+  const field = asField({ ...old, ...about });
   if (field.kind === "number" && guess.kind === "number")
     return { ...field, decimals: Math.max(field.decimals, guess.decimals) };
   return field.kind === "date" && guess.kind === "date"
@@ -344,7 +344,9 @@ function columnRead(
 ): { readonly field: Field; readonly values: readonly (Value | null)[] } | undefined {
   let field = given;
   const make = (_field: unknown, name: string): string | undefined => {
-    const { options } = field as FieldOf<"choice">,
+    const now = field;
+    if (now.kind !== "choice" && now.kind !== "choices") return undefined;
+    const { options } = now,
       known = options.find((option) => option.name.toLowerCase() === name.toLowerCase());
     if (known !== undefined) return known.id;
     if (options.length >= 500 || name.length > 200) return undefined;
@@ -353,7 +355,7 @@ function columnRead(
       name,
       color: colors[(options.length + 1) % colors.length] ?? "gray",
     };
-    field = { ...(field as FieldOf<"choice">), options: [...options, option] };
+    field = { ...now, options: [...options, option] };
     return option.id;
   };
   const values: (Value | null)[] = [],

@@ -4,7 +4,7 @@ import { matcher } from "../matches.ts";
 import { type Field, type FieldOf, isWorkedOut, type Row } from "../model.ts";
 import { isRefusal, refuse } from "../refusal.ts";
 import { list } from "../schema.ts";
-import { same } from "../tree.ts";
+import { same, textsIn } from "../tree.ts";
 import { find } from "../values.ts";
 import { chain, edit, fieldKey, ownId, tableIn, tableKey, values } from "./edit.ts";
 import { noteChange } from "./keeping.ts";
@@ -162,11 +162,9 @@ export const matchingEdits = [
           for (const row of Object.values(source.records)) {
             if (source.id === table.id && gone.has(row.id)) continue;
             const at = `tables/${source.id}/records/${row.id}/values/${field.id}`,
-              now = puts.now(at);
-            if (!Array.isArray(now) || !now.some((id) => gone.has(id as string))) continue;
-            const next = new Set(
-              (now as readonly string[]).map((id) => (gone.has(id) ? input.keep : id)),
-            );
+              now = textsIn(puts.now(at));
+            if (!now.some((id) => gone.has(id))) continue;
+            const next = new Set(now.map((id) => (gone.has(id) ? input.keep : id)));
             // Two records that linked to each other do not leave one that links to itself.
             if (
               row.id === input.keep &&

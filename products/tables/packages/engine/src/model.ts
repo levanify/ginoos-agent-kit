@@ -14,6 +14,7 @@ import {
   whole,
   without,
 } from "./schema.ts";
+import type { Json } from "./tree.ts";
 
 const id = (letter: string) =>
   Schema.String.check(Schema.isPattern(new RegExp(`^${letter}_[A-Za-z0-9]{1,60}$`)));
@@ -145,7 +146,7 @@ const watching = { fields: Schema.optional(list(fieldId, 200)) };
 export const mostPairs = 3;
 const simple = <const Kind extends string, Parts extends Fields = Record<never, never>>(
   kind: Kind,
-  parts: Parts = {} as Parts,
+  parts: Parts,
 ) => Schema.Struct({ ...about, ...parts, kind: Schema.Literal(kind) });
 export const field = byTag("kind", [
   simple("text", { ...start, ...sole, ...helped }),
@@ -232,10 +233,10 @@ export const field = byTag("kind", [
   // Fields inside a formula are written as {f_...}.
   Schema.Struct({ ...about, kind: Schema.Literal("formula"), formula: text(2_000) }),
   // Each file is one text in the list, as `packFile` in files.ts writes it.
-  simple("files"),
+  simple("files", {}),
   simple("counter", { prefix: Schema.optional(text(20)), digits: Schema.optional(whole(1, 12)) }),
-  simple("madeAt"),
-  simple("madeBy"),
+  simple("madeAt", {}),
+  simple("madeBy", {}),
   /** The IDs of people, also when only one fits. */
   simple("person", { many: Schema.Boolean, ...start }),
   simple("changedAt", watching),
@@ -248,7 +249,7 @@ export const field = byTag("kind", [
   /** One text: an address, a point, or both as in "Office (1.3521, 103.8198)". places.ts reads it. */
   simple("location", start),
   /** A name that was typed, or lines that were drawn, as signatures.ts writes them. */
-  simple("signature"),
+  simple("signature", {}),
   // Shows what records of another table have, found by equal values and not by a link.
   simple("match", {
     table: tableId,
@@ -264,7 +265,7 @@ export type Kind = Field["kind"];
 export type FieldOf<K extends Kind> = Extract<Field, { readonly kind: K }>;
 export const kinds = field.members.map(({ fields }) => fields.kind.literal);
 /** Nobody types into these. They are worked out from the rest. */
-export const isWorkedOut = (field: Field): boolean =>
+export const isWorkedOut = (field: Pick<Field, "kind">): boolean =>
   field.kind === "rollup" ||
   field.kind === "lookup" ||
   field.kind === "match" ||
@@ -971,6 +972,29 @@ export const base = Schema.Struct({
   zone: Schema.optional(text(60)),
   app: Schema.optional(appLook),
 });
+interface Parts {
+  readonly table: Table;
+  readonly field: Field;
+  readonly record: Row;
+  readonly view: View;
+  readonly form: Form;
+  readonly workflow: Workflow;
+  readonly comment: Comment;
+  readonly access: Access;
+  readonly value: Value;
+}
+/** What a step put at a place or took away there, as what stands at such a place. Nothing if there was nothing. */
+export const savedAs = <Kind extends keyof Parts>(part: Json | undefined): Parts[Kind] | null =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- steps are made of parts of a base, and reading each again would refuse what an earlier version saved
+  (part ?? null) as Parts[Kind] | null;
+
+/** What was typed, sent or kept as the value of a cell. Nothing is a blank cell. */
+export const cellOf = (value: Json | undefined): Value | undefined =>
+  savedAs<"value">(value) ?? undefined;
+/** A field again, after a part was added or taken away. Whoever does that knows what its kind can have. */
+export const asField = (parts: object): Field =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the types cannot follow a part through all kinds of fields
+  parts as Field;
 /** Somebody who can open the base, or could once. */
 export interface KnownPerson {
   readonly id: string;
@@ -992,14 +1016,14 @@ const lists = new WeakMap<object, readonly unknown[]>();
 export function inOrder<Item extends { readonly id: string; readonly order: number }>(
   items: Readonly<Record<string, Item>>,
 ): readonly Item[] {
-  let list = lists.get(items) as readonly Item[] | undefined;
-  if (list === undefined) {
-    list = Object.values(items).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-    lists.set(items, list);
-  }
+  const known = lists.get(items);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the list was made of these items, which a WeakMap cannot say of its keys
+  if (known !== undefined) return known as readonly Item[];
+  const list = Object.values(items).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
+  lists.set(items, list);
   return list;
 }
-export const fieldsOf = (table: Table): readonly Field[] => inOrder(table.fields);
-export const recordsOf = (table: Table): readonly Row[] => inOrder(table.records);
+export const fieldsOf = (table: Pick<Table, "fields">): readonly Field[] => inOrder(table.fields);
+export const recordsOf = (table: Pick<Table, "records">): readonly Row[] => inOrder(table.records);
 /** The field that names a record: the first one. */
 export const nameField = (table: Table): Field | undefined => fieldsOf(table)[0];

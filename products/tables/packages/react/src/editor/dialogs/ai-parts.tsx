@@ -9,6 +9,7 @@ import {
 } from "@agent-tables/engine";
 import { type ReactNode, useRef } from "react";
 import type { AiHome } from "../../ai-host.ts";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { useResource } from "../../resource.ts";
 import { say } from "../../words/say.ts";
 
@@ -148,9 +149,7 @@ export function AiParts({
             <select
               className="ao-input"
               value={ai.when}
-              onChange={(event) =>
-                change({ ...ai, when: event.currentTarget.value as AiSetting["when"] })
-              }
+              onChange={whenChosen(["hand", "changed"], (when) => change({ ...ai, when }))}
             >
               <option value="hand">{say("When somebody runs it")}</option>
               <option value="changed">

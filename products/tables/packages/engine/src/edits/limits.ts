@@ -1,7 +1,7 @@
 import { linked, nameOf } from "../cells.ts";
 import type { Base, Field, Table, Value } from "../model.ts";
 import { type Refusal, refuse } from "../refusal.ts";
-import type { Json, Put } from "../tree.ts";
+import { type Json, type Put, partsIn, textsIn, valueAt } from "../tree.ts";
 
 /** What makes two values the same. Only the path of an address tells capitals apart. */
 export const keyOfUnique = (field: Field, value: Value): string =>
@@ -53,8 +53,6 @@ export function repeated(base: Base, puts: readonly Put[]): Refusal | undefined 
   return undefined;
 }
 
-const listOf = (value: Json | Value | undefined): readonly string[] =>
-  Array.isArray(value) ? (value as readonly string[]) : [];
 /** Says so when these steps add a link where only one fits. Taking links away is always fine. */
 export function tooManyLinks(base: Base, puts: readonly Put[]): Refusal | undefined {
   const tooMany = (table: Table, field: Field | undefined, record: string): Refusal | undefined => {
@@ -75,7 +73,7 @@ export function tooManyLinks(base: Base, puts: readonly Put[]): Refusal | undefi
     if (top !== "tables" || part !== "records" || table === undefined || after === null) continue;
     const written: Readonly<Record<string, Json>> =
       inside === undefined
-        ? (after as { readonly values: Readonly<Record<string, Json>> }).values
+        ? partsIn(valueAt(after, "values"))
         : inside === "values"
           ? { [valueId]: after }
           : {};
@@ -83,8 +81,8 @@ export function tooManyLinks(base: Base, puts: readonly Put[]): Refusal | undefi
       const field = table.fields[id],
         target = field?.kind === "link" ? base.tables[field.table] : undefined;
       if (field?.kind !== "link" || target === undefined) continue;
-      const had = inside === undefined ? [] : listOf(before),
-        added = listOf(value).filter((one) => !had.includes(one));
+      const had = inside === undefined ? [] : textsIn(before),
+        added = textsIn(value).filter((one) => !had.includes(one));
       if (added.length === 0) continue;
       const no = tooMany(table, field, record);
       if (no !== undefined) return no;

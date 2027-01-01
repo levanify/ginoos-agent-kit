@@ -1,4 +1,4 @@
-import { recordsOf } from "@agent-tables/engine";
+import { keysOf, recordsOf } from "@agent-tables/engine";
 import {
   type Extension,
   type ExtensionProps,
@@ -6,6 +6,7 @@ import {
   Press,
   say,
   sayCount,
+  whenChosen,
 } from "@agent-tables/react";
 import { type ReactNode, useState } from "react";
 import {
@@ -93,9 +94,9 @@ function CleanText({
         <select
           className="ao-input"
           value={task}
-          onChange={(event) => setTask(event.currentTarget.value as Task)}
+          onChange={whenChosen([...keysOf(ways()), "split"], setTask)}
         >
-          {(Object.keys(ways()) as CleanWay[]).map((way) => (
+          {keysOf(ways()).map((way) => (
             <option key={way} value={way}>
               {ways()[way]}
             </option>
@@ -109,9 +110,9 @@ function CleanText({
           <select
             className="ao-input"
             value={separator}
-            onChange={(event) => setSeparator(event.currentTarget.value as Separator)}
+            onChange={whenChosen(keysOf(separators()), setSeparator)}
           >
-            {(Object.keys(separators()) as Separator[]).map((one) => (
+            {keysOf(separators()).map((one) => (
               <option key={one} value={one}>
                 {separators()[one]}
               </option>
@@ -124,7 +125,7 @@ function CleanText({
         <select
           className="ao-input"
           value={scope}
-          onChange={(event) => setScope(event.currentTarget.value as Scope)}
+          onChange={whenChosen(["all", "view", "chosen"], setScope)}
         >
           <option value="all">{say("All records")}</option>
           <option value="view">{say("The records of this view")}</option>

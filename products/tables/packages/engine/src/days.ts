@@ -5,7 +5,6 @@ import { aheadOf } from "./schedule.ts";
 const weekStart = 1;
 
 const units = ["week", "month", "year"] as const;
-const ways = { last: -1, this: 0, next: 1 } as const;
 /** Days that move along with today: one day, a whole week, month or year, or some days up to or from today. */
 export type When =
   | { readonly kind: "day"; readonly by: number }
@@ -21,8 +20,8 @@ export function readWhen(value: unknown): When | undefined {
   const day = /^today(?:\s*([+-])\s*(\d{1,5}))?$/.exec(text);
   if (day !== null) return { kind: "day", by: Number(day[2] ?? 0) * (day[1] === "-" ? -1 : 1) };
   const [, way, unit] = /^(last|this|next)\s+(week|month|year)$/.exec(text) ?? [];
-  if (way !== undefined)
-    return { kind: unit as (typeof units)[number], by: ways[way as keyof typeof ways] };
+  const kind = units.find((one) => one === unit);
+  if (kind !== undefined) return { kind, by: way === "last" ? -1 : way === "next" ? 1 : 0 };
   const [, side, days] = /^(past|last|next)\s+(\d{1,5})\s+days?$/.exec(text) ?? [];
   return side === undefined
     ? undefined

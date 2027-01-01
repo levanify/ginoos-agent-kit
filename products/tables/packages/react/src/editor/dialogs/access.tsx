@@ -2,6 +2,7 @@ import {
   type Field,
   fieldsOf,
   isWorkedOut,
+  keysOf,
   nameField,
   type Role,
   type Table,
@@ -11,6 +12,7 @@ import { MayNow } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
 import { Icon } from "../../controls/icon.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { kindIcons } from "../views/kind-icons.ts";
 
@@ -57,9 +59,9 @@ const RoleChoice = ({
       className="ao-input"
       aria-label={isHidden ? label : undefined}
       value={value}
-      onChange={(event) => pick(event.currentTarget.value as Role)}
+      onChange={whenChosen(keysOf(says), pick)}
     >
-      {(Object.keys(says) as Role[])
+      {keysOf(says)
         .filter((role) => from === "viewer" || role === "editor" || role === "owner")
         .map((role) => (
           <option key={role} value={role}>

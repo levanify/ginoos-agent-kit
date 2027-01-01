@@ -175,14 +175,14 @@ export function importInto(
   const keepUnique = (
     line: number,
     owner: unknown,
-    values: Record<string, Json>,
+    values: Record<string, Value | null>,
     writes: Record<string, Json>,
   ) => {
     for (const [id, taken] of owners) {
       const field = table.fields[id],
         value = values[id];
       if (field === undefined || value === undefined || value === null) continue;
-      const key = keyOfUnique(field, value as Value);
+      const key = keyOfUnique(field, value);
       if (!taken.has(key)) taken.set(key, owner);
       else if (taken.get(key) !== owner) {
         problems.push({
@@ -197,7 +197,7 @@ export function importInto(
   };
   for (const [index, row] of rows.entries()) {
     const line = index + 2,
-      values: Record<string, Json> = {},
+      values: Record<string, Value | null> = {},
       writes: Record<string, Json> = {};
     for (const [at, field] of fields.entries()) {
       const input = row[at];
@@ -211,7 +211,7 @@ export function importInto(
           field.kind === "choice" || field.kind === "choices" ? String(input) : value;
       }
     }
-    const key = by === undefined ? "" : keyOf((values[by.id] ?? undefined) as Cell),
+    const key = by === undefined ? "" : keyOf(values[by.id] ?? undefined),
       old = key === "" ? undefined : known.get(key);
     if (old === "several") {
       problems.push({

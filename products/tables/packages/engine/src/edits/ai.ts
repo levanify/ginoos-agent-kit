@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 import { aiOf, printOf, promptIn } from "../ai.ts";
-import { type AiSetting, aiWhens, type Field, type Table } from "../model.ts";
+import { type AiSetting, aiWhens, asField, type Field, type Table } from "../model.ts";
 import { isRefusal, type Refusal, refuse } from "../refusal.ts";
 import { trimmedText, withDefault } from "../schema.ts";
-import { type Json, same } from "../tree.ts";
+import { type Json, partsIn, same } from "../tree.ts";
 import type { Puts } from "./edit.ts";
 import { fieldTakes } from "./field-options.ts";
 
@@ -43,11 +43,11 @@ export function withAi(
           `AI writes text, choices, numbers, dates and checkboxes, and not a ${field.kind} field`,
         );
   // It may name a field that is deleted by now. That is no reason to refuse a new name or option.
-  if (isKept) return { ...field, ai: was } as Field;
+  if (isKept) return asField({ ...field, ai: was });
   if (input.prompt.length > mostPrompt)
     return refuse("too_large", `A prompt has at most ${mostPrompt} characters`);
   const prompt = promptIn(table, input.prompt);
-  return isRefusal(prompt) ? prompt : ({ ...field, ai: { prompt, when: input.when } } as Field);
+  return isRefusal(prompt) ? prompt : asField({ ...field, ai: { prompt, when: input.when } });
 }
 /** Notes that this value came from AI. */
 export function noteAi(
@@ -58,6 +58,6 @@ export function noteAi(
   value: Json,
 ): void {
   const at = `tables/${table}/records/${record}/ai`,
-    { [field]: _old, ...rest } = (puts.now(at) ?? {}) as Record<string, string>;
+    { [field]: _old, ...rest } = partsIn(puts.now(at));
   puts.set(at, value === null ? rest : { ...rest, [field]: printOf(value) });
 }

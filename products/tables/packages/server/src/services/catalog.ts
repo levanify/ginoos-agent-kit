@@ -5,8 +5,8 @@ import {
   baseFromFile,
   emptyBase,
   type HeldFile,
-  type Json,
   type Role,
+  treeOf,
   withoutSources,
 } from "@agent-tables/engine";
 import { Context, Effect, Layer, type Result } from "effect";
@@ -199,7 +199,7 @@ export const catalogLayer = Layer.effect(
         return yield* create(actor, title, {
           ...{ beside: base, start },
           also: Effect.fnUntraced(function* (copy) {
-            yield* files.share(base, copy, start as unknown as Json);
+            yield* files.share(base, copy, treeOf(start));
             // Its records can still name them.
             yield* db.run(
               "INSERT INTO crowd SELECT $1, person, name, NULL FROM crowd WHERE base = $2 AND person <> $3",

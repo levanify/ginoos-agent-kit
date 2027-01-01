@@ -2,8 +2,9 @@ import { Schema } from "effect";
 import type { RawEdit } from "./change.ts";
 import { filesIn, isPicture } from "./files.ts";
 import { asFilter } from "./filters.ts";
+import { withoutParts } from "./keys.ts";
 import {
-  type AiSetting,
+  asField,
   type Base,
   canAsk,
   emptyBase,
@@ -68,12 +69,7 @@ export function openForm(base: Base, id: string): OpenForm | Refusal {
       if (isSection(item)) return true;
       if (field === undefined || !isAsked(field, item)) return false;
       // The description and the prompt are for the people who work in the base.
-      const {
-        description: _description,
-        ai: _ai,
-        ...shown
-      } = offered(field, item) as Field & { readonly ai?: AiSetting };
-      fields[field.id] = shown as Field;
+      fields[field.id] = asField(withoutParts(offered(field, item), ["description", "ai"]));
       return true;
     });
   const { limit: _limit, closes: _closes, ...shown } = form,
@@ -204,7 +200,7 @@ export function asked({ form, table }: OpenForm, answers: Answers) {
     if (isOff) continue;
     const block = pages.at(-1)?.at(-1),
       field = table.fields[item.field];
-    if (block !== undefined && block.questions.length === 0) block.isEmpty = true;
+    if (block?.questions.length === 0) block.isEmpty = true;
     if (field === undefined || !passes(item)) continue;
     // Nobody can answer a choice that has no options left.
     if (hasOptions(field) && field.options.length === 0) continue;

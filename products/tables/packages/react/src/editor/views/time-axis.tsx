@@ -1,4 +1,4 @@
-import { type Color, planOf, type Row, type Scale } from "@agent-tables/engine";
+import { type Color, keysOf, planOf, type Row, type Scale } from "@agent-tables/engine";
 import { type ReactNode, useRef } from "react";
 import { IconPress, Press } from "../../controls/press.tsx";
 import { say } from "../../words/say.ts";
@@ -95,7 +95,7 @@ export function AxisHead({
   return (
     <div ref={head} className="ao-row at-calendar-head">
       {children}
-      {(Object.keys(scales) as AxisScale[]).map((one) => (
+      {keysOf(scales).map((one) => (
         <Press
           key={one}
           says={scales[one].says()}

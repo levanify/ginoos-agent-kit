@@ -273,13 +273,14 @@ function sheetNames(names: readonly string[]): readonly string[] {
       .replaceAll(/[[\]:*?/\\\p{Cc}]/gu, " ")
       .replaceAll(/^'+|'+$/g, "")
       .trim();
-    for (let count = 1; ; count++) {
-      const end = count === 1 ? "" : ` ${count}`,
-        name = `${(clean || "Sheet").slice(0, longestName - end.length)}${end}`;
-      if (taken.has(name.toLowerCase())) continue;
-      taken.add(name.toLowerCase());
-      return name;
-    }
+    const named = (count: number): string => {
+      const end = count === 1 ? "" : ` ${count}`;
+      return `${(clean || "Sheet").slice(0, longestName - end.length)}${end}`;
+    };
+    let count = 1;
+    while (taken.has(named(count).toLowerCase())) count++;
+    taken.add(named(count).toLowerCase());
+    return named(count);
   });
 }
 const longestText = 32_767;

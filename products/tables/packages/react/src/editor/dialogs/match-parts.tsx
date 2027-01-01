@@ -11,6 +11,7 @@ import {
 } from "@agent-tables/engine";
 import type { ReactNode } from "react";
 import { IconPress, Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { howNames } from "../fields.ts";
 
@@ -161,9 +162,7 @@ export function MatchParts({
           <select
             className="ao-input"
             value={match.how}
-            onChange={(event) =>
-              change({ ...match, how: event.currentTarget.value as MatchDraft["how"] })
-            }
+            onChange={whenChosen(["", ...rollupHows], (how) => change({ ...match, how }))}
           >
             <option value="">{say("Each value")}</option>
             {rollupHows.map((one) => (

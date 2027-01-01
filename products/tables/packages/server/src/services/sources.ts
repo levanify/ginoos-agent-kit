@@ -1,5 +1,5 @@
 import { People } from "@agent-access/client/effect";
-import { flatView, type Incoming, incomingCsv, type Json } from "@agent-tables/engine";
+import { flatView, type Incoming, incomingCsv, treeOf } from "@agent-tables/engine";
 import { Context, Effect, Layer } from "effect";
 import { isNo, orNo } from "../data/as-values.ts";
 import { type Fails, type Outage, orRefuse, refuse } from "../data/refusals.ts";
@@ -85,7 +85,7 @@ export const sourcesLayer = Layer.effect(
           ...(fieldOrder === undefined ? {} : { fieldOrder }),
         } as const,
         flat = flatView(base, table, plain);
-      const tree = flat as unknown as Json;
+      const tree = treeOf(flat);
       const fits = yield* changes.alone(target, () =>
         Effect.gen(function* () {
           if (!(yield* files.hasRoom(target, tree))) return false;

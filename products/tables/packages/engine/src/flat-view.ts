@@ -2,7 +2,9 @@ import { baselineIn } from "./baselines.ts";
 import { type Cell, cell, isList, linked, lookedUp, lookOf, safeAddress, textOf } from "./cells.ts";
 import { mostInCell } from "./files.ts";
 import { chartWith, type Use } from "./flat-chart.ts";
+import { withoutParts } from "./keys.ts";
 import {
+  asField,
   type Base,
   type Color,
   type ColorBy,
@@ -20,6 +22,7 @@ import { placeText, pointOf } from "./places.ts";
 import { doneOf } from "./plan.ts";
 import { groups, query } from "./query.ts";
 import { summaryIn } from "./summaries.ts";
+import { isMany } from "./tree.ts";
 import { canPlace } from "./view-fields.ts";
 import { colorByOf, colorsIn, fieldsIn, groupsOf } from "./views.ts";
 
@@ -294,7 +297,13 @@ function flatField(
   // Several options or files are still options and files. Several numbers are only a text.
   const all =
     look.kind === "choice" || isList(look)
-      ? lists.map((list) => someOf([...new Set(list.flat() as string[])]))
+      ? lists.map((list) =>
+          someOf([
+            ...new Set(
+              list.flatMap((one) => (isMany(one) ? one : one === undefined ? [] : [String(one)])),
+            ),
+          ]),
+        )
       : lists.every(({ length }) => length < 2)
         ? lists.map(([only]) => only)
         : undefined;
@@ -317,7 +326,7 @@ function flatLike(
     case "files":
       return {
         field: { ...about, kind: "files" },
-        values: cells.map((value) => (value as string[] | undefined)?.slice(0, mostInCell)),
+        values: cells.map((value) => (isMany(value) ? value.slice(0, mostInCell) : undefined)),
       };
     case "number":
     case "date":
@@ -332,17 +341,16 @@ function flatLike(
     case "phone":
     case "location":
     case "signature": {
-      const {
-        default: _default,
-        unique: _unique,
-        lowest: _lowest,
-        highest: _highest,
-        ai: _ai,
-        synced: _synced,
-        description: _said,
-        ...plain
-      } = look as Field & Record<"default" | "unique" | "lowest" | "highest" | "ai", unknown>;
-      return { field: { ...plain, ...about } as Field, values: cells };
+      const plain = withoutParts(look, [
+        "default",
+        "unique",
+        "lowest",
+        "highest",
+        "ai",
+        "synced",
+        "description",
+      ]);
+      return { field: asField({ ...plain, ...about }), values: cells };
     }
     case "counter":
       return look.prefix !== undefined || (look.digits ?? 1) > 1
@@ -395,7 +403,9 @@ function workedOut(about: About, cells: readonly Cell[]): Flat | undefined {
   return {
     field: { ...about, kind: "date", time },
     values: cells.map((value) =>
-      time && value !== undefined && String(value).length === 10 ? `${value}T00:00` : minute(value),
+      time && value !== undefined && String(value).length === 10
+        ? `${String(value)}T00:00`
+        : minute(value),
     ),
   };
 }

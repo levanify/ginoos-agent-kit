@@ -1,5 +1,6 @@
 import {
   type Base,
+  cellOf,
   type Field,
   type FieldOf,
   type Filter,
@@ -16,9 +17,10 @@ import { ValueInput } from "../../cells/input.tsx";
 import { Picker } from "../../cells/picker.tsx";
 import { Popup } from "../../controls/popup.tsx";
 import { IconPress, Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { freshRule, isDay, isYesOrNo, shapeOf, testName, testsFor, withTest } from "../fields.ts";
-import { isCounted, saidIn, type WhenKey, whenGroups, whenValue } from "../when.ts";
+import { isCounted, saidIn, whenGroups, whenValue } from "../when.ts";
 
 const mostLevels = 3;
 /** How the value of a rule is typed. What is worked out takes text. */
@@ -46,7 +48,7 @@ function kept(field: Field, value: Json): Rule["value"] {
     howOf(field) !== undefined;
   if (isNumber && typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim()))
     return Number(value);
-  return value as Rule["value"];
+  return cellOf(value);
 }
 interface EndProps {
   readonly base: Base;
@@ -87,9 +89,10 @@ function DayInput({
         className="ao-input"
         aria-label={label}
         value={said.key}
-        onChange={(event) =>
-          save(whenValue({ ...said, key: event.currentTarget.value as WhenKey }, value))
-        }
+        onChange={whenChosen(
+          ["date", "time", ...whenGroups().flatMap(({ keys }) => keys.map(([key]) => key))],
+          (key) => save(whenValue({ ...said, key }, value)),
+        )}
       >
         <option value="date">{say("Exact date")}</option>
         {hasTime ? <option value="time">{say("Exact date and time")}</option> : null}
@@ -182,7 +185,9 @@ function RuleRow({
 }): ReactNode {
   const field = table.fields[rule.field];
   const { test, value, to } = rule;
-  const tests = field === undefined ? [] : testsFor(field);
+  const tests = field === undefined ? [] : testsFor(field),
+    // An agent can choose a test that is not offered here.
+    offered = tests.includes(test) ? tests : [...tests, test];
   const setEnds = (value: Rule["value"], to: Rule["value"]) =>
     change({
       field: rule.field,
@@ -220,12 +225,9 @@ function RuleRow({
             className="ao-input"
             aria-label={say("Test")}
             value={test}
-            onChange={(event) =>
-              change(withTest(field, rule, event.currentTarget.value as Rule["test"]))
-            }
+            onChange={whenChosen(offered, (next) => change(withTest(field, rule, next)))}
           >
-            {/* An agent can choose a test that is not offered here. */}
-            {(tests.includes(test) ? tests : [...tests, test]).map((one) => (
+            {offered.map((one) => (
               <option key={one} value={one}>
                 {testName(field, one)}
               </option>
@@ -322,9 +324,7 @@ export function Rules({
           <select
             className="ao-input"
             value={match}
-            onChange={(event) =>
-              change({ ...filter, match: event.currentTarget.value as Filter["match"] })
-            }
+            onChange={whenChosen(["all", "any"], (next) => change({ ...filter, match: next }))}
           >
             <option value="all">{say("all of these")}</option>
             <option value="any">{say("any of these")}</option>

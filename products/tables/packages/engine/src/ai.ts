@@ -80,7 +80,7 @@ export function madeFrom(base: Base, table: Table, field: Field): readonly Node[
     case "changedBy":
       return here(
         field.fields ??
-          Object.keys(table.fields).filter((id) => !isWorkedOut(table.fields[id] as Field)),
+          Object.values(table.fields).flatMap((one) => (isWorkedOut(one) ? [] : [one.id])),
       );
     case "link": {
       // It is read by the names of its records.

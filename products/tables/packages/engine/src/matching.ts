@@ -78,10 +78,8 @@ function keyOf(base: Base, table: Table, row: Row, field: Field, way: Way): stri
     : textOf(base, field, value, table).trim().toLowerCase() || undefined;
 }
 
-const kept = new WeakMap<
-  Table["records"],
-  Map<string, { readonly fields: readonly Field[]; readonly index: Index }>
->();
+type Kept = Map<string, { readonly fields: readonly Field[]; readonly index: Index }>;
+const kept = new WeakMap<Table["records"], Kept>();
 /**
  * The records of the other table by their values. It lasts as long as the records stay the same, where nothing else
  * decides what they say, and otherwise as long as the base does.
@@ -115,9 +113,10 @@ function indexOf(
   } finally {
     indexes.delete(name);
   }
-  if (isOwn)
-    kept.set(target.records, (kept.get(target.records) ?? new Map()).set(name, { fields, index }));
-  else indexes.set(name, index);
+  if (isOwn) {
+    const held: Kept = kept.get(target.records) ?? new Map();
+    kept.set(target.records, held.set(name, { fields, index }));
+  } else indexes.set(name, index);
   return index;
 }
 const jointKey = (keys: readonly (string | undefined)[]): string | undefined =>

@@ -1,7 +1,7 @@
 import {
   type Base,
-  type Cell,
   canType,
+  cellOf,
   type Field,
   fieldsOf,
   type Json,
@@ -18,7 +18,7 @@ import { CellShow } from "./show.tsx";
 export type Draft = Readonly<Record<string, Json>>;
 /** A kept value as somebody would type it, so that it can be changed on every key. */
 export const drafted = (field: Field, value: Json): Json =>
-  field.kind === "number" || field.kind === "duration" ? typed(field, value as Cell) : value;
+  field.kind === "number" || field.kind === "duration" ? typed(field, cellOf(value)) : value;
 /** Files are added to a record itself, because each one goes to the server at once. */
 export const canDraft = (table: Table): readonly Field[] =>
   fieldsOf(table).filter((field) => canType(field) && field.kind !== "files");
@@ -38,7 +38,7 @@ export function DraftValue({
   readonly save: (value: Json) => void;
 }): ReactNode {
   const [isOpen, setOpen] = useState(false);
-  const cell = (value ?? undefined) as Cell;
+  const cell = cellOf(value);
   if (field.kind !== "link") return <ValueInput field={field} value={cell} save={save} isLive />;
   const close = () => setOpen(false);
   return (

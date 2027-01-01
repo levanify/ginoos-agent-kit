@@ -1,6 +1,7 @@
 import { wallTime } from "../days.ts";
 import type { Field, Table, Value } from "../model.ts";
 import { authorOf, peopleHere } from "../people.ts";
+import { partsIn } from "../tree.ts";
 import type { Context, Puts } from "./edit.ts";
 
 const relativeDay = /^today(?:\s*([+-])\s*(\d{1,5}))?$/i;
@@ -68,7 +69,7 @@ export function noteChange(
   const noted = fields.filter((id) => watched.includes(id));
   if (noted.length > 0)
     puts.set(`${at}/stamps`, {
-      ...(puts.now(`${at}/stamps`) as object | null),
+      ...partsIn(puts.now(`${at}/stamps`)),
       ...Object.fromEntries(noted.map((id) => [id, note])),
     });
 }

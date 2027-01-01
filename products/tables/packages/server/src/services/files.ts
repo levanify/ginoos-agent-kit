@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Bucket } from "@agent-kit/database";
 import {
-  Files as Contents,
   Database,
   type DatabaseError,
+  Files as Contents,
   type FileTooLarge,
   type StorageUnavailable,
 } from "@agent-kit/database/effect";
@@ -218,6 +218,7 @@ export const filesLayer = ({
           const content = yield* contents.read(hash);
           if (content === undefined)
             return yield* Effect.die(new Error("This file has no content"));
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- nothing here puts content into memory that is shared between threads
           return content as Uint8Array<ArrayBuffer>;
         }),
         allow: Effect.fnUntraced(function* (base, puts): Effect.fn.Return<

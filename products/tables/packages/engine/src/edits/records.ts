@@ -11,13 +11,14 @@ import {
   type Row,
   recordId,
   recordsOf,
+  savedAs,
   type Table,
   type Value,
 } from "../model.ts";
 import { makerOf } from "../people.ts";
 import { isRefusal, type Refusal, refuse } from "../refusal.ts";
 import { list, trimmedText, withDefault } from "../schema.ts";
-import { type Json, type Put, same } from "../tree.ts";
+import { type Json, type Put, same, textsIn } from "../tree.ts";
 import { find, type NewOption, valueIn } from "../values.ts";
 import { noteAi } from "./ai.ts";
 import {
@@ -67,8 +68,9 @@ export function filesOfComment(
 function optionMaker(puts: Puts, table: Table, context: Context): NewOption {
   return (field, name) => {
     const at = `tables/${table.id}/fields/${field.id}`,
-      now = puts.now(at) as unknown as FieldOf<"choice">,
-      known = now.options.find((option) => option.name.toLowerCase() === name.toLowerCase());
+      now = savedAs<"field">(puts.now(at));
+    if (now?.kind !== "choice" && now?.kind !== "choices") return undefined;
+    const known = now.options.find((option) => option.name.toLowerCase() === name.toLowerCase());
     if (known !== undefined) return known.id;
     if (now.options.length >= 500 || name === "" || name.length > 200) return undefined;
     const made: Option = {
@@ -190,8 +192,7 @@ export const recordEdits = [
         const kept: Record<string, Value> = {};
         for (const [field, value] of all) {
           if (value === null) continue;
-          if (field.kind === "link" && !field.holds)
-            linkBack(puts, field, id, value as readonly string[], []);
+          if (field.kind === "link" && !field.holds) linkBack(puts, field, id, textsIn(value), []);
           else kept[field.id] = value;
         }
         for (const [field, value] of starts)

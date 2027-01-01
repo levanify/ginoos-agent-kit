@@ -9,10 +9,13 @@ import {
   type Value,
 } from "./model.ts";
 import { type Refusal, refuse } from "./refusal.ts";
+import { isMany } from "./tree.ts";
 
 const keyOf = (cells: readonly Cell[]): string =>
   JSON.stringify(
-    cells.map((value) => (Array.isArray(value) ? [...value].sort() : (value ?? null))),
+    cells.map((value) =>
+      isMany(value) ? value.toSorted((a, b) => (a < b ? -1 : 1)) : (value ?? null),
+    ),
   );
 
 /**

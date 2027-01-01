@@ -61,7 +61,7 @@ export function signatureIn(input: Json): string | undefined {
     const plain = name.trim().replaceAll(/\s+/g, " ");
     return plain === "" || plain.length > longestSigned ? undefined : `${typed}${plain}`;
   }
-  return inkOf(input) === undefined ? undefined : String(input);
+  return typeof input === "string" && inkOf(input) !== undefined ? input : undefined;
 }
 /** The way an agent reads it. Lines are not sent along, as they say nothing in words. */
 export const signatureShown = (value: unknown): Json => {

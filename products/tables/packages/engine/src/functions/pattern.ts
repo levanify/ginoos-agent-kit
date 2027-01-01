@@ -30,8 +30,9 @@ const mostSteps = 4_000;
 const mostPairs = 10;
 const lastLetter = 0x10ffff;
 
+type Range = readonly [number, number];
 /** Letters from one to another, or a Unicode kind such as \p{L}, which reads one letter only. */
-type Letters = readonly [number, number] | RegExp;
+type Letters = Range | RegExp;
 interface OneOf {
   readonly not: boolean;
   readonly items: readonly Letters[];
@@ -65,22 +66,22 @@ type Step =
   | { readonly kind: "mark"; readonly at: number }
   | { readonly kind: "done" };
 
-const digits: readonly Letters[] = [[48, 57]];
-const words: readonly Letters[] = [
+const digits: readonly Range[] = [[48, 57]];
+const words: readonly Range[] = [
   [48, 57],
   [65, 90],
   [95, 95],
   [97, 122],
 ];
-const spaces: readonly Letters[] = [
+const spaces: readonly Range[] = [
   [9, 10],
   [12, 13],
   [32, 32],
 ];
-const others = (items: readonly Letters[]): readonly Letters[] => {
-  const made: Letters[] = [];
+const others = (items: readonly Range[]): readonly Range[] => {
+  const made: Range[] = [];
   let from = 0;
-  for (const [low, high] of items as readonly (readonly [number, number])[]) {
+  for (const [low, high] of items) {
     made.push([from, low - 1]);
     from = high + 1;
   }

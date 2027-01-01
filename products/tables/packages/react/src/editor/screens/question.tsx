@@ -3,7 +3,7 @@ import {
   type Base,
   type Field,
   type Filter,
-  type fileKinds,
+  fileKinds,
   hasOptions,
   mostAsked,
   type Question,
@@ -14,6 +14,7 @@ import {
 } from "@agent-tables/engine";
 import type { ReactNode } from "react";
 import { IconPress, Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { Rules } from "../dialogs/rules.tsx";
 import { freshRule } from "../fields.ts";
@@ -213,9 +214,7 @@ export function QuestionEditor({
               <select
                 className="ao-input"
                 value={question.look ?? "list"}
-                onChange={(event) =>
-                  change({ ...question, look: event.currentTarget.value as "list" | "buttons" })
-                }
+                onChange={whenChosen(["list", "buttons"], (look) => change({ ...question, look }))}
               >
                 <option value="list">{say("A list")}</option>
                 <option value="buttons">{say("Buttons")}</option>
@@ -282,9 +281,7 @@ function FilesAsked({
         <select
           className="ao-input"
           value={question.takes ?? "any"}
-          onChange={(event) =>
-            change({ ...question, takes: event.currentTarget.value as (typeof fileKinds)[number] })
-          }
+          onChange={whenChosen(fileKinds, (takes) => change({ ...question, takes }))}
         >
           <option value="any">{say("Any file")}</option>
           <option value="pictures">{say("Pictures")}</option>

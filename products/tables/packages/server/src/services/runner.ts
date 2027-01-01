@@ -192,6 +192,7 @@ export const runnerLayer = Layer.effect(
         [id],
       );
       if (row === undefined) return;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only this service writes it, and what came along can be any JSON
       const due = fromJson(String(row.due)) as Due,
         { workflow, records } = due,
         started = Number(row.started),

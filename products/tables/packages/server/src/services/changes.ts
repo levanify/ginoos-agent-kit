@@ -8,14 +8,14 @@ import {
   filesNamed,
   idsFrom,
   isRefusal,
-  type LinkedView,
   limitedRequest,
   limitedUndo,
   meet,
   type RawEdit,
+  type Role,
   Sight,
+  savedAs,
   showsMore,
-  type Table,
   trashName,
   undoOf,
   wasAt,
@@ -302,14 +302,12 @@ export const changesLayer = Layer.effect(
       if (actor.mayPublish) return;
       // A link that has ended counts as well, because it can get a new end. Whoever made it and is gone still sees
       // nothing more than a viewer.
-      const links = yield* db.all<{ in_table: string; view: string; role: string }>(
+      const links = yield* db.all<{ in_table: string; view: string; role: Role }>(
         `SELECT DISTINCT l.in_table, l.view, coalesce(c.role, 'viewer') AS role FROM view_links l
          LEFT JOIN crowd c ON c.base = l.base AND c.person = l.person WHERE l.base = $1`,
         [base],
       );
-      const shown = links.map(
-        ({ in_table, view, role }) => ({ table: in_table, view, role }) as LinkedView,
-      );
+      const shown = links.map(({ in_table, view, role }) => ({ table: in_table, view, role }));
       if (showsMore(before, after, shown)) return yield* mayNotPublish();
     });
     /** A change by somebody, who gets back what they may see of it. */
@@ -530,8 +528,7 @@ export const changesLayer = Layer.effect(
           const of =
             table === undefined
               ? undefined
-              : ((wasAt(reader.change(table.revision).puts, home) as unknown as Table | null) ??
-                undefined);
+              : (savedAs<"table">(wasAt(reader.change(table.revision).puts, home)) ?? undefined);
           return { item: place, ...trashName(now, { place, puts }, of), byName, at };
         });
         return {

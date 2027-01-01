@@ -1,7 +1,7 @@
 import { nameOf, numberText, textOf } from "./cells.ts";
 import type { Change } from "./change.ts";
-import type { Base, Field, FieldOf, Table, Value } from "./model.ts";
-import { type Json, type Put, same, valueAt } from "./tree.ts";
+import { type Base, cellOf, type Field, type FieldOf, type Table } from "./model.ts";
+import { asWords, isMany, type Json, type Put, partsIn, same, textsIn, valueAt } from "./tree.ts";
 
 /** The links in the values of a record: which records it leads to. */
 const recordsIn = (values: Json): readonly string[] => {
@@ -59,8 +59,6 @@ export interface RecordChange extends Pick<
   readonly fields: readonly FieldChange[];
 }
 const longest = 1_000;
-const listIn = (value: Json | undefined): readonly string[] =>
-  Array.isArray(value) ? (value as readonly string[]) : [];
 
 const decimalsOf = ({ format }: FieldOf<"number">, value: number): number =>
   /\.(\d*[1-9])/.exec((format === "percent" ? value * 100 : value).toFixed(8))?.[1]?.length ?? 0;
@@ -71,28 +69,28 @@ function inWords(base: Base, table: Table, field: Field, value: Json | undefined
   let text: string;
   if (field.kind === "link") {
     const target = base.tables[field.table];
-    text = listIn(value)
+    text = textsIn(value)
       .map((id) =>
         target?.records[id] === undefined ? "a deleted record" : nameOf(base, target, id),
       )
       .join(", ");
   } else if (field.kind === "choice" || field.kind === "choices")
-    text = (Array.isArray(value) ? value : [value])
+    text = (isMany(value) ? value : [value])
       .map(
         (id) =>
           field.options.find((option) => option.id === id)?.name ??
-          (String(id).startsWith("o_") ? "a deleted option" : String(id)),
+          (asWords(id).startsWith("o_") ? "a deleted option" : asWords(id)),
       )
       .join(", ");
   // A value from before the field became another kind may not fit it.
-  else if (field.kind === "checkbox" && typeof value !== "boolean") text = String(value);
+  else if (field.kind === "checkbox" && typeof value !== "boolean") text = asWords(value);
   // A field may show 18.5 as 19, but its history says what the value was.
   else if (field.kind === "number" && typeof value === "number")
     text = numberText(value, {
       ...field,
       decimals: Math.max(field.decimals, decimalsOf(field, value)),
     });
-  else text = textOf(base, field, value as Value, table);
+  else text = textOf(base, field, cellOf(value), table);
   return text.length > longest ? `${text.slice(0, longest)}…` : text;
 }
 
@@ -126,8 +124,8 @@ export function recordChange(
       if (before === null && after === null) continue;
       was ??= before !== null;
       is = after !== null;
-      const left = (valueAt(before, "values") ?? {}) as Readonly<Record<string, Json>>,
-        right = (valueAt(after, "values") ?? {}) as Readonly<Record<string, Json>>;
+      const left = partsIn(valueAt(before, "values")),
+        right = partsIn(valueAt(after, "values"));
       for (const field of new Set([...Object.keys(left), ...Object.keys(right)]))
         note(field, left[field] ?? null, right[field] ?? null);
     } else if (put.at.startsWith(`${place}/values/`))
@@ -144,7 +142,7 @@ export function recordChange(
         continue;
       if (what !== undefined && what !== "values") continue;
       const inside = (value: Json) =>
-        listIn(what === undefined ? valueAt(value, `values/${field.mirror}`) : value);
+        textsIn(what === undefined ? valueAt(value, `values/${field.mirror}`) : value);
       const had = inside(put.before).includes(record),
         has = inside(put.after).includes(record);
       if (had === has) continue;
@@ -162,8 +160,8 @@ export function recordChange(
       before = first.get(field.id);
       after = last.get(field.id);
       if (field.kind === "link") {
-        const left = listIn(before),
-          right = listIn(after);
+        const left = textsIn(before),
+          right = textsIn(after);
         before = left.filter((one) => !right.includes(one));
         after = right.filter((one) => !left.includes(one));
       }

@@ -3,11 +3,11 @@ import {
   type Base,
   type ChartWidget,
   cell,
+  entriesOf,
   type Field,
   fieldsOf,
   howOf,
   type Measure,
-  type Period,
   partsOfChart,
   periods,
   type Table,
@@ -222,8 +222,8 @@ export function ChartParts({
           <Choose
             says={say("Take dates together by")}
             value={draft.every ?? "day"}
-            options={Object.entries(periodNames())}
-            change={(next) => set("every", next as Period)}
+            options={entriesOf(periodNames())}
+            change={(next) => set("every", next)}
           />
         )}
         {!parts.includes("sort") ? null : (
@@ -236,7 +236,7 @@ export function ChartParts({
               ["largest", say("Largest first")],
               ["smallest", say("Smallest first")],
             ]}
-            change={(next) => set("sort", next as ChartDraft["sort"])}
+            change={(next) => set("sort", next)}
           />
         )}
         {!parts.includes("top") ? null : (
@@ -272,7 +272,8 @@ export function ChartParts({
               options={periods.map((one) => [one, periodNames()[one]])}
               change={(every) =>
                 draft.compare !== undefined &&
-                set("compare", { field: draft.compare.field, every: every as Period })
+                every !== undefined &&
+                set("compare", { field: draft.compare.field, every })
               }
             />
           )}
@@ -296,7 +297,7 @@ export const TopInput = ({
     }
   />
 );
-export function Choose({
+export function Choose<One extends string>({
   says,
   value,
   options,
@@ -304,11 +305,11 @@ export function Choose({
   change,
 }: {
   readonly says: string;
-  readonly value: string | undefined;
-  readonly options: readonly (readonly [id: string, name: string])[];
+  readonly value: One | undefined;
+  readonly options: readonly (readonly [id: One, name: string])[];
   /** What it says when nothing is chosen, where that is fine. */
   readonly none?: string;
-  readonly change: (value: string | undefined) => void;
+  readonly change: (value: One | undefined) => void;
 }): ReactNode {
   return (
     <label className="ao-field">
@@ -316,9 +317,7 @@ export function Choose({
       <select
         className="ao-input"
         value={value ?? ""}
-        onChange={(event) =>
-          change(event.currentTarget.value === "" ? undefined : event.currentTarget.value)
-        }
+        onChange={(event) => change(options.find(([id]) => id === event.currentTarget.value)?.[0])}
       >
         {none === undefined && value !== undefined ? null : (
           <option value="" disabled={none === undefined}>
@@ -338,7 +337,7 @@ export const ChooseField = ({
   table,
   fits,
   ...rest
-}: Omit<Parameters<typeof Choose>[0], "options"> & {
+}: Omit<Parameters<typeof Choose<string>>[0], "options"> & {
   readonly table: Table;
   readonly fits: (field: Field) => boolean;
 }): ReactNode => (
@@ -396,10 +395,10 @@ function MeasureInput({
       <Choose
         says={says}
         value={measure?.how}
-        options={Object.entries(howNames())}
-        change={(next) => {
-          const how = next as Measure["how"],
-            field = measure?.field ?? fields[0]?.id;
+        options={entriesOf(howNames())}
+        change={(how) => {
+          if (how === undefined) return;
+          const field = measure?.field ?? fields[0]?.id;
           change(how === "count" || field === undefined ? { how } : { how, field });
         }}
       />

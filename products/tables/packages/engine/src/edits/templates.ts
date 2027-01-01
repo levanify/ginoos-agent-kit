@@ -14,7 +14,7 @@ import {
 } from "../model.ts";
 import { isRefusal, type Refusal, refuse } from "../refusal.ts";
 import { list, withDefault } from "../schema.ts";
-import type { Json } from "../tree.ts";
+import { isMany, type Json } from "../tree.ts";
 import { find, valueIn } from "../values.ts";
 import {
   before,
@@ -73,7 +73,7 @@ export function fitting(
     const value = values[field.id];
     if (value === undefined || isWorkedOut(field)) return [];
     const target = field.kind === "link" ? base.tables[field.table] : undefined;
-    const known = !Array.isArray(value)
+    const known = !isMany(value)
       ? value
       : field.kind === "link"
         ? value.filter((id) => target?.records[id] !== undefined)
@@ -204,8 +204,9 @@ export const templateEdits = [
         const field = table.fields[link],
           target = field?.kind === "link" ? base.tables[field.table] : undefined;
         if (target === undefined) continue;
-        const id = idFor(undefined, recordId, "r_", target.records, context),
-          has = start[link],
+        const id = idFor(undefined, recordId, "r_", target.records, context);
+        if (isRefusal(id)) return id;
+        const has = start[link],
           records = [
             {
               id,
@@ -216,8 +217,8 @@ export const templateEdits = [
           ];
         steps.push(recordStep("addRecords", { table: target.id, records }, context));
         start[link] = [
-          ...(Array.isArray(has) ? has : typeof has === "string" && has !== "" ? [has] : []),
-          id as string,
+          ...(isMany(has) ? has : typeof has === "string" && has !== "" ? [has] : []),
+          id,
         ];
       }
       const record = { ...(input.id === undefined ? {} : { id: input.id }), values: start },

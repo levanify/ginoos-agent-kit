@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { parseFormula, renameFields } from "../formula.ts";
+import { withoutParts } from "../keys.ts";
 import { canPair } from "../matching.ts";
 import {
   type Base,
@@ -616,7 +617,7 @@ export const tableEdits = [
         );
       if (
         wanted !== old.kind &&
-        isWorkedOut({ ...old, kind: wanted } as Field) &&
+        isWorkedOut({ kind: wanted }) &&
         fieldsOf(table)[0]?.id === old.id &&
         wanted !== "formula"
       )
@@ -630,7 +631,8 @@ export const tableEdits = [
       for (const [id, order] of orders ?? [])
         if (id !== old.id) puts.set(`${at(table.id, id)}/order`, order);
       const about = { id: old.id, order: orders?.get(old.id) ?? old.order };
-      const { table: wasTable, ...kept } = old as Field & { readonly table?: string },
+      const wasTable = "table" in old ? old.table : undefined,
+        kept = withoutParts(old, ["table"]),
         source = fromTable ?? (old.kind === "match" ? wasTable : undefined);
       const shown = { ...old, ...about, name: input.name ?? old.name },
         // A new name or place must not need everything that the field is made of to be there still.
@@ -641,12 +643,13 @@ export const tableEdits = [
       const next = isSame
         ? shown
         : old.kind === "link"
-          ? linkFrom(base, shown as FieldOf<"link">, input)
+          ? linkFrom(base, { ...old, ...shown, kind: old.kind }, input)
           : fieldFrom(
               base,
               table,
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it reads only the parts that this kind of field takes
               {
-                ...(kept as FieldInput),
+                ...kept,
                 ...(from === undefined ? {} : { field: from }),
                 ...(source === undefined ? {} : { table: source }),
                 ...input,

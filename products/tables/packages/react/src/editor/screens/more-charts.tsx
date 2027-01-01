@@ -762,10 +762,9 @@ export function Combined({
       const ticks = ticksOf(Math.min(0, ...values), highest(values) || 1, isOne ? 4 : 2);
       return { ticks, low: ticks[0] ?? 0, high: ticks.at(-1) ?? 1 };
     },
-    scales = isOne
-      ? [scale([...side(0), ...side(1)]), scale([...side(0), ...side(1)])]
-      : [scale(side(0)), scale(side(1))],
-    [columnScale, lineScale] = scales as [ReturnType<typeof scale>, ReturnType<typeof scale>];
+    [columnScale, lineScale] = isOne
+      ? ([scale([...side(0), ...side(1)]), scale([...side(0), ...side(1)])] as const)
+      : ([scale(side(0)), scale(side(1))] as const);
   const isThere = ({ rows, text }: Mark) => rows.length > 0 || text !== "";
   const dots = points.flatMap((point, at) =>
       point.parts.flatMap((part, index) =>

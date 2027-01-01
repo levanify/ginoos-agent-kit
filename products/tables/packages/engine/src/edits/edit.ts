@@ -2,7 +2,7 @@ import { Result, Schema } from "effect";
 import type { Base, Table } from "../model.ts";
 import { isRefusal, type Refusal, type Role, refuse } from "../refusal.ts";
 import { type Fields, inputOf, strictly, text, wrongWith } from "../schema.ts";
-import { apply, type Json, type Put, same, valueAt } from "../tree.ts";
+import { apply, type Json, type Put, same, treeOf, valueAt } from "../tree.ts";
 import { find } from "../values.ts";
 
 export interface Context {
@@ -58,16 +58,14 @@ export class Puts {
     this.base = base;
   }
   now(at: string): Json {
-    return this.#next.has(at)
-      ? (this.#next.get(at) ?? null)
-      : valueAt(this.base as unknown as Json, at);
+    return this.#next.has(at) ? (this.#next.get(at) ?? null) : valueAt(this.base, at);
   }
   set(at: string, value: object | string | number | boolean | null): void {
-    this.#next.set(at, value as Json);
+    this.#next.set(at, treeOf(value));
   }
   done(): readonly Put[] {
     return [...this.#next].flatMap(([at, after]) => {
-      const before = valueAt(this.base as unknown as Json, at);
+      const before = valueAt(this.base, at);
       return same(before, after) ? [] : [{ at, before, after }];
     });
   }
@@ -132,7 +130,8 @@ export function idFor(
       if (!Object.hasOwn(taken, id)) return id;
     }
   }
-  if (!Schema.is(schema)(given))
+  const isFine: boolean = Schema.is(schema)(given);
+  if (!isFine)
     return refuse(
       "invalid",
       `"${given}" cannot be an ID here. Use ${prefix} and then 1 to 60 letters or digits`,

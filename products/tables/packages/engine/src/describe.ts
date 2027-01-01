@@ -36,7 +36,7 @@ import { authorName, peopleHere, personName } from "./people.ts";
 import { groups, measured, query } from "./query.ts";
 import { isRefusal, type Refusal } from "./refusal.ts";
 import { summaryIn } from "./summaries.ts";
-import type { Json } from "./tree.ts";
+import { asWords, isMany, type Json } from "./tree.ts";
 import { find, readable, ruleField } from "./values.ts";
 import { colorByOf, fieldsIn, groupsOf, type ViewSettings } from "./views.ts";
 
@@ -64,11 +64,7 @@ function describeDefault(base: Base, field: Field, value: Value) {
       : field.kind === "choice" || field.kind === "choices"
         ? list.flatMap((id) => field.options.find((option) => option.id === id)?.name ?? [])
         : list;
-  return Array.isArray(value)
-    ? names(value)
-    : field.kind === "choice"
-      ? names([String(value)])[0]
-      : value;
+  return isMany(value) ? names(value) : field.kind === "choice" ? names([String(value)])[0] : value;
 }
 /** The linked table is where the fields of the filter are. */
 function describeKind(base: Base, table: Table, field: Field) {
@@ -174,14 +170,14 @@ function describeRule(base: Base, table: Table | undefined, { field: id, test, v
     field = table === undefined || found === undefined ? undefined : ruleField(base, table, found),
     shown =
       field?.kind === "person"
-        ? (Array.isArray(value) ? value : [value]).map((one) => nameToFind(base, one))
+        ? (isMany(value) ? value : [value]).map((one) => nameToFind(base, one))
         : field?.kind === "choice" || field?.kind === "choices"
-          ? (Array.isArray(value) ? value : [value]).map(
+          ? (isMany(value) ? value : [value]).map(
               (one) => field.options.find((option) => option.id === one)?.name ?? one,
             )
           : undefined;
   const said =
-    shown === undefined || test === "contains" ? value : Array.isArray(value) ? shown : shown[0];
+    shown === undefined || test === "contains" ? value : isMany(value) ? shown : shown[0];
   return {
     field: field === undefined ? id : field.name,
     test,
@@ -191,7 +187,9 @@ function describeRule(base: Base, table: Table | undefined, { field: id, test, v
 }
 /** A name if it finds only this person, and the ID if not. */
 const nameToFind = (base: Base, id: Json | undefined): Json | undefined => {
-  const same = peopleHere(base).filter(({ name }) => name === personName(base, String(id)));
+  const same = peopleHere(base).filter(
+    ({ name }) => name === personName(base, asWords(id ?? null)),
+  );
   return same.length === 1 ? same[0]?.name : id;
 };
 const describeRules = (

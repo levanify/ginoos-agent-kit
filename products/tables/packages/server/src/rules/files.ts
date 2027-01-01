@@ -8,6 +8,7 @@ import {
   type Json,
   type Refusal,
   refuse,
+  treeOf,
 } from "@agent-tables/engine";
 
 /** In bytes. */
@@ -35,7 +36,7 @@ export function hasFile(base: Base, id: string): boolean {
     }
     return ids;
   };
-  if (idsIn(base.comments, () => base.comments as unknown as Json).has(id)) return true;
+  if (idsIn(base.comments, () => treeOf(base.comments)).has(id)) return true;
   return Object.values(base.tables).some((table) => {
     const { fields, records } = table,
       files = Object.values(fields).filter(({ kind }) => kind === "files");
@@ -44,7 +45,7 @@ export function hasFile(base: Base, id: string): boolean {
       Object.values(records).flatMap(({ values }) =>
         files.map((field) => values[field.id] ?? null),
       );
-    return idsIn(table, () => cells() as Json).has(id);
+    return idsIn(table, () => treeOf(cells())).has(id);
   });
 }
 

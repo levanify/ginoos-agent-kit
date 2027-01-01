@@ -1,6 +1,7 @@
 import {
   type Color,
   colorsIn,
+  keysOf,
   nameOf,
   type RawEdit,
   type Row,
@@ -139,7 +140,7 @@ export function Calendar({
         {undated === 0 ? null : (
           <span className="ao-quiet">{say("{count} without a date", { count: undated })}</span>
         )}
-        {(Object.keys(modes()) as Mode[]).map((one) => (
+        {keysOf(modes()).map((one) => (
           <Press
             key={one}
             says={modes()[one]}

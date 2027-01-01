@@ -1,11 +1,12 @@
-import type { Base, Field, Table } from "./model.ts";
+import { type Base, type Field, savedAs, type Table } from "./model.ts";
 import { type Refusal, refuse } from "./refusal.ts";
-import { type Json, type Put, same } from "./tree.ts";
+import { type Json, type Put, same, treeOf } from "./tree.ts";
 
 /** A field or a table without what ties it to a source, for a copy that stands on its own. */
 export function withoutMark<One extends Field>(field: One): One {
   if (field.synced === undefined) return field;
   const { synced: _synced, ...rest } = field;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every kind of field can be without this mark
   return rest as One;
 }
 export function withoutSource({ source: _source, ...table }: Table): Table {
@@ -40,7 +41,7 @@ export function syncedProblem(base: Base, puts: readonly Put[]): Refusal | undef
   for (const { at, before, after } of puts) {
     const [top, id = "", part, item = "", inside, field = ""] = at.split("/");
     if (top === "forms" && inside === undefined && part === undefined && before === null) {
-      const table = base.tables[(after as unknown as { readonly table: string }).table];
+      const table = base.tables[savedAs<"form">(after)?.table ?? ""];
       if (table?.source !== undefined)
         return refuse("not_allowed", `${told(table)}, so a form cannot add records to it`);
     }
@@ -57,7 +58,7 @@ export function syncedProblem(base: Base, puts: readonly Put[]): Refusal | undef
       );
     if (part !== "fields" || inside === "order") continue;
     const was = table.fields[item],
-      next = inside === undefined ? (after as unknown as Field | null) : null;
+      next = inside === undefined ? savedAs<"field">(after) : null;
     // A field that comes from there can stand elsewhere in the table, and nothing more.
     if (isMarked(was) && !(next !== null && same(placeless(was), placeless(next))))
       return refuse("not_allowed", `${told(table)}. Change the field ${was?.name} there`);
@@ -71,4 +72,4 @@ export function syncedProblem(base: Base, puts: readonly Put[]): Refusal | undef
 }
 const told = ({ name, source }: Table): string => `${name} is filled from ${source?.name}`;
 const isMarked = (field: Field | undefined): boolean => field?.synced === true;
-const placeless = (field: Field | undefined): Json => ({ ...field, order: 0 }) as unknown as Json;
+const placeless = (field: Field | undefined): Json => treeOf({ ...field, order: 0 });

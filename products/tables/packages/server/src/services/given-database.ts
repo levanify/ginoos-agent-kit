@@ -205,7 +205,7 @@ function through(given: GivenDatabase): DatabaseService {
           ),
       };
     },
-    // Nothing here fails as the client of Effect does, which is all that the type leaves out.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- nothing here fails as the client of Effect does, which is all that the type leaves out
     transaction: transaction as DatabaseService["transaction"],
     isInside: Effect.map(Within, (within) => within !== undefined),
     afterCommit: <R>(work: Effect.Effect<void, never, R>) =>

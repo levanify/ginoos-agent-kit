@@ -116,7 +116,7 @@ export function PageDialog({
         says={say("Who it is for")}
         value={draft.role}
         options={roles.map((role) => [role, forWhom()[role]])}
-        change={(role) => setDraft({ ...draft, role: (role ?? "viewer") as Role })}
+        change={(role) => setDraft({ ...draft, role: role ?? "viewer" })}
       />
       <p className="ao-quiet">
         {say(

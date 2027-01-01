@@ -1,6 +1,6 @@
 import type { AppName } from "./model.ts";
 import { type Refusal, refuse } from "./refusal.ts";
-import type { Json } from "./tree.ts";
+import { isMany, type Json, treeOf, valueAt } from "./tree.ts";
 
 /** What a step says to a service, in one field. */
 export interface AppField {
@@ -245,12 +245,10 @@ export const apps: Readonly<Record<AppName, App>> = {
       },
     }),
     wrong: (answer) => {
-      const { errors } = (answer ?? {}) as {
-        readonly errors?: readonly { readonly message?: string }[];
-      };
-      return Array.isArray(errors) && errors.length > 0
-        ? String(errors[0]?.message ?? "It was refused")
-        : undefined;
+      const errors = valueAt(treeOf(answer), "errors");
+      if (!isMany(errors) || errors.length === 0) return undefined;
+      const message = valueAt(errors[0] ?? null, "message");
+      return typeof message === "string" ? message : "It was refused";
     },
   },
   // https://developers.notion.com/reference/post-page

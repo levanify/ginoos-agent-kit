@@ -31,6 +31,7 @@ export interface Reader {
   readonly change: (revision: number) => Saved;
 }
 const savedIn = (row: Readonly<Record<string, unknown>>): Saved =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an old change can have a shape that nobody may write any more
   fromJson(String(row.content)) as Saved;
 
 /**

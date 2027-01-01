@@ -6,6 +6,7 @@ import {
   fieldsOf,
   isNumeric,
   isOwnLink,
+  keysOf,
   type Push,
   type Scale,
   scalesOf,
@@ -112,7 +113,7 @@ export function ViewSetup({
             change({ push: event.currentTarget.value }, "Change what moves along")
           }
         >
-          {(Object.keys(pushNames()) as Push[]).map((push) => (
+          {keysOf(pushNames()).map((push) => (
             <option key={push} value={push}>
               {pushNames()[push]}
             </option>

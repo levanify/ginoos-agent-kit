@@ -4,10 +4,7 @@ import {
   type Field,
   fieldsOf,
   inOrder,
-  type Kind,
   kinds,
-  type Option,
-  type RollupHow,
   rollupHows,
   type Table,
 } from "@agent-tables/engine";
@@ -15,6 +12,7 @@ import type { ReactNode } from "react";
 import type { Act } from "../../cells/input.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
 import { IconPress, Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
 import { type BaseHost, newId } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";
 import { colorNames } from "../../words/names.ts";
@@ -101,7 +99,7 @@ export function FieldDialog({
         <select
           className="ao-input"
           value={kind}
-          onChange={(event) => tell({ is: "fill in", kind: event.currentTarget.value as Kind })}
+          onChange={whenChosen(offered, (next) => tell({ is: "fill in", kind: next }))}
         >
           {offered.map((one) => (
             <option key={one} value={one}>
@@ -127,13 +125,9 @@ export function FieldDialog({
                 data-color={option.color}
                 aria-label={say("Color of {name}", { name: option.name })}
                 value={option.color}
-                onChange={(event) =>
-                  tell({
-                    is: "change option",
-                    key: option.key,
-                    parts: { color: event.currentTarget.value as Option["color"] },
-                  })
-                }
+                onChange={whenChosen(colors, (color) =>
+                  tell({ is: "change option", key: option.key, parts: { color } }),
+                )}
               >
                 {colors.map((color) => (
                   <option key={color} value={color}>
@@ -181,9 +175,9 @@ export function FieldDialog({
             <select
               className="ao-input"
               value={format}
-              onChange={(event) =>
-                tell({ is: "show as", format: event.currentTarget.value as typeof format })
-              }
+              onChange={whenChosen(["plain", "percent", "money"], (next) =>
+                tell({ is: "show as", format: next }),
+              )}
             >
               <option value="plain">{say("Plain")}</option>
               <option value="percent">{say("Percent")}</option>
@@ -284,9 +278,7 @@ export function FieldDialog({
                 <select
                   className="ao-input"
                   value={how}
-                  onChange={(event) =>
-                    tell({ is: "fill in", how: event.currentTarget.value as RollupHow })
-                  }
+                  onChange={whenChosen(rollupHows, (next) => tell({ is: "fill in", how: next }))}
                 >
                   {rollupHows.map((one) => (
                     <option key={one} value={one}>

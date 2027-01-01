@@ -1,5 +1,5 @@
 import type { Base, KnownPerson } from "./model.ts";
-import type { Put } from "./tree.ts";
+import { type Put, partsIn, valueAt } from "./tree.ts";
 
 const known = (base: Base, id: string): KnownPerson | undefined =>
   base.people !== undefined && Object.hasOwn(base.people, id) ? base.people[id] : undefined;
@@ -48,7 +48,7 @@ export function hasStranger(base: Base, puts: readonly Put[]): boolean {
     const fields = base.tables[tableId]?.fields ?? {};
     const cells: Readonly<Record<string, unknown>> =
       values === undefined
-        ? ((after as { readonly values?: Readonly<Record<string, unknown>> }).values ?? {})
+        ? partsIn(valueAt(after, "values"))
         : values === "values" && fieldId !== undefined
           ? { [fieldId]: after }
           : {};

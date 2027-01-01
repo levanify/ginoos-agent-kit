@@ -1,10 +1,11 @@
 import { Schema } from "effect";
 import { sortOf } from "./charts.ts";
 import { partsOfChart } from "./edits/chart-parts.ts";
-import { type Field, fieldId, type Measure, type Table, type ViewChart } from "./model.ts";
+import { type Field, fieldId, type Measure, measure, type Table, type ViewChart } from "./model.ts";
 
 /** What a chart does with a field: groups by it, takes it together, places records by it, or something else. */
 export type Use = "group" | "place" | "value" | Measure["how"];
+const takings = measure.fields.how.literals;
 const uses: Readonly<Partial<Record<string, Use>>> = {
   by: "group",
   split: "group",
@@ -29,17 +30,16 @@ export function chartWith(
     if (typeof part !== "object" || part === null) return part;
     // Counting needs no field, also where one was left behind.
     if ("how" in part && part.how === "count") return { how: "count" };
+    const how = takings.find((one) => "how" in part && part.how === one);
     return Object.fromEntries(
-      Object.entries(part).map(([key, one]) => [
-        key,
-        swap(one, "how" in part ? (part.how as Use) : use),
-      ]),
+      Object.entries(part).map(([key, one]) => [key, swap(one, how ?? use)]),
     );
   };
   const names = partsOfChart[chart.kind],
     parts = names.flatMap((name) =>
       chart[name] === undefined ? [] : [[name, swap(chart[name], uses[name] ?? "value")]],
     );
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has the parts that this kind of chart had before
   return {
     kind: chart.kind,
     // A scatter shows each record by itself, so it takes nothing together.

@@ -15,6 +15,7 @@ const wrong = (message: string) => new WrongSetting({ message });
 const text = (name: string) => Config.String(name).pipe(Config.withDefault(""));
 const texts = <const Name extends string>(...names: readonly Name[]) =>
   Config.all(names.map((name) => Config.map(text(name), (said) => [name, said] as const))).pipe(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has each of the names, which `Object.fromEntries` forgets
     Config.map((all) => Object.fromEntries(all) as Record<Name, string>),
   );
 

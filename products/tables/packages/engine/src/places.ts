@@ -1,4 +1,4 @@
-import type { Json } from "./tree.ts";
+import { isBranch, type Json } from "./tree.ts";
 
 /** Degrees north and east. */
 export interface Point {
@@ -47,13 +47,8 @@ export function placeText({ address, point }: Located): string {
 export function placeIn(input: Json): string | undefined {
   let place: Located | undefined;
   if (typeof input === "string") place = readPlace(input);
-  else if (typeof input === "object" && input !== null && !Array.isArray(input)) {
-    const {
-      address = "",
-      latitude = null,
-      longitude = null,
-      ...rest
-    } = input as Readonly<Record<string, Json>>;
+  else if (isBranch(input)) {
+    const { address = "", latitude = null, longitude = null, ...rest } = input;
     if (typeof address !== "string" || Object.keys(rest).length > 0) return undefined;
     const plain = readPlace(address);
     if (latitude === null && longitude === null) place = plain;

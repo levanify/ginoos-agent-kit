@@ -180,13 +180,11 @@ export function keptExtras(base: Base, table: Table, old: View, input: Parts): P
   // Setting one of these two takes the place of the other.
   if (!input.below) own.push({ parent });
   if (!input.parent) own.push(...(below === undefined ? [] : [{ below: [...below] }]));
-  return Object.assign(
-    {},
-    ...own.filter(
-      (one) =>
-        Object.values(one)[0] !== undefined && !isRefusal(extrasIn(base, table, old.kind, one)),
-    ),
-  ) as Parts;
+  const kept: Parts = {};
+  for (const one of own)
+    if (Object.values(one)[0] !== undefined && !isRefusal(extrasIn(base, table, old.kind, one)))
+      Object.assign(kept, one);
+  return kept;
 }
 
 /** The same settings with names, as an agent can write them back. */

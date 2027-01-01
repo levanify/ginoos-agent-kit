@@ -17,7 +17,7 @@ import { peopleHere, personName } from "./people.ts";
 import { longestPlace, placeIn } from "./places.ts";
 import { isRefusal, type Refusal, refuse } from "./refusal.ts";
 import { longestSigned, signatureIn, signatureShown } from "./signatures.ts";
-import type { Json } from "./tree.ts";
+import { asWords, isMany, type Json, treeOf } from "./tree.ts";
 
 const longest = 100_000;
 const named = (text: string): string => text.trim().toLowerCase();
@@ -28,9 +28,7 @@ export function find<Item extends { readonly id: string; readonly name: string }
   items: Readonly<Record<string, Item>> | readonly Item[],
   key: string,
 ): Item | Refusal {
-  const all = Array.isArray(items)
-    ? (items as readonly Item[])
-    : Object.values(items as Readonly<Record<string, Item>>);
+  const all: readonly Item[] = isMany(items) ? items : Object.values(items);
   const exact = all.find(({ id }) => id === key);
   if (exact !== undefined) return exact;
   const same = all.filter(({ name }) => named(name) === named(key));
@@ -68,10 +66,8 @@ function numberIn(input: Json, field: FieldOf<"number">, sign?: DecimalSign): nu
 }
 /** Records and people can also be written the way they are read, as {"id": ..., "name": ...}. */
 const listIn = (input: Json): readonly string[] | undefined => {
-  if (!Array.isArray(input) && typeof input !== "string" && !isNamed(input)) return undefined;
-  const list = (Array.isArray(input) ? input : [input]).map((item) =>
-    isNamed(item) ? item.id : item,
-  );
+  if (!isMany(input) && typeof input !== "string" && !isNamed(input)) return undefined;
+  const list = (isMany(input) ? input : [input]).map((item) => (isNamed(item) ? item.id : item));
   return list.every((item) => typeof item === "string") ? list : undefined;
 };
 const isNamed = (input: Json): input is { readonly id: string } =>
@@ -146,7 +142,7 @@ export function valueIn(
 ): Value | null | Refusal {
   if (isWorkedOut(field))
     return refuse("invalid", `${field.name} is worked out by itself and cannot be written`);
-  if (input === null || input === "" || (Array.isArray(input) && input.length === 0)) return null;
+  if (input === null || input === "" || (isMany(input) && input.length === 0)) return null;
   const no = (needs: string) =>
     refuse("invalid", `${field.name} needs ${needs}, not ${JSON.stringify(input).slice(0, 100)}`);
   switch (field.kind) {
@@ -156,7 +152,7 @@ export function valueIn(
       const shown = (limit: number) => numberText(limit, field);
       if (number === undefined)
         return no(
-          /^\D*\d{16,}\D*$/.test(String(input)) ? "a number of at most 15 digits" : "a number",
+          /^\D*\d{16,}\D*$/.test(asWords(input)) ? "a number of at most 15 digits" : "a number",
         );
       if (lowest !== undefined && number < lowest)
         return no(
@@ -195,7 +191,7 @@ export function valueIn(
       return ids.length > 1 && !field.many ? no("one person") : ids;
     }
     case "checkbox": {
-      const text = named(String(input));
+      const text = named(asWords(input));
       if (
         input === true ||
         input === 1 ||
@@ -290,11 +286,11 @@ function said(base: Base, table: Table | undefined, field: Field, value: Cell): 
     if (showsEach(look)) return value;
     return cells.flatMap((one) => {
       const read = said(base, from, look, one);
-      return isList(look) && Array.isArray(read) ? read : [read];
+      return isList(look) && isMany(read) ? read : [read];
     });
   }
   if (field.kind === "person")
-    return Array.isArray(value)
+    return isMany(value)
       ? value.map((to: string) => ({ id: to, name: personName(base, to) }))
       : null;
   if (typeof value === "number" && lookOf(base, field, table).field.kind === "duration")
@@ -303,13 +299,13 @@ function said(base: Base, table: Table | undefined, field: Field, value: Cell): 
     return field.options.find((option) => option.id === value)?.name ?? null;
   if (field.kind === "choices")
     return field.options.flatMap((option) =>
-      Array.isArray(value) && value.includes(option.id) ? [option.name] : [],
+      isMany(value) && value.includes(option.id) ? [option.name] : [],
     );
-  if (field.kind === "files") return filesIn(value) as unknown as Json;
+  if (field.kind === "files") return treeOf(filesIn(value));
   if (lookOf(base, field, table).field.kind === "signature") return signatureShown(value);
   if (field.kind === "link") {
     const target = base.tables[field.table];
-    return target === undefined || !Array.isArray(value)
+    return target === undefined || !isMany(value)
       ? null
       : value.map((to: string) => ({ id: to, name: nameOf(base, target, to) }));
   }
