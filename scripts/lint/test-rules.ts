@@ -1,5 +1,18 @@
 /** What makes a test slow, or true by luck. */
-import { above, at, isFunction, type Node, nodesAt, partOf, type Rule } from "./tree.ts";
+import {
+  above,
+  at,
+  type Context,
+  isFunction,
+  type Node,
+  nodesAt,
+  partOf,
+  type Rule,
+} from "./tree.ts";
+
+/** The tests of this file move the time by themselves, so nothing here waits for the computer or measures it. */
+const hasOwnClock = (context: Context) =>
+  /\bvi\.useFakeTimers\(/.test(context.sourceCode.getText());
 
 const isLoop = (node: Node) => /^(While|DoWhile|For)Statement$/.test(node.type);
 /** Whether a loop around it looks again and again, and ends when it sees something. */
@@ -47,7 +60,7 @@ export const noRealWait: Rule = {
         if (names.has(String(at(node, "callee", "name")))) judge(node);
       },
       NewExpression: (node) => {
-        if (isPause(node)) judge(node);
+        if (isPause(node) && !hasOwnClock(context)) judge(node);
       },
     };
   },
@@ -59,7 +72,9 @@ const isNow = (node: unknown) =>
 export const noRealClock: Rule = {
   create: (context) => ({
     BinaryExpression: (node) => {
-      if (at(node, "operator") === "-" && (isNow(at(node, "left")) || isNow(at(node, "right"))))
+      const isMeasured = isNow(at(node, "left")) || isNow(at(node, "right"));
+      const isEval = /(^|\/)evals\//.test(context.filename);
+      if (at(node, "operator") === "-" && isMeasured && !isEval && !hasOwnClock(context))
         context.report({
           node,
           message:
