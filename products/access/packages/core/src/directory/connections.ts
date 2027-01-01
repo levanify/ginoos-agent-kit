@@ -32,14 +32,12 @@ export const connectionsOf = Effect.fn("connections.connectionsOf")(function* (p
         LEFT JOIN organizations o ON o.id = c.organization_id
         WHERE c.person_id = ${person} ORDER BY c.created_at DESC, c.id LIMIT 500`,
   );
-  return rows.map(
-    ({ key, scopes, targets, ...row }): Connection => ({
-      products: storedTexts(targets),
-      ...row,
-      kind: key ? "key" : "consent",
-      scopes: onlyScopes(storedTexts(scopes)),
-    }),
-  );
+  return rows.map(({ key, scopes, targets, ...row }): Connection => ({
+    products: storedTexts(targets),
+    ...row,
+    kind: key ? "key" : "consent",
+    scopes: onlyScopes(storedTexts(scopes)),
+  }));
 });
 
 interface Allowed {

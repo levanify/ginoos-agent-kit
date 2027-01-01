@@ -105,10 +105,12 @@ const forms = (origin: string) => {
   const tidy = Effect.fn("tidy")(function* (ask: Ask) {
     const { who, note } = yield* edit(ask);
     const { credits } = yield* People;
-    const held = yield* credits?.reserve({
-      ...{ organization: note.organization, person: who.person.id, credits: TIDY_CREDITS },
-      ...{ reference: yield* newId, what: `Tidied ${note.title}`, minutes: 5 },
-    }) ?? Effect.succeed(null);
+    const held = yield* (
+      credits?.reserve({
+        ...{ organization: note.organization, person: who.person.id, credits: TIDY_CREDITS },
+        ...{ reference: yield* newId, what: `Tidied ${note.title}`, minutes: 5 },
+      }) ?? Effect.succeed(null)
+    );
     const body = text(yield* ask.form, "body");
     (yield* Notes).write(note.id, body.replace(/[ \t]+/g, " ").trim());
     if (held) yield* credits?.settle({ id: held.id, credits: TIDY_CREDITS }) ?? Effect.void;
