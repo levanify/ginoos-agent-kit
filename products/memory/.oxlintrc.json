@@ -22,17 +22,154 @@
   },
   "overrides": [
     // Who may import whom, as in docs/architecture.md. `src/cli.ts` ties everything together and may import all of it.
-    { "files": ["src/types.ts"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["./*", "../*"], "message": "types.ts is what every part shares, so it imports none of them." }] }] } },
-    { "files": ["src/core/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [
-      { "group": ["../server/**", "../adapters/**", "../client/**", "../importers/**", "../cli/**", "../cli.js"], "message": "core knows nothing of what is built on it. Pass in what it needs." },
-      { "group": ["hono", "hono/*", "@hono/*", "@modelcontextprotocol/*"], "message": "core has no HTTP and no MCP. That belongs in src/server." }] }] } },
-    { "files": ["src/server/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["../adapters/**", "../importers/**", "../cli/**", "../../adapters/**", "../../importers/**", "../../cli/**"], "message": "The server runs without the parts that live on a user's computer." }] }] } },
-    { "files": ["src/client/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["*", "!../types.js"], "message": "The client library depends on nothing but ../types.js, and on that only for types." }] }] } },
-    { "files": ["src/importers/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["../core/**", "../server/**", "../adapters/**", "../client/**", "../cli/**"], "message": "An importer reads files and yields turns. It does not store them." }] }] } },
-    { "files": ["src/adapters/**"], "rules": { "eslint/no-restricted-imports": ["error", { "patterns": [{ "group": ["../core/**", "../server/**", "../importers/**", "../cli/**", "../cli.js", "../../core/**", "../../server/**", "../../importers/**", "../../cli/**"], "message": "Hooks load before every prompt and talk to the server over HTTP. Loading the server's code would slow each one." }] }] } },
+    {
+      "files": ["src/types.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["./*", "../*"],
+                "message": "types.ts is what every part shares, so it imports none of them."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../server/**",
+                  "../adapters/**",
+                  "../client/**",
+                  "../importers/**",
+                  "../cli/**",
+                  "../cli.js"
+                ],
+                "message": "core knows nothing of what is built on it. Pass in what it needs."
+              },
+              {
+                "group": ["hono", "hono/*", "@hono/*", "@modelcontextprotocol/*"],
+                "message": "core has no HTTP and no MCP. That belongs in src/server."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/server/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../adapters/**",
+                  "../importers/**",
+                  "../cli/**",
+                  "../../adapters/**",
+                  "../../importers/**",
+                  "../../cli/**"
+                ],
+                "message": "The server runs without the parts that live on a user's computer."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/client/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!../types.js"],
+                "message": "The client library depends on nothing but ../types.js, and on that only for types."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/importers/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../core/**",
+                  "../server/**",
+                  "../adapters/**",
+                  "../client/**",
+                  "../cli/**"
+                ],
+                "message": "An importer reads files and yields turns. It does not store them."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/adapters/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../core/**",
+                  "../server/**",
+                  "../importers/**",
+                  "../cli/**",
+                  "../cli.js",
+                  "../../core/**",
+                  "../../server/**",
+                  "../../importers/**",
+                  "../../cli/**"
+                ],
+                "message": "Hooks load before every prompt and talk to the server over HTTP. Loading the server's code would slow each one."
+              }
+            ]
+          }
+        ]
+      }
+    },
     // Plain JavaScript that only pretends to be the server.
-    { "files": ["web/dev/**"], "rules": { "typescript/restrict-template-expressions": "off", "typescript/no-unnecessary-condition": "off" } },
+    {
+      "files": ["web/dev/**"],
+      "rules": {
+        "typescript/restrict-template-expressions": "off",
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
     // Tests look into JSON of other programs, and hand async functions to node:http.
-    { "files": ["tests/**"], "rules": { "typescript/no-explicit-any": "off", "typescript/no-misused-promises": "off", "typescript/switch-exhaustiveness-check": "off", "typescript/no-unnecessary-condition": "off", "typescript/restrict-template-expressions": "off" } }
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "typescript/no-misused-promises": "off",
+        "typescript/switch-exhaustiveness-check": "off",
+        "typescript/no-unnecessary-condition": "off",
+        "typescript/restrict-template-expressions": "off"
+      }
+    }
   ]
 }

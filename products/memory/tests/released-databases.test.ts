@@ -1,15 +1,15 @@
 /** A folder that an earlier version left behind opens with everything in it, and is still only its owner's. One case for each version of the tables. */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { vector } from '@electric-sql/pglite-pgvector';
-import { expect, it } from 'vitest';
-import { MIGRATIONS } from '../src/core/schema.js';
-import { openDb } from './opened.js';
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
+import { expect, it } from "vitest";
+import { MIGRATIONS } from "../src/core/schema.js";
+import { openDb } from "./opened.js";
 
-const [ADA, EVE] = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
-const CODEX = '00000000-0000-4000-8000-0000000000c1';
+const [ADA, EVE] = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
+const CODEX = "00000000-0000-4000-8000-0000000000c1";
 
 /** What a person has: a turn that was read and one that waits, a fact in use and the one it replaced, and what they erased. */
 const memoryOf = (user: string, word: string) => `
@@ -33,23 +33,50 @@ const since3 = `
   insert into users (id, person, organization) values ('${ADA}', '${ADA}', null), ('${EVE}', '${EVE}', null);
   insert into clients (id, user_id, name, platform, write_space, read_spaces, muted_at, agent) values ('${CODEX}', '${ADA}', 'Codex', 'codex', 'work', '{work,personal}', '2025-06-01', '${CODEX}');`;
 
-const TABLES = ['events', 'facts', 'fact_sources', 'tombstones', 'audit', 'model_usage', 'distilling'];
+const TABLES = [
+  "events",
+  "facts",
+  "fact_sources",
+  "tombstones",
+  "audit",
+  "model_usage",
+  "distilling",
+];
 /** Every row as Postgres writes it, so that a day, a number beyond 2^53 or a vector that came back differently is seen. */
-const all = async (sql: { query: (q: string) => Promise<{ rows: unknown[] }> }) => Object.fromEntries(await Promise.all(
-  [...TABLES, 'clients'].map(async (table) => [table, (await sql.query(`select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`)).rows.map((r) => (r as { row: Record<string, unknown> }).row)] as const)));
+const all = async (sql: { query: (q: string) => Promise<{ rows: unknown[] }> }) =>
+  Object.fromEntries(
+    await Promise.all(
+      [...TABLES, "clients"].map(
+        async (table) =>
+          [
+            table,
+            (
+              await sql.query(
+                `select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`,
+              )
+            ).rows.map((r) => (r as { row: Record<string, unknown> }).row),
+          ] as const,
+      ),
+    ),
+  );
 
-it.each(MIGRATIONS.map((_, i) => i + 1))('version %i', async (version) => {
-  const folder = join(mkdtempSync(join(tmpdir(), 'am-old-')), 'data');
+it.each(MIGRATIONS.map((_, i) => i + 1))("version %i", async (version) => {
+  const folder = join(mkdtempSync(join(tmpdir(), "am-old-")), "data");
   try {
     const old = await PGlite.create({ dataDir: folder, extensions: { vector } });
-    await old.exec('create table schema_version (version int primary key, at timestamptz not null default now())');
-    for (const [i, step] of MIGRATIONS.slice(0, version).entries()) await old.exec(`${step}; insert into schema_version (version) values (${i + 1})`);
-    await old.exec(`${version < 3 ? before3 : since3} ${memoryOf(ADA, 'ocelot')} ${memoryOf(EVE, 'walrus')}`);
+    await old.exec(
+      "create table schema_version (version int primary key, at timestamptz not null default now())",
+    );
+    for (const [i, step] of MIGRATIONS.slice(0, version).entries())
+      await old.exec(`${step}; insert into schema_version (version) values (${i + 1})`);
+    await old.exec(
+      `${version < 3 ? before3 : since3} ${memoryOf(ADA, "ocelot")} ${memoryOf(EVE, "walrus")}`,
+    );
     const had = await all(old);
     await old.close();
 
     // The second time it finds a database of today.
-    for (const _ of ['once', 'again']) {
+    for (const _ of ["once", "again"]) {
       const db = await openDb(folder);
       try {
         const has = await all(db.admin);
@@ -60,11 +87,29 @@ it.each(MIGRATIONS.map((_, i) => i + 1))('version %i', async (version) => {
             expect(has[table]![i], `${table} ${i}`).toMatchObject(kept);
           }
         }
-        expect((await db.admin.query<{ version: number }>('select version from schema_version order by 1')).rows.map((r) => r.version)).toEqual(MIGRATIONS.map((_, i) => i + 1));
-        const seen = await db.asUser(EVE, async (sql) => JSON.stringify([await sql.query('select * from facts'), await sql.query('select * from events'), await sql.query('select * from audit')].map((r) => r.rows)));
-        expect(seen).toContain('walrus');
+        expect(
+          (
+            await db.admin.query<{ version: number }>(
+              "select version from schema_version order by 1",
+            )
+          ).rows.map((r) => r.version),
+        ).toEqual(MIGRATIONS.map((_, i) => i + 1));
+        const seen = await db.asUser(EVE, async (sql) =>
+          JSON.stringify(
+            [
+              await sql.query("select * from facts"),
+              await sql.query("select * from events"),
+              await sql.query("select * from audit"),
+            ].map((r) => r.rows),
+          ),
+        );
+        expect(seen).toContain("walrus");
         expect(seen).not.toMatch(new RegExp(`ocelot|${ADA}`));
-      } finally { await db.close(); }
+      } finally {
+        await db.close();
+      }
     }
-  } finally { rmSync(join(folder, '..'), { recursive: true, force: true }); }
+  } finally {
+    rmSync(join(folder, ".."), { recursive: true, force: true });
+  }
 });
