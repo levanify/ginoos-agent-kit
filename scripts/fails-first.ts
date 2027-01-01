@@ -29,7 +29,7 @@ const isTest = (path: string) => /(^|\/)(tests?|e2e)\/|\.(test|spec)\.[cm]?[jt]s
 const isTestFile = (path: string) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
 /** The old code does not have what the test asks for, or the machine lacks something. */
 const SAYS_NOTHING =
-  /ERR_MODULE_NOT_FOUND|Cannot find (module|package)|Failed to (resolve|load)|does not provide an export|SyntaxError|ReferenceError|is not a (function|constructor)|ECONNREFUSED|Executable doesn't exist/;
+  /ERR_MODULE_NOT_FOUND|Cannot find (module|package)|Failed to (resolve|load)|does not provide an export|SyntaxError|ReferenceError|is not a (function|constructor)|ECONNREFUSED|Executable doesn't exist|No test suite found/;
 export const proves = ({ message }: Failure) => !SAYS_NOTHING.test(message);
 
 export interface Commit {
@@ -80,9 +80,16 @@ export const byPart = (fixes: Commit[]) =>
   );
 
 const LIMIT = 30_000;
-/** Runs test files in a folder, with the runner of its part, and says what failed. */
+/** Runs test files in a folder, and says what failed. A part with both runners has files for each. */
 export function failuresOf(folder: string, files: string[], manifest: Manifest): Failure[] {
-  const usesVitest = { ...manifest.devDependencies, ...manifest.dependencies }.vitest;
+  const hasVitest = !!{ ...manifest.devDependencies, ...manifest.dependencies }.vitest;
+  const isForNode = (file: string) =>
+    !hasVitest || readFileSync(join(folder, file), "utf8").includes('"node:test"');
+  return [...Map.groupBy(files, isForNode)].flatMap(([forNode, own]) =>
+    failuresWith(!forNode, folder, own),
+  );
+}
+function failuresWith(usesVitest: boolean, folder: string, files: string[]): Failure[] {
   const into = join(mkdtempSync(join(tmpdir(), "fails-first-")), "out.json");
   const runner = usesVitest
     ? ["pnpm", "exec", "vitest", "run", ...files, "--reporter=json", `--outputFile=${into}`]
