@@ -72,16 +72,7 @@ export function inside(answer: (url: string, init: RequestInit) => Response | Pr
 /** How many random cases. At night there are more: `RUNS=5000 pnpm test`. */
 export const runs = (usual: number) => ({ numRuns: Number(process.env.RUNS ?? usual) });
 
-/** From here on hours pass at once, for `parse` and its deadline too. */
-export function fastClock(): void {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const stop = new AbortController();
-    setTimeout(() => stop.abort(new DOMException("The time is up.", "TimeoutError")), ms);
-    return stop.signal;
-  });
-}
-/** What became of it, after as much time as it wants. */
+/** What became of it, after as much time as it wants. The test has `vi.useFakeTimers()`, so hours pass at once. */
 export async function settled<T>(work: Promise<T>): Promise<PromiseSettledResult<T>> {
   let result: PromiseSettledResult<T> | undefined;
   void Promise.allSettled([work]).then(([r]) => {

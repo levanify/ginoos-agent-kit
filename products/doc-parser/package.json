@@ -12,12 +12,12 @@
     "build": "pnpm --filter @agent-doc-parser/client run build",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "format": "oxfmt",
-    "test": "vitest run",
+    "test": "vitest run --project unit",
     "check": "pnpm run standard && oxfmt --check && pnpm run lint && pnpm run test",
     "test:service": "scripts/service.sh",
     "test:infra": "kubectl kustomize deploy/kubernetes > /dev/null",
     "test:package": "scripts/pack.sh ../../dist/files",
-    "nightly:random": "RUNS=5000 vitest run",
+    "nightly:random": "RUNS=5000 vitest run --project unit",
     "nightly:damaged": "RUNS=500 scripts/service.sh"
   },
   "ci": {
@@ -29,6 +29,7 @@
     }
   },
   "devDependencies": {
+    "@agent-kit/testing": "workspace:*",
     "@effect/vitest": "4.2.3",
     "@types/node": "^26.6.12",
     "effect": "4.2.3",

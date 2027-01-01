@@ -17,7 +17,7 @@ import {
 import { HOSTILE } from "./hostile.ts";
 import { runs } from "./stand-in.ts";
 
-/** Against a real service: `DOC_PARSER_URL=http://localhost:5001 DOC_PARSER_KEY=… pnpm test`. */
+/** Against a real service: `DOC_PARSER_URL=http://localhost:5001 DOC_PARSER_KEY=… pnpm test:service`. */
 const url = process.env.DOC_PARSER_URL;
 const service = { url: url ?? "http://unused", key: process.env.DOC_PARSER_KEY };
 
@@ -145,17 +145,16 @@ describe.skipIf(!url)("a real service", { timeout: 300_000 }, () => {
       });
       await fc.assert(
         fc.asyncProperty(four, async (files) => {
-          const from = Date.now();
           const ends = await Promise.all(
             files.map(([[name, make], all]) =>
               parser.parse(name, make(damageOf(all))).then(
                 () => "read",
-                (e: DocParserError) => e.code,
+                (e: DocParserError) => (e.message.includes("in time") ? "too late" : e.code),
               ),
             ),
           );
           expect(ends).not.toContain("refused");
-          expect(Date.now() - from).toBeLessThan(TOO_LONG);
+          expect(ends).not.toContain("too late");
         }),
         // The same files on every pull request, so that it fails for what changed there. At night they are new.
         { ...runs(10), endOnFailure: true, ...(process.env.RUNS ? {} : { seed: 1 }) },

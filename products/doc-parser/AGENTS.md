@@ -66,6 +66,6 @@ Nothing fails when you skip these, so read them.
   changes for users.
 - Products import the client from `dist`. After a change of it, run `pnpm build` before you check a product that uses it.
 
-Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm format` fixes
+Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint` (types too) and `pnpm test`. `pnpm format` fixes
 what it can. `RUNS=5000 pnpm test` tries more random cases. `pnpm test:service` lets a real service read
 real files: the one at `DOC_PARSER_URL`, with `DOC_PARSER_KEY`, or else one that it starts in Docker and removes again.
