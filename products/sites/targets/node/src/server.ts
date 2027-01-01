@@ -18,7 +18,7 @@ import {
 import { Effect, Layer } from "effect";
 import { fileBlobs } from "./blobs/files.ts";
 import { serveHttp } from "./http.ts";
-import { createOutbound } from "./outbound.ts";
+import { outbound } from "./outbound.ts";
 import { openPostgres } from "./postgres.ts";
 import type { Settings } from "./settings.ts";
 import { openSqlite } from "./sqlite.ts";
@@ -49,7 +49,7 @@ const serverLayer = (settings: Settings) =>
       Layer.mergeAll(
         databaseLayer(settings),
         Layer.effect(Blobs, openBlobs(settings)),
-        Layer.succeed(Outbound, createOutbound()),
+        Layer.succeed(Outbound, outbound),
       ),
     ),
     Layer.provideMerge(logs),
