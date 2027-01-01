@@ -3,8 +3,10 @@ import { StringDecoder } from "node:string_decoder";
 import { TooLong } from "./errors.ts";
 import { jsonIn } from "./shapes.ts";
 
-// oxlint-disable-next-line typescript/no-explicit-any -- any JSON an MCP server may send.
-type Json = any;
+/** Any object of JSON that an MCP server may send. */
+type Fields = Readonly<Record<string, unknown>>;
+const isObject = (value: unknown): value is Fields =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const MAX_LIST = 32 * 1024 * 1024;
 const tooLong = () => new TooLong({ message: "The MCP server's answer is too long." });
@@ -53,11 +55,14 @@ class EventLines extends Transform {
 
 function rewrite(text: string): string {
   if (!text.includes('"inputSchema"')) return text;
-  const message: Json = jsonIn(text);
-  if (!Array.isArray(message?.result?.tools)) return text;
-  for (const tool of message.result.tools)
-    if (tool) tool.inputSchema = singleTypes(tool.inputSchema);
-  return JSON.stringify(message);
+  const message = jsonIn(text);
+  if (!isObject(message) || !isObject(message.result)) return text;
+  const { result } = message;
+  if (!Array.isArray(result.tools)) return text;
+  const tools = result.tools.map((tool: unknown) =>
+    isObject(tool) ? { ...tool, inputSchema: singleTypes(tool.inputSchema) } : tool,
+  );
+  return JSON.stringify({ ...message, result: { ...result, tools } });
 }
 
 /** Keywords whose value is data, or a map to plain lists, and not a schema. */
@@ -73,23 +78,24 @@ const byName = new Set([
 ]);
 
 /** The same schema with `type: [a, b]` written as `anyOf`. */
-export function singleTypes(schema: Json): Json {
-  if (Array.isArray(schema)) return schema.map(singleTypes);
-  if (typeof schema !== "object" || schema === null) return schema;
+export function singleTypes(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map((one: unknown) => singleTypes(one));
+  if (!isObject(schema)) return schema;
   const { type, ...rest } = schema;
-  const result: Json = {};
-  for (const [key, value] of Object.entries(rest)) {
-    result[key] = notSchemas.has(key)
-      ? value
-      : byName.has(key) && typeof value === "object" && value !== null
-        ? Object.fromEntries(Object.entries(value).map(([name, one]) => [name, singleTypes(one)]))
-        : singleTypes(value);
-  }
+  const result: Fields = Object.fromEntries(
+    Object.entries(rest).map(([key, value]) => {
+      if (notSchemas.has(key)) return [key, value];
+      if (!byName.has(key) || !isObject(value)) return [key, singleTypes(value)];
+      const named = Object.entries(value).map(([name, one]) => [name, singleTypes(one)] as const);
+      return [key, Object.fromEntries(named)];
+    }),
+  );
   if (!Array.isArray(type))
     return "type" in schema ? { type: singleTypes(type), ...result } : result;
-  if (type.length === 1) return { type: type[0], ...result };
-  const either = { anyOf: type.map((one) => ({ type: one })) };
-  return "anyOf" in result
-    ? { ...result, allOf: [...(result.allOf ?? []), either] }
-    : { ...result, ...either };
+  const types: readonly unknown[] = type;
+  if (types.length === 1) return { type: types[0], ...result };
+  const either = { anyOf: types.map((one) => ({ type: one })) };
+  if (!("anyOf" in result)) return { ...result, ...either };
+  const all: readonly unknown[] = Array.isArray(result.allOf) ? result.allOf : [];
+  return { ...result, allOf: [...all, either] };
 }
