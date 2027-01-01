@@ -12,7 +12,7 @@ pnpm build && pnpm demo             # http://localhost:4620 with sample data
 
 `node --test tests/organizations.test.ts` runs one file, and needs no build. Each test gets a new database: one in
 memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI does both.
-`pnpm test:postgres` also runs `tests/failures`: what goes wrong with every server one day, tried with every tool.
+`pnpm test:failures` tries what goes wrong with every server one day, with every tool. It needs a real Postgres there.
 `FC_RUNS=3000 node --test tests/random.test.ts` looks for rare cases, as `../../.github/workflows/nightly.yml` does.
 
 ## Where things go

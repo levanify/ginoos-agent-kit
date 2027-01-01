@@ -29,7 +29,8 @@
     "mcp": "node dist/src/mcp.js",
     "backup": "node dist/src/backup.js",
     "privacy": "node dist/src/privacy.js",
-    "test:postgres": "pnpm test && node --import @agent-kit/testing/node --test \"tests/failures/*.test.ts\"",
+    "test:postgres": "pnpm test",
+    "test:failures": "node --import @agent-kit/testing/node --test \"tests/failures/*.test.ts\"",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-crm ../.. && scripts/image.sh agent-crm",
     "test:nightly": "FC_RUNS=3000 node --test tests/random.test.ts"

@@ -5,10 +5,11 @@ import { once } from "node:events";
 import { createServer as createHttpServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
-import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { atEnd, freePort } from "@agent-kit/testing";
+import { test, vi } from "vitest";
 import { product } from "../src/product.ts";
-import { actor, freePort, must, setup } from "./support.ts";
+import { actor, must, setup } from "./support.ts";
 
 test("whoever is not signed in gets no further than signing in", async (t) => {
   const { app, alice } = await setup(t);
@@ -115,7 +116,7 @@ test("nothing is shown while Agent Access is away", async (t) => {
 });
 
 test("it is healthy only while it can read", async (t) => {
-  t.mock.method(console, "error", () => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
   const { app } = await setup(t);
   assert.equal((await app.request("/healthz")).status, 200);
   await app.close();
@@ -142,7 +143,7 @@ test("the last call is answered, and reports that wait are sent, before the serv
       reports.push(response);
     }
   }).listen(0, "127.0.0.1");
-  t.after(() => access.close());
+  atEnd(t, () => access.close());
   await once(access, "listening");
   const port = await freePort();
   const env = {
@@ -154,7 +155,7 @@ test("the last call is answered, and reports that wait are sent, before the serv
     env,
     stdio: ["ignore", "pipe", "inherit"],
   });
-  t.after(() => child.kill("SIGKILL"));
+  atEnd(t, () => child.kill("SIGKILL"));
   await once(child.stdout, "data");
   const list = () =>
     fetch(`http://127.0.0.1:${port}/v1/notes`, { headers: { authorization: "Bearer key" } });

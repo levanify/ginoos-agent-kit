@@ -32,6 +32,14 @@
     "./program": {
       "types": "./dist/program.d.ts",
       "default": "./dist/program.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    },
+    "./setup": {
+      "types": "./dist/setup.d.ts",
+      "default": "./dist/setup.js"
     }
   },
   "files": [
@@ -47,13 +55,17 @@
   },
   "peerDependencies": {
     "effect": "4.2.3",
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "vitest": "5.1.2"
   },
   "peerDependenciesMeta": {
     "effect": {
       "optional": true
     },
     "playwright": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },

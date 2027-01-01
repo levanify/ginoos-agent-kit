@@ -111,7 +111,7 @@ export function failureTests(tried: Tried): FailureTest[] {
   const options = { timeout: TIMEOUT };
   const reasons = left.map(({ what, reason }) => `${what} (${reason})`);
   const without = reasons.length ? `all but ${reasons.join(", ")}` : "nothing is left out";
-  return [
+  const all: FailureTest[] = [
     {
       name: `The failure tests know every action: ${without}`,
       options,
@@ -124,4 +124,7 @@ export function failureTests(tried: Tried): FailureTest[] {
       return [{ name: FAILURES[name], options, run: (t: Ending) => test(t, tried) }];
     }),
   ];
+  // CI says `2/3` for the second of three jobs, if a product has so many actions that one job is not enough.
+  const [part = 1, parts = 1] = (process.env.SHARD || "1/1").split("/").map(Number);
+  return all.filter((_, at) => at % parts === part - 1);
 }

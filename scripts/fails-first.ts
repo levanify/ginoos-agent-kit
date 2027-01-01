@@ -181,9 +181,15 @@ function main() {
     return console.log(JSON.stringify([...byPart(open).keys()].sort()));
   if (!open.length) return console.log("No fix needs a proof here.");
   const paths = git("diff", "--name-only", "--diff-filter=d", base, "HEAD").split("\n");
-  const failures = onOldCode(repo, base, paths, testsFor(open, paths), (tree, part) =>
-    execFileSync(join(tree, "scripts/install.sh"), [part], { cwd: tree, stdio: "ignore" }),
-  );
+  const failures = onOldCode(repo, base, paths, testsFor(open, paths), (tree, part) => {
+    execFileSync(join(tree, "scripts/install.sh"), [part], { cwd: tree, stdio: "ignore" });
+    // Some tests read the page or the program that `pnpm test` builds before it starts them.
+    const { scripts }: Manifest = JSON.parse(
+      readFileSync(join(tree, part, "package.json"), "utf8"),
+    );
+    if (/\bbuild\b/.test(scripts?.test ?? ""))
+      execFileSync("pnpm", ["run", "build"], { cwd: join(tree, part), stdio: "ignore" });
+  });
   const missing = unproven(open, failures.filter(proves));
   for (const { name, message } of failures)
     console.log(

@@ -5,12 +5,12 @@ pnpm install
 pnpm check          # standard, the linter with types, and tests: run this before you finish. CI runs the same
 pnpm fix            # formats and sorts imports
 pnpm test:browser   # after a change in public/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
-pnpm test:postgres  # what goes wrong with every server one day. Needs TEST_DATABASE_URL=postgres://... of an empty Postgres
+pnpm test:failures  # what goes wrong with every server one day. Needs TEST_DATABASE_URL=postgres://... of an empty Postgres
 pnpm try            # your change at work, without secrets: calls, pictures, or a server. scripts/try.ts has examples
 pnpm bench          # does search find the right note? Compares with evals/baselines, and --against main
 pnpm test:update    # records new tools and database steps in tests/released
 pnpm test:kit       # with the real Agent Access and Kit, from this repository
-node --test tests/store.test.ts   # one file
+pnpm test tests/store.test.ts   # one file
 ```
 
 You need the Node version in `.node-version`. There is no build: Node and the browser get the files as they are.

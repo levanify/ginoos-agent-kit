@@ -26,6 +26,8 @@ export interface Places {
   readonly skip: readonly string[];
   readonly shared: readonly string[];
   readonly ownEdge?: string | undefined;
+  /** Its pages are made with the JSX of the Kit, which writes text once. */
+  readonly isText?: boolean;
 }
 
 const SETS = ["rules", "data", "services", "actions", "settings", "client"];
@@ -231,7 +233,14 @@ export const settingsFor = (
     ],
     ...(now.jsPlugins !== undefined && { jsPlugins: now.jsPlugins }),
     ...(isOwn(top, now.rules) && { rules: now.rules }),
-    overrides: [...overridesFor(top, places), ...own],
+    overrides: [
+      ...overridesFor(top, places),
+      // React needs a `key` to change a list. Text that is written once has none.
+      ...(places.isText
+        ? [{ files: ["**/*.tsx"], rules: { "react/jsx-key": "off" } as const }]
+        : []),
+      ...own,
+    ],
   };
 };
 /** The rules of a product that are not errors. Only for one that the product has itself may a folder be left out. */

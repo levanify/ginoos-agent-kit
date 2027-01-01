@@ -25,8 +25,8 @@ test("Every tool, address and function is in the catalogue", async (t) => {
   const functions: string[] = [];
   for (const { name, exports } of [product, database, testing])
     for (const [path, { default: file }] of Object.entries(exports)) {
-      // It has no functions, and would start the guard in the middle of this test.
-      if (path === "./node") continue;
+      // These have no functions, and would start the guard in the middle of this test.
+      if (path === "./node" || path === "./setup") continue;
       const from = name + path.slice(1);
       const folder = `../packages/${name.split("/")[1]}/`;
       const all = await import(new URL(file, new URL(folder, import.meta.url)).href);

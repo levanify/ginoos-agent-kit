@@ -1,2 +1,32 @@
 # Commits that only change how code looks. git blame skips them: git config blame.ignoreRevsFile .git-blame-ignore-revs
 fbf8ac4d4fc9ed6a72f04f9157eee56c6953ca16
+
+# products/access
+
+# products/brain
+
+# products/crm
+
+# products/doc-parser
+
+# products/kanban
+
+# products/mail
+
+# products/memory
+
+# products/tables
+
+# products/video
+
+# products/whiteboard
+
+# products/harness
+
+# products/office
+
+# products/sites
+
+# apps/demo
+
+# apps/docs

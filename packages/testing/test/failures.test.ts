@@ -76,6 +76,12 @@ test("what is left out has a reason, in the name of the test", () => {
   assert.equal(all.length, 11);
   const leaveOut = { crash: "Another test kills it." };
   assert(!failureTests({ ...tried, leaveOut }).some(({ name }) => name === FAILURES.crash));
+  process.env.SHARD = "1/2";
+  const one = failureTests(tried).map(({ name }) => name);
+  process.env.SHARD = "2/2";
+  const two = failureTests(tried).map(({ name }) => name);
+  delete process.env.SHARD;
+  assert.deepEqual([one.length, two.length, [...one, ...two].sort()], [6, 5, all.sort()]);
   assert.throws(() => failureTests({ ...tried, leaveOut: { crash: "" } }), {
     message: "Say in a sentence why the failure tests leave out crash.",
   });
