@@ -1,0 +1,88 @@
+# The whole service on one machine: an API that takes files, a queue, and workers that read them.
+#   echo "DOC_PARSER_KEY=$(openssl rand -hex 24)" > .env
+#   docker compose up -d
+#   docker compose up -d --scale worker=4       more files at a time
+# Sizes, and what to change first when it is slow: docs/self-hosting.md
+name: agent-doc-parser-sdk
+x-docling: &docling
+  image: ghcr.io/docling-project/docling-serve-cpu:v1.43.0
+  restart: unless-stopped
+  # Whatever a file makes a worker do, it has no rights beyond its own process.
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment: &settings
+    DOCLING_SERVE_ENG_KIND: rq
+    DOCLING_SERVE_ENG_RQ_REDIS_URL: redis://queue:6379/
+    DOCLING_SERVE_ENG_RQ_REDIS_MAX_CONNECTIONS: "100"
+    # Files are untrusted. Take them only from the request, and send nothing anywhere.
+    DOCLING_SERVE_ENABLE_CALLBACKS: "false"
+    DOCLING_SERVE_ALLOWED_SOURCE_TYPES: file
+    DOCLING_SERVE_ALLOWED_TARGET_TYPES: inbody
+    DOCLING_SERVE_MAX_FILE_SIZE: ${DOC_PARSER_MAX_BYTES:-209715200}
+    # One file, so that none holds a worker for ever.
+    DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: ${DOC_PARSER_MAX_SECONDS:-7200}
+    DOCLING_NUM_THREADS: ${DOC_PARSER_WORKER_CPUS:-4}
+    OMP_NUM_THREADS: ${DOC_PARSER_WORKER_CPUS:-4}
+
+services:
+  api:
+    <<: *docling
+    depends_on:
+      queue: { condition: service_healthy }
+    ports: ["127.0.0.1:${PORT:-5001}:5001"]
+    environment:
+      <<: *settings
+      DOCLING_SERVE_API_KEY: ${DOC_PARSER_KEY:?Set DOC_PARSER_KEY, for example in .env}
+      DOCLING_SERVE_ENABLE_API_DOCS: "false"
+      # Written into each task by the API, not by the worker.
+      DOCLING_SERVE_ENG_RQ_JOB_TIMEOUT: "10800"
+    networks: [outside, inside]
+    deploy:
+      resources: { limits: { cpus: "1", memory: 3g } }
+
+  worker:
+    <<: *docling
+    command: ["docling-serve", "rq-worker"]
+    depends_on:
+      queue: { condition: service_healthy }
+    environment: *settings
+    # No way out to the internet: a hostile file has nowhere to send anything.
+    networks: [inside]
+    # Asked to stop, a worker finishes its file first.
+    stop_grace_period: 15m
+    deploy:
+      replicas: ${DOC_PARSER_WORKERS:-1}
+      resources:
+        limits: { cpus: "${DOC_PARSER_WORKER_CPUS:-4}", memory: "${DOC_PARSER_WORKER_MEMORY:-6g}" }
+
+  queue:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    user: "999:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Files wait here, in memory. Full, it refuses new ones instead of dropping some. Nothing is kept on disk: a client
+    # that finds its file gone sends it again.
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "${DOC_PARSER_QUEUE_MEMORY:-2gb}",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
+    networks: [inside]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+networks:
+  outside:
+  inside:
+    internal: true
