@@ -1,0 +1,43 @@
+# The documentation has moved to github.com/levanify/agent-kit-docs. This sends old links there.
+name: Old documentation address
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/docs.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - run: |
+          mkdir site
+          cat > site/index.html <<'END'
+          <!doctype html>
+          <html lang="en">
+          <meta charset="utf-8">
+          <title>Agent Kit has moved</title>
+          <link rel="canonical" href="https://levanify.github.io/agent-kit-docs/">
+          <script>
+            const path = location.pathname.replace(/^\/agent-kit-demo-app\/?/, "");
+            location.replace("https://levanify.github.io/agent-kit-docs/" + path + location.search + location.hash);
+          </script>
+          <p>This page is now at <a href="https://levanify.github.io/agent-kit-docs/">levanify.github.io/agent-kit-docs</a>.</p>
+          END
+          cp site/index.html site/404.html
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
