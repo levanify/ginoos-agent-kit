@@ -127,6 +127,10 @@
       "packages/product/test/edges.test.ts: the client that most people still have works",
       "packages/product/test/edges.test.ts: each refusal has its status over HTTP and its words over MCP"
     ],
+    "@agent-kit/product/effect closing": [
+      "packages/product/test/closing.test.ts: a program that cannot stop in time names what was still closing",
+      "packages/product/test/closing.test.ts: a bridge names what of its layer has not closed"
+    ],
     "@agent-kit/product/effect bridge": [
       "packages/product/test/parts.test.ts: the bridge gives promises, with the same errors, and closes what it opened"
     ],
@@ -490,6 +494,11 @@
     ],
     "@agent-kit/database/effect JOBS_STEP": [
       "packages/database/test/effect-jobs.test.ts: A job is stored with the change or not at all, and an ID counts once"
+    ],
+    "@agent-kit/database/effect JOBS_CALL_STEP": [
+      "packages/database/test/effect-jobs.test.ts: The number of a call leads to each try of its job, and ends there",
+      "packages/database/test/effect-jobs.test.ts: Without the step for numbers, and with jobs from before it, everything works as it did",
+      "tests/followed.test.ts: the number of a call in Kit leads to the job that it stored, until that is done"
     ],
     "@agent-kit/database/effect job": [
       "packages/database/test/effect-jobs.test.ts: A job that fails is tried again, and then it is dead where people can see it"
