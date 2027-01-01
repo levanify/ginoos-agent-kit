@@ -166,13 +166,10 @@ const endingOf = Effect.fn("read.endingOf")(function* (name: string, bytes: Uint
         ? said
         : ".zip";
     }
-    const names = Object.keys(
-      yield* unpacked(bytes, (n) =>
-        /^(?:word\/document\.xml|ppt\/presentation\.xml|xl\/workbook\.(?:xml|bin)|mimetype)$/.test(
-          n,
-        ),
-      ),
+    const parts = yield* unpacked(bytes, (n) =>
+      /^(?:word\/document\.xml|ppt\/presentation\.xml|xl\/workbook\.(?:xml|bin)|mimetype)$/.test(n),
     );
+    const names = Object.keys(parts);
     return names.includes("word/document.xml")
       ? ".docx"
       : names.includes("ppt/presentation.xml")
@@ -307,7 +304,8 @@ const dating = Effect.fn("read.dating")(function* (
   if (text) return dated(text, "text");
   const named = dateInName(basename(name), today);
   if (named) return dated(named, "name");
-  const saved = Result.getOrNull(yield* safely(savedAt(bytes, ending)));
+  const inFile = yield* safely(savedAt(bytes, ending));
+  const saved = Result.getOrNull(inFile);
   return saved && soFar(saved, today) ? dated(saved, "file") : none;
 });
 interface Dated {

@@ -26,7 +26,7 @@ const files = <A>(work: () => Promise<A>) => Effect.tryPromise({ try: work, catc
 /** Folders this process has open. */
 const held = new Set<string>();
 const SQLITE_BUSY = 5;
-const numbered = Schema.decodeUnknownOption(Schema.Struct({ errcode: Schema.Number }));
+const numbered = Schema.decodeUnknownOption(Schema.Struct({ errcode: Schema.Finite }));
 class LockTrouble extends Schema.TaggedError<LockTrouble, { readonly brand: unique symbol }>()(
   "LockTrouble",
   { isBusy: Schema.Boolean, cause: Schema.Unknown },
@@ -84,14 +84,13 @@ const mark = Effect.fnUntraced(function* (folder: string) {
       held.add(folder);
       return file;
     }
-    const pid = Number(
-      yield* files(() => readFile(file, "utf8")).pipe(
-        Effect.catchIf(
-          ({ code }) => code === "ENOENT",
-          () => Effect.succeed(""),
-        ),
+    const written = yield* files(() => readFile(file, "utf8")).pipe(
+      Effect.catchIf(
+        ({ code }) => code === "ENOENT",
+        () => Effect.succeed(""),
       ),
     );
+    const pid = Number(written);
     // A restarted container gets the same process number as the one that was killed.
     const inUse = pid === process.pid ? held.has(folder) : pid > 0 && (yield* alive(pid));
     if (inUse)

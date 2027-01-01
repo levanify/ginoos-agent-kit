@@ -328,7 +328,8 @@ That is every brain you can open. For one alone, add its id: ${address}/<id>${pa
     }),
     export: saying(
       Effect.gen(function* () {
-        const to = resolve(yield* want(first, "a folder to write to"));
+        const folder = yield* want(first, "a folder to write to");
+        const to = resolve(folder);
         const { files: pages } = yield* (yield* Remote).ask<{
           files: { path: string; text: string }[];
         }>("GET", "/export");

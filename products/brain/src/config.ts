@@ -84,7 +84,7 @@ export type Settings = Effect.Success<ReturnType<typeof settings>>;
 export const settings = Effect.fn("config.settings")(function* (env: Env = environment()) {
   // Compose files and shells pass a setting nobody filled in as an empty string.
   const given = Object.fromEntries(Object.entries(env).filter(([, value]) => value?.trim()));
-  const read = Schema.decodeUnknownResult(Given, reading)(given);
+  const read = Schema.decodeResult(Given, reading)(given);
   const wrong = [
     ...(Result.isFailure(read)
       ? explain(read.failure).map(({ path, message }) => {

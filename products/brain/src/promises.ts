@@ -186,7 +186,8 @@ export const databaseAt = (url: string, { snapshot, pool = 5 }: DbOptions = {}, 
           Database,
           Effect.gen(function* () {
             const atWork = { transactions: 0 };
-            const db = watched(yield* Database, atWork);
+            const database = yield* Database;
+            const db = watched(database, atWork);
             yield* Effect.addFinalizer(() => quiet(atWork, lastSeconds * 20));
             return db;
           }),

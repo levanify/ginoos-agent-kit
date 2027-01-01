@@ -31,7 +31,7 @@ const Observation = Schema.Struct({
   key: label,
   column: label,
   value: Schema.Union([
-    Schema.Number,
+    Schema.Finite,
     Schema.String.check(Schema.isMinCodePoints(1)),
     Schema.Boolean,
   ]),
@@ -377,13 +377,11 @@ export const searchLinked = Effect.fn("analysis.searchLinked")(function* <E, R>(
   let page = gather(direct);
   const initial = [...documents.keys()];
   for (let i = 0; i < bound && page.length; i++) {
-    const selection = yield* taken(
-      Selection,
-      yield* choose(
-        page.map((p) => ({ ...p.record })),
-        i + 1,
-      ),
+    const choice = yield* choose(
+      page.map((p) => ({ ...p.record })),
+      i + 1,
     );
+    const selection = yield* taken(Selection, choice);
     if (!selection) break;
     const { reference } = selection;
     const origin = page.find((p) => p.record.id === selection.from);
@@ -391,7 +389,8 @@ export const searchLinked = Effect.fn("analysis.searchLinked")(function* <E, R>(
       return yield* new Invalid({ message: "A reference must occur in the cited candidate" });
     if (seen.has(norm(reference))) break;
     seen.add(norm(reference));
-    page = gather(yield* brain.search({ ...input, query: reference }), reference);
+    const found = yield* brain.search({ ...input, query: reference });
+    page = gather(found, reference);
     steps.push({ from: origin.record.id, reference, sources: page.map((p) => p.record.id) });
   }
   return { direct: initial, steps, candidates: [...documents.values()] };

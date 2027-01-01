@@ -232,15 +232,14 @@ export const takeFile: (
         });
         continue;
       }
-      inside.push(
-        yield* takeFile(
-          door,
-          f.name,
-          f.bytes,
-          { attachedTo: holder, external: options.external },
-          depth + 1,
-        ),
+      const taken = yield* takeFile(
+        door,
+        f.name,
+        f.bytes,
+        { attachedTo: holder, external: options.external },
+        depth + 1,
       );
+      inside.push(taken);
     }
   }
   return {

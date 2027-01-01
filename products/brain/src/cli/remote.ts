@@ -215,7 +215,7 @@ const make = Effect.fnUntraced(function* (set: Settings, words: Typed) {
         }),
       });
       const raw = textOf(res);
-      const reply = yield* Schema.decodeUnknownEffect(Reply)(
+      const reply = yield* Schema.decodeEffect(Reply)(
         raw.startsWith("{") ? raw : (/^data: (.+)$/m.exec(raw)?.[1] ?? "{}"),
       ).pipe(Effect.mapError(() => failed(`The server answered ${res.status}.`)));
       if (!reply.result)
@@ -248,7 +248,7 @@ const Reply = Schema.fromJsonString(
 );
 
 export class Remote extends Context.Service<Remote, Effect.Success<ReturnType<typeof make>>>()(
-  "agent-brain/Remote",
+  "agent-brain-sdk/cli/remote",
 ) {
   static readonly for = make;
 }

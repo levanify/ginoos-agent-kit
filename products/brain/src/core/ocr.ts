@@ -132,7 +132,8 @@ const picture = Effect.fn("ocr.picture")(function* (
       );
       // What was read of it as it stands is worth keeping.
       if (Result.isFailure(turned) && best.text) break;
-      const attempt = yield* recognize(yield* Effect.fromResult(turned), language);
+      const upright = yield* Effect.fromResult(turned);
+      const attempt = yield* recognize(upright, language);
       if (attempt.score > best.score) best = attempt;
       if (best.score >= 85) break;
     }

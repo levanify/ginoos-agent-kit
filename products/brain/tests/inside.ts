@@ -1,5 +1,5 @@
 /** What is inside the engine, for tests and evals, which speak in promises. No program has these: the package does not export them. */
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { settings as settingsOf, type Env } from "../src/config.js";
 import { InBrain } from "../src/core/db.js";
 import { embedPending as embedOf } from "../src/core/embed.js";
@@ -13,7 +13,7 @@ import { due as dueOf } from "../src/core/upkeep.js";
 import { runOn, type BrainSql, type Db, type Embedder, type Organiser } from "../src/promises.js";
 
 const failed = (reason: unknown) =>
-  reason instanceof UnusableAnswer
+  Schema.is(UnusableAnswer)(reason)
     ? reason
     : new ModelFailed({
         message: reason instanceof Error ? reason.message : String(reason),

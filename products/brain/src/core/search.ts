@@ -110,7 +110,8 @@ export const search = Effect.fn("search.search")(function* (
     : given;
   const met = yield* contact(given);
   if (!q.query) return { ...(yield* newest(q, scope)), contact: met };
-  const entities = named(q.query, yield* mentioned(q.query, [], 8));
+  const inQuery = yield* mentioned(q.query, [], 8);
+  const entities = named(q.query, inQuery);
   const asked = words(q.query).slice(0, 200);
   // The other names of what was asked about count as if they had been typed too, but not towards "was this answered".
   const extra = words(

@@ -5,7 +5,7 @@ import { Result, Schema } from "effect";
 
 export { Conflict, NotFound };
 const Issue = Schema.Struct({
-  path: Schema.Array(Schema.Union([Schema.String, Schema.Number])),
+  path: Schema.Array(Schema.Union([Schema.String, Schema.Finite])),
   message: Schema.String,
 });
 /** `issues` names each field that is wrong, if the input itself was. */

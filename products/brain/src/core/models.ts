@@ -10,7 +10,7 @@ import { Effect, Result, Schema } from "effect";
 import { environment, type Env } from "../config.js";
 import { runProgram } from "./program.js";
 
-const Used = Schema.Struct({ inputTokens: Schema.Number, outputTokens: Schema.Number });
+const Used = Schema.Struct({ inputTokens: Schema.Finite, outputTokens: Schema.Finite });
 export interface Used {
   inputTokens: number;
   outputTokens: number;
@@ -96,7 +96,7 @@ const CliResult = Schema.Struct({
 
 const Json = Schema.fromJsonString(Schema.Unknown);
 const readJson = (text: string): Result.Result<unknown, Schema.SchemaError> =>
-  Schema.decodeUnknownResult(Json)(text);
+  Schema.decodeResult(Json)(text);
 /** What `explain` needs to say what came instead. Providers send more than is used here, and that is no mistake. */
 const TOLD = { errors: "all", reportInput: true } as const;
 const agreed = <T>(

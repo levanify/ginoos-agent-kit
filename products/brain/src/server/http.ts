@@ -101,9 +101,8 @@ const given = (ask: Ask, action: Action<unknown>): Effect.Effect<object, No> =>
     : action.method === "GET" || action.method === "DELETE"
       ? Effect.succeed(ask.query)
       : Effect.gen(function* () {
-          const body = yield* Effect.fromResult(
-            Result.mapError(asJson(yield* ask.text), () => notJson),
-          );
+          const text = yield* ask.text;
+          const body = yield* Effect.fromResult(Result.mapError(asJson(text), () => notJson));
           if (isObject(body)) return body;
           return yield* new Invalid({
             message: `body: Invalid input: expected object, received ${body === null ? "null" : Array.isArray(body) ? "array" : typeof body}`,
@@ -180,7 +179,8 @@ const v1 = (maxBytes: number) =>
           const who = yield* Asker;
           if ("agent" in who)
             return yield* new Forbidden({ message: "Only a person can connect agents." });
-          return Response.json(yield* (yield* Site).people.connecting(who));
+          const agents = yield* (yield* Site).people.connecting(who);
+          return Response.json(agents);
         }),
       ),
       ...actionRoutes(product({ ...about("everywhere", maxBytes), actions: everywhere }), {
@@ -204,7 +204,9 @@ const v1 = (maxBytes: number) =>
           "POST",
           "/files",
           Effect.fnUntraced(function* (ask) {
-            return Response.json(yield* take(yield* Here, sent(ask)));
+            const brain = yield* Here;
+            const taken = yield* take(brain, sent(ask));
+            return Response.json(taken);
           }),
         ),
         route("GET", "/sources/:id/file", ({ params: { id = "" } }) =>

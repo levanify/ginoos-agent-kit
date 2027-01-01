@@ -246,7 +246,8 @@ export function brainFor(models: Models, caller: Caller) {
                 may("owner") ? ["approved", "proposed", "suspended"] : ["approved"],
               ),
             );
-          return opened(yield* openEntity(id));
+          const entity = yield* openEntity(id);
+          return opened(entity);
         }),
       );
     }),
@@ -705,7 +706,8 @@ export function brainFor(models: Models, caller: Caller) {
     merged: as(
       "open",
       Effect.fn("Brain.merged")(function* (entityId: string) {
-        return yield* within(mergedInto(yield* idOf("entity", entityId)));
+        const id = yield* idOf("entity", entityId);
+        return yield* within(mergedInto(id));
       }),
     ),
 
@@ -987,7 +989,8 @@ const openSkill = Effect.fn("brain.openSkill")(function* (id: SkillId, visible: 
   return { kind: "skill" as const, skill };
 });
 const openEntity = Effect.fn("brain.openEntity")(function* (idOrName: string) {
-  const entities = yield* toEntities(yield* named(idOrName));
+  const found = yield* named(idOrName);
+  const entities = yield* toEntities(found);
   const [entity, ...others] = entities;
   if (!entity || others.length) return { kind: "several" as const, entities };
   const claims = yield* claimsAbout(entity.id);

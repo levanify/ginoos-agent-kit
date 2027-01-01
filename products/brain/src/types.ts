@@ -140,7 +140,7 @@ export const SourceMetadata = record(
   .check(Schema.makeFilter(metadataIssues))
   .pipe(
     Schema.decodeTo(
-      Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+      Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Boolean])),
       SchemaTransformation.transform({
         decode: (values) =>
           Object.fromEntries(

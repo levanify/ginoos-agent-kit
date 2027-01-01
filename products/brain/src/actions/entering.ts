@@ -23,16 +23,18 @@ export class Site extends Context.Service<
     /** What a person pays for the organising they ask for. Null for nothing. */
     readonly creditsPerMillionTokens: number | null;
   }
->()("agent-brain/Site") {}
+>()("agent-brain-sdk/actions/entering/Site") {}
 /** Who asks: a person in the dashboard, or an agent with its token. */
-export class Asker extends Context.Service<Asker, Who>()("agent-brain/Asker") {}
+export class Asker extends Context.Service<Asker, Who>()(
+  "agent-brain-sdk/actions/entering/Asker",
+) {}
 /** The one brain that an address names. */
-export class Here extends Context.Service<Here, Brain>()("agent-brain/Here") {}
+export class Here extends Context.Service<Here, Brain>()("agent-brain-sdk/actions/entering/Here") {}
 /** The brains that an agent may use here. */
 export class Shelf extends Context.Service<
   Shelf,
   { readonly brains: readonly Brain[]; readonly origin: string }
->()("agent-brain/Shelf") {}
+>()("agent-brain-sdk/actions/entering/Shelf") {}
 
 /** What a link keeps of an agent is all that a report needs. Nobody signs in with this. */
 export const identityOf = ({ organization, person, agent }: Acting): AgentIdentity => ({
@@ -62,7 +64,8 @@ export const enterBrain = Effect.fn("entering.enterBrain")(function* (
   who: Who,
   id: string,
 ) {
-  return yield* brainOf(request, yield* openBrain(who, id));
+  const opened = yield* openBrain(who, id);
+  return yield* brainOf(request, opened);
 });
 /** All of them, or only the one that is named. */
 export const enterBrains = Effect.fn("entering.enterBrains")(function* (

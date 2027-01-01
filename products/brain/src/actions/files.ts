@@ -45,8 +45,9 @@ export const take = Effect.fn("files.take")(function* <E>(
           ),
         );
   const metadata = yield* Effect.fromResult(readAs(METADATA)(said));
+  const body = yield* bytes;
   return yield* sure(
-    brain.feedFile(q.name, yield* bytes, { ...q, metadata, external: q.external === "true" }),
+    brain.feedFile(q.name, body, { ...q, metadata, external: q.external === "true" }),
   );
 });
 export const original = Effect.fn("files.original")(function* (id: string) {
@@ -80,7 +81,8 @@ export const takeByLink = Effect.fn("files.takeByLink")(function* <E>(
 export const shareBrain = Effect.fn("files.shareBrain")(function* (request: Request) {
   const brain = yield* Here;
   const { people, origin } = yield* Site;
-  return yield* answerSharing(people, request, yield* Asker, {
+  const who = yield* Asker;
+  return yield* answerSharing(people, request, who, {
     ...(yield* brain.sharing()),
     url: `${origin}/#/${brain.caller.brain.id}`,
   });

@@ -20,7 +20,7 @@ import { Context, Effect, Result, Schema } from "effect";
 export class InBrain extends Context.Service<
   InBrain,
   Pick<Statements, "all" | "one" | "run"> & { readonly brainId: string }
->()("agent-brain/InBrain") {}
+>()("agent-brain-sdk/core/db/InBrain") {}
 
 /** The rights of one brain. Indexing a very large document may take longer than the usual limits of a statement, so there are none. */
 export const rightsOf = (brainId: string) => ({

@@ -700,7 +700,8 @@ export const tools = [
         return text("Noted.");
       }
       if (check) {
-        const have = new Set(yield* brain.known(check));
+        const known = yield* brain.known(check);
+        const have = new Set(known);
         const missing = check.filter((k) => !have.has(k));
         return text(
           missing.length

@@ -671,7 +671,8 @@ export const erase = Effect.fn("feed.erase")(function* (
     `update merges set reason = '' where brain_id = $1 and source_id = any($2::text[])`,
     [sql.brainId, sources],
   );
-  yield* reword(yield* forgetNames(sources));
+  const renamed = yield* forgetNames(sources);
+  yield* reword(renamed);
   const claims = yield* dropUnsupported();
   yield* retrust(said);
   return { sources, claims, skills };

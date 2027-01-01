@@ -86,8 +86,9 @@ const matches = Effect.fn("every.matches")(function* (q: Request) {
   const asked = [...new Set(ways.flat())];
   let counts: Everything["words"] = [];
   if (asked.length) {
+    const inQuery = yield* mentioned(q.query, [], 8);
     // What is known under several names is found by each of them.
-    const things = named(q.query, yield* mentioned(q.query, [], 8));
+    const things = named(q.query, inQuery);
     const wanted = [...ways];
     for (const e of things) {
       const names = [e, ...(yield* behind([e.id]))]

@@ -13,7 +13,7 @@ export const listTerms = Effect.fn("terms.listTerms")(function* () {
     [sql.brainId],
   );
 });
-export const addTerm = Effect.fn("terms.addTerm")(function* (t: typeof TermInput.Type) {
+export const addTerm = Effect.fn("terms.addTerm")(function* (t: TermInput) {
   const sql = yield* InBrain;
   return yield* sql.run(
     `insert into terms (brain_id, kind, name, about, origin) values ($1, $2, $3, $4, 'owner') on conflict (brain_id, kind, name) do update set about = excluded.about, status = 'active'`,
