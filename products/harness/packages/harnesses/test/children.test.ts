@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { me } from "../../core/test/fake.ts";
 import { makeAgy } from "../src/agy.ts";
 import { localFolders } from "../src/index.ts";
+import { isAlive } from "./alive.ts";
 
 type Behaviour = "usual" | "stubborn" | "refuses" | "crashes" | "silent";
 
@@ -41,23 +42,20 @@ beforeEach(async () => {
 afterEach(async () => {
   await engine.close();
   // Only what a failed test left.
-  for (const pid of [...(await pids()), ...(await pids("one"))]) kill(pid, "SIGKILL");
+  for (const pid of [...(await pids()), ...(await pids("one"))]) kill(pid);
   await rm(root, { recursive: true, force: true });
 });
 
 const behaves = (how: Behaviour) => writeFile(join(root, id, "behaviour"), how);
-/** The program and the command that it started. */
+/** The program and the commands that it started. */
 const pids = async (conversation = id): Promise<number[]> =>
   JSON.parse(await readFile(join(root, conversation, "pids"), "utf8").catch(() => "[]"));
-/** A program that was ended is there for a moment more, until the system has seen it. */
-const alive = async (conversation = id) => (await pids(conversation)).filter((pid) => kill(pid, 0));
-/** False when it is not there any more, which can happen at any moment. */
-function kill(pid: number, signal: NodeJS.Signals | 0) {
+const alive = async (conversation = id) => (await pids(conversation)).filter(isAlive);
+/** Does nothing when it is not there any more, which can happen at any moment. */
+function kill(pid: number) {
   try {
-    return process.kill(pid, signal);
-  } catch {
-    return false;
-  }
+    process.kill(pid, "SIGKILL");
+  } catch {}
 }
 const send = (text: string) => engine.send(id, { text, model: "gemini-4-hydrogen" });
 async function until(is: (event: HarnessEvent) => boolean) {
@@ -77,7 +75,7 @@ it.each(["usual", "stubborn"] as const)(
     await send("hello");
     expect(await result()).toEqual({ status: "completed" });
     // It waits for the next message.
-    expect(await alive()).toHaveLength(2);
+    expect(await alive()).toHaveLength(3);
     await engine.close();
     await expect.poll(() => alive()).toEqual([]);
   },
@@ -89,9 +87,11 @@ it("keeps the program after a cancelled turn, and ends it with its commands when
   await speaks();
   await engine.interrupt(id);
   expect(await result()).toEqual({ status: "interrupted" });
-  expect(await alive()).toHaveLength(2);
+  // Its folder goes too, and the list with it.
+  const all = await pids();
+  expect(all.filter(isAlive)).toHaveLength(3);
   await engine.deleteConversation(id);
-  await expect.poll(() => alive()).toEqual([]);
+  await expect.poll(() => all.filter(isAlive)).toEqual([]);
 });
 
 it("ends a program that does not stop its turn when asked", async () => {
@@ -107,7 +107,7 @@ it.each(["refuses", "crashes"] as const)("leaves nothing of a start that %s", as
   await behaves(how);
   await send("hello");
   expect(await result()).toMatchObject({ status: "failed", code: "harness" });
-  expect(await pids()).toHaveLength(2);
+  expect(await pids()).toHaveLength(3);
   await expect.poll(() => alive()).toEqual([]);
   // What failed is not kept: the next message starts it again.
   await behaves("usual");
@@ -116,13 +116,13 @@ it.each(["refuses", "crashes"] as const)("leaves nothing of a start that %s", as
   await send("again");
   await engine.idle(id);
   expect(await pids()).not.toEqual(before);
-  expect(await alive()).toHaveLength(2);
+  expect(await alive()).toHaveLength(3);
 });
 
 it("leaves nothing of a start that is stopped before it is done", async () => {
   await behaves("silent");
   await send("hello");
-  await expect.poll(() => pids()).toHaveLength(2);
+  await expect.poll(() => pids()).toHaveLength(3);
   await engine.interrupt(id);
   expect(await result()).toEqual({ status: "interrupted" });
   await engine.close();
@@ -139,7 +139,7 @@ it.each(["usual", "stubborn"] as const)(
       stdio: ["ignore", "pipe", "inherit"],
     });
     await once(server.stdout, "data");
-    expect(await alive("one")).toHaveLength(2);
+    expect(await alive("one")).toHaveLength(3);
     server.kill("SIGKILL");
     await expect.poll(() => alive("one"), { timeout: 10_000 }).toEqual([]);
   },
