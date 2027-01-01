@@ -5,6 +5,7 @@
 **Upgrade:** stop CRM and start the new version. Nothing has to be set and the database does not change, so you can go back to v0.5.1 in the same way.
 
 - `CrmClient` and the page give up after 2 minutes without a whole answer. Until now they waited for ever when a server or something before it took a request and said nothing. The error says that a change may have been saved. Send it again with the same key, and it is saved once.
+- `DATABASE_POOL` has to be at least 1. With 0 CRM started, and then every request failed because it waited for a connection that never came. Now CRM does not start and names the setting.
 
 # v0.5.1 · What was cut off says so
 
