@@ -1,41 +1,11 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
-import { Effect, Exit, Scope } from "effect";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { crossEncoder, startReader } from "../src/core/cross-encoder.js";
-import { logTo } from "../src/core/problem.js";
+import { Effect } from "effect";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { startReader } from "../src/core/cross-encoder.js";
+import { rerankers } from "./reranker.js";
 
-let scope: Scope.Closeable;
-beforeEach(async () => {
-  scope = await Effect.runPromise(Scope.make());
-});
-afterEach(() => Effect.runPromise(Scope.close(scope, Exit.void)));
-/** Lives until the end of the test, and says what it does to `log`. */
-const reranker = async (log: (line: string) => void, patienceMs?: number) => {
-  const made = await Effect.runPromise(
-    crossEncoder({
-      folder,
-      environment: process.env,
-      ...(patienceMs !== undefined && { patienceMs }),
-    }).pipe(Scope.provide(scope), Effect.provide(logTo(log))),
-  );
-  return {
-    isReady: made.isReady,
-    score: (question: string, passages: string[]) =>
-      Effect.runPromise(made.score(question, passages)),
-  };
-};
-
-let folder = "";
-beforeEach(async () => {
-  folder = await mkdtemp(join(tmpdir(), "agent-memory-models-"));
-});
-afterEach(async () => {
-  vi.unstubAllGlobals();
-  await rm(folder, { recursive: true, force: true });
-});
+const { folder, scoped, reranker } = rerankers();
 
 describe("fetching the reranker", () => {
   const started = async (answer: () => Promise<Response>) => {
@@ -51,7 +21,7 @@ describe("fetching the reranker", () => {
     expect(said).toContain("is not the file it should be");
     expect(made.isReady()).toBe(false);
     expect(await made.score("q", ["p"])).toBeNull();
-    expect(await readdir(folder)).toEqual([]);
+    expect(await readdir(folder())).toEqual([]);
   });
 
   it.each([
@@ -81,7 +51,7 @@ describe("a reranker that could not be fetched", () => {
       },
     ],
     ["nobody expected what came", async () => null as unknown as Response],
-  ])("is fetched again an hour later when %s", { timeout: 5_000 }, async (_, answer) => {
+  ])("is fetched again an hour later when %s", async (_, answer) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const asked = vi.fn(answer);
     vi.stubGlobal("fetch", asked);
@@ -109,13 +79,13 @@ describe("a reranker that could not be fetched", () => {
 describe("the process that reads", () => {
   const script = new URL("./fixtures/reader.mjs", import.meta.url).pathname;
   const start = async (stuckMs?: number, setup = {}) => {
-    const { score, ended } = await Effect.runPromise(
+    const { score, ended } = await scoped(
       startReader({
         script,
         setup,
         environment: process.env,
         ...(stuckMs !== undefined && { stuckMs }),
-      }).pipe(Scope.provide(scope)),
+      }),
     );
     return {
       ended: Effect.runPromise(ended),
@@ -172,7 +142,6 @@ describe("the process that reads", () => {
     });
     vi.stubEnv("OPENAI_API_KEY", "sk-test");
     expect(await (await start()).score("secrets", [], 10_000)).toEqual([]);
-    vi.unstubAllEnvs();
   });
 });
 
@@ -197,10 +166,10 @@ describe("what the process makes of a question", () => {
     ]);
   };
   const written = async () => {
-    await mkdir(join(folder, "node_modules/onnxruntime-node"), { recursive: true });
+    await mkdir(join(folder(), "node_modules/onnxruntime-node"), { recursive: true });
     // Its output is two numbers for each token: the sum of the row where it counts, and how much of it is padding.
     await writeFile(
-      join(folder, "node_modules/onnxruntime-node/index.js"),
+      join(folder(), "node_modules/onnxruntime-node/index.js"),
       `
       exports.Tensor = class { constructor(type, data, shape) { Object.assign(this, { type, data, shape }); } };
       exports.InferenceSession = { create: async (model, options) => ({ run: async ({ input_ids, attention_mask }) => {
@@ -212,8 +181,8 @@ describe("what the process makes of a question", () => {
       } }) };`,
     );
     const file = async (name: string, content: string | Buffer) => {
-      await writeFile(join(folder, name), content);
-      return join(folder, name);
+      await writeFile(join(folder(), name), content);
+      return join(folder(), name);
     };
     return {
       runtime: await file("package.json", "{}"),
@@ -248,10 +217,8 @@ describe("what the process makes of a question", () => {
   };
   const script = new URL("../src/core/cross-encoder-process.ts", import.meta.url).pathname;
   const start = async () => {
-    const { score, ended } = await Effect.runPromise(
-      startReader({ script, setup: await written(), environment: process.env }).pipe(
-        Scope.provide(scope),
-      ),
+    const { score, ended } = await scoped(
+      startReader({ script, setup: await written(), environment: process.env }),
     );
     return {
       ended: Effect.runPromise(ended),
@@ -260,21 +227,18 @@ describe("what the process makes of a question", () => {
     };
   };
 
-  it(
-    "scores each passage, in the order they came and whatever is read beside it",
-    { timeout: 60_000 },
-    async () => {
-      const { score } = await start();
-      const passages = [
-        "one",
-        "three three three",
-        "two two",
-        ...Array.from({ length: 9 }, (_, i) => "word ".repeat(i + 1)),
-        "word ".repeat(600),
-        "",
-      ];
-      const scores = await score("one two end", passages);
-      expect(scores?.map((x) => Number(x.toFixed(4)))).toMatchInlineSnapshot(`
+  it("scores each passage, in the order they came and whatever is read beside it", async () => {
+    const { score } = await start();
+    const passages = [
+      "one",
+      "three three three",
+      "two two",
+      ...Array.from({ length: 9 }, (_, i) => "word ".repeat(i + 1)),
+      "word ".repeat(600),
+      "",
+    ];
+    const scores = await score("one two end", passages);
+    expect(scores?.map((x) => Number(x.toFixed(4)))).toMatchInlineSnapshot(`
       [
         -1.7472,
         -1.746,
@@ -292,73 +256,13 @@ describe("what the process makes of a question", () => {
         -1.7378,
       ]
     `);
-      expect(await score("end", ["three"])).toHaveLength(1);
-      expect(await score("one two end", passages, -1)).toBeNull();
-    },
-  );
+    expect(await score("end", ["three"])).toHaveLength(1);
+    expect(await score("one two end", passages, -1)).toBeNull();
+  });
 
-  it(
-    "ends when the model fails, and says nothing of what it was reading",
-    { timeout: 60_000 },
-    async () => {
-      const { score, ended } = await start();
-      expect(await score("one end", ["nothing"])).toBeNull();
-      expect(await ended).toBe("code 1");
-    },
-  );
-});
-
-// Fetches 70 to 140 MB and the runtime, so only where asked for. CI does, on Linux.
-describe.runIf(process.env.TEST_RERANKER === "1")("the real reranker", () => {
-  it(
-    "finds the passage that answers, and gives up when it runs out of time",
-    { timeout: 600_000 },
-    async () => {
-      const said: string[] = [];
-      const log = (m: string) => {
-        said.push(m);
-      };
-      const made = await reranker(log, 60_000);
-      await vi.waitFor(
-        () => {
-          if (!made.isReady()) throw new Error(said.join("\n"));
-        },
-        { timeout: 540_000, interval: 500 },
-      );
-      const scores = await made.score("Which hotel did I pick in Lisbon?", [
-        "User: The weather was nice today",
-        "User: I booked the Alfama guesthouse for our Lisbon stay",
-        "User: Fix the failing test in parser.ts",
-      ]);
-      expect(scores).toHaveLength(3);
-      expect(must(scores)[1]).toBeGreaterThan(
-        Math.max(must(must(scores)[0]), must(must(scores)[2])) + 5,
-      );
-
-      // Everything else goes on meanwhile.
-      let longest = 0;
-      let last = performance.now();
-      const beat = setInterval(() => {
-        longest = Math.max(longest, performance.now() - last);
-        last = performance.now();
-      }, 10);
-      expect(
-        await made.score(
-          "Which hotel?",
-          Array.from({ length: 24 }, () => "a longer passage about hotels ".repeat(60)),
-        ),
-      ).toHaveLength(24);
-      clearInterval(beat);
-      expect(longest).toBeLessThan(500);
-
-      const hurried = await reranker(log, -1);
-      await vi.waitFor(
-        () => {
-          if (!hurried.isReady()) throw new Error(said.join("\n"));
-        },
-        { timeout: 60_000, interval: 200 },
-      );
-      expect(await hurried.score("q", ["p"])).toBeNull();
-    },
-  );
+  it("ends when the model fails, and says nothing of what it was reading", async () => {
+    const { score, ended } = await start();
+    expect(await score("one end", ["nothing"])).toBeNull();
+    expect(await ended).toBe("code 1");
+  });
 });

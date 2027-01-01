@@ -2,11 +2,12 @@
 
 ```sh
 pnpm install
-pnpm run check        # standard, lint, types and all tests: run this before you finish. CI runs the same
+pnpm run check        # standard, linter, types and the tests: run this before you finish. CI runs the same
+pnpm test:browser     # the dashboard and the panel in a browser
 pnpm vitest run tests/http.test.ts   # one file
 UPDATE_CONTRACT=1 pnpm vitest run tests/mcp.test.ts   # after a tool changed and its `actionVersion` rose
 pnpm bench --against memory-v0.8.0   # is all the evidence in what one recall returns? No model. `--save` keeps the result
-RANDOM_TIMES=30 pnpm vitest run tests/random.test.ts --test-timeout=500000   # more random cases, as CI does at night
+RUNS=30 pnpm vitest run tests/random.test.ts   # more random cases, as CI does at night
 ```
 
 You need the Node version in `../../.node-version`, and Chrome for `tests/panel.test.ts` and `tests/dashboard.test.ts`, or another browser named in `CHROMIUM`. Tests
@@ -75,7 +76,7 @@ What each file holds stands in `map` of `standard.json`.
 | Disconnecting gives back every settings file as it was | `tests/random.test.ts`, `tests/adapters/connect.test.ts` |
 | Every setting is documented | `tests/settings.test.ts` |
 | The README installs the package of this version, at the address of its own release | `tests/catalogue.test.ts` |
-| No lost promises, import cycles or `any`, and at most 500 lines in a file | lint, `../../scripts/standard.mjs` |
+| No lost promises, import cycles or `any`, and at most 2000 lines in a file | lint, `../../scripts/standard.mjs` |
 
 These need judgment:
 

@@ -92,7 +92,7 @@ it("refuses a folder that another container has open, where the server has the s
   } finally {
     rmSync(join(folder, ".."), { recursive: true, force: true });
   }
-}, 90_000);
+});
 
 it("refuses a database that a newer version has changed", async () => {
   const folder = join(mkdtempSync(join(tmpdir(), "am-db-")), "data");

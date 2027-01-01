@@ -1,10 +1,11 @@
-import { defineConfig } from "vitest/config";
-// The limits only catch what hangs. A busy computer can make a test with hundreds of writes ten times slower.
-export default defineConfig({
-  test: {
+import { tests } from "@agent-kit/testing/vitest";
+
+const browser = ["tests/dashboard.test.ts", "tests/panel.test.ts"];
+export default tests({
+  unit: {
     include: ["tests/**/*.test.ts"],
+    exclude: [...browser, "tests/internet/**"],
     globalSetup: "tests/template.ts",
-    testTimeout: 120_000,
-    hookTimeout: 120_000,
   },
+  browser: { include: browser, globalSetup: "tests/template.ts" },
 });

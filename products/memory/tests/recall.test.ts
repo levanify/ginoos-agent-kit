@@ -220,7 +220,7 @@ describe("recall", () => {
     expect(
       (await a.memory.recall({ query: "atlas status alpha beta gamma delta" })).items.length,
     ).toBeGreaterThan(0);
-  }, 60_000);
+  });
 
   it("shows what the user said, however much the agent wrote about it", async () => {
     const p = await t.person();

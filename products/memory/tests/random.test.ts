@@ -1,4 +1,4 @@
-/** What must hold for any input, tried with input that nobody thought of. `RANDOM_TIMES=30` tries as many times more; CI does at night. */
+/** What must hold for any input, tried with input that nobody thought of. `RUNS=30` tries as many times more; CI does at night. */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ import { EventInput, type SavedRecord } from "../src/types.js";
 import { snapshot, tempHome } from "./adapters/helpers.js";
 import { fact, openTest } from "./helpers.js";
 
-const times = (few: number) => ({ numRuns: few * Number(process.env.RANDOM_TIMES ?? 1) });
+const times = (few: number) => ({ numRuns: few * Number(process.env.RUNS ?? 1) });
 let t: Awaited<ReturnType<typeof openTest>>;
 beforeAll(async () => {
   t = await openTest();
@@ -62,15 +62,21 @@ it("any order and repetition of reports keeps the whole of each turn once, and t
       const { memory } = await p.connect("codex");
       for (const r of reports) await memory.ingest([asTurn(r)]);
       const after = await records(owner);
-      expect(after.map((r) => r.type === "event" && [r.turn, r.assistant, r.trust]).sort()).toEqual(
-        [...new Set(reports.map((r) => r.n))].sort().map((n) => {
-          const mine = reports.filter((r) => r.n === n);
-          return [
-            String(n),
-            said({ n, words: Math.max(...mine.map((r) => r.words)) }),
-            mine.some((r) => r.external) ? "external" : "user",
-          ];
-        }),
+      expect(
+        after
+          .map((r) => (r.type === "event" ? [r.turn, r.assistant, r.trust] : [r.type]))
+          .sort((a, b) => Number(a[0]) - Number(b[0])),
+      ).toEqual(
+        [...new Set(reports.map((r) => r.n))]
+          .sort((a, b) => a - b)
+          .map((n) => {
+            const mine = reports.filter((r) => r.n === n);
+            return [
+              String(n),
+              said({ n, words: Math.max(...mine.map((r) => r.words)) }),
+              mine.some((r) => r.external) ? "external" : "user",
+            ];
+          }),
       );
       await memory.ingest(reports.map(asTurn));
       expect(await records(owner)).toEqual(after);
@@ -600,7 +606,7 @@ it("any text is safe to keep: without secrets and control characters, whole, and
         expect(kept).not.toContain(secret);
         expect(kept.length).toBeLessThanOrEqual(max);
         expect(kept.isWellFormed()).toBe(true);
-        expect(kept).not.toMatch(/[\u0000-\u0008\u000B-\u001F\u007F]/);
+        expect(kept).not.toMatch(/[^\P{Cc}\t\n\u0080-\u009F]/u);
       },
     ),
     times(300),
