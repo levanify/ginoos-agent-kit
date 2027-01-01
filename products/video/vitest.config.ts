@@ -1,11 +1,17 @@
 import { tests } from "@agent-kit/testing/vitest";
 
-const chromium = "PRODUCER_HEADLESS_SHELL_PATH";
+/** What HyperFrames needs to make a film. */
+const films = {
+  keep: ["PRODUCER_HEADLESS_SHELL_PATH"],
+  // It asks here for letters that its own fonts do not have, and goes on without an answer.
+  allow: ["fonts.googleapis.com", "fonts.gstatic.com"],
+};
 
 export default tests({
-  unit: { include: ["tests/*.test.ts"], keep: [chromium] },
+  // tests/lease.test.ts takes thousands of steps in a real database, and at night many times more.
+  unit: { ...films, include: ["tests/*.test.ts"], minutes: process.env.RUNS ? 55 : 10 },
   // ARTIFACTS is a folder for the pictures and the film of these.
-  browser: { include: ["tests/browser/*.test.ts"], keep: [chromium, "ARTIFACTS"] },
-  night: { include: ["tests/night/*.test.ts"], keep: [chromium] },
-  clients: { include: ["tests/clients/codex.ts"], keep: [chromium, "CLAUDE_BIN"] },
+  browser: { ...films, include: ["tests/browser/*.test.ts"], keep: [...films.keep, "ARTIFACTS"] },
+  night: { ...films, include: ["tests/night/*.test.ts"] },
+  clients: { ...films, include: ["tests/clients/codex.ts"], keep: [...films.keep, "CLAUDE_BIN"] },
 });
