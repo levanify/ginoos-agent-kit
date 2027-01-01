@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { must } from '../../factory/closed/programs.ts'
 import { fingerprint } from '../../factory/expanded/catalog.ts'
-import { ProofHistory } from '../../factory/expanded/history.ts'
+import { commitNow, ProofHistory } from '../../factory/expanded/history.ts'
 import { readChange } from '../../factory/gate/change.ts'
 import { damagesSince } from '../../factory/nightly/night.ts'
 import { changedSince } from '../../factory/runtime/quick.ts'
@@ -111,4 +111,15 @@ it('M04 has no call of git that counts paths from the top of the repository', as
   }
   expect(files.length).toBeGreaterThan(500)
   expect(found).toEqual([])
+})
+it('M04 finds every commit that a record of evidence names', async () => {
+  const named = new Set<string>()
+  for (const file of globSync('docs/coverage/evidence/**/*.json', { cwd: ourRepository }))
+    for (const [, build = ''] of (await readFile(join(ourRepository, file), 'utf8')).matchAll(
+      /"build"\s*:\s*"([0-9a-f]{40})"/g,
+    ))
+      named.add(commitNow(build))
+  expect(named.size).toBeGreaterThan(1000)
+  const known = new Set((await must('git', ['rev-list', 'HEAD'], { in: ourRepository })).split('\n'))
+  expect([...named].filter((commit) => !known.has(commit))).toEqual([])
 })
