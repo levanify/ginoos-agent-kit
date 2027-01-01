@@ -40,7 +40,11 @@ const clockOf = (context: Context, part: "Date" | "setTimeout") => {
           (node) => around(node, /^(test|it)\b/) ?? around(node, /^describe\b/) ?? sourceCode.ast,
         )
     : [];
-  return (node: Node) => [...above(node)].some((each) => places.includes(each));
+  // A helper beside the tests belongs to those that have a clock, as long as any has.
+  return (node: Node) =>
+    places.length > 0 &&
+    (!around(node, /^(test|it|describe)\b/) ||
+      [...above(node)].some((each) => places.includes(each)));
 };
 
 const isLoop = (node: Node) => /^(While|DoWhile|For)Statement$/.test(node.type);

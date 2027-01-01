@@ -197,6 +197,7 @@ const CASES: Readonly<Record<string, Cases>> = {
       'await Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error("late")), 5000))]);',
       'test("one", async () => { vi.useFakeTimers(); setTimeout(() => stop.abort(), 50); });',
       'describe("all", () => { beforeEach(() => void vi.useFakeTimers()); test("one", async () => { await new Promise((done) => setTimeout(done, 50)); }); });',
+      'const slow = () => new Promise((done) => setTimeout(done, 50));\ntest("one", async () => { vi.useFakeTimers(); await slow(); });',
       'vi.useFakeTimers({ toFake: ["setTimeout"] });\nawait new Promise((done) => setTimeout(done, 50));',
     ],
   },
