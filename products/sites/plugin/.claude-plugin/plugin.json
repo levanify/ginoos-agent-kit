@@ -7,12 +7,5 @@
   },
   "displayName": "Agent Sites",
   "license": "Apache-2.0",
-  "keywords": [
-    "websites",
-    "hosting",
-    "publishing",
-    "dashboards",
-    "trackers",
-    "mcp"
-  ]
+  "keywords": ["websites", "hosting", "publishing", "dashboards", "trackers", "mcp"]
 }

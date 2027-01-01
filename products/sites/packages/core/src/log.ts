@@ -16,12 +16,10 @@ export const contained = <A, B, E, R>(
   work: Effect.Effect<A, E, R>,
   otherwise: B,
 ): Effect.Effect<A | B, never, R> =>
-  Effect.flatMap(
-    Effect.exit(work),
-    (exit): Effect.Effect<A | B> =>
-      Exit.isSuccess(exit)
-        ? Effect.succeed(exit.value)
-        : Effect.as(logDefect(what, exit.cause), otherwise),
+  Effect.flatMap(Effect.exit(work), (exit): Effect.Effect<A | B> =>
+    Exit.isSuccess(exit)
+      ? Effect.succeed(exit.value)
+      : Effect.as(logDefect(what, exit.cause), otherwise),
   );
 
 /** Where it went wrong. Never the error itself: drivers hang the values of a row on theirs. */

@@ -1,4 +1,3 @@
-import { DurableObject } from "cloudflare:workers";
 import {
   LibraryFailed,
   migrate,
@@ -9,6 +8,7 @@ import {
   sqliteFailure,
 } from "@agent-sites/core";
 import type { DurableObjectState } from "@cloudflare/workers-types";
+import { DurableObject } from "cloudflare:workers";
 import { Effect } from "effect";
 import type { Reply } from "./site-sql.ts";
 

@@ -1,7 +1,8 @@
 /** Asks who somebody is, in workerd, for `people.test.ts`. */
-import { env, waitUntil } from "cloudflare:workers";
+
 import { People } from "@agent-access/client/effect";
 import { type Env, peopleLayer, providerOf } from "@agent-sites/core";
+import { env, waitUntil } from "cloudflare:workers";
 import { ConfigProvider, Effect, Layer, Scope } from "effect";
 
 const layer = peopleLayer({ appOrigin: "http://localhost" }, { waitUntil }).pipe(

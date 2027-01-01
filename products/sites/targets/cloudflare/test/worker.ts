@@ -1,5 +1,5 @@
 /** Puts this target's real ports, running in workerd, behind HTTP for `conformance.test.ts`. */
-import { env } from "cloudflare:workers";
+
 import {
   Blobs,
   Control,
@@ -8,6 +8,7 @@ import {
   type Statement,
 } from "@agent-sites/core";
 import type { D1Database } from "@cloudflare/workers-types";
+import { env } from "cloudflare:workers";
 import { Cause, Effect, Exit } from "effect";
 import { d1Sql } from "../src/d1.ts";
 import { type Bindings, portsLayer } from "../src/ports.ts";

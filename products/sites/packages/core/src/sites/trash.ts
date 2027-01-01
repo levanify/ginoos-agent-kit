@@ -47,7 +47,7 @@ const make = Effect.gen(function* () {
   /** The hashes of every file that the site ever stored. */
   const filesOf = Effect.fnUntraced(function* (id: string) {
     const hashes = new Set<string>();
-    for (let last = 0, page = VERSIONS_AT_ONCE; page === VERSIONS_AT_ONCE; ) {
+    for (let last = 0, page = VERSIONS_AT_ONCE; page === VERSIONS_AT_ONCE;) {
       const versions: { number: number; files: string }[] = yield* all<{
         number: number;
         files: string;

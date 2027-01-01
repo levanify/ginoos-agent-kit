@@ -8,7 +8,9 @@ export function h(tag, props = {}, ...children) {
     else element.setAttribute(key, value === true ? "" : value);
   }
   if (props.class) element.className = props.class;
-  element.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  element.append(
+    ...children.flat().filter((child) => child !== null && child !== undefined && child !== false),
+  );
   return element;
 }
 

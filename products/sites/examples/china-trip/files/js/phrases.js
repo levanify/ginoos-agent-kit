@@ -14,7 +14,10 @@ function editPhrase(phrase, groups) {
     save: (values) =>
       phrase
         ? update("phrases", phrase, values)
-        : add("phrases", { ...values, order: Math.max(0, ...trip.phrases.map((other) => other.order)) + 1 }),
+        : add("phrases", {
+            ...values,
+            order: Math.max(0, ...trip.phrases.map((other) => other.order)) + 1,
+          }),
     remove: phrase && (() => remove("phrases", phrase)),
   });
 }
@@ -26,7 +29,11 @@ export function phrasesView() {
     "div",
     {},
     h("div", { class: "heading" }, h("h2", {}, "Phrases")),
-    h("p", { class: "hint" }, "Tap one to fill the screen, then hold up the phone or let it speak."),
+    h(
+      "p",
+      { class: "hint" },
+      "Tap one to fill the screen, then hold up the phone or let it speak.",
+    ),
     [...groups].map(([group, list]) =>
       h(
         "section",
@@ -41,17 +48,36 @@ export function phrasesView() {
               { class: "phrase" },
               h(
                 "button",
-                { class: "phrase-open", "data-key": `phrase-${phrase.id}`, onclick: () => showCard(phrase) },
+                {
+                  class: "phrase-open",
+                  "data-key": `phrase-${phrase.id}`,
+                  onclick: () => showCard(phrase),
+                },
                 h("span", { class: "phrase-zh", lang: "zh-CN" }, phrase.zh),
                 h("span", { class: "phrase-en" }, phrase.en),
                 h("span", { class: "phrase-pinyin", lang: "zh-Latn" }, phrase.pinyin),
               ),
-              canEdit() && h("button", { class: "button quiet", ariaLabel: `Edit ${phrase.en}`, "data-key": `edit-${phrase.id}`, onclick: () => editPhrase(phrase, names) }, "Edit"),
+              canEdit() &&
+                h(
+                  "button",
+                  {
+                    class: "button quiet",
+                    ariaLabel: `Edit ${phrase.en}`,
+                    "data-key": `edit-${phrase.id}`,
+                    onclick: () => editPhrase(phrase, names),
+                  },
+                  "Edit",
+                ),
             ),
           ),
         ),
       ),
     ),
-    canEdit() && h("button", { class: "button wide", "data-key": "add-phrase", onclick: () => editPhrase(null, names) }, "Add a phrase"),
+    canEdit() &&
+      h(
+        "button",
+        { class: "button wide", "data-key": "add-phrase", onclick: () => editPhrase(null, names) },
+        "Add a phrase",
+      ),
   );
 }

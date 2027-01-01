@@ -7,11 +7,20 @@ function editItem(item, groups) {
     values: item ?? { group: groups[0] ?? "" },
     fields: [
       { name: "item", label: "What", required: true, maxLength: 120 },
-      { name: "group", label: "Goes with", required: true, maxLength: 40, hint: `For example ${groups.slice(0, 3).join(", ") || "Clothes"}. A new name starts a new list.` },
+      {
+        name: "group",
+        label: "Goes with",
+        required: true,
+        maxLength: 40,
+        hint: `For example ${groups.slice(0, 3).join(", ") || "Clothes"}. A new name starts a new list.`,
+      },
     ],
     save: (values) => {
       if (item) return update("packing", item, values);
-      const last = Math.max(0, ...trip.packing.filter((other) => other.group === values.group).map((other) => other.order));
+      const last = Math.max(
+        0,
+        ...trip.packing.filter((other) => other.group === values.group).map((other) => other.order),
+      );
       const end = Math.max(0, ...trip.packing.map((other) => other.order));
       return add("packing", { ...values, order: last ? last + 0.5 : end + 100, done: false });
     },
@@ -27,7 +36,16 @@ export function packingView() {
   return h(
     "div",
     {},
-    h("div", { class: "heading" }, h("h2", {}, "Packing"), h("p", { class: "count" }, list.length > 0 && done === list.length ? "All packed" : `${done} of ${list.length} packed`)),
+    h(
+      "div",
+      { class: "heading" },
+      h("h2", {}, "Packing"),
+      h(
+        "p",
+        { class: "count" },
+        list.length > 0 && done === list.length ? "All packed" : `${done} of ${list.length} packed`,
+      ),
+    ),
     list.length === 0 && h("p", { class: "empty" }, "Nothing on the list yet."),
     [...groups].map(([group, items]) =>
       h(
@@ -63,12 +81,27 @@ export function packingView() {
                 }),
                 h("span", {}, item.item),
               ),
-              canEdit() && h("button", { class: "button quiet", ariaLabel: `Edit ${item.item}`, "data-key": `edit-${item.id}`, onclick: () => editItem(item, names) }, "Edit"),
+              canEdit() &&
+                h(
+                  "button",
+                  {
+                    class: "button quiet",
+                    ariaLabel: `Edit ${item.item}`,
+                    "data-key": `edit-${item.id}`,
+                    onclick: () => editItem(item, names),
+                  },
+                  "Edit",
+                ),
             ),
           ),
         ),
       ),
     ),
-    canEdit() && h("button", { class: "button wide", "data-key": "add-item", onclick: () => editItem(null, names) }, "Add an item"),
+    canEdit() &&
+      h(
+        "button",
+        { class: "button wide", "data-key": "add-item", onclick: () => editItem(null, names) },
+        "Add an item",
+      ),
   );
 }

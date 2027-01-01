@@ -31,8 +31,12 @@ export class Agent extends Context.Service<Agent, AgentActor>()("@agent-sites/co
 
 type Fields = Schema.Struct.Fields;
 
-interface Definition<Name extends string, I extends Fields, O extends Schema.Constraint, R>
-  extends Pick<About<Name>, "name" | "description" | "destructive" | "hidden" | "opensPanel"> {
+interface Definition<
+  Name extends string,
+  I extends Fields,
+  O extends Schema.Constraint,
+  R,
+> extends Pick<About<Name>, "name" | "description" | "destructive" | "hidden" | "opensPanel"> {
   title: string;
   scope: Scope;
   /** Said of what changes something. What only reads can always be repeated. */

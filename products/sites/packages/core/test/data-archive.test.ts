@@ -114,16 +114,13 @@ test("an import that dies midway leaves the old collection as it was", async () 
   });
   await data.write(editor, [create("items", "old", { n: 1 })]);
   const time = "2027-01-01T00:00:00.000Z";
-  const documents = Array.from(
-    { length: 250 },
-    (_, n): ArchivedDocument => ({
-      id: `new${n}`,
-      data: { n },
-      createdAt: time,
-      updatedAt: time,
-      origin: "member",
-    }),
-  );
+  const documents = Array.from({ length: 250 }, (_, n): ArchivedDocument => ({
+    id: `new${n}`,
+    data: { n },
+    createdAt: time,
+    updatedAt: time,
+    origin: "member",
+  }));
   dying = true;
   await expect(data.importAll(owner, "items", documents)).rejects.toThrow("server died");
   dying = false;
@@ -167,7 +164,7 @@ test("an import reads its documents as it stores them, not all at once", async (
     if (isWrite(batch)) madeAtInsert.push(made);
   });
   async function* documents() {
-    for (; made < 120; ) yield archivedAs(`d${made}`, { n: made++ });
+    for (; made < 120;) yield archivedAs(`d${made}`, { n: made++ });
   }
   await data.importAll(owner, "items", documents());
   expect(madeAtInsert).toEqual([50, 100, 120]);

@@ -29,7 +29,11 @@
           "order": { "type": "number" },
           "time": { "type": "string", "pattern": "^(\\d{2}:\\d{2})?$" },
           "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "zh": { "type": "string", "maxLength": 80, "description": "Name in Chinese, to show to people." },
+          "zh": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Name in Chinese, to show to people."
+          },
           "address": { "type": "string", "maxLength": 200, "description": "Address in Chinese." },
           "note": { "type": "string", "maxLength": 1000 },
           "done": { "type": "boolean" }
@@ -74,7 +78,9 @@
         "required": ["category", "title", "amount", "currency", "paid"],
         "additionalProperties": false,
         "properties": {
-          "category": { "enum": ["Flights", "Hotels", "Trains", "Food", "Sights", "Getting around", "Other"] },
+          "category": {
+            "enum": ["Flights", "Hotels", "Trains", "Food", "Sights", "Getting around", "Other"]
+          },
           "title": { "type": "string", "minLength": 1, "maxLength": 120 },
           "amount": { "type": "number", "minimum": 0 },
           "currency": { "enum": ["CNY", "SGD"] },

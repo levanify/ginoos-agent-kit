@@ -17,7 +17,6 @@ import { all, first, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { contained, logDefect } from "../log.ts";
 import { Control, consoleUrl, Outbound, Settings, SiteData, type Statement } from "../ports.ts";
-
 import { dateOf, later, latest, now, nowText } from "../time.ts";
 import { containsSecret } from "./echo.ts";
 import { fetchJson } from "./fetch.ts";

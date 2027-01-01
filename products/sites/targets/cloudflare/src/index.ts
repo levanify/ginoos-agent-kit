@@ -1,4 +1,3 @@
-import { env, waitUntil } from "cloudflare:workers";
 import {
   ConfigError,
   Control,
@@ -12,6 +11,7 @@ import {
   Settings,
   tick,
 } from "@agent-sites/core";
+import { env, waitUntil } from "cloudflare:workers";
 import { Cause, ConfigProvider, Console, type Context, Effect, Layer, Scope } from "effect";
 import { type Bindings, portsLayer } from "./ports.ts";
 

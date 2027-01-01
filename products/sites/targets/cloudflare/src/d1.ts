@@ -10,12 +10,10 @@ export const d1Sql = (db: D1Database): Sql => ({
     ).pipe(
       Effect.catchTag("LibraryFailed", sqliteFailure),
       Effect.map((answers) =>
-        answers.map(
-          ({ results, meta }): SqlResult => ({
-            rows: results as SqlResult["rows"],
-            changes: meta.changes,
-          }),
-        ),
+        answers.map(({ results, meta }): SqlResult => ({
+          rows: results as SqlResult["rows"],
+          changes: meta.changes,
+        })),
       ),
     ),
 });

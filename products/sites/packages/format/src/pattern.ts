@@ -47,7 +47,7 @@ export const compilePattern = (source: string, compiling: Work) =>
     let step = 0;
     const matches: Pattern = (text, work) => {
       let waiting: State[] = [];
-      for (let at = 0; ; ) {
+      for (let at = 0; ;) {
         step++;
         if (!work.spend(CHARACTER_COST)) return false;
         const reached: State[] = [];

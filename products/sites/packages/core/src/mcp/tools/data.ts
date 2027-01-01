@@ -4,7 +4,6 @@ import { Effect, Result, Schema } from "effect";
 import { Data, type Document, type Query, Sources, type Write } from "../../contracts.ts";
 import { refuse, type SiteError } from "../../errors.ts";
 import { consoleUrl, Settings } from "../../ports.ts";
-
 import { dataContext, openSite, siteInput, tool, untrusted } from "../tool.ts";
 
 const MAX_CHARS = 60_000;

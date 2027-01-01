@@ -7,7 +7,6 @@ import { ROLES, Sites, Transfer } from "../contracts.ts";
 import { refuse } from "../errors.ts";
 import { handleMcp, outcomeOf } from "../mcp/index.ts";
 import { consoleUrl, Settings } from "../ports.ts";
-
 import { asAgent, asUser, People } from "../who.ts";
 import { handleOpen } from "./open.ts";
 import { notFoundPage } from "./page.tsx";

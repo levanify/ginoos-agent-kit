@@ -47,7 +47,13 @@ export function stationBoard() {
     { class: "board", ariaLabel: `Day ${i + 1}, ${city.name}` },
     h("p", { class: "board-zh", lang: "zh-CN" }, city.zh),
     h("p", { class: "board-pinyin", lang: "zh-Latn" }, city.pinyin),
-    h("div", { class: "band" }, neighbour(list[i - 1], "back"), h("span", { class: "band-day" }, `Day ${i + 1}`), neighbour(list[i + 1], "on")),
+    h(
+      "div",
+      { class: "band" },
+      neighbour(list[i - 1], "back"),
+      h("span", { class: "band-day" }, `Day ${i + 1}`),
+      neighbour(list[i + 1], "on"),
+    ),
     h("p", { class: "board-date" }, longDate(day.date), weather && h("span", {}, weather)),
   );
 }
@@ -116,7 +122,11 @@ function move(stop, step) {
   const list = stopsOn(stop.date).filter((other) => other.id !== stop.id);
   const target = stopsOn(stop.date).findIndex((other) => other.id === stop.id) + step;
   const [before, after] = [list[target - 1], list[target]];
-  const order = !before ? after.order - 1 : !after ? before.order + 1 : (before.order + after.order) / 2;
+  const order = !before
+    ? after.order - 1
+    : !after
+      ? before.order + 1
+      : (before.order + after.order) / 2;
   return attempt(() => update("stops", stop, { order }));
 }
 
@@ -127,8 +137,18 @@ function editStop(stop, date) {
     fields: [
       { name: "title", label: "What", required: true, maxLength: 120 },
       { name: "time", label: "Time", type: "time" },
-      { name: "date", label: "Day", options: days().map((day) => [day.date, `${shortDate(day.date)}, ${day.title}`]) },
-      { name: "zh", label: "Name in Chinese", maxLength: 80, lang: "zh-CN", hint: "Shown large, to hold up to a driver." },
+      {
+        name: "date",
+        label: "Day",
+        options: days().map((day) => [day.date, `${shortDate(day.date)}, ${day.title}`]),
+      },
+      {
+        name: "zh",
+        label: "Name in Chinese",
+        maxLength: 80,
+        lang: "zh-CN",
+        hint: "Shown large, to hold up to a driver.",
+      },
       { name: "address", label: "Address in Chinese", maxLength: 200, lang: "zh-CN" },
       { name: "note", label: "Note", type: "textarea", maxLength: 1000 },
     ],
@@ -149,7 +169,11 @@ function editDay(day) {
     values: day,
     fields: [
       { name: "title", label: "Plan for the day", required: true, maxLength: 80 },
-      { name: "city", label: "City", options: Object.entries(CITIES).map(([key, city]) => [key, city.name]) },
+      {
+        name: "city",
+        label: "City",
+        options: Object.entries(CITIES).map(([key, city]) => [key, city.name]),
+      },
     ],
     save: (values) => update("days", day, values),
   });
@@ -238,7 +262,12 @@ function stopRow(stop, i, list) {
 
 export function planView() {
   const day = currentDay();
-  if (!day) return h("p", { class: "empty" }, "No days yet. Ask your agent to add them to the “days” collection.");
+  if (!day)
+    return h(
+      "p",
+      { class: "empty" },
+      "No days yet. Ask your agent to add them to the “days” collection.",
+    );
   const list = stopsOn(day.date);
   return h(
     "div",
@@ -247,12 +276,21 @@ export function planView() {
       "div",
       { class: "heading" },
       h("h2", {}, day.title),
-      canEdit() && h("button", { class: "button quiet", "data-key": "edit-day", onclick: () => editDay(day) }, "Edit day"),
+      canEdit() &&
+        h(
+          "button",
+          { class: "button quiet", "data-key": "edit-day", onclick: () => editDay(day) },
+          "Edit day",
+        ),
     ),
     list.length
       ? h("ol", { class: "stops" }, list.map(stopRow))
       : h("p", { class: "empty" }, "Nothing planned for this day."),
     canEdit() &&
-      h("button", { class: "button wide", "data-key": "add-stop", onclick: () => editStop(null, day.date) }, "Add a stop"),
+      h(
+        "button",
+        { class: "button wide", "data-key": "add-stop", onclick: () => editStop(null, day.date) },
+        "Add a stop",
+      ),
   );
 }
