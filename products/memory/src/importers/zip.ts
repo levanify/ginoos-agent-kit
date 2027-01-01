@@ -39,7 +39,10 @@ const readAt = Effect.fnUntraced(function* (file: FileHandle, position: number, 
   return bytesRead < length ? yield* broken("zip is cut short") : buffer;
 });
 
-export const readZip = Effect.fnUntraced(function* (path: string, maxInflated = MAX_INFLATED) {
+export const readZip = Effect.fnUntraced(function* (
+  path: string,
+  maxInflated: number = MAX_INFLATED,
+) {
   const file = yield* opened(path);
   const { offset, size, count } = yield* findDirectory(file);
   if (size > MAX_DIRECTORY) return yield* broken("zip directory is too large");

@@ -79,16 +79,16 @@ function dated(text: string): { text: string; since?: Date } | undefined {
     /^\[([^\]]{1,40})\]\s*[-–—:]?\s*([\s\S]+)$/.exec(text) ??
     /^(\d{4}-\d\d(?:-\d\d)?)\s*[-–—:]\s+([\s\S]+)$/.exec(text);
   if (!m) return undefined;
-  const when = m[1]!.trim();
-  if (/unknown|not available|unavailable|no date|undated|^n\/a$/i.test(when))
-    return { text: m[2]! };
+  const [, head = "", said = ""] = m;
+  const when = head.trim();
+  if (/unknown|not available|unavailable|no date|undated|^n\/a$/i.test(when)) return { text: said };
   // Date parsing accepts almost any words around a year, so only things written like dates get that far.
   if (!/\b(?:19|20)\d\d\b/.test(when) || !DATE_WORDS.test(when)) return undefined;
   // Spelled-out dates are read in local time unless told otherwise, which would move them by a day.
   const plain = when.replace(/(\d)(?:st|nd|rd|th)\b/, "$1");
   const since =
     toDate(/^\d{4}(?:-\d\d){0,2}$/.test(plain) ? plain : `${plain} UTC`) ?? toDate(plain);
-  return since && { text: m[2]!, since };
+  return since && { text: said, since };
 }
 
 interface Block {
@@ -110,8 +110,9 @@ function blocks(body: string): Block[] {
   for (const line of body.split("\n")) {
     const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
     if (heading) {
-      const level = heading[1]!.length;
-      headings = [...headings.filter((h) => h.level < level), { level, text: heading[2]! }];
+      const [, marks = "", title = ""] = heading;
+      const level = marks.length;
+      headings = [...headings.filter((h) => h.level < level), { level, text: title }];
       if (level === 1) project = undefined;
       current = undefined;
       continue;
@@ -121,9 +122,9 @@ function blocks(body: string): Block[] {
       continue;
     }
     // Codex heads each group with "scope:" and the folder it applies to. The folder is its project.
-    const applies = /^applies_to:\s*cwd=([^;]+)/.exec(line);
-    if (applies) {
-      project = projectOf(applies[1]!.trim());
+    const folder = /^applies_to:\s*cwd=([^;]+)/.exec(line)?.[1];
+    if (folder !== undefined) {
+      project = projectOf(folder.trim());
       continue;
     }
     if (/^scope:\s/.test(line) || headings.some((h) => BOOKKEEPING.test(h.text))) continue;
@@ -192,8 +193,9 @@ function frontmatter(text: string): { fields: Record<string, string>; body: stri
   const m = /^---\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(text);
   const fields: Record<string, string> = {};
   for (const line of m?.[1]?.split("\n") ?? []) {
-    const pair = /^\s*([\w-]+):\s*(.+?)\s*$/.exec(line);
-    if (pair) fields[pair[1]!] = pair[2]!.replace(/^(["'])(.*)\1$/, "$2");
+    const [, key, value] = /^\s*([\w-]+):\s*(.+?)\s*$/.exec(line) ?? [];
+    if (key !== undefined && value !== undefined)
+      fields[key] = value.replace(/^(["'])(.*)\1$/, "$2");
   }
   return { fields, body: m ? text.slice(m[0].length) : text };
 }
@@ -233,9 +235,9 @@ export function factsIn(source: string, file: MemoryFile, stats: ImportStats): F
   const found = blocks(body);
   const whole = tidy(body);
   if (!found.some((b) => b.bullet) && whole.length <= MAX_FACT_CHARS)
-    return found.length
-      ? [fact(whole, found[0]!.kind ?? "note", found[0]!.project ?? file.project)]
-      : [];
+    return found
+      .slice(0, 1)
+      .map((first) => fact(whole, first.kind ?? "note", first.project ?? file.project));
   return found.flatMap((b) => {
     const { text, since } = dated(b.text) ?? { text: b.text, since: undefined };
     const plain = tidy(text);

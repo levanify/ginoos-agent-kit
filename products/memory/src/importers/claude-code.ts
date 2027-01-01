@@ -53,9 +53,12 @@ const textOf = (content: unknown): string =>
         .filter(Boolean)
         .join("\n");
 
-type Kind = "prompt" | "report" | "interrupted" | "aside" | "other";
 /** What a user record is. `why` names what was left out, for the counts. */
-function classify(r: Json): { kind: Kind; text: string; why?: string } {
+type Said = { text: string } & (
+  | { kind: "prompt" | "interrupted" | "aside"; why?: string }
+  | { kind: "report" | "other"; why: string }
+);
+function classify(r: Json): Said {
   const content = obj(r.message).content;
   const text = textOf(content).replace(ADDED, "").trim();
   if (r.isCompactSummary === true || r.isVisibleInTranscriptOnly === true)
@@ -87,7 +90,7 @@ function classify(r: Json): { kind: Kind; text: string; why?: string } {
     return args
       ? {
           kind: "prompt",
-          text: `/${(command[1] ?? command[2])!.replace(/^\//, "")} ${args}`,
+          text: `/${(command[1] ?? command[2] ?? "").replace(/^\//, "")} ${args}`,
           why: "slash command",
         }
       : { kind: "other", text, why: "slash command" };
@@ -117,13 +120,14 @@ function session(file: string, stats: ImportStats): Reader<Json, Item> {
       if (r.isSidechain === true) return;
 
       if (r.type === "user") {
-        const { kind, text, why } = classify(r);
+        const said = classify(r);
+        const { kind, text, why } = said;
         if (kind === "interrupted" && turn) turn.interrupted = true;
         if (kind === "aside" || kind === "interrupted") {
           if (why) skip(stats, why);
           return;
         }
-        if (kind === "report") skip(stats, why!);
+        if (said.kind === "report") skip(stats, said.why);
         const id = str(r.uuid);
         if (id && seen.has(id)) {
           skip(stats, "repeated record");
@@ -136,8 +140,8 @@ function session(file: string, stats: ImportStats): Reader<Json, Item> {
             : undefined;
         const last = open ? undefined : finish();
         if (last) yield last;
-        if (kind === "other") {
-          skip(stats, why!);
+        if (said.kind === "other") {
+          skip(stats, said.why);
           return;
         }
         // A fork repeats its parent's turns under a new session id. Naming them as the parent did makes them the same turns.

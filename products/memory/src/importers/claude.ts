@@ -88,7 +88,8 @@ function* readConversation(c: Json, stats: ImportStats): Generator<Item> {
   let turn: Turn | undefined;
   let found = false;
   for (const id of path) {
-    const m = messages.get(id)!;
+    const m = messages.get(id);
+    if (!m) continue;
     if (m.sender === "human") {
       const blocks = list(m.content).map(obj);
       if (blocks.length && blocks.every(isTool)) continue;

@@ -112,7 +112,7 @@ export const jsonItems = (stats: ImportStats) =>
       *next(chunk) {
         let from = 0;
         for (let i = 0; i < chunk.length; i++) {
-          const c = chunk[i]!;
+          const c = chunk[i];
           if (escaped) escaped = false;
           else if (inString) {
             if (c === 0x5c) escaped = true;
