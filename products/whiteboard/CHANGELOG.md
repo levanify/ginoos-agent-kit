@@ -15,6 +15,15 @@ Agent Whiteboard is now in the repository [ginoos-agent-kit](https://github.com/
   `pnpm install --prod --frozen-lockfile`, and then `pnpm start` as before. The guide and a database without `DATABASE`
   are now below `products/whiteboard` in it. So move your `.local` folder there, or set `DATABASE`.
 
+**What is better**
+
+- Something that never answers no longer stops the rest. Before, a bucket without an answer ended the clearing up for good,
+  and a board that could not be read held up every picture after it. Now each round and each job has a limit.
+- The look at who is on a board goes on also while Agent Access does not answer for one person, or while
+  the database does not answer for one board.
+- A page whose connection went silent asks again: after a minute when it reads, and after five when it sends a change. A
+  change is still saved once, however often it is sent.
+
 ## 0.9.1 (1 January 2027)
 
 One repair, for programs that serve Whiteboard themselves with `createWhiteboard`. If you only run the server, nothing
