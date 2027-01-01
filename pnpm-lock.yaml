@@ -1074,6 +1074,9 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../../access/packages/client
+      '@agent-kit/database':
+        specifier: workspace:*
+        version: link:../../../../packages/database
       '@agent-kit/product':
         specifier: workspace:*
         version: link:../../../../packages/product
@@ -1098,9 +1101,6 @@ importers:
       effect:
         specifier: 4.2.3
         version: 4.2.3
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
     devDependencies:
       '@types/pg':
         specifier: ^8.23.1
@@ -1108,6 +1108,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       tsx:
         specifier: ^4.23.16
         version: 4.23.16

@@ -18,6 +18,7 @@ import { Deferred, Effect, Exit, Fiber, Layer } from "effect";
 import { fileBlobs } from "./blobs/files.ts";
 import { serveHttp } from "./http.ts";
 import { createOutbound } from "./outbound.ts";
+import { openPostgres } from "./postgres.ts";
 import type { Settings } from "./settings.ts";
 import { openSqlite } from "./sqlite.ts";
 
@@ -92,14 +93,12 @@ const databaseLayer = (settings: Settings) =>
     }),
   );
 
-// Loaded when used: most servers need neither the Azure SDK nor a Postgres client.
-const openDatabase = Effect.fnUntraced(function* (settings: Settings) {
-  const { databaseUrl, databasePool, dataDir } = settings;
-  if (!databaseUrl) return yield* openSqlite(join(dataDir, "agent-sites.db"));
-  const { openPostgres } = yield* certain(() => import("./postgres.ts"));
-  return yield* openPostgres(databaseUrl, databasePool);
-});
+const openDatabase = ({ databaseUrl, databasePool, dataDir }: Settings) =>
+  databaseUrl
+    ? openPostgres(databaseUrl, { max: databasePool })
+    : openSqlite(join(dataDir, "agent-sites.db"));
 
+// Loaded when used: most servers do not need the Azure SDK.
 const openBlobs = Effect.fnUntraced(function* ({ blobs, dataDir }: Settings) {
   switch (blobs.kind) {
     case "files":
