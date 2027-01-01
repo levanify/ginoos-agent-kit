@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * In place of an agent's own program: speaks the protocol of `agy acp`, and starts a command that goes on by itself.
+ * In place of an agent's own program: speaks the protocol of `agy acp`, and starts two commands that go on by
+ * themselves. The second one has a process group of its own, as the commands of Claude Code do.
  * It calls no model and looks at nothing of this computer. The file `behaviour` in its home says how it behaves.
  */
 import { spawn } from "node:child_process";
@@ -11,7 +12,8 @@ import { createInterface } from "node:readline";
 const home = process.env.HOME ?? "";
 const behaviour = readFileSync(join(home, "..", "behaviour"), "utf8");
 const command = spawn("sleep", ["600"], { stdio: "ignore" });
-writeFileSync(join(home, "..", "pids"), JSON.stringify([process.pid, command.pid]));
+const apart = spawn("sleep", ["600"], { stdio: "ignore", detached: true });
+writeFileSync(join(home, "..", "pids"), JSON.stringify([process.pid, command.pid, apart.pid]));
 
 const say = (message: object) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
