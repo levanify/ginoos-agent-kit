@@ -10,6 +10,7 @@ import { loosened } from "../scripts/lint/settings.ts";
 
 const here = resolve(import.meta.dirname, "..");
 const E = 'import { Effect } from "effect";\n';
+const C = 'import { Cause, Effect, Schema } from "effect";\n';
 const S = 'import { Effect, Schedule } from "effect";\n';
 interface Cases {
   readonly bad: readonly string[];
@@ -73,10 +74,19 @@ const CASES: Readonly<Record<string, Cases>> = {
       `${E}read.pipe(Effect.catchIf(isDatabaseError, (error) => Effect.die(error)));`,
       `${E}const isFault = Predicate.isTagged("DatabaseBusy");\nread.pipe(Effect.catchIf(isFault, Effect.die));`,
       `${E}read.pipe(Effect.catchTags({ DatabaseError: (error) => Effect.die(error) }));`,
+      `${C}const run = (database: Given) => Effect.gen(function* () { const done = yield* Effect.exit(database.read()); return yield* Effect.die(Cause.squash(done.cause)); });`,
+      // Sites had this one.
+      `${C}function open(db: Database["Service"]) { const all = (each) => db.transaction(each); return Effect.fn(function* (each, attempt) { const done = yield* Effect.exit(all(each)); const error = Cause.squash(done.cause); if (attempt > attemptsFor(error)) return yield* Effect.die(error); return 1; }); }`,
     ],
     good: [
       `${E}read.pipe(Effect.catchTag("Broken", Effect.die));`,
       `${E}read.pipe(Effect.catchTag("DatabaseBusy", () => Effect.succeed([])));`,
+      // What passes was taken out before, so only a bug is left.
+      `${C}const passes = Schema.is(Schema.Union([DatabaseUnavailable, LockTimeout]));\nfunction open(db: Database["Service"]) { return Effect.fn(function* (each) { const done = yield* Effect.exit(db.transaction(each)); const error = Cause.squash(done.cause); if (!passes(error)) return yield* Effect.die(error); return yield* busy(); }); }`,
+      // Not of the database, and not squashed.
+      `${C}const keys = Effect.gen(function* () { const lent = yield* Effect.exit(ask()); return yield* Effect.die(Cause.squash(lent.cause)); });`,
+      `${C}const run = (database: Given) => Effect.gen(function* () { const row = yield* database.read(); return row ?? (yield* Effect.die(new Error("no row"))); });`,
+      `${C}const say = (database: Given) => Effect.gen(function* () { const done = yield* Effect.exit(database.read()); yield* Effect.logError(Cause.squash(done.cause)); return yield* Effect.failCause(done.cause); });`,
     ],
   },
   "no-detached-work": {
