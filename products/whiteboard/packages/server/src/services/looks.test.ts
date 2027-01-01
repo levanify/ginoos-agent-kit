@@ -175,6 +175,22 @@ test('twenty jobs wait at most, three of one person, and whoever leaves makes ro
     }),
   ))
 
+test('a board that cannot be opened holds up the jobs behind it for a minute at most', () =>
+  run(
+    Effect.gen(function* () {
+      const { looks, about, logged } = yield* opened,
+        stuck = yield* Effect.forkChild(Effect.flip(looks.check('u_1', { board: Effect.never })), {
+          startImmediately: true,
+        }),
+        next = yield* Effect.forkChild(about, { startImmediately: true })
+      yield* TestClock.adjust('1 minute')
+      expect(stuck.pollUnsafe()).toBeDefined()
+      expect(yield* Fiber.join(stuck)).toMatchObject({ code: 'unsupported' })
+      expect(yield* Fiber.join(next)).toHaveProperty('pid')
+      expect(logged).toEqual([expect.stringContaining('Could not open a board for a job:')])
+    }),
+  ))
+
 test('a board that is gone by its turn is refused in its own words, and one that breaks says no more than that', () =>
   run(
     Effect.gen(function* () {

@@ -22,6 +22,8 @@ export const Patience = Context.Reference<Duration.Duration>('whiteboard/Patienc
   defaultValue: () => Duration.seconds(20),
 })
 const restsAfter = '5 minutes'
+/** For reading the board of a job. Those behind it wait meanwhile. */
+const longestOpening = '1 minute'
 
 /** What a person or an agent can do when a job was too much. */
 const advice: Readonly<Record<Kind, string>> = {
@@ -117,10 +119,17 @@ export class Looks extends Context.Service<
       const openedFor =
         (kind: Kind) =>
         (ready: Effect.Effect<Job, Fails>): Effect.Effect<Job, Fails> =>
-          Effect.flatMap(Effect.exit(ready), (exit) =>
-            Exit.isSuccess(exit) || isRefused(Cause.squash(exit.cause)) || Cause.hasInterruptsOnly(exit.cause)
-              ? exit
-              : Effect.andThen(Effect.logError('Could not open a board for a job:', exit.cause), wentWrong(kind)),
+          Effect.flatMap(
+            Effect.exit(
+              Effect.timeoutOrElse(ready, {
+                duration: longestOpening,
+                orElse: () => Effect.die(new Error('It took too long')),
+              }),
+            ),
+            (exit) =>
+              Exit.isSuccess(exit) || isRefused(Cause.squash(exit.cause)) || Cause.hasInterruptsOnly(exit.cause)
+                ? exit
+                : Effect.andThen(Effect.logError('Could not open a board for a job:', exit.cause), wentWrong(kind)),
           )
 
       /** The next job. It counts as being done from this moment. */

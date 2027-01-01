@@ -1,3 +1,4 @@
+import { DatabaseUnavailable } from '@agent-kit/database/effect'
 import { type Change, isRefusal, type LiveEvent } from '@agent-whiteboard/engine'
 import { Effect, Exit, Fiber, Latch, Stream } from 'effect'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -165,6 +166,53 @@ test('who cannot be asked for is out, and the looks at who is here go on after o
   await other.over()
   expect(other.heard.at(-1)).toEqual({ kind: 'closed', why: 'signed_out' })
   await window.until(() => window.all('people').at(-1)?.people.length === 1)
+})
+
+test('the look at who is here goes on also while nobody can say who somebody is', { timeout: 30_000 }, async () => {
+  const { server, signUp, id, db } = await boardOfAnn(),
+    mine = await server(),
+    [bob, cy] = [await signUp('bob'), await signUp('cy')]
+  for (const { person } of [bob, cy])
+    await mine.boards.share(id, { principal: `person:${person.id}`, role: 'viewer' }, () => undefined)
+  let answers: Effect.Effect<Actor | undefined> = Effect.succeed(cy)
+  const window = mine.windowOf(bob),
+    silent = mine.windowOf(cy, { now: Effect.suspend(() => answers) })
+  await window.until(() => window.all('people').at(-1)?.people.length === 2)
+  answers = Effect.never
+  // A look that began before has heard of cy already.
+  await new Promise((done) => setTimeout(done, 300))
+  await db.run('DELETE FROM shares WHERE principal = $1', [`person:${bob.person.id}`])
+  await window.until(() => window.all('closed').length === 1, 20_000)
+  // Their page opens the line again by itself.
+  expect(silent.heard.at(-1)).toEqual({ kind: 'closed', why: 'signed_out' })
+})
+
+test.each([
+  ['an unexpected error', Effect.die(new TypeError('Not expected'))],
+  ['a database that fails once', Effect.fail(new DatabaseUnavailable({ maybeSaved: false, reason: 'ECONNREFUSED' }))],
+  ['a database that never answers', Effect.never],
+])('the looks at who is here go on after %s in a turn of the board', { timeout: 30_000 }, async (_, fault) => {
+  const { server, ann, id } = await boardOfAnn()
+  let isBroken = false
+  const broken: Effect.Effect<never, DatabaseUnavailable> = Effect.suspend(() => {
+    isBroken = false
+    return fault
+  })
+  const mine = await server({
+      database: (db) => ({
+        ...db,
+        all: (text, values) =>
+          Effect.suspend(() => (isBroken && text.includes('FROM boards') ? broken : db.all(text, values))),
+      }),
+    }),
+    other = await server({ checkEvery: never }),
+    window = mine.windowOf(ann)
+  await window.until(() => window.all('people').length > 0)
+  isBroken = true
+  await window.until(() => !isBroken)
+  await add(other, ann, id, 'one')
+  await window.until(() => window.revisions().length === 1, 20_000)
+  expect(window.revisions()).toEqual([1])
 })
 
 test('an agent is shown for a minute after the last thing that it did', async () => {

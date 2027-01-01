@@ -25,11 +25,17 @@ export const mentionedIn = ({ recorded }: Change): readonly string[] =>
 const changed = loosely({ kind: Schema.Literal('changed') })
 export const isChange = (news: unknown): boolean => ifReads(changed, news) !== undefined
 
+/**
+ * A connection can go silent without an end, and then the page has to ask again. Sending gets longer, because a change
+ * can bring a large picture.
+ */
+export const untilGivenUp = (what: 'asking' | 'sending' = 'asking') =>
+  AbortSignal.timeout(what === 'asking' ? 60_000 : 5 * 60_000)
 /** Why a board could not be read, as the `cause` of the error. */
 export const noConnection = 'noConnection',
   notThere = 'notThere'
 export async function get<T extends Schema.Codec<unknown, unknown>>(address: string, shape: T): Promise<T['Type']> {
-  const response = await fetch(address).catch(() => undefined)
+  const response = await fetch(address, { signal: untilGivenUp() }).catch(() => undefined)
   // What stands before a server that is down answers for it.
   if (response === undefined || (response.status > 501 && response.status < 505))
     throw new Error(phrase('There is no connection to the server, and this browser has no copy of this board'), {
