@@ -1,0 +1,8 @@
+*
+!package.json
+!pnpm-lock.yaml
+!src/
+!app/
+!tsconfig*.json
+!effect.json
+!vendor/

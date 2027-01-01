@@ -1,0 +1,73 @@
+{
+  "name": "agent-crm-sdk",
+  "version": "0.5.1",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "A self-hosted relationship CRM with a typed client, React components and MCP",
+  "packageManager": "pnpm@10.11.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": "./dist/src/client.js",
+    "./effect": "./dist/src/effect.js",
+    "./react": "./dist/src/views.js",
+    "./schema": "./dist/src/schema.js"
+  },
+  "scripts": {
+    "bench": "node scripts/bench.mjs sh -c 'npm run build >&2 && node evals/find.ts'",
+    "check": "node scripts/standard.mjs && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
+    "lint": "prettier --check . && biome lint --error-on-warnings",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "format": "prettier --write . && biome lint --write",
+    "test": "node --test \"tests/*.test.ts\"",
+    "test:browser": "node --test \"tests/browser/*.ts\"",
+    "build": "effect-tsgo tsc -p tsconfig.build.json && vite build app --outDir ../dist/web --emptyOutDir",
+    "start": "node dist/src/server.js",
+    "demo": "node dist/src/server.js --demo",
+    "member": "node dist/src/member.js",
+    "mcp": "node dist/src/mcp.js",
+    "backup": "node dist/src/backup.js",
+    "privacy": "node dist/src/privacy.js"
+  },
+  "files": [
+    "dist/src",
+    "dist/web",
+    "docs",
+    "LICENSE"
+  ],
+  "bundleDependencies": [
+    "@agent-access/client",
+    "@agent-kit/database",
+    "@agent-kit/product"
+  ],
+  "dependencies": {
+    "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
+    "@agent-kit/database": "file:vendor/agent-kit-database-0.2.0.tgz",
+    "@agent-kit/product": "file:vendor/agent-kit-product-0.2.1.tgz",
+    "@effect/atom-react": "4.2.3",
+    "@effect/platform-node": "4.2.3",
+    "@electric-sql/pglite": "0.6.4",
+    "aws4fetch": "1.0.20",
+    "csv-parse": "^7.0.3",
+    "effect": "4.2.3",
+    "lucide-react": "^1.97.0",
+    "pg": "8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "fast-check": "^5.0.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "7.1.2",
+    "vite": "^8.4.6"
+  }
+}

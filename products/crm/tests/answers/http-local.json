@@ -1,0 +1,4133 @@
+[
+ {
+  "ask": "POST /v1/companies | {\"name\":\" Lumen \",\"domain\":\"lumen.example\",\"tags\":[\"a\",\"a\"]}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Lumen",
+   "tags": [
+    "a",
+    "a"
+   ],
+   "domain": "lumen.example",
+   "id": "id-4",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Invalid input: expected string, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Too small: expected string to have >=1 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"  \"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Too small: expected string to have >=1 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":5}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Invalid input: expected string, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":null}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Invalid input: expected string, received null",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"<x 241x>\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Too big: expected string to have <=240 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"surprise\":1}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Unrecognized key: \"surprise\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"surprise\":1,\"other\":2}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Unrecognized keys: \"surprise\", \"other\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"notes\":\"<x 16001x>\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "notes Too big: expected string to have <=16000 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"tags\":\"a\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "tags Invalid input: expected array, received string",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"tags\":[\"\"]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "tags.0 Too small: expected string to have >=1 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"tags\":[\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\"]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "tags Too big: expected array to have <=50 items",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"archived\":\"yes\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "archived Invalid input: expected boolean, received string",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"ownerId\":\"me\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "ownerId Invalid UUID",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"ownerId\":\"99999999-9999-4999-8999-999999999999\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unknown member",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"fields\":{\"1a\":\"x\"}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "fields.1a Invalid key in record",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"fields\":{\"size\":null}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "fields.size Invalid input",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"fields\":{\"size\":\"<x 501x>\"}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "fields.size Too big: expected string to have <=500 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | {\"name\":\"Lumen\",\"domain\":1,\"sector\":2}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "domain Invalid input: expected string, received number, sector Invalid input: expected string, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | []",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid input: expected object, received array",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | text",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Malformed JSON",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | 5",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid input: expected object, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Noor\",\"email\":\"noor\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "email Invalid email address",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Noor\",\"email\":\"\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "email Invalid email address",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Noor\",\"email\":5}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "email Invalid input: expected string, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Noor\",\"companyId\":\"x\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "companyId Invalid UUID",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Noor\",\"companyId\":\"99999999-9999-4999-8999-999999999999\"}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"Noor\",\"phone\":\"<1 501x>\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "phone Too big: expected string to have <=500 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "companyId Invalid input: expected string, received undefined, pipeline Invalid option: expected one of \"Sales\"|\"Investment\"|\"Fundraising\", stage Invalid input: expected string, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"99999999-9999-4999-8999-999999999999\",\"pipeline\":\"Other\",\"stage\":\"Won\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "pipeline Invalid option: expected one of \"Sales\"|\"Investment\"|\"Fundraising\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"99999999-9999-4999-8999-999999999999\",\"pipeline\":\"Sales\",\"stage\":\"Won\"}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Sourced\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Invalid stage for this pipeline",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Lost\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Provide a pass or loss reason",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"amount\":-1}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "amount Too small: expected number to be >=0",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"amount\":1.5}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "amount Invalid input: expected int, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"amount\":\"5\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "amount Invalid input: expected number, received string",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"amount\":1e+300}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "amount Too big: expected int to be <=9007199254740991",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"currency\":\"JPY\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "currency Invalid option: expected one of \"USD\"|\"EUR\"|\"GBP\"|\"CAD\"|\"AUD\"|\"CHF\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"probability\":101}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "probability Too big: expected number to be <=100",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"probability\":-1}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "probability Too small: expected number to be >=0",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"closeDate\":\"2026-02-30\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "closeDate Invalid ISO date",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"closeDate\":\"tomorrow\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "closeDate Invalid ISO date",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"roles\":[{\"personId\":\"x\"}]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "roles.0.personId Invalid UUID, roles.0.role Invalid input: expected string, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"roles\":[{\"personId\":\"99999999-9999-4999-8999-999999999999\",\"role\":\"Buyer\"}]}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"roles\":[{\"personId\":\"99999999-9999-4999-8999-999999999999\",\"role\":\"Buyer\",\"more\":1}]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "roles.0 Unrecognized key: \"more\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"team\":[\"99999999-9999-4999-8999-999999999999\"]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unknown member",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"team\":[\"x\",\"y\",\"z\",\"a\",\"b\",\"c\"]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "team.0 Invalid UUID, team.1 Invalid UUID, team.2 Invalid UUID, team.3 Invalid UUID",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Sales\",\"stage\":\"Discovery\",\"team\":[\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\",\"99999999-9999-4999-8999-999999999999\"]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "team Too big: expected array to have <=100 items",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "channel Invalid option: expected one of \"Meeting\"|\"Call\"|\"Email\"|\"Introduction\"|\"Note\", occurredAt Invalid input: expected string, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Fax\",\"occurredAt\":\"2026-05-01T09:00:00Z\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "channel Invalid option: expected one of \"Meeting\"|\"Call\"|\"Email\"|\"Introduction\"|\"Note\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "occurredAt Invalid ISO datetime",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "occurredAt Invalid ISO datetime",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"direction\":\"Up\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "direction Invalid option: expected one of \"Inbound\"|\"Outbound\"|\"Internal\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"personIds\":[\"99999999-9999-4999-8999-999999999999\"]}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"dealIds\":[\"99999999-9999-4999-8999-999999999999\"]}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"companyIds\":\"x\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "companyIds Invalid input: expected array, received string",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"private\":1}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "private Invalid input: expected boolean, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"followUp\":{}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "followUp.name Invalid input: expected string, received undefined, followUp.due Invalid input: expected string, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"followUp\":{\"name\":\"Next\",\"due\":\"soon\"}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "followUp.due Invalid ISO date",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"followUp\":{\"name\":\"Next\",\"due\":\"2026-05-01\",\"private\":true}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "followUp Unrecognized key: \"private\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Call\",\"channel\":\"Call\",\"occurredAt\":\"2026-05-01T09:00:00Z\",\"followUp\":{\"name\":\"Next\",\"due\":\"2026-05-01\",\"ownerId\":\"99999999-9999-4999-8999-999999999999\"}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unknown member",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "due Invalid input: expected string, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-13-01\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "due Invalid ISO date",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"timeZone\":\"Mars/Base\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "timeZone Invalid time zone",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"timeZone\":\"<x 81x>\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "timeZone Too big: expected string to have <=80 characters, timeZone Invalid time zone",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"timeZone\":5}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "timeZone Invalid input: expected string, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"status\":\"Gone\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "status Invalid option: expected one of \"Open\"|\"Waiting\"|\"Done\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"priority\":\"Low\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "priority Invalid option: expected one of \"Normal\"|\"High\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"snoozeUntil\":\"x\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "snoozeUntil Invalid ISO date",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"interactionId\":\"99999999-9999-4999-8999-999999999999\"}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/tasks | {\"name\":\"Next\",\"due\":\"2026-05-01\",\"interactionId\":null}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "interactionId Invalid input: expected string, received null",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Malformed JSON",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | null",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid input: expected object, received null",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Malformed JSON",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people",
+  "status": 415,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Expected application/json",
+   "code": "not_json"
+  }
+ },
+ {
+  "ask": "POST /v1/people | content-type: text/plain | {\"name\":\"Noor\"}",
+  "status": 415,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Expected application/json",
+   "code": "not_json"
+  }
+ },
+ {
+  "ask": "POST /v1/people | content-type: application/json; charset=utf-8 | {\"name\":\"Noor\",\"email\":null,\"companyId\":null}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Noor",
+   "email": null,
+   "companyId": null,
+   "id": "id-5",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "version Invalid input: expected number, received undefined, changes Invalid input: expected record, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "changes Invalid input: expected record, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":\"1\",\"changes\":{}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "version Invalid input: expected number, received string",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":0,\"changes\":{}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "version Too small: expected number to be >0",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1.5,\"changes\":{}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "version Invalid input: expected int, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1,\"changes\":[]}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "changes Invalid input: expected record, received array",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1,\"changes\":{},\"more\":1}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Unrecognized key: \"more\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1,\"changes\":{\"surprise\":1}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Unrecognized key: \"surprise\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1,\"changes\":{\"name\":\"\"}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Too small: expected string to have >=1 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1,\"changes\":{\"version\":7}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Unrecognized key: \"version\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1,\"changes\":{\"followUp\":{}}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Create a linked task instead",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":2,\"changes\":{\"name\":\"Late\"}}",
+  "status": 409,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Stale edit. Reload this record before saving.",
+   "code": "stale"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":1,\"changes\":{}}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Lumen",
+   "tags": [
+    "a",
+    "a"
+   ],
+   "ownerId": "id-1",
+   "domain": "lumen.example",
+   "id": "id-4",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 2
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | {\"version\":2,\"changes\":{\"sector\":\"Energy\",\"domain\":\"\"}}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Lumen",
+   "tags": [
+    "a",
+    "a"
+   ],
+   "ownerId": "id-1",
+   "domain": "",
+   "sector": "Energy",
+   "id": "id-4",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 3
+  }
+ },
+ {
+  "ask": "PATCH /v1/people/id-4 | {\"version\":3,\"changes\":{}}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/99999999-9999-4999-8999-999999999999 | {}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/deals | {\"name\":\"Round\",\"companyId\":\"id-4\",\"pipeline\":\"Investment\",\"stage\":\"Sourced\",\"team\":[],\"amount\":5,\"probability\":12.5,\"closeDate\":null,\"roles\":[{\"personId\":\"id-5\",\"role\":\" CEO \"}]}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Round",
+   "companyId": "id-4",
+   "pipeline": "Investment",
+   "stage": "Sourced",
+   "amount": 5,
+   "probability": 12.5,
+   "closeDate": null,
+   "roles": [
+    {
+     "personId": "id-5",
+     "role": "CEO"
+    }
+   ],
+   "team": [],
+   "id": "id-6",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1",
+   "currency": "USD"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {\"version\":1,\"changes\":{\"team\":[\"id-2\"]}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Cannot change team on an existing record",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {\"version\":1,\"changes\":{\"pipeline\":\"Sales\",\"stage\":\"Won\"}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Cannot change pipeline on an existing record",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {\"version\":1,\"changes\":{\"stage\":\"Passed\"}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Provide a pass or loss reason",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {\"version\":1,\"changes\":{\"stage\":\"Passed\",\"reason\":\"Price\"}}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Round",
+   "ownerId": "id-1",
+   "companyId": "id-4",
+   "pipeline": "Investment",
+   "stage": "Passed",
+   "amount": 5,
+   "currency": "USD",
+   "probability": 12.5,
+   "closeDate": null,
+   "reason": "Price",
+   "roles": [
+    {
+     "personId": "id-5",
+     "role": "CEO"
+    }
+   ],
+   "team": [],
+   "id": "id-6",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 2
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {\"version\":1,\"changes\":{\"ownerId\":\"id-2\"}}",
+  "status": 409,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Stale edit. Reload this record before saving.",
+   "code": "stale"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {\"version\":1,\"changes\":{\"companyId\":null}}",
+  "status": 409,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Stale edit. Reload this record before saving.",
+   "code": "stale"
+  }
+ },
+ {
+  "ask": "POST /v1/interactions | {\"name\":\"Intro\",\"channel\":\"Meeting\",\"personIds\":[\"id-5\"],\"occurredAt\":\"2026-05-01T09:00:00+08:00\",\"dealIds\":[\"id-6\"],\"followUp\":{\"name\":\"Send deck\",\"due\":\"2026-05-03\"}}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "personIds": [
+    "id-5"
+   ],
+   "dealIds": [
+    "id-6"
+   ],
+   "name": "Intro",
+   "channel": "Meeting",
+   "occurredAt": "2026-05-01T09:00:00+08:00",
+   "id": "id-7",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "companyIds": [],
+   "followUpId": "id-8"
+  }
+ },
+ {
+  "ask": "PATCH /v1/interactions/id-7 | {\"version\":1,\"changes\":{\"private\":true}}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Cannot change private on an existing record",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/tasks/id-8 | {\"version\":1,\"changes\":{\"interactionId\":\"99999999-9999-4999-8999-999999999999\"}}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "PATCH /v1/tasks/id-8 | {\"version\":1,\"changes\":{\"status\":\"Done\"}}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "personIds": [
+    "id-5"
+   ],
+   "companyIds": [],
+   "dealIds": [
+    "id-6"
+   ],
+   "name": "Send deck",
+   "ownerId": "id-1",
+   "due": "2026-05-03",
+   "timeZone": "UTC",
+   "status": "Done",
+   "interactionId": "id-7",
+   "id": "id-8",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 2
+  }
+ },
+ {
+  "ask": "GET /v1/companies",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?q=lumen",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?q=",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?q=%00",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 0,
+   "items": []
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=1",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=0",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "limit Too small: expected number to be >=1",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=501",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "limit Too big: expected number to be <=500",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=abc",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "limit Invalid input: expected number, received NaN",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "limit Too small: expected number to be >=1",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=1.5",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "limit Invalid input: expected int, received number",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=%201%20",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?limit=0x10",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?offset=1",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": []
+  }
+ },
+ {
+  "ask": "GET /v1/companies?offset=-1",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "offset Too small: expected number to be >=0",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?offset=",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?related=x",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "related Invalid UUID",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?related=id-4",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 0,
+   "items": []
+  }
+ },
+ {
+  "ask": "GET /v1/companies?ownerId=x",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "ownerId Invalid UUID",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?ownerId=id-1",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?status=Done",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 0,
+   "items": []
+  }
+ },
+ {
+  "ask": "GET /v1/companies?status=",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/tasks?dueThrough=soon",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "dueThrough Invalid ISO date",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/tasks?dueThrough=2026-05-03",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "personIds": [
+      "id-5"
+     ],
+     "companyIds": [],
+     "dealIds": [
+      "id-6"
+     ],
+     "name": "Send deck",
+     "ownerId": "id-1",
+     "due": "2026-05-03",
+     "timeZone": "UTC",
+     "status": "Done",
+     "interactionId": "id-7",
+     "id": "id-8",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/companies?surprise=1",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Unrecognized key: \"surprise\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies?q=lumen&q=other",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "total": 1,
+   "items": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/tasks?limit=0&offset=-1&related=x&ownerId=y&dueThrough=z",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "limit Too small: expected number to be >=1, offset Too small: expected number to be >=0, related Invalid UUID, ownerId Invalid UUID",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/companies/id-4",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Lumen",
+   "tags": [
+    "a",
+    "a"
+   ],
+   "ownerId": "id-1",
+   "domain": "",
+   "sector": "Energy",
+   "id": "id-4",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 3
+  }
+ },
+ {
+  "ask": "GET /v1/companies/id-4/context",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "record": {
+    "name": "Lumen",
+    "tags": [
+     "a",
+     "a"
+    ],
+    "ownerId": "id-1",
+    "domain": "",
+    "sector": "Energy",
+    "id": "id-4",
+    "createdAt": "<now>",
+    "createdBy": "id-1",
+    "updatedAt": "<now>",
+    "version": 3
+   },
+   "company": null,
+   "deals": [
+    {
+     "name": "Round",
+     "ownerId": "id-1",
+     "companyId": "id-4",
+     "pipeline": "Investment",
+     "stage": "Passed",
+     "amount": 5,
+     "currency": "USD",
+     "probability": 12.5,
+     "closeDate": null,
+     "reason": "Price",
+     "roles": [
+      {
+       "personId": "id-5",
+       "role": "CEO"
+      }
+     ],
+     "team": [],
+     "id": "id-6",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   ],
+   "tasks": [],
+   "interactions": []
+  }
+ },
+ {
+  "ask": "GET /v1/companies/id-4/history",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": [
+   {
+    "id": "id-4",
+    "version": 3,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "companies",
+    "record": {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 3
+    }
+   },
+   {
+    "id": "id-4",
+    "version": 2,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "companies",
+    "record": {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "lumen.example",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   },
+   {
+    "id": "id-4",
+    "version": 1,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "companies",
+    "record": {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "domain": "lumen.example",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    }
+   }
+  ]
+ },
+ {
+  "ask": "GET /v1/people/id-5",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Noor",
+   "email": null,
+   "companyId": null,
+   "id": "id-5",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1"
+  }
+ },
+ {
+  "ask": "GET /v1/people/id-5/context",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "record": {
+    "name": "Noor",
+    "email": null,
+    "companyId": null,
+    "id": "id-5",
+    "createdAt": "<now>",
+    "createdBy": "id-1",
+    "updatedAt": "<now>",
+    "version": 1,
+    "ownerId": "id-1"
+   },
+   "company": null,
+   "deals": [
+    {
+     "name": "Round",
+     "ownerId": "id-1",
+     "companyId": "id-4",
+     "pipeline": "Investment",
+     "stage": "Passed",
+     "amount": 5,
+     "currency": "USD",
+     "probability": 12.5,
+     "closeDate": null,
+     "reason": "Price",
+     "roles": [
+      {
+       "personId": "id-5",
+       "role": "CEO"
+      }
+     ],
+     "team": [],
+     "id": "id-6",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   ],
+   "tasks": [],
+   "interactions": [
+    {
+     "personIds": [
+      "id-5"
+     ],
+     "dealIds": [
+      "id-6"
+     ],
+     "name": "Intro",
+     "channel": "Meeting",
+     "occurredAt": "2026-05-01T09:00:00+08:00",
+     "id": "id-7",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "companyIds": [],
+     "followUpId": "id-8"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/people/id-5/history",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": [
+   {
+    "id": "id-5",
+    "version": 1,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "people",
+    "record": {
+     "name": "Noor",
+     "email": null,
+     "companyId": null,
+     "id": "id-5",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    }
+   }
+  ]
+ },
+ {
+  "ask": "GET /v1/deals/id-6",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Round",
+   "ownerId": "id-1",
+   "companyId": "id-4",
+   "pipeline": "Investment",
+   "stage": "Passed",
+   "amount": 5,
+   "currency": "USD",
+   "probability": 12.5,
+   "closeDate": null,
+   "reason": "Price",
+   "roles": [
+    {
+     "personId": "id-5",
+     "role": "CEO"
+    }
+   ],
+   "team": [],
+   "id": "id-6",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 2
+  }
+ },
+ {
+  "ask": "GET /v1/deals/id-6/context",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "record": {
+    "name": "Round",
+    "ownerId": "id-1",
+    "companyId": "id-4",
+    "pipeline": "Investment",
+    "stage": "Passed",
+    "amount": 5,
+    "currency": "USD",
+    "probability": 12.5,
+    "closeDate": null,
+    "reason": "Price",
+    "roles": [
+     {
+      "personId": "id-5",
+      "role": "CEO"
+     }
+    ],
+    "team": [],
+    "id": "id-6",
+    "createdAt": "<now>",
+    "createdBy": "id-1",
+    "updatedAt": "<now>",
+    "version": 2
+   },
+   "company": {
+    "name": "Lumen",
+    "tags": [
+     "a",
+     "a"
+    ],
+    "ownerId": "id-1",
+    "domain": "",
+    "sector": "Energy",
+    "id": "id-4",
+    "createdAt": "<now>",
+    "createdBy": "id-1",
+    "updatedAt": "<now>",
+    "version": 3
+   },
+   "deals": [],
+   "tasks": [],
+   "interactions": [
+    {
+     "personIds": [
+      "id-5"
+     ],
+     "dealIds": [
+      "id-6"
+     ],
+     "name": "Intro",
+     "channel": "Meeting",
+     "occurredAt": "2026-05-01T09:00:00+08:00",
+     "id": "id-7",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "companyIds": [],
+     "followUpId": "id-8"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/deals/id-6/history",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": [
+   {
+    "id": "id-6",
+    "version": 2,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "deals",
+    "record": {
+     "name": "Round",
+     "ownerId": "id-1",
+     "companyId": "id-4",
+     "pipeline": "Investment",
+     "stage": "Passed",
+     "amount": 5,
+     "currency": "USD",
+     "probability": 12.5,
+     "closeDate": null,
+     "reason": "Price",
+     "roles": [
+      {
+       "personId": "id-5",
+       "role": "CEO"
+      }
+     ],
+     "team": [],
+     "id": "id-6",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   },
+   {
+    "id": "id-6",
+    "version": 1,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "deals",
+    "record": {
+     "name": "Round",
+     "companyId": "id-4",
+     "pipeline": "Investment",
+     "stage": "Sourced",
+     "amount": 5,
+     "probability": 12.5,
+     "closeDate": null,
+     "roles": [
+      {
+       "personId": "id-5",
+       "role": "CEO"
+      }
+     ],
+     "team": [],
+     "id": "id-6",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1",
+     "currency": "USD"
+    }
+   }
+  ]
+ },
+ {
+  "ask": "GET /v1/interactions/id-7",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "personIds": [
+    "id-5"
+   ],
+   "dealIds": [
+    "id-6"
+   ],
+   "name": "Intro",
+   "channel": "Meeting",
+   "occurredAt": "2026-05-01T09:00:00+08:00",
+   "id": "id-7",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "companyIds": [],
+   "followUpId": "id-8"
+  }
+ },
+ {
+  "ask": "GET /v1/interactions/id-7/context",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "record": {
+    "personIds": [
+     "id-5"
+    ],
+    "dealIds": [
+     "id-6"
+    ],
+    "name": "Intro",
+    "channel": "Meeting",
+    "occurredAt": "2026-05-01T09:00:00+08:00",
+    "id": "id-7",
+    "createdAt": "<now>",
+    "createdBy": "id-1",
+    "updatedAt": "<now>",
+    "version": 1,
+    "companyIds": [],
+    "followUpId": "id-8"
+   },
+   "company": null,
+   "deals": [],
+   "tasks": [],
+   "interactions": []
+  }
+ },
+ {
+  "ask": "GET /v1/interactions/id-7/history",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": [
+   {
+    "id": "id-7",
+    "version": 1,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "interactions",
+    "record": {
+     "personIds": [
+      "id-5"
+     ],
+     "dealIds": [
+      "id-6"
+     ],
+     "name": "Intro",
+     "channel": "Meeting",
+     "occurredAt": "2026-05-01T09:00:00+08:00",
+     "id": "id-7",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "companyIds": [],
+     "followUpId": "id-8"
+    }
+   }
+  ]
+ },
+ {
+  "ask": "GET /v1/tasks/id-8",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "personIds": [
+    "id-5"
+   ],
+   "companyIds": [],
+   "dealIds": [
+    "id-6"
+   ],
+   "name": "Send deck",
+   "ownerId": "id-1",
+   "due": "2026-05-03",
+   "timeZone": "UTC",
+   "status": "Done",
+   "interactionId": "id-7",
+   "id": "id-8",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 2
+  }
+ },
+ {
+  "ask": "GET /v1/tasks/id-8/context",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "record": {
+    "personIds": [
+     "id-5"
+    ],
+    "companyIds": [],
+    "dealIds": [
+     "id-6"
+    ],
+    "name": "Send deck",
+    "ownerId": "id-1",
+    "due": "2026-05-03",
+    "timeZone": "UTC",
+    "status": "Done",
+    "interactionId": "id-7",
+    "id": "id-8",
+    "createdAt": "<now>",
+    "createdBy": "id-1",
+    "updatedAt": "<now>",
+    "version": 2
+   },
+   "company": null,
+   "deals": [],
+   "tasks": [],
+   "interactions": []
+  }
+ },
+ {
+  "ask": "GET /v1/tasks/id-8/history",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": [
+   {
+    "id": "id-8",
+    "version": 2,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "tasks",
+    "record": {
+     "personIds": [
+      "id-5"
+     ],
+     "companyIds": [],
+     "dealIds": [
+      "id-6"
+     ],
+     "name": "Send deck",
+     "ownerId": "id-1",
+     "due": "2026-05-03",
+     "timeZone": "UTC",
+     "status": "Done",
+     "interactionId": "id-7",
+     "id": "id-8",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   },
+   {
+    "id": "id-8",
+    "version": 1,
+    "actor": "id-1",
+    "via": "api",
+    "at": "<now>",
+    "kind": "tasks",
+    "record": {
+     "personIds": [
+      "id-5"
+     ],
+     "companyIds": [],
+     "name": "Send deck",
+     "due": "2026-05-03",
+     "interactionId": "id-7",
+     "id": "id-8",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1",
+     "status": "Open",
+     "timeZone": "UTC",
+     "dealIds": [
+      "id-6"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "ask": "GET /v1/people/id-4",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/id-4/context",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/id-4/history",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/99999999-9999-4999-8999-999999999999",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/99999999-9999-4999-8999-999999999999/context",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/99999999-9999-4999-8999-999999999999/history",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/x",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/x/context",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/x/history",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/%00",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/%00/context",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/%00/history",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/a%2Fb",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/a%2Fb/context",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/a%2Fb/history",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/%E0%A4%A",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/%E0%A4%A/context",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/%E0%A4%A/history",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/notes/id-4",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/notes/id-4/context",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/notes/id-4/history",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: one | {\"name\":\"Ida\"}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Ida",
+   "id": "id-9",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: one | {\"name\":\"Ida\"}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Ida",
+   "id": "id-9",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: one | {\"name\":\"Ida\",\"email\":null}",
+  "status": 409,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Idempotency key already used for a different request",
+   "code": "key_reused"
+  }
+ },
+ {
+  "ask": "POST /v1/companies | idempotency-key: one | {\"name\":\"Ida\"}",
+  "status": 409,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Idempotency key already used for a different request",
+   "code": "key_reused"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: one | {\"name\":\"\"}",
+  "status": 409,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Idempotency key already used for a different request",
+   "code": "key_reused"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: two | {\"name\":\"\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Too small: expected string to have >=1 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: two | {\"name\":\"Ida\"}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Ida",
+   "id": "id-10",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: <x 161x> | {\"name\":\"Ida\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Too big: expected string to have <=160 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key: <x 161x> | {\"name\":\"\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Too big: expected string to have <=160 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/people | idempotency-key:  | {\"name\":\"Empty key\"}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Empty key",
+   "id": "id-11",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 1,
+   "ownerId": "id-1"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | idempotency-key: three | {\"version\":9,\"changes\":{}}",
+  "status": 409,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Stale edit. Reload this record before saving.",
+   "code": "stale"
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | idempotency-key: three | {\"version\":3,\"changes\":{}}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Lumen",
+   "tags": [
+    "a",
+    "a"
+   ],
+   "ownerId": "id-1",
+   "domain": "",
+   "sector": "Energy",
+   "id": "id-4",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 4
+  }
+ },
+ {
+  "ask": "PATCH /v1/companies/id-4 | idempotency-key: three | {\"version\":3,\"changes\":{}}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "name": "Lumen",
+   "tags": [
+    "a",
+    "a"
+   ],
+   "ownerId": "id-1",
+   "domain": "",
+   "sector": "Energy",
+   "id": "id-4",
+   "createdAt": "<now>",
+   "createdBy": "id-1",
+   "updatedAt": "<now>",
+   "version": 4
+  }
+ },
+ {
+  "ask": "POST /v1/import | {}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "csv Invalid input: expected string, received undefined, commit Invalid input: expected boolean, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"\",\"commit\":false}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Expected name,email,company and up to 1000 rows",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"name,email,company\",\"commit\":false}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "rows": [],
+   "added": 0
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"name,email,company\",\"commit\":\"no\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "commit Invalid input: expected boolean, received string",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"name,email,company\\n\\\"open\",\"commit\":false}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Malformed CSV",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"name,email,company\\na,b\",\"commit\":false}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Malformed CSV",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"name,email\\nIda,ida@example.com\",\"commit\":false}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Expected name,email,company and up to 1000 rows",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"<x 500001x>\",\"commit\":false,\"more\":1}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "csv Too big: expected string to have <=500000 characters,  Unrecognized key: \"more\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"name,email,company\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\\na,,\",\"commit\":false}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Expected name,email,company and up to 1000 rows",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {\"csv\":\"name,email,company\\nLea,lea@example.com,LUMEN\\nLea,LEA@example.com,\\n,x@example.com,\\nBo,no,\\nBo,,\",\"commit\":true}",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "rows": [
+    {
+     "name": "Lea",
+     "email": "lea@example.com",
+     "company": "LUMEN",
+     "result": "New"
+    },
+    {
+     "name": "Lea",
+     "email": "LEA@example.com",
+     "company": "",
+     "result": "Duplicate"
+    },
+    {
+     "name": "",
+     "email": "x@example.com",
+     "company": "",
+     "result": "Invalid"
+    },
+    {
+     "name": "Bo",
+     "email": "no",
+     "company": "",
+     "result": "Invalid"
+    },
+    {
+     "name": "Bo",
+     "email": "",
+     "company": "",
+     "result": "Invalid"
+    }
+   ],
+   "added": 1
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/deals/id-6",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"\"}",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {}",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {}",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/deals/id-6",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"\"}",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {}",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {}",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "local",
+   "organizations": [
+    {
+     "id": "local",
+     "name": "This computer"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "me": {
+    "id": "id-3",
+    "name": "Viewer",
+    "role": "viewer"
+   },
+   "members": [
+    {
+     "id": "id-1",
+     "name": "Alex",
+     "role": "editor"
+    },
+    {
+     "id": "id-2",
+     "name": "Pat",
+     "role": "editor"
+    },
+    {
+     "id": "id-3",
+     "name": "Viewer",
+     "role": "viewer"
+    }
+   ],
+   "pipelines": {
+    "Sales": [
+     "Discovery",
+     "Qualified",
+     "Proposal",
+     "Negotiation",
+     "Won",
+     "Lost"
+    ],
+    "Investment": [
+     "Sourced",
+     "Screening",
+     "Diligence",
+     "Committee",
+     "Invested",
+     "Passed"
+    ],
+    "Fundraising": [
+     "Target",
+     "Contacted",
+     "Meeting",
+     "Diligence",
+     "Soft circle",
+     "Signed",
+     "Declined"
+    ]
+   },
+   "companies": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 4
+    }
+   ],
+   "people": [
+    {
+     "name": "Lea",
+     "email": "lea@example.com",
+     "companyId": "id-4",
+     "id": "id-12",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Empty key",
+     "id": "id-11",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Ida",
+     "id": "id-10",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Ida",
+     "id": "id-9",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Noor",
+     "email": null,
+     "companyId": null,
+     "id": "id-5",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    }
+   ],
+   "deals": [],
+   "interactions": [],
+   "tasks": []
+  }
+ },
+ {
+  "ask": "GET /v1/deals/id-6",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"\"}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Viewer access only",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Viewer access only",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {}",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Viewer access only",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "local",
+   "organizations": [
+    {
+     "id": "local",
+     "name": "This computer"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "me": {
+    "id": "id-2",
+    "name": "Pat",
+    "role": "editor"
+   },
+   "members": [
+    {
+     "id": "id-1",
+     "name": "Alex",
+     "role": "editor"
+    },
+    {
+     "id": "id-2",
+     "name": "Pat",
+     "role": "editor"
+    },
+    {
+     "id": "id-3",
+     "name": "Viewer",
+     "role": "viewer"
+    }
+   ],
+   "pipelines": {
+    "Sales": [
+     "Discovery",
+     "Qualified",
+     "Proposal",
+     "Negotiation",
+     "Won",
+     "Lost"
+    ],
+    "Investment": [
+     "Sourced",
+     "Screening",
+     "Diligence",
+     "Committee",
+     "Invested",
+     "Passed"
+    ],
+    "Fundraising": [
+     "Target",
+     "Contacted",
+     "Meeting",
+     "Diligence",
+     "Soft circle",
+     "Signed",
+     "Declined"
+    ]
+   },
+   "companies": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 4
+    }
+   ],
+   "people": [
+    {
+     "name": "Lea",
+     "email": "lea@example.com",
+     "companyId": "id-4",
+     "id": "id-12",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Empty key",
+     "id": "id-11",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Ida",
+     "id": "id-10",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Ida",
+     "id": "id-9",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Noor",
+     "email": null,
+     "companyId": null,
+     "id": "id-5",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    }
+   ],
+   "deals": [],
+   "interactions": [],
+   "tasks": []
+  }
+ },
+ {
+  "ask": "GET /v1/deals/id-6",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/people | {\"name\":\"\"}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "name Too small: expected string to have >=1 characters",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PATCH /v1/deals/id-6 | {}",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Record not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /v1/import | {}",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "csv Invalid input: expected string, received undefined, commit Invalid input: expected boolean, received undefined",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/me | authorization: bearer  <token>",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "local",
+   "organizations": [
+    {
+     "id": "local",
+     "name": "This computer"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/me | authorization: Basic <token>",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-member: id-1",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "local",
+   "organizations": [
+    {
+     "id": "local",
+     "name": "This computer"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/nothing | x-member: id-1",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-member: id-2",
+  "status": 401,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Somebody else is signed in now, and nothing was saved. Sign in again.",
+   "code": "signed_out"
+  }
+ },
+ {
+  "ask": "GET /v1/nothing | x-member: id-2",
+  "status": 401,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Somebody else is signed in now, and nothing was saved. Sign in again.",
+   "code": "signed_out"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-member: ",
+  "status": 401,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Somebody else is signed in now, and nothing was saved. Sign in again.",
+   "code": "signed_out"
+  }
+ },
+ {
+  "ask": "GET /v1/nothing | x-member: ",
+  "status": 401,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Somebody else is signed in now, and nothing was saved. Sign in again.",
+   "code": "signed_out"
+  }
+ },
+ {
+  "ask": "GET /v1/me | x-organization: other",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "organization": "local",
+   "organizations": [
+    {
+     "id": "local",
+     "name": "This computer"
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1/me",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /v1/workspace",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "me": {
+    "id": "id-1",
+    "name": "Alex",
+    "role": "editor"
+   },
+   "members": [
+    {
+     "id": "id-1",
+     "name": "Alex",
+     "role": "editor"
+    },
+    {
+     "id": "id-2",
+     "name": "Pat",
+     "role": "editor",
+     "former": true
+    },
+    {
+     "id": "id-3",
+     "name": "Viewer",
+     "role": "viewer"
+    }
+   ],
+   "pipelines": {
+    "Sales": [
+     "Discovery",
+     "Qualified",
+     "Proposal",
+     "Negotiation",
+     "Won",
+     "Lost"
+    ],
+    "Investment": [
+     "Sourced",
+     "Screening",
+     "Diligence",
+     "Committee",
+     "Invested",
+     "Passed"
+    ],
+    "Fundraising": [
+     "Target",
+     "Contacted",
+     "Meeting",
+     "Diligence",
+     "Soft circle",
+     "Signed",
+     "Declined"
+    ]
+   },
+   "companies": [
+    {
+     "name": "Lumen",
+     "tags": [
+      "a",
+      "a"
+     ],
+     "ownerId": "id-1",
+     "domain": "",
+     "sector": "Energy",
+     "id": "id-4",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 4
+    }
+   ],
+   "people": [
+    {
+     "name": "Lea",
+     "email": "lea@example.com",
+     "companyId": "id-4",
+     "id": "id-12",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Empty key",
+     "id": "id-11",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Ida",
+     "id": "id-10",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Ida",
+     "id": "id-9",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    },
+    {
+     "name": "Noor",
+     "email": null,
+     "companyId": null,
+     "id": "id-5",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "ownerId": "id-1"
+    }
+   ],
+   "deals": [
+    {
+     "name": "Round",
+     "ownerId": "id-1",
+     "companyId": "id-4",
+     "pipeline": "Investment",
+     "stage": "Passed",
+     "amount": 5,
+     "currency": "USD",
+     "probability": 12.5,
+     "closeDate": null,
+     "reason": "Price",
+     "roles": [
+      {
+       "personId": "id-5",
+       "role": "CEO"
+      }
+     ],
+     "team": [],
+     "id": "id-6",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   ],
+   "interactions": [
+    {
+     "personIds": [
+      "id-5"
+     ],
+     "dealIds": [
+      "id-6"
+     ],
+     "name": "Intro",
+     "channel": "Meeting",
+     "occurredAt": "2026-05-01T09:00:00+08:00",
+     "id": "id-7",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 1,
+     "companyIds": [],
+     "followUpId": "id-8"
+    }
+   ],
+   "tasks": [
+    {
+     "personIds": [
+      "id-5"
+     ],
+     "companyIds": [],
+     "dealIds": [
+      "id-6"
+     ],
+     "name": "Send deck",
+     "ownerId": "id-1",
+     "due": "2026-05-03",
+     "timeZone": "UTC",
+     "status": "Done",
+     "interactionId": "id-7",
+     "id": "id-8",
+     "createdAt": "<now>",
+     "createdBy": "id-1",
+     "updatedAt": "<now>",
+     "version": 2
+    }
+   ]
+  }
+ },
+ {
+  "ask": "GET /v1",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/me/",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/notes",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/notes",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "POST /v1/me",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/import",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/import/x",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "GET /v1/workspace/x",
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": " Invalid option: expected one of \"companies\"|\"people\"|\"deals\"|\"interactions\"|\"tasks\"",
+   "code": "invalid"
+  }
+ },
+ {
+  "ask": "PUT /v1/people",
+  "status": 405,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unsupported operation",
+   "code": "unsupported"
+  }
+ },
+ {
+  "ask": "DELETE /v1/people/x",
+  "status": 405,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unsupported operation",
+   "code": "unsupported"
+  }
+ },
+ {
+  "ask": "PATCH /v1/people",
+  "status": 405,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unsupported operation",
+   "code": "unsupported"
+  }
+ },
+ {
+  "ask": "POST /v1/people/x",
+  "status": 405,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unsupported operation",
+   "code": "unsupported"
+  }
+ },
+ {
+  "ask": "PATCH /v1/people/x/history",
+  "status": 405,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unsupported operation",
+   "code": "unsupported"
+  }
+ },
+ {
+  "ask": "GET /v1/people/x/y",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /v1/people/x/history/z",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "OPTIONS /v1/people",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "HEAD /v1/me",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": ""
+ },
+ {
+  "ask": "HEAD /health",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": ""
+ },
+ {
+  "ask": "GET /nothing",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /nothing",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /health",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "DELETE /v1/people/x/y/z",
+  "status": 405,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Unsupported operation",
+   "code": "unsupported"
+  }
+ },
+ {
+  "ask": "GET /assets/none.js",
+  "status": 500,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Internal error",
+   "code": "internal"
+  }
+ },
+ {
+  "ask": "GET /assets/none.png",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /assets/../package.json",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "GET /Health",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "POST /",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ },
+ {
+  "ask": "DELETE /v1/people/x",
+  "status": 401,
+  "headers": {
+   "www-authenticate": "Bearer",
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "A valid CRM token is required",
+   "code": "unauthorized"
+  }
+ },
+ {
+  "ask": "GET /health | origin: https://elsewhere.example",
+  "status": 403,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Cross-origin request refused",
+   "code": "forbidden"
+  }
+ },
+ {
+  "ask": "GET /nothing | origin: http://crm",
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": {
+   "error": "Not found",
+   "code": "not_found"
+  }
+ }
+]
