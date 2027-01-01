@@ -88,19 +88,19 @@ type Change = (folder: {
 type Edit = (path: string, by: (text: string) => string) => void;
 const run = promisify(execFile);
 const day = (from: number) => new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
-const long = "export const line = 1;\n".repeat(700);
+const long = "export const line = 1;\n".repeat(2700);
 const catalogued = "tests/panels.test.ts";
 const title = "The home view asks for an item by its name";
 
 /** The step that sees whether all others passed. */
 const GATE = `- run: '[[ "$PLAN $PART" = "success success" || ( "$PLAN $PART" = "success skipped" && "$JOBS" = "[]" ) ]]'`;
 const WAYS_AROUND: Record<string, [RegExp, Change]> = {
-  "a long file": [/src\/new\.ts[\s\S]*700 lines/, ({ edit }) => edit("src/new.ts", () => long)],
+  "a long file": [/src\/new\.ts[\s\S]*2700 lines/, ({ edit }) => edit("src/new.ts", () => long)],
   "a long file with a limit of its own": [
-    /Its limit in standard\.json rose to 700/,
+    /Its limit in standard\.json rose to 2700/,
     ({ edit, settings }) => {
       edit("src/new.ts", () => long);
-      settings({ maxLines: { "src/new.ts": 700 } });
+      settings({ maxLines: { "src/new.ts": 2700 } });
     },
   ],
   "an exception for ever": [
@@ -357,7 +357,7 @@ describe("The standard", { concurrency: 6 }, () => {
       edit("products/template/.github/workflows/ci.yml", () => "on: push\n");
       edit("products/template/pnpm-lock.yaml", () => "lockfileVersion: '9.0'\n");
     });
-    assert.match(other.says, /src\/long\.ts\s+700 lines/);
+    assert.match(other.says, /src\/long\.ts\s+2700 lines/);
     assert.match(other.says, /GitHub runs no workflow of a folder below/);
     assert.match(other.says, /pnpm-lock\.yaml\s+Remove it/);
   });
