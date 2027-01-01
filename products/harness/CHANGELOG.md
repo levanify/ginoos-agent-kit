@@ -24,6 +24,8 @@ Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/lev
   kills a server after ten: then the turns that ran ended only at the next start.
 - **An answer to a request is saved before you hear that it was taken.** When the database fails at that moment, the answer
   fails, and the chat shows the request as cancelled. Before, it stayed open there, in a turn that had ended.
+- Two changes of a conversation's settings at the same moment are both made, and a message that comes meanwhile waits for
+  them. Before, they were refused with "A turn is running", when none did.
 - When the database breaks off in the middle of a change, the answer says that the change may have been saved.
 
 For programs on Effect there is `harnessLayer`. `Harness.layer` stays until the next big version.

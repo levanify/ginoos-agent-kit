@@ -48,7 +48,7 @@ export type EngineSetup = {
   readonly limits?: Partial<Limits> | undefined;
 };
 
-/** How long a message waits for the end of the turn before it to be saved, which goes on without it. */
+/** How long a message waits until the end of the turn before it, or a change of the settings, is saved. */
 const LAST_TURN = "15 seconds";
 /** Conversations in one page of a list. */
 const PAGE = 200;
@@ -57,6 +57,8 @@ const together = { concurrency: "unbounded" } as const;
 /** Why a conversation takes no message now: its turn runs, or something is being changed. */
 type Work = {
   readonly turn?: Turn;
+  /** Only the settings are changed, which is soon over. */
+  readonly isShort?: true;
   /** The message that it is about, when whoever sent it gave it an ID. */
   readonly message?: string | undefined;
   /** Done when the message of the turn is saved. */
@@ -102,16 +104,16 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
   const alone = <A, E, R>(
     conversationId: string,
     body: (reserved: Work) => Effect.Effect<A, E, R>,
-    message?: string,
+    about: Pick<Work, "message" | "isShort"> = {},
   ) =>
     Effect.gen(function* () {
       // Whoever has just read that a turn ended may go on, though what its session has seen is still being saved.
-      for (let last = work.get(conversationId); last?.turn?.isEnded();) {
+      for (let last = work.get(conversationId); last?.turn?.isEnded() || last?.isShort;) {
         yield* Effect.timeoutOrElse(Deferred.await(last.done), {
           duration: LAST_TURN,
           orElse: () =>
             new Upstream({
-              message: "The end of the last turn could not be saved yet. Try again shortly.",
+              message: "What happened last could not be saved yet. Try again shortly.",
             }),
         });
         last = work.get(conversationId);
@@ -121,7 +123,7 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
           return new Conflict({
             message: "A turn is running. Wait for it, or stop it first.",
           });
-        const reserved: Work = { message, done: Deferred.makeUnsafe() };
+        const reserved: Work = { ...about, done: Deferred.makeUnsafe() };
         work.set(conversationId, reserved);
         return Effect.succeed(reserved);
       });
@@ -335,19 +337,22 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     /** Takes effect with the next turn. */
     updateConversation: Effect.fn("Engine.updateConversation")(
       (id: string, change: Partial<ConversationSettings>) =>
-        alone(id, () =>
-          Effect.gen(function* () {
-            yield* checkTools(change.tools);
-            yield* getConversation(id);
-            // What was allowed under the old settings may mean something else under the new ones.
-            const forget = change.connections !== undefined || change.tools || change.approval;
-            yield* store.updateConversation(id, {
-              ...change,
-              ...(forget && { allowed: [] }),
-              updatedAt: yield* now,
-            });
-            return yield* getConversation(id);
-          }),
+        alone(
+          id,
+          () =>
+            Effect.gen(function* () {
+              yield* checkTools(change.tools);
+              yield* getConversation(id);
+              // What was allowed under the old settings may mean something else under the new ones.
+              const forget = change.connections !== undefined || change.tools || change.approval;
+              yield* store.updateConversation(id, {
+                ...change,
+                ...(forget && { allowed: [] }),
+                updatedAt: yield* now,
+              });
+              return yield* getConversation(id);
+            }),
+          { isShort: true },
         ),
     ),
 
@@ -381,7 +386,7 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
           const ready = yield* prepare(conversationId, message);
           return yield* begin(message, ready, reserved);
         }),
-        id,
+        { message: id },
       );
       const { turnId, accepted } = yield* Effect.catchTag(sending, "Conflict", (busy) =>
         Effect.gen(function* () {

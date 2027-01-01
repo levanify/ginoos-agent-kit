@@ -178,6 +178,30 @@ it.each([
   },
 );
 
+it("does one change of a conversation after the other, and then a message", async () => {
+  const store = memoryStore();
+  let goOn = () => {};
+  const isLate = new Promise<void>((resolve) => {
+    goOn = resolve;
+  });
+  const updateConversation: Store["updateConversation"] = async (...change) => {
+    await isLate;
+    return store.updateConversation(...change);
+  };
+  const { engine } = engineWith([echo().harness], {}, { store: { ...store, updateConversation } });
+  const { id } = await engine.createConversation(me);
+  const all = Promise.all([
+    engine.updateConversation(id, { title: "Plans" }),
+    engine.updateConversation(id, { instructions: "Be brief." }),
+    engine.send(id, { ...claude, text: "hi" }),
+  ]);
+  goOn();
+  expect(await all).toHaveLength(3);
+  const both = { title: "Plans", instructions: "Be brief." };
+  expect(await engine.getConversation(id)).toMatchObject(both);
+  await engine.idle(id);
+});
+
 /** Asks for as many commands at once as it is told. */
 const asking = (count: number) =>
   fakeHarness("claude", async (_, turn) => {
