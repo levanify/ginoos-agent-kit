@@ -79,6 +79,9 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@electric-sql/pglite-pgvector':
         specifier: 0.2.0
         version: 0.2.0(@electric-sql/pglite@0.6.4)
@@ -115,6 +118,25 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/testing:
+    dependencies:
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
+      playwright:
+        specifier: 1.66.1
+        version: 1.66.1
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
 
   products/access:
     devDependencies:

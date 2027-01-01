@@ -191,6 +191,7 @@
             "include": [
               "packages/product/src/testing.ts",
               "packages/product/src/effect/testing.ts",
+              "packages/testing/src/**/*",
               "scripts/**/*",
               "standard/**/*"
             ],

@@ -70,6 +70,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | `packages/product/src/effect/index.ts` | index | what a product on Effect imports |
 | `packages/product/src/effect/schema.ts` | index | only the schemas |
 | `packages/product/src/effect/testing.ts` | script | what every product tries on its own actions |
+| `packages/testing/src/` | script | the test kit: no internet, a clean environment, servers that misbehave, a browser |
 | `packages/database/src/` | services | the database with promises: Postgres, migrations, large files, the move from SQLite |
 | `packages/database/src/index.ts` | index | what a product with promises imports |
 | `packages/database/src/testing.ts` | script | databases for tests, with promises |
