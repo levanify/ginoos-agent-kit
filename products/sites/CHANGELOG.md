@@ -1,6 +1,15 @@
 # Unreleased
 
 - `compose.yaml` has a fixed name, `agent-sites-sdk`, so that Docker finds the same volumes in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
+- A service that takes connections and says nothing no longer stops a server for good. A statement to Postgres, and a
+  file in S3 or Azure, now ends after a minute with an error in the log. Before, sources were not fetched and the trash
+  was not emptied until somebody restarted the server.
+- Sources are fetched on time while old sites are removed from the trash, also when that takes long.
+- A server that stops leaves the source that it is fetching to the next one, which fetches it at once. It could take
+  five minutes. After a start, the first sources are fetched after a minute, no longer after a second.
+- A connection to S3 that is cut is tried again, twice.
+- `watch` in the code of a page goes on when an answer never comes.
+- With Postgres there is a new table, `schema_version`, in which nothing is kept yet. An older version does not mind it.
 
 # v0.7.0 · Written with Effect (1 January 2027)
 

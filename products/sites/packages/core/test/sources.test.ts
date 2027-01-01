@@ -219,6 +219,19 @@ test("two servers never run the same source at once, and a crashed run is taken 
   expect(await status()).toMatchObject({ state: "ok" });
 });
 
+test("a run that a stopping server cuts off is done by the next one at once", async () => {
+  await site("s1", { feed: { ...snapshot, schedule: "0 * * * *" } });
+  const stopping = new AbortController();
+  network.respond = () => new Promise(() => {});
+  const running = createSources(context, stopping.signal).runDue();
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
+  stopping.abort();
+  await expect(running).rejects.toThrow();
+  network.respond = async () => json(2);
+  await vi.waitFor(async () => expect(await context.services.sources.runDue()).toBe(1));
+  expect(await documents()).toMatchObject([{ data: { value: 2 } }]);
+});
+
 test("one failing source stops no other, and trashed sites are left alone", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const every = { ...snapshot, schedule: "0 * * * *" };

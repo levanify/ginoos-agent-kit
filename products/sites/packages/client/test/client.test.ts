@@ -57,6 +57,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** Waits until no request has been under way for a few turns. Only the library's timers are fake. */
@@ -195,5 +196,35 @@ it("watch backs off while the server fails, says so, and recovers", async () => 
   window.dispatchEvent(new Event("focus"));
   expect(await pass(0)).toEqual([REVISION, LIST]);
   expect(await pass(4_000)).toEqual([REVISION]);
+  expect(pages).toEqual([0]);
+});
+
+it("watch goes on after an answer that never came", async () => {
+  // With the clock of this test. The one of the browser would take a minute.
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const late = new AbortController();
+    setTimeout(() => late.abort(new DOMException("It took too long", "TimeoutError")), ms);
+    return late.signal;
+  });
+  const answering = fetch;
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+    requests.push(`GET ${path}`);
+    return new Promise((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    });
+  });
+  const errors: string[] = [];
+  const pages: number[] = [];
+  client.collection("stops").watch(
+    {},
+    ({ total }) => pages.push(total),
+    ({ code }) => errors.push(code),
+  );
+  expect(await pass(59_000)).toEqual([REVISION]);
+  expect(errors).toEqual([]);
+  expect(await pass(1_000)).toEqual([]);
+  expect(errors).toEqual(["offline"]);
+  vi.stubGlobal("fetch", answering);
+  expect(await pass(8_000)).toEqual([REVISION, LIST]);
   expect(pages).toEqual([0]);
 });

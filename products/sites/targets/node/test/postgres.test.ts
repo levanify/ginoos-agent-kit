@@ -1,4 +1,6 @@
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
+import { type AddressInfo, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conformance, open, sqlOf } from "@agent-sites/core/testing";
@@ -10,12 +12,13 @@ import { openPostgres } from "../src/postgres.ts";
 import { toPostgres } from "../src/postgres-query.ts";
 import { migrateAll } from "../src/server.ts";
 import { openSqlite } from "../src/sqlite.ts";
-import { hostedDatabase } from "./pooler.ts";
+import { wire } from "./faults.ts";
+import { hostedDatabase, SIGNED_IN } from "./pooler.ts";
 import { needs, portsFrom } from "./support.ts";
 
 /** One server's connections to the database at this address. */
-const connect = async (address: string, max?: number) => {
-  const { value, close } = await open(openPostgres(Redacted.make(address), max));
+const connect = async (address: string, max?: number, longest?: number) => {
+  const { value, close } = await open(openPostgres(Redacted.make(address), { max, longest }));
   return { ...sqlOf(value), driver: value, close };
 };
 const url = needs("TEST_DATABASE_URL", "Postgres");
@@ -115,6 +118,40 @@ test.runIf(url)("a connection lost in the middle of a query fails that query onl
   expect(result?.rows).toEqual([{ up: 1 }]);
   await admin.end();
   await db.close();
+});
+
+test.runIf(url)(
+  "a server that is silent fails what waits for it, and is used again later",
+  async () => {
+    const line = await wire(url as string);
+    const db = await connect(line.url, 2, 500);
+    const up = [{ sql: "SELECT 1 AS up" }];
+    expect((await db.batch(up))[0]?.rows).toEqual([{ up: 1 }]);
+    await expect(db.batch([{ sql: "SELECT nonsense" }])).rejects.toThrow(/42703/);
+    line.silence(true);
+    const asked = Array.from({ length: 4 }, () => db.batch(up));
+    for (const each of await Promise.allSettled(asked)) expect(each.status).toBe("rejected");
+    line.silence(false);
+    expect((await db.batch(up))[0]?.rows).toEqual([{ up: 1 }]);
+    await db.close();
+    line.close();
+  },
+);
+
+test("a database that lets us in and then says nothing ends the start", async () => {
+  const open = new Set<Socket>();
+  const silent = createServer((socket) => {
+    open.add(socket);
+    socket.on("error", () => {}).once("data", () => socket.write(SIGNED_IN));
+  }).listen(0, "127.0.0.1");
+  await once(silent, "listening");
+  const { port } = silent.address() as AddressInfo;
+  const db = connect(`postgres://someone:secret@127.0.0.1:${port}/sites`, 1, 500);
+  await expect(db.then(({ batch }) => batch([{ sql: "SELECT 1" }]))).rejects.toThrow(
+    /database does not answer/,
+  );
+  silent.close();
+  for (const socket of open) socket.destroy();
 });
 
 test("question marks inside quotes are not parameters", () => {
