@@ -12,6 +12,7 @@ import { newId } from '../rules/tokens.ts'
 import { type HookInput, wanted } from '../rules/work.ts'
 import { Bases } from './bases.ts'
 import { Crowd } from './crowd.ts'
+import { makeDeliveries } from './deliveries.ts'
 import { Going } from './going.ts'
 import { Post } from './post.ts'
 import { Time } from './time.ts'
@@ -101,9 +102,10 @@ export class ChangeHooks extends Context.Service<
         return seen !== undefined && atLeast(seen.role, 'editor') && !seen.limited
       })
 
+      const deliver = makeDeliveries()
       const send = (row: Readonly<Record<string, unknown>>, settled: Effect.Effect<void>) => {
         const [id, hook, body, tries] = [String(row.id), String(row.hook), String(row.body), Number(row.tries)]
-        const reach = Effect.gen(function* () {
+        const reach = Effect.gen(function* (): Effect.gen.Return<Answer | undefined, Fails> {
           const may = yield* mayHear(String(row.base), String(row.person)),
             at = String(Math.floor((yield* time.now) / 1_000))
           return !may
@@ -120,11 +122,8 @@ export class ChangeHooks extends Context.Service<
                 body,
               })
         })
-        const note = Effect.fnUntraced(function* (answer: Answer | undefined) {
-          // What arrived is noted also while the server stops, or it would be sent again. All else waits as it was.
-          if (answer === undefined || (answer.problem !== undefined && (yield* post.isStopping))) return
-          const { problem, status } = answer,
-            wait = waits[tries]
+        const note = Effect.fnUntraced(function* ({ problem, status }: Answer) {
+          const wait = waits[tries]
           if (problem === undefined) yield* db.run('DELETE FROM reports WHERE id = $1', [id])
           // 410 is how a receiver says that it wants no more.
           else if (wait === undefined || status === 410)
@@ -136,13 +135,11 @@ export class ChangeHooks extends Context.Service<
             yield* db.run('UPDATE reports SET tries = $1, next = $2, problem = $3 WHERE id = $4', [
               ...[tries + 1, (yield* time.now) + wait, problem, id],
             ])
-          sending.delete(hook)
-          yield* settled
         })
-        // Nothing comes between the answer and its note.
-        return Effect.uninterruptibleMask((restore) => Effect.flatMap(restore(reach), note)).pipe(
-          Effect.ignoreCause({ log: 'Error', message: `Report ${id} could not be noted:` }),
-        )
+        return deliver({
+          ...{ what: `Report ${id}`, key: `${id} ${tries}`, reach, note, settled },
+          over: () => void sending.delete(hook),
+        })
       }
 
       return ChangeHooks.of({
