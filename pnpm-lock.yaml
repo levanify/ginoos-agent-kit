@@ -615,6 +615,9 @@ importers:
 
   products/harness:
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@effect/vitest':
         specifier: 4.2.3
         version: 4.2.3(effect@4.2.3)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))

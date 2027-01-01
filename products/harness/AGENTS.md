@@ -8,7 +8,7 @@ Read `docs/design.md` for the reasons, and `docs/extending.md` before you add a 
 | Command                   | What it does                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------- |
 | `pnpm check`              | Decides whether a change is done: the standard, lint and format, types, tests. CI runs the same |
-| `pnpm vitest run <file>`  | One test file, while you work                                                                   |
+| `pnpm test <file>`        | One test file, while you work                                                                   |
 | `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called          |
 | `pnpm format`             | Formats                                                                                         |
 | `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                                   |
@@ -21,7 +21,7 @@ On a Mac, the tests leave out the labs' own programs, because those may open the
 The tests of the server use a Postgres that is built in. With `TEST_DATABASE_URL=postgres://...` they use a server, where calls
 really run at the same moment, so do that after a change to `store.ts` or `vault.ts`. CI does both: `pnpm test:postgres`.
 
-The browser tests use Google Chrome, or the browser that `CHROMIUM` names. `RANDOM_RUNS=50` tries 50 times as many random cases.
+The browser tests use Google Chrome, or the browser that `CHROMIUM` names. `RUNS=50` tries 50 times as many random cases.
 At night CI runs `nightly:random`, with many more of them, and `nightly:sandbox`: what depends on the moment, such as stopping a
 program as it starts, fails only now and then, so that one runs five times.
 
