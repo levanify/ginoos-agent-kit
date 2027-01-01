@@ -162,7 +162,7 @@ const textOf = Effect.fnUntraced(function* (
 ) {
   const decoder = new TextDecoder();
   let text = "";
-  for (let size = 0; reader; ) {
+  for (let size = 0; reader;) {
     const { done, value } = yield* Effect.tryPromise({
       try: () => reader.read(),
       catch: noAnswer,

@@ -133,32 +133,36 @@ describe.skipIf(!url)("a real service", { timeout: 300_000 }, () => {
     if (hostile.not) expect(end.text).not.toContain(hostile.not);
   });
 
-  it("ends every damaged file in time without blaming the settings, and reads the next", {
-    timeout: LONG,
-  }, async () => {
-    const four = fc.array(fc.tuple(fc.constantFrom(...Object.entries(DAMAGED)), cuts), {
-      minLength: 4,
-      maxLength: 4,
-    });
-    await fc.assert(
-      fc.asyncProperty(four, async (files) => {
-        const from = Date.now();
-        const ends = await Promise.all(
-          files.map(([[name, make], all]) =>
-            parser.parse(name, make(damageOf(all))).then(
-              () => "read",
-              (e: DocParserError) => e.code,
+  it(
+    "ends every damaged file in time without blaming the settings, and reads the next",
+    {
+      timeout: LONG,
+    },
+    async () => {
+      const four = fc.array(fc.tuple(fc.constantFrom(...Object.entries(DAMAGED)), cuts), {
+        minLength: 4,
+        maxLength: 4,
+      });
+      await fc.assert(
+        fc.asyncProperty(four, async (files) => {
+          const from = Date.now();
+          const ends = await Promise.all(
+            files.map(([[name, make], all]) =>
+              parser.parse(name, make(damageOf(all))).then(
+                () => "read",
+                (e: DocParserError) => e.code,
+              ),
             ),
-          ),
-        );
-        expect(ends).not.toContain("refused");
-        expect(Date.now() - from).toBeLessThan(TOO_LONG);
-      }),
-      // The same files on every pull request, so that it fails for what changed there. At night they are new.
-      { ...runs(10), endOnFailure: true, ...(process.env.RUNS ? {} : { seed: 1 }) },
-    );
-    expect((await parser.parse("a.docx", docx(paragraph("Kestrel 4711")))).text).toBe(
-      "Kestrel 4711",
-    );
-  });
+          );
+          expect(ends).not.toContain("refused");
+          expect(Date.now() - from).toBeLessThan(TOO_LONG);
+        }),
+        // The same files on every pull request, so that it fails for what changed there. At night they are new.
+        { ...runs(10), endOnFailure: true, ...(process.env.RUNS ? {} : { seed: 1 }) },
+      );
+      expect((await parser.parse("a.docx", docx(paragraph("Kestrel 4711")))).text).toBe(
+        "Kestrel 4711",
+      );
+    },
+  );
 });
