@@ -44,12 +44,20 @@ function tell(message: Message) {
 interface Refusal {
   readonly error: { readonly message: string; readonly code: string };
 }
+/** In milliseconds, for a question and the whole of its answer. */
+const LONGEST = 60_000;
+const late = (error: unknown): never => {
+  throw error instanceof DOMException && error.name === "TimeoutError"
+    ? Error("The server did not answer. Try again.")
+    : error;
+};
 async function call<Answer>(path: string, input?: object): Promise<Answer> {
   const response = await fetch(`/api/${path}`, {
     method: input ? "POST" : "GET",
+    signal: AbortSignal.timeout(LONGEST),
     ...(input && { body: JSON.stringify(input) }),
-  });
-  const answer: unknown = await response.json();
+  }).catch(late);
+  const answer: unknown = await response.json().catch(late);
   if (!response.ok) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server writes every refusal like this
     const { error } = answer as Refusal;
