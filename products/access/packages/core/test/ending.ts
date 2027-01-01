@@ -92,6 +92,33 @@ export function ending(database: () => Sql) {
         expect(log).toHaveBeenCalledWith(expect.stringContaining("could not be ended"));
       }, 30_000);
 
+      const faults: Record<string, () => Promise<never>> = {
+        "an answer that nobody expected": () => Promise.resolve(undefined as never),
+        "no answer at all": () => new Promise(() => {}),
+      };
+      for (const [name, fault] of Object.entries(faults))
+        test(`and tries again after ${name}`, async () => {
+          const eva = await newcomer();
+          const copy = copyOf(eva);
+          vi.spyOn(console, "error").mockImplementation(() => {});
+          const { batch } = world.ports.db;
+          let asked = 0;
+          world.ports.db.batch = fails;
+          try {
+            expect((await eva.post("/signout")).status).toBe(503);
+            // The answer was out before the first try began, or right after it.
+            world.ports.db.batch = () => {
+              asked++;
+              return fault();
+            };
+            await expect.poll(() => asked, { timeout: 5_000 }).toBeGreaterThan(0);
+          } finally {
+            world.ports.db.batch = batch;
+          }
+          await Promise.all(world.deferred);
+          expect(await isSignedIn(copy)).toBe(false);
+        }, 30_000);
+
       test("and does when it works", async () => {
         const eva = await newcomer();
         const copy = copyOf(eva);

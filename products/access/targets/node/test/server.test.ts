@@ -114,6 +114,40 @@ test.each([
   60_000,
 );
 
+/** Stops itself as soon as it has said where it is, which is sooner than anybody else can. */
+const AT_ONCE = `
+  const write = process.stdout.write;
+  process.stdout.write = function (text, ...more) {
+    const written = write.call(this, text, ...more);
+    if (String(text).includes("is running at")) process.kill(process.pid, "SIGTERM");
+    return written;
+  };`;
+test("stops cleanly when it is told to in the moment in which it says that it runs", async () => {
+  const server = await run(await freePort(), {
+    DATA_DIR: await mkdtemp(join(folder, "at-once-")),
+    NODE_OPTIONS: `--import data:text/javascript,${encodeURIComponent(AT_ONCE)}`,
+  });
+  expect(await server.exited).toEqual([0, null]);
+  expect(server.output()).toContain("Stopping");
+}, 60_000);
+
+test("stops cleanly while it still waits for its database", async () => {
+  const silent = createServer().listen(0, "127.0.0.1");
+  await once(silent, "listening");
+  const { port } = silent.address() as AddressInfo;
+  const asked = once(silent, "connection");
+  const server = await run(await freePort(), {
+    DATABASE_URL: `postgres://somebody@127.0.0.1:${port}/access`,
+  });
+  const [socket] = await asked;
+  const start = Date.now();
+  expect(await server.stop()).toBe(0);
+  expect(Date.now() - start).toBeLessThan(15_000);
+  expect(server.output()).not.toContain("is running at");
+  socket.destroy();
+  silent.close();
+}, 60_000);
+
 test.each([
   ["headers", "POST /signin HTTP/1.1\r\nHost: localhost\r\nContent-"],
   ["body", "POST /oauth2/token HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\n\r\ngrant"],
