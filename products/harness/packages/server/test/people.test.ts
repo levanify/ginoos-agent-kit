@@ -72,7 +72,7 @@ describe("people, organizations and agents", () => {
     const { id } = await server.as("mia").createConversation({ organization: one });
     vi.useFakeTimers({ toFake: ["setInterval"] });
     const stream = server.as("mia").events(id).next();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect.poll(() => vi.getTimerCount()).toBeGreaterThan(0);
     people.leave(mia.id, one);
     await vi.advanceTimersByTimeAsync(10_000);
     vi.useRealTimers();
@@ -91,7 +91,7 @@ describe("people, organizations and agents", () => {
     const { id } = await client.createConversation();
     vi.useFakeTimers({ toFake: ["setInterval"] });
     const stream = client.events(id).next();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect.poll(() => vi.getTimerCount()).toBeGreaterThan(0);
     scopes = ["write"];
     await vi.advanceTimersByTimeAsync(10_000);
     vi.useRealTimers();
