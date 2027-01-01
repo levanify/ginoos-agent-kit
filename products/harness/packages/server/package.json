@@ -18,9 +18,12 @@
     "effect": "4.2.3"
   },
   "devDependencies": {
+    "@agent-kit/testing": "workspace:*",
     "@hono/node-server": "2.1.13",
     "@levanify/harness-client": "workspace:*",
-    "hono": "5.0.5"
+    "@types/pg": "8.23.1",
+    "hono": "5.0.5",
+    "pg": "8.23.1"
   },
   "files": [
     "dist"
