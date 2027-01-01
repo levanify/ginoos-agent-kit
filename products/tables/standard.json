@@ -175,7 +175,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "checks and the release"
+      "holds": "packs a release, and tries the package and the image"
     }
   ],
   "old": ["packages/engine/src/clock.ts", "packages/engine/src/excel.ts", "packages/engine/src/zip.ts"]

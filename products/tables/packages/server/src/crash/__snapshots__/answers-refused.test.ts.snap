@@ -1150,7 +1150,9 @@ exports[`HTTP: a line to a base of others 1`] = `
       "cache-control": "no-cache",
       "content-type": "text/event-stream",
     },
-    "said": "data: {"kind":"closed","why":"no_access"}
+    "said": ":
+
+data: {"kind":"closed","why":"no_access"}
 
 ",
     "status": 200,

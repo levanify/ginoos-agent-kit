@@ -1,0 +1,17 @@
+# The image is built at the top of the repository.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!effect.json
+!vendor
+!scripts
+!packages
+!products/tables
+**/node_modules
+**/dist
+**/*.log
+**/.env
+products/tables/.local
+products/tables/docs

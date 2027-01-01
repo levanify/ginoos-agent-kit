@@ -1,23 +1,25 @@
 # Working on Agent Tables
 
 ```sh
-pnpm install
+npm install --global pnpm@10.34.11   # with the Node version in ../../.node-version
+pnpm install         # the whole repository. In this folder run everything below
 pnpm dev             # http://localhost:4500
 pnpm check           # standard, lint, types and tests: run this before you finish. CI runs the same
 TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test  # on a server and not the built-in database
 pnpm test:browser    # the built page and the panel, in the Chrome of this computer or the browser in CHROMIUM
+pnpm test:package    # packs what a release attaches, and starts it
+pnpm test:image      # builds the image and uses it. Needs Docker
 pnpm vitest run packages/engine/src/forms.test.ts                            # one file
 FAST_CHECK_RUNS=5000 pnpm vitest run packages/engine/src/properties.test.ts  # more random work, as at night
 ```
 
-You need the Node version in `.node-version`. Three packages build on each other: `engine` is pure and runs everywhere,
+Three packages build on each other: `engine` is pure and runs everywhere,
 `react` is the editor, `server` keeps bases, people and agents in Postgres. `app` puts them together. All of it is built
-with Effect 4: how, is in `docs/effect.md` and `standard/effect.md` of agent-kit, and `pnpm standard` names what does
-not fit.
+with Effect 4: how, is in [`docs/effect.md`](../../docs/effect.md), and `pnpm standard` names what does not fit.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -51,7 +53,7 @@ not fit.
 | `app/src/extensions/` | pages | what an extension brings |
 | `app/vite.config.ts` | script | how the page is built |
 | `evals/` | script | how long typical jobs take |
-| `scripts/` | script | checks and the release |
+| `scripts/` | script | packs a release, and tries the package and the image |
 
 | Kind | What it is | May import |
 | --- | --- | --- |
@@ -107,10 +109,10 @@ Tests named without a folder are in `packages/server/src`.
 | Agent Access hears once of each action, also when it was refused or failed, and never what was in it | `actions.test.ts`, `perform.test.ts` |
 | A tool that Agent Kit offers has a contract, and a released one stays as it is or raises its `actionVersion` | `kit.test.ts` |
 | Nothing that is hidden from somebody reaches them by any action, page, file, message or link | `access.test.ts`, `view-links.test.ts` |
-| Everything that others use is in `catalogue.json` with a test that fails when it breaks | `app/src/catalogue.test.ts`, `scripts/standard.mjs` |
+| Everything that others use is in `catalogue.json` with a test that fails when it breaks | `app/src/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Every text that people read goes through `say` or `sayCount`, as one whole sentence with `{places}`. Run `pnpm words` after a change | `words.test.ts` in `packages/react/src/words` |
 | All packages have the version that `CHANGELOG.md` begins with | `app/src/catalogue.test.ts` |
-| No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file, or the number in `standard.json` | lint, `scripts/standard.mjs` |
+| No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file, or the number in `standard.json` | lint, `../../scripts/standard.mjs` |
 
 These need judgment:
 
@@ -149,5 +151,6 @@ These need judgment:
   change the check.
 - A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
 - Releases are plain numbers. Raise the version in every `package.json`, write what changed for users in `CHANGELOG.md`,
-  merge, and publish a release with the tag `v0.11.0`. The workflow attaches the app.
-- `scripts/standard.mjs` and `.github/workflows/guard.yml` are copies from agent-kit. Change them there.
+  merge, and publish a release with the tag `tables-v0.11.0`. The workflow attaches the app.
+- What all products share is in `../../packages/`, and `../../scripts/standard.mjs` judges every product. The
+  [guide at the top](../../AGENTS.md) says how to change them.

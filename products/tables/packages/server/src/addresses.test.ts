@@ -53,8 +53,14 @@ test('only somebody with the base hears it live', async () => {
     [(await here.as('viewer')).who, '"title":"Tea shop","role":"viewer"'],
   ] as const) {
     const reader = (await here.page(who, 'GET', live)).body?.getReader()
-    const { value } = (await reader?.read()) ?? {}
-    expect(new TextDecoder().decode(value)).toContain(expected)
+    let heard = ''
+    // The line opens with an empty comment.
+    while (!heard.includes('data: ')) {
+      const part = await reader?.read()
+      if (part === undefined || part.done) break
+      heard += new TextDecoder().decode(part.value)
+    }
+    expect(heard).toContain(expected)
     await reader?.cancel()
   }
   await here.close()

@@ -47,9 +47,11 @@ same records change as it happens, and the history says who did what.
 
 ## Try it
 
-You need Node 26 and pnpm: `npm install --global pnpm@10.11.1`.
+You need Node 26 and pnpm: `npm install --global pnpm@10.34.11`.
 
 ```sh
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/tables
 pnpm install
 pnpm dev
 ```

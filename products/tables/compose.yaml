@@ -21,9 +21,14 @@
 #
 # AI_KEY is a key for the Claude API. With it, AI fields write values from other fields of a record.
 # SMTP_URL=smtps://user:password@smtp.example.com and MAIL_FROM=tables@example.com let workflows send email.
+
+# The volume with the database is called after this name. Another name starts with an empty one.
+name: agent-tables-sdk
 services:
   server:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/tables/Dockerfile
     image: agent-tables
     ports: ["127.0.0.1:${PORT:-4500}:4500"]
     environment:

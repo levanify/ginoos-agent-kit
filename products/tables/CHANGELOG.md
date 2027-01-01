@@ -1,3 +1,18 @@
+# Unreleased
+
+Agent Tables is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/tables`. The app, the image and the database are the same.
+
+**To upgrade from a clone of the old repository:** take the new one. Copy your `.env` and the folder `.local` into
+`products/tables`. With `docker compose`, the new one finds the volume of the old one if that was in a folder named
+`agent-tables-sdk`. Otherwise put the name of your old folder behind `name:` in `compose.yaml`.
+
+**What can break**
+
+- `agent-tables-<version>.tgz` of a release has a README at its top that says how to start it. It needs
+  `pnpm install --prod --frozen-lockfile`, and then `pnpm start` as before. The guide and a database without `DATABASE`
+  are now below `products/tables` in it. So move your `.local` folder there, or set `DATABASE`.
+
 # 0.11.0
 
 Released on 1 January 2027. Agent Tables is written anew with Effect. The tools, the addresses, the pages and the

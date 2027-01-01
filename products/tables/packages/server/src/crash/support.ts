@@ -291,7 +291,7 @@ export async function receiver(react: (got: Got, before: number) => Reaction = (
 }
 
 export interface Heard {
-  /** The kind of the event, or "comment" for a line that only keeps the connection open. */
+  /** The kind of the event. */
   readonly kind: string
   readonly id: string | undefined
   readonly data: Answer
@@ -312,8 +312,10 @@ export function listenTo(response: Response) {
         const blocks = rest.split('\n\n')
         rest = blocks.pop() ?? ''
         for (const block of blocks) {
-          const data = /^data: ?(.*)$/m.exec(block)?.[1],
-            said = data === undefined ? { kind: 'comment' } : JSON.parse(data)
+          const data = /^data: ?(.*)$/m.exec(block)?.[1]
+          // A comment, which only opens the line or keeps it open.
+          if (data === undefined) continue
+          const said = JSON.parse(data)
           heard.push({ kind: said.kind, id: /^id: ?(.*)$/m.exec(block)?.[1], data: said })
         }
       }

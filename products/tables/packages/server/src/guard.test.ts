@@ -117,7 +117,7 @@ test('a page hears nothing more once its person has signed out', async () => {
       heard += new TextDecoder().decode(value)
     }
   })()
-  await expect.poll(() => heard).not.toBe('')
+  await expect.poll(() => heard).toContain('data: ')
   await app.request('/access/signout', { method: 'POST', headers: { Origin: origin, Cookie: ben.who.cookie } })
   await change({ edit: 'addTable', name: 'After', fields: [{ name: 'Name', kind: 'text' }] })
   await done

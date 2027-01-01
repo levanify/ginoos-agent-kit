@@ -228,7 +228,7 @@ test('a page closes soon after its person has left, though nothing happens on th
       heard += new TextDecoder().decode(part.value)
     }
   })()
-  await expect.poll(() => heard).not.toBe('')
+  await expect.poll(() => heard).toContain('data: ')
   people.leave(ben.id, home)
   await done
   expect(heard).toContain('no_access')
