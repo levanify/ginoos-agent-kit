@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { Context, Effect, Result, Schema, Stream } from "effect";
+import { Context, Effect, Queue, Result, Schema, Stream } from "effect";
 import {
   action,
   cookie,
@@ -104,6 +104,45 @@ test("who asks only for the headers leaves nothing running", async () => {
   assert.equal(running, 0);
 });
 
+test("events begin at once: what comes right after the answer is heard, after the comment", async () => {
+  let running = 0;
+  let tell = (_: string) => {};
+  const source = Stream.callback<{ data: string }>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        running += 1;
+        tell = (data) => Queue.offerUnsafe(queue, { data });
+      }),
+      () => Effect.sync(() => (running -= 1)),
+    ),
+  );
+  for (const beat of [undefined, "1 hour"] as const)
+    for (let n = 0; n < 50; n++) {
+      const answer = await Effect.runPromise(events(source, beat ? { beat } : {}));
+      tell("now");
+      const reader = answer.body?.pipeThrough(new TextDecoderStream()).getReader();
+      let text = "";
+      while (!text.includes("now")) text += (await reader?.read())?.value;
+      assert.equal(text, ":\n\ndata: now\n\n");
+      await reader?.cancel();
+      // Nobody reads this one.
+      await (await Effect.runPromise(events(source, beat ? { beat } : {}))).body?.cancel();
+    }
+  await setTimeout(50);
+  assert.equal(running, 0);
+});
+
+test("a short stream of events comes whole and in order, and ends", async () => {
+  const many = Array.from({ length: 200 }, (_, at) => ({ data: `${at}` }));
+  for (const all of [[], many.slice(0, 1), many])
+    for (const source of [Stream.fromIterable(all), Stream.rechunk(Stream.fromIterable(all), 1)])
+      for (const beat of [undefined, "1 hour"] as const) {
+        const answer = await Effect.runPromise(events(source, beat ? { beat } : {}));
+        const said = all.map(({ data }) => `data: ${data}\n\n`).join("");
+        assert.equal(await answer.text(), `:\n\n${said}`);
+      }
+});
+
 test("a body that breaks off is not taken for a whole one", async () => {
   const half = (text: string) =>
     new ReadableStream({
@@ -156,7 +195,7 @@ test("a header and an event hold only what they are given", async () => {
   assert.match(cookie("a", "b", { path: "/x; Domain=evil" }), /; Path=\/x%3B%20Domain=evil;/);
   const event = { event: "a\ndata: b", id: "1\r\nretry: 5", data: "c" };
   const answer = await Effect.runPromise(events(Stream.make(event)));
-  assert.equal(await answer.text(), "event: a data: b\ndata: c\nid: 1 retry: 5\n\n");
+  assert.equal(await answer.text(), ":\n\nevent: a data: b\ndata: c\nid: 1 retry: 5\n\n");
 });
 
 test("a whole program answers over standard input, and ends with it", async () => {
