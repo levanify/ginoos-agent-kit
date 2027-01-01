@@ -2,6 +2,8 @@
 /**
  * Every bug fix has a test that fails without it. This runs the tests that a change brings on the code as it was.
  *   node scripts/fails-first.ts            looks at the commits since origin/main whose subject begins with `fix`
+ *   node scripts/fails-first.ts --parts    only lists the parts that have such a fix. CI gives each a job of its own
+ *   PART=products/crm node scripts/fails-first.ts    only the fixes of that part
  * Each fix needs one new failure in a part that it changes, because a check in it was not met, an error came or the time ran out. A test that only misses a
  * file or a function of the new code proves nothing. Where no test can show a mistake, a line in the commit says why:
  *   No failing test: the fault needs two machines
@@ -70,6 +72,12 @@ export const testsFor = (fixes: Commit[], changed: string[]) => {
     }),
   );
 };
+
+/** Each fix belongs to one part, the first that it changes. A change can have more fixes than one job has time for. */
+export const byPart = (fixes: Commit[]) =>
+  Map.groupBy(fixes, ({ paths }) =>
+    partOf(paths.find((path) => isProgram(path) && !isTest(path)) ?? "."),
+  );
 
 const LIMIT = 30_000;
 /** Runs test files in a folder, with the runner of its part, and says what failed. */
@@ -165,8 +173,12 @@ function main() {
     .filter(({ paths }) =>
       paths.some((path) => isProgram(path) && !isTest(path) && differs.has(path)),
     );
-  const { open, excused } = fixesIn(commits);
-  for (const each of excused) console.log(`Without a failing test. ${each}`);
+  const { PART } = process.env;
+  const { open, excused } = fixesIn(PART ? (byPart(commits).get(PART) ?? []) : commits);
+  // Not on the standard output, where CI reads the list.
+  for (const each of excused) console.error(`Without a failing test. ${each}`);
+  if (process.argv.includes("--parts"))
+    return console.log(JSON.stringify([...byPart(open).keys()].sort()));
   if (!open.length) return console.log("No fix needs a proof here.");
   const paths = git("diff", "--name-only", "--diff-filter=d", base, "HEAD").split("\n");
   const failures = onOldCode(repo, base, paths, testsFor(open, paths), (tree, part) =>

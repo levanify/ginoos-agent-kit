@@ -72,13 +72,16 @@ it('M04 runs in CI both halves of the check that an agent runs, and lets nothing
   )(parse(await readFile(join(top, '.github/workflows/ci.yml'), 'utf8'))).jobs
   expect(check.needs).toEqual(['plan', 'part', 'proof'])
   const steps = ['set -e', ...check.steps.map((step) => step.run)].join('\n'),
-    judged = (PLAN: string, PART: string, JOBS = '[{}]', PROOF = 'success', EVENT = 'pull_request') =>
-      run('bash', ['-c', steps], { env: { PATH: process.env['PATH'], PLAN, PART, JOBS, PROOF, EVENT } })
+    judged = (PLAN: string, PART: string, JOBS = '[{}]', PROOF = 'success', PROOFS = '["."]') =>
+      run('bash', ['-c', steps], { env: { PATH: process.env['PATH'], PLAN, PART, JOBS, PROOF, PROOFS } })
   expect((await judged('success', 'success')).code).toBe(0)
   for (const bad of ['failure', 'cancelled', 'skipped']) {
     expect((await judged('success', bad)).code).not.toBe(0)
     expect((await judged(bad, 'success')).code).not.toBe(0)
+    expect((await judged('success', 'success', '[{}]', bad)).code).not.toBe(0)
   }
+  expect((await judged('success', 'success', '[{}]', 'skipped', '[]')).code).toBe(0)
+  expect((await judged('success', 'success', '[{}]', 'skipped', '')).code).not.toBe(0)
 })
 
 it('M04 selects for a pull request tests of every package, the app, the server and the browser', async () => {
