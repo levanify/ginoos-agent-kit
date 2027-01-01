@@ -8,9 +8,12 @@ type Json = any;
 type Entry = { from: "user" | "tool" | "other"; text: string };
 type Refusal = { refuse: number };
 type Reply =
-  | { say: string; delayMs?: number; think?: string; cut?: true }
+  /** One that is `endless` says this, and then nothing more until whoever asked leaves. */
+  | { say: string; endless?: true; think?: string; cut?: true }
   /** Codex only. Starts a sub-agent with this message. */
   | { spawn: string }
+  /** Codex only. Waits until a sub-agent has something to say. */
+  | { waitForAgent: true }
   /** Codex only. Runs this in the JavaScript that it gives the model. */
   | { script: string }
   | { write: { path: string; content: string } }
@@ -24,11 +27,13 @@ type Reply =
  * Speaks the Anthropic, OpenAI and Gemini streaming protocols, so that the real harnesses can run
  * without an account. It does what the last line of the user's message says:
  * `say hello`, `think hello` to do so before the reply, `mcp add {"a":1}`, `mcp office/search {}`,
- * `shell pwd`, `write /path content`, `ask`, `slow`, `look` for the colours of its images, `refuse
+ * `shell pwd`, `write /path content`, `ask`, `endless`, `look` for the colours of its images, `refuse
  * 429` to answer with that status, `cut hello` to break the connection halfway the first time, or `recall` to list every `marker-…` word it was sent.
  */
 export async function startMockModel(key: string) {
   const broken = new Set<string>();
+  let open = 0;
+  let nextWord = nextMoment;
   const seen: { url: string; key: string; body: Json }[] = [];
   const server = http.createServer(async (request, response) => {
     const text = await bodyOf(request);
@@ -42,6 +47,8 @@ export async function startMockModel(key: string) {
     } = request.headers;
     const given = String(anthropic ?? gemini ?? authorization.replace("Bearer ", ""));
     seen.push({ url, key: given, body });
+    open++;
+    response.on("close", () => open--);
     if (given !== key) {
       response.writeHead(401, { "content-type": "application/json" });
       const error = {
@@ -75,7 +82,8 @@ export async function startMockModel(key: string) {
         response.write(`${event ? `event: ${event}\n` : ""}data: ${JSON.stringify(data)}\n\n`);
       }
     };
-    await provider.write(reply, send, body);
+    const gone = new Promise<void>((done) => response.on("close", done));
+    await provider.write(reply, send, body, { nextWord, gone });
     response.end();
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -84,6 +92,12 @@ export async function startMockModel(key: string) {
     host: `127.0.0.1:${port}`,
     url: `http://127.0.0.1:${port}`,
     seen,
+    /** From now on, every word waits for this after the one before it. */
+    nextWordAfter(wait: () => Promise<unknown> = nextMoment) {
+      nextWord = wait;
+    },
+    /** How many requests nobody has answered yet. */
+    open: () => open,
     close: () => {
       server.closeAllConnections();
       server.close();
@@ -92,7 +106,7 @@ export async function startMockModel(key: string) {
 }
 
 const command =
-  /^(say|think|mcp|shell|write|read|ask|slow|recall|look|refuse|cut|spawn|script)\b ?(.*)$/;
+  /^(say|think|mcp|shell|write|read|ask|endless|recall|look|refuse|cut|spawn|script)\b ?(.*)$/;
 
 function replyTo(entries: Entry[], raw: string): Reply | Refusal {
   const at = entries.findLastIndex(
@@ -101,8 +115,9 @@ function replyTo(entries: Entry[], raw: string): Reply | Refusal {
   const [, verb, rest = ""] =
     command.exec(entries[at]?.text.trimEnd().split("\n").at(-1) ?? "") ?? [];
   const results = entries.slice(at + 1).filter(({ from }) => from === "tool");
-  // Longer than the sub-agent takes.
-  if (results.length > 0 && verb === "spawn") return { say: "the final answer", delayMs: 1_000 };
+  // Not before the sub-agent has ended.
+  if (verb === "spawn" && results.length > 0)
+    return results.length > 1 ? { say: "the final answer" } : { waitForAgent: true };
   if (results.length > 0) return { say: `result: ${results.map(({ text }) => text).join(" ")}` };
   switch (verb) {
     case "mcp": {
@@ -135,8 +150,8 @@ function replyTo(entries: Entry[], raw: string): Reply | Refusal {
       const seen = [...raw.matchAll(/iVBORw0KGgo[\w+/=]+/g)].map(([data]) => data);
       return { say: `I see ${seen.map((data) => colorOf(data)).join(" ") || "nothing"}` };
     }
-    case "slow":
-      return { say: "one two three four five six seven eight nine ten ".repeat(5), delayMs: 200 };
+    case "endless":
+      return { say: "one two three four five six seven eight nine ten ".repeat(5), endless: true };
     case "recall":
       return { say: `I know ${[...new Set(raw.match(/marker-\w+/g))].join(" ") || "nothing"}` };
     default:
@@ -152,7 +167,8 @@ function colorOf(data: string): string {
   return red > green && red > blue ? "red" : green > blue ? "green" : "blue";
 }
 
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** So that each word is a piece of its own. */
+const nextMoment = () => new Promise((done) => setImmediate(done));
 const words = (text: string) => text.match(/\S+\s*/g) ?? [];
 const id = () => crypto.randomUUID().slice(0, 8);
 
@@ -170,6 +186,7 @@ type Provider = {
     reply: Reply,
     send: (event: string | undefined, data: Json) => void,
     body: Json,
+    wait: { nextWord: () => Promise<unknown>; gone: Promise<void> },
   ): Promise<void>;
 };
 
@@ -184,7 +201,7 @@ const anthropic: Provider = {
             text: part.text ?? flatten(part.content ?? ""),
           })),
     ),
-  async write(reply, send, body) {
+  async write(reply, send, body, { nextWord, gone }) {
     // Without the cached ones, unlike the other two.
     const usage = { input_tokens: 60, cache_read_input_tokens: 40, output_tokens: 1 };
     const message = {
@@ -249,8 +266,9 @@ const anthropic: Provider = {
       : [{ type: "input_json_delta", partial_json: JSON.stringify(tool?.input) }];
     for (const delta of deltas) {
       send("content_block_delta", { type: "content_block_delta", index, delta });
-      await pause(isText ? (reply.delayMs ?? 5) : 0);
+      await nextWord();
     }
+    if (isText && reply.endless) await gone;
     send("content_block_stop", { type: "content_block_stop", index });
     const stop_reason = isText ? "end_turn" : "tool_use";
     send("message_delta", {
@@ -269,7 +287,7 @@ const openai: Provider = {
       from: /output$/.test(item.type) ? "tool" : item.role === "user" ? "user" : "other",
       text: flatten(item.content ?? item.output ?? ""),
     })),
-  async write(reply, send, body) {
+  async write(reply, send, body, { nextWord, gone }) {
     let sequence_number = 0;
     const emit = (type: string, data: Json) =>
       send(type, { type, sequence_number: sequence_number++, ...data });
@@ -315,8 +333,9 @@ const openai: Provider = {
       });
       for (const delta of words(reply.say)) {
         emit("response.output_text.delta", { ...inside, delta });
-        await pause(reply.delayMs ?? 5);
+        await nextWord();
       }
+      if (reply.endless) await gone;
       const content = [{ type: "output_text", text: reply.say, annotations: [] }];
       item = { ...item, status: "completed", content };
     } else {
@@ -344,10 +363,18 @@ const openai: Provider = {
                     ],
                   })})`;
       const ids = { id: `ctc_${id()}`, call_id: `call_${id()}`, status: "completed" };
-      if ("spawn" in reply) {
-        const task = { task_name: "helper", message: reply.spawn, fork_turns: "none" };
-        const called = { namespace: "collaboration", name: "spawn_agent" };
-        item = { ...ids, ...called, type: "function_call", arguments: JSON.stringify(task) };
+      if ("spawn" in reply || "waitForAgent" in reply) {
+        const called =
+          "spawn" in reply
+            ? {
+                name: "spawn_agent",
+                arguments: { task_name: "helper", message: reply.spawn, fork_turns: "none" },
+              }
+            : { name: "wait_agent", arguments: {} };
+        item = {
+          ...{ ...ids, type: "function_call", namespace: "collaboration", name: called.name },
+          arguments: JSON.stringify(called.arguments),
+        };
       } else {
         const input = `text(JSON.stringify(await tools.${call}))`;
         const called = { namespace: "functions", name: "exec" };
@@ -381,7 +408,7 @@ const gemini: Provider = {
             { from: role === "user" ? "user" : "other", text: unwrap(part.text ?? "") },
       ),
     ),
-  async write(reply, send, body) {
+  async write(reply, send, body, { nextWord, gone }) {
     const usageMetadata = {
       promptTokenCount: 100,
       cachedContentTokenCount: 40,
@@ -397,8 +424,9 @@ const gemini: Provider = {
       for (const text of words(reply.think ?? "")) parts([{ text, thought: true }]);
       for (const text of words(reply.say)) {
         parts([{ text }]);
-        await pause(reply.delayMs ?? 5);
+        await nextWord();
       }
+      if (reply.endless) await gone;
     } else {
       const offered: Json[] = (body.tools ?? []).flatMap((one: Json) => one.functionDeclarations);
       const direct = "mcp" in reply ? `mcp_${reply.server}_${reply.mcp}` : "";
