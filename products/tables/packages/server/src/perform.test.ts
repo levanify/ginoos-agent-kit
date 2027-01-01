@@ -6,6 +6,7 @@ import { actions } from "./actions/index.ts";
 import { crew } from "./crew.ts";
 import { tables } from "./edge/programs.ts";
 import { origin, stockroom } from "./stock.ts";
+import { quiet } from "./test-server.ts";
 
 let room: Awaited<ReturnType<typeof stockroom>>;
 beforeAll(async () => {
@@ -121,6 +122,8 @@ test("it stops only when Agent Access has heard of everything", async () => {
   let isClosed = false;
   const closing = here.close().then(() => (isClosed = true));
   await expect.poll(() => recorded.mock.calls.length).toBe(1);
+  // It could close here, if it did not wait.
+  await quiet();
   expect(isClosed).toBe(false);
   hasHeard();
   await closing;
