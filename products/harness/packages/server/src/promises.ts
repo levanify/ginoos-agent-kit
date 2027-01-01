@@ -35,7 +35,7 @@ import {
   Store as Stores,
   settledBy,
 } from "@levanify/harness-core/effect";
-import { Context, Effect, Exit, Layer, Redacted, Result, Scope } from "effect";
+import { Context, Effect, Exit, Layer, Redacted, Result, Schema, Scope } from "effect";
 import { firstAnswer, harnessApp } from "./app.ts";
 import { type DatabaseSettings, openingOf } from "./database.ts";
 import { live, mayListen, ownDatabase, SetupWrong } from "./live.ts";
@@ -254,7 +254,7 @@ export type ServerOptions = {
 };
 
 const rejects = (error: unknown) =>
-  error instanceof SetupWrong ? new Error(error.message) : errorOf(error);
+  Schema.is(SetupWrong)(error) ? new Error(error.message) : errorOf(error);
 
 /** What agents did is told before this has ended, by people whom somebody else closes. */
 const peopleFrom = (people: PeopleOfPromises) =>

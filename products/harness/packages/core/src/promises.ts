@@ -33,8 +33,8 @@ export class SessionLost extends Error {
 const isCode = (code: string): code is errors.ErrorCode => Object.hasOwn(errors.STATUS, code);
 /** What a program hears: our refusals as the one error that it knows, and what its own parts threw as it was. */
 export const errorOf = (error: unknown): unknown => {
-  if (error instanceof errors.PartFailed) return error.cause;
-  if (error instanceof errors.SessionLost) return new SessionLost();
+  if (Schema.is(errors.PartFailed)(error)) return error.cause;
+  if (Schema.is(errors.SessionLost)(error)) return new SessionLost();
   return isRefusal(error) && isCode(error.code)
     ? new HarnessError(error.code, error.message)
     : error;

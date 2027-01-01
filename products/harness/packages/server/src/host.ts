@@ -75,7 +75,7 @@ const makeHost = Effect.fnUntraced(function* (setup: HostSetup) {
       const isShared = credential.type !== "login" && sharedKeys.includes(credential);
       return credits && prices && isShared
         ? charge(turn, { credits, prices, minutes })
-        : Effect.succeed(undefined);
+        : Effect.undefined;
     },
     audit: (entry) =>
       Effect.try({

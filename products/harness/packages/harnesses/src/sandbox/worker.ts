@@ -10,8 +10,9 @@ const main = Effect.gen(function* () {
   const peer = yield* makePeer(process.stdin, process.stdout);
   const tunnel = yield* openTunnel(peer, process.stdout);
   const inside = (url: string) => tunnel.origin + new URL(url).pathname;
+  const whole = yield* Effect.scope;
   /** Of the harness, which ends when the server says so, or when it is gone. */
-  const scope = yield* Scope.fork(yield* Effect.scope);
+  const scope = yield* Scope.fork(whole);
   let session: HarnessSession | undefined;
 
   const asked = <T, E>(method: string, params: object, shape: Schema.Codec<T, E>) =>

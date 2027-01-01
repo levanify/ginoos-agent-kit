@@ -3,7 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import { PartFailed, SessionLost } from "@levanify/harness-core/effect";
-import { Deferred, Effect, Exit, Scope } from "effect";
+import { Deferred, Effect, Exit, Schema, Scope } from "effect";
 import { ProgramEnded } from "./errors.ts";
 
 /** Half of what a program has to save its state, before it is told to end, and half of it after. */
@@ -46,7 +46,7 @@ export type Program = {
 export const broken = (cause: unknown) => new PartFailed({ part: "harness", cause });
 /** The same of a start, which can also find that its session is gone. */
 export const notStarted = (cause: unknown) =>
-  cause instanceof SessionLost ? cause : broken(cause);
+  Schema.is(SessionLost)(cause) ? cause : broken(cause);
 
 const killGroup = (child: ChildProcess, signal: NodeJS.Signals) =>
   Effect.ignore(

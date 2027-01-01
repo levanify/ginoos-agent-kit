@@ -181,7 +181,8 @@ const start = Effect.fnUntraced(function* (options: SessionOptions, command: str
     id,
     run: ({ text, images }, context) =>
       Effect.gen(function* () {
-        const reader = new AgyReader(context, names, yield* newId);
+        const message = yield* newId;
+        const reader = new AgyReader(context, names, message);
         turn = { context, reader };
         // It does not try again until it is started again.
         for (const name of missing) context.notice(noServer(name));

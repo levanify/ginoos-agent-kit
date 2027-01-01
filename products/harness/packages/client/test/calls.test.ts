@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Stream } from "effect";
-import { Harness } from "../src/effect.ts";
+import { Harness, harnessLayer } from "../src/effect.ts";
 
 const line = (seq: number) => `data: ${JSON.stringify({ seq, type: "notice" })}\n\n`;
 
@@ -17,7 +17,7 @@ function serverOf(...answers: ((signal: AbortSignal | undefined) => Promise<Resp
     if (!answer) throw new Error("There is no answer.");
     return answer(init?.signal ?? undefined);
   };
-  const layer = Harness.layer({ baseUrl: "http://server", fetch });
+  const layer = harnessLayer({ baseUrl: "http://server", fetch });
   return { layer, asked, ended: () => ended, heard: Deferred.await(heard) };
 }
 /** Sends these events, and then stays open or ends. */

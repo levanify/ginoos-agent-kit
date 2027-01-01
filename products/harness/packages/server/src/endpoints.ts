@@ -106,7 +106,8 @@ export const updateConversation = Effect.fnUntraced(function* (
   { id }: Conversation,
   settings: Settings,
 ) {
-  return shown(yield* (yield* Engine).updateConversation(id, settings));
+  const changed = yield* (yield* Engine).updateConversation(id, settings);
+  return shown(changed);
 });
 export const deleteConversation = ({ id }: Conversation) =>
   Effect.flatMap(Engine, (engine) => engine.deleteConversation(id));

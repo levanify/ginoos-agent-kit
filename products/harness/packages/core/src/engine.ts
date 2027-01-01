@@ -63,7 +63,8 @@ type Work = {
 };
 /** It runs for as long as the scope. At its end every turn gets one too, and every process is closed. */
 export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
-  const store = answering(yield* Store);
+  const given = yield* Store;
+  const store = answering(given);
   const folders = yield* Folders;
   const host = yield* Host;
   // Apart from the scope it was given: what begins in one that is closing is cut off at once, and ends begin there.

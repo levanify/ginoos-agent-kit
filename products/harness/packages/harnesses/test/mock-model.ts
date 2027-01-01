@@ -2,7 +2,7 @@ import http from "node:http";
 import { inflateSync } from "node:zlib";
 import { bodyOf } from "./body.ts";
 
-// biome-ignore lint/suspicious/noExplicitAny: three providers' request bodies.
+// oxlint-disable-next-line typescript/no-explicit-any -- three providers' request bodies.
 type Json = any;
 
 type Entry = { from: "user" | "tool" | "other"; text: string };

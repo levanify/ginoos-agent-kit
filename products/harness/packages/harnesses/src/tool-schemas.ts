@@ -3,7 +3,7 @@ import { StringDecoder } from "node:string_decoder";
 import { TooLong } from "./errors.ts";
 import { jsonIn } from "./shapes.ts";
 
-// biome-ignore lint/suspicious/noExplicitAny: any JSON an MCP server may send.
+// oxlint-disable-next-line typescript/no-explicit-any -- any JSON an MCP server may send.
 type Json = any;
 
 const MAX_LIST = 32 * 1024 * 1024;

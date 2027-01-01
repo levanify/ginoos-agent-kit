@@ -97,7 +97,8 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
       return { behavior: "deny" as const, message: "No turn is running.", interrupt: true };
     const { context, reader } = turn;
     if (name === ASK) {
-      const questions = questionsFrom(yield* Effect.fromResult(askInput(input)));
+      const asks = yield* Effect.fromResult(askInput(input));
+      const questions = questionsFrom(asks);
       const given = yield* context.question(questions);
       const answers = Object.fromEntries(
         questions.map(({ id, text }) => [text, (given[id] ?? []).join(", ")]),
