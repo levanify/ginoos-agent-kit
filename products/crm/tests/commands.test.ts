@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
 import { Database as Open } from "@agent-kit/database/effect";
+import { atEnd } from "@agent-kit/testing";
 import { Effect } from "effect";
+import { test } from "vitest";
 import { Database } from "../src/database.ts";
 import { LOCAL } from "../src/session.ts";
 import { crmOf, type Members, membersOf, place, rowsOf, temporary } from "./crew.ts";
@@ -70,7 +71,7 @@ test("a backup of the built-in database holds everything, starts a new one, and 
   mkdirSync(restored);
   execFileSync("tar", ["-xf", copy, "-C", restored]);
   const db = await Database.open(restored);
-  t.after(() => db.close());
+  atEnd(t, () => db.close());
   const member = await membersOf(db, LOCAL, (members) => members.ofToken(tokenIn(stdout)));
   assert.ok(member);
 

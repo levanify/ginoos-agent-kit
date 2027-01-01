@@ -1,6 +1,6 @@
 /** What Agent Access decides: who gets in, what they may do, and that organizations never meet. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, vi } from "vitest";
 import { CrmClient } from "../src/client.ts";
 import { first, membersOf, organizations, rowsOf } from "./crew.ts";
 
@@ -166,7 +166,7 @@ test("somebody who left the organization is out, and their work stays with its m
   const team = access.organization("Team");
   const alex = access.person("Alex", team);
   const pat = access.person("Pat", team);
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
   const theirs = agent(pat, team);
   const own = await theirs.api.create("companies", { name: "Lumen" });
   const alexes = agent(alex, team);
@@ -178,7 +178,7 @@ test("somebody who left the organization is out, and their work stays with its m
   await assert.rejects(theirs.api.workspace(), { code: "unauthorized" });
 
   // The list of everybody is read again after a minute.
-  t.mock.timers.tick(61_000);
+  vi.advanceTimersByTime(61_000);
   const { members, companies } = await alexes.api.workspace();
   assert.deepEqual(
     members.find((member) => member.id === patsId.id),

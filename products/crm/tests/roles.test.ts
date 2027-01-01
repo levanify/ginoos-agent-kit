@@ -1,6 +1,6 @@
 /** Who may see and change what, for each kind of person, in one table. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { membersOf, organizations, rowsOf } from "./crew.ts";
 
 /** What each may do: read (r) and edit (e), or nothing (-). */

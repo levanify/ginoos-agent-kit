@@ -4,8 +4,8 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { type TestContext, test } from "node:test";
 import type { Done } from "@agent-access/client";
+import { type TestContext, test } from "vitest";
 import type { ToolName } from "../src/actions.ts";
 import { first, membersOf, organizations, rowsOf } from "./crew.ts";
 

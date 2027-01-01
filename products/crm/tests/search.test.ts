@@ -1,6 +1,6 @@
 /** Agents and people type a name as they can, and still have to find who it is. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { organizations } from "./crew.ts";
 
 /** A name, how somebody types it, and a word that is close but another one. */

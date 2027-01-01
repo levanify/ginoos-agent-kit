@@ -1,5 +1,5 @@
 /** The same as answers.test.ts, for MCP: every tool, every method and what is no message at all. */
-import { test } from "node:test";
+import { test } from "vitest";
 import { organizations } from "./crew.ts";
 import { listener, same, WRONG } from "./listener.ts";
 

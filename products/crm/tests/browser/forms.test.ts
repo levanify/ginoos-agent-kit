@@ -1,7 +1,7 @@
 /** What somebody typed is saved once, as theirs, and never lost. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { Page } from "playwright";
+import { test } from "vitest";
 import { CrmClient } from "../../src/client.ts";
 import { first, local, organizations } from "../crew.ts";
 import { add, comeBack, edit, find, launch, save, signIn, visit } from "../desk.ts";

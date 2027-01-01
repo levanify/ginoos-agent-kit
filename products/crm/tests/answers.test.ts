@@ -3,7 +3,7 @@
  * rest on any of them. UPDATE_ANSWERS=1 writes the files again, only for what callers should see from now on.
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { local, membersOf, organizations } from "./crew.ts";
 import { listener, NEVER, same, WRONG } from "./listener.ts";
 

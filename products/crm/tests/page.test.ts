@@ -1,6 +1,6 @@
 /** What the page does with what happens, without a browser. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { Command, Dialog, Failure, Message, Model } from "../app/model.ts";
 import type { Item } from "../app/names.ts";
 import { alertOf, start, update } from "../app/state.ts";

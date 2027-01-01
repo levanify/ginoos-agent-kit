@@ -4,13 +4,14 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestContext } from "node:test";
 import type { AgentIdentity, People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
 import { serve as listen } from "@agent-kit/product/effect/node";
+import { atEnd } from "@agent-kit/testing";
 import { type Context, Effect, Exit, Layer, Redacted, Schema, Scope } from "effect";
+import type { TestContext } from "vitest";
 import { CrmClient, CrmError } from "../src/client.ts";
 import { Crm, crmLayer } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
@@ -25,14 +26,14 @@ import { appAt } from "../src/web.ts";
 
 export function temporary(t: TestContext) {
   const folder = mkdtempSync(join(tmpdir(), "crm-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  atEnd(t, () => rmSync(folder, { recursive: true, force: true }));
   return folder;
 }
 /** A database for one test: in memory, or a new one on the server in TEST_DATABASE_URL. */
 export async function database(t: TestContext) {
   const { url, remove } = await testDatabase();
   const db = await Database.open(url);
-  t.after(async () => {
+  atEnd(t, async () => {
     await db.close();
     await remove();
   });
@@ -41,7 +42,7 @@ export async function database(t: TestContext) {
 /** An empty database that other processes can open: a folder, or one on the server in TEST_DATABASE_URL. */
 export async function place(t: TestContext) {
   const { url, remove } = await testDatabase();
-  t.after(remove);
+  atEnd(t, remove);
   const folder = join(temporary(t), "crm");
   const server = url !== "memory:";
   return {
@@ -189,7 +190,7 @@ export async function serve(t: TestContext, db: Database, peopleAt?: (origin: st
   const people = peopleAt?.(origin);
   const services = people ? together(origin).pipe(Layer.provide(layerFrom(people))) : alone;
   const scope = Scope.makeUnsafe();
-  t.after(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+  atEnd(t, () => Effect.runPromise(Scope.close(scope, Exit.void)));
   await db.run(
     Effect.gen(function* () {
       const context = yield* Layer.build(services);

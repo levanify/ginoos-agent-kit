@@ -4,9 +4,10 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { test, type TestContext } from "node:test";
 import { roleStep } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { test, type TestContext } from "vitest";
 import { CrmClient } from "../src/client.ts";
 import { Database } from "../src/database.ts";
 import { MIGRATIONS, ROLE } from "../src/migrations.ts";
@@ -40,13 +41,13 @@ function old(t: TestContext, name: string) {
 /** Starts from the file as the server does: beside it, or in the database of TEST_DATABASE_URL. */
 async function starter(t: TestContext, path: string) {
   const { url, remove } = await testDatabase();
-  t.after(remove);
+  atEnd(t, remove);
   return () => (url === "memory:" ? Database.open(path) : Database.open(url, { file: path }));
 }
 /** The same, open until the test ends. */
 async function moved(t: TestContext, path: string) {
   const db = await (await starter(t, path))();
-  t.after(() => db.close());
+  atEnd(t, () => db.close());
   return db;
 }
 /** What is stored for an organization, without its name and without the numbers that only say the order. */
@@ -308,6 +309,6 @@ test("a move that fails leaves the old file as it was, and the next start tries 
   assert.equal(hash(readFileSync(path)), file);
   change("DELETE FROM records WHERE id='x'");
   const db = await start();
-  t.after(() => db.close());
+  atEnd(t, () => db.close());
   assert.deepEqual(await without(db, "org_team"), plain(before));
 });

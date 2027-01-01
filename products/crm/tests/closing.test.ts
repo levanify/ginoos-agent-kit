@@ -1,8 +1,8 @@
 /** The end of a program with promises, such as the pilot of Agent Kit. A server that is told to stop is in server.test.ts. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
+import { test, vi } from "vitest";
 import { application } from "../src/http.ts";
 import { LOCAL } from "../src/session.ts";
 import { crmOf, membersOf, place, rowsOf } from "./crew.ts";
@@ -59,7 +59,7 @@ for (const isFirst of [true, false])
 test("a request that the end of the database leaves without an answer hears it, and the log has a line", async (t) => {
   const { env, use } = await place(t);
   const lines: string[] = [];
-  t.mock.method(console, "error", (...said: unknown[]) => {
+  vi.spyOn(console, "error").mockImplementation((...said: unknown[]) => {
     lines.push(said.join(" "));
   });
   const origin = "http://crm.example";
@@ -125,7 +125,7 @@ test("a request that the end of the database leaves without an answer hears it, 
 });
 
 test("a 503 of the program itself is not logged as the end of the database", async (t) => {
-  const error = t.mock.method(console, "error", () => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const { use } = await place(t);
   const origin = "http://crm.example";
   const resource = `${origin}/mcp`;
@@ -136,7 +136,7 @@ test("a 503 of the program itself is not logged as the end of the database", asy
     const answer = await fetch(new Request(`${origin}/people`));
     assert.deepEqual([answer.status, await answer.text()], [503, "Back at noon"]);
   });
-  assert.equal(error.mock.callCount(), 0);
+  assert.deepEqual(error.mock.calls, []);
 });
 
 test("a program that never closes its database ends when its work is done", async (t) => {

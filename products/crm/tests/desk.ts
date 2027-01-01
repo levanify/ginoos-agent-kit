@@ -1,11 +1,12 @@
 /** What the browser tests do with the page. */
-import type { TestContext } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
+import type { TestContext } from "vitest";
 
 export async function launch(t: TestContext) {
   const { CHROMIUM } = process.env;
   const browser = await chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : {});
-  t.after(() => browser.close());
+  atEnd(t, () => browser.close());
   return browser;
 }
 /** Signs somebody in, as another tab of the same browser would. */

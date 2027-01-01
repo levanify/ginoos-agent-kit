@@ -1,7 +1,7 @@
 /** What Agent Access hears about the work of agents, through whichever door they come. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { test } from "vitest";
 import { type Kind, kinds } from "../src/schema.ts";
 import { organizations } from "./crew.ts";
 

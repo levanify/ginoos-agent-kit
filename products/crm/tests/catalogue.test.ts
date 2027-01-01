@@ -1,7 +1,7 @@
 /** catalogue.json lists all that others can call. The names come from the code, so nothing can be forgotten. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 import * as client from "../src/client.ts";
 import * as effect from "../src/effect.ts";
 import { application } from "../src/http.ts";

@@ -1,7 +1,7 @@
 /** The page in a real browser: once for a local member, once for people of Agent Access. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import type { Page } from "playwright";
+import { test } from "vitest";
 import { CrmClient } from "../../src/client.ts";
 import { first, local, organizations, seeded } from "../crew.ts";
 import { add, edit, find, launch, save, visit } from "../desk.ts";

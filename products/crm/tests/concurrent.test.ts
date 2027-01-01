@@ -1,9 +1,10 @@
 /** Requests that come at the same moment, to one server or to several that share a database. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { type TestContext, test } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { Database } from "../src/database.ts";
 import { codeOf, crmOf, directoryOf, membersOf, rowsOf } from "./crew.ts";
 
@@ -13,7 +14,7 @@ async function servers(t: TestContext) {
   const shared = url !== "memory:";
   const one = await Database.open(url);
   const two = shared ? await Database.open(url) : one;
-  t.after(async () => {
+  atEnd(t, async () => {
     await one.close();
     if (shared) await two.close();
     await remove();

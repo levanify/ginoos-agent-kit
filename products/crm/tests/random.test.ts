@@ -1,14 +1,14 @@
-/** Rules with endless input, checked with random input. FC_RUNS=3000 looks for longer, as the nightly run does. */
+/** Rules with endless input, checked with random input. RUNS=100 looks for longer, as the nightly run does. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import type { Database } from "../src/database.ts";
 import { type Kind, kinds, linksOf } from "../src/schema.ts";
 import { fold } from "../src/search.ts";
 import { codeOf as told, crmOf, database, first, membersOf } from "./crew.ts";
 
-const numRuns = Number(process.env.FC_RUNS ?? 30);
+const numRuns = 30 * Number(process.env.RUNS || 1);
 const due = "2026-05-01";
 const occurredAt = "2026-05-01T09:00:00Z";
 

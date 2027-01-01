@@ -1,12 +1,12 @@
 /** What a request asks Agent Access about the people of an organization, and that nobody stays who left. */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
 import type { Principal } from "@agent-access/client";
+import { type TestContext, test, vi } from "vitest";
 import { first, organizations } from "./crew.ts";
 
 /** A team of `size` people, and every question about them. */
 async function team(t: TestContext, size: number) {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
   const world = await organizations(t);
   const { access, agent } = world;
   const id = access.organization("Team");
@@ -73,7 +73,7 @@ test("a request asks only about the people it concerns, however many there are",
   ])
     assert.deepEqual(await asked(work), both, String(work));
 
-  t.mock.timers.tick(61_000);
+  vi.advanceTimersByTime(61_000);
   assert.deepEqual(await asked(() => agent(alex, id).call("crm_settings", {})), [...self, ...list]);
 });
 
@@ -84,7 +84,7 @@ test("many open pages read the list of everybody once, and a failure is not kept
   assert.equal(questions.filter((one) => one === alex.in(id)).length, 5);
   assert.equal(questions.filter((one) => one === `organization:${id}`).length, 1);
 
-  t.mock.timers.tick(61_000);
+  vi.advanceTimersByTime(61_000);
   const { call } = access;
   access.call = (operation, input) => {
     if (JSON.stringify(input).includes("organization:")) return Promise.resolve([]) as never;
@@ -160,7 +160,7 @@ test("whoever left is out and gets nothing new, even while Agent Access still re
 test("a list that ends early makes nobody a former member", async (t) => {
   const { id, alex, api, access } = await team(t, 4);
   await api.workspace();
-  t.mock.timers.tick(61_000);
+  vi.advanceTimersByTime(61_000);
   const { call } = access;
   // As an older Agent Access, which gives the first people whatever is asked.
   access.call = (async (operation: "members", input: { principals: Principal[] }) => {
@@ -182,7 +182,7 @@ test("a list that ends early makes nobody a former member", async (t) => {
 test("somebody who joins while the list of everybody is read stays a member", async (t) => {
   const { id, api, access, agent } = await team(t, 3);
   await api.workspace();
-  t.mock.timers.tick(61_000);
+  vi.advanceTimersByTime(61_000);
   const { call } = access;
   let robin: ReturnType<typeof agent> | undefined;
   // The answer is from the moment before Robin came, and arrives after their first request.

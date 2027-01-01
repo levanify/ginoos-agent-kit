@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
 import { checkContract } from "@agent-kit/product/check";
+import { test } from "vitest";
 import { REFUSALS } from "../src/client.ts";
 import { version } from "../src/version.ts";
 import { local, organizations } from "./crew.ts";

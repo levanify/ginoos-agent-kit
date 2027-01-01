@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Effect } from "effect";
+import { test } from "vitest";
 import { CrmClient } from "../src/client.ts";
 import { restrict, review } from "../src/restriction.ts";
 import { LOCAL } from "../src/session.ts";

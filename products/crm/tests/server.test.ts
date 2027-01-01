@@ -7,9 +7,10 @@ import { createServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
-import { type TestContext, test } from "node:test";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
+import { atEnd } from "@agent-kit/testing";
 import { freePort, until } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { CrmClient } from "../src/client.ts";
 import { LOCAL } from "../src/session.ts";
 import { membersOf, place, rowsOf, temporary } from "./crew.ts";
@@ -23,7 +24,7 @@ async function start(t: TestContext, env: Record<string, string>, ...args: strin
     env: { ...clean, PORT: String(port), ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  t.after(() => child.kill("SIGKILL"));
+  atEnd(t, () => child.kill("SIGKILL"));
   let said = "";
   child.stdout?.on("data", (part) => {
     said += part;
@@ -88,7 +89,7 @@ test("it stops also when the rest of a request never comes", async (t) => {
   const { url, link, stop } = await start(t, {}, "--demo");
   const { hostname, port } = new URL(url);
   const socket = connect(Number(port), hostname);
-  t.after(() => socket.destroy());
+  atEnd(t, () => socket.destroy());
   // The server ends this connection.
   socket.on("error", () => {});
   await once(socket, "connect");
@@ -277,7 +278,7 @@ async function agentAccess(
     };
     response.end(JSON.stringify(await answer()));
   }).listen(0, "127.0.0.1");
-  t.after(() => server.close());
+  atEnd(t, () => server.close());
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
   return { world, access: { url: `http://127.0.0.1:${port}`, recorded } };

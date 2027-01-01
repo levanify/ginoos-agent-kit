@@ -1,11 +1,12 @@
 /** What other apps import, from the client and for React. */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { Effect, Fiber, type Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { createElement, type FunctionComponent, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { type TestContext, test, vi } from "vitest";
 import {
   CrmClient,
   CrmError,
@@ -61,7 +62,7 @@ test("a refusal reaches an app with its message, code and status, also a code fr
     );
     return true;
   });
-  t.mock.method(globalThis, "fetch", async () =>
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     Response.json({ error: "Come back", code: "sleeping" }, { status: 418 }),
   );
   await assert.rejects(wrong.workspace(), { code: "internal", status: 418 });
@@ -85,13 +86,13 @@ test("an answer that is none of CRM is an error that programs can catch and read
     ['{"error":{"why":"x"}}', 400, "internal", 400, silent(400)],
   ] as const) {
     const answer = async () => new Response(body, { status });
-    const fake = t.mock.method(globalThis, "fetch", answer);
+    const fake = vi.spyOn(globalThis, "fetch").mockImplementation(answer);
     await assert.rejects(crm.workspace(), (error) => {
       assert.ok(error instanceof CrmError, body);
       assert.deepEqual([error.code, error.status, error.message], [code, as, message]);
       return true;
     });
-    fake.mock.restore();
+    fake.mockRestore();
   }
   // Nobody answered at all: what the network says stays as it is.
   const nobody = new CrmClient("http://127.0.0.1:1", a.token);
@@ -133,7 +134,9 @@ test("a program on Effect gets records, typed refusals and lost connections", as
   assert.ok(lost._tag === "NoAnswer");
   assert.equal(lost.status, undefined);
   // Whether something behind a proxy was saved is not known, so that is no refusal.
-  t.mock.method(globalThis, "fetch", async () => new Response("<html>", { status: 502 }));
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    async () => new Response("<html>", { status: 502 }),
+  );
   const hidden = await failed(crm);
   assert.ok(hidden._tag === "NoAnswer");
   assert.equal(hidden.status, 502);
@@ -147,10 +150,10 @@ for (const [what, answer] of [
       new Response(new ReadableStream({ start: (half) => half.enqueue(Buffer.from("{")) })),
   ],
 ] as const)
-  test(`a program does not wait without end for ${what}`, async (t) => {
+  test(`a program does not wait without end for ${what}`, async () => {
     let signal: AbortSignal | null | undefined;
-    t.mock.method(globalThis, "fetch", (_: string, init: RequestInit) => {
-      signal = init.signal;
+    vi.spyOn(globalThis, "fetch").mockImplementation((_, init) => {
+      signal = init?.signal;
       return answer();
     });
     const asked = Effect.gen(function* () {
@@ -164,11 +167,8 @@ for (const [what, answer] of [
     assert.ok(signal?.aborted);
   });
 
-test("a day is the date in a time zone, some days from now", (t) => {
-  t.mock.timers.enable({
-    apis: ["Date"],
-    now: Date.parse("2026-03-08T02:30:00Z"),
-  });
+test("a day is the date in a time zone, some days from now", () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-03-08T02:30:00Z") });
   assert.equal(day(0, "UTC"), "2026-03-08");
   assert.equal(day(0, "America/New_York"), "2026-03-07");
   assert.equal(day(1, "Asia/Tokyo"), "2026-03-09");
@@ -264,7 +264,7 @@ async function views(t: TestContext): Promise<typeof Views> {
     server: { middlewareMode: true, ws: false },
     optimizeDeps: { noDiscovery: true },
   });
-  t.after(() => vite.close());
+  atEnd(t, () => vite.close());
   return (await vite.ssrLoadModule("/src/views.tsx")) as typeof Views;
 }
 /** The words on it, and the element itself for a click. */
@@ -285,10 +285,7 @@ function clicks(node: unknown): (() => void)[] {
 }
 
 test("the views show names, dates and money, and say what was clicked", async (t) => {
-  t.mock.timers.enable({
-    apis: ["Date"],
-    now: Date.parse("2026-05-02T12:00:00Z"),
-  });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-05-02T12:00:00Z") });
   const { api, viewer, url } = await local(t);
   const { Avatar, Board, Queue, Timeline, initials, money, shortDate } = await views(t);
   assert.equal(initials("Noor van  Khan"), "NV");

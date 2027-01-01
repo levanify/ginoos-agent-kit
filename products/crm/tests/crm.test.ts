@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import {
   Client,
   StreamableHTTPClientTransport,
   type Transport,
 } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { test } from "vitest";
 import { CrmClient, day, openTasks } from "../src/client.ts";
 import { LOCAL } from "../src/session.ts";
 import { crmOf, first, local as setup, membersOf, place, serve } from "./crew.ts";
@@ -247,7 +248,7 @@ test("viewer MCP sessions cannot call edit tools even by name", async (t) => {
       requestInit: { headers: { Authorization: `Bearer ${viewer.token}` } },
     }),
   );
-  t.after(() => client.close());
+  atEnd(t, () => client.close());
   assert.ok((await client.listTools()).tools.every((x) => x.annotations?.readOnlyHint));
   const result = await client.callTool({
     name: "crm_create_person",
