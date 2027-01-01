@@ -18,71 +18,71 @@ memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI d
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `src/model.ts` | data | Records of every kind: what creates one, what edits one, and what a list can be narrowed by. |
-| `src/answers.ts` | data | What CRM gives back, for those who read it again. |
-| `src/codes.ts` | data | The codes of refusals, with their status. |
-| `src/errors.ts` | data | Each refusal as an error. |
-| `src/reading.ts` | data | Reads input with a schema, and says what is wrong with it. |
-| `src/session.ts` | data | Who asks, in which organization, and through what. |
-| `src/migrations.ts` | data | The steps of the database. Released ones never change. |
-| `src/sqlite.ts` | data | How the file of an earlier version is taken over. |
-| `src/version.ts` | data | The version of the package. |
-| `src/rights.ts` | rules | Who sees a record, and who may make it private. |
-| `src/records.ts` | rules | The records that one member sees, and what a save does to them. |
-| `src/rules.ts` | rules | Links between records, days in a time zone, and which follow-ups are open. |
-| `src/import.ts` | rules | Reads a CSV of people, and finds those that are new. |
-| `src/search.ts` | rules | Finds a name as people type it. |
-| `src/settings.ts` | settings | Everything that the programs are told from outside. |
-| `src/stored.ts` | services | The only way to the rows of an organization. |
-| `src/members.ts` | services | Who is or was in an organization, and their tokens. |
-| `src/directory.ts` | services | Brings the members up to date with Agent Access. |
-| `src/people.ts` | services | Who sent a request. |
-| `src/crm.ts` | services | What a member can do, with keys for retries and the history. |
-| `src/restriction.ts` | services | Takes back what was shown to too many people. |
-| `src/demo.ts` | services | Fictional work for the demo. |
-| `src/actions.ts` | actions | Everything that agents, programs and the page can do, once. |
-| `src/tools.ts` | edge | The actions as tools, for agents directly and through Agent Kit. |
-| `src/openapi.ts` | edge | The actions as a document of the HTTP API. |
-| `src/web.ts` | edge | Every address of the server. |
-| `src/panel.ts` | views | The record view that Agent Kit opens. |
-| `src/calls.ts` | client | Calls a CRM over HTTP, with Effect. |
-| `src/today.ts` | client | Days and open follow-ups by the clock of whoever asks. |
-| `src/promises.ts` | runtime | The client and the checks of input for others, with promises. |
-| `src/client.ts` | index | What the package exports. |
-| `src/effect.ts` | index | What the package exports as ./effect, for programs on Effect. |
-| `src/schema.ts` | index | What the package exports as ./schema. |
-| `src/views.tsx` | pages | Parts of pages that other apps use too, exported as ./react. |
-| `src/live.ts` | start | Puts the services together. Every program takes them from here. |
-| `src/server.ts` | start | Starts the server. |
-| `src/mcp.ts` | start | Starts MCP over stdio. |
-| `src/member.ts` | start | The command for members. |
-| `src/backup.ts` | start | The command that copies the database. |
-| `src/privacy.ts` | start | The command that finds and restricts linked tasks. |
-| `src/database.ts` | start | An open database for programs with promises. |
-| `src/http.ts` | start | The server as a function, for programs with promises. |
-| `app/` | pages | The page: one model in state.ts, and the parts that draw it. |
-| `tests/` | tests | Tests, with every answer word for word in answers.test.ts and answers-mcp.test.ts. |
-| `evals/` | script | The benchmark of search. |
-| `scripts/` | script | packs a release, and tries the package and the image |
+| Path                 | Kind     | Holds                                                                                        |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `src/model.ts`       | data     | Records of every kind: what creates one, what edits one, and what a list can be narrowed by. |
+| `src/answers.ts`     | data     | What CRM gives back, for those who read it again.                                            |
+| `src/codes.ts`       | data     | The codes of refusals, with their status.                                                    |
+| `src/errors.ts`      | data     | Each refusal as an error.                                                                    |
+| `src/reading.ts`     | data     | Reads input with a schema, and says what is wrong with it.                                   |
+| `src/session.ts`     | data     | Who asks, in which organization, and through what.                                           |
+| `src/migrations.ts`  | data     | The steps of the database. Released ones never change.                                       |
+| `src/sqlite.ts`      | data     | How the file of an earlier version is taken over.                                            |
+| `src/version.ts`     | data     | The version of the package.                                                                  |
+| `src/rights.ts`      | rules    | Who sees a record, and who may make it private.                                              |
+| `src/records.ts`     | rules    | The records that one member sees, and what a save does to them.                              |
+| `src/rules.ts`       | rules    | Links between records, days in a time zone, and which follow-ups are open.                   |
+| `src/import.ts`      | rules    | Reads a CSV of people, and finds those that are new.                                         |
+| `src/search.ts`      | rules    | Finds a name as people type it.                                                              |
+| `src/settings.ts`    | settings | Everything that the programs are told from outside.                                          |
+| `src/stored.ts`      | services | The only way to the rows of an organization.                                                 |
+| `src/members.ts`     | services | Who is or was in an organization, and their tokens.                                          |
+| `src/directory.ts`   | services | Brings the members up to date with Agent Access.                                             |
+| `src/people.ts`      | services | Who sent a request.                                                                          |
+| `src/crm.ts`         | services | What a member can do, with keys for retries and the history.                                 |
+| `src/restriction.ts` | services | Takes back what was shown to too many people.                                                |
+| `src/demo.ts`        | services | Fictional work for the demo.                                                                 |
+| `src/actions.ts`     | actions  | Everything that agents, programs and the page can do, once.                                  |
+| `src/tools.ts`       | edge     | The actions as tools, for agents directly and through Agent Kit.                             |
+| `src/openapi.ts`     | edge     | The actions as a document of the HTTP API.                                                   |
+| `src/web.ts`         | edge     | Every address of the server.                                                                 |
+| `src/panel.ts`       | views    | The record view that Agent Kit opens.                                                        |
+| `src/calls.ts`       | client   | Calls a CRM over HTTP, with Effect.                                                          |
+| `src/today.ts`       | client   | Days and open follow-ups by the clock of whoever asks.                                       |
+| `src/promises.ts`    | runtime  | The client and the checks of input for others, with promises.                                |
+| `src/client.ts`      | index    | What the package exports.                                                                    |
+| `src/effect.ts`      | index    | What the package exports as ./effect, for programs on Effect.                                |
+| `src/schema.ts`      | index    | What the package exports as ./schema.                                                        |
+| `src/views.tsx`      | pages    | Parts of pages that other apps use too, exported as ./react.                                 |
+| `src/live.ts`        | start    | Puts the services together. Every program takes them from here.                              |
+| `src/server.ts`      | start    | Starts the server.                                                                           |
+| `src/mcp.ts`         | start    | Starts MCP over stdio.                                                                       |
+| `src/member.ts`      | start    | The command for members.                                                                     |
+| `src/backup.ts`      | start    | The command that copies the database.                                                        |
+| `src/privacy.ts`     | start    | The command that finds and restricts linked tasks.                                           |
+| `src/database.ts`    | start    | An open database for programs with promises.                                                 |
+| `src/http.ts`        | start    | The server as a function, for programs with promises.                                        |
+| `app/`               | pages    | The page: one model in state.ts, and the parts that draw it.                                 |
+| `tests/`             | tests    | Tests, with every answer word for word in answers.test.ts and answers-mcp.test.ts.           |
+| `evals/`             | script   | The benchmark of search.                                                                     |
+| `scripts/`           | script   | packs a release, and tries the package and the image                                         |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| data | schemas, IDs and errors | data |
-| rules | product logic and calculations, as plain functions | rules, data |
-| settings | what the program is told from outside, read once with Config | settings, data |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| views | pages that the server draws | views, rules, data |
-| client | what other programs import to call the product | client, rules, data |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| index | what a package shows to others: only export lines | what it shows |
-| pages | what runs in a browser | pages, client, rules, data |
-| start | starts the program and puts all services together | everything |
-| tests | tests, and what only they use | everything |
-| script | tools for the people and agents who work here | everything |
+| Kind     | What it is                                                                         | May import                                   |
+| -------- | ---------------------------------------------------------------------------------- | -------------------------------------------- |
+| data     | schemas, IDs and errors                                                            | data                                         |
+| rules    | product logic and calculations, as plain functions                                 | rules, data                                  |
+| settings | what the program is told from outside, read once with Config                       | settings, data                               |
+| services | rights, transactions, jobs and calls to other systems                              | services, rules, data, settings              |
+| actions  | one definition for each thing that an agent or a program can do                    | actions, services, rules, data               |
+| edge     | MCP, HTTP and commands: takes a call and gives it to an action                     | edge, actions, data, settings, views, client |
+| views    | pages that the server draws                                                        | views, rules, data                           |
+| client   | what other programs import to call the product                                     | client, rules, data                          |
+| runtime  | the one bridge between promises and Effect, and the public functions with promises | everything                                   |
+| index    | what a package shows to others: only export lines                                  | what it shows                                |
+| pages    | what runs in a browser                                                             | pages, client, rules, data                   |
+| start    | starts the program and puts all services together                                  | everything                                   |
+| tests    | tests, and what only they use                                                      | everything                                   |
+| script   | tools for the people and agents who work here                                      | everything                                   |
 
 <!-- /map -->
 
