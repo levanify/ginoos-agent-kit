@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  unpdf>pdfjs-dist: '-'
+
 importers:
 
   .:
@@ -288,7 +291,7 @@ importers:
         version: 7.2.5
       unpdf:
         specifier: ^3.1.0
-        version: 3.1.0(@napi-rs/canvas@1.2.1)(pdfjs-dist@6.5.438)
+        version: 3.1.0(@napi-rs/canvas@1.2.1)
       word-extractor:
         specifier: ^1.0.4
         version: 1.0.4
@@ -5431,10 +5434,9 @@ snapshots:
     dependencies:
       fflate: 0.8.4
 
-  unpdf@3.1.0(@napi-rs/canvas@1.2.1)(pdfjs-dist@6.5.438):
+  unpdf@3.1.0(@napi-rs/canvas@1.2.1):
     optionalDependencies:
       '@napi-rs/canvas': 1.2.1
-      pdfjs-dist: 6.5.438
 
   unpipe@1.0.0: {}
 

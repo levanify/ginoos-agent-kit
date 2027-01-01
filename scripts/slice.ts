@@ -8,7 +8,7 @@
  */
 import { cpSync, existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 import { git, type Manifest, packagesHere, partOf, usedBy } from "./parts.ts";
 
 const [part = "", folder = ""] = process.argv.slice(2);
@@ -50,9 +50,11 @@ for (const each of folders.filter((each) => partOf(each) !== part)) {
   for (const path of ["package.json", ...files]) copy(join(each, path));
 }
 for (const path of ["pnpm-lock.yaml", "LICENSE", ".node-version"]) if (existsSync(path)) copy(path);
+// pnpm takes the lockfile only with the same overrides as here.
+const { overrides = {} } = parse(readFileSync("pnpm-workspace.yaml", "utf8"));
 writeFileSync(
   join(out, "pnpm-workspace.yaml"),
-  stringify({ packages: folders, ignoreScripts: true }),
+  stringify({ packages: folders, ignoreScripts: true, overrides }),
 );
 // The lockfile names what the top needs, so the lists stay. Shared code also finds its `effect` there.
 const top: Manifest = JSON.parse(readFileSync("package.json", "utf8"));
