@@ -1,0 +1,99 @@
+/** A test that passes on the old code says nothing about the mistake that a change repairs. */
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fixesIn, onOldCode, proves } from "../scripts/fails-first.ts";
+
+const commit = (subject: string, body = "") => ({ id: "1", subject, body });
+
+test("a fix needs a proof, unless its commit says why there is none", () => {
+  const { open, excused } = fixesIn([
+    commit("fix(crm): keep the owner of a company"),
+    commit("fix: count the last page"),
+    commit(
+      "fix(mail)!: send once",
+      "Two servers sent it.\n\nNo failing test: it needs two machines\n",
+    ),
+    commit("fix(tables): say nothing", "No failing test:\n"),
+    commit("feat(crm): prefix a name"),
+    commit("docs: how to fix: a list"),
+  ]);
+  assert.deepEqual(
+    open.map(({ subject }) => subject),
+    [
+      "fix(crm): keep the owner of a company",
+      "fix: count the last page",
+      "fix(tables): say nothing",
+    ],
+  );
+  assert.deepEqual(excused, ["fix(mail)!: send once: it needs two machines"]);
+});
+
+/** A repository with a mistake in `add`, and what the new test says of it. */
+function before(tests: string) {
+  const repo = mkdtempSync(join(tmpdir(), "fails-first-test-"));
+  const write = (path: string, text: string) => {
+    mkdirSync(join(repo, dirname(path)), { recursive: true });
+    writeFileSync(join(repo, path), text);
+  };
+  const git = (...words: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...words], {
+      cwd: repo,
+      encoding: "utf8",
+    });
+  try {
+    write("package.json", '{ "type": "module" }');
+    write("src/add.js", "export const add = (a, b) => a - b;");
+    git("init", "--quiet");
+    git("add", ".");
+    git("commit", "--quiet", "--message", "feat: add");
+    write("src/add.js", "export const add = (a, b) => a + b;\nexport const sum = add;");
+    write("tests/two.js", "export const two = 2;");
+    write(
+      "tests/add.test.js",
+      `import assert from "node:assert"; import { test } from "node:test";\n${tests}`,
+    );
+    return onOldCode(repo, "HEAD", ["src/add.js", "tests/two.js", "tests/add.test.js"], () => {});
+  } finally {
+    rmSync(repo, { recursive: true });
+  }
+}
+test("a test that sees the mistake fails on the old code, with the new helpers of the tests", () => {
+  const failures = before(`
+    import { add } from "../src/add.js"; import { two } from "./two.js";
+    test("adds", () => assert.equal(add(two, two), 4));
+    test("knows nothing", () => assert.equal(add(two, 0), two));`);
+  assert.deepEqual(
+    failures.map(({ name }) => name),
+    ["adds"],
+  );
+  assert.ok(failures.every(proves));
+});
+test("an error counts, and so does a test that never ends", () => {
+  const failures = before(`
+    import { add } from "../src/add.js";
+    test("throws", () => { if (add(1, 1) !== 2) throw Error("one and one"); });
+    test("hangs", { timeout: 200 }, () => new Promise((done) => { setTimeout(done, add(1, 1) === 2 ? 0 : 5000); }));`);
+  assert.deepEqual(
+    failures.filter(proves).map(({ name }) => name),
+    ["throws", "hangs"],
+  );
+});
+test("a test that passes on the old code, or only misses something new, proves nothing", () => {
+  assert.deepEqual(
+    before(`import { add } from "../src/add.js"; test("zero", () => assert.equal(add(1, 0), 1));`),
+    [],
+  );
+  const missing = before(
+    `import { sum } from "../src/add.js"; test("sum", () => assert.equal(sum(1, 1), 2));`,
+  );
+  assert.equal(missing.length, 1);
+  assert.deepEqual(missing.filter(proves), []);
+  const named = before(
+    `import * as all from "../src/add.js"; test("sum", () => assert.equal(all.sum(1, 1), 2));`,
+  );
+  assert.deepEqual(named.map(proves), [false]);
+});
