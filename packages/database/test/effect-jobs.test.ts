@@ -147,9 +147,12 @@ test("A worker that is stopped gives its job back at once, and no try is lost", 
   const { run, work } = await place(t);
   const once = job({ ...render, tries: 1 });
   const state = () => run(jobs((all) => all.state(once, "v:1")));
-  const stop = await work(once, () => Effect.never);
+  const begun = Promise.withResolvers<void>();
+  const stop = await work(once, () => Effect.andThen(Effect.sync(begun.resolve), Effect.never));
   await run(jobs((all) => all.offer(once, cut, { id: "v:1" })));
-  await until(async () => (await state()) === "running");
+  // The queue fetches a job before a worker has it, and calls it running from then on.
+  await begun.promise;
+  assert.equal(await state(), "running");
   const before = performance.now();
   await stop();
   assert(performance.now() - before < 5000);
