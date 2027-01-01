@@ -7,12 +7,13 @@ import { promises as dns, type LookupAddress } from "node:dns";
 import type { IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { AccessUnreachable } from "@agent-access/client/effect";
 import { Effect, Result } from "effect";
 import { failed, type SystemFailed } from "../errors.ts";
 import { isPublicAddress } from "./addresses.ts";
+import { toWeb } from "./streams.ts";
 
 const refused = (message: string) => new AccessUnreachable({ message });
 
@@ -88,7 +89,7 @@ function toResponse(message: IncomingMessage): Response {
     message.resume();
     return new Response(null, { status, headers });
   }
-  return new Response(Readable.toWeb(decoded(message, headers)) as ReadableStream, {
+  return new Response(toWeb(decoded(message, headers)), {
     status,
     headers,
   });

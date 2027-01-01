@@ -11,7 +11,14 @@ export type Place =
   | "server/projects"
   | OrganizationPlace;
 export type OrganizationPlace =
-  "overview" | "people" | "groups" | "usage" | "products" | "actions" | "settings" | "activity";
+  | "overview"
+  | "people"
+  | "groups"
+  | "usage"
+  | "products"
+  | "actions"
+  | "settings"
+  | "activity";
 
 /** The organization that a page is about, for the navigation. */
 export interface Inside {

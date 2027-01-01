@@ -1,5 +1,4 @@
 import { type AddressInfo, connect } from "node:net";
-import { setTimeout as sleep } from "node:timers/promises";
 import { createHttpServer, type HttpOptions } from "@agent-access/node/http";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -128,9 +127,8 @@ test("when the visitor leaves, the work stops", async () => {
     });
     return new Response(
       new ReadableStream({
-        async pull(controller) {
+        pull(controller) {
           controller.enqueue(new Uint8Array(1024));
-          await sleep(5);
         },
         cancel() {
           cancelled = true;

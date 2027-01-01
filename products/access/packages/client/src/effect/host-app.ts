@@ -12,6 +12,7 @@ import {
   bearerOf,
   bytes,
   createBrowser,
+  formOf,
   fromJson,
   fromOurPage,
   go,
@@ -76,7 +77,7 @@ export const signHostPerson = Effect.fnUntraced(function* (
   /** Address of the project that the message is for. */
   origin: string,
   person: HostPerson,
-  seconds = 300,
+  seconds: number = 300,
 ) {
   const iat = Math.floor((yield* Clock.currentTimeMillis) / SECOND);
   const { id: sub, ...rest } = person;
@@ -84,7 +85,8 @@ export const signHostPerson = Effect.fnUntraced(function* (
   const text = [{ alg: "HS256", typ: "JWT" }, claims]
     .map((part) => base64url(bytes(JSON.stringify(part))))
     .join(".");
-  return `${text}.${yield* sign(yield* hmacKey(Redacted.value(secret)), text)}`;
+  const key = yield* hmacKey(Redacted.value(secret));
+  return `${text}.${yield* sign(key, text)}`;
 });
 
 export interface HostApp extends Project {
@@ -118,7 +120,8 @@ export const hostApp = Effect.fnUntraced(function* (
   const read = Effect.fnUntraced(function* (token: string) {
     const [head = "", body = "", signature = "", ...more] = token.split(".");
     if (more.length || fromJson(head)?.alg !== "HS256") return null;
-    if (!(yield* isSigned(yield* key, `${head}.${body}`, signature))) return null;
+    const signer = yield* key;
+    if (!(yield* isSigned(signer, `${head}.${body}`, signature))) return null;
     const claims = fromJson(body);
     const now = yield* Clock.currentTimeMillis;
     const [iat, exp] = [Number(claims?.iat) * SECOND, Number(claims?.exp) * SECOND];
@@ -190,8 +193,8 @@ export const hostApp = Effect.fnUntraced(function* (
       case "GET /enter":
         return yield* enter(request, url.searchParams);
       case "POST /enter": {
-        const sent = yield* Effect.promise(() => request.text());
-        return yield* enter(request, new URLSearchParams(sent));
+        const form = yield* formOf(request);
+        return yield* enter(request, form);
       }
       case "POST /signout":
         yield* fromOurPage(request, origin);
@@ -210,7 +213,8 @@ export const hostApp = Effect.fnUntraced(function* (
         const found = yield* bearer(request);
         return found && !found.said.agent ? identityOf(found.said) : null;
       }
-      const session = Option.getOrNull(sessionIn(yield* browser.open("session", request)));
+      const kept = yield* browser.open("session", request);
+      const session = Option.getOrNull(sessionIn(kept));
       return session && identityOf(session.said);
     }),
     agent: Effect.fn("People.agent")(function* (request) {

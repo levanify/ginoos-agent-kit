@@ -52,7 +52,8 @@ export const readName = Effect.fn("people.readName")(function* (
 });
 
 const inMs = Effect.fnUntraced(function* (ms: number) {
-  return isoAfter(yield* currentTime, ms);
+  const now = yield* currentTime;
+  return isoAfter(now, ms);
 });
 
 export { inMs as after };
@@ -130,7 +131,8 @@ const signOut = Effect.fnUntraced(function* (id: string) {
 });
 /** Signs out of this server and of every project. Agents stay connected. */
 export const signOutEverywhere = Effect.fn("people.signOutEverywhere")(function* (id: string) {
-  return yield* batch(yield* signOut(id));
+  const statements = yield* signOut(id);
+  return yield* batch(statements);
 });
 
 /**
@@ -157,7 +159,8 @@ const takingBack = Effect.fnUntraced(function* (id: string) {
   ];
 });
 export const takeBack = Effect.fn("people.takeBack")(function* (id: string) {
-  return yield* batch(yield* takingBack(id));
+  const statements = yield* takingBack(id);
+  return yield* batch(statements);
 });
 
 export const taken = () =>

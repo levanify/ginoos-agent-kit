@@ -1,7 +1,7 @@
 /** Answers of Agent Access that are good for a minute, and longer while it cannot be reached. */
 import { Clock, Duration, Effect, type Exit } from "effect";
 import type { AccessFailure } from "./errors.ts";
-import { endOf, type WaitUntil } from "./together.ts";
+import { awaited, endOf, type WaitUntil } from "./together.ts";
 
 const FRESH = Duration.toMillis("1 minute");
 /** How long an answer still counts when Agent Access cannot be reached. */
@@ -67,6 +67,7 @@ export const remember = <Question, Value>(options: {
 
   /** It goes on when whoever asked first has left, because others may wait for it. Ten seconds end it. */
   const begin = Effect.fnUntraced(function* (key: string, about: Question) {
+    // oxlint-disable-next-line kit/no-detached-work -- others wait for the same answer, and `endOf` hands them its error
     const fiber = yield* Effect.forkDetach(ask(key, about));
     const asked = { answer: endOf(fiber, options.waitUntil) };
     running.set(key, asked);
@@ -82,6 +83,6 @@ export const remember = <Question, Value>(options: {
     if (last && !fresh && (yield* Clock.currentTimeMillis) < last.askAgain) return last.value;
     // What started before could still answer with how it was before, so `fresh` never waits for that.
     const asked = (fresh ? undefined : running.get(key)) ?? (yield* begin(key, about));
-    return yield* yield* Effect.promise(() => asked.answer);
+    return yield* yield* awaited(asked.answer);
   });
 };

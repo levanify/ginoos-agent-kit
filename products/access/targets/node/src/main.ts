@@ -1,6 +1,6 @@
 /** Starts the server, and stops it when it is told to. */
 import { SettingsWrong } from "@agent-access/core/effect";
-import { Cause, Console, Effect, Exit, Fiber, Scope } from "effect";
+import { Cause, Console, Effect, Exit, Fiber, Schema, Scope } from "effect";
 import { environment } from "./environment.ts";
 import { SystemFailed } from "./errors.ts";
 import { type Settings, settingsOf } from "./parts/settings.ts";
@@ -51,12 +51,11 @@ const program = Effect.gen(function* () {
 }).pipe(
   Effect.catchCause((cause) => {
     const why = Cause.squash(cause);
-    const said =
-      why instanceof SettingsWrong
-        ? `Cannot start. ${why.message}`
-        : why instanceof SystemFailed
-          ? why.cause
-          : why;
+    const said = Schema.is(SettingsWrong)(why)
+      ? `Cannot start. ${why.message}`
+      : Schema.is(SystemFailed)(why)
+        ? why.cause
+        : why;
     return Effect.as(Console.error(said), 1);
   }),
 );

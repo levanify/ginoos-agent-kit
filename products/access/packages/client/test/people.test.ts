@@ -298,6 +298,30 @@ describe.each(Object.entries(kinds))("%s", (kind, start) => {
   });
 });
 
+test.each([
+  ["just me", "/access/signin", () => justMe({ ...options, project: "boards", ownerKey: SECRET })],
+  [
+    "a host app",
+    "/access/enter",
+    () =>
+      hostApp({
+        ...{ ...options, project: "boards", secret: SECRET },
+        signInUrl: "https://app.example.com/open-boards",
+      }),
+  ],
+])("%s answers a form that breaks off with a page", async (_, path, made) => {
+  const body = new ReadableStream({
+    pull: (sending) => sending.error(new Error("connection lost")),
+  });
+  const request = new Request(ORIGIN + path, {
+    ...{ method: "POST", headers: { origin: ORIGIN }, body, duplex: "half" },
+  });
+  const answer = await made().handle(request);
+  expect(answer?.status).toBe(400);
+  expect(answer?.headers.getSetCookie()).toEqual([]);
+  expect(await answer?.text()).toContain("Send it again");
+});
+
 describe("just me", () => {
   const people = justMe({ ...options, project: "boards", ownerKey: SECRET });
   const enter = (key: string, to: string, origin = ORIGIN) =>

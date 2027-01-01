@@ -78,7 +78,8 @@ const connectedAgent = Effect.fnUntraced(function* (project: Project, hash: stri
 });
 
 const touch = Effect.fnUntraced(function* ({ id, last_used_at }: Found) {
-  const minuteAgo = isoAfter(yield* currentTime, -60_000);
+  const now = yield* currentTime;
+  const minuteAgo = isoAfter(now, -60_000);
   if (last_used_at && last_used_at > minuteAgo) return;
   const at = (yield* currentTime).toISOString();
   yield* (yield* Later).after(
@@ -113,15 +114,12 @@ export const productsFor = Effect.fn("agents.productsFor")(function* (
   // Passes go by the real clock, as the tokens of better-auth do.
   const now = yield* realTime;
   const expiresAt = isoAfter(now, PASS_SECONDS * 1000);
-  const made = yield* Effect.all(
-    found.products
-      .filter((product) => handle === undefined || product.handle === handle)
-      .map(
-        Effect.fnUntraced(function* (product) {
-          const pass = yield* newToken(PASS_PREFIX);
-          return { product, pass, hash: yield* hashToken(pass) };
-        }),
-      ),
+  const made = yield* Effect.forEach(
+    found.products.filter((product) => handle === undefined || product.handle === handle),
+    Effect.fnUntraced(function* (product) {
+      const pass = yield* newToken(PASS_PREFIX);
+      return { product, pass, hash: yield* hashToken(pass) };
+    }),
     { concurrency: 8 },
   );
   yield* batch([

@@ -1,7 +1,6 @@
 /** What every way of signing in needs: signed cookies, safe redirects, and a small page. */
-import { Clock, Effect } from "effect";
-import { SecureRandom } from "effect/crypto";
-import { refused } from "./errors.ts";
+import { Clock, Effect, Option, Schema } from "effect";
+import { AccessRefused, refused } from "./errors.ts";
 
 export interface Browser {
   /**
@@ -67,9 +66,12 @@ export function createBrowser(options: {
       const until = (yield* Clock.currentTimeMillis) + lifetime;
       const plain = bytes(JSON.stringify({ ...value, kind, until }));
       let body = base64url(plain);
-      if (body.length > LONGEST_COOKIE)
-        body = COMPRESSED + base64url(yield* through(plain, new CompressionStream("deflate-raw")));
-      const text = `${body}.${yield* sign(yield* key, body)}`;
+      if (body.length > LONGEST_COOKIE) {
+        const packed = yield* through(plain, new CompressionStream("deflate-raw"));
+        body = COMPRESSED + base64url(packed);
+      }
+      const signer = yield* key;
+      const text = `${body}.${yield* sign(signer, body)}`;
       const parts = text.match(new RegExp(`.{1,${LONGEST_COOKIE}}`, "g")) ?? [];
       if (parts.length > 1) parts[0] = `${parts.length}!${parts[0]}`;
       return [
@@ -84,11 +86,11 @@ export function createBrowser(options: {
         at ? read(request, nameOf(kind, at)) : start,
       );
       const [body = "", signature = ""] = parts.join("").split(".");
-      if (!(yield* isSigned(yield* key, body, signature))) return null;
+      const signer = yield* key;
+      if (!(yield* isSigned(signer, body, signature))) return null;
       const packed = body.startsWith(COMPRESSED) && fromBase64url(body.slice(1));
-      const value = fromJson(
-        packed ? base64url(yield* through(packed, new DecompressionStream("deflate-raw"))) : body,
-      );
+      const unpacked = packed && (yield* through(packed, new DecompressionStream("deflate-raw")));
+      const value = fromJson(unpacked ? base64url(unpacked) : body);
       return value?.kind === kind && Number(value.until) > (yield* Clock.currentTimeMillis)
         ? value
         : null;
@@ -119,6 +121,16 @@ export const fromOurPage = (
     ? Effect.void
     : Effect.fail(refused("forbidden", problem));
 
+/** What somebody sent with a form. Their connection can break off in the middle of it. */
+export const formOf = (request: Request) =>
+  Effect.tryPromise({
+    try: () => request.text(),
+    catch: (cause) =>
+      new AccessRefused({
+        ...{ code: "invalid", message: "The form did not arrive in full. Send it again.", cause },
+      }),
+  }).pipe(Effect.map((sent) => new URLSearchParams(sent)));
+
 /** The token that an agent sent. */
 export const bearerOf = (request: Request) =>
   /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
@@ -129,10 +141,15 @@ export function go(location: string, cookies: string[] = []): Response {
   return new Response(null, { status: 303, headers });
 }
 
+/** What the platform does with bytes and keys that we made, or whose signature is ours. */
+export const platform = <A>(work: () => Promise<A>): Effect.Effect<A> =>
+  // oxlint-disable-next-line kit/no-effect-promise -- it takes everything that we give it, so a refusal is a bug of ours
+  Effect.promise(work);
+
 const through = (data: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream) =>
-  Effect.promise(() =>
-    new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer(),
-  ).pipe(Effect.map((buffer) => new Uint8Array(buffer)));
+  platform(() => new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer()).pipe(
+    Effect.map((buffer) => new Uint8Array(buffer)),
+  );
 
 const STYLE =
   ":root{color-scheme:light dark}body{max-width:24rem;margin:15vh auto;padding:0 1rem;font:1rem/1.5 system-ui}h1{font-size:1.5rem}input,button{box-sizing:border-box;width:100%;min-height:2.75rem;margin-top:.5rem;padding:.375rem .75rem;font:inherit}[role=alert]{font-weight:600}";
@@ -155,7 +172,7 @@ export const escaped = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 export const bytes = (text: string) => new TextEncoder().encode(text);
-export const random = Effect.sync(() => base64url(SecureRandom.randomBytesUnsafe(32)));
+export const random = Effect.sync(() => base64url(crypto.getRandomValues(new Uint8Array(32))));
 export const base64url = (data: Uint8Array) =>
   btoa(String.fromCharCode(...data))
     .replaceAll("+", "-")
@@ -169,24 +186,17 @@ export function fromBase64url(text = ""): Uint8Array<ArrayBuffer> | null {
     return null;
   }
 }
+const read = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 /** An object that was written as JSON and then as base64url. Null for anything else. */
 export function fromJson(text = ""): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(
-      new TextDecoder().decode(fromBase64url(text) ?? new Uint8Array()),
-    );
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? { ...value }
-      : null;
-  } catch {
-    return null;
-  }
+  const value = Option.getOrNull(read(new TextDecoder().decode(fromBase64url(text) ?? undefined)));
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? { ...value } : null;
 }
 
 /** The same for everybody after the first. A key that is still being made is not waited for. */
 export function hmacKey(secret: string): Effect.Effect<CryptoKey> {
   let made: CryptoKey | null = null;
-  const make = Effect.promise(() =>
+  const make = platform(() =>
     crypto.subtle.importKey("raw", bytes(secret), { name: "HMAC", hash: "SHA-256" }, false, [
       ...(["sign", "verify"] as const),
     ]),
@@ -202,7 +212,7 @@ export function hmacKey(secret: string): Effect.Effect<CryptoKey> {
   );
 }
 export const sign = (key: CryptoKey, text: string) =>
-  Effect.promise(() => crypto.subtle.sign("HMAC", key, bytes(text))).pipe(
+  platform(() => crypto.subtle.sign("HMAC", key, bytes(text))).pipe(
     Effect.map((signature) => base64url(new Uint8Array(signature))),
   );
 /** Takes the same time whatever is wrong with the signature. */
@@ -213,5 +223,5 @@ export const isSigned = Effect.fnUntraced(function* (
 ) {
   const given = fromBase64url(signature);
   if (!text || !given) return false;
-  return yield* Effect.promise(() => crypto.subtle.verify("HMAC", key, given, bytes(text)));
+  return yield* platform(() => crypto.subtle.verify("HMAC", key, given, bytes(text)));
 });

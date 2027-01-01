@@ -10,7 +10,6 @@
 !packages
 !products/access/package.json
 !products/access/tsconfig.json
-!products/access/effect.json
 !products/access/packages/client
 !products/harness/package.json
 !products/harness/LICENSE

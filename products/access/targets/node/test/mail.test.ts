@@ -52,7 +52,7 @@ test("sends plain text with the name and password from the address", async () =>
 test("does not send where the connection cannot be encrypted, except on this computer", async () => {
   const { port, heard } = await mailServer();
   // The same server under a name that is not known as this computer's.
-  const send = openMail({ url: `smtp://[::ffff:127.0.0.1]:${port}`, from: "a@b.example" });
+  const send = openMail({ url: `smtp://0.0.0.0:${port}`, from: "a@b.example" });
   await expect(send(mail)).rejects.toThrow();
   expect(heard.join()).not.toContain("mia@example.com");
 });
