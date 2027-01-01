@@ -8,6 +8,7 @@
 - Wrong settings are named in one sentence. `CRM_ORIGIN`, `CRM_NAME` or `CRM_TOKEN` without a value count as not set.
 - A group of more than 100 MCP messages in one request is refused.
 - The page loads 210 kB instead of 107 kB, compressed.
+- A program that serves CRM itself and has closed the database gets the answer 503 with the code `closed`, and no longer 500 `internal`. The log has one line for each such request.
 
 For programs that import the package:
 

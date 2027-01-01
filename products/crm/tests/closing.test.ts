@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { application } from "../src/http.ts";
 import { LOCAL } from "../src/session.ts";
-import { crmOf, membersOf, place } from "./crew.ts";
+import { crmOf, membersOf, place, rowsOf } from "./crew.ts";
 import { clean } from "./shell.ts";
 
 const NAMES = ["One", "Three", "Two"];
@@ -57,6 +57,54 @@ for (const isFirst of [true, false])
       assert.deepEqual(sorted(items), NAMES);
     });
   });
+
+test("a request that the end of the database leaves without an answer hears it, and the log has a line", async (t) => {
+  const { use } = await place(t);
+  const lines: string[] = [];
+  t.mock.method(console, "error", (...said: unknown[]) => {
+    lines.push(said.join(" "));
+  });
+  const origin = "http://crm.example";
+  await use(async (db) => {
+    const { token } = await membersOf(db, LOCAL, (all) => all.add("Alex"));
+    const { fetch } = application(db, origin);
+    const ask = async (path: string, method = "GET") => {
+      const init = {
+        ...{ method, body: method === "GET" ? null : '{"name":"Noor"}' },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      };
+      const answer = await fetch(new Request(`${origin}${path}`, init));
+      return [answer.status, (await answer.json()).code];
+    };
+    assert.deepEqual(await ask("/v1/me"), [200, undefined]);
+    // Somebody else holds the organization and never lets go, so this one cannot end.
+    const began = Promise.withResolvers<void>();
+    const held = rowsOf(db, LOCAL).write(() => {
+      began.resolve();
+      return new Promise<never>(() => {});
+    });
+    const stuck = assert.rejects(held);
+    await began.promise;
+    const cut = ask("/v1/people", "POST");
+    await db.close();
+    assert.deepEqual(await cut, [503, "closed"]);
+    await stuck;
+    assert.deepEqual(await ask("/v1/people/secret-id?q=secret"), [
+      503,
+      "closed",
+    ]);
+    assert.deepEqual(await ask("/secret"), [503, "closed"]);
+  });
+  const told = lines.filter((line) => line.includes("was not answered"));
+  assert.equal(told.length, 3, lines.join("\n"));
+  assert.match(told[0] ?? "", /POST \/v1\/\S+ .*closed before it was done/);
+  assert.match(told[1] ?? "", /GET \/v1\/:kind\/:id .*the database is closed/);
+  assert.match(told[2] ?? "", /GET \(no route\) /);
+  assert.doesNotMatch(lines.join(), /secret|Noor/);
+});
 
 test("a program that never closes its database ends when its work is done", async (t) => {
   const { env, folder } = await place(t);

@@ -11,6 +11,7 @@ type Holds = Stored | Open;
 
 export class Database {
   readonly #bridge;
+  #isClosed = false;
   private constructor(place: Place) {
     this.#bridge = bridge(layerOf(place));
   }
@@ -26,8 +27,13 @@ export class Database {
   run<A, E>(work: Effect.Effect<A, E, Holds>): Promise<A> {
     return this.#bridge.run(work);
   }
+  /** Whether somebody called `close`. What began before can still be under way. */
+  get isClosed(): boolean {
+    return this.#isClosed;
+  }
   /** Takes nothing new, waits for what began, and closes. */
   close(): Promise<void> {
+    this.#isClosed = true;
     return this.#bridge.close();
   }
 }
