@@ -34,6 +34,7 @@ const aloud = async (command, args, cwd) => {
 
 await rm(stage, { recursive: true, force: true })
 await mkdir(join(stage, 'server'), { recursive: true })
+for (const file of ['LICENSE', 'NOTICE']) await cp(new URL(`../${file}`, import.meta.url), join(stage, file))
 await cp(join(out, 'THIRD-PARTY-LICENCES.txt'), join(stage, 'THIRD-PARTY-LICENCES.txt'))
 const made = await programs(['serve', 'move', 'place-here', 'backup', 'restore'])
 for (const [name, text] of made) await writeFile(join(stage, 'server', `${name}.js`), text)
@@ -136,7 +137,7 @@ const { stdout } = await run(
   ),
   files = stdout.trim().split('\n')
 const mayBe = [
-    /^\/app\/(package\.json|THIRD-PARTY-LICENCES\.txt)$/,
+    /^\/app\/(package\.json|LICENSE|NOTICE|THIRD-PARTY-LICENCES\.txt)$/,
     /^\/app\/server\/licence-key\.pem$/,
     /^\/app\/node_modules\//,
   ],

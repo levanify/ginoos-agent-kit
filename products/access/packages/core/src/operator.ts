@@ -18,7 +18,7 @@ import { type DatabaseFailed, refused } from "./errors.ts";
 import { type Database, type Later, type Mailer, type RealClock, Settings } from "./host.ts";
 import { answer, refuse, wrong } from "./http/answer.ts";
 import { OPERATOR_INPUTS, read } from "./inputs.ts";
-import { sameText } from "./tokens.ts";
+import { idFrom, sameText } from "./tokens.ts";
 
 export const OPERATOR_PATH = "/v1/operator/";
 
@@ -77,9 +77,17 @@ export const OPERATIONS: Record<OperatorOperation, { run: (body: unknown) => Wor
   ),
   organization: operation(
     "organization",
-    Effect.fnUntraced(function* ({ name }) {
+    Effect.fnUntraced(function* ({ name, reference }) {
       const by = yield* operator();
-      return { id: yield* createOrganization(by, name) };
+      if (!reference) return { id: yield* createOrganization(by, name) };
+      const id = yield* idFrom("org", reference);
+      // Made before, or by somebody who asked at the same moment.
+      yield* Effect.catchIf(
+        createOrganization(by, name, id),
+        (error) => error._tag === "AccessRefused" && error.code === "conflict",
+        () => Effect.void,
+      );
+      return { id };
     }),
   ),
   invite: operation(

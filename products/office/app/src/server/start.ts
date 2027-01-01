@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import { CannotStart, localFolder, startLocally } from '@office/server/effect'
 import { peopleHere } from './people.ts'
-import { builtApp, command, notStarted, report, run, tell } from './run.ts'
+import { builtApp, report, run, tell } from './run.ts'
 import { environment, artifactProviders, filledIn, rustEngineIn, textOf, workerMemoryIn } from './settings.ts'
 import { trialIn } from './trial.ts'
 
@@ -30,15 +30,13 @@ const start = Effect.gen(function* () {
             tell,
           )
   const port = Number(filledIn(here, 'PORT') ?? 4100)
-  run(
-    yield* startLocally({
-      ...providers,
-      port,
-      people: yield* peopleHere(here, { address: `http://localhost:${port}`, files: `${localFolder()}files` }),
-      appFolder,
-      report,
-      ...(plans === undefined ? {} : { plans }),
-    }),
-  )
+  return yield* startLocally({
+    ...providers,
+    port,
+    people: yield* peopleHere(here, { address: `http://localhost:${port}`, files: `${localFolder()}files` }),
+    appFolder,
+    report,
+    ...(plans === undefined ? {} : { plans }),
+  })
 })
-command(start, notStarted)
+run(start)

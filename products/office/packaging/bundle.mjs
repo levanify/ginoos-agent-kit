@@ -35,7 +35,7 @@ await writeFile(join(folder, 'compose.yaml'), selected)
 for (const file of ['start.sh', 'backup.sh', 'restore.sh']) await cp(join(here, 'container', file), join(folder, file))
 for (const file of ['try.mjs', 'tried.mjs', 'talk.mjs']) await cp(join(here, file), join(folder, 'tools', file))
 await cp(join(here, '../docs/guide'), join(folder, 'guide'), { recursive: true })
-await cp(join(here, '../LICENSE'), join(folder, 'LICENSE'))
+for (const file of ['LICENSE', 'NOTICE']) await cp(join(here, '..', file), join(folder, file))
 await cp(join(out, 'THIRD-PARTY-LICENCES.txt'), join(folder, 'THIRD-PARTY-LICENCES.txt'))
 await writeFile(
   join(folder, 'settings/README.txt'),

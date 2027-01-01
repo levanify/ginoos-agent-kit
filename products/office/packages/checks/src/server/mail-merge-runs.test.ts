@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { isRefusal, type Refusal } from '@office/core'
 import { unpackFiles } from '@office/ooxml'
 import { fileWorkers, joinedTypes, type Reply, type ServerOptions } from '@office/server'
@@ -18,11 +19,9 @@ const people = (count: number) => Array.from({ length: count }, (_, i) => ({ val
 async function started() {
   const place = await makePlace(),
     types = await joinedTypes(fonts),
-    groups: Group[] = [],
-    first = openOffice(place)
+    groups: Group[] = []
   let runs = 0
-  const { port } = await first.listen({ port: 0 })
-  await first.close()
+  const port = await freePort()
   const open = async () => {
     const inner = fileWorkers(fonts, () => undefined, { seconds: 300, secondsToStart: 300 })
     const workshop: Workshop = {

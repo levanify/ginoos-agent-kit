@@ -2,7 +2,7 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: caa28c3d0a28fb5b -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: 1370a9028cb98444 -->
 
 # Access: everything it offers
 
@@ -14,9 +14,9 @@ Each entry has a test that uses it. [catalogue.json](https://github.com/levanify
 
 What the server answers: your own code, its own pages, and signing in.
 
-- `GET /`
 - `GET /.well-known/oauth-authorization-server`
 - `GET /.well-known/openid-configuration`
+- `GET /`
 - `GET /account`
 - `GET /agents`
 - `GET /agents/allow`
@@ -197,9 +197,9 @@ What the packages export.
 What you can run in a terminal.
 
 - `agent-access connect`
-- `agent-access disconnect`
 - `agent-access list`
-- `agent-access new-secret`
+- `agent-access update`
 - `agent-access permit`
 - `agent-access standard`
-- `agent-access update`
+- `agent-access new-secret`
+- `agent-access disconnect`

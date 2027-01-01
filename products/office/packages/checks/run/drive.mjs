@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
+import { freePort } from '@agent-kit/testing'
 import { scratchDatabase, startLocalDatabase, startServer } from '@office/server'
 import { chromium } from 'playwright-core'
 import { builtPage } from '../src/beside-chat/built-pages.ts'
@@ -62,16 +63,7 @@ const appFolder = await builtPage('app'),
   folder = await mkdtemp(join(tmpdir(), 'office-drive-'))
 const local = await startLocalDatabase(),
   database = await scratchDatabase(local.owner, local.password, () => undefined)
-const port = await new Promise((done, not) => {
-  import('node:net').then(({ createServer }) => {
-    const probe = createServer()
-    probe.once('error', not)
-    probe.listen(0, () => {
-      const { port: free } = probe.address()
-      probe.close(() => done(free))
-    })
-  }, not)
-})
+const port = await freePort()
 const address = `http://localhost:${port}`,
   company = examplePeople(address),
   people = [company.joins('Ada', 'admin'), company.joins('Ben')]

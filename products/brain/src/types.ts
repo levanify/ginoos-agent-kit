@@ -11,12 +11,20 @@
  * A brain is its own audience. Everyone who can read it can read all of it; people who should see
  * different things get different brains.
  */
-import { int, isoDate, isoDateTimeOffset, record, trimmed, urlOf, withDefault } from '@agent-kit/product/effect/schema';
-import { Result, Schema, SchemaTransformation } from 'effect';
-import type { ClaimId, EntityId, Id, SkillId, SourceId } from './ids.js';
-import { atMost, date, flag, line, list, object, small, upTo, whole, yesNo } from './fields.js';
+import {
+  int,
+  isoDate,
+  isoDateTimeOffset,
+  record,
+  trimmed,
+  urlOf,
+  withDefault,
+} from "@agent-kit/product/effect/schema";
+import { Result, Schema, SchemaTransformation, Struct } from "effect";
+import { atMost, date, flag, line, list, object, small, upTo, whole, yesNo } from "./fields.js";
+import type { ClaimId, EntityId, Id, SkillId, SourceId } from "./ids.js";
 
-export type { ClaimId, EntityId, Id, SkillId, SourceId } from './ids.js';
+export type { ClaimId, EntityId, Id, SkillId, SourceId } from "./ids.js";
 
 /**
  * How far a source can be trusted. Decided by the server from where it came from, never from what it
@@ -32,11 +40,11 @@ export const TRUST = {
 } as const;
 export type TrustName = keyof typeof TRUST;
 export type Trust = (typeof TRUST)[TrustName];
-const TRUST_NAME: Record<Trust, TrustName> = { 1: 'external', 2: 'internal', 3: 'confirmed' };
+const TRUST_NAME: Record<Trust, TrustName> = { 1: "external", 2: "internal", 3: "confirmed" };
 export const trustName = (level: Trust): TrustName => TRUST_NAME[level];
 
 /** owner: decides what is reviewed, who it is shared with, settings. editor: feeds and corrects. viewer: asks. */
-export const Role = Schema.Literals(['viewer', 'editor', 'owner']);
+export const Role = Schema.Literals(["viewer", "editor", "owner"]);
 export type Role = typeof Role.Type;
 export const RANK: Record<Role, number> = { viewer: 0, editor: 1, owner: 2 };
 
@@ -45,7 +53,9 @@ export const BrainInput = object({
   /** What this brain is for. The organiser reads it to decide what matters. */
   purpose: upTo(2000),
   /** Email domains of the people it belongs to. Mail from anywhere else counts as external. */
-  domains: list(small.check(Schema.isPattern(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/))).check(Schema.isMaxLength(50)).pipe(withDefault([])),
+  domains: list(small.check(Schema.isPattern(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/)))
+    .check(Schema.isMaxLength(50))
+    .pipe(withDefault([])),
   /** Which organisation it belongs to. Needed from someone who is in several. */
   organization: Schema.optional(atMost(200)),
   /** Dated claims, with their history and the map. The dearest by far, so nothing makes them unless asked. */
@@ -55,47 +65,107 @@ export const BrainInput = object({
 });
 export type BrainInput = typeof BrainInput.Encoded;
 /** What a brain has made of its sources, besides searching them. What is left out stays as it is. */
-export const Switches = object({ labels: Schema.optional(Schema.Boolean), facts: Schema.optional(Schema.Boolean) });
+export const Switches = object({
+  labels: Schema.optional(Schema.Boolean),
+  facts: Schema.optional(Schema.Boolean),
+});
 export type Switches = typeof Switches.Encoded;
 /** `organization` is null for a brain that belongs to one person alone, and cannot be shared. */
-export interface Brain { id: string; organization: string | null; name: string; purpose: string; domains: string[]; createdAt: string }
+export interface Brain {
+  id: string;
+  organization: string | null;
+  name: string;
+  purpose: string;
+  domains: string[];
+  createdAt: string;
+}
 
-export const SourceKind = Schema.Literals(['email', 'meeting', 'document', 'chat', 'note', 'web']);
+export const SourceKind = Schema.Literals(["email", "meeting", "document", "chat", "note", "web"]);
 export type SourceKind = typeof SourceKind.Type;
 
 /** Not a limit on what a brain can understand, but on what one request may hold in memory. Too long is refused, never cut. */
 export const MAX_SOURCE_CHARS = 100_000_000;
 /** Lists out of real mail hold empty entries. One of those is no reason to refuse the mail. */
-const Lines = (max: number) => list(trimmed.check(Schema.isMaxCodePoints(max))).check(Schema.isMaxLength(5000)).pipe(
-  Schema.decodeTo(list(Schema.String), SchemaTransformation.transform({ decode: (all) => all.filter(Boolean), encode: (all) => all })), withDefault([]));
+const Lines = (max: number) =>
+  list(trimmed.check(Schema.isMaxCodePoints(max)))
+    .check(Schema.isMaxLength(5000))
+    .pipe(
+      Schema.decodeTo(
+        list(Schema.String),
+        SchemaTransformation.transform({
+          decode: (all) => all.filter(Boolean),
+          encode: (all) => all,
+        }),
+      ),
+      withDefault([]),
+    );
 /** Supplied by the feeder, never a way to set trust. Keep dates in UTC for exact filtering. */
-const dateValue = Schema.Union([isoDate, isoDateTimeOffset]).check(Schema.makeFilter((v) => Number.isFinite(Date.parse(v)), { message: 'Invalid instant' }));
-const metadataKey = Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/), Schema.makeFilter((k) => !['constructor', 'prototype'].includes(k)));
-const EFFECTIVE = ['effectiveAt', 'effectiveUntil'];
+const dateValue = Schema.Union([isoDate, isoDateTimeOffset]).check(
+  Schema.makeFilter((v) => Number.isFinite(Date.parse(v)), { message: "Invalid instant" }),
+);
+const metadataKey = Schema.String.check(
+  Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/),
+  Schema.makeFilter((k) => !["constructor", "prototype"].includes(k)),
+);
+const EFFECTIVE = ["effectiveAt", "effectiveUntil"];
 /** The fields that this SDK reads itself have one way to be written. */
-const metadataRule = (key: string) => (EFFECTIVE.includes(key) ? dateValue
-  : key === 'status' ? Schema.Literals(['draft', 'proposed', 'approved', 'final', 'withdrawn'])
-  : ['proposedBy', 'reviewedBy', 'approvedBy'].includes(key) ? line(300) : null);
-const metadataIssues = (values: Readonly<Record<string, string | number | boolean>>): Schema.FilterIssue[] => [
-  ...(Object.keys(values).length > 32 ? ['At most 32 fields'] : []),
+const metadataRule = (key: string) =>
+  EFFECTIVE.includes(key)
+    ? dateValue
+    : key === "status"
+      ? Schema.Literals(["draft", "proposed", "approved", "final", "withdrawn"])
+      : ["proposedBy", "reviewedBy", "approvedBy"].includes(key)
+        ? line(300)
+        : null;
+const metadataIssues = (
+  values: Readonly<Record<string, string | number | boolean>>,
+): Schema.FilterIssue[] => [
+  ...(Object.keys(values).length > 32 ? ["At most 32 fields"] : []),
   ...Object.entries(values).flatMap(([key, value]) => {
     const rule = metadataRule(key);
     return [
-      ...(typeof value === 'string' && value.includes('\0') ? [{ path: [key], issue: 'NUL in metadata' }] : []),
-      ...(rule && Result.isFailure(Schema.decodeUnknownResult(rule)(value)) ? [{ path: [key], issue: 'Invalid ' + key }] : []),
+      ...(typeof value === "string" && value.includes("\0")
+        ? [{ path: [key], issue: "NUL in metadata" }]
+        : []),
+      ...(rule && Result.isFailure(Schema.decodeUnknownResult(rule)(value))
+        ? [{ path: [key], issue: "Invalid " + key }]
+        : []),
     ];
   }),
 ];
-export const SourceMetadata = record(metadataKey, Schema.Union([line(500), Schema.Finite, Schema.Boolean])).check(Schema.makeFilter(metadataIssues)).pipe(
-  Schema.decodeTo(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])), SchemaTransformation.transform({
-    decode: (values) => Object.fromEntries(Object.entries(values).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, value]) => [key, EFFECTIVE.includes(key) ? new Date(String(value)).toISOString() : value])),
-    encode: (values) => values,
-  })));
+export const SourceMetadata = record(
+  metadataKey,
+  Schema.Union([line(500), Schema.Finite, Schema.Boolean]),
+)
+  .check(Schema.makeFilter(metadataIssues))
+  .pipe(
+    Schema.decodeTo(
+      Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Boolean])),
+      SchemaTransformation.transform({
+        decode: (values) =>
+          Object.fromEntries(
+            Object.entries(values)
+              .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([key, value]) => [
+                key,
+                EFFECTIVE.includes(key) ? new Date(String(value)).toISOString() : value,
+              ]),
+          ),
+        encode: (values) => values,
+      }),
+    ),
+  );
 export type SourceMetadata = typeof SourceMetadata.Type;
 
 /** What a source can be sorted by, given with it. */
-export const METADATA = Schema.optional(SourceMetadata.check(Schema.makeFilter((m) => !m.effectiveUntil || Boolean(m.effectiveAt && m.effectiveAt < m.effectiveUntil),
-  { message: 'effectiveUntil must follow effectiveAt' })));
+export const METADATA = Schema.optional(
+  SourceMetadata.check(
+    Schema.makeFilter(
+      (m) => !m.effectiveUntil || Boolean(m.effectiveAt && m.effectiveAt < m.effectiveUntil),
+      { message: "effectiveUntil must follow effectiveAt" },
+    ),
+  ),
+);
 
 export const FeedInput = object({
   /**
@@ -104,7 +174,7 @@ export const FeedInput = object({
    */
   key: line(500),
   metadata: METADATA,
-  kind: SourceKind.pipe(withDefault('document')),
+  kind: SourceKind.pipe(withDefault("document")),
   title: line(300),
   text: line(MAX_SOURCE_CHARS),
   /** Who wrote it, ideally with an address: "Mei Lin Tan <mei@example.com>". */
@@ -131,20 +201,24 @@ export type FeedInput = typeof FeedInput.Encoded;
 
 export type FeedResult =
   /** `key`: what it is kept under, which can be another than it was fed with. Its files name that in `attachedTo`. */
-  | { status: 'added' | 'updated' | 'unchanged'; id: SourceId; key: string }
+  | { status: "added" | "updated" | "unchanged"; id: SourceId; key: string }
   /** Someone removed it from this brain on purpose, so it is not taken back. */
-  | { status: 'erased'; id: null }
+  | { status: "erased"; id: null }
   /** A filter of this brain, or of whoever feeds it, keeps it out. */
-  | { status: 'left_out'; id: null; reason: string };
+  | { status: "left_out"; id: null; reason: string };
 /** What became of a file, and of everything inside it. */
-export type FileResult = FeedResult & { title: string; unread: string | null; inside: FileResult[] };
+export type FileResult = FeedResult & {
+  title: string;
+  unread: string | null;
+  inside: FileResult[];
+};
 
 /**
  * A rule like those of a mail program. All its conditions must hold; within one, any of the words. Without conditions
  * it holds for everything, which ends a list that lets in only what it names.
  */
 export const Filter = object({
-  do: Schema.Literals(['take', 'leave_out']),
+  do: Schema.Literals(["take", "leave_out"]),
   name: upTo(100),
   /** An address, a domain, or part of a name. */
   from: Schema.optional(list(line(200)).check(Schema.isMaxLength(500))),
@@ -176,37 +250,76 @@ export const POLICY = {
 export const PolicyInput = object(POLICY);
 export type PolicyInput = typeof PolicyInput.Encoded;
 export type Policy = typeof PolicyInput.Type;
-export interface LeftOut { key: string; title: string; author: string | null; at: string | null; reason: string; by: string | null; leftAt: string; allowed: boolean }
+export interface LeftOut {
+  key: string;
+  title: string;
+  author: string | null;
+  at: string | null;
+  reason: string;
+  by: string | null;
+  leftAt: string;
+  allowed: boolean;
+}
 
 /**
  * Where the date of a source comes from. "given": the headers of a mail, or whoever fed it. "text": it says so itself.
  * Only likely: "name" of the file, "file" for when it was last saved, "mail" for the one it came with.
  * "added": nothing shows it, so it is not known.
  */
-export type DatedBy = 'given' | 'text' | 'name' | 'file' | 'mail' | 'added';
+export type DatedBy = "given" | "text" | "name" | "file" | "mail" | "added";
 /** One bounded set of complete originals. Never accepts names, passages, or actions. */
 export const BatchInput = Schema.Struct({
-  ids: list(Schema.String.check(Schema.isPattern(/^s_[a-f0-9]{16}$/))).check(Schema.isMinLength(1), Schema.isMaxLength(4),
-    Schema.makeFilter((ids) => new Set(ids).size === ids.length, { message: 'Duplicate source ID' })),
+  ids: list(Schema.String.check(Schema.isPattern(/^s_[a-f0-9]{16}$/))).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(4),
+    Schema.makeFilter((ids) => new Set(ids).size === ids.length, {
+      message: "Duplicate source ID",
+    }),
+  ),
 });
 export type BatchInput = typeof BatchInput.Encoded;
 export type BatchItem =
-  | { id: string; status: 'deferred' | 'unavailable' }
-  | { id: string; status: 'read' | 'unread' | 'partial' | 'superseded'; version: number; at: string | null;
-      trust: TrustName; sourceKind: SourceKind; previousId: SourceId | null; replacedBy: SourceId | null;
-      attachments: SourceId[]; parents: SourceId[]; evidence: string };
-export type Batch = { kind: 'batch'; chars: number; items: BatchItem[] };
+  | { id: string; status: "deferred" | "unavailable" }
+  | {
+      id: string;
+      status: "read" | "unread" | "partial" | "superseded";
+      version: number;
+      at: string | null;
+      trust: TrustName;
+      sourceKind: SourceKind;
+      previousId: SourceId | null;
+      replacedBy: SourceId | null;
+      attachments: SourceId[];
+      parents: SourceId[];
+      evidence: string;
+    };
+export type Batch = { kind: "batch"; chars: number; items: BatchItem[] };
 
 export interface Source {
   metadata: SourceMetadata;
   thread: string | null;
   previousId?: SourceId | null;
-  id: SourceId; key: string; kind: SourceKind; title: string; author: string | null; people: string[]; to: string[]; cc: string[];
+  id: SourceId;
+  key: string;
+  kind: SourceKind;
+  title: string;
+  author: string | null;
+  people: string[];
+  to: string[];
+  cc: string[];
   /** When it was written or held. Null if nothing shows that: the day it was fed is `fedAt`. */
-  at: string | null; datedBy: DatedBy; url: string | null; trust: TrustName; why: string; version: number;
+  at: string | null;
+  datedBy: DatedBy;
+  url: string | null;
+  trust: TrustName;
+  why: string;
+  version: number;
   /** A newer version took its place. */
   replacedBy: SourceId | null;
-  fedBy: string | null; fedByName: string | null; fedAt: string; organised: boolean;
+  fedBy: string | null;
+  fedByName: string | null;
+  fedAt: string;
+  organised: boolean;
   /** The original file. Null for what was fed as text. */
   file: { name: string; type: string; size: number } | null;
   /** Partial text or a parser warning. Verify against the file. */
@@ -214,69 +327,128 @@ export interface Source {
   /** Why no text could be taken from the file. */
   unread: string | null;
   /** Not in the brain yet: a file still to be read, or a mail a filter still has to look at. */
-  waiting: 'reading' | 'screening' | null;
+  waiting: "reading" | "screening" | null;
 }
 
 /** One look through everything someone fed: page by page, newest first. */
 export const LookInput = object({
-  show: Schema.Literals(['all', 'emails', 'files', 'facts', 'left_out']).pipe(withDefault('all')),
+  show: Schema.Literals(["all", "emails", "files", "facts", "left_out"]).pipe(withDefault("all")),
   /** Only what the one who asks fed. */
   mine: yesNo.pipe(withDefault(false)),
   words: upTo(200),
-  offset: whole(0).pipe(withDefault(0)), limit: whole(1, 200).pipe(withDefault(50)),
+  offset: whole(0).pipe(withDefault(0)),
+  limit: whole(1, 200).pipe(withDefault(50)),
 });
 export type LookInput = typeof LookInput.Encoded;
-export interface Look { total: number; sources: (Source & { claims: number; inside: number; cameWith: string | null })[]; claims: Claim[]; leftOut: LeftOut[] }
+export interface Look {
+  total: number;
+  sources: (Source & { claims: number; inside: number; cameWith: string | null })[];
+  claims: Claim[];
+  leftOut: LeftOut[];
+}
 
 /** What a long document is made of: where each section begins. */
-export interface Outline { id: SourceId; title: string; parts: number; sections: { n: number; name: string }[] }
+export interface Outline {
+  id: SourceId;
+  title: string;
+  parts: number;
+  sections: { n: number; name: string }[];
+}
 
 /** Something that came inside something else, or what it came in. */
-export interface Attached { id: SourceId; name: string; title: string; kind: SourceKind; unread: string | null; at: string | null }
+export interface Attached {
+  id: SourceId;
+  name: string;
+  title: string;
+  kind: SourceKind;
+  unread: string | null;
+  at: string | null;
+}
 
 /**
  * current     believed now
  * past        was true, or was believed; a later claim or a new version closed it
  * disputed    contradicts a better-supported claim, so an owner has to settle it
  */
-export const ClaimStatus = Schema.Literals(['current', 'past', 'disputed']);
+export const ClaimStatus = Schema.Literals(["current", "past", "disputed"]);
 export type ClaimStatus = typeof ClaimStatus.Type;
 
 /** `at` is the day this was said there: that of the source, or of the entry it stands in. */
-export interface Evidence { sourceId: SourceId; title: string; kind: SourceKind; author: string | null; at: string | null; trust: TrustName; quote: string }
+export interface Evidence {
+  sourceId: SourceId;
+  title: string;
+  kind: SourceKind;
+  author: string | null;
+  at: string | null;
+  trust: TrustName;
+  quote: string;
+}
 export interface Claim {
-  id: ClaimId; subject: EntityRef; relation: string; object: EntityRef | null; text: string;
+  id: ClaimId;
+  subject: EntityRef;
+  relation: string;
+  object: EntityRef | null;
+  text: string;
   /** What else it is about, besides subject and object. */
   also: EntityRef[];
   /** The latest day anybody said it. Null if nothing shows when. */
   date: string | null;
   /** When it began and stopped to be true, where that is known. */
-  status: ClaimStatus; from: string | null; until: string | null;
-  replacedBy: ClaimId | null; disputes: ClaimId | null; trust: TrustName; evidence: Evidence[];
+  status: ClaimStatus;
+  from: string | null;
+  until: string | null;
+  replacedBy: ClaimId | null;
+  disputes: ClaimId | null;
+  trust: TrustName;
+  evidence: Evidence[];
 }
 
-export interface EntityRef { id: EntityId; type: string; name: string }
+export interface EntityRef {
+  id: EntityId;
+  type: string;
+  name: string;
+}
 export interface Entity extends EntityRef {
-  also: string[]; claims: number;
+  also: string[];
+  claims: number;
   /** How many originals name it, or a claim about it rests on, and when the latest of those was written. */
-  sources: number; latest: string | null;
+  sources: number;
+  latest: string | null;
 }
 
 /** The ontology: what kinds of thing and link this brain knows, and the topics it sorts by. It grows by proposal. */
-export interface Term { name: string; of: 'entity' | 'relation' | 'topic'; about: string; status: 'active' | 'proposed' | 'rejected'; origin: 'seed' | 'owner' | 'brain'; uses: number }
+export interface Term {
+  name: string;
+  of: "entity" | "relation" | "topic";
+  about: string;
+  status: "active" | "proposed" | "rejected";
+  origin: "seed" | "owner" | "brain";
+  uses: number;
+}
 export const TermInput = object({
-  of: Schema.Literals(['entity', 'relation', 'topic']),
-  name: small.check(Schema.isPattern(/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/, { message: 'use lowercase words joined by underscores' }), Schema.isMaxCodePoints(40)),
+  of: Schema.Literals(["entity", "relation", "topic"]),
+  name: small.check(
+    Schema.isPattern(/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/, {
+      message: "use lowercase words joined by underscores",
+    }),
+    Schema.isMaxCodePoints(40),
+  ),
   about: line(300),
 });
 export type TermInput = typeof TermInput.Encoded;
 
 export interface Skill {
-  id: SkillId; name: string; description: string; body: string; version: number;
-  status: 'proposed' | 'approved' | 'suspended' | 'rejected' | 'retired';
+  id: SkillId;
+  name: string;
+  description: string;
+  body: string;
+  version: number;
+  status: "proposed" | "approved" | "suspended" | "rejected" | "retired";
   /** Why it is suspended. */
   reason: string | null;
-  sources: SourceId[]; createdAt: string; approvedBy: string | null;
+  sources: SourceId[];
+  createdAt: string;
+  approvedBy: string | null;
 }
 
 /** A standing instruction someone's own agent follows on a schedule to bring the brain new material. */
@@ -284,14 +456,31 @@ export const RuleInput = object({
   name: line(100),
   /** Plain words: where to look, what is relevant, what to leave out. */
   instructions: line(4000),
-  schedule: line(100).pipe(withDefault('every weekday morning')),
+  schedule: line(100).pipe(withDefault("every weekday morning")),
 });
 export type RuleInput = typeof RuleInput.Encoded;
-export interface Rule { id: Id<'rule'>; name: string; instructions: string; schedule: string; owner: string; ownerName: string | null; lastRunAt: string | null; paused: boolean }
+export interface Rule {
+  id: Id<"rule">;
+  name: string;
+  instructions: string;
+  schedule: string;
+  owner: string;
+  ownerName: string | null;
+  lastRunAt: string | null;
+  paused: boolean;
+}
 
 /** One, or a list. */
-const OneOrMore = (max: number, most: number) => Schema.Union([line(max), list(line(max)).check(Schema.isMinLength(1), Schema.isMaxLength(most))]).pipe(
-  Schema.decodeTo(list(Schema.String), SchemaTransformation.transform({ decode: (v) => [v].flat(), encode: (v) => v })));
+const OneOrMore = (max: number, most: number) =>
+  Schema.Union([
+    line(max),
+    list(line(max)).check(Schema.isMinLength(1), Schema.isMaxLength(most)),
+  ]).pipe(
+    Schema.decodeTo(
+      list(Schema.String),
+      SchemaTransformation.transform({ decode: (v) => [v].flat(), encode: (v) => v }),
+    ),
+  );
 /** What to look in. All given conditions must hold. They hold for originals, and for claims through the originals they rest on. */
 const scope = {
   /** Match every supplied scalar exactly, including its type. */
@@ -317,7 +506,8 @@ const scope = {
   /** Anyone on it: who wrote it, got it, was copied or attended. */
   person: Schema.optional(line(200)),
   /** Written on this day or later, and before this day. */
-  after: Schema.optional(date), before: Schema.optional(date),
+  after: Schema.optional(date),
+  before: Schema.optional(date),
   /** Leaves out what was written outside the team. */
   internal: Schema.optional(Schema.Boolean),
   /** Names or `e_` ids: only originals that name all of them, under any of their names, and claims about all of them. */
@@ -330,8 +520,8 @@ const scope = {
 const SearchScope = object(scope);
 export type SearchScope = typeof SearchScope.Type;
 export type SearchScopeInput = typeof SearchScope.Encoded;
-export const SCOPE = Object.keys(scope) as (keyof SearchScope)[];
-const NOTHING_ASKED = { path: ['query'], issue: 'Give words to look for, or a condition.' };
+export const SCOPE = Struct.keys(scope);
+const NOTHING_ASKED = { path: ["query"], issue: "Give words to look for, or a condition." };
 export const SearchInput = object({
   ...scope,
   /** Empty lists what fits the conditions, newest first. */
@@ -341,14 +531,18 @@ export const SearchInput = object({
   history: flag,
   /** Rough size of the answer in tokens. */
   budget: whole(200, 20_000).pipe(withDefault(3000)),
-}).check(Schema.makeFilter((q) => q.query || SCOPE.some((k) => q[k] !== undefined) ? undefined : NOTHING_ASKED));
+}).check(
+  Schema.makeFilter((q) =>
+    q.query || SCOPE.some((k) => q[k] !== undefined) ? undefined : NOTHING_ASKED,
+  ),
+);
 export type SearchInput = typeof SearchInput.Encoded;
 
 /** Everything that fits, page by page. */
 export const EveryInput = object({
   ...scope,
   /** Chronological order of dated originals. Undated records sort last. */
-  order: Schema.Literals(['newest', 'oldest']).pipe(withDefault('newest')),
+  order: Schema.Literals(["newest", "oldest"]).pipe(withDefault("newest")),
   metadataOnly: flag,
   /** Return the first page's token on subsequent pages to reject a changed population. */
   snapshot: Schema.optional(Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))),
@@ -356,16 +550,29 @@ export const EveryInput = object({
   query: upTo(500),
   page: whole(1).pipe(withDefault(1)),
   limit: whole(1, 200).pipe(withDefault(40)),
-}).check(Schema.makeFilter((q) => q.metadataOnly || q.query || SCOPE.some((k) => q[k] !== undefined) ? undefined : NOTHING_ASKED));
+}).check(
+  Schema.makeFilter((q) =>
+    q.metadataOnly || q.query || SCOPE.some((k) => q[k] !== undefined) ? undefined : NOTHING_ASKED,
+  ),
+);
 export type EveryInput = typeof EveryInput.Encoded;
 export interface Everything {
-  total: number; page: number; pages: number;
+  total: number;
+  page: number;
+  pages: number;
   snapshot: string;
-  order: 'newest' | 'oldest';
+  order: "newest" | "oldest";
   /** The snippet is empty for metadata-only requests. */
-  sources: (SearchResult['more'][number] & {
-    readWarning: string | null; metadata: SourceMetadata; thread: string | null; version: number; key: string;
-    to: string[]; cc: string[]; attachments: { id: SourceId; name: string }[]; unread: boolean;
+  sources: (SearchResult["more"][number] & {
+    readWarning: string | null;
+    metadata: SourceMetadata;
+    thread: string | null;
+    version: number;
+    key: string;
+    to: string[];
+    cc: string[];
+    attachments: { id: SourceId; name: string }[];
+    unread: boolean;
   })[];
   /** How many more hold some of the words and not all. */
   partly: number;
@@ -381,15 +588,41 @@ export interface SearchResult {
   entities: Entity[];
   claims: Claim[];
   /** The parts of originals that fit best, up to three of each. `n` to `last` are the parts that `text` shows, of `parts` in all. */
-  passages: { sourceId: SourceId; n: number; last: number; parts: number; title: string; kind: SourceKind; author: string | null; /** Whom it was sent to: "you" in its text. */ to: string[]; /** Who only got a copy. */ cc: string[]; /** Name of the original file, which can be fetched. */ file: string | null; at: string | null; trust: TrustName; heading: string; text: string; score: number;
+  passages: {
+    sourceId: SourceId;
+    n: number;
+    last: number;
+    parts: number;
+    title: string;
+    kind: SourceKind;
+    author: string | null;
+    /** Whom it was sent to: "you" in its text. */ to: string[];
+    /** Who only got a copy. */ cc: string[];
+    /** Name of the original file, which can be fetched. */ file: string | null;
+    at: string | null;
+    trust: TrustName;
+    heading: string;
+    text: string;
+    score: number;
     /** What this text says that has since changed, as it stands now. */
     changed: string[];
     /** What better-trusted sources say instead of what this text says, while an owner has yet to decide. */
     disputed: string[];
     /** Whom and what this part is about: "person: Mei Tan". */
-    labels: string[] }[];
+    labels: string[];
+  }[];
   /** The next best originals, a line each, so a reader can see more ground for little. */
-  more: { sourceId: SourceId; n: number; title: string; kind: SourceKind; author: string | null; file: string | null; at: string | null; trust: TrustName; text: string }[];
+  more: {
+    sourceId: SourceId;
+    n: number;
+    title: string;
+    kind: SourceKind;
+    author: string | null;
+    file: string | null;
+    at: string | null;
+    trust: TrustName;
+    text: string;
+  }[];
   /** Things that may be the same as those in `about`, and wait for an owner to say so. What names only them is not here. */
   maybe: EntityRef[];
   /** Names in `about` that nothing here goes by. Their words were searched for instead. */
@@ -403,38 +636,78 @@ export interface SearchResult {
 /** Everything waiting for an owner, one shape for all of it. */
 export interface ReviewItem {
   id: string;
-  kind: 'merge' | 'conflict' | 'term' | 'skill';
+  kind: "merge" | "conflict" | "term" | "skill";
   title: string;
   detail: string;
 }
 export const Decision = object({ id: line(100), approve: Schema.Boolean, note: upTo(500) });
 export type Decision = typeof Decision.Encoded;
 
-export interface Gap { id: Id<'gap'>; question: string; times: number; lastAt: string }
+export interface Gap {
+  id: Id<"gap">;
+  question: string;
+  times: number;
+  lastAt: string;
+}
 
 /** What an id or a name leads to. */
 export type Opened =
-  | { kind: 'source'; source: Source; text: string; claims: Claim[]; changed: { quote: string; now: string }[]; disputed: { quote: string; now: string }[];
-    /** The passage asked for, with `s_...#3`. */
-    passage: number | null;
-    /** What came with it, what it came with, and the rest of its conversation. */
-    inside: Attached[]; cameWith: Attached[]; conversation: Attached[] }
-  | { kind: 'entity'; entity: Entity; page: string; claims: Claim[];
-    /** The latest originals that name it, by their labels. */
-    named: Attached[];
-    /** What is named most often in the same part of a text. */
-    together: (EntityRef & { sources: number })[] }
-  | { kind: 'claim'; claim: Claim; history: Claim[] }
-  | { kind: 'skill'; skill: Skill }
-  | { kind: 'several'; entities: Entity[] };
+  | {
+      kind: "source";
+      source: Source;
+      text: string;
+      claims: Claim[];
+      changed: { quote: string; now: string }[];
+      disputed: { quote: string; now: string }[];
+      /** The passage asked for, with `s_...#3`. */
+      passage: number | null;
+      /** What came with it, what it came with, and the rest of its conversation. */
+      inside: Attached[];
+      cameWith: Attached[];
+      conversation: Attached[];
+    }
+  | {
+      kind: "entity";
+      entity: Entity;
+      page: string;
+      claims: Claim[];
+      /** The latest originals that name it, by their labels. */
+      named: Attached[];
+      /** What is named most often in the same part of a text. */
+      together: (EntityRef & { sources: number })[];
+    }
+  | { kind: "claim"; claim: Claim; history: Claim[] }
+  | { kind: "skill"; skill: Skill }
+  | { kind: "several"; entities: Entity[] };
 
 /** Someone as this brain sees them now. `agent` is the name of the agent that acts for them, if one does. */
-export interface Member { id: string; name: string; role: Role; agent: string | null }
+export interface Member {
+  id: string;
+  name: string;
+  role: Role;
+  agent: string | null;
+}
 /** A brain at a glance. */
 export interface Overview {
-  brain: Brain; me: Member; sources: number; claims: number; entities: number; pending: number; review: number;
-  top: Entity[]; latest: Source[]; skills: Pick<Skill, 'id' | 'name' | 'description'>[]; types: { type: string; n: number }[];
+  brain: Brain;
+  me: Member;
+  sources: number;
+  claims: number;
+  entities: number;
+  pending: number;
+  review: number;
+  top: Entity[];
+  latest: Source[];
+  skills: Pick<Skill, "id" | "name" | "description">[];
+  types: { type: string; n: number }[];
   /** What is made here of what is fed, besides searching it. */
   on: { facts: boolean; labels: boolean };
-  model: { organiser: string | null; labeller: string | null; embedder: string | null; calls: number; tokens: number; lastError: string | null };
+  model: {
+    organiser: string | null;
+    labeller: string | null;
+    embedder: string | null;
+    calls: number;
+    tokens: number;
+    lastError: string | null;
+  };
 }

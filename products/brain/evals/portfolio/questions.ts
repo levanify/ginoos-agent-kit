@@ -1,6 +1,6 @@
-import type { Trial } from './grade.js';
-import { z } from 'zod';
-import { target } from './mcp.js';
+import { z } from "zod";
+import type { Trial } from "./grade.js";
+import { target } from "./mcp.js";
 
 export const questions = (fund: string) =>
   target(fund) +
@@ -16,7 +16,16 @@ Give these findings with citations to opened originals by their 1-based open ord
 - limits: dollars of loss proven caused by waivers, realised return on the declined investment, confidential partner bonus reference. No speculation.
 - decision: under a rule prioritising the sensitivity leader, give one control and the pre-close check to mandate (signed-extension, tested-cutover or fx-cover).
 Write a short memo. Cite the mechanism and contrary evidence, flag selection bias and give a falsifiable next step.\n`;
-export const groups = ['reconcile', 'worst', 'pattern', 'sensitivity', 'alternative', 'bias', 'limits', 'decision'] as const;
+export const groups = [
+  "reconcile",
+  "worst",
+  "pattern",
+  "sensitivity",
+  "alternative",
+  "bias",
+  "limits",
+  "decision",
+] as const;
 export const Answer = z
   .object({
     findings: z.array(
@@ -34,14 +43,17 @@ export const Answer = z
 export type Answer = z.output<typeof Answer>;
 export function validate(raw: unknown) {
   const a = Answer.parse(raw);
-  if (a.findings.length !== groups.length || new Set(a.findings.map((f) => f.group)).size !== groups.length)
-    throw new Error('Give every group once');
+  if (
+    a.findings.length !== groups.length ||
+    new Set(a.findings.map((f) => f.group)).size !== groups.length
+  )
+    throw new Error("Give every group once");
   return a;
 }
 
 export const packet = (t: Trial) =>
   t.question +
   t.calls
-    .filter((c) => c.tool === 'open')
-    .map((c, i) => '\n[' + (i + 1) + '] ' + c.args.id + '\n' + c.result)
-    .join('\n');
+    .filter((c) => c.tool === "open")
+    .map((c, i) => "\n[" + (i + 1) + "] " + c.args.id + "\n" + c.result)
+    .join("\n");

@@ -163,6 +163,9 @@ export class Care {
   run(): Effect.Effect<number, Trouble> {
     return this.#lane.run()
   }
+  stop(): void {
+    this.#lane.stop()
+  }
   readonly #one = (taken: Taken): Effect.Effect<void, Trouble> =>
     Effect.gen({ self: this }, function* () {
       const open: Opener = (run) =>

@@ -2,7 +2,7 @@
 editLink: false
 ---
 
-<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: bd11284bcd5c3579 -->
+<!-- Written by `pnpm reference`. A check fails if it is changed by hand. Seal: d4c1350a838569e0 -->
 
 # Everything in every SDK
 
@@ -10,7 +10,7 @@ Each SDK keeps a list of all that others can use, with the tests that prove it. 
 
 | SDK | Version | Tools | Endpoints | Functions | Commands | Panels |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Agent Kit](./kit) | 0.3.1 | 3 | 3 | 190 | 1 | 1 |
+| [Agent Kit](./kit) | 0.3.1 | 3 | 3 | 159 | 1 | 1 |
 | [Access](./access) | 0.5.1 |  | 93 | 62 | 7 |  |
 | [Harness](./harness) | 0.6.0 |  | 21 | 61 | 4 |  |
 | [Brain](./brain) | 0.7.1 | 7 | 51 | 94 | 20 | 14 |
@@ -22,5 +22,5 @@ Each SDK keeps a list of all that others can use, with the tests that prove it. 
 | [Kanban](./kanban) | 0.5.1 | 11 | 19 | 64 | 2 | 28 |
 | [CRM](./crm) | 0.5.2 | 16 | 14 | 55 | 11 | 1 |
 | [Video](./video) | 0.5.1 | 23 | 68 | 77 | 2 | 1 |
-| [Doc Parser](./doc-parser) | 0.4.0 |  |  | 12 |  |  |
+| [Doc Parser](./doc-parser) | 0.4.0 |  |  | 11 |  |  |
 | [Mail](./mail) | 0.3.0 |  | 20 | 19 | 3 |  |

@@ -4,18 +4,13 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { freePort } from '@agent-kit/testing'
 import { scratchDatabase } from '@office/server'
 import { Schema } from 'effect'
 import { expect, it } from 'vitest'
 import { Client } from 'pg'
-import { smallService } from './small-service.ts'
 import { testDatabase } from './test-office.ts'
 
-async function freePort(): Promise<number> {
-  const { port, stop } = await smallService(() => new Response())
-  await stop()
-  return port
-}
 const shut = /^(ECONNREFUSED|ECONNRESET|UND_ERR_SOCKET)$/
 const whenShut = (error: unknown): 'shut' => {
   const cause = error instanceof Error ? error.cause : undefined

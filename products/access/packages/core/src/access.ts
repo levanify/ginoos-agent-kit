@@ -22,9 +22,13 @@ export const route = Effect.fn("access.route")(function* (request: Request, auth
 });
 
 /** The error may quote what somebody sent, so only the server's own log gets it. */
-export const broken = Effect.fnUntraced(function* (error: unknown) {
+export const broken = Effect.fnUntraced(function* (request: Request, error: unknown) {
   yield* Console.error("Request failed:", error);
-  return yield* htmlPage(messagePage(500, "Something broke", "This is our fault. Try again soon."));
+  // The database may have saved it before the connection to it was lost.
+  const next = ["GET", "HEAD"].includes(request.method)
+    ? "Try again soon."
+    : "What you sent may have been saved, so look before you send it again.";
+  return yield* htmlPage(messagePage(500, "Something broke", `This is our fault. ${next}`));
 });
 
 /** Browsers then never ask for this server without encryption. */

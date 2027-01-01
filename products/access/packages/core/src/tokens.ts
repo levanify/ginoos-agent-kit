@@ -15,6 +15,10 @@ const random = (length: number) =>
 /** `org_k3v9…`: 20 characters of 36, about 103 bits. */
 export const newId = (prefix: string) => Effect.map(random(20), (text) => `${prefix}_${text}`);
 
+/** The same reference gives the same id, so that whoever asks twice makes one thing. */
+export const idFrom = (prefix: string, reference: string) =>
+  Effect.map(hashToken(`${prefix} ${reference}`), (hash) => `${prefix}_${hash.slice(0, 20)}`);
+
 /** For links, codes and keys. About 206 bits. */
 export const newToken = (prefix: string) => Effect.map(random(40), (text) => `${prefix}_${text}`);
 

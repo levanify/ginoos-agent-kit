@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { freePort } from '@agent-kit/testing'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { taking, actionClient, isRefusal, type OfficeActionClient } from '@office/core'
@@ -9,18 +10,7 @@ import { mixedPdf } from './mixed-pdf.cases.ts'
 import { protectedPdf, readingPdfs } from './ordinary-pdf.cases.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
-import {
-  headersOf,
-  startAt,
-  agentOf,
-  company,
-  good,
-  idIn,
-  joins,
-  makePlace,
-  openOffice,
-  type Caller,
-} from './test-office.ts'
+import { headersOf, startAt, agentOf, company, good, idIn, joins, makePlace, type Caller } from './test-office.ts'
 
 type Connect = (who: Caller) => OfficeActionClient
 const selection = 'pdf.render {"page":1,"scale":2,"region":{"x":5,"y":3,"width":50,"height":100}}'
@@ -36,9 +26,7 @@ function size(picture: string | undefined) {
 
 async function compare(surface: 'sdk' | 'http' | 'mcp', via: (address: string) => Connect) {
   const place = await makePlace(),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const address = 'http://127.0.0.1:' + port
   const setup = {
     files: join(place.folder, 'files'),

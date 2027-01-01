@@ -25,7 +25,9 @@ const example =
 class LetterRefused extends Schema.TaggedError<LetterRefused, { readonly brand: unique symbol }>()('LetterRefused', {
   message: Schema.String,
   status: Schema.Finite,
+  maybeTaken: Schema.Boolean,
 }) {}
+const unclear: readonly number[] = [408, 500, 502, 504]
 const sentBy =
   ({ address, from, secret }: typeof Sender.Type) =>
   ({ to, subject, text }: Letter): Promise<void> =>
@@ -40,7 +42,11 @@ const sentBy =
         Effect.flatMap(({ ok, status }) =>
           ok
             ? Effect.void
-            : new LetterRefused({ message: `The service that sends letters answered with ${status}`, status }),
+            : new LetterRefused({
+                message: `The service that sends letters answered with ${status}`,
+                status,
+                maybeTaken: unclear.includes(status),
+              }),
         ),
       ),
     )
