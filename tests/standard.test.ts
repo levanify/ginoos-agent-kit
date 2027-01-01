@@ -260,7 +260,9 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     /Let the job `check` run the check command/,
     ({ edit }) =>
       edit(".github/workflows/ci.yml", (text) =>
-        text.replace("    needs: [plan, part]\n", "").replace(GATE, "- run: true # pnpm check"),
+        text
+          .replace("    needs: [plan, part, proof]\n", "")
+          .replace(GATE, "- run: true # pnpm check"),
       ),
   ],
   "a required job that does not look at the others": [
