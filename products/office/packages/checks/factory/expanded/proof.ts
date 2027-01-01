@@ -63,6 +63,7 @@ export const reviewTest = (path: string): boolean =>
   [
     'packages/checks/src/factory/artifact-contracts.test.ts',
     'packages/checks/src/factory/command-history.test.ts',
+    'packages/checks/src/factory/in-a-subfolder.test.ts',
     'packages/checks/src/factory/permission-history.test.ts',
     'packages/checks/src/factory/edit-wording.test.ts',
     'packages/checks/src/factory/session-wording.test.ts',
