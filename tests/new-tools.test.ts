@@ -395,7 +395,7 @@ test("who loosens a rule for all code changes nothing else with it", () => {
   using _ = { [Symbol.dispose]: () => rmSync(top, { recursive: true, force: true }) };
   const git = (folder: string, ...args: string[]) =>
     execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.com", ...args], {
-      ...{ cwd: folder, encoding: "utf8", stdio: "pipe" },
+      ...{ cwd: folder, encoding: "utf8", stdio: "pipe", maxBuffer: 1e9 },
     });
   const files = git(here, "ls-files", "--cached", "--others", "--exclude-standard");
   for (const path of files.split("\n"))
