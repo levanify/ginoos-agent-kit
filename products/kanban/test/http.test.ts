@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Kanban } from "../dist/index.js";
 import { toolNames } from "../dist/tools.js";
-import { create, origin, project, setup } from "./support.ts";
+import { create, lastingPlace, origin, project, setup } from "./support.ts";
 
 test("everybody gets the files of the page, and only who is signed in the page", async (t) => {
   const { app, a } = await setup(t);
@@ -156,4 +157,102 @@ test("whoever watches the server learns whether the database answers", async (t)
   const ill = await health();
   assert.equal(ill.status, 503);
   assert.deepEqual(await ill.json(), { ok: false });
+});
+
+test("the end of the boards waits for the saves that began", async (t) => {
+  const place = await lastingPlace(t);
+  const first = await Kanban.open(place);
+  t.after(() => first.close());
+  const { post, a } = await setup(t, first);
+  const save = (key: string) =>
+    post(
+      "/api/commit",
+      { ...create(null), project: key },
+      { cookie: a.cookie },
+    );
+  const saves = ["ONE", "TWO", "THREE"].map(save);
+  const end = first.close();
+  // It comes too late, so it starts nothing.
+  const late = await save("LATE");
+  assert.equal(late.status, 500);
+  const statuses = (await Promise.all(saves)).map(({ status }) => status);
+  assert.deepEqual(statuses, [200, 200, 200]);
+  await end;
+
+  const second = await Kanban.open(place);
+  t.after(() => second.close());
+  const again = await setup(t, second);
+  const { projects: kept } = await (
+    await again.post("/api/projects", {}, { cookie: again.a.cookie })
+  ).json();
+  assert.deepEqual(kept.map(({ key }: { key: string }) => key).sort(), [
+    "ONE",
+    "THREE",
+    "TWO",
+  ]);
+  await second.close();
+});
+
+test("a request that never ends does not hold up the end for ever, and gets an answer", async (t) => {
+  const { app, db, people, agent, post } = await setup(t);
+  const { headers } = agent(["read", "write"]);
+  people.who = () => new Promise(() => undefined);
+  people.agent = () => new Promise(() => undefined);
+  const logged: string[] = [];
+  for (const level of ["log", "error"] as const)
+    t.mock.method(console, level, (...said: unknown[]) => {
+      logged.push(said.join(" "));
+    });
+  const page = app.request(origin + "/");
+  const unknown = app.request(origin + "/words-of-somebody");
+  const message = {
+    ...{ jsonrpc: "2.0", id: 7, method: "tools/call" },
+    params: { name: "commit", arguments: create(null) },
+  };
+  const calls = [message, [message, { ...message, id: 8 }]].map((body) =>
+    post("/mcp", body, headers),
+  );
+  let sent = 0;
+  const endless = app.fetch(
+    new Request(origin + "/mcp", {
+      ...{ method: "POST", headers, duplex: "half" },
+      body: new ReadableStream({
+        pull(body) {
+          sent += 1;
+          body.enqueue(new Uint8Array(64 * 1024));
+        },
+      }),
+    }),
+  );
+  await db.close();
+
+  assert.equal((await page).status, 500);
+  assert.equal((await unknown).status, 500);
+  for (const answer of await Promise.all([...calls, endless])) {
+    assert.equal(answer.status, 500);
+    assert.deepEqual(await answer.json(), {
+      ...{ status: 500, error: "internal" },
+      message: "It may have been saved. Look before you send it again.",
+    });
+  }
+  // Nobody reads a body that is not needed any more.
+  assert(sent < 10, `${sent} parts were read`);
+  const cut = logged.filter((line) => line.includes("was cut"));
+  const named = ["GET / ", "GET another address ", "POST /mcp "];
+  assert.deepEqual(
+    named.map((name) => cut.filter((line) => line.includes(name)).length),
+    [1, 1, 3],
+  );
+  assert.doesNotMatch(logged.join("\n"), /words-of-somebody/);
+});
+
+test("a body that somebody holds already gets an answer", async (t) => {
+  const { app, agent } = await setup(t);
+  const { headers } = agent(["read"]);
+  const request = new Request(origin + "/mcp", {
+    ...{ method: "POST", headers, body: "{}" },
+  });
+  request.body?.getReader();
+  const { status } = await app.fetch(request);
+  assert(status >= 400, String(status));
 });

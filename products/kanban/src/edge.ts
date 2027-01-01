@@ -301,3 +301,28 @@ export const kanbanApp = (origin: string) => {
       request.method === "HEAD" ? new Response(null, response) : response,
   });
 };
+
+/**
+ * The answer to a request that the end of the boards cut. That is after ten seconds: eight for what is under way, and
+ * two for the database. It does not read the body, which may never end.
+ */
+export const cutOff = Effect.fnUntraced(function* (
+  { method, url }: Request,
+  paths: readonly string[],
+) {
+  const { broken, json } = kanban.refusals;
+  const { pathname } = new URL(url);
+  // Another path could be somebody's words.
+  const path = paths.includes(pathname) ? pathname : "another address";
+  yield* Effect.logError(
+    `${method} ${path} was cut: the boards closed before it was done`,
+  );
+  const no =
+    path === "/mcp"
+      ? {
+          ...broken,
+          message: "It may have been saved. Look before you send it again.",
+        }
+      : broken;
+  return Response.json(json(no), { status: no.status });
+});

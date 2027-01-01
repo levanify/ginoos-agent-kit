@@ -7,15 +7,7 @@ import {
   reading,
   sayRefusal,
 } from "@agent-kit/product/effect";
-import {
-  Context,
-  DateTime,
-  Effect,
-  Layer,
-  type Redacted,
-  Result,
-  Schema,
-} from "effect";
+import { DateTime, Effect, Layer, type Redacted, Result, Schema } from "effect";
 import {
   Boards,
   membership,
@@ -146,21 +138,26 @@ const check = <T>({ safeParse }: Checker<T>, value: unknown) =>
 const openEdge = (url: string, options: OpenOptions) =>
   bridge(boardsIn(url, options), { rejects });
 
-/** For `application`, which works with the boards that a host has open. The package does not export it. */
-export let boardsOf: (db: Kanban) => Layer.Layer<Boards>;
+const closed = Effect.die(new Error("These boards are closed"));
+/** What is asked of boards after their end. */
+const closedBoards = Boards.of({ ping: closed, in: () => closed });
+/**
+ * For `application`, whose requests are work of the boards that a host has open: `close` waits for them. One that
+ * comes later finds closed boards. The package does not export it.
+ */
+export let runOn: <A>(
+  db: Kanban,
+  work: Effect.Effect<A, never, Boards>,
+) => Promise<A>;
 /** Sessions are constructed by the trusted host, never from request bodies. */
 export class Kanban {
   #edge: ReturnType<typeof openEdge>;
   #isClosed = false;
   static {
-    boardsOf = (db) =>
-      Layer.effect(
-        Boards,
-        Effect.map(
-          Effect.promise(() => db.#edge.runtime.context()),
-          Context.get(Boards),
-        ),
-      );
+    runOn = (db, work) =>
+      db.#isClosed
+        ? Effect.runPromise(Effect.provideService(work, Boards, closedBoards))
+        : db.#edge.run(work);
   }
   private constructor(edge: ReturnType<typeof openEdge>) {
     this.#edge = edge;

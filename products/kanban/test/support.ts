@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { TestContext } from "node:test";
 import type { Api, Scope } from "@agent-access/client";
 import { pretendPeople } from "@agent-access/client/testing";
@@ -18,8 +21,19 @@ export async function openKanban(t: TestContext) {
   return db;
 }
 
+/** A place that can be opened again after it was closed: a folder, or the server in TEST_DATABASE_URL. */
+export async function lastingPlace(t: TestContext) {
+  const { url, remove } = await testDatabase();
+  const folder = mkdtempSync(join(tmpdir(), "kanban-"));
+  t.after(async () => {
+    await remove();
+    rmSync(folder, { recursive: true });
+  });
+  return url === "memory:" ? join(folder, "boards") : url;
+}
+
 /** The server with two organizations. Anna is in both, Bob in the first and Carla in the second. */
-export async function setup(t: TestContext) {
+export async function setup(t: TestContext, given?: Kanban) {
   const people = pretendPeople({
     origin,
     resource: origin + "/mcp",
@@ -42,7 +56,7 @@ export async function setup(t: TestContext) {
     asked.push(input);
     return call(operation, input);
   }) as typeof people.call;
-  const db = await openKanban(t);
+  const db = given ?? (await openKanban(t));
   const kanban = application(db, people, origin);
   const app = {
     ...kanban,
