@@ -1,12 +1,14 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { providerOf } from "@agent-sites/core";
+import { type Blobs, providerOf } from "@agent-sites/core";
 import { conformance } from "@agent-sites/core/testing";
-import { ConfigProvider, Effect, Redacted } from "effect";
+import { ConfigProvider, Effect, Exit, Fiber, Redacted } from "effect";
+import { TestClock } from "effect/testing";
 import { expect, test } from "vitest";
 import { azureBlobs } from "../src/blobs/azure.ts";
 import { awsCredentials, s3Blobs } from "../src/blobs/s3.ts";
 import { readS3Account } from "../src/settings.ts";
+import { type Fault, faulty, moveUntil } from "./faults.ts";
 import { createBucket, needs, s3Keys, sqliteHarness } from "./support.ts";
 
 const endpoint = needs("TEST_S3_ENDPOINT", "S3");
@@ -37,6 +39,60 @@ if (azurite)
       ),
     ),
   );
+
+/** What `ask` gives while the storage has this fault, on a clock that moves as far as it has to. */
+const during = (
+  storage: Awaited<ReturnType<typeof faulty>>,
+  faults: Fault[],
+  ask: Effect.Effect<unknown>,
+) =>
+  Effect.gen(function* () {
+    storage.faults.push(...faults);
+    const asking = yield* Effect.forkChild(Effect.exit(ask));
+    yield* moveUntil(() => asking.pollUnsafe() !== undefined);
+    return yield* Fiber.join(asking);
+  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise);
+const all = (blobs: Blobs["Service"]) => [
+  blobs.put("site/file", new Uint8Array([1])),
+  blobs.get("site/file"),
+  blobs.delete(["site/file"]),
+];
+
+test("S3 that is silent, cuts the connection or refuses holds up nothing for ever", async () => {
+  const storage = await faulty((_, response) => response.end("file"));
+  const blobs = s3Blobs(
+    { bucket: "files", region: "us-east-1", endpoint: storage.url },
+    Effect.succeed({ accessKeyId: "key", secretAccessKey: Redacted.make("secret") }),
+  );
+  for (const ask of all(blobs)) {
+    for (const fault of ["silent", "half"] as const)
+      expect(String(await during(storage, [fault], ask))).toMatch(/no complete answer within/);
+    expect(String(await during(storage, ["refused"], ask))).toMatch(/403 AccessDenied/);
+    for (const fault of ["cut", "busy"] as const)
+      expect(Exit.isSuccess(await during(storage, [fault], ask))).toBe(true);
+    expect(Exit.isFailure(await during(storage, ["cut", "cut", "cut"], ask))).toBe(true);
+  }
+  storage.close();
+});
+
+test("Azure that is silent holds up nothing for ever, also not the start", async () => {
+  const storage = await faulty((_, response) => response.writeHead(201).end());
+  const key = Buffer.from("key").toString("base64");
+  const open = azureBlobs(
+    {
+      connectionString: Redacted.make(
+        `DefaultEndpointsProtocol=http;AccountName=a;AccountKey=${key};BlobEndpoint=${storage.url}/a;`,
+      ),
+    },
+    "files",
+  );
+  const late = /no complete answer within/;
+  expect(String(await during(storage, ["silent"], open))).toMatch(late);
+  for (const ask of all(await Effect.runPromise(open)))
+    for (const fault of ["silent", "half"] as const)
+      expect(String(await during(storage, [fault], ask))).toMatch(late);
+  storage.close();
+});
 
 test("the role of an ECS task is fetched once, reused, and replaced before it expires", async () => {
   let served = 0;
