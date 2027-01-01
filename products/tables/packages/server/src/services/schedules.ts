@@ -25,69 +25,61 @@ export class Schedules extends Context.Service<
     /** When the next one is due that is not due yet. */
     readonly next: Effect.Effect<number | undefined, DatabaseError>;
   }
->()("tables/Schedules") {
-  static readonly layer = Layer.effect(
-    Schedules,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        time = yield* Time;
-      return Schedules.of({
-        follow: Effect.fnUntraced(function* (base, { workflows }) {
-          const rows = yield* db.all("SELECT workflow, plan FROM schedules WHERE base = $1", [
-              base,
-            ]),
-            known = new Map(rows.map(({ workflow, plan }) => [String(workflow), String(plan)]));
-          for (const workflow of Object.values(workflows)) {
-            const plan = planOf(workflow);
-            if (plan === undefined) continue;
-            const text = JSON.stringify(plan),
-              isSame = known.get(workflow.id) === text;
-            known.delete(workflow.id);
-            if (!isSame)
-              yield* db.run(
-                `INSERT INTO schedules VALUES ($1, $2, $3, $4)
-                 ON CONFLICT (base, workflow) DO UPDATE SET plan = excluded.plan, next = excluded.next`,
-                [base, workflow.id, text, nextAfter(plan, yield* time.now) ?? null],
-              );
-          }
-          if (known.size > 0)
-            yield* db.run("DELETE FROM schedules WHERE base = $1 AND workflow = ANY($2)", [
-              base,
-              [...known.keys()],
-            ]);
-        }),
-        due: Effect.gen(function* () {
-          const rows = yield* db.all(
-            `SELECT s.base, s.workflow FROM schedules s JOIN bases b ON b.id = s.base
-             WHERE s.next <= $1 AND b.deleted IS NULL ORDER BY s.next, s.base, s.workflow LIMIT 100`,
-            [yield* time.now],
-          );
-          return rows.map(({ base, workflow }) => ({
-            base: String(base),
-            workflow: String(workflow),
-          }));
-        }),
-        moveOn: Effect.fnUntraced(function* (base, workflow) {
-          const plan = planOf(workflow),
-            now = yield* time.now;
-          const moved = yield* db.run(
-            "UPDATE schedules SET next = $1 WHERE base = $2 AND workflow = $3 AND next <= $4",
-            [
-              (plan === undefined ? undefined : nextAfter(plan, now)) ?? null,
-              base,
-              workflow.id,
-              now,
-            ],
-          );
-          return moved > 0;
-        }),
-        next: Effect.gen(function* () {
-          const row = yield* db.one("SELECT min(next) AS next FROM schedules WHERE next > $1", [
-            yield* time.now,
+>()("@agent-tables/server/services/schedules") {}
+export const schedulesLayer = Layer.effect(
+  Schedules,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      time = yield* Time;
+    return Schedules.of({
+      follow: Effect.fnUntraced(function* (base, { workflows }) {
+        const rows = yield* db.all("SELECT workflow, plan FROM schedules WHERE base = $1", [base]),
+          known = new Map(rows.map(({ workflow, plan }) => [String(workflow), String(plan)]));
+        for (const workflow of Object.values(workflows)) {
+          const plan = planOf(workflow);
+          if (plan === undefined) continue;
+          const text = JSON.stringify(plan),
+            isSame = known.get(workflow.id) === text;
+          known.delete(workflow.id);
+          if (!isSame)
+            yield* db.run(
+              `INSERT INTO schedules VALUES ($1, $2, $3, $4)
+               ON CONFLICT (base, workflow) DO UPDATE SET plan = excluded.plan, next = excluded.next`,
+              [base, workflow.id, text, nextAfter(plan, yield* time.now) ?? null],
+            );
+        }
+        if (known.size > 0)
+          yield* db.run("DELETE FROM schedules WHERE base = $1 AND workflow = ANY($2)", [
+            base,
+            [...known.keys()],
           ]);
-          return typeof row?.next === "number" ? row.next : undefined;
-        }),
-      });
-    }),
-  );
-}
+      }),
+      due: Effect.gen(function* () {
+        const rows = yield* db.all(
+          `SELECT s.base, s.workflow FROM schedules s JOIN bases b ON b.id = s.base
+           WHERE s.next <= $1 AND b.deleted IS NULL ORDER BY s.next, s.base, s.workflow LIMIT 100`,
+          [yield* time.now],
+        );
+        return rows.map(({ base, workflow }) => ({
+          base: String(base),
+          workflow: String(workflow),
+        }));
+      }),
+      moveOn: Effect.fnUntraced(function* (base, workflow) {
+        const plan = planOf(workflow),
+          now = yield* time.now;
+        const moved = yield* db.run(
+          "UPDATE schedules SET next = $1 WHERE base = $2 AND workflow = $3 AND next <= $4",
+          [(plan === undefined ? undefined : nextAfter(plan, now)) ?? null, base, workflow.id, now],
+        );
+        return moved > 0;
+      }),
+      next: Effect.gen(function* () {
+        const row = yield* db.one("SELECT min(next) AS next FROM schedules WHERE next > $1", [
+          yield* time.now,
+        ]);
+        return typeof row?.next === "number" ? row.next : undefined;
+      }),
+    });
+  }),
+);

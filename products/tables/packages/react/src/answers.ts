@@ -22,7 +22,7 @@ export const signedIn = Schema.Struct({
   sendTo: Schema.Array(Schema.String).pipe(withDefault([])),
   canMail: Schema.Boolean.pipe(withDefault(false)),
   /** No limit is known without it. */
-  mostInFile: Schema.Number.pipe(withDefault(Number.POSITIVE_INFINITY)),
+  mostInFile: Schema.Finite.pipe(withDefault(Number.MAX_SAFE_INTEGER)),
   maps: Schema.optional(mapTiles),
 });
 export const keptFile = Schema.Struct({ file: heldFile });

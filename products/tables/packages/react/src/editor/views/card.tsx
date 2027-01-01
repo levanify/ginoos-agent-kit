@@ -49,7 +49,7 @@ export function Card({
       return value === undefined ? [] : [{ field, value }];
     });
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the name in a card is a button that does the same
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the name in a card is a button that does the same
     <article
       className="at-card"
       draggable={mayDrag}

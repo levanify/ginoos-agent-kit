@@ -336,7 +336,7 @@ function Week({
       }}
     >
       {left.map(({ day, count }) => (
-        // biome-ignore lint/a11y/useKeyWithClickEvents: the plus in the day does the same.
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the plus in the day does the same.
         <div
           key={day}
           className="at-day"
@@ -430,7 +430,7 @@ function Hours({
               ))}
             </div>
             {all.map((day) => (
-              // biome-ignore lint/a11y/useKeyWithClickEvents: the plus in the day does the same.
+              // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the plus in the day does the same.
               <div
                 key={day}
                 className="at-hours-day"

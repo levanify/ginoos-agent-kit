@@ -3,14 +3,14 @@ import { testLayer } from "@agent-kit/database/effect/testing";
 import { Deferred, Effect, Fiber, Layer, ManagedRuntime } from "effect";
 import { expect, test } from "vitest";
 import { closing } from "../test-server.ts";
-import { Turns } from "./turns.ts";
+import { Turns, turnsLayer } from "./turns.ts";
 
 const database = testLayer({
   name: "turns",
   migrations: ["CREATE TABLE notes (says TEXT NOT NULL)"],
 });
 function turns() {
-  const runtime = ManagedRuntime.make(Turns.layer.pipe(Layer.provideMerge(database)));
+  const runtime = ManagedRuntime.make(turnsLayer.pipe(Layer.provideMerge(database)));
   closing.push(() => runtime.dispose());
   return runtime;
 }

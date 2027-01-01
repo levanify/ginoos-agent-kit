@@ -289,7 +289,7 @@ function escaped(text: string): string {
     cut
       .toWellFormed()
       .replaceAll(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_")
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: these are the ones that XML cannot hold.
+      // oxlint-disable-next-line eslint/no-control-regex -- these are the ones that XML cannot hold.
       .replaceAll(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g, (letter) => {
         const code = letter.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
         return `_x${code}_`;

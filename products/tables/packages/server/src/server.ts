@@ -17,7 +17,7 @@ import { type GivenDatabase, layerOfGiven, problemWith } from "./services/given-
 import { Going } from "./services/going.ts";
 import { plainLog } from "./services/log.ts";
 import type { Mail } from "./services/mail.ts";
-import { Time } from "./services/time.ts";
+import { Time, timeLayer } from "./services/time.ts";
 
 /** The time, and a way to be woken later. Tests bring one of their own. */
 export interface Clock {
@@ -137,7 +137,7 @@ export function tablesLayer(
       Layer.mergeAll(
         ...([database, layerFrom(people)] as const),
         ...([
-          clock === undefined ? Time.layer : timeBy(clock),
+          clock === undefined ? timeLayer : timeBy(clock),
           Layer.succeed(Site, { origin, proxies, maps }),
         ] as const),
       ),

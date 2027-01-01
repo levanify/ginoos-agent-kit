@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, test, vi } from "vitest";
-import { Scripts } from "./scripts.ts";
+import { Scripts, scriptsLayer } from "./scripts.ts";
 
 const threads = vi.hoisted(() => ({ ended: 0 }));
 vi.mock("node:worker_threads", () => ({
@@ -28,7 +28,7 @@ test("scripts do not wait for ever for a thread that does not start", async () =
     return all.pollUnsafe() === undefined ? "still waiting" : yield* Fiber.join(all);
   });
   const answers = await Effect.runPromise(
-    Effect.provide(run, Layer.provideMerge(Scripts.layer, TestClock.layer())),
+    Effect.provide(run, Layer.provideMerge(scriptsLayer, TestClock.layer())),
   );
   expect(answers).toEqual(
     Array.from({ length: 3 }, () => ({ problem: "Scripts cannot run on this server" })),

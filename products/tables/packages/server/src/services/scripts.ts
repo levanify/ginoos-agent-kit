@@ -24,113 +24,108 @@ const problem = (problem: string): Ended => ({ answer: { problem }, isWell: fals
 export class Scripts extends Context.Service<
   Scripts,
   { readonly run: (script: Script) => Effect.Effect<ScriptAnswer> }
->()("tables/Scripts") {
-  static readonly layer = Layer.effect(
-    Scripts,
-    Effect.gen(function* () {
-      const scope = yield* Effect.scope,
-        places = Semaphore.makeUnsafe(workers),
-        idle: Worker[] = [],
-        all = new Set<Worker>();
-      let isClosed = false;
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          isClosed = true;
-          for (const worker of all) void worker.terminate();
+>()("@agent-tables/server/services/scripts") {}
+export const scriptsLayer = Layer.effect(
+  Scripts,
+  Effect.gen(function* () {
+    const scope = yield* Effect.scope,
+      places = Semaphore.makeUnsafe(workers),
+      idle: Worker[] = [],
+      all = new Set<Worker>();
+    let isClosed = false;
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        isClosed = true;
+        for (const worker of all) void worker.terminate();
+      }),
+    );
+
+    const begin = Effect.gen(function* () {
+      const worker = new Worker(new URL("./script-worker.ts", import.meta.url), {
+        // Nothing of the server for a script that would get out of its engine.
+        env: {},
+        resourceLimits: { maxOldGenerationSizeMb: 128 },
+      });
+      all.add(worker);
+      // Waiting for a script does not keep the server from stopping.
+      worker.unref();
+      worker.once("exit", () => {
+        all.delete(worker);
+        const at = idle.indexOf(worker);
+        if (at >= 0) idle.splice(at, 1);
+      });
+      yield* Effect.callback<void>((resume) => {
+        worker.once("error", (error) =>
+          resume(Effect.logError("A thread for scripts stopped:", error)),
+        );
+        worker.once("exit", () => resume(Effect.void));
+      }).pipe(Effect.forkIn(scope, { startImmediately: true }));
+      return { worker, isNew: true };
+    });
+    const isReady = (worker: Worker) =>
+      Effect.callback<boolean>((resume) => {
+        worker.once("message", () => resume(Effect.succeed(true)));
+        worker.once("exit", () => resume(Effect.succeed(false)));
+      }).pipe(
+        Effect.timeoutOrElse({ duration: longestStart, orElse: () => Effect.succeed(false) }),
+      );
+    const ask = (worker: Worker, asked: ScriptAsked) =>
+      Effect.callback<Ended>((resume) => {
+        const heard = (answer: ScriptAnswer) => end({ answer, isWell: true }),
+          gone = () => end(problem("It needed too much memory")),
+          leave = () => {
+            worker.off("message", heard);
+            worker.off("exit", gone);
+          },
+          end = (ended: Ended) => {
+            leave();
+            resume(Effect.succeed(ended));
+          };
+        worker.on("message", heard);
+        worker.on("exit", gone);
+        worker.postMessage(asked);
+        return Effect.sync(leave);
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: mostTime + 500,
+          orElse: () => Effect.succeed(problem("It took longer than a second")),
         }),
       );
 
-      const begin = Effect.gen(function* () {
-        const worker = new Worker(new URL("./script-worker.ts", import.meta.url), {
-          // Nothing of the server for a script that would get out of its engine.
-          env: {},
-          resourceLimits: { maxOldGenerationSizeMb: 128 },
-        });
-        all.add(worker);
-        // Waiting for a script does not keep the server from stopping.
-        worker.unref();
-        worker.once("exit", () => {
-          all.delete(worker);
-          const at = idle.indexOf(worker);
-          if (at >= 0) idle.splice(at, 1);
-        });
-        yield* Effect.callback<void>((resume) => {
-          worker.once("error", (error) =>
-            resume(Effect.logError("A thread for scripts stopped:", error)),
-          );
-          worker.once("exit", () => resume(Effect.void));
-        }).pipe(Effect.forkIn(scope, { startImmediately: true }));
-        return { worker, isNew: true };
-      });
-      const isReady = (worker: Worker) =>
-        Effect.callback<boolean>((resume) => {
-          worker.once("message", () => resume(Effect.succeed(true)));
-          worker.once("exit", () => resume(Effect.succeed(false)));
-        }).pipe(
-          Effect.timeoutOrElse({ duration: longestStart, orElse: () => Effect.succeed(false) }),
-        );
-      const ask = (worker: Worker, asked: ScriptAsked) =>
-        Effect.callback<Ended>((resume) => {
-          const heard = (answer: ScriptAnswer) => end({ answer, isWell: true }),
-            gone = () => end(problem("It needed too much memory")),
-            leave = () => {
-              worker.off("message", heard);
-              worker.off("exit", gone);
-            },
-            end = (ended: Ended) => {
-              leave();
-              resume(Effect.succeed(ended));
-            };
-          worker.on("message", heard);
-          worker.on("exit", gone);
-          worker.postMessage(asked);
-          return Effect.sync(leave);
-        }).pipe(
-          Effect.timeoutOrElse({
-            duration: mostTime + 500,
-            orElse: () => Effect.succeed(problem("It took longer than a second")),
+    const runNow = (asked: ScriptAsked) =>
+      Effect.acquireUseRelease(
+        Effect.suspend(() => {
+          const worker = idle.pop();
+          return worker === undefined ? begin : Effect.succeed({ worker, isNew: false });
+        }),
+        ({ worker, isNew }) =>
+          Effect.gen(function* () {
+            // If it cannot even start, the next one would not either.
+            if (isNew && !(yield* isReady(worker)))
+              return problem("Scripts cannot run on this server");
+            return yield* ask(worker, asked);
           }),
-        );
-
-      const runNow = (asked: ScriptAsked) =>
-        Effect.acquireUseRelease(
-          Effect.suspend(() => {
-            const worker = idle.pop();
-            return worker === undefined ? begin : Effect.succeed({ worker, isNew: false });
+        ({ worker }, exit) =>
+          Effect.sync(() => {
+            if (exit._tag === "Success" && exit.value.isWell && all.has(worker)) idle.push(worker);
+            else {
+              all.delete(worker);
+              void worker.terminate();
+            }
           }),
-          ({ worker, isNew }) =>
-            Effect.gen(function* () {
-              // If it cannot even start, the next one would not either.
-              if (isNew && !(yield* isReady(worker)))
-                return problem("Scripts cannot run on this server");
-              return yield* ask(worker, asked);
-            }),
-          ({ worker }, exit) =>
-            Effect.sync(() => {
-              if (exit._tag === "Success" && exit.value.isWell && all.has(worker))
-                idle.push(worker);
-              else {
-                all.delete(worker);
-                void worker.terminate();
-              }
-            }),
-        );
-      return Scripts.of({
-        run: ({ code, input }) =>
-          places.withPermit(
-            Effect.suspend(() =>
-              isClosed
-                ? Effect.succeed({ problem: "The server is stopping" })
-                : Effect.map(
-                    runNow({ code, input: JSON.stringify(input) }),
-                    ({ answer }) => answer,
-                  ),
-            ),
+      );
+    return Scripts.of({
+      run: ({ code, input }) =>
+        places.withPermit(
+          Effect.suspend(() =>
+            isClosed
+              ? Effect.succeed({ problem: "The server is stopping" })
+              : Effect.map(runNow({ code, input: JSON.stringify(input) }), ({ answer }) => answer),
           ),
-      });
-    }),
-  );
-}
+        ),
+    });
+  }),
+);
 
 /** What the scripts of one run gave so far. A run that spent its time gets no more answers, only a problem. */
 export interface Answers {

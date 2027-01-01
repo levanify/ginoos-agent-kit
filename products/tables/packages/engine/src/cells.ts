@@ -3,7 +3,7 @@ import { durationText } from "./durations.ts";
 import { filesIn } from "./files.ts";
 import { errorShown, type Formula, parseFormula, work } from "./formula.ts";
 import { asText, type Plain } from "./functions/plain.ts";
-// biome-ignore lint/suspicious/noImportCycles: a cell can show records that are found by the values of their cells.
+// oxlint-disable-next-line import/no-cycle -- a cell can show records that are found by the values of their cells.
 import { type Indexes, matching } from "./matching.ts";
 import {
   type Base,
@@ -22,7 +22,7 @@ import {
   type Value,
 } from "./model.ts";
 import { authorName, personName } from "./people.ts";
-// biome-ignore lint/suspicious/noImportCycles: a rollup counts the records that pass a filter, and a filter reads cells.
+// oxlint-disable-next-line import/no-cycle -- a rollup counts the records that pass a filter, and a filter reads cells.
 import { passesAll } from "./query.ts";
 import { isRefusal } from "./refusal.ts";
 import { aheadOf } from "./schedule.ts";

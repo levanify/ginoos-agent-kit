@@ -383,7 +383,7 @@ test("a page that is open follows the rules at once, and keeps an edit that is o
   expect([ben.view().limited, row(ben, "r_1")]).toEqual([false, { f_name: "Roof", f_pay: "7" }]);
 
   // Ben writes while the rule is on its way to him.
-  const ruling = await change({
+  await change({
     edit: "setAccess",
     table: "Jobs",
     fields: { Pay: { see: "owner" } },
@@ -392,7 +392,6 @@ test("a page that is open follows the rules at once, and keeps an edit that is o
     [{ edit: "setValues", table: "Jobs", records: [{ id: "r_1", values: { Note: "mine" } }] }],
     "Note",
   );
-  await ruling;
   await vi.waitFor(() => expect([ben.view().limited, ben.view().waiting]).toEqual([true, 0]));
   expect(jobs(ben.view().base).fields.f_pay).toBeUndefined();
   expect(row(ben, "r_1")).toEqual({ f_name: "Roof", f_note: "mine" });

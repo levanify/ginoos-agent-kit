@@ -29,7 +29,7 @@ class Start extends Context.Service<
     /** Only if it was made here. */
     readonly ownerKey: string | undefined;
   }
->()("tables/Start") {}
+>()("@agent-tables/app/main/Start") {}
 
 /** What does not work here is about a setting, and says which. */
 const sayWhy = (error: unknown) =>

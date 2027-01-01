@@ -58,7 +58,7 @@ export const send = Effect.fnUntraced(function* (address: string, about: Request
 });
 /** The same for who does without it: undefined if nothing came back. */
 export const tryToSend = (address: string, about?: RequestInit): Effect.Effect<Came | undefined> =>
-  send(address, about).pipe(Effect.catchTag("NoConnection", () => Effect.succeed(undefined)));
+  send(address, about).pipe(Effect.catchTag("NoConnection", () => Effect.undefined));
 /** What to send with a body that is JSON. */
 export const posting = (body: unknown): RequestInit => ({
   method: "POST",

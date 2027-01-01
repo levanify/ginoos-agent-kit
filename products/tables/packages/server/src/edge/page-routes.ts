@@ -37,7 +37,9 @@ export const meRoute = on(
   "GET",
   "/api/me",
   Effect.fnUntraced(function* ({ request }) {
-    return json(yield* me(yield* (yield* People).who(request)));
+    const actor = yield* (yield* People).who(request);
+    const about = yield* me(actor);
+    return json(about);
   }),
 );
 /** Whoever may not share hears it in the words of `<agent-share>`. */
@@ -50,12 +52,9 @@ const sharingRoute = on(
       Effect.catch((error) => Effect.succeed(sorry(error))),
     );
     if (found instanceof Response) return found;
-    const reply = yield* answerSharing(
-      yield* People,
-      again(ask, yield* Sent),
-      found.by,
-      found.item,
-    );
+    const people = yield* People;
+    const sent = yield* Sent;
+    const reply = yield* answerSharing(people, again(ask, sent), found.by, found.item);
     if (ask.request.method !== "GET") yield* found.changed;
     return reply;
   }),

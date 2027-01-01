@@ -2,11 +2,11 @@
  * Refusals as values. In a transaction a failure takes back everything that was written before it, so a refusal after
  * which something has to stay is a value until the transaction is over.
  */
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { type Fails, type Outage, type Refused, refusals } from "./refusals.ts";
 
 export const isNo = (given: unknown): given is Refused =>
-  refusals.some((one) => given instanceof one);
+  refusals.some((one) => Schema.is(one)(given));
 /** The refusal in place of what was asked for. Everything else that goes wrong stays a failure. */
 export const orNo = <A, R>(
   work: Effect.Effect<A, Fails, R>,

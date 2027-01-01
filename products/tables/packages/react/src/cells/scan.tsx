@@ -83,7 +83,7 @@ const watch = Effect.fnUntraced(function* (video: HTMLVideoElement, code: Code) 
   video.srcObject = yield* camera;
   yield* fromBrowser(() => video.play());
   // A frame that is not ready yet is an error, and the next one may be fine.
-  const look = codeIn(detector, code, video).pipe(Effect.catch(() => Effect.succeed(undefined)));
+  const look = codeIn(detector, code, video).pipe(Effect.orElseSucceed(() => undefined));
   return yield* Effect.repeat(look, {
     until: (text) => text !== undefined,
     schedule: Schedule.spaced(150),
@@ -124,11 +124,8 @@ export function Scanner({
     Effect.gen(function* () {
       const detector = yield* detectorFor(field.code);
       if (detector === undefined) return yield* Effect.fail(noReader());
-      const text = yield* codeIn(
-        detector,
-        field.code,
-        yield* fromBrowser(() => createImageBitmap(file)),
-      );
+      const picture = yield* fromBrowser(() => createImageBitmap(file));
+      const text = yield* codeIn(detector, field.code, picture);
       if (text !== undefined) return text;
       return yield* Effect.fail(
         say("No such code was found in this picture. Try a sharper or closer one."),

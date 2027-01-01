@@ -11,4 +11,4 @@ export class Site extends Context.Service<
     readonly proxies: number;
     readonly maps?: MapTiles | undefined;
   }
->()("tables/Site") {}
+>()("@agent-tables/server/actions/site") {}

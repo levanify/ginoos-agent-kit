@@ -48,7 +48,8 @@ export function formAt({
     ? undefined
     : { address: `/api/forms/${base}/${form}`, given: `${search.slice(1)}&${given}` };
 }
-const needsPassword = (error: unknown): boolean => error instanceof NotDone && error.status === 401;
+const needsPassword = (error: unknown): boolean =>
+  Schema.is(NotDone)(error) && error.status === 401;
 const passing = (pass: string): Record<string, string> =>
   pass === "" ? {} : { "X-Form-Pass": pass };
 async function read(address: string, pass: string): Promise<Opened> {

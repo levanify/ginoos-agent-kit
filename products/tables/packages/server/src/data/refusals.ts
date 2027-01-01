@@ -3,7 +3,7 @@ import type { AccessFailure } from "@agent-access/client/effect";
 import type { DatabaseError, FileTooLarge, StorageUnavailable } from "@agent-kit/database/effect";
 import { refusal } from "@agent-kit/product/effect";
 import { isRefusal, type Reason, type Refusal } from "@agent-tables/engine";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 export class Invalid extends refusal<Invalid>()("Invalid", { status: 400, code: "invalid" }) {}
 export class NoChange extends refusal<NoChange>()("NoChange", { status: 400, code: "no_change" }) {}
@@ -65,7 +65,7 @@ export const refuse = <const R extends Reason>(
   Effect.fail(new byReason[reason]({ message }) as InstanceType<(typeof byReason)[R]>);
 /** Whether it is one of ours, and not that something else could not be reached. */
 export const isRefused = (error: Fails): error is Refused =>
-  refusals.some((one) => error instanceof one);
+  refusals.some((one) => Schema.is(one)(error));
 /** What a rule of the engine gave, or its refusal as an error. */
 export const orRefuse = <T>(given: T | Refusal): Effect.Effect<Exclude<T, Refusal>, Refused> =>
   isRefusal(given)

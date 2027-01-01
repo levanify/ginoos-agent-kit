@@ -12,7 +12,7 @@ export type Question = Omit<Ask, "text" | "bytes" | "json" | "form">;
 export class Sent extends Context.Service<
   Sent,
   { readonly bytes: Uint8Array<ArrayBuffer>; readonly text: string }
->()("tables/Sent") {}
+>()("@agent-tables/server/edge/answers/Sent") {}
 const megabyte = 1024 * 1024;
 export const usual = 12 * megabyte;
 

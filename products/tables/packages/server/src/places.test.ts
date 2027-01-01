@@ -15,7 +15,7 @@ async function opened(maps?: MapTiles) {
       headers: { Cookie: ann.cookie, Origin: origin, "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    // biome-ignore lint/suspicious/noExplicitAny: each test reads another part of it.
+    // oxlint-disable-next-line typescript/no-explicit-any -- each test reads another part of it.
     return {
       status: response.status,
       headers: response.headers,

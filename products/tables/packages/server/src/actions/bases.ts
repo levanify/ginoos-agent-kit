@@ -102,7 +102,8 @@ export const baseActions = [
     input: { title },
     answer: newBase,
     run: Effect.fnUntraced(function* ({ title }, actor) {
-      return yield* made(yield* (yield* Catalog).create(actor, title));
+      const id = yield* (yield* Catalog).create(actor, title);
+      return yield* made(id);
     }),
   }),
   act({
@@ -126,7 +127,8 @@ export const baseActions = [
     input: { base, title: title.annotate({ description: "The name of the copy" }) },
     answer: newBase,
     run: Effect.fnUntraced(function* ({ base, title }, actor) {
-      return yield* made(yield* (yield* Catalog).duplicate(actor, base, title));
+      const id = yield* (yield* Catalog).duplicate(actor, base, title);
+      return yield* made(id);
     }),
   }),
   act({
@@ -202,7 +204,8 @@ export const baseActions = [
     },
     answer: newBase,
     run: Effect.fnUntraced(function* ({ file, title }, actor) {
-      return yield* made(yield* (yield* Catalog).createFrom(actor, file, { title }));
+      const id = yield* (yield* Catalog).createFrom(actor, file, { title });
+      return yield* made(id);
     }),
   }),
   act({

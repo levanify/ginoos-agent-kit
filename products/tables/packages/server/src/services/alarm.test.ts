@@ -4,12 +4,12 @@ import { Effect, Layer, References, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, test } from "vitest";
 import { makeAlarm } from "./alarm.ts";
-import { Going } from "./going.ts";
-import { Time } from "./time.ts";
+import { goingLayer } from "./going.ts";
+import { timeLayer } from "./time.ts";
 
 const lost = new DatabaseUnavailable({ maybeSaved: false, reason: "ECONNREFUSED" }),
   mistake = Effect.die(new TypeError("Not expected"));
-const services = Layer.provideMerge(Layer.mergeAll(Time.layer, Going.layer), TestClock.layer());
+const services = Layer.provideMerge(Layer.mergeAll(timeLayer, goingLayer), TestClock.layer());
 /** How often it looked within a quarter of an hour, where the first look or the first question goes wrong. */
 async function looks(
   look: Effect.Effect<void>,

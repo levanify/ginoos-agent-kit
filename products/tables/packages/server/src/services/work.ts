@@ -1,16 +1,16 @@
 import { Layer } from "effect";
-import { Automation } from "./automation.ts";
-import { ChangeHooks } from "./change-hooks.ts";
-import { Connections } from "./connections.ts";
-import { Counts } from "./counts.ts";
-import { type Mail, Mailer } from "./mail.ts";
-import { Post } from "./post.ts";
-import { Runner } from "./runner.ts";
-import { Runs } from "./runs.ts";
-import { Schedules } from "./schedules.ts";
-import { Scripts } from "./scripts.ts";
-import { Sends } from "./sends.ts";
-import { Webhooks } from "./webhooks.ts";
+import { automationLayer } from "./automation.ts";
+import { changeHooksLayer } from "./change-hooks.ts";
+import { connectionsLayer } from "./connections.ts";
+import { countsLayer } from "./counts.ts";
+import { type Mail, mailerLayer } from "./mail.ts";
+import { postLayer } from "./post.ts";
+import { runnerLayer } from "./runner.ts";
+import { runsLayer } from "./runs.ts";
+import { schedulesLayer } from "./schedules.ts";
+import { scriptsLayer } from "./scripts.ts";
+import { sendsLayer } from "./sends.ts";
+import { webhooksLayer } from "./webhooks.ts";
 
 /** Workflows, with what they send, and the programs that hear of changes. It builds on the core. */
 export const workLayer = ({
@@ -20,13 +20,13 @@ export const workLayer = ({
   readonly sendTo: readonly string[];
   readonly mail?: Mail | undefined;
 }) =>
-  Automation.layer.pipe(
-    Layer.provide(Runner.layer),
-    Layer.provide(Layer.mergeAll(Sends.layer, ChangeHooks.layer)),
+  automationLayer.pipe(
+    Layer.provide(runnerLayer),
+    Layer.provide(Layer.mergeAll(sendsLayer, changeHooksLayer)),
     Layer.provide(
       Layer.mergeAll(
-        ...[Connections.layer, Counts.layer, Mailer.layer(mail), Post.layer(sendTo)],
-        ...[Runs.layer, Schedules.layer, Scripts.layer, Webhooks.layer],
+        ...[connectionsLayer, countsLayer, mailerLayer(mail), postLayer(sendTo)],
+        ...[runsLayer, schedulesLayer, scriptsLayer, webhooksLayer],
       ),
     ),
   );

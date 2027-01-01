@@ -37,7 +37,7 @@ const aboutTheRequest = new Set(["invalid", "too_large", "no_change", "changed_s
 function refusedTool(refusal: Refusal, isForKit: boolean): ToolResult {
   const { code, message } = refusal;
   // Neither is a word of this product: what Agent Access says, and that something broke.
-  if (refusal instanceof Elsewhere || refusal === broken)
+  if (Schema.is(Elsewhere)(refusal) || refusal === broken)
     return { isError: true, content: [{ type: "text", text: message }] };
   return {
     isError: true,

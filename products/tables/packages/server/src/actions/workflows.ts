@@ -32,7 +32,7 @@ const run = Schema.Struct({
     problem: Schema.NullOr(Schema.String),
   },
   /** In milliseconds, waiting for other servers included. */
-  took: Schema.NullOr(Schema.Number),
+  took: Schema.NullOr(Schema.Finite),
   /** How many sends are still to go. */
   waiting: int,
   steps: Schema.Array(

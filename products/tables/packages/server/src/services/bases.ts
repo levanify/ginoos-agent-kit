@@ -157,296 +157,291 @@ export class Bases extends Context.Service<
      */
     readonly hiddenUntil: (base: string, open: OpenBase) => Effect.Effect<number, Fails>;
   }
->()("tables/Bases") {
-  static readonly layer = Layer.effect(
-    Bases,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        crowd = yield* Crowd,
-        files = yield* Files,
-        trail = yield* Trail,
-        kept = yield* OpenBases,
-        sights = new Map<string, Sight>(),
-        hidden = new Map<string, { readonly upTo: number; readonly until: number }>();
-      kept.onClose((base) => {
-        for (const key of sights.keys()) if (key.startsWith(`${base} `)) sights.delete(key);
-      });
+>()("@agent-tables/server/services/bases") {}
+export const basesLayer = Layer.effect(
+  Bases,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      crowd = yield* Crowd,
+      files = yield* Files,
+      trail = yield* Trail,
+      kept = yield* OpenBases,
+      sights = new Map<string, Sight>(),
+      hidden = new Map<string, { readonly upTo: number; readonly until: number }>();
+    kept.onClose((base) => {
+      for (const key of sights.keys()) if (key.startsWith(`${base} `)) sights.delete(key);
+    });
 
-      const sight = (base: string, person: string, role: Role): Sight => {
-        const key = `${base} ${person}`;
-        let sight = sights.get(key);
-        if (sight?.role !== role) sight = new Sight(person, role);
-        sights.delete(key);
-        sights.set(key, sight);
-        for (const [oldest] of sights) {
-          if (sights.size <= sightsAtOnce) break;
-          sights.delete(oldest);
+    const sight = (base: string, person: string, role: Role): Sight => {
+      const key = `${base} ${person}`;
+      let sight = sights.get(key);
+      if (sight?.role !== role) sight = new Sight(person, role);
+      sights.delete(key);
+      sights.set(key, sight);
+      for (const [oldest] of sights) {
+        if (sights.size <= sightsAtOnce) break;
+        sights.delete(oldest);
+      }
+      return sight;
+    };
+    const seenAs = (
+      base: string,
+      { base: whole, revision }: Held,
+      person: string,
+      role: Role,
+    ): OpenBase => ({
+      ...{
+        base: sight(base, person, role).of(whole),
+        revision,
+        role,
+        limited: isLimited(whole, role),
+      },
+    });
+    const whole = Effect.fnUntraced(function* (base: string) {
+      const held = yield* kept.read(base, "any");
+      return held ?? (yield* Effect.die(new Error("This base is not there")));
+    });
+    const access = Effect.fnUntraced(function* (
+      actor: Actor,
+      base: string,
+      needs: Role = "viewer",
+    ): Effect.fn.Return<Role, Fails> {
+      const has = yield* crowd.enter(base, actor.identity);
+      if (has === undefined) return yield* noBase();
+      if (!atLeast(has, needs))
+        return yield* refuse("not_allowed", `You are ${has} of this base, and this needs ${needs}`);
+      if (needs !== "viewer" && !actor.mayEdit) return yield* refuse("not_allowed", mayOnlyRead);
+      return has;
+    });
+    const open = Effect.fnUntraced(function* (
+      actor: Actor,
+      base: string,
+      needs: Role = "viewer",
+    ): Effect.fn.Return<OpenBase, Fails> {
+      const role = yield* access(actor, base, needs);
+      const all = yield* whole(base);
+      return seenAs(base, all, actor.person.id, role);
+    });
+    const openAll = Effect.fnUntraced(function* (
+      actor: Actor,
+      base: string,
+      needs: Role,
+      what: string,
+    ): Effect.fn.Return<OpenBase, Fails> {
+      const now = yield* open(actor, base, needs);
+      return now.limited ? yield* notAll(what) : now;
+    });
+    const hiddenUntil = Effect.fnUntraced(function* (
+      base: string,
+      { role, revision: now }: OpenBase,
+    ) {
+      if (role === "owner") return 0;
+      const key = `${base} ${role}`,
+        { upTo, until: known } = hidden.get(key) ?? { upTo: 0, until: 0 };
+      let until = known;
+      for (let before = now + 1; before > upTo;) {
+        const row = yield* db.one(
+          `SELECT content FROM changes WHERE base = $1 AND revision > $2 AND revision < $3 AND content LIKE '%access"%'
+           ORDER BY revision DESC LIMIT 1`,
+          [base, upTo, before],
+        );
+        if (row === undefined) break;
+        const { revision, puts } = changeIn(row);
+        if (
+          rulesIn(puts).some((access) =>
+            isLimited({ ...emptyBase, tables: { t: { access } as Table } }, role),
+          )
+        ) {
+          until = revision;
+          break;
         }
-        return sight;
-      };
-      const seenAs = (
-        base: string,
-        { base: whole, revision }: Held,
-        person: string,
-        role: Role,
-      ): OpenBase => ({
-        ...{
-          base: sight(base, person, role).of(whole),
-          revision,
-          role,
-          limited: isLimited(whole, role),
-        },
-      });
-      const whole = Effect.fnUntraced(function* (base: string) {
-        const held = yield* kept.read(base, "any");
-        return held ?? (yield* Effect.die(new Error("This base is not there")));
-      });
-      const access = Effect.fnUntraced(function* (
-        actor: Actor,
-        base: string,
-        needs: Role = "viewer",
-      ): Effect.fn.Return<Role, Fails> {
-        const has = yield* crowd.enter(base, actor.identity);
-        if (has === undefined) return yield* noBase();
-        if (!atLeast(has, needs))
+        before = revision;
+      }
+      hidden.set(key, { upTo: now, until });
+      return until;
+    });
+    const title = (base: string) =>
+      Effect.map(
+        db.one<{ title: string }>("SELECT title FROM bases WHERE id = $1", [base]),
+        (row) => String(row?.title),
+      );
+    const seesFile = Effect.fnUntraced(function* (
+      actor: Actor,
+      base: string,
+      { base: seen, limited }: OpenBase,
+      id: string,
+    ) {
+      return !limited || hasFile(seen, id) || (yield* files.isNewOf(base, id, actor.person.id));
+    });
+
+    return Bases.of({
+      ...{ access, open, openAll, whole, title, sight, hiddenUntil, seesFile },
+      rolesOf: crowd.rolesOf,
+      mayBePublic: crowd.mayBePublic,
+      people: crowd.people,
+      shares: crowd.shares,
+      wholeOpen: (base) => kept.read(base, "not deleted"),
+      seen: Effect.fnUntraced(function* (base, people) {
+        const roles = yield* crowd.rolesOf(base, people);
+        if (roles.size === 0) return new Map();
+        const now = yield* whole(base);
+        return new Map(
+          [...roles].map(([person, role]) => [person, seenAs(base, now, person, role)]),
+        );
+      }),
+      mayPublish: Effect.fnUntraced(function* (actor, base): Effect.fn.Return<void, Fails> {
+        if (!actor.mayPublish) return yield* mayNotPublish();
+        if (!(yield* crowd.mayBePublic(base)))
           return yield* refuse(
             "not_allowed",
-            `You are ${has} of this base, and this needs ${needs}`,
+            "Your organization does not allow opening things to the internet. Ask an admin",
           );
-        if (needs !== "viewer" && !actor.mayEdit) return yield* refuse("not_allowed", mayOnlyRead);
-        return has;
-      });
-      const open = Effect.fnUntraced(function* (
-        actor: Actor,
-        base: string,
-        needs: Role = "viewer",
-      ): Effect.fn.Return<OpenBase, Fails> {
-        const role = yield* access(actor, base, needs);
-        return seenAs(base, yield* whole(base), actor.person.id, role);
-      });
-      const openAll = Effect.fnUntraced(function* (
-        actor: Actor,
-        base: string,
-        needs: Role,
-        what: string,
-      ): Effect.fn.Return<OpenBase, Fails> {
-        const now = yield* open(actor, base, needs);
-        return now.limited ? yield* notAll(what) : now;
-      });
-      const hiddenUntil = Effect.fnUntraced(function* (
-        base: string,
-        { role, revision: now }: OpenBase,
-      ) {
-        if (role === "owner") return 0;
-        const key = `${base} ${role}`,
-          { upTo, until: known } = hidden.get(key) ?? { upTo: 0, until: 0 };
-        let until = known;
-        for (let before = now + 1; before > upTo;) {
-          const row = yield* db.one(
-            `SELECT content FROM changes WHERE base = $1 AND revision > $2 AND revision < $3 AND content LIKE '%access"%'
-             ORDER BY revision DESC LIMIT 1`,
-            [base, upTo, before],
-          );
-          if (row === undefined) break;
-          const { revision, puts } = changeIn(row);
-          if (
-            rulesIn(puts).some((access) =>
-              isLimited({ ...emptyBase, tables: { t: { access } as Table } }, role),
-            )
-          ) {
-            until = revision;
-            break;
-          }
-          before = revision;
-        }
-        hidden.set(key, { upTo: now, until });
-        return until;
-      });
-      const title = (base: string) =>
-        Effect.map(
-          db.one<{ title: string }>("SELECT title FROM bases WHERE id = $1", [base]),
-          (row) => String(row?.title),
+      }),
+      list: Effect.fn("Bases.list")(function* (actor) {
+        const rows = yield* db.all<Record<string, unknown>>(
+          `SELECT b.id, b.title, b.updated, b.revision, s.role FROM bases b JOIN shares s ON s.base = b.id
+           WHERE s.principal = ANY($1) AND b.deleted IS NULL ORDER BY b.updated DESC, b.id`,
+          [actor.identity.principals],
         );
-      const seesFile = Effect.fnUntraced(function* (
+        const all = rows.map((row) => ({
+          id: String(row.id),
+          title: String(row.title),
+          updated: String(row.updated),
+          revision: Number(row.revision),
+          role: roleIn(row.role),
+        }));
+        // Somebody can have a base in more than one way. The best one counts.
+        const mine = new Map<string, Listed>();
+        for (const base of all) {
+          const { role } = mine.get(base.id) ?? base;
+          mine.set(base.id, atLeast(role, base.role) ? { ...base, role } : base);
+        }
+        return [...mine.values()];
+      }),
+      deleted: (actor) =>
+        Effect.map(
+          db.all<Record<string, unknown>>(
+            `SELECT DISTINCT b.id, b.title, b.deleted FROM bases b JOIN shares s ON s.base = b.id
+             WHERE s.principal = ANY($1) AND s.role = 'owner' AND b.deleted IS NOT NULL
+             ORDER BY b.deleted DESC, b.id`,
+            [actor.identity.principals],
+          ),
+          (rows) =>
+            rows.map((row) => ({
+              id: String(row.id),
+              title: String(row.title),
+              deleted: String(row.deleted),
+            })),
+        ),
+      organization: (base) =>
+        Effect.map(
+          db.one<{ organization: string | null }>("SELECT organization FROM bases WHERE id = $1", [
+            base,
+          ]),
+          (row) => row?.organization ?? null,
+        ),
+      about: Effect.fnUntraced(function* (base) {
+        const name = yield* title(base),
+          now = yield* whole(base);
+        return (role) => ({
+          kind: "base",
+          title: name,
+          role,
+          limited: isLimited(now.base, role),
+        });
+      }),
+      readFile: Effect.fn("Bases.readFile")(function* (actor, base, id): Effect.fn.Return<
+        Kept,
+        Fails
+      > {
+        const now = yield* open(actor, base),
+          file = yield* files.find(base, id);
+        if (file === undefined || !(yield* seesFile(actor, base, now, id)))
+          return yield* refuse("not_there", "There is no such file in this base");
+        return file;
+      }),
+      missed: Effect.fnUntraced(function* (actor, base, revision): Effect.fn.Return<
+        readonly LiveEvent[],
+        Fails
+      > {
+        const now = yield* Effect.result(open(actor, base));
+        if (now._tag === "Failure") return isRefused(now.failure) ? [] : yield* now.failure;
+        if (now.success.revision <= revision) return [];
+        const missed = yield* kept.changesAfter(base, revision, now.success.revision),
+          { base: all } = yield* whole(base);
+        // What the changes in between looked like to them is not known any more.
+        const isUnsure =
+          now.success.limited ||
+          (yield* hiddenUntil(base, now.success)) > revision ||
+          missed.some(({ puts }) => isAboutOthersViews(puts, actor.person.id, all));
+        return isUnsure
+          ? [{ kind: "anew", revision: now.success.revision }]
+          : missed.map((change) => ({ kind: "changed", change }));
+      }),
+      history: Effect.fn("Bases.history")(function* (
         actor: Actor,
         base: string,
-        { base: seen, limited }: OpenBase,
-        id: string,
-      ) {
-        return !limited || hasFile(seen, id) || (yield* files.isNewOf(base, id, actor.person.id));
-      });
-
-      return Bases.of({
-        ...{ access, open, openAll, whole, title, sight, hiddenUntil, seesFile },
-        rolesOf: crowd.rolesOf,
-        mayBePublic: crowd.mayBePublic,
-        people: crowd.people,
-        shares: crowd.shares,
-        wholeOpen: (base) => kept.read(base, "not deleted"),
-        seen: Effect.fnUntraced(function* (base, people) {
-          const roles = yield* crowd.rolesOf(base, people);
-          if (roles.size === 0) return new Map();
-          const now = yield* whole(base);
-          return new Map(
-            [...roles].map(([person, role]) => [person, seenAs(base, now, person, role)]),
-          );
-        }),
-        mayPublish: Effect.fnUntraced(function* (actor, base): Effect.fn.Return<void, Fails> {
-          if (!actor.mayPublish) return yield* mayNotPublish();
-          if (!(yield* crowd.mayBePublic(base)))
-            return yield* refuse(
-              "not_allowed",
-              "Your organization does not allow opening things to the internet. Ask an admin",
+        before: number = Number.MAX_SAFE_INTEGER,
+        limit: number = 50,
+      ): Effect.fn.Return<readonly Said[], Fails> {
+        const now = yield* openAll(
+            ...([
+              actor,
+              base,
+              "viewer",
+              "you cannot read its history. The history of a record is there",
+            ] as const),
+          ),
+          { base: all } = yield* whole(base);
+        const rows = yield* db.all(
+          "SELECT content FROM changes WHERE base = $1 AND revision < $2 AND revision > $3 ORDER BY revision DESC LIMIT $4",
+          [base, Math.min(before, now.revision + 1), yield* hiddenUntil(base, now), limit],
+        );
+        return rows.map((row) => {
+          const { puts, session: _session, changeId: _changeId, ...said } = changeIn(row);
+          const isPersonal =
+            puts.every(({ at }) => /^tables\/[^/]+\/views\//.test(at)) &&
+            isAboutOthersViews(puts, actor.person.id, now.base, all);
+          return isPersonal ? { ...said, says: "Changed a personal view" } : said;
+        });
+      }),
+      recordHistory: Effect.fn("Bases.recordHistory")(function* (
+        actor,
+        base,
+        { table: name, record, before, limit = 50 },
+      ): Effect.fn.Return<
+        { readonly changes: readonly RecordChange[]; readonly next?: number },
+        Fails
+      > {
+        const seen = yield* open(actor, base),
+          { base: now, revision, limited } = seen,
+          table = yield* orRefuse(find("table", now.tables, name)),
+          until = yield* hiddenUntil(base, seen);
+        const noRecord = refuse("not_there", `There is no record ${record} in ${table.name}`);
+        if ((limited || until > 0) && table.records[record] === undefined) return yield* noRecord;
+        const found = yield* trail.changesOf(base, revision, {
+            table: table.id,
+            record,
+            before,
+            limit,
+          }),
+          changes = found.flatMap((change) => {
+            const isOpen = !limited && change.revision > until;
+            return (
+              recordChange(
+                ...([now, table, record] as const),
+                isOpen ? change : seenInHistory(change, now, table.id, record, actor.person.id),
+              ) ?? []
             );
-        }),
-        list: Effect.fn("Bases.list")(function* (actor) {
-          const rows = yield* db.all<Record<string, unknown>>(
-            `SELECT b.id, b.title, b.updated, b.revision, s.role FROM bases b JOIN shares s ON s.base = b.id
-             WHERE s.principal = ANY($1) AND b.deleted IS NULL ORDER BY b.updated DESC, b.id`,
-            [actor.identity.principals],
-          );
-          const all = rows.map((row) => ({
-            id: String(row.id),
-            title: String(row.title),
-            updated: String(row.updated),
-            revision: Number(row.revision),
-            role: roleIn(row.role),
-          }));
-          // Somebody can have a base in more than one way. The best one counts.
-          const mine = new Map<string, Listed>();
-          for (const base of all) {
-            const { role } = mine.get(base.id) ?? base;
-            mine.set(base.id, atLeast(role, base.role) ? { ...base, role } : base);
-          }
-          return [...mine.values()];
-        }),
-        deleted: (actor) =>
-          Effect.map(
-            db.all<Record<string, unknown>>(
-              `SELECT DISTINCT b.id, b.title, b.deleted FROM bases b JOIN shares s ON s.base = b.id
-               WHERE s.principal = ANY($1) AND s.role = 'owner' AND b.deleted IS NOT NULL
-               ORDER BY b.deleted DESC, b.id`,
-              [actor.identity.principals],
-            ),
-            (rows) =>
-              rows.map((row) => ({
-                id: String(row.id),
-                title: String(row.title),
-                deleted: String(row.deleted),
-              })),
-          ),
-        organization: (base) =>
-          Effect.map(
-            db.one<{ organization: string | null }>(
-              "SELECT organization FROM bases WHERE id = $1",
-              [base],
-            ),
-            (row) => row?.organization ?? null,
-          ),
-        about: Effect.fnUntraced(function* (base) {
-          const name = yield* title(base),
-            now = yield* whole(base);
-          return (role) => ({
-            kind: "base",
-            title: name,
-            role,
-            limited: isLimited(now.base, role),
           });
-        }),
-        readFile: Effect.fn("Bases.readFile")(function* (actor, base, id): Effect.fn.Return<
-          Kept,
-          Fails
-        > {
-          const now = yield* open(actor, base),
-            file = yield* files.find(base, id);
-          if (file === undefined || !(yield* seesFile(actor, base, now, id)))
-            return yield* refuse("not_there", "There is no such file in this base");
-          return file;
-        }),
-        missed: Effect.fnUntraced(function* (actor, base, revision): Effect.fn.Return<
-          readonly LiveEvent[],
-          Fails
-        > {
-          const now = yield* Effect.result(open(actor, base));
-          if (now._tag === "Failure")
-            return isRefused(now.failure) ? [] : yield* Effect.fail(now.failure);
-          if (now.success.revision <= revision) return [];
-          const missed = yield* kept.changesAfter(base, revision, now.success.revision),
-            { base: all } = yield* whole(base);
-          // What the changes in between looked like to them is not known any more.
-          const isUnsure =
-            now.success.limited ||
-            (yield* hiddenUntil(base, now.success)) > revision ||
-            missed.some(({ puts }) => isAboutOthersViews(puts, actor.person.id, all));
-          return isUnsure
-            ? [{ kind: "anew", revision: now.success.revision }]
-            : missed.map((change) => ({ kind: "changed", change }));
-        }),
-        history: Effect.fn("Bases.history")(function* (
-          actor: Actor,
-          base: string,
-          before: number = Number.MAX_SAFE_INTEGER,
-          limit: number = 50,
-        ): Effect.fn.Return<readonly Said[], Fails> {
-          const now = yield* openAll(
-              ...([
-                actor,
-                base,
-                "viewer",
-                "you cannot read its history. The history of a record is there",
-              ] as const),
-            ),
-            { base: all } = yield* whole(base);
-          const rows = yield* db.all(
-            "SELECT content FROM changes WHERE base = $1 AND revision < $2 AND revision > $3 ORDER BY revision DESC LIMIT $4",
-            [base, Math.min(before, now.revision + 1), yield* hiddenUntil(base, now), limit],
-          );
-          return rows.map((row) => {
-            const { puts, session: _session, changeId: _changeId, ...said } = changeIn(row);
-            const isPersonal =
-              puts.every(({ at }) => /^tables\/[^/]+\/views\//.test(at)) &&
-              isAboutOthersViews(puts, actor.person.id, now.base, all);
-            return isPersonal ? { ...said, says: "Changed a personal view" } : said;
-          });
-        }),
-        recordHistory: Effect.fn("Bases.recordHistory")(function* (
-          actor,
-          base,
-          { table: name, record, before, limit = 50 },
-        ): Effect.fn.Return<
-          { readonly changes: readonly RecordChange[]; readonly next?: number },
-          Fails
-        > {
-          const seen = yield* open(actor, base),
-            { base: now, revision, limited } = seen,
-            table = yield* orRefuse(find("table", now.tables, name)),
-            until = yield* hiddenUntil(base, seen);
-          const noRecord = refuse("not_there", `There is no record ${record} in ${table.name}`);
-          if ((limited || until > 0) && table.records[record] === undefined) return yield* noRecord;
-          const found = yield* trail.changesOf(base, revision, {
-              table: table.id,
-              record,
-              before,
-              limit,
-            }),
-            changes = found.flatMap((change) => {
-              const isOpen = !limited && change.revision > until;
-              return (
-                recordChange(
-                  ...([now, table, record] as const),
-                  isOpen ? change : seenInHistory(change, now, table.id, record, actor.person.id),
-                ) ?? []
-              );
-            });
-          if (changes.length === 0 && before === undefined && table.records[record] === undefined)
-            return yield* noRecord;
-          const last = found.at(-1);
-          return {
-            changes,
-            ...(found.length < limit || last === undefined ? {} : { next: last.revision }),
-          };
-        }),
-      });
-    }),
-  );
-}
+        if (changes.length === 0 && before === undefined && table.records[record] === undefined)
+          return yield* noRecord;
+        const last = found.at(-1);
+        return {
+          changes,
+          ...(found.length < limit || last === undefined ? {} : { next: last.revision }),
+        };
+      }),
+    });
+  }),
+);

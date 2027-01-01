@@ -469,7 +469,7 @@ export function Grid({
       writing.at.field === place.field &&
       writing.at.group === place.group;
     return (
-      // biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell
+      // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
       <div
         key={field.id}
         id={isAt ? `at-cell-${table.id}` : undefined}
@@ -557,7 +557,7 @@ export function Grid({
   const sumOf = (column: number) => {
     const field = fields[column];
     return field === undefined ? null : (
-      // biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell
+      // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
       <div
         key={field.id}
         role="gridcell"
@@ -693,7 +693,7 @@ export function Grid({
             const isPicked = isWhole && lineAt >= range.top && lineAt <= range.bottom,
               color = colorOf(line.row);
             return (
-              // biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell
+              // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
               <div
                 key={`${line.group ?? ""} ${line.row.id}`}
                 className="at-line"
@@ -716,8 +716,8 @@ export function Grid({
                   );
                 }}
               >
-                {/** biome-ignore lint/a11y/useKeyWithClickEvents: the grid itself handles the keys */}
-                {/** biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell */}
+                {/** oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the grid itself handles the keys */}
+                {/** oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell */}
                 <div
                   role="rowheader"
                   className="at-edge"
@@ -761,7 +761,7 @@ export function Grid({
             );
           })}
           {!hasSums ? null : (
-            // biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell
+            // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
             <div className="at-line at-sums" role="row" aria-rowindex={lines.length + 2}>
               <div className="at-edge" style={{ width: edgeWidth }} />
               {Array.from({ length: columns.still }, (_, index) => sumOf(index))}

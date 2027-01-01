@@ -42,54 +42,50 @@ export class Connections extends Context.Service<
       Fails
     >;
   }
->()("tables/Connections") {
-  static readonly layer = Layer.effect(
-    Connections,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        time = yield* Time;
-      const remove = (base: string, name: string) =>
-        Effect.map(
-          db.run(`DELETE FROM connections WHERE ${named}`, [base, name]),
-          (count) => count > 0,
-        );
-      const list = (base: string) =>
-        Effect.map(
-          db.all("SELECT name, app, kept FROM connections WHERE base = $1 ORDER BY lower(name)", [
-            base,
-          ]),
-          (rows) =>
-            rows.map(({ name, app, kept }) => ({
-              name: String(name),
-              app: appIn(app),
-              host: new URL(savedIn(kept).address).host,
-            })),
-        );
-      return Connections.of({
-        remove,
-        list,
-        set: Effect.fnUntraced(function* (
+>()("@agent-tables/server/services/connections") {}
+export const connectionsLayer = Layer.effect(
+  Connections,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      time = yield* Time;
+    const remove = (base: string, name: string) =>
+      Effect.map(
+        db.run(`DELETE FROM connections WHERE ${named}`, [base, name]),
+        (count) => count > 0,
+      );
+    const list = (base: string) =>
+      Effect.map(
+        db.all("SELECT name, app, kept FROM connections WHERE base = $1 ORDER BY lower(name)", [
           base,
-          { name, app, ...given },
-        ): Effect.fn.Return<void, Fails> {
-          const read = yield* orRefuse(keptIn(app, given));
-          yield* remove(base, name);
-          if ((yield* list(base)).length >= mostConnections)
-            return yield* refuse(
-              "too_large",
-              `A base keeps at most ${mostConnections} connections`,
-            );
-          yield* db.run("INSERT INTO connections VALUES ($1, $2, $3, $4, $5)", [
-            ...[base, name, app, JSON.stringify(read), momentOf(yield* time.now)],
-          ]);
-        }),
-        find: (base, name) =>
-          Effect.map(
-            db.one(`SELECT app, kept FROM connections WHERE ${named}`, [base, name]),
-            (row) =>
-              row === undefined ? undefined : { app: appIn(row.app), kept: savedIn(row.kept) },
-          ),
-      });
-    }),
-  );
-}
+        ]),
+        (rows) =>
+          rows.map(({ name, app, kept }) => ({
+            name: String(name),
+            app: appIn(app),
+            host: new URL(savedIn(kept).address).host,
+          })),
+      );
+    return Connections.of({
+      remove,
+      list,
+      set: Effect.fnUntraced(function* (
+        base,
+        { name, app, ...given },
+      ): Effect.fn.Return<void, Fails> {
+        const read = yield* orRefuse(keptIn(app, given));
+        yield* remove(base, name);
+        if ((yield* list(base)).length >= mostConnections)
+          return yield* refuse("too_large", `A base keeps at most ${mostConnections} connections`);
+        yield* db.run("INSERT INTO connections VALUES ($1, $2, $3, $4, $5)", [
+          ...[base, name, app, JSON.stringify(read), momentOf(yield* time.now)],
+        ]);
+      }),
+      find: (base, name) =>
+        Effect.map(
+          db.one(`SELECT app, kept FROM connections WHERE ${named}`, [base, name]),
+          (row) =>
+            row === undefined ? undefined : { app: appIn(row.app), kept: savedIn(row.kept) },
+        ),
+    });
+  }),
+);

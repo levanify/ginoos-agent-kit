@@ -57,7 +57,7 @@ export function GroupHeading({
   const sum = (at: number) => {
     const field = fields[at];
     return field === undefined ? null : (
-      // biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell
+      // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
       <div
         key={field.id}
         role="gridcell"
@@ -74,7 +74,7 @@ export function GroupHeading({
   const start = Math.max(1, from),
     skipped = still > 0 ? before : from === 0 ? 0 : before - (widths[0] ?? 0);
   return (
-    // biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell
     <div
       className="at-line at-group"
       role="row"
@@ -82,7 +82,7 @@ export function GroupHeading({
       aria-rowindex={rowAt}
       style={style}
     >
-      {/** biome-ignore lint/a11y/useFocusableInteractive: focus stays on the grid, which names its active cell */}
+      {/** oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell */}
       <div
         role="gridcell"
         className="at-group-name"

@@ -105,13 +105,17 @@ export function newsFor(
     for (const person of people) aboutComment(comment, person, ["mention"]);
 
   // By person and kind, the records with the fields that were written in each.
-  const lines = new Map<string, Map<string, Set<string>>>();
+  const lines = new Map<
+    string,
+    { person: string; kind: "assigned" | "change"; places: Map<string, Set<string>> }
+  >();
   const note = (person: string, kind: "assigned" | "change", { table, record, field }: Wrote) => {
     if (!hears(person, kind) || !sees(person, table, record, field)) return;
     const line = `${kind} ${person}`,
-      records = lines.get(line) ?? new Map<string, Set<string>>(),
+      { places } = lines.get(line) ?? { places: new Map<string, Set<string>>() },
       place = placeOf(table, record);
-    lines.set(line, records.set(place, (records.get(place) ?? new Set()).add(field)));
+    places.set(place, (places.get(place) ?? new Set()).add(field));
+    lines.set(line, { person, kind, places });
   };
   for (const one of wrote)
     if (after.tables[one.table]?.fields[one.field]?.kind === "person")
@@ -121,11 +125,10 @@ export function newsFor(
     const place = placeOf(one.table, one.record);
     // One line is enough for a change that also puts the person in the record.
     for (const [person, on] of watching.get(place) ?? [])
-      if (on && lines.get(`assigned ${person}`)?.has(place) !== true) note(person, "change", one);
+      if (on && lines.get(`assigned ${person}`)?.places.has(place) !== true) note(person, "change", one);
   }
-  for (const [line, records] of lines) {
-    const [kind, person = ""] = line.split(" ") as ["assigned" | "change", string],
-      all = [...records];
+  for (const { person, kind, places } of lines.values()) {
+    const all = [...places];
     const add = (place: string, fields: Iterable<string>, more: number) => {
       const [table = "", record = ""] = place.split("/");
       news.push({ person, kind, table, record, fields: [...fields], more });

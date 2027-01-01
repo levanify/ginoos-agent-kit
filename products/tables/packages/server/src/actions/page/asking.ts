@@ -9,7 +9,9 @@ import { exactly, known, parsed } from "../reading.ts";
 import { Person } from "../who.ts";
 
 /** Whoever has no account, as far as tries are counted. */
-export class Visitor extends Context.Service<Visitor, string>()("tables/Visitor") {}
+export class Visitor extends Context.Service<Visitor, string>()(
+  "@agent-tables/server/actions/page/asking/Visitor",
+) {}
 
 /** Content that a browser may keep, if it asks each time whether it still is the same. */
 export class Kept extends Data.TaggedClass("Kept")<{

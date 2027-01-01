@@ -8,7 +8,9 @@ import { printOf } from "../rules/tokens.ts";
 import { Crowd } from "../services/crowd.ts";
 
 /** Who calls. Only the doors for agents and programs give one. */
-export class Agent extends Context.Service<Agent, AgentShape>()("tables/Agent") {}
+export class Agent extends Context.Service<Agent, AgentShape>()(
+  "@agent-tables/server/actions/action/Agent",
+) {}
 /** What asked for something, as the log names it. */
 export const Asked = Context.Reference<string>("tables/Asked", { defaultValue: () => "An action" });
 
@@ -16,7 +18,7 @@ export const Asked = Context.Reference<string>("tables/Asked", { defaultValue: (
 export class Elsewhere extends Schema.TaggedError<Elsewhere, { readonly brand: unique symbol }>()(
   "Elsewhere",
   {
-    status: Schema.Number,
+    status: Schema.Finite,
     code: Schema.String,
     message: Schema.String,
   },

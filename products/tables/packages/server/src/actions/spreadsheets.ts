@@ -51,14 +51,16 @@ export const excelOf = Effect.fnUntraced(function* (
 ) {
   if (table === undefined) {
     if (view !== undefined) return yield* refuse("invalid", "Say which table the view is in");
-    return Buffer.from(yield* excel(() => writeBaseExcel(base))).toString("base64");
+    const file = yield* excel(() => writeBaseExcel(base));
+    return Buffer.from(file).toString("base64");
   }
   const { rows, view: shown, ...found } = yield* orRefuse(findRecords(base, { table, view })),
     fields = fieldsIn(found.table, shown ?? {}).filter(
       ({ id }) => shown?.hidden.includes(id) !== true,
     );
   const written = [{ table: found.table, rows, fields }];
-  return Buffer.from(yield* excel(() => writeExcel(base, written))).toString("base64");
+  const file = yield* excel(() => writeExcel(base, written));
+  return Buffer.from(file).toString("base64");
 });
 
 export interface FileAsked {

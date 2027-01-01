@@ -58,14 +58,13 @@ export class Mailer extends Context.Service<
     /** It goes on when the server stops, because nobody knows then whether it was taken. */
     readonly send: (message: Parameters<Mail>[0]) => Effect.Effect<Answer>;
   }
->()("tables/Mailer") {
-  static readonly layer = (mail?: Mail) =>
-    Layer.succeed(
-      Mailer,
-      Mailer.of({
-        canMail: mail !== undefined,
-        send: (message) =>
-          mail === undefined ? Effect.succeed({ problem: noMail }) : sendMail(mail, message),
-      }),
-    );
-}
+>()("@agent-tables/server/services/mail/Mailer") {}
+export const mailerLayer = (mail?: Mail) =>
+  Layer.succeed(
+    Mailer,
+    Mailer.of({
+      canMail: mail !== undefined,
+      send: (message) =>
+        mail === undefined ? Effect.succeed({ problem: noMail }) : sendMail(mail, message),
+    }),
+  );

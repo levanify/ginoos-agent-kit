@@ -1,4 +1,4 @@
-// biome-ignore lint/suspicious/noImportCycles: equal values are found in cells, and a cell can show what was found.
+// oxlint-disable-next-line import/no-cycle -- equal values are found in cells, and a cell can show what was found.
 import { cell, lookedUp, lookOf, textOf } from "./cells.ts";
 import {
   type Base,

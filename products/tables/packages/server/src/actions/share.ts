@@ -121,7 +121,8 @@ export const shareActions = [
     input: { base, ...syncAsked },
     answer: filled,
     run: Effect.fnUntraced(function* ({ base, ...asked }, actor) {
-      return filledIn(yield* (yield* Syncs).add(actor, base, asked));
+      const synced = yield* (yield* Syncs).add(actor, base, asked);
+      return filledIn(synced);
     }),
   }),
   act({
@@ -133,7 +134,8 @@ export const shareActions = [
     input: { base, table, ...syncChanged },
     answer: updated,
     run: Effect.fnUntraced(function* ({ base, table, ...asked }, actor) {
-      return updatedIn(yield* (yield* Syncs).change(actor, base, table, asked));
+      const synced = yield* (yield* Syncs).change(actor, base, table, asked);
+      return updatedIn(synced);
     }),
   }),
   act({

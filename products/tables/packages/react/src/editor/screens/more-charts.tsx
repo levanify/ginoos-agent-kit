@@ -237,7 +237,7 @@ export function Funnel({ data, open }: ChartProps): ReactNode {
                   {stage.name}
                 </span>
                 <span className="at-bar-track">
-                  {/** biome-ignore lint/a11y/useKeyWithClickEvents: the arrow keys and Enter of the reader around the parts do the same */}
+                  {/** oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the arrow keys and Enter of the reader around the parts do the same */}
                   <i
                     className="at-part"
                     data-slot={1}

@@ -54,99 +54,97 @@ export class OpenBases extends Context.Service<
     /** For who has just saved this revision, in the same transaction. */
     readonly snapshotIfTime: (base: string, held: Held) => Effect.Effect<void, DatabaseError>;
   }
->()("tables/OpenBases") {
-  static readonly layer = Layer.effect(
-    OpenBases,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        open = new Map<string, Held>(),
-        listeners: ((base: string) => void)[] = [];
+>()("@agent-tables/server/services/open-bases/OpenBases") {}
+export const openBasesLayer = Layer.effect(
+  OpenBases,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      open = new Map<string, Held>(),
+      listeners: ((base: string) => void)[] = [];
 
-      const close = (base: string): void => {
-        open.delete(base);
-        for (const closed of listeners) closed(base);
-      };
-      const keep = (base: string, held: Held): Held => {
-        const known = open.get(base),
-          kept = known !== undefined && known.revision > held.revision ? known : held;
-        open.delete(base);
-        open.set(base, kept);
-        for (const [oldest] of open) {
-          if (open.size <= openAtOnce) break;
-          close(oldest);
-        }
-        return kept;
-      };
-      const changesAfter = Effect.fnUntraced(function* (
-        base: string,
-        revision: number,
-        upTo: number,
-      ) {
-        if (upTo <= revision) return [];
-        const rows = yield* db.all(
-          "SELECT content FROM changes WHERE base = $1 AND revision > $2 AND revision <= $3 ORDER BY revision",
-          [base, revision, upTo],
-        );
-        return rows.map(changeIn);
-      });
-      const snapshot = Effect.fnUntraced(function* (base: string) {
-        const parts = yield* db.all(
-          "SELECT revision, bytes FROM snapshots WHERE base = $1 ORDER BY part",
+    const close = (base: string): void => {
+      open.delete(base);
+      for (const closed of listeners) closed(base);
+    };
+    const keep = (base: string, held: Held): Held => {
+      const known = open.get(base),
+        kept = known !== undefined && known.revision > held.revision ? known : held;
+      open.delete(base);
+      open.set(base, kept);
+      for (const [oldest] of open) {
+        if (open.size <= openAtOnce) break;
+        close(oldest);
+      }
+      return kept;
+    };
+    const changesAfter = Effect.fnUntraced(function* (
+      base: string,
+      revision: number,
+      upTo: number,
+    ) {
+      if (upTo <= revision) return [];
+      const rows = yield* db.all(
+        "SELECT content FROM changes WHERE base = $1 AND revision > $2 AND revision <= $3 ORDER BY revision",
+        [base, revision, upTo],
+      );
+      return rows.map(changeIn);
+    });
+    const snapshot = Effect.fnUntraced(function* (base: string) {
+      const parts = yield* db.all(
+        "SELECT revision, bytes FROM snapshots WHERE base = $1 ORDER BY part",
+        [base],
+      );
+      if (parts[0] === undefined) return yield* Effect.die(new Error("This base has no snapshot"));
+      const bytes = Buffer.concat(parts.map(({ bytes }) => bytes as Uint8Array));
+      return { base: baseIn(fromJson(bytes.toString())), revision: Number(parts[0].revision) };
+    });
+
+    return OpenBases.of({
+      keep,
+      close,
+      changesAfter,
+      onClose: (closed) => void listeners.push(closed),
+      read: Effect.fnUntraced(function* (base, only) {
+        const row = yield* db.one(
+          `SELECT revision, (SELECT json_agg(json_build_object('person', person, 'name', name, 'role', role)
+            ORDER BY name, person) FROM crowd WHERE base = b.id) AS people
+           FROM bases b WHERE id = $1 ${only === "any" ? "" : "AND deleted IS NULL"}`,
           [base],
         );
-        if (parts[0] === undefined)
-          return yield* Effect.die(new Error("This base has no snapshot"));
-        const bytes = Buffer.concat(parts.map(({ bytes }) => bytes as Uint8Array));
-        return { base: baseIn(fromJson(bytes.toString())), revision: Number(parts[0].revision) };
-      });
-
-      return OpenBases.of({
-        keep,
-        close,
-        changesAfter,
-        onClose: (closed) => void listeners.push(closed),
-        read: Effect.fnUntraced(function* (base, only) {
-          const row = yield* db.one(
-            `SELECT revision, (SELECT json_agg(json_build_object('person', person, 'name', name, 'role', role)
-              ORDER BY name, person) FROM crowd WHERE base = b.id) AS people
-             FROM bases b WHERE id = $1 ${only === "any" ? "" : "AND deleted IS NULL"}`,
-            [base],
-          );
-          if (row === undefined) return undefined;
-          const known = open.get(base),
-            revision = Number(row.revision);
-          let held = known ?? (yield* snapshot(base));
-          if (held.revision < revision)
-            for (const change of yield* changesAfter(base, held.revision, revision)) {
-              const next = apply(held.base, change.puts);
-              if (isRefusal(next))
-                return yield* Effect.die(new Error(`Change ${change.id} does not fit its base`));
-              held = { base: next, revision: change.revision };
-            }
-          held = withPeople(held, knownIn(row.people));
-          // What a transaction reads may never have happened.
-          return (yield* db.isInside) ? held : keep(base, held);
-        }),
-        snapshotIfTime: Effect.fnUntraced(function* (base, held) {
-          if (held.revision % snapshotEvery !== 0) return;
-          yield* db.run("DELETE FROM snapshots WHERE base = $1", [base]);
-          // People are looked up each time, so their names are not saved with the base.
-          const { people: _people, ...rest } = held.base,
-            bytes = new TextEncoder().encode(JSON.stringify(rest));
-          for (let part = 0; part * mostInPart < bytes.length; part++)
-            yield* db.run("INSERT INTO snapshots VALUES ($1, $2, $3, $4)", [
-              ...[
-                base,
-                part,
-                held.revision,
-                bytes.subarray(part * mostInPart, (part + 1) * mostInPart),
-              ],
-            ]);
-        }),
-      });
-    }),
-  );
-}
+        if (row === undefined) return undefined;
+        const known = open.get(base),
+          revision = Number(row.revision);
+        let held = known ?? (yield* snapshot(base));
+        if (held.revision < revision)
+          for (const change of yield* changesAfter(base, held.revision, revision)) {
+            const next = apply(held.base, change.puts);
+            if (isRefusal(next))
+              return yield* Effect.die(new Error(`Change ${change.id} does not fit its base`));
+            held = { base: next, revision: change.revision };
+          }
+        held = withPeople(held, knownIn(row.people));
+        // What a transaction reads may never have happened.
+        return (yield* db.isInside) ? held : keep(base, held);
+      }),
+      snapshotIfTime: Effect.fnUntraced(function* (base, held) {
+        if (held.revision % snapshotEvery !== 0) return;
+        yield* db.run("DELETE FROM snapshots WHERE base = $1", [base]);
+        // People are looked up each time, so their names are not saved with the base.
+        const { people: _people, ...rest } = held.base,
+          bytes = new TextEncoder().encode(JSON.stringify(rest));
+        for (let part = 0; part * mostInPart < bytes.length; part++)
+          yield* db.run("INSERT INTO snapshots VALUES ($1, $2, $3, $4)", [
+            ...[
+              base,
+              part,
+              held.revision,
+              bytes.subarray(part * mostInPart, (part + 1) * mostInPart),
+            ],
+          ]);
+      }),
+    });
+  }),
+);
 function withPeople(held: Held, known: readonly KnownPerson[]): Held {
   const people = Object.fromEntries(known.map((person) => [person.id, person]));
   return JSON.stringify(held.base.people) === JSON.stringify(people)

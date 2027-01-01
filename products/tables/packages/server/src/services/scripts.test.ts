@@ -1,10 +1,10 @@
 import { Effect, ManagedRuntime } from "effect";
 import { expect, test } from "vitest";
 import { closing } from "../test-server.ts";
-import { answersFrom, Scripts } from "./scripts.ts";
+import { answersFrom, Scripts, scriptsLayer } from "./scripts.ts";
 
 test("a script has no way out and cannot hold up the server, however it goes about it", async () => {
-  const runtime = ManagedRuntime.make(Scripts.layer);
+  const runtime = ManagedRuntime.make(scriptsLayer);
   closing.push(() => runtime.dispose());
   const run = (code: string, input = {}) =>
     runtime.runPromise(Effect.flatMap(Scripts, (scripts) => scripts.run({ code, input })));
@@ -74,7 +74,7 @@ test("a script has no way out and cannot hold up the server, however it goes abo
   });
 }, 30_000);
 test("all scripts of one run together have a limit", async () => {
-  const runtime = ManagedRuntime.make(Scripts.layer);
+  const runtime = ManagedRuntime.make(scriptsLayer);
   closing.push(() => runtime.dispose());
   const answers = answersFrom(await runtime.runPromise(Scripts));
   const wants = Array.from({ length: 9 }, (_, at) => ({

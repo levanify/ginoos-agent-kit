@@ -30,9 +30,7 @@ test("every tool, address, panel, function and command is in the catalogue", asy
   const names = (list: typeof tools) => list.map(({ name }) => name).toSorted();
   expect(catalogue.tools.toSorted()).toEqual(names(tools));
   // A panel is called by the tool that opens it.
-  expect(catalogue.panels).toEqual(
-    names(tools.filter(({ _meta }) => _meta?.ui !== undefined)),
-  );
+  expect(catalogue.panels).toEqual(names(tools.filter(({ _meta }) => _meta?.ui !== undefined)));
   expect(catalogue.commands.toSorted()).toEqual(
     Object.keys(scripts)
       .map((name) => `pnpm ${name}`)

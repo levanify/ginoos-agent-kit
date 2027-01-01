@@ -1,4 +1,4 @@
-// biome-ignore lint/suspicious/noImportCycles: a filter reads cells, and a rollup counts the records that pass a filter.
+// oxlint-disable-next-line import/no-cycle -- a filter reads cells, and a rollup counts the records that pass a filter.
 import { type Cell, cell, gather, isList, lookOf, numberText, textOf } from "./cells.ts";
 import { dayOf, daysOf } from "./days.ts";
 import { exactDuration, secondsIn } from "./durations.ts";

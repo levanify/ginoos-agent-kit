@@ -15,8 +15,6 @@ export const hashPassword = Effect.fnUntraced(function* (password: string) {
 });
 export const passwordMatches = Effect.fnUntraced(function* (password: string, stored: string) {
   const [salt = "", hash = ""] = stored.split(":");
-  return timingSafeEqual(
-    yield* derive(password, Buffer.from(salt, "hex")),
-    Buffer.from(hash, "hex"),
-  );
+  const derived = yield* derive(password, Buffer.from(salt, "hex"));
+  return timingSafeEqual(derived, Buffer.from(hash, "hex"));
 });

@@ -6,7 +6,9 @@ import { Crowd } from "../services/crowd.ts";
 import { Agent } from "./action.ts";
 
 /** Somebody who is signed in, at a page. */
-export class Person extends Context.Service<Person, Actor>()("tables/Person") {}
+export class Person extends Context.Service<Person, Actor>()(
+  "@agent-tables/server/actions/who/Person",
+) {}
 
 export const atPage = (identity: Identity) => Context.make(Person, personOf(identity));
 export const asAgent = (identity: AgentIdentity) => Context.make(Agent, agentOf(identity));

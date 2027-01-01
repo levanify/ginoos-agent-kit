@@ -9,7 +9,7 @@ import { tables } from "./programs.ts";
 
 const message = Schema.Struct({
   jsonrpc: Schema.Literal("2.0"),
-  id: Schema.Union([Schema.String, Schema.Number]),
+  id: Schema.Union([Schema.String, Schema.Finite]),
   method: Schema.Literals(["tools/call", "resources/read"]),
   params: Schema.optional(Schema.Unknown),
 });

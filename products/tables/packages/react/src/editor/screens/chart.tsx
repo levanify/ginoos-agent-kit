@@ -382,7 +382,7 @@ function Bars({
                           ),
                           mark = marks[index];
                         return (
-                          // biome-ignore lint/a11y/useKeyWithClickEvents: the arrow keys and Enter of the reader around the bars do the same
+                          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the arrow keys and Enter of the reader around the bars do the same
                           <i
                             key={part.key}
                             className="at-part"

@@ -17,22 +17,21 @@ export class Time extends Context.Service<
       work: Effect.Effect<void>,
     ) => Effect.Effect<Effect.Effect<void>>;
   }
->()("tables/Time") {
-  static readonly layer = Layer.effect(
-    Time,
-    Effect.gen(function* () {
-      const scope = yield* Effect.scope;
-      return Time.of({
-        now: Clock.currentTimeMillis,
-        lookEvery: 60_000,
-        // The work has a fiber of its own, so that it can call off a plan and does not end itself.
-        after: (milliseconds, work) =>
-          Effect.sleep(milliseconds).pipe(
-            Effect.andThen(Effect.forkIn(work, scope)),
-            Effect.forkIn(scope),
-            Effect.map((waiting) => Effect.asVoid(Fiber.interrupt(waiting))),
-          ),
-      });
-    }),
-  );
-}
+>()("@agent-tables/server/services/time") {}
+export const timeLayer = Layer.effect(
+  Time,
+  Effect.gen(function* () {
+    const scope = yield* Effect.scope;
+    return Time.of({
+      now: Clock.currentTimeMillis,
+      lookEvery: 60_000,
+      // The work has a fiber of its own, so that it can call off a plan and does not end itself.
+      after: (milliseconds, work) =>
+        Effect.sleep(milliseconds).pipe(
+          Effect.andThen(Effect.forkIn(work, scope)),
+          Effect.forkIn(scope),
+          Effect.map((waiting) => Effect.asVoid(Fiber.interrupt(waiting))),
+        ),
+    });
+  }),
+);

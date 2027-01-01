@@ -130,7 +130,7 @@ export function ReviewShow({
           }}
         >
           {listed.map((one) => (
-            // biome-ignore lint/a11y/useKeyWithClickEvents: the list around the records handles the keys
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the list around the records handles the keys
             <div
               key={one.id}
               id={`${id} ${one.id}`}

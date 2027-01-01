@@ -11,7 +11,9 @@ import { type Fails, NotAllowed, refuse, SignedOut } from "../data/refusals.ts";
 import { held, no, part, type Question, Sent, usual } from "./answers.ts";
 
 /** An agent, with what its calls work with and who hears of them. */
-export class Entrance extends Context.Service<Entrance, Entered<Agent>>()("tables/Entrance") {}
+export class Entrance extends Context.Service<Entrance, Entered<Agent>>()(
+  "@agent-tables/server/edge/doors/Entrance",
+) {}
 
 /** Whoever is asked for by a request that only an agent sends. */
 const isForAgents = (path: string) => path === "/mcp" || path.startsWith("/v1/");

@@ -506,12 +506,11 @@ export class LiveBase implements BaseHost {
   ) =>
     Effect.suspend(() =>
       this.#model.closed !== undefined
-        ? Effect.succeed(undefined)
+        ? Effect.undefined
         : tryToSend(`${this.#address}/${what}`, posting(body)),
     ).pipe(
       Effect.flatMap((came) => {
-        if (this.#model.closed !== undefined && came === undefined)
-          return Effect.succeed(undefined);
+        if (this.#model.closed !== undefined && came === undefined) return Effect.undefined;
         const answer = answerIn(came);
         if (answer !== undefined) return Effect.succeed(answer);
         if (came?.status === 401) this.#heard({ is: "signed out" });
@@ -519,7 +518,7 @@ export class LiveBase implements BaseHost {
         return Effect.fail(again);
       }),
       Effect.retry(calmly),
-      Effect.catch(() => Effect.succeed(undefined)),
+      Effect.orElseSucceed(() => undefined),
       Effect.map((answer) => this.#heard(told(answer))),
     );
 
