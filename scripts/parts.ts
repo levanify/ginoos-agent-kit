@@ -46,7 +46,7 @@ export interface Package {
 export type Packages = Map<string, Package>;
 
 /** Folders with a package.json that pnpm does not link, because each is installed alone. Nothing may use them. */
-export const APART = ["products/harness/examples/workbench", "products/office/experiments"];
+export const APART = ["products/office/experiments"];
 
 export const git = (...args: string[]) =>
   execFileSync("git", args, {

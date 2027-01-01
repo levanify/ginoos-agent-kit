@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readPeople } from "@agent-access/client";
+import { layerFrom } from "@agent-access/client/effect";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { startGateway } from "../../agent-harness-sdk/packages/harnesses/src/gateway.ts";
-import { projectOf } from "../../agent-harness-sdk/packages/server/src/people.ts";
-import { connectedProducts } from "../../agent-harness-sdk/packages/server/src/products.ts";
+import { Effect, Exit, Scope } from "effect";
+import { makeGateway } from "../products/harness/packages/harnesses/src/gateway.ts";
+import { projectOf } from "../products/harness/packages/server/src/people.ts";
+import { connectedProducts } from "../products/harness/packages/server/src/products.ts";
 import { withSuite } from "./suite.mjs";
 
 await withSuite(19870, async (suite) => {
@@ -34,15 +36,23 @@ await withSuite(19870, async (suite) => {
     ...{ allProducts: "yes", product: Object.values(products).map(({ id }) => id) },
   });
   const people = readPeople(settings(harness), projectOf(harness.origin));
-  const mine = await connectedProducts(people, { person, organization: org }, front.resource);
+  const mine = await Effect.runPromise(
+    Effect.provide(
+      connectedProducts({ person, organization: org }, front.resource),
+      layerFrom(people),
+    ),
+  );
   assert.deepEqual(
     mine.map(({ name }) => name),
     ["agent-kit"],
   );
-  const proxy = await startGateway();
-  close.push(() => proxy.close());
-  const grant = await proxy.grant({ type: "login" }, mine);
-  close.push(() => grant.revoke());
+  const scope = Scope.makeUnsafe();
+  close.push(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+  const grant = await Effect.runPromise(
+    Effect.flatMap(makeGateway(), (proxy) => proxy.grant({ type: "login" }, mine)).pipe(
+      Scope.provide(scope),
+    ),
+  );
   const managed = new Client({ name: "harness", version: "1" });
   await managed.connect(new StreamableHTTPClientTransport(new URL(grant.mcpServers[0].url)));
   close.push(() => managed.close());
