@@ -4,7 +4,7 @@
 
 ```sh
 pnpm check         # standard, lint, format, types and tests
-pnpm fix           # formats and sorts imports
+pnpm fix           # formats
 pnpm test:browser  # Studio and the panel in Chromium: run it after a change in public/, composition.ts or stack.ts
 pnpm test:nightly  # many more random cases, and the films of the examples: after a change of renders or cuts
 node --test tests/store.test.ts   # one file
@@ -23,64 +23,19 @@ Studio, and agents use the same actions over MCP and HTTP. Keep it simple.
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `src/cut.ts` | data | what a cut is made of: scenes, layers, sounds, subtitles, media and notes |
-| `src/errors.ts` | data | how something is refused, with its status |
-| `src/actor.ts` | data | who asks, in which organization, and what they reach |
-| `src/address.ts` | data | the address of this server, and of a film on it |
-| `src/schema.ts` | data | the steps of the database. A table, column or index is a new step at the end |
-| `src/timeline.ts` | rules | what an operation makes of a cut, and which cuts fit their media |
-| `src/composition.ts` | rules | the page that HyperFrames renders and the player shows |
-| `src/stack.ts` | rules | which layers and captions stand above each other |
-| `src/subtitles.ts` | rules | SRT and WebVTT |
-| `src/listen.ts` | rules | what FFmpeg says about cuts and silence |
-| `src/settings.ts` | settings | everything that the server is told from outside |
-| `src/projects.ts` | services | who may open or change a project, and its rows |
-| `src/store.ts` | services | what is saved of a project, and who may do it |
-| `src/renders.ts` | services | the one encoder: who has it, and what became of each film |
-| `src/worker.ts` | services | makes the films that wait, one at a time |
-| `src/film.ts` | services | the files of a cut, and its MP4 with HyperFrames |
-| `src/media.ts` | services | looks into media files with FFmpeg |
-| `src/programs.ts` | services | runs FFmpeg and other programs, and ends them |
-| `src/sqlite.ts` | services | takes over the SQLite file of versions up to 0.3.0 |
-| `src/storage.ts` | services | the database and the files, with everything that is kept in them |
-| `src/actions.ts` | actions | something that people or agents can do. MCP, HTTP and OpenAPI are made from it |
-| `src/films.ts` | actions | the same for the MP4 of a cut |
-| `src/transfer.ts` | actions | what pages and programs do that no tool does: files, the preview and sharing |
-| `src/parts.ts` | actions | what several actions take, answer or can end in |
-| `src/product.ts` | edge | what Kit and chat apps see: the instructions, the panel and the reports |
-| `src/files.ts` | edge | bytes that go in and out over HTTP |
-| `src/openapi.ts` | edge | OpenAPI as programs know it |
-| `src/browser.ts` | edge | the files of the pages |
-| `src/app.ts` | edge | signing in, addresses and pages |
-| `src/calls.ts` | client | Video for other programs, over HTTP |
-| `src/client.ts` | index | the entry for programs with promises |
-| `src/effect.ts` | index | the entry for programs on Effect |
-| `src/engine.ts` | index | the entry for the schemas and rules of a cut |
-| `src/promises.ts` | runtime | the public functions with promises, and their errors |
-| `src/live.ts` | start | which services belong together |
-| `src/server.ts` | start | the server inside another program |
-| `src/main.ts` | start | the start of the server |
-| `public/` | pages | the studio, and the panel beside a chat |
-| `scripts/` | script | commands for who works on this |
-| `examples/` | script | programs that use the client |
-| `evals/` | script | how well agents edit a film |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `src/cut.ts`, `src/errors.ts`, `src/actor.ts`, `src/address.ts` and 1 more | schemas, IDs and errors | data |
+| rules | `src/timeline.ts`, `src/composition.ts`, `src/stack.ts`, `src/subtitles.ts` and 1 more | product logic and calculations, as plain functions | rules, data |
+| settings | `src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
+| services | `src/projects.ts`, `src/store.ts`, `src/renders.ts`, `src/worker.ts` and 5 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | `src/actions.ts`, `src/films.ts`, `src/transfer.ts`, `src/parts.ts` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | `src/product.ts`, `src/files.ts`, `src/openapi.ts`, `src/browser.ts` and 1 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| client | `src/calls.ts` | what other programs import to call the product | client, rules, data |
+| pages | `public/` | what runs in a browser | pages, client, rules, data |
+| start, runtime | `src/promises.ts`, `src/live.ts`, `src/server.ts`, `src/main.ts` | starts the program and puts all services together | everything |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| data | schemas, IDs and errors | data |
-| rules | product logic and calculations, as plain functions | rules, data |
-| settings | what the program is told from outside, read once with Config | settings, data |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| client | what other programs import to call the product | client, rules, data |
-| index | what a package shows to others: only export lines | what it shows |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| start | starts the program and puts all services together | everything |
-| pages | what runs in a browser | pages, client, rules, data |
-| script | tools for the people and agents who work here | everything |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 
@@ -129,7 +84,7 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 | A released tool keeps its name. If its input or Kit contract changes, its `actionVersion` rises | `tests/contract.test.ts` with `tests/kit-contract.json` |
 | Every tool, address, export, method of the client and command is in `catalogue.json` with a test | `tests/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Agent Access hears once of everything that an agent does, and never what somebody wrote | `tests/report.test.ts`, `tests/actions.test.ts` |
-| A test compares lists in full, with `has` of `tests/support.ts` | lint, with `scripts/exact-lists.grit` |
+| A test compares lists in full, with `has` of `tests/support.ts` | `video/exact-lists` in `lint/plugin.ts`, and its cases in `tests/lint.test.ts` |
 | One film is rendered at a time, and a late one publishes nothing | `tests/lease.test.ts`, in every order of events |
 | A render that was stopped, cut off or overtaken by an edit ends, and can be tried again | `tests/worker.test.ts` |
 | A cut operation can be taken back, and a restored revision is the same as before | `tests/engine.test.ts`, with random cuts |

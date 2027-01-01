@@ -1,6 +1,5 @@
 /**
- * catalogue.json lists everything that others can call, with the tests that fail when it breaks. Here it is compared
- * with what the code offers. `pnpm standard` at the top checks that the tests exist.
+ * catalogue.json lists everything that others can call, and here it is compared with what the code offers.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,9 +10,9 @@ import { origin, setup } from "./support.ts";
 
 const same = (kind: keyof typeof catalogue, found: string[]) =>
   assert.deepEqual(
-    Object.keys(catalogue[kind]).sort(),
+    [...catalogue[kind]].sort(),
     [...new Set(found)].sort(),
-    `List it under ${kind} in catalogue.json, with a test that fails when it breaks`,
+    `List it under ${kind} in catalogue.json, and write a test that fails when it breaks`,
   );
 
 test("every tool, panel and address is in the catalogue", async (t) => {

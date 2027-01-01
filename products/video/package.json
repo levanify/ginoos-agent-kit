@@ -48,10 +48,9 @@
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
     "bench": "node ../../scripts/bench.mjs node evals/edits.ts",
-    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
-    "lint": "biome check --error-on-warnings",
-    "fix": "biome check --write",
-    "typecheck": "effect-tsgo tsc -p .",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm test",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "fix": "oxfmt",
     "test": "node --test --test-global-setup=../../packages/testing/src/own-temp.ts 'tests/*.test.ts'",
     "test:browser": "node --test --test-global-setup=../../packages/testing/src/own-temp.ts 'tests/browser/*.test.ts'",
     "test:nightly": "NIGHT=1 node --test --test-global-setup=../../packages/testing/src/own-temp.ts 'tests/*.test.ts' 'tests/night/*.test.ts'",
@@ -104,8 +103,6 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "26.6.12",
     "fast-check": "^5.0.1",

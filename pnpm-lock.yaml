@@ -1734,12 +1734,6 @@ importers:
         specifier: ^0.188.0
         version: 0.188.0
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
       '@modelcontextprotocol/client':
         specifier: 2.6.0
         version: 2.6.0
