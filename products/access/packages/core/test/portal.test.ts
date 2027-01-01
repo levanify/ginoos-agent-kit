@@ -1,6 +1,16 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Sql } from "../src/index.ts";
-import { Browser, idOf, interruptible, join, organization, problem, World } from "./support.ts";
+import {
+  Browser,
+  idOf,
+  interruptible,
+  join,
+  memorySql,
+  organization,
+  OWNER_KEY,
+  problem,
+  World,
+} from "./support.ts";
 
 async function start(options: Parameters<typeof World.start>[0] = {}, db?: Sql) {
   const world = await World.start(options, db);
@@ -194,4 +204,27 @@ test("the operator sees what is connected, and is told how to connect more", asy
   };
   expect((await olive.post("/server/projects", form)).status).toBe(400);
   expect(await olive.page("/server/projects")).not.toContain("eve.example");
+});
+
+test("whoever sends something hears that it may be saved when the database breaks off", async () => {
+  const sql = memorySql();
+  let isBroken = false;
+  const batch: Sql["batch"] = async (statements) => {
+    const done = await sql.batch(statements);
+    if (isBroken) throw new Error("connection lost");
+    return done;
+  };
+  const { world, mia } = await start({}, { ...sql, batch });
+  isBroken = true;
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const sent = await world.fetch("/v1/operator/organization", {
+    ...{ method: "POST", headers: { authorization: `Bearer ${OWNER_KEY}` } },
+    body: JSON.stringify({ name: "Quay" }),
+  });
+  expect(sent.status).toBe(500);
+  expect(await sent.text()).toContain("What you sent may have been saved");
+  const asked = await mia.send("/");
+  expect(asked.status).toBe(500);
+  expect(await asked.text()).toContain("This is our fault. Try again soon.");
+  expect(error).toHaveBeenCalled();
 });
