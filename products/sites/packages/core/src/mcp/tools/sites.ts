@@ -1,0 +1,419 @@
+import { isAbout } from "@agent-kit/product/effect";
+import { int, withDefault } from "@agent-kit/product/effect/schema";
+import { describeAccess, MANIFEST_PATH, parseManifest } from "@agent-sites/format";
+import { Effect, Result, Schema } from "effect";
+import { Data, type FileChange, Sites, type SiteWithRole, Sources } from "../../contracts.ts";
+import { refuse, type SiteError } from "../../errors.ts";
+import { contained } from "../../log.ts";
+import { consoleUrl, Settings } from "../../ports.ts";
+import { newestReadable } from "../../sites/access.ts";
+import { Trash } from "../../sites/trash.ts";
+import { atLeast } from "../../who.ts";
+import { GUIDE, type GuideTopic } from "../guide.ts";
+import { minimalManifest, STARTERS } from "../starters.ts";
+import {
+  Agent,
+  dataContext,
+  describeSite,
+  openSite,
+  siteInput,
+  siteOutput,
+  tool,
+  WHO_CAN_OPEN,
+} from "../tool.ts";
+import { fileContent, fileInput } from "./files.ts";
+
+const FILES_LISTED = 500;
+const VERSIONS_LISTED = 10;
+
+const versionLine = (site: SiteWithRole) =>
+  `newest version ${site.draftVersion}, ${site.liveVersion ? `live version ${site.liveVersion}` : "not published"}`;
+
+const list = (title: string, lines: string[]) =>
+  lines.length ? [`${title}:\n${lines.map((line) => `- ${line}`).join("\n")}`] : [];
+
+const topics = Object.keys(GUIDE) as [GuideTopic, ...GuideTopic[]];
+
+/** Exactly what `create_site` was given, plus a starter's files and a site.json if they are missing. */
+function firstFiles(
+  name: string,
+  files: readonly (typeof fileInput.Type)[] | undefined,
+  starter: keyof typeof STARTERS | undefined,
+): Result.Result<FileChange[], SiteError> {
+  const changes = new Map<string, FileChange>();
+  const base = starter ?? (files ? undefined : "blank");
+  if (base)
+    for (const [path, content] of Object.entries(STARTERS[base](name)))
+      changes.set(path, { path, content });
+  for (const file of files ?? []) {
+    const content = fileContent(file);
+    if (Result.isFailure(content)) return Result.fail(content.failure);
+    changes.set(file.path, { path: file.path, content: content.success });
+  }
+  if (!changes.has(MANIFEST_PATH))
+    changes.set(MANIFEST_PATH, { path: MANIFEST_PATH, content: minimalManifest(name) });
+  return Result.succeed([...changes.values()]);
+}
+
+/** The most common mistake, caught before there is a site to clean up. */
+function checkManifest(changes: FileChange[]): Result.Result<void, SiteError> {
+  const file = changes.find((change) => change.path === MANIFEST_PATH);
+  if (!file || !("content" in file) || typeof file.content !== "string") return Result.void;
+  const result = parseManifest(file.content);
+  if (result.ok) return Result.void;
+  const { problems } = result;
+  return Result.fail(refuse("invalid", problems.join("\n"), { problems }));
+}
+
+const siteDetails = Effect.fnUntraced(function* (site: SiteWithRole) {
+  const agent = yield* Agent;
+  const sites = yield* Sites;
+  const version = newestReadable(site) ? yield* sites.readVersion(site) : null;
+  const manifest = version?.manifest;
+  // Only editors may ask for these.
+  const editor = atLeast(site.role, "editor");
+  const history = editor ? yield* sites.history(agent, site.id) : [];
+  const status = editor ? yield* (yield* Sources).status(agent, site.id) : [];
+  const stats = version ? yield* (yield* Data).stats(yield* dataContext(site, version)) : [];
+  const approved = yield* sites.unchecked.approvedHosts(site.id);
+  const files = Object.entries(version ? version.files : {}).sort(([a], [b]) => (a < b ? -1 : 1));
+  return {
+    description: manifest?.description ?? "",
+    files: files.slice(0, FILES_LISTED).map(([path, { size }]) => ({ path, size })),
+    file_count: files.length,
+    access: manifest ? describeAccess(manifest) : [],
+    collections: stats,
+    sources: status.map((source) => ({
+      name: source.name,
+      schedule: source.schedule,
+      state: source.state,
+      message: source.message,
+      last_run_at: source.lastRunAt,
+      next_run_at: source.nextRunAt,
+    })),
+    hosts_awaiting_approval: (manifest?.hosts ?? []).filter((host) => !approved.includes(host)),
+    versions: history.slice(0, VERSIONS_LISTED).map((entry) => ({
+      number: entry.number,
+      message: entry.message,
+      by: entry.by.label,
+      created_at: entry.createdAt,
+      live: entry.live,
+    })),
+    console_url: consoleUrl(yield* Settings, site.id),
+  };
+});
+
+export const siteTools = {
+  get_guide: tool({
+    name: "get_guide",
+    title: "Read the building guide",
+    description: `How to build a site here. Read "start" before creating or changing a site, unless you have the Agent Sites skill. Topics: start (what a site is, a complete example, limits), format (every field of site.json, access rules), client (the JavaScript library for data), data (modelling collections, typical access choices), sources (data fetched on a schedule), design (how it should look and behave).`,
+    scope: "read",
+    input: {
+      topic: Schema.Literals(topics)
+        .annotate({ description: "Which part to read." })
+        .pipe(withDefault("start")),
+    },
+    output: Schema.Struct({ topic: Schema.Literals(topics), markdown: Schema.String }),
+    run: ({ topic }) =>
+      Effect.succeed({ text: GUIDE[topic], data: { topic, markdown: GUIDE[topic] } }),
+  }),
+
+  list_sites: tool({
+    name: "list_sites",
+    title: "List sites",
+    description:
+      "The sites shared with this connection's person, most recently changed first, with their addresses, versions and who changed them last. Use it to find the site a person means.",
+    scope: "read",
+    kit: { home: { search: "query" } },
+    input: {
+      query: Schema.optional(
+        Schema.String.check(Schema.isMaxCodePoints(200)).annotate({
+          description: "Only sites with this in their name.",
+        }),
+      ),
+    },
+    output: Schema.Struct({ sites: Schema.Array(Schema.Struct(siteOutput)) }),
+    run: Effect.fnUntraced(function* ({ query = "" }, agent) {
+      const sites = (yield* (yield* Sites).list(agent)).filter((site) =>
+        site.name.toLowerCase().includes(query.trim().toLowerCase()),
+      );
+      const lines = sites.map(
+        (site) =>
+          `${site.name} (${site.slug}): ${site.role}, ${site.visibility}, ${versionLine(site)}${site.lastChange ? `, last changed by ${site.lastChange.by.label} at ${site.lastChange.at}` : ""}. ${site.url}`,
+      );
+      return {
+        text: lines.length
+          ? lines.join("\n")
+          : query
+            ? "No site has that in its name. Leave query out to see them all."
+            : "No sites yet. Make one with create_site.",
+        data: { sites: sites.map(describeSite) },
+        items: sites.slice(0, 30).map((site) => ({
+          id: site.id,
+          title: site.name,
+          type: "site",
+          ...(site.lastChange && { at: site.lastChange.at }),
+          open: { tool: "preview_site", arguments: { site: site.id } },
+        })),
+      };
+    }),
+  }),
+
+  get_site: tool({
+    name: "get_site",
+    title: "Get a site",
+    description:
+      "Everything about one site except file contents: files, collections and who may do what, sources and their last result, recent versions, addresses. Call it before editing: other people and agents may have changed the site since you last looked.",
+    scope: "read",
+    input: { site: siteInput },
+    output: Schema.Struct({
+      ...siteOutput,
+      description: Schema.String,
+      files: Schema.Array(Schema.Struct({ path: Schema.String, size: Schema.Finite })).annotate({
+        description: `Files of the newest version you may see, at most ${FILES_LISTED}.`,
+      }),
+      file_count: Schema.Finite,
+      access: Schema.Array(Schema.String).annotate({
+        description: "Who may do what with each collection.",
+      }),
+      collections: Schema.Array(
+        Schema.Struct({
+          collection: Schema.String,
+          documents: Schema.Finite,
+          undeclared: Schema.Boolean,
+        }),
+      ).annotate({
+        description:
+          "How many documents you may read. undeclared: still stored but no longer in site.json.",
+      }),
+      sources: Schema.Array(
+        Schema.Struct({
+          name: Schema.String,
+          schedule: Schema.NullOr(Schema.String),
+          state: Schema.String,
+          message: Schema.String,
+          last_run_at: Schema.NullOr(Schema.String),
+          next_run_at: Schema.NullOr(Schema.String),
+        }),
+      ),
+      hosts_awaiting_approval: Schema.Array(Schema.String),
+      versions: Schema.Array(
+        Schema.Struct({
+          number: Schema.Finite,
+          message: Schema.String,
+          by: Schema.String,
+          created_at: Schema.String,
+          live: Schema.Boolean,
+        }),
+      ),
+      console_url: Schema.String.annotate({
+        description: "Where a person shares the site and enters secrets.",
+      }),
+    }),
+    run: Effect.fnUntraced(function* ({ site: ref }) {
+      const site = yield* openSite(ref);
+      const details = yield* siteDetails(site);
+      const unlisted = details.file_count - details.files.length;
+      const text = [
+        `${site.name} (${site.slug}, ${site.id}). You are ${site.role}. ${WHO_CAN_OPEN[site.visibility]}`,
+        `${versionLine(site)}. Live: ${site.url}  Draft: ${site.draftUrl}  Console: ${details.console_url}`,
+        ...(details.description ? [details.description] : []),
+        ...list("Files", [
+          ...details.files.map(({ path, size }) => `${path} (${size} bytes)`),
+          ...(unlisted ? [`and ${unlisted} more; get_download_link has them all`] : []),
+        ]),
+        ...list("Access", details.access),
+        ...list(
+          "Documents",
+          details.collections.map(
+            ({ collection, documents, undeclared }) =>
+              `${collection}: ${documents}${undeclared ? " (no longer in site.json)" : ""}`,
+          ),
+        ),
+        ...list(
+          "Sources",
+          details.sources.map(({ name, state, message }) => `${name}: ${state}. ${message}`),
+        ),
+        ...list(
+          "Outside hosts a person must approve in the console",
+          details.hosts_awaiting_approval,
+        ),
+        ...list(
+          "Recent versions",
+          details.versions.map(
+            ({ number, message, by, created_at, live }) =>
+              `${number}${live ? " (live)" : ""}: ${message}, by ${by} at ${created_at}`,
+          ),
+        ),
+      ].join("\n\n");
+      return {
+        text,
+        data: { ...describeSite(site), ...details },
+      };
+    }),
+  }),
+
+  create_site: tool({
+    name: "create_site",
+    title: "Create a site",
+    description:
+      "Make a new site from files, from a starter, or from a starter with your files on top. The result is version 1 as a private draft. Send all the files you have in this one call. For a large folder, create the site with a starter and then use get_upload_link.",
+    scope: "write",
+    input: {
+      name: Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(100)).annotate({
+        description: 'What people call it, for example "China trip". The address is made from it.',
+      }),
+      files: Schema.optional(
+        Schema.Array(fileInput).check(Schema.isMinLength(1)).annotate({
+          description:
+            "Files of the site. index.html is the home page. site.json declares collections and sources; a minimal one is added if you leave it out.",
+        }),
+      ),
+      starter: Schema.optional(
+        Schema.Literals(
+          Object.keys(STARTERS) as [keyof typeof STARTERS, ...(keyof typeof STARTERS)[]],
+        ).annotate({
+          description:
+            '"blank": one empty page. "tracker": a working shared list to adapt. Default "blank" when there are no files.',
+        }),
+      ),
+    },
+    output: Schema.Struct(siteOutput),
+    run: Effect.fnUntraced(function* ({ name, files, starter }, agent) {
+      const sites = yield* Sites;
+      const trash = yield* Trash;
+      const changes = yield* Effect.fromResult(firstFiles(name, files, starter));
+      yield* Effect.fromResult(checkManifest(changes));
+      const created = yield* sites.create(agent, { name });
+      yield* isAbout(created.id);
+      const first = { baseVersion: 0, changes, message: "First version" };
+      const { number, by, createdAt } = yield* sites.commit(agent, created.id, first).pipe(
+        // Not sites.trash, which needs the publish permission. The first error is the one to report.
+        Effect.onError(() =>
+          contained(
+            `The empty site ${created.id} was not moved to the trash`,
+            trash.moveToTrash(agent, created.id),
+            undefined,
+          ),
+        ),
+      );
+      const site = { ...created, draftVersion: number, lastChange: { by, at: createdAt } };
+      return {
+        text: `Created "${site.name}" (${site.slug}, ${site.id}) with version ${site.draftVersion} as a draft: ${site.draftUrl} (opens for signed-in editors). It is private and not published. Change it with edit_files and base_version ${site.draftVersion}; make it live at ${site.url} with publish_site.`,
+        data: describeSite(site),
+      };
+    }),
+  }),
+
+  publish_site: tool({
+    name: "publish_site",
+    title: "Publish a site",
+    description:
+      "Make a version of a site live for everyone who can open it. Publishing an older version is a rollback of the files; data does not roll back. Tell the person what the reply says about who can open the site and what still needs them.",
+    scope: "publish",
+    // Several apps work on a site through Kit, so there an agent says what it has reviewed.
+    kit: {
+      actionVersion: 2,
+      retry: "reconcile",
+      requires: ["version", "expected_draft", "expected_live"],
+    },
+    // Undone by publishing the previous version again.
+    idempotent: true,
+    input: {
+      site: siteInput,
+      version: Schema.optional(
+        int
+          .check(Schema.isGreaterThan(0))
+          .annotate({ description: "Default: the newest version." }),
+      ),
+      expected_draft: Schema.optional(
+        int.check(Schema.isGreaterThan(0)).annotate({
+          description: "Draft version reviewed before publishing. Pair with expected_live.",
+        }),
+      ),
+      expected_live: Schema.optional(
+        Schema.NullOr(int.check(Schema.isGreaterThan(0))).annotate({
+          description: "Live version reviewed, or null for first publication.",
+        }),
+      ),
+    },
+    output: Schema.Struct({
+      version: Schema.Finite,
+      url: Schema.String,
+      visibility: siteOutput.visibility,
+      who_can_open: Schema.String,
+      access: Schema.Array(Schema.String).annotate({
+        description: "Who may do what with each collection.",
+      }),
+      hosts_awaiting_approval: Schema.Array(Schema.String),
+      secrets_missing: Schema.Array(Schema.String),
+      console_url: Schema.String,
+    }),
+    run: Effect.fnUntraced(function* (
+      { site: ref, version, expected_draft: draft, expected_live: live },
+      agent,
+    ) {
+      if (agent.delegated && version === undefined)
+        return yield* refuse("invalid", "Give the version approved in the Sites console.");
+      if ((draft === undefined) !== (live === undefined))
+        return yield* refuse("invalid", "Supply both expected_draft and expected_live.");
+      const site = yield* openSite(ref, "editor");
+      const sites = yield* Sites;
+      const result = yield* sites.publish(
+        agent,
+        site.id,
+        version ?? (yield* sites.readVersion(site)).number,
+        draft !== undefined && live !== undefined ? { draft, live } : undefined,
+      );
+      const { visibility, url } = result.site;
+      const text = [
+        `Version ${result.version} is live: ${url}`,
+        `${WHO_CAN_OPEN[visibility]} Only a person can change that, with Share at ${result.consoleUrl}`,
+        ...list("Who may do what with the data", result.access),
+        ...list(
+          `The page cannot load from these hosts until a person approves them at ${result.consoleUrl}`,
+          result.hostsAwaitingApproval,
+        ),
+        ...list(
+          `Sources wait for these secrets, which a person must enter at ${result.consoleUrl}. Never ask for a secret in the chat`,
+          result.secretsMissing,
+        ),
+      ];
+      return {
+        text: text.join("\n\n"),
+        data: {
+          version: result.version,
+          url,
+          visibility,
+          who_can_open: WHO_CAN_OPEN[visibility],
+          access: result.access,
+          hosts_awaiting_approval: result.hostsAwaitingApproval,
+          secrets_missing: result.secretsMissing,
+          console_url: result.consoleUrl,
+        },
+      };
+    }),
+  }),
+
+  trash_site: tool({
+    name: "trash_site",
+    title: "Move a site to the trash",
+    description:
+      "Take a site down at once, for everyone. Only an owner can do this, and can restore it in the console for 30 days; then it is deleted with its data. Do this only when the person asked for this site to be removed.",
+    scope: "publish",
+    destructive: true,
+    idempotent: true,
+    input: { site: siteInput },
+    output: Schema.Struct({ id: Schema.String, restore_url: Schema.String }),
+    run: Effect.fnUntraced(function* ({ site: ref }, agent) {
+      const site = yield* openSite(ref, "owner");
+      yield* (yield* Sites).trash(agent, site.id);
+      const { appOrigin } = yield* Settings;
+      return {
+        text: `"${site.name}" is in the trash and no longer opens. An owner can restore it for 30 days at ${appOrigin}`,
+        data: { id: site.id, restore_url: appOrigin },
+      };
+    }),
+  }),
+};

@@ -6,7 +6,7 @@ import type { Answer } from "./answer.ts";
 export type Reason = string;
 export type Input = Readonly<Record<string, unknown>>;
 /** What an action is about, such as the ID of a note and its revision. */
-// biome-ignore lint/suspicious/noExplicitAny: the actions of a product read what its `on` gave.
+// oxlint-disable-next-line typescript/no-explicit-any -- the actions of a product read what its `on` gave.
 export type Thing = Readonly<Record<string, any>>;
 
 /** The server that runs, for the functions of a product. */
@@ -16,7 +16,7 @@ export interface World {
   readonly callers: Callers;
   readonly more: Readonly<Record<string, string>>;
   /** Does an action as `able`, or as somebody else, and gives its data. It fails the test if it is refused. */
-  // biome-ignore lint/suspicious/noExplicitAny: a test reads what it expects, and fails where that is not there.
+  // oxlint-disable-next-line typescript/no-explicit-any -- a test reads what it expects, and fails where that is not there.
   call(action: string, input: Input, as?: Who): Promise<any>;
   /** The same, and a refusal is an answer too. */
   ask(action: string, input: Input, as?: Who): Promise<Answer>;

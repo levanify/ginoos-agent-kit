@@ -70,6 +70,7 @@ standard names the versions, and plants one mistake for each part of the linter 
 
 **Products that have not changed yet** keep `biome.json`, `effect.json` and the catalogue with titles, and are judged as before. Who has
 changed cannot go back.
+`node scripts/join/tools.mjs products/mail` does the part of the change that needs no thought, and says what is left.
 
 ## The folder map
 

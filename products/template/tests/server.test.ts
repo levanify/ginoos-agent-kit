@@ -46,7 +46,9 @@ test("a person learns who they are and how to connect an agent", async (t) => {
 
 test("a person and their agent work on the same notes, and only the agent is reported", async (t) => {
   const { browse, send, alice, bob, key, studio, other, people } = await setup(t);
-  const made = await (await browse(alice.cookie, "POST", `/api/${studio}/notes`, { title: "Mine" })).json();
+  const made = await (
+    await browse(alice.cookie, "POST", `/api/${studio}/notes`, { title: "Mine" })
+  ).json();
   assert.deepEqual(people.actions, []);
   assert.equal((await (await send(key, "GET", `/v1/notes/${made.id}`)).json()).title, "Mine");
   assert.equal(people.actions.length, 1);
@@ -70,7 +72,10 @@ test("the owner shares on the page, an agent cannot, and others cannot either", 
     403,
   );
   assert.equal((await share(id, "everyone", "viewer")).status, 403);
-  assert.equal((await app.request(path, { headers: { authorization: `Bearer ${key}` } })).status, 401);
+  assert.equal(
+    (await app.request(path, { headers: { authorization: `Bearer ${key}` } })).status,
+    401,
+  );
   assert.equal((await share(id, bob.in(studio), null)).status, 200);
   assert.equal((await browse(bob.cookie, "GET", `/api/${studio}/notes/${id}`)).status, 404);
 });
@@ -78,8 +83,14 @@ test("the owner shares on the page, an agent cannot, and others cannot either", 
 test("another site cannot use somebody's session or agent", async (t) => {
   const { app, browse, alice, key, studio } = await setup(t);
   const path = `/api/${studio}/notes`;
-  assert.equal((await browse(alice.cookie, "POST", path, {}, "https://elsewhere.example")).status, 403);
-  assert.equal((await app.request(path, { method: "POST", headers: { cookie: alice.cookie } })).status, 403);
+  assert.equal(
+    (await browse(alice.cookie, "POST", path, {}, "https://elsewhere.example")).status,
+    403,
+  );
+  assert.equal(
+    (await app.request(path, { method: "POST", headers: { cookie: alice.cookie } })).status,
+    403,
+  );
   assert.deepEqual((await (await browse(alice.cookie, "GET", path)).json()).notes, []);
   const headers = { authorization: `Bearer ${key}`, origin: "https://elsewhere.example" };
   assert.equal((await app.request("/mcp", { method: "POST", headers })).status, 403);
@@ -139,10 +150,14 @@ test("the last call is answered, and reports that wait are sent, before the serv
     AGENT_ACCESS_URL: `http://127.0.0.1:${(access.address() as AddressInfo).port}`,
     ...{ AGENT_ACCESS_ID: "notes", AGENT_ACCESS_SECRET: "a long secret" },
   };
-  const child = spawn(process.execPath, ["src/main.ts"], { env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, ["src/main.ts"], {
+    env,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
   t.after(() => child.kill("SIGKILL"));
   await once(child.stdout, "data");
-  const list = () => fetch(`http://127.0.0.1:${port}/v1/notes`, { headers: { authorization: "Bearer key" } });
+  const list = () =>
+    fetch(`http://127.0.0.1:${port}/v1/notes`, { headers: { authorization: "Bearer key" } });
   assert.equal((await list()).status, 200);
   assert.equal((await list()).status, 200);
   const created = fetch(`http://127.0.0.1:${port}/v1/notes`, {
@@ -152,7 +167,13 @@ test("the last call is answered, and reports that wait are sent, before the serv
   while (!last) await setTimeout(5);
   const ended = once(child, "exit");
   child.kill("SIGTERM");
-  await setTimeout(300);
+  // It has begun to stop when nobody new comes in.
+  const isOpen = () =>
+    fetch(`http://127.0.0.1:${port}/healthz`).then(
+      () => true,
+      () => false,
+    );
+  while (await isOpen()) await setTimeout(5);
   // It needs the database now.
   last();
   assert.equal((await created).status, 200);

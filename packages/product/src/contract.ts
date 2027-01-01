@@ -88,6 +88,7 @@ export function readContract(tool: ToolLike): Contract | { wrong: string } {
   for (const [name, isRight] of Object.entries(FIELDS))
     if (said[name] !== undefined && !isRight(said[name]))
       return { wrong: `has a wrong \`${name}\` in \`_meta.kit\`` };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `FIELDS` has just looked at each of them
   const { scope, panel, reference, requires, home, start, ...rest } = said as unknown as KitTool;
   const ui = tool._meta?.ui ?? {};
   if (

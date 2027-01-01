@@ -208,54 +208,62 @@ test("Databases that make the same role at the same moment all start", async (t)
   assert.deepEqual(failed, []);
 });
 
-test("A role that another database makes right now is never taken for a missing right", {
-  skip: !SERVER && "Needs a server",
-}, async (t) => {
-  const places = await Promise.all(Array.from({ length: 8 }, () => testDatabase()));
-  const clients = places.map(({ url }) => new pg.Client({ connectionString: url }));
-  const name = `again_${crypto.randomUUID().slice(0, 8)}`;
-  const roles = Array.from({ length: 200 }, (_, round) => `${name}_${round}`);
-  t.after(async () => {
-    for (const client of clients) await client.end();
-    for (const { remove } of places) await remove();
+test(
+  "A role that another database makes right now is never taken for a missing right",
+  {
+    skip: !SERVER && "Needs a server",
+  },
+  async (t) => {
+    const places = await Promise.all(Array.from({ length: 8 }, () => testDatabase()));
+    const clients = places.map(({ url }) => new pg.Client({ connectionString: url }));
+    const name = `again_${crypto.randomUUID().slice(0, 8)}`;
+    const roles = Array.from({ length: 200 }, (_, round) => `${name}_${round}`);
+    t.after(async () => {
+      for (const client of clients) await client.end();
+      for (const { remove } of places) await remove();
+      const admin = new pg.Client({ connectionString: SERVER });
+      await admin.connect();
+      await admin.query(`DROP ROLE IF EXISTS ${roles.join(", ")}`);
+      await admin.end();
+    });
+    for (const client of clients) {
+      await client.connect();
+      await client.query("CREATE TABLE schema_version (version int)");
+    }
+    for (const role of roles)
+      await Promise.all(
+        clients.map((client) =>
+          // The first statement makes Postgres remember the rights of this login, as a migration does before it gets here.
+          client.query(`BEGIN; SELECT pg_has_role(current_user, 'pg_monitor', 'SET');
+          SELECT pg_sleep(random() * 0.004); ${roleStep(role)} COMMIT`),
+        ),
+      );
+  },
+);
+
+test(
+  "A login without the right to make a role is told so",
+  {
+    skip: !SERVER && "Needs a server",
+  },
+  async (t) => {
+    const { url, remove } = await testDatabase();
+    const login = `plain_${crypto.randomUUID().slice(0, 8)}`;
     const admin = new pg.Client({ connectionString: SERVER });
     await admin.connect();
-    await admin.query(`DROP ROLE IF EXISTS ${roles.join(", ")}`);
-    await admin.end();
-  });
-  for (const client of clients) {
-    await client.connect();
-    await client.query("CREATE TABLE schema_version (version int)");
-  }
-  for (const role of roles)
-    await Promise.all(
-      clients.map((client) =>
-        // The first statement makes Postgres remember the rights of this login, as a migration does before it gets here.
-        client.query(`BEGIN; SELECT pg_has_role(current_user, 'pg_monitor', 'SET');
-          SELECT pg_sleep(random() * 0.004); ${roleStep(role)} COMMIT`),
-      ),
-    );
-});
-
-test("A login without the right to make a role is told so", {
-  skip: !SERVER && "Needs a server",
-}, async (t) => {
-  const { url, remove } = await testDatabase();
-  const login = `plain_${crypto.randomUUID().slice(0, 8)}`;
-  const admin = new pg.Client({ connectionString: SERVER });
-  await admin.connect();
-  t.after(async () => {
-    await remove();
-    await admin.query(`DROP ROLE ${login}`);
-    await admin.end();
-  });
-  await admin.query(`CREATE ROLE ${login} LOGIN PASSWORD 'test'`);
-  await admin.query(`ALTER DATABASE ${new URL(url).pathname.slice(1)} OWNER TO ${login}`);
-  const own = new URL(url);
-  own.username = login;
-  const migrations = [roleStep(`${login}_app`)];
-  await assert.rejects(openDatabase({ url: own.href, name: "boards", migrations }), /CREATEROLE/);
-});
+    t.after(async () => {
+      await remove();
+      await admin.query(`DROP ROLE ${login}`);
+      await admin.end();
+    });
+    await admin.query(`CREATE ROLE ${login} LOGIN PASSWORD 'test'`);
+    await admin.query(`ALTER DATABASE ${new URL(url).pathname.slice(1)} OWNER TO ${login}`);
+    const own = new URL(url);
+    own.username = login;
+    const migrations = [roleStep(`${login}_app`)];
+    await assert.rejects(openDatabase({ url: own.href, name: "boards", migrations }), /CREATEROLE/);
+  },
+);
 
 test("The name that SQLite has for a database in memory makes no folder", async () => {
   const db = await openDatabase({ url: ":memory:", name: "boards", migrations: [CARDS] });
@@ -290,7 +298,9 @@ test("The character 0 in what somebody sends finds nothing, and is stored as an 
 });
 
 test("A transaction in which a statement failed is not said to be saved", async (t) => {
-  const db = await (await empty(t))({
+  const db = await (
+    await empty(t)
+  )({
     migrations: [`${CARDS}; ALTER TABLE cards ADD UNIQUE (title)`],
   });
   const add = "INSERT INTO cards (org, title) VALUES ('a', $1)";

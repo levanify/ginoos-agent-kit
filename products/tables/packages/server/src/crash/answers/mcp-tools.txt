@@ -152,7 +152,7 @@
       "retry": "read"
      },
      "ui": {
-      "resourceUri": "ui://agent-tables/a681c2423b38c4e9.html"
+      "resourceUri": "ui://agent-tables/{page}.html"
      }
     }
    },

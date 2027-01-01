@@ -54,7 +54,10 @@ export async function setup(t: Ending, origin = `http://localhost:${product.port
   const browse = (cookie: string, method: string, path: string, body?: object, from = origin) =>
     app.request(path, {
       method,
-      headers: { cookie, ...(method !== "GET" && { origin: from, "content-type": "application/json" }) },
+      headers: {
+        cookie,
+        ...(method !== "GET" && { origin: from, "content-type": "application/json" }),
+      },
       ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }),
     });
   /** Alice gives somebody a role on the page, or takes it away. */
@@ -74,7 +77,21 @@ export async function setup(t: Ending, origin = `http://localhost:${product.port
     t.after(() => client.close());
     return client;
   }
-  return { app, routes, people, studio, other, alice, bob, key, read, send, browse, share, connect };
+  return {
+    app,
+    routes,
+    people,
+    studio,
+    other,
+    alice,
+    bob,
+    key,
+    read,
+    send,
+    browse,
+    share,
+    connect,
+  };
 }
 
 /** An agent of somebody, for tests that use the store itself. */

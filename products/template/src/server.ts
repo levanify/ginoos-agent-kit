@@ -82,7 +82,10 @@ export function appAt(origin: string) {
           const people = yield* People;
           if (!(yield* people.who(request))) return people.ask(request);
           const csp = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'";
-          const headers = { "content-type": "text/html; charset=UTF-8", "content-security-policy": csp };
+          const headers = {
+            "content-type": "text/html; charset=UTF-8",
+            "content-security-policy": csp,
+          };
           return new Response(page, { headers });
         }),
       ),

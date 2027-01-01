@@ -1,0 +1,47 @@
+name: Documentation
+# Builds apps/docs and puts it on GitHub Pages. It does nothing until the owner chooses "GitHub Actions" as the source
+# under Settings, Pages.
+on:
+  push:
+    branches: [main]
+    paths: ["apps/docs/**", pnpm-lock.yaml, .github/workflows/docs.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.event.repository.has_pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # For the date on each page.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          folder: apps/docs
+      - run: pnpm -C apps/docs run film
+      - run: pnpm -C apps/docs run check
+      - run: test -s apps/docs/.vitepress/dist/film.mp4
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: apps/docs/.vitepress/dist
+  deploy:
+    # Only this job may publish, and it runs nothing of ours.
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

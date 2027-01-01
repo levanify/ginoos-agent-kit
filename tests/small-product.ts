@@ -39,7 +39,8 @@ export const EXAMPLES = new Map(
   ].map(([, path = "", code = ""]) => [path, code]),
 );
 const root = JSON.parse(readFileSync(join(here, "package.json"), "utf8"));
-const VERSIONS = { ...root.dependencies, ...root.devDependencies };
+// A product that has not changed to oxlint still has Biome.
+const VERSIONS = { ...root.dependencies, ...root.devDependencies, "@biomejs/biome": "2.6.12" };
 const uses = (...names: string[]) =>
   Object.fromEntries(names.map((name) => [name, VERSIONS[name]]));
 
@@ -165,7 +166,7 @@ export async function smallProduct() {
   };
   // The start scripts of a package manager hold paths that are only right in their own folder.
   for (const [name, file] of [
-    ["biome", "@biomejs/biome/bin/biome"],
+    ["biome", "old-biome/bin/biome"],
     ["effect-tsgo", "@effect/tsgo/dist/effect-tsgo.cjs"],
   ] as const) {
     write(
@@ -174,7 +175,7 @@ export async function smallProduct() {
     );
     chmodSync(join(folder, "node_modules/.bin", name), 0o755);
   }
-  for (const name of ["effect", "@effect", "@types", "@biomejs", "typescript"])
+  for (const name of ["effect", "@effect", "@types", "typescript"])
     link(join(here, "node_modules", name), name);
   for (const name of ["product", "database"])
     link(join(process.env.EFFECT_PACKAGES ?? join(here, "packages"), name), `@agent-kit/${name}`);

@@ -6,6 +6,7 @@
 import { type Cause, Effect, Exit, Schema } from "effect";
 import type { Action, Reply } from "./action.ts";
 import type { Refusal } from "./errors.ts";
+import { isRecord } from "./fields.ts";
 import {
   type Entered,
   isRespond,
@@ -19,8 +20,6 @@ import { IfCut } from "./underway.ts";
 
 type Json = Readonly<Record<string, unknown>>;
 type Id = string | number;
-const isRecord = (value: unknown): value is Json =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Newest first. Clients of these begin with `initialize`. */
 const EARLIER = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"] as const;
@@ -41,7 +40,7 @@ const UNSUPPORTED = -32022;
 
 /** An error of the protocol, and not an answer of a tool. */
 class Wrong extends Schema.TaggedError<Wrong, { readonly brand: unique symbol }>()("Wrong", {
-  code: Schema.Number,
+  code: Schema.Finite,
   message: Schema.String,
   data: Schema.optionalKey(Schema.Unknown),
 }) {}
@@ -52,14 +51,16 @@ interface Message {
   /** A message without one wants no answer. */
   readonly id: Id | undefined;
 }
+const isId = (value: unknown): value is Id =>
+  typeof value === "string" || Number.isSafeInteger(value);
 /** Nothing for what is no request, such as an answer that nobody asked for. */
 function messageOf(value: unknown): Message | "ignored" | "wrong" {
   if (!isRecord(value) || value.jsonrpc !== "2.0") return "wrong";
   if (!("method" in value)) return "result" in value || "error" in value ? "ignored" : "wrong";
   const { method, params = {}, id } = value;
   if (typeof method !== "string" || !isRecord(params)) return "wrong";
-  if (id !== undefined && typeof id !== "string" && !Number.isSafeInteger(id)) return "wrong";
-  return { method, params, id: id as Id | undefined };
+  if (id !== undefined && !isId(id)) return "wrong";
+  return { method, params, id };
 }
 const metaOf = ({ params }: Message): Json => (isRecord(params._meta) ? params._meta : {});
 
@@ -193,7 +194,8 @@ const answerTo = Effect.fnUntraced(function* <R, S>(
     case "prompts/get": {
       if (!prompts) break;
       const input = isRecord(params.arguments) ? params.arguments : {};
-      return { ...(yield* prompts.get(yield* textOf("name"), input)) };
+      const name = yield* textOf("name");
+      return { ...(yield* prompts.get(name, input)) };
     }
   }
   return yield* new Wrong({ code: NO_METHOD, message: "Method not found" });
@@ -213,7 +215,7 @@ const whyNot = Effect.fnUntraced(function* (
   trace: string | null,
 ): Effect.fn.Return<Answered> {
   const error = Exit.findErrorOption(Exit.failCause(cause));
-  if (error._tag === "Some" && error.value instanceof Wrong) {
+  if (error._tag === "Some" && Schema.is(Wrong)(error.value)) {
     const { code, message, data } = error.value;
     return { status: code === NO_METHOD ? 404 : 200, body: failed(id, code, message, data) };
   }
@@ -249,6 +251,7 @@ const respond = Effect.fnUntraced(function* <R, S>(
   const exit = yield* Effect.provideContext(work, entered.services);
   if (Exit.isSuccess(exit))
     return { status: 200, body: { jsonrpc: "2.0", id, result: exit.value } };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it reads only which refusals there are
   return yield* whyNot(exit.cause, product as unknown as Product<never>, message, asked.trace);
 });
 
@@ -329,7 +332,7 @@ function disagreement(headers: Headers, message: Message): Answered | undefined 
 /** Whoever sent something that is no message still finds their question by its ID, if it has one that can be read. */
 const idIn = (body: unknown): Id | null => {
   const id = isRecord(body) ? body.id : null;
-  return typeof id === "string" || Number.isSafeInteger(id) ? (id as Id) : null;
+  return isId(id) ? id : null;
 };
 const transport = (status: number, code: number, message: string, headers?: HeadersInit) =>
   Response.json(failed(null, code, message), { status, ...(headers && { headers }) });
@@ -354,7 +357,8 @@ export const answerMcp = Effect.fnUntraced(function* <R, S>(
       ...([415, TRANSPORT] as const),
       "Unsupported Media Type: Content-Type must be application/json",
     );
-  const body = parsed(yield* text);
+  const said = yield* text;
+  const body = parsed(said);
   if (body === undefined) return transport(400, PARSE, "Parse error: Invalid JSON");
   const version = headers.get("mcp-protocol-version");
   if (Array.isArray(body)) return yield* answerBatch(asked, body, version);
@@ -436,7 +440,7 @@ export const answerLine = Effect.fnUntraced(function* <R, S>(
   const claimed = metaOf(message)[VERSION];
   if (claimed !== undefined && claimed !== NEWEST) {
     const data = { supported: [NEWEST], requested: claimed };
-    const why = `Unsupported protocol version: ${String(claimed)}`;
+    const why = `Unsupported protocol version: ${typeof claimed === "string" ? claimed : JSON.stringify(claimed)}`;
     return JSON.stringify(failed(message.id ?? null, UNSUPPORTED, why, data));
   }
   const answer = yield* respond(asked, message, claimed !== undefined);

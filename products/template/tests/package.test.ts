@@ -15,7 +15,9 @@ test("the package starts alone with an owner key, stops when asked, and keeps wh
   const folder = mkdtempSync(join(tmpdir(), "package-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   // As the Dockerfile does it.
-  execFileSync(process.execPath, ["../../scripts/deploy.mjs", manifest.name, folder], { stdio: "pipe" });
+  execFileSync(process.execPath, ["../../scripts/deploy.mjs", manifest.name, folder], {
+    stdio: "pipe",
+  });
   assert.ok(
     !("exports" in manifest),
     "Node runs no TypeScript below node_modules. Compile what others import, and import each entry here.",
@@ -39,7 +41,11 @@ test("the package starts alone with an owner key, stops when asked, and keeps wh
     t.after(() => child.kill("SIGKILL"));
     const [line] = await once(child.stdout, "data");
     assert.match(String(line), new RegExp(`${product.title} is at ${origin}`));
-    const signIn = { method: "POST", headers: { origin }, body: new URLSearchParams({ key: OWNER_KEY }) };
+    const signIn = {
+      method: "POST",
+      headers: { origin },
+      body: new URLSearchParams({ key: OWNER_KEY }),
+    };
     const answer = await fetch(`${origin}/access/signin`, { ...signIn, redirect: "manual" });
     await work(answer.headers.getSetCookie().join("; "));
     child.kill("SIGTERM");

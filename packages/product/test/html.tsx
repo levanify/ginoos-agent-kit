@@ -76,8 +76,12 @@ test("an address that is code is no link", () => {
     assert.equal(String(<iframe title="a" src={each} />), '<iframe title="a"></iframe>');
     assert.equal(String(<form action={each} />), "<form></form>");
     assert.equal(
-      String(<button type="submit" formaction={each} />),
-      '<button type="submit"></button>',
+      String(
+        <button type="submit" formaction={each}>
+          a
+        </button>,
+      ),
+      '<button type="submit">a</button>',
     );
     assert.equal(String(<object title="a" data={each} />), '<object title="a"></object>');
     assert.equal(String(<use xlink:href={each} />), "<use></use>");

@@ -277,7 +277,7 @@ test("a write that broke off says so, with the item that it was about", async ()
     ...{ answer: undescribed, errors: [] },
     run: ({ id }) => Effect.andThen(isAbout(id), Effect.die("bug")),
   });
-  const heard: unknown[] = [];
+  const heard: (string | undefined)[][] = [];
   const saves = product({
     ...{ name: "agent-saves", version: "1", actions: [save] },
     outcomeOf: (status, action) =>
@@ -297,10 +297,13 @@ test("a write that broke off says so, with the item that it was about", async ()
     ["a", "b"].map((id) => callTool({ handle, headers: {} }, "save", { id })),
   );
   for (const { content } of said) assert.match(JSON.stringify(content), /save internal/);
-  assert.deepEqual(heard.sort(), [
-    ["a", "unconfirmed"],
-    ["b", "unconfirmed"],
-  ]);
+  assert.deepEqual(
+    heard.sort(([one = ""], [other = ""]) => one.localeCompare(other)),
+    [
+      ["a", "unconfirmed"],
+      ["b", "unconfirmed"],
+    ],
+  );
 });
 
 test("a cookie is safe unless told otherwise, another site is turned away, and a stream is passed on", async () => {
@@ -310,9 +313,7 @@ test("a cookie is safe unless told otherwise, another site is turned away, and a
   );
   const before = sameOrigin("http://x", new NotAllowed({ message: "Open http://x." }));
   const parts = Stream.fromIterable(["one", "two"].map((text) => new TextEncoder().encode(text)));
-  const stream = route("GET", "/parts", () =>
-    streamed(Stream.unwrap(Effect.map(Notes, () => parts))),
-  );
+  const stream = route("GET", "/parts", () => streamed(Stream.unwrap(Effect.as(Notes, parts))));
   const routes = within("/:who", () => Effect.succeed(context), [stream]);
   const handle = await Effect.runPromise(webHandler(httpApp({ before, routes })));
   const from = (origin?: string) =>

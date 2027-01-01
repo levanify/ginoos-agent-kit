@@ -12,7 +12,9 @@ import { readSettings } from "./settings.ts";
 /** They close after the server has given its last answer, because `runProduct` gets them beside it. */
 const services = Layer.unwrap(
   Effect.map(readSettings(), ({ port, origin, database: { url, pool } }) => {
-    const project = projectAt(Option.getOrElse(origin, () => new URL(`http://localhost:${port}`)).origin);
+    const project = projectAt(
+      Option.getOrElse(origin, () => new URL(`http://localhost:${port}`)).origin,
+    );
     const saved = Database.layer({ url, pool, name: product.handle, migrations: STEPS });
     return liveWith(project.origin, saved, peopleLayer(project));
   }),

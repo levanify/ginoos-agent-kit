@@ -1,24 +1,27 @@
 /** catalogue.json names everything that others use, and here that is compared with what there really is. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import catalogue from "../catalogue.json" with { type: "json" };
+import { Schema } from "effect";
 import database from "../packages/database/package.json" with { type: "json" };
 import product from "../packages/product/package.json" with { type: "json" };
 import testing from "../packages/testing/package.json" with { type: "json" };
 import { ENDPOINTS } from "../src/server.ts";
 import { gateway } from "./gateway.ts";
-import { kit, names } from "./support.ts";
+import { type Called, kit, names } from "./support.ts";
 
-const keys = (part: object) => Object.keys(part).sort();
-
+const hasPanel = Schema.is(Schema.Struct({ ui: Schema.Struct({ resourceUri: Schema.String }) }));
+/** `UPDATE=1 node --test tests/catalogue.test.ts` writes it. What is gone then shows in the change. */
 test("Every tool, address and function is in the catalogue", async (t) => {
   const { ask } = await kit(t, {}, { env: { KIT_REFERENCE_KEYS: "a".repeat(64) } });
-  assert.deepEqual(keys(catalogue.tools), names(await ask("tools/list")).sort());
-  assert.deepEqual(keys(catalogue.endpoints), [...ENDPOINTS].sort());
+  const answer = await ask("tools/list");
+  const tools = names(answer).sort();
+  const opensPanel = {
+    result: { tools: answer.result.tools.filter((each: Called) => hasPanel(each._meta)) },
+  };
   const functions: string[] = [];
   for (const { name, exports } of [product, database, testing])
     for (const [path, { default: file }] of Object.entries(exports)) {
@@ -29,7 +32,14 @@ test("Every tool, address and function is in the catalogue", async (t) => {
       const all = await import(new URL(file, new URL(folder, import.meta.url)).href);
       functions.push(...Object.keys(all).map((each) => `${from} ${each}`));
     }
-  assert.deepEqual(keys(catalogue.functions), functions.sort());
+  const offered = {
+    ...{ tools, endpoints: [...ENDPOINTS].sort(), functions: functions.sort() },
+    commands: ["pnpm plugins"],
+    panels: names(opensPanel),
+  };
+  if (process.env.UPDATE === "1")
+    writeFileSync("catalogue.json", `${JSON.stringify(offered, null, 2)}\n`);
+  assert.deepEqual(JSON.parse(readFileSync("catalogue.json", "utf8")), offered);
 });
 
 test("Kit answers its addresses and nothing else", async (t) => {
