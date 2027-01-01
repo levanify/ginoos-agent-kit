@@ -5,7 +5,16 @@
 import { Clock, Effect, Option, Redacted, Schema } from "effect";
 import type { Identity } from "../api.ts";
 import type { Access } from "./access.ts";
-import { base64url, bytes, createBrowser, fromJson, fromOurPage, go, random } from "./browser.ts";
+import {
+  base64url,
+  bytes,
+  createBrowser,
+  fromJson,
+  fromOurPage,
+  go,
+  platform,
+  random,
+} from "./browser.ts";
 import { type AccessFailure, failureOf, refused } from "./errors.ts";
 
 export interface SignIn {
@@ -52,7 +61,7 @@ export function createSignIn(options: {
 
   const start = Effect.fnUntraced(function* (request: Request, url: URL) {
     const [state, nonce, verifier] = [yield* random, yield* random, yield* random];
-    const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes(verifier)));
+    const digest = yield* platform(() => crypto.subtle.digest("SHA-256", bytes(verifier)));
     const query = new URLSearchParams({
       client_id: id,
       redirect_uri: callback,
@@ -69,14 +78,13 @@ export function createSignIn(options: {
       verifier,
       to: browser.ownAddress(url.searchParams.get("return")),
     };
-    return go(
-      `${issuer}/oauth2/authorize?${query}`,
-      yield* seal("attempt", attempt, 15 * MINUTE, request),
-    );
+    const cookies = yield* seal("attempt", attempt, 15 * MINUTE, request);
+    return go(`${issuer}/oauth2/authorize?${query}`, cookies);
   });
 
   const finish = Effect.fnUntraced(function* (request: Request, url: URL) {
-    const attempt = Option.getOrNull(attemptIn(yield* open("attempt", request)));
+    const kept = yield* open("attempt", request);
+    const attempt = Option.getOrNull(attemptIn(kept));
     const code = url.searchParams.get("code");
     const done = browser.forget("attempt", request);
     if (!attempt || url.searchParams.get("state") !== attempt.state) {
@@ -141,7 +149,8 @@ export function createSignIn(options: {
   });
 
   const who = Effect.fn("People.who")(function* (request: Request) {
-    const session = Option.getOrNull(sessionIn(yield* open("session", request)));
+    const kept = yield* open("session", request);
+    const session = Option.getOrNull(sessionIn(kept));
     if (!session) return null;
     let identity = yield* access.identity(session.person);
     // What we remember is from before this session, which began on another of the project's servers.

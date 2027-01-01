@@ -24,6 +24,7 @@ const DONE = {
 } as const;
 
 export type Done = keyof typeof DONE;
+const isDone = (key: string): key is Done => Object.hasOwn(DONE, key);
 
 export function show(
   visit: Visit,
@@ -50,9 +51,9 @@ export function show(
           {visit.problem ? (
             <Problem text={visit.problem.text} />
           ) : (
-            Object.hasOwn(DONE, key) && (
+            isDone(key) && (
               <p class="flash" role="status">
-                {DONE[key as keyof typeof DONE]}
+                {DONE[key]}
               </p>
             )
           )}

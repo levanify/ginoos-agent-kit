@@ -7,6 +7,7 @@ import {
   bearerOf,
   createBrowser,
   escaped,
+  formOf,
   fromOurPage,
   go,
   hmacKey,
@@ -119,11 +120,12 @@ export const justMe = Effect.fnUntraced(function* (
     );
   const signIn = Effect.fnUntraced(function* (request: Request) {
     yield* fromOurPage(request, origin);
-    const given = new URLSearchParams(yield* Effect.promise(() => request.text()));
+    const given = yield* formOf(request);
     const to = given.get("return");
     if (!(yield* isSame(given.get("key") ?? "", ownerKey)))
       return form(to, "That is not the owner key.");
-    return go(browser.ownAddress(to), yield* browser.seal("session", {}, MONTH, request));
+    const cookies = yield* browser.seal("session", {}, MONTH, request);
+    return go(browser.ownAddress(to), cookies);
   });
   const answer = Effect.fnUntraced(function* (request: Request) {
     const url = new URL(request.url);
@@ -150,7 +152,10 @@ export const justMe = Effect.fnUntraced(function* (
     }),
     agent: Effect.fn("People.agent")(function* (request) {
       const given = bearerOf(request);
-      if (given && (yield* isSame(given, yield* agentKey))) return agent;
+      if (given) {
+        const wanted = yield* agentKey;
+        if (yield* isSame(given, wanted)) return agent;
+      }
       return yield* signInFirst(given);
     }),
     identity: (person) => Effect.succeed(person === PERSON ? me : null),
@@ -163,6 +168,8 @@ export const justMe = Effect.fnUntraced(function* (
 
 /** The time it takes says nothing about `wanted`: what is compared is signed with a key nobody knows. */
 const isSame = Effect.fnUntraced(function* (given: string, wanted: string) {
-  const key = yield* hmacKey(yield* random);
-  return yield* isSigned(key, given, yield* sign(key, wanted));
+  const secret = yield* random;
+  const key = yield* hmacKey(secret);
+  const signed = yield* sign(key, wanted);
+  return yield* isSigned(key, given, signed);
 });

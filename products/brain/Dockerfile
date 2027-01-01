@@ -5,7 +5,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json effect.json .
 COPY scripts/deploy.mjs scripts/
 COPY packages/ packages/
 # The client of Agent Access, with the settings that its build uses.
-COPY products/access/package.json products/access/tsconfig.json products/access/effect.json products/access/
+COPY products/access/package.json products/access/tsconfig.json products/access/
 COPY products/access/packages/client/ products/access/packages/client/
 COPY products/doc-parser/package.json products/doc-parser/tsconfig.json products/doc-parser/
 COPY products/doc-parser/packages/client/ products/doc-parser/packages/client/

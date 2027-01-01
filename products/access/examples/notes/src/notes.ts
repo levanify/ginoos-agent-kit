@@ -5,7 +5,7 @@ import { NotFound } from "@agent-kit/product/effect";
 import { Context, Effect } from "effect";
 import type { Store } from "./store.ts";
 
-export class Notes extends Context.Service<Notes, Store>()("example-notes/Notes") {}
+export class Notes extends Context.Service<Notes, Store>()("@agent-access/example-notes/notes") {}
 
 /** Fails the same way for a note that is not there and for one that is not shared. */
 export const open = Effect.fn("open")(function* (id: string, who: Identity | null) {

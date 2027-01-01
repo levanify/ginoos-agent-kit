@@ -40,6 +40,7 @@ const totalChanges = (db: DatabaseSync) =>
   Number(db.prepare("SELECT total_changes() AS n").get()?.n ?? 0);
 function run(db: DatabaseSync, { sql, params = [] }: Statement): SqlResult {
   const before = totalChanges(db);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- our tables have texts and numbers, and SQLite gives no others back
   const rows = db.prepare(sql).all(...params) as SqlResult["rows"];
   return { rows, changes: totalChanges(db) - before };
 }

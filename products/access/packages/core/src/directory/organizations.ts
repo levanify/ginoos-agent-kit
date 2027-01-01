@@ -88,14 +88,11 @@ export const organizationsOf = Effect.fn("organizations.organizationsOf")(functi
   return yield* Effect.forEach(
     rows,
     (row) =>
-      Effect.map(
-        toOrganization(row),
-        (organization): OrganizationSummary => ({
-          ...organization,
-          role: row.role,
-          people: row.people,
-        }),
-      ),
+      Effect.map(toOrganization(row), (organization): OrganizationSummary => ({
+        ...organization,
+        role: row.role,
+        people: row.people,
+      })),
     { concurrency: 1 },
   );
 });

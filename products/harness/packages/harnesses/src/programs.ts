@@ -3,7 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import { PartFailed, SessionLost } from "@levanify/harness-core/effect";
-import { Deferred, Effect, Exit, Scope } from "effect";
+import { Deferred, Effect, Exit, Schema, Scope } from "effect";
 import { ProgramEnded } from "./errors.ts";
 
 /** Half of what a program has to save its state, before it is told to end, and half of it after. */
@@ -46,14 +46,14 @@ export type Program = {
 export const broken = (cause: unknown) => new PartFailed({ part: "harness", cause });
 /** The same of a start, which can also find that its session is gone. */
 export const notStarted = (cause: unknown) =>
-  cause instanceof SessionLost ? cause : broken(cause);
+  Schema.is(SessionLost)(cause) ? cause : broken(cause);
 
 const killGroup = (child: ChildProcess, signal: NodeJS.Signals) =>
   Effect.ignore(
     Effect.try({
       // Nothing may be left in the group.
       try: () => child.pid !== undefined && process.kill(-child.pid, signal),
-      catch: () => new ProgramEnded({ message: "It has ended." }),
+      catch: (cause) => new ProgramEnded({ message: "It has ended.", cause }),
     }),
     { log: false },
   );
@@ -87,7 +87,7 @@ type Wanted = {
   command: string;
   args: readonly string[];
   cwd: string;
-  env: Record<string, string>;
+  env: Readonly<Record<string, string | undefined>>;
 };
 /** In its own process group, so that the commands it starts end with it. Whoever calls this ends it. */
 export function spawnProgram({ command, args, cwd, env }: Wanted) {

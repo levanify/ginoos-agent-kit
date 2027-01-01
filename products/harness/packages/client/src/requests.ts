@@ -41,6 +41,21 @@ export class HarnessClientError extends Error {
   }
 }
 
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null;
+/** A newer server may have codes that this version does not know. */
+const isCode = (value: unknown): value is ApiError["error"]["code"] => typeof value === "string";
+/** What our server says when it refuses. Something in between may have answered in its place, with anything. */
+async function refusalIn(response: Response): Promise<HarnessClientError> {
+  const answer: unknown = await response.json().catch(() => undefined);
+  const { code, message } = isObject(answer) && isObject(answer.error) ? answer.error : {};
+  return new HarnessClientError(
+    isCode(code) ? code : "internal",
+    typeof message === "string" ? message : `The server answered ${response.status}.`,
+    response.status,
+  );
+}
+
 /** Aborted as soon as one of them is. */
 export const either = (one: AbortSignal | undefined, other: AbortSignal | undefined) =>
   one && other ? AbortSignal.any([one, other]) : (one ?? other);
@@ -69,16 +84,14 @@ export function createHarnessClient(options: ClientOptions) {
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     if (response.ok) return response;
-    // Something in between may have answered, with anything.
-    const { error }: Partial<ApiError> = await response.json().catch(() => ({}));
-    throw new HarnessClientError(
-      error?.code ?? "internal",
-      error?.message ?? `The server answered ${response.status}.`,
-      response.status,
-    );
+    throw await refusalIn(response);
   };
   const json = <T>(method: string, path: string, body?: unknown, ms = ANSWER_MS): Promise<T> =>
-    within(ms, options.signal, async (signal) => (await call(signal, method, path, body)).json());
+    within(ms, options.signal, async (signal): Promise<T> => {
+      const response = await call(signal, method, path, body);
+      // oxlint-disable-next-line typescript/no-unsafe-return -- Our own server, and api.ts says for both what it answers.
+      return response.json();
+    });
   const done = (method: string, path: string, body?: unknown): Promise<void> =>
     within(ANSWER_MS, options.signal, async (signal) => {
       await call(signal, method, path, body);

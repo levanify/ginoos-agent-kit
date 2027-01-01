@@ -29,28 +29,23 @@ const checked = (url: string) =>
   Effect.flatMap(Outside, ({ check }) => Effect.fromResult(check(url)));
 
 export const me = ({ who: { person, organizations } }: Asked) =>
-  Effect.map(
-    People,
-    ({ kind }): Me => ({
-      person: { id: person.id, name: person.name },
-      organizations: organizations.map(({ id, name }) => ({ id, name })),
-      alone: kind === "me",
-    }),
-  );
+  Effect.map(People, ({ kind }): Me => ({
+    person: { id: person.id, name: person.name },
+    organizations: organizations.map(({ id, name }) => ({ id, name })),
+    alone: kind === "me",
+  }));
 export const offer = Effect.map(Engine, ({ models, tools }): Offer => ({ models, tools }));
 export const products = ({ who }: Asked, returnTo: string, kit: string | undefined) =>
   productsOf(who.person.id, returnTo, kit);
 
 export const keys = Effect.fnUntraced(function* ({ who }: Asked) {
   const all = yield* (yield* Vault).keys(who.person.id);
-  return all.map(
-    (key): SavedKey => ({
-      type: key.type,
-      hint: key.apiKey.slice(-4),
-      ...("baseUrl" in key && key.baseUrl && { baseUrl: key.baseUrl }),
-      ...("region" in key && { region: key.region }),
-    }),
-  );
+  return all.map((key): SavedKey => ({
+    type: key.type,
+    hint: key.apiKey.slice(-4),
+    ...("baseUrl" in key && key.baseUrl && { baseUrl: key.baseUrl }),
+    ...("region" in key && { region: key.region }),
+  }));
 });
 export const putKey = Effect.fnUntraced(function* ({ who }: Asked, key: ApiKey) {
   if ("baseUrl" in key && key.baseUrl) yield* checked(key.baseUrl);
@@ -62,14 +57,12 @@ export const removeKey = Effect.fnUntraced(function* ({ who }: Asked, type: ApiK
 
 export const connections = Effect.fnUntraced(function* ({ who }: Asked) {
   const all = yield* (yield* Vault).connections(who.person.id);
-  return all.map(
-    ({ name, url, headers, trusted }): SavedConnection => ({
-      name,
-      url,
-      headers: Object.keys(headers ?? {}),
-      trusted: trusted ?? false,
-    }),
-  );
+  return all.map(({ name, url, headers, trusted }): SavedConnection => ({
+    name,
+    url,
+    headers: Object.keys(headers ?? {}),
+    trusted: trusted ?? false,
+  }));
 });
 /** Where Agent Kit connects everything, nobody connects anything here. */
 export const mayConnect = (kit: string | undefined) =>
@@ -113,7 +106,8 @@ export const updateConversation = Effect.fnUntraced(function* (
   { id }: Conversation,
   settings: Settings,
 ) {
-  return shown(yield* (yield* Engine).updateConversation(id, settings));
+  const changed = yield* (yield* Engine).updateConversation(id, settings);
+  return shown(changed);
 });
 export const deleteConversation = ({ id }: Conversation) =>
   Effect.flatMap(Engine, (engine) => engine.deleteConversation(id));

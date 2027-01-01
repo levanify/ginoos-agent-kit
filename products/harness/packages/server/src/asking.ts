@@ -22,11 +22,10 @@ const whoAsks = Effect.fn("People.whoAsks")(function* (origin: string, request: 
   if (!request.headers.get("authorization")) return yield* unknown();
   const agent: Who = yield* people.agent(request).pipe(
     Effect.catchTag("Respond", () => unknown()),
-    Effect.mapError(
-      (error): Refused =>
-        error._tag === "AccessRefused" || error._tag === "AccessUnreachable"
-          ? refusalOf(error)
-          : error,
+    Effect.mapError((error): Refused =>
+      error._tag === "AccessRefused" || error._tag === "AccessUnreachable"
+        ? refusalOf(error)
+        : error,
     ),
   );
   return agent;
@@ -98,7 +97,7 @@ export const untilShut = Effect.fnUntraced(function* (
   request: Request,
   conversation: Conversation,
 ) {
-  for (let may = true; may; ) {
+  for (let may = true; may;) {
     yield* Effect.sleep(RECHECK);
     const still = Effect.flatMap(whoAsks(origin, request), (who) =>
       Effect.map(Effect.fromResult(needScope(who, request.method)), () =>

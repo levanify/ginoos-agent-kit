@@ -32,14 +32,12 @@ export const connectionsOf = Effect.fn("connections.connectionsOf")(function* (p
         LEFT JOIN organizations o ON o.id = c.organization_id
         WHERE c.person_id = ${person} ORDER BY c.created_at DESC, c.id LIMIT 500`,
   );
-  return rows.map(
-    ({ key, scopes, targets, ...row }): Connection => ({
-      products: storedTexts(targets),
-      ...row,
-      kind: key ? "key" : "consent",
-      scopes: onlyScopes(storedTexts(scopes)),
-    }),
-  );
+  return rows.map(({ key, scopes, targets, ...row }): Connection => ({
+    products: storedTexts(targets),
+    ...row,
+    kind: key ? "key" : "consent",
+    scopes: onlyScopes(storedTexts(scopes)),
+  }));
 });
 
 interface Allowed {
@@ -98,7 +96,8 @@ export const allow = Effect.fn("connections.allow")(function* (
   if (allowed.targets) {
     if (!allowed.organization || !scopes.includes("read"))
       return yield* refused("invalid", "Choose an organization and allow reading.");
-    targets = JSON.stringify(yield* targetsOf(person.id, allowed.organization, allowed.targets));
+    const chosen = yield* targetsOf(person.id, allowed.organization, allowed.targets);
+    targets = JSON.stringify(chosen);
   }
   const same = sql`kit_targets = ${targets} AND COALESCE(organization_id, '') = ${allowed.organization ?? ""} AND scopes = ${JSON.stringify(scopes)}`;
   const changed: Statement = {

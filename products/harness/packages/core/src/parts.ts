@@ -114,7 +114,7 @@ export class Store extends Context.Service<
       PartFailed
     >;
   }
->()("@levanify/harness-core/Store") {}
+>()("@levanify/harness-core/parts/Store") {}
 
 /** Where a conversation's files live. */
 export class Folders extends Context.Service<
@@ -127,7 +127,7 @@ export class Folders extends Context.Service<
     ) => Effect.Effect<{ workspace: string; home: string }, PartFailed>;
     readonly remove: (conversationId: string) => Effect.Effect<void, PartFailed>;
   }
->()("@levanify/harness-core/Folders") {}
+>()("@levanify/harness-core/parts/Folders") {}
 
 export interface Grant {
   readonly access: ModelAccess;
@@ -143,7 +143,7 @@ export class Gateway extends Context.Service<
       servers: readonly McpServer[],
     ) => Effect.Effect<Grant, Refused | PartFailed, Scope.Scope>;
   }
->()("@levanify/harness-core/Gateway") {}
+>()("@levanify/harness-core/parts/Gateway") {}
 
 /** What the operator was told of one tool call. */
 export type ApprovalRecord = {
@@ -175,4 +175,4 @@ export class Host extends Context.Service<
     /** Hears of each decision about a tool. */
     readonly audit: (entry: ApprovalRecord) => Effect.Effect<void, PartFailed>;
   }
->()("@levanify/harness-core/Host") {}
+>()("@levanify/harness-core/parts/Host") {}

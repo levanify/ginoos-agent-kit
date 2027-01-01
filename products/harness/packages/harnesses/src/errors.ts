@@ -5,7 +5,7 @@ import { Schema } from "effect";
 export class ProgramEnded extends Schema.TaggedError<
   ProgramEnded,
   { readonly brand: unique symbol }
->()("ProgramEnded", { message: Schema.String }) {}
+>()("ProgramEnded", { message: Schema.String, cause: Schema.optional(Schema.Defect()) }) {}
 /** It said something that we do not know. After an update of it, this names the field to look for. */
 export class Unexpected extends Schema.TaggedError<Unexpected, { readonly brand: unique symbol }>()(
   "Unexpected",

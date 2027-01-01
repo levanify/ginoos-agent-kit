@@ -54,15 +54,13 @@ const makeHost = Effect.fnUntraced(function* (setup: HostSetup) {
       // Threads created before managed mode must not inherit a new organization-wide connection.
       if (kit)
         return connections?.includes("agent-kit") ? yield* connected(person, organization) : [];
-      const own = (yield* vault.connections(person)).map(
-        (one): McpServer => ({
-          ...one,
-          connected: () =>
-            Effect.map(vault.connections(person), (all) =>
-              all.some(({ name, url }) => name === one.name && url === one.url),
-            ),
-        }),
-      );
+      const own = (yield* vault.connections(person)).map((one): McpServer => ({
+        ...one,
+        connected: () =>
+          Effect.map(vault.connections(person), (all) =>
+            all.some(({ name, url }) => name === one.name && url === one.url),
+          ),
+      }));
       const products = yield* connected(person, organization);
       // Whoever gave a connection the name of a product means the connection.
       return [...own, ...products.filter(({ name }) => own.every((one) => one.name !== name))];
@@ -77,7 +75,7 @@ const makeHost = Effect.fnUntraced(function* (setup: HostSetup) {
       const isShared = credential.type !== "login" && sharedKeys.includes(credential);
       return credits && prices && isShared
         ? charge(turn, { credits, prices, minutes })
-        : Effect.succeed(undefined);
+        : Effect.undefined;
     },
     audit: (entry) =>
       Effect.try({

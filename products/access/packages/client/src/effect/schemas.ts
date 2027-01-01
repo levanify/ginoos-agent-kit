@@ -41,6 +41,8 @@ export const Principal = Schema.declare(
 /** One of a list of words that newer servers may add to. */
 const word = <Word extends string>() =>
   Schema.declare((value): value is Word => typeof value === "string", { identifier: "Word" });
+/** Also one of a kind that this client does not know yet. */
+export const isPrincipal = Schema.is(word<PrincipalType>());
 const some = <S extends Schema.Constraint>(each: S) => Schema.mutable(Schema.Array(each));
 const TextOrNull = Schema.NullOr(Schema.String);
 const Scopes = some(word<ScopeType>());

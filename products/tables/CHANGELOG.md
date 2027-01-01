@@ -27,6 +27,9 @@ open it any more: make a backup before you upgrade.
 - Nothing that never answers holds up the rest: a mail server gets a minute, an AI service three, and an open page asks
   again after a minute.
 - The look at who is on a base goes on also while Agent Access does not answer for one person.
+- A large file that is saved while old ones are removed always stays. Before, it could be lost in a rare moment.
+- A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
+  steps. It was a 500 before.
 
 # 0.11.0
 

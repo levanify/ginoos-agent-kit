@@ -18,13 +18,10 @@ const readEnvironment = settings({
 
 /** What every program needs, and nothing the server knows. */
 export const baseEnv = (home: string) =>
-  Effect.map(
-    readEnvironment(),
-    ({ path, lang, certificates }): Record<string, string> => ({
-      ...{ PATH: path, HOME: home, LANG: lang },
-      ...(certificates && { SSL_CERT_FILE: certificates }),
-    }),
-  );
+  Effect.map(readEnvironment(), ({ path, lang, certificates }): Record<string, string> => ({
+    ...{ PATH: path, HOME: home, LANG: lang },
+    ...(certificates && { SSL_CERT_FILE: certificates }),
+  }));
 /** For one that uses this machine's login: the user's home, still without the server's secrets. */
 export const loginEnv = Effect.flatMap(readEnvironment(), ({ home, user }) =>
   Effect.map(baseEnv(home), (base) => ({ ...base, USER: user, LOGNAME: user })),

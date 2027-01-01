@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { until } from "@agent-kit/testing";
 import type { Harness } from "@levanify/harness-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { KEY, MCP_TOKEN, ofType, pictures, replyIn, resultIn, setup, toolsIn } from "./setup.ts";
@@ -11,7 +12,8 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
   describe(id, () => {
     let world: Awaited<ReturnType<typeof setup>>;
     beforeAll(async () => {
-      world = await setup([harness], [new URL(dead.url).host]);
+      // The engine ends a program that does not listen. Here nothing would end before the test does.
+      world = await setup([harness], [new URL(dead.url).host], { stopMs: 3_600_000 });
     });
     afterAll(() => world.close());
 
@@ -21,7 +23,18 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
     const allow = () => ({ type: "approval", decision: "allow" }) as const;
 
     it("streams a reply and reports usage", async () => {
-      const events = await world.turn(await conversation(), id, "say hello from the model");
+      let hear = () => {};
+      const heard = new Promise<void>((done) => {
+        hear = done;
+      });
+      // The model says no second word before the first one is here.
+      world.model.nextWordAfter(() => heard);
+      const events = await world.turn(await conversation(), id, "say hello from the model", {
+        event: ({ type }) => {
+          if (type === "item.delta") hear();
+        },
+      });
+      world.model.nextWordAfter();
       expect(replyIn(events)).toBe("hello from the model");
       const streamed = ofType(events, "item.delta").map(({ delta }) => delta);
       expect(streamed.length).toBeGreaterThan(1);
@@ -230,10 +243,11 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
     });
 
     it("waits for a server that is slow to start", async () => {
-      world.mcp.slowDown(1_000);
+      // oxlint-disable-next-line kit/no-real-wait -- a server that takes a second is what this is about.
+      world.mcp.answerAfter(() => new Promise((done) => setTimeout(done, 1_000)));
       const on = await conversation({ mcpServers: [{ ...world.probe, trusted: true }] });
       const events = await world.turn(on, id, 'mcp add {"a":2,"b":3}');
-      world.mcp.slowDown(0);
+      world.mcp.answerAfter(async () => {});
       expect(ofType(events, "notice")).toEqual([]);
       expect(replyIn(events)).toContain("sum=5");
     });
@@ -295,17 +309,15 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
       // It matters whether the stop comes before the program has begun, so try around that moment.
       for (const ms of [0, 1, 2, 0, 1, 2, 5, 50]) {
         const calls = world.model.seen.length;
-        let asked = 0;
-        const events = await world.turn(on, id, "slow", {
+        let isAsked = false;
+        const events = await world.turn(on, id, "endless", {
           event: ({ type }) => {
             // The user's own message. The harness is only now being told of it.
-            if (type !== "item.completed" || asked) return;
-            asked = Date.now();
+            if (type !== "item.completed" || isAsked) return;
+            isAsked = true;
             setTimeout(() => void world.engine.interrupt(on), ms);
           },
         });
-        // After ten seconds the engine ends a program that did not listen.
-        expect(Date.now() - asked).toBeLessThan(9_000);
         expect(resultIn(events)).toEqual({ status: "interrupted" });
         expect(world.model.seen.length - calls).toBeLessThan(3);
       }
@@ -314,7 +326,7 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
     it("stops when asked, and carries on with what it knew", async () => {
       const on = await conversation();
       await world.turn(on, id, "say marker-before");
-      const stopped = await world.turn(on, id, "slow", {
+      const stopped = await world.turn(on, id, "endless", {
         event: (event) => {
           if (event.type === "item.delta") void world.engine.interrupt(on);
         },
@@ -337,7 +349,7 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
       });
       const nothing = () => {};
       const running = session.run(
-        { text: "slow", images: [] },
+        { text: "endless", images: [] },
         {
           ...{ start: nothing, complete: nothing, notice: nothing, delta: () => begin() },
           approve: async (): Promise<boolean> => false,
@@ -347,12 +359,7 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
       await begun;
       await session.close();
       // Not how: Antigravity says of a turn that is cut off that it has finished.
-      const ended = running.then(
-        () => "ended",
-        () => "ended",
-      );
-      const late = new Promise((resolve) => setTimeout(resolve, 10_000, "still runs"));
-      expect(await Promise.race([ended, late])).toBe("ended");
+      await Promise.allSettled([running]);
     });
 
     it("resumes its own session after a restart, without being told the history again", async () => {
@@ -382,7 +389,8 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
       const on = await conversation();
       await world.turn(on, id, "say marker-alive");
       spawnSync("pkill", ["-KILL", "-P", String(process.pid)]);
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      // `pgrep` fails when it finds none.
+      await until(() => spawnSync("pgrep", ["-P", String(process.pid)]).status === 1);
       const failed = await world.turn(on, id, "say hello");
       expect(resultIn(failed)).toMatchObject({ status: "failed", code: "harness" });
       expect(replyIn(await world.turn(on, id, "recall"))).toContain("marker-alive");

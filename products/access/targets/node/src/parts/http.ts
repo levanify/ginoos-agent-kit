@@ -1,10 +1,9 @@
 /** Requests of Node as `Request`, and `Response` back to Node. Bodies stream in both directions. */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { ReadableStream as NodeStream } from "node:stream/web";
 import { Console, Effect } from "effect";
 import { failed } from "../errors.ts";
+import { fromWeb, toWeb } from "./streams.ts";
 
 /**
  * Longer than a load balancer keeps an idle connection (240 s on Azure, 60 s on AWS). With the
@@ -90,7 +89,7 @@ function toRequest(
     method,
     headers,
     signal,
-    body: hasBody ? (Readable.toWeb(incoming) as ReadableStream) : null,
+    body: hasBody ? toWeb(incoming) : null,
     duplex: "half",
   } as RequestInit);
 }
@@ -119,7 +118,7 @@ const send = Effect.fnUntraced(function* (
   yield* Effect.tryPromise({
     try: () => {
       outgoing.flushHeaders();
-      return pipeline(Readable.fromWeb(body as NodeStream), outgoing);
+      return pipeline(fromWeb(body), outgoing);
     },
     catch: failed,
   });
