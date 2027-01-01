@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { openFiles } from "@agent-kit/database";
+import { bucketFrom, openFiles } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
+import { pretendStorage } from "@agent-kit/testing";
 import { type Conversation, HarnessId, memoryStore } from "@levanify/harness-core";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -81,19 +81,9 @@ it("leaves no image behind when its conversation is deleted at the same moment",
   }
 });
 
-it("keeps images in a bucket when there is one", async () => {
-  const objects = new Map<string, Buffer>();
-  const storage = createServer(async (request, response) => {
-    const name = request.url ?? "";
-    if (request.method === "PUT") objects.set(name, Buffer.concat(await request.toArray()));
-    response.writeHead(objects.has(name) ? 200 : 404).end(objects.get(name));
-  });
-  await new Promise<void>((done) => storage.listen(0, "127.0.0.1", done));
-  const address = storage.address();
-  const port = typeof address === "object" ? address?.port : "";
-  const keys = { region: "auto", accessKeyId: "id", secretAccessKey: "secret" };
-  const files = openFiles(db, { url: `http://127.0.0.1:${port}/images`, ...keys });
-  const store = postgresStore(db, files);
+it("keeps images in a bucket when there is one", async (t) => {
+  const { objects, env } = await pretendStorage(t);
+  const store = postgresStore(db, openFiles(db, bucketFrom(env)));
   await store.createConversation(conversation);
   const image = { mediaType: "image/png", data: "iVBORw0KGgo=" } as const;
   await store.putImage("a", "p", image);
@@ -101,7 +91,6 @@ it("keeps images in a bucket when there is one", async () => {
   expect(await store.getImage("a", "p")).toEqual(image);
   await store.deleteConversation("a");
   expect(await db.one("SELECT count(*) AS n FROM files_unused")).toEqual({ n: 1 });
-  storage.close();
 });
 
 /** A file as versions up to 0.4.1 left it. */
