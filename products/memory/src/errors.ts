@@ -22,6 +22,3 @@ export const wrongFields = (problems: readonly Problem[]) =>
   new Invalid({
     message: problems.map((p) => `${p.path.join(".") || "body"}: ${p.message}`).join("; "),
   });
-
-/** How a memory refuses. */
-export type Refused = Invalid | Forbidden | NotFound | Conflict;

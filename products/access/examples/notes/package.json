@@ -16,6 +16,8 @@
     "esbuild": "0.28.2"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "playwright": "^1.66.1",
     "tsx": "^4.23.16"
   }
 }

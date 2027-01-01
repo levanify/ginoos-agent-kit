@@ -26,6 +26,7 @@
     "fix": "oxfmt",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
+    "test:failures": "vitest run --project failures",
     "test:update": "UPDATE_CONTRACT=1 vitest run --project unit tests/contract.test.ts tests/schema.test.ts",
     "test:kit": "../../node_modules/.bin/tsx --tsconfig ../access/tsconfig.json pilot/kit.mjs",
     "test:package": "scripts/pack.sh ../../dist/files",

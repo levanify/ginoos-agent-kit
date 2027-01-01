@@ -17,7 +17,6 @@ import { databaseAt, type Value } from "./core/db.js";
 import { bring, type Distiller, type Embedder, modelsFrom, type Reranker } from "./core/models.js";
 import { logTo } from "./core/problem.js";
 import { Memories, memoriesLayer, type MemoriesOptions } from "./core/service.js";
-import type { Whose } from "./core/whose.js";
 import { SCOPES } from "./server/callers.js";
 import { memoryApp } from "./server/http.js";
 import { readProviders } from "./settings.js";
@@ -235,7 +234,6 @@ export class Service {
     );
   }
 }
-export type { Whose };
 
 export interface HttpOptions {
   service: Service;

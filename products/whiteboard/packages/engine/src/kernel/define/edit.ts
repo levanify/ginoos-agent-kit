@@ -339,17 +339,6 @@ export const defineEditLike = <Reader, Writer extends Reader, const Name extends
     { read: (state) => state, write: (file) => file },
     example,
   )
-export const inverseThrough = <
-  Reader,
-  Writer extends Reader,
-  OwnReader,
-  OwnWriter extends OwnReader,
-  Name extends string,
-  Stored,
->(
-  inverse: Inverse<OwnReader, OwnWriter, Name, Stored>,
-  through: Through<Reader, Writer, OwnReader, OwnWriter>,
-): Inverse<Reader, Writer, Name, Stored> => new FinishedInverse(partsThrough(inverse, through))
 export const undoWith = <Writer, Stored>(
   edit: Step<never, Writer> & { readonly [types]: { readonly stored: (value: Stored) => Stored } },
   recorded: 0 extends 1 & Stored ? never : NoInfer<Stored>,

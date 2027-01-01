@@ -1,8 +1,9 @@
 # Working on Agent Memory
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 ```sh
-pnpm install
-pnpm run check        # standard, linter, types and the tests: run this before you finish. CI runs the same
+pnpm run check        # standard, format, lint with types, and the tests
 pnpm test:browser     # the dashboard and the panel in a browser
 pnpm vitest run tests/http.test.ts   # one file
 UPDATE_CONTRACT=1 pnpm vitest run tests/mcp.test.ts   # after a tool changed and its `actionVersion` rose
@@ -10,7 +11,7 @@ pnpm bench --against memory-v0.8.0   # is all the evidence in what one recall re
 RUNS=30 pnpm vitest run tests/random.test.ts   # more random cases, as CI does at night
 ```
 
-You need the Node version in `../../.node-version`, and Chrome for `tests/panel.test.ts` and `tests/dashboard.test.ts`, or another browser named in `CHROMIUM`. Tests
+You need Chrome for `tests/panel.test.ts` and `tests/dashboard.test.ts`, or another browser named in `CHROMIUM`. Tests
 use an embedded Postgres. `TEST_DATABASE_URL=postgres://...` runs them on a server, with a login that only owns its database and
 behind a pooler in transaction mode (`tests/pooler.ts`), as the hosted service does. No test calls a real model.
 
@@ -89,10 +90,5 @@ These need judgment:
 - Name a test in the catalogue only if it fails when the entry breaks. Break it once to find out.
 - `connect`, `start`, `import` and `evals/answers.ts` change the home folder. Set `HOME` and `AGENT_MEMORY_HOME` to a temporary
   one while you try them. Evals that cost money are never part of `check`.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the
-  check.
-- A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
-- Releases are plain numbers. Raise the version in `package.json`, `src/version.ts` and both `plugins/agent-memory/.*-plugin/plugin.json`,
-  the address of the package in `README.md`, write what changed for users in `CHANGELOG.md`, and merge. Publishing a GitHub
-  release with the tag `memory-v<version>` releases Memory alone and attaches its package.
-- `../../scripts/standard.mjs` judges every product.
+- For a release, raise the version in `package.json`, `src/version.ts` and both `plugins/agent-memory/.*-plugin/plugin.json`,
+  and the address of the package in `README.md`.

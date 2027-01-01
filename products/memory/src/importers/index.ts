@@ -11,13 +11,7 @@ import { markdown } from "./markdown.js";
 import { IMPORTERS, type ImporterName } from "./names.js";
 
 export { IMPORTERS } from "./names.js";
-export {
-  newStats,
-  type ImportBatch,
-  type Importer,
-  type ImportOptions,
-  type ImportStats,
-} from "./common.js";
+export { newStats, type ImportBatch, type Importer, type ImportOptions } from "./common.js";
 
 export const importers: Record<ImporterName, Importer> = {
   "agent-memory": agentMemory,

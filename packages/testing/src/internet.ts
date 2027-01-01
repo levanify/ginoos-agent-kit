@@ -168,6 +168,14 @@ export function blockInternet(allowed: Iterable<string> = []): State {
   return state;
 }
 
+/** Lets one more host through until the function that it gives is called. Without a guard all are. */
+export function allowHost(host: string): () => void {
+  const allowed = globalThis.agentKitInternet?.allowed;
+  if (!allowed || allowed.has(host)) return () => {};
+  allowed.add(host);
+  return () => void allowed.delete(host);
+}
+
 /** Collects here what this process and the programs that it starts try. */
 export function collect(state: State): void {
   if (state.report !== undefined) return;

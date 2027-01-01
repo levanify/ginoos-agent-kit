@@ -44,6 +44,8 @@ const atOnce = 16,
   mostWaiting = 20_000
 /** So that AI starts when somebody is done typing, and once for several changes in a row. */
 const quietFor = 3_000
+/** An answer that takes longer does not come any more. Claude is given two minutes. */
+const longestAnswer = '3 minutes'
 const tellEvery = 1_000
 const usualADay = 1_000
 
@@ -245,7 +247,12 @@ export class AiFields extends Context.Service<
                 Effect.tryPromise({
                   try: (signal) => ai({ ...question, signal }),
                   catch: (cause) => new AiFailed({ cause }),
-                }),
+                }).pipe(
+                  Effect.timeoutOrElse({
+                    duration: longestAnswer,
+                    orElse: () => Effect.succeed<Answer>({ problem: 'The AI service did not answer', tryAgain: true }),
+                  }),
+                ),
                 Effect.as(Deferred.await(stopped), undefined),
               )
         /** Holds what the answer costs while AI works on it, and takes it for an answer only. */
@@ -315,11 +322,12 @@ export class AiFields extends Context.Service<
           const question = askFor(now, table, row, field, setting, day)
           yield* Effect.suspend(() => {
             asking.set(waiting.turn, base)
-            const over = Effect.suspend(() => {
-              asking.delete(waiting.turn)
-              return alarm.start
-            })
-            return going.start('A question to AI', Effect.ensuring(answer(waiting, question), over))
+            const over = Effect.sync(() => asking.delete(waiting.turn))
+            // One whose answer could not be noted is still due. It is asked again at the next look, not at once.
+            return going.start(
+              'A question to AI',
+              Effect.andThen(Effect.ensuring(answer(waiting, question), over), alarm.start),
+            )
           })
         })
         /** Asks what is due, a few at a time, and of each base only as much as it may ask today. The rest keeps waiting. */
