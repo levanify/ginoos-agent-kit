@@ -258,10 +258,14 @@ for (const provider of ["gmail", "outlook"] as const)
       cpSync(must(connected[provider]), cwd, { recursive: true });
       const { mail, origin, child, ended } = await start(cwd, url);
       const id = must((await mail.overview()).accounts[0]).id;
+      /** The server takes no more requests, and one that does not wait for this send would end in this time. */
+      const waiting = async () => {
+        await closed(origin);
+        for (let i = 0; i < 30 && child.exitCode === null; i++) await pause(10);
+      };
       box.delivered = () => {
         child.kill("SIGTERM");
-        // The server takes no more requests by then, and still waits for this one.
-        box.slow = closed(origin);
+        box.slow = waiting();
       };
       assert.equal((await mail.account(id).send("d", "v1", "first")).state, "submitted");
       await ended;

@@ -90,18 +90,19 @@ test("start refuses settings that would be unsafe or half done, and names the se
     [/HTTPS for notifications/, { ...live, ...topic }],
   ];
   const cwd = folder(t);
-  await Promise.all(
-    refused.map(async ([message, env]) => {
-      // The limit is for a server that starts after all.
-      const options = { cwd, env: { ...path, PORT: "0", ...env }, timeout: 60000 };
-      const run = promisify(execFile)(process.execPath, [main], options);
-      await assert.rejects(
-        run,
-        (e: Error & { stderr: string }) => message.test(e.stderr),
-        String(message),
-      );
-    }),
-  );
+  const refuses = async ([message, env]: [RegExp, Record<string, string>]) => {
+    // The limit is for a server that starts after all.
+    const options = { cwd, env: { ...path, PORT: "0", ...env }, timeout: 20000 };
+    const run = promisify(execFile)(process.execPath, [main], options);
+    await assert.rejects(
+      run,
+      (e: Error & { stderr: string }) => message.test(e.stderr),
+      String(message),
+    );
+  };
+  // A few at a time, or each waits for the others on a small computer.
+  for (let i = 0; i < refused.length; i += 3)
+    await Promise.all(refused.slice(i, i + 3).map(refuses));
 });
 test("start serves a private mailbox: closed without a sign-in, and stored for its user only", async (t) => {
   const cwd = folder(t);

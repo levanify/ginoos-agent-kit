@@ -97,8 +97,12 @@ test("a browser that leaves in the middle of a send changes nothing about it", a
   leave.abort();
   await assert.rejects(asked);
   // The server stops now too, and waits for the end of the send.
-  const stopped = server.close();
+  let hasStopped = false;
+  const stopped = server.close().then(() => (hasStopped = true));
   await closed(server.url);
+  // One that does not wait would be gone in this time.
+  for (let i = 0; i < 30 && !hasStopped; i++) await pause(10);
+  assert.equal(hasStopped, false);
   answered();
   await stopped;
   assert.equal((await box.status("key")).state, "submitted");
