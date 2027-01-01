@@ -1,0 +1,31 @@
+{
+  "name": "agent-doc-parser-sdk",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.11.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "standard": "node scripts/standard.mjs",
+    "build": "pnpm -r run build",
+    "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "check": "pnpm run standard && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "test:service": "vitest run packages/client/test/live.test.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@effect/tsgo": "0.81.1",
+    "@effect/vitest": "4.2.3",
+    "@types/node": "^26.6.12",
+    "effect": "4.2.3",
+    "fast-check": "^5.0.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "yaml": "^2.9.1"
+  }
+}
