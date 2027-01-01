@@ -1,6 +1,6 @@
 {
   "decided": "2026-12-24",
-  "why": "Boards and tables became two projects of their own. Their features, commands and evidence stay in the history of this repository. The list of shared files also has what later changes touched, such as the new PDF page of 25 December 2026. What was measured on the PDF editor before that day is taken off. First failures, and measurements of other features that share these files, are kept and were not repeated. On 25 December 2026 the accounts left too: sign-in, passwords, invitations, teams, trial sign-up, the keys and the approval of apps belong to agent-access-sdk, or to the application around Office. Their files and cases are on this list, and what was measured before that day on the files that they shared was not repeated. On 25 December 2026 it also got the files of Sheets that changed for large financial models. They pass their tests, and the older measurements of them were not repeated. On 31 December 2026 it got the files that say where a comment or a source stands in a document, and the edit that copies cells. Their measured operations, 21 and 19, were tried again over the SDK, HTTP and MCP and agreed. Other files of these features are on this list, so the older measurements stay the recorded ones. The same day the test that packs a copy of the repository got a case of its own about linked libraries. Its other cases check the same as before.",
+  "why": "Boards and tables became two projects of their own. Their features, commands and evidence stay in the history of this repository. The list of shared files also has what later changes touched, such as the new PDF page of 25 December 2026. What was measured on the PDF editor before that day is taken off. First failures, and measurements of other features that share these files, are kept and were not repeated. On 25 December 2026 the accounts left too: sign-in, passwords, invitations, teams, trial sign-up, the keys and the approval of apps belong to agent-access-sdk, or to the application around Office. Their files and cases are on this list, and what was measured before that day on the files that they shared was not repeated. On 25 December 2026 it also got the files of Sheets that changed for large financial models. They pass their tests, and the older measurements of them were not repeated. On 31 December 2026 it got the files that say where a comment or a source stands in a document, and the edit that copies cells. Their measured operations, 21 and 19, were tried again over the SDK, HTTP and MCP and agreed. Other files of these features are on this list, so the older measurements stay the recorded ones. The same day the test that packs a copy of the repository got a case of its own about linked libraries. Its other cases check the same as before. When Office came under Apache 2.0, the case about the license in every SDK archive got a new title, and it checks the notice of the MIT license too. Its first failure expected MIT, so it no longer counts. The report of it stays.",
   "products": [
     {
       "to": "agent-whiteboard-sdk",
@@ -330,6 +330,10 @@
       "title": "T20 starts the npm description of every package with Beta, and of the four preview packages with Preview [cap:WORK-H4]"
     },
     {
+      "file": "packages/checks/src/server/packing-a-copy.test.ts",
+      "title": "V01 ships the MIT license and separate third-party notices in every SDK archive [cap:WORK-H4]"
+    },
+    {
       "file": "packages/checks/src/server/preview-kinds.test.ts",
       "title": "T13 names only the preview kinds that this server has [cap:WORK-K2]"
     },
@@ -515,6 +519,7 @@
     "docs/coverage/evidence/work-g1-4c448b82-roadmap.json",
     "docs/coverage/evidence/work-h4-89459176-providers.json",
     "docs/coverage/evidence/work-h4-f60e55c7-public-declarations-red.json",
+    "docs/coverage/evidence/work-h4-red.json",
     "docs/coverage/evidence/work-k2-21016cdd-chat-size.json",
     "docs/coverage/evidence/work-k2-25e483a6-board-1-red.json",
     "docs/coverage/evidence/work-k2-6081cae9-board-worker-red.json",
@@ -1094,7 +1099,7 @@
     {
       "path": "packages/checks/src/server/bun-archives.test.ts",
       "before": "3a77b9d089e137e0344840119a79db335c216e5305cb797f6ca3bd23f8537ce9",
-      "now": "bca6031bde2f79ae1565f43d6ea74bf4877335108dfeb94320d72097a07daa5f"
+      "now": "a840af7eebc3feab7fe040a8454a1231378d58501db32b826d96c378b6cc4085"
     },
     {
       "path": "packages/checks/src/server/bun-assets.test.ts",
@@ -1164,7 +1169,7 @@
     {
       "path": "packages/checks/src/server/image-archives.test.ts",
       "before": "6c8a32130c76883990f925672ab6621ceb670e7bf697e58cb5c78d367d214a78",
-      "now": "b463aa083aec0e9455dc046f6efa97695a4a5e52c075e06458ab2864d14dace8"
+      "now": "7dd1727b6c2b892aceb3e26f58bcb858b2e0284d296cc5cbb60b0152a9ae8b75"
     },
     {
       "path": "packages/checks/src/server/locked-copy-clients.test.ts",
@@ -5634,7 +5639,7 @@
     {
       "path": "packages/checks/src/server/bun-bundle.test.ts",
       "before": "0024428c9191ac853095d1cd66feb55da4aa3c0843a41446f32d0948aacdd0b3",
-      "now": "b2e46779fbc748d1fa14fc77ab4b9d0164c013376ee89486889a933213a7d6c1"
+      "now": "cab804b17c9d7f44caaf572b78b76a5848c9054c8cde1b463d8081312a6898f2"
     },
     {
       "path": "packages/draw/src/text/found-words.ts",

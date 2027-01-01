@@ -96,10 +96,19 @@ describe('packing a copy of the repository', () => {
     })
     await rm(link)
   }, 120_000)
-  it('V01 ships the MIT license and separate third-party notices in every SDK archive [cap:WORK-H4]', async () => {
+  it('V01 ships the Apache license, the notice of the MIT license before it and separate third-party notices in every SDK archive [cap:WORK-H4]', async () => {
     const root = await copy('licensed'),
-      license = await readFile(join(real, 'LICENSE'), 'utf8')
-    await writeFile(join(root, 'LICENSE'), license)
+      license = await readFile(join(real, 'LICENSE'), 'utf8'),
+      notice = await readFile(join(real, 'NOTICE'), 'utf8')
+    expect(license).toMatch(/^\s+Apache License\n\s+Version 2\.0, January 2004\n/)
+    for (const words of [
+      'MIT License\n\nCopyright (c) 2026 levanify and Agent Office SDK contributors\n\nPermission is hereby granted, free of charge,',
+      'The above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.',
+      'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,',
+    ])
+      expect(notice).toContain(words)
+    for (const [name, text] of Object.entries({ LICENSE: license, NOTICE: notice }))
+      await writeFile(join(root, name), text)
     for (const name of names) {
       const at = join(root, 'packages', name)
       await writeFile(
@@ -128,8 +137,9 @@ describe('packing a copy of the repository', () => {
       expect(
         Schema.decodeUnknownSync(Schema.Struct({ license: Schema.String }))(JSON.parse(await entry('package.json')))
           .license,
-      ).toBe('MIT')
+      ).toBe('Apache-2.0')
       expect(await entry('LICENSE')).toBe(license)
+      expect(await entry('NOTICE')).toBe(notice)
       expect(await entry('THIRD-PARTY-LICENCES.txt')).toContain('Sample font notice')
     }
   }, 120_000)
