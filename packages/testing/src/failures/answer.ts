@@ -88,7 +88,13 @@ export async function asked(
   const code = ok
     ? ""
     : (/^Refused \((\w+)\)/.exec(words)?.[1] ??
-      [at(body, "code"), at(error, "code"), at(error, "data", "code"), error]
+      [
+        at(result, "structuredContent", "refused"),
+        at(body, "code"),
+        at(error, "code"),
+        at(error, "data", "code"),
+        error,
+      ]
         .map((each) => (typeof each === "number" ? String(each) : textOf(each)))
         .find(Boolean) ??
       String(status));
