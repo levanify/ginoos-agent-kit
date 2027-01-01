@@ -214,7 +214,7 @@ const answerTo = ({ type }: Hook) =>
 
 const connected = (port: number, key: string) =>
   Effect.callback<WebSocket, ProgramEnded>((resume) => {
-    // Node's WebSocket takes headers; the DOM's type does not know.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Node's WebSocket takes headers; the DOM's type does not know.
     const init = { headers: { "x-goog-api-key": key } } as unknown as string[];
     const socket = new WebSocket(`ws://127.0.0.1:${port}/`, init);
     socket.onopen = () => resume(Effect.succeed(socket));

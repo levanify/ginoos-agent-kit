@@ -15,17 +15,16 @@
     "build": "pnpm --filter './packages/*' build",
     "standard": "node ../../scripts/standard.mjs",
     "bench": "node ../../scripts/bench.mjs node evals/switch.ts",
-    "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
-    "lint": "biome check --error-on-warnings .",
-    "format": "biome check --write .",
-    "test": "vitest run",
-    "test:postgres": "TEST_DATABASE_URL=\"${TEST_DATABASE_URL:?}\" vitest run packages/server",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
+    "test": "vitest run --project unit",
+    "test:postgres": "TEST_DATABASE_URL=\"${TEST_DATABASE_URL:?}\" vitest run --project unit packages/server",
     "test:package": "scripts/pack.sh ../../dist/files && pnpm --filter @levanify/harness-example-chat build",
     "test:image": "docker build --file Dockerfile --tag agent-harness ../.. && scripts/image.sh agent-harness",
-    "test:sandbox": "pnpm build-sandbox && HARNESS_TEST_SANDBOX=1 vitest run packages/harnesses/test/sandbox",
-    "nightly:random": "RANDOM_RUNS=60 vitest run random store gateway --test-timeout 900000",
-    "nightly:sandbox": "pnpm build-sandbox && for time in 1 2 3 4 5; do HARNESS_TEST_SANDBOX=1 vitest run packages/harnesses/test/sandbox || exit 1; done",
-    "check": "pnpm standard && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm install-antigravity && pnpm test"
+    "test:sandbox": "pnpm build-sandbox && vitest run --project sandbox",
+    "nightly:random": "RUNS=60 vitest run --project unit random store gateway",
+    "nightly:sandbox": "pnpm build-sandbox && for time in 1 2 3 4 5; do vitest run --project sandbox || exit 1; done",
+    "check": "pnpm standard && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm install-antigravity && pnpm test"
   },
   "ci": {
     "check": {
@@ -49,8 +48,7 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
+    "@agent-kit/testing": "workspace:*",
     "@effect/vitest": "4.2.3",
     "@types/node": "^26.6.12",
     "effect": "4.2.3",

@@ -3,39 +3,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HarnessId, HarnessSession, TurnContext } from "@levanify/harness-core";
+import { promisedHarness } from "@levanify/harness-core/effect";
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cases } from "../../core/test/fake.ts";
-import { claudeHarness, codexHarness } from "../src/index.ts";
+import { makeClaude } from "../src/claude.ts";
+import { makeCodex } from "../src/codex.ts";
 
 /** What Claude Code and Codex say, against stand-ins that need no login: their own programs are never started here. */
 const claudeStandIn = fileURLToPath(new URL("./claude-stand-in.ts", import.meta.url));
 const codexStandIn = fileURLToPath(new URL("./codex-stand-in.ts", import.meta.url));
-vi.mock("@anthropic-ai/claude-agent-sdk", async (original) => {
-  const sdk = await original<typeof import("@anthropic-ai/claude-agent-sdk")>();
-  const query: typeof sdk.query = ({ prompt, options }) =>
-    sdk.query({
-      prompt,
-      options: { ...options, pathToClaudeCodeExecutable: claudeStandIn },
-    });
-  return { ...sdk, query };
-});
-vi.mock("../src/programs.ts", async (original) => {
-  const programs = await original<typeof import("../src/programs.ts")>();
-  const startProgram: typeof programs.startProgram = (wanted) =>
-    programs.startProgram({
-      ...wanted,
-      command: process.execPath,
-      args: [codexStandIn],
-    });
-  return { ...programs, startProgram };
-});
+const claude = () => promisedHarness(makeClaude(claudeStandIn));
+const codex = () => promisedHarness(makeCodex({}, codexStandIn));
 
 let root: string;
 let session: HarnessSession;
 const open = async (id: HarnessId) => {
   const folders = { workspace: join(root, "workspace"), home: join(root, "home") };
-  session = await (id === "claude" ? claudeHarness() : codexHarness()).start({
+  session = await (id === "claude" ? claude() : codex()).start({
     ...{ ...folders, model: "m", tools: "workspace", instructions: "", mcpServers: [] },
     access: {
       type: "api",
@@ -59,9 +44,13 @@ async function turn(text: string, changes: Partial<TurnContext> = {}) {
   const outcome = await session.run(
     { text, images: [] },
     {
-      start: (item) => void (item.type === "tool" && told.push(`begins ${item.id}`)),
+      start: (item) => {
+        if (item.type === "tool") told.push(`begins ${item.id}`);
+      },
       delta: () => {},
-      complete: (item) => void (item.type === "message" && told.push(item.text)),
+      complete: (item) => {
+        if (item.type === "message") told.push(item.text);
+      },
       notice: () => {},
       approve: async ({ input }) => {
         told.push(`asks ${(input as { command: string }).command}`);
@@ -104,7 +93,7 @@ it("puts no question of Claude before what was said ahead of it", async () => {
     }),
     cases(60),
   );
-}, 60_000);
+});
 
 it("puts no question of a turn that has ended to the next one", async () => {
   await open("claude");
@@ -119,12 +108,15 @@ it("puts no question of a turn that has ended to the next one", async () => {
 describe.each(["claude", "codex"] as const)("%s", (id) => {
   it("ends a turn whose session is closed", async () => {
     await open(id);
-    const running = turn("wait");
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    let begin = () => {};
+    const begun = new Promise<void>((resolve) => {
+      begin = resolve;
+    });
+    // Says something, and nothing more after it.
+    const running = turn("text wait", { complete: () => begin() });
+    await begun;
     await session.close();
-    const late = new Promise((resolve) => setTimeout(resolve, 5_000, "still waits"));
-    const ended = await Promise.race([running, late]);
-    expect(ended).toMatchObject({ outcome: { result: { status: "failed", code: "harness" } } });
+    expect((await running).outcome.result).toMatchObject({ status: "failed", code: "harness" });
   });
 });
 

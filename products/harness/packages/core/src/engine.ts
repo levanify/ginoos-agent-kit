@@ -63,7 +63,8 @@ type Work = {
 };
 /** It runs for as long as the scope. At its end every turn gets one too, and every process is closed. */
 export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
-  const store = answering(yield* Store);
+  const given = yield* Store;
+  const store = answering(given);
   const folders = yield* Folders;
   const host = yield* Host;
   // Apart from the scope it was given: what begins in one that is closing is cut off at once, and ends begin there.
@@ -100,7 +101,7 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
   ) =>
     Effect.gen(function* () {
       // Whoever has just read that a turn ended may go on, though what its session has seen is still being saved.
-      for (let last = work.get(conversationId); last?.turn?.isEnded(); ) {
+      for (let last = work.get(conversationId); last?.turn?.isEnded();) {
         yield* Effect.timeoutOrElse(Deferred.await(last.done), {
           duration: LAST_TURN,
           orElse: () =>
@@ -208,7 +209,10 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     const scope = yield* Scope.fork(own);
     const given = {
       ...{ id, harness: harness.id, conversation, servers, limits },
-      ...{ publish: feed.publish, closing: Deferred.await(closing) },
+      ...{
+        publish: (event: HarnessEvent) => feed.publish(event),
+        closing: Deferred.await(closing),
+      },
     };
     const turn = yield* makeTurn(given).pipe(Scope.provide(scope), Effect.provideContext(context));
     const effort = effortFor(model, message.effort);
@@ -224,7 +228,8 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
       turns,
       conversation.id,
       Effect.ignore(runner.run(plan), {
-        ...{ log: "Error", message: "A turn's end could not be saved." },
+        log: "Error",
+        message: "A turn's end could not be saved.",
       }).pipe(
         Effect.ensuring(Scope.close(scope, Exit.void)),
         Effect.ensuring(release(conversation.id, running)),

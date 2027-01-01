@@ -9,9 +9,12 @@ export async function startMockMcp(token: string) {
   /** More tools to list. Calling one answers with its arguments. */
   const extra: { name: string; description: string; inputSchema: object }[] = [];
   let goOn = () => {};
-  let delayMs = 0;
+  let ready = async () => {};
+  let open = 0;
   const calls: { name: string; authorization: string | undefined }[] = [];
   const server = http.createServer(async (request, response) => {
+    open++;
+    response.on("close", () => open--);
     const text = await bodyOf(request);
     if (text === undefined) return;
     const { authorization } = request.headers;
@@ -19,7 +22,7 @@ export async function startMockMcp(token: string) {
     if (request.method !== "POST") return void response.writeHead(405).end();
     const { id, method, params } = JSON.parse(text);
     if (id === undefined) return void response.writeHead(202).end();
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    await ready();
     let result: object = {};
     if (method === "initialize") {
       const { protocolVersion } = params;
@@ -63,10 +66,12 @@ export async function startMockMcp(token: string) {
     calls,
     extra,
     goOn: () => goOn(),
-    /** From now on, every answer takes this long. */
-    slowDown(ms: number) {
-      delayMs = ms;
+    /** From now on, every answer waits for this. */
+    answerAfter(wait: () => Promise<void>) {
+      ready = wait;
     },
+    /** How many requests nobody has answered yet. */
+    open: () => open,
     close: () => {
       server.closeAllConnections();
       server.close();

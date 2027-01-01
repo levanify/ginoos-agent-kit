@@ -82,10 +82,10 @@ describe("people, organizations and agents", () => {
   it("cuts off an agent that follows a conversation once it may not read any more", async () => {
     const ada = people.person("ada");
     let scopes: ("read" | "write")[] = ["read", "write"];
-    const agent: typeof people.agent = async (request) => ({
-      ...(await people.agent(request)),
-      scopes,
-    });
+    const agent: typeof people.agent = async (request) => {
+      const who = await people.agent(request);
+      return who instanceof Response ? who : { ...who, scopes };
+    };
     await restart({ people: { ...people, agent } });
     const client = server.with(people.allow(ada.id, { organization: null, scopes }));
     const { id } = await client.createConversation();

@@ -57,7 +57,7 @@ const read = <T, E>(ask: Ask, shape: Schema.Codec<T, E>) =>
     // Too much, or not read: both are ours.
     Effect.mapError(ask.text, ({ message }) => new Invalid({ message })),
     (text) =>
-      Result.match(Schema.decodeUnknownResult(Json)(text), {
+      Result.match(Schema.decodeResult(Json)(text), {
         onFailure: () => Effect.fail(refusals.notJson),
         onSuccess: (body) => parse(shape, body),
       }),
@@ -137,8 +137,8 @@ export function harnessApp(setup: AppSetup) {
       const about = { origin, action: ACTIONS[endpoint], needs };
       return Effect.catchTag(
         asking(ask.request, about, (asked) => work(asked, ask)),
-        // What broke is for the log, and nothing of it for who asked.
         "PartFailed",
+        // oxlint-disable-next-line kit/no-or-die -- What broke is for the log, and nothing of it for who asked.
         ({ cause }) => Effect.die(cause),
       );
     };
@@ -189,7 +189,8 @@ export function harnessApp(setup: AppSetup) {
       at(
         "PUT /v1/keys",
         Effect.fnUntraced(function* (asked, ask) {
-          yield* doing.putKey(asked, yield* read(ask, bodies.KeyBody));
+          const key = yield* read(ask, bodies.KeyBody);
+          yield* doing.putKey(asked, key);
           return nothing();
         }),
         inPerson,
@@ -197,7 +198,8 @@ export function harnessApp(setup: AppSetup) {
       at(
         "DELETE /v1/keys/:type",
         Effect.fnUntraced(function* (asked, { params }) {
-          yield* doing.removeKey(asked, yield* parse(bodies.KeyType, params.type));
+          const type = yield* parse(bodies.KeyType, params.type);
+          yield* doing.removeKey(asked, type);
           return nothing();
         }),
         inPerson,
@@ -223,7 +225,8 @@ export function harnessApp(setup: AppSetup) {
       at(
         "DELETE /v1/connections/:name",
         Effect.fnUntraced(function* (asked, { params }) {
-          yield* doing.removeConnection(asked, yield* parse(bodies.Name, params.name));
+          const name = yield* parse(bodies.Name, params.name);
+          yield* doing.removeConnection(asked, name);
           return nothing();
         }),
         inPerson,
@@ -242,7 +245,8 @@ export function harnessApp(setup: AppSetup) {
         "POST /v1/conversations",
         Effect.fnUntraced(function* (asked, ask) {
           const given = yield* read(ask, bodies.NewBody);
-          return json(201)(yield* doing.createConversation(asked, given, kit));
+          const made = yield* doing.createConversation(asked, given, kit);
+          return json(201)(made);
         }),
       ),
       within("GET /v1/conversations/:id", (conversation) =>
@@ -252,7 +256,8 @@ export function harnessApp(setup: AppSetup) {
         "PATCH /v1/conversations/:id",
         Effect.fnUntraced(function* (conversation, ask) {
           const settings = yield* read(ask, bodies.SettingsBody);
-          return Response.json(yield* doing.updateConversation(conversation, settings));
+          const changed = yield* doing.updateConversation(conversation, settings);
+          return Response.json(changed);
         }),
       ),
       within(
@@ -264,7 +269,8 @@ export function harnessApp(setup: AppSetup) {
         "POST /v1/conversations/:id/messages",
         Effect.fnUntraced(function* (conversation, ask) {
           const message = yield* read(ask, bodies.MessageBody);
-          return json(202)(yield* doing.send(conversation, message));
+          const sent = yield* doing.send(conversation, message);
+          return json(202)(sent);
         }),
         { maxBytes: bodies.WITH_IMAGES },
       ),
