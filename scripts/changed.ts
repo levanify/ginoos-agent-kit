@@ -184,6 +184,8 @@ export interface Run {
   needs: string;
   postgres: string;
   shard: string;
+  /** Under this name GitHub keeps what the job leaves in `REPORTS`. */
+  reports: string;
   minutes: number;
 }
 export function jobs(
@@ -211,14 +213,16 @@ export function jobs(
         }: Job = ci[script] ?? {};
         return Array.from({ length: shards }, (_, at) => {
           const shard = shards > 1 ? `${at + 1}/${shards}` : "";
+          const name = [part, script, shard].filter(Boolean).join(" ");
           return {
-            name: [part, script, shard].filter(Boolean).join(" "),
+            name,
             part,
             folder,
             script,
             needs: needs.join(" "),
             postgres,
             shard,
+            reports: name.replace(/[^\w.-]+/g, "-"),
             minutes: isNight ? minutes : 10,
           };
         });

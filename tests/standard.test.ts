@@ -19,12 +19,13 @@ import { promisify } from "node:util";
 const CHECK = "scripts/standard.mjs";
 type Settings = Record<string, unknown>;
 
-/** This repository as if it were on `main`. */
+/** This repository as if it were on `main`. Of the products only the template, because each case copies the folder. */
 const main = mkdtempSync(join(tmpdir(), "kit-standard-"));
 after(() => rmSync(main, { recursive: true, force: true }));
 const inside = (cwd: string) => (args: string) => execSync(`git ${args}`, { cwd, stdio: "pipe" });
-const tracked = execSync("git ls-files -z", { encoding: "utf8" }).split("\0").filter(Boolean);
-for (const path of tracked) cpSync(path, join(main, path));
+const tracked = execSync("git ls-files -z", { encoding: "utf8", maxBuffer: 1e9 }).split("\0");
+for (const path of tracked)
+  if (path && !/^products\/(?!template\/)/.test(path)) cpSync(path, join(main, path));
 const git = inside(main);
 git("init -q -b main");
 // Git would tidy up in the background while the folder is copied.

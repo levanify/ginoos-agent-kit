@@ -1,0 +1,1 @@
+export const plainMessage = (message: string): string => message.replace(/(?: Here [^{]*\.)? The right form is like \{.*$/s, '').replace(/(?<=[.?])\s[^.?]*"\w+": true[^.]*\.?/g, '').replace(/(?<!\s)\s*(?:Add|Say|Send) "\w+": true[^.]*\.?/g, '').replace(/ with [a-z]{3,}(?:[A-Z][a-z]+)+(?=[.,;]|$)/g, '').trim()

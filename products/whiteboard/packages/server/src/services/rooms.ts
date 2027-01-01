@@ -1,3 +1,4 @@
+import { repeating } from '@agent-kit/database/effect'
 import {
   type Here,
   isRefusal,
@@ -10,7 +11,7 @@ import {
   type Role,
   type SentReaction,
 } from '@agent-whiteboard/engine'
-import { Context, Effect, Exit, FiberMap, FiberSet, Latch, Layer, Schedule, Stream } from 'effect'
+import { Context, Effect, Exit, FiberMap, FiberSet, Latch, Layer, Stream } from 'effect'
 import { type Fails, refused } from '../data/refusals.ts'
 import { type Area, showing, workingAt } from '../rules/areas.ts'
 import { type Budget, costs, isWhole, spent } from '../rules/budget.ts'
@@ -57,6 +58,9 @@ const agentStays = 60_000
 /** What it changed is marked this long, so that people can then look at the result itself. */
 const marksStay = 4_000
 
+/** For saying who somebody is, and for reading a board. What the others have to hear waits for it. */
+const longestAsk = '10 seconds',
+  longestCheck = '1 minute'
 /** Nobody waits for this work, so what goes wrong is only written down. */
 const reported = Effect.ignoreCause({
   log: 'Error',
@@ -298,7 +302,8 @@ export class Rooms extends Context.Service<
         yield* boards.turn(
           board,
           Effect.gen(function* () {
-            const { about, missed } = yield* look(board)
+            // What begins in a turn goes on to its end, but this only reads. Without a limit it could keep the turn.
+            const { about, missed } = yield* Effect.timeout(Effect.interruptible(look(board)), longestAsk)
             if (about === undefined) {
               for (const guest of on(board)) end(guest, 'deleted')
               return
@@ -317,7 +322,7 @@ export class Rooms extends Context.Service<
         yield* Effect.forEach(
           [...guests.values()],
           Effect.fnUntraced(function* (guest) {
-            const asked = yield* Effect.exit(guest.who.now),
+            const asked = yield* Effect.exit(Effect.timeout(guest.who.now, longestAsk)),
               actor = Exit.isSuccess(asked) ? asked.value : undefined
             // Whoever cannot be asked for in time is treated as gone. Their page tries again by itself.
             if (actor === undefined || actor.person.id !== guest.here.id) return end(guest, 'signed_out')
@@ -399,11 +404,7 @@ export class Rooms extends Context.Service<
         Effect.forever,
         Effect.forkScoped,
       )
-      yield* reported(check).pipe(
-        Effect.repeat(Schedule.fixed(checkEvery)),
-        Effect.delay(checkEvery),
-        Effect.forkScoped,
-      )
+      yield* repeating('Looking at who is here', { every: checkEvery, longest: longestCheck }, check)
       const lines = new Set<() => void>()
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {

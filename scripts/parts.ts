@@ -14,8 +14,8 @@ const KINDS = [
   "optionalDependencies",
 ] as const;
 export interface Job {
-  /** What the runner has to get first. */
-  needs?: ("ffmpeg" | "poppler" | "engine" | "namespaces" | "history")[];
+  /** What the runner has to get first. `history` is every commit. `engine` and `samples` are actions of Office. */
+  needs?: ("ffmpeg" | "poppler" | "namespaces" | "history" | "engine" | "samples")[];
   /** The image of a Postgres server beside the job. */
   postgres?: string;
   /** Into how many jobs it is split. Each gets `SHARD`, such as `3/14`. */
@@ -130,6 +130,8 @@ export function usersOf(all: Packages, start: Iterable<string>): Set<string> {
   }
   return found;
 }
+/** Only for tests, so no image and no package that people install may have it. */
+export const FOR_TESTS = "@agent-kit/testing";
 /** All packages that a part uses, directly or through another, with its own. */
 export function usedBy(all: Packages, part: string): Set<string> {
   const found = new Set([...all.keys()].filter((folder) => partOf(folder) === part));

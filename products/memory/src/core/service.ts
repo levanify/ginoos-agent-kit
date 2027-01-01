@@ -1,6 +1,6 @@
 /** Everything a running server needs, wired together, plus the one background loop. */
-import { Database } from '@agent-kit/database/effect';
-import { Clock, Context, Effect, Fiber, FiberSet, Layer, Schedule } from 'effect';
+import { Database, repeating } from '@agent-kit/database/effect';
+import { Clock, Context, Effect, Fiber, FiberSet, Layer } from 'effect';
 import { DEFAULT_MONTHLY_TOKENS, DEFAULT_PRICE } from '../settings.js';
 import type { Stats } from '../types.js';
 import { settleAll, type Principal } from './connections.js';
@@ -9,7 +9,7 @@ import { distil, due, type DistillOptions } from './distill.js';
 import { memoryOf } from './engine.js';
 import { builtIn, embedRows, floorOf } from './meaning.js';
 import { orLogged } from './problem.js';
-import type { Distils, Embeds, Rereads } from './models.js';
+import { limited, type Distils, type Embeds, type Rereads } from './models.js';
 import type { Directory } from './whose.js';
 
 export interface MemoriesOptions {
@@ -27,10 +27,15 @@ export interface MemoriesOptions {
 }
 
 const TICK = '60 seconds';
+/** One round may have a whole history to read. Each question to a model has a limit of its own, so this is only for what nobody thought of. */
+const LONGEST_ROUND = '1 day';
 const EMBED_BATCH = 64;
 const USERS_AT_ONCE = 4;
 
-const make = Effect.fnUntraced(function* ({ distiller = undefined, embedder = builtIn, reranker = undefined, people, ...options }: MemoriesOptions) {
+const make = Effect.fnUntraced(function* ({ people, ...options }: MemoriesOptions) {
+  const distiller = options.distiller && limited.distiller(options.distiller);
+  const embedder = limited.embedder(options.embedder ?? builtIn);
+  const reranker = options.reranker && limited.reranker(options.reranker);
   const db = yield* Database;
   const here = Effect.provideService(Database, db);
   /** Of whoever opened this. Inside another program it does not keep that alive for the next round. */
@@ -62,6 +67,7 @@ const make = Effect.fnUntraced(function* ({ distiller = undefined, embedder = bu
   yield* Effect.addFinalizer(() => FiberSet.awaitEmpty(begun));
   /** What has begun is finished, also when whoever asked for it has left, and before the database closes. */
   const finish = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => Effect.flatMap(FiberSet.run(begun, work), Fiber.join);
+  const round = orLogged('background work failed', finish(tick));
 
   return {
     memory: (who: Principal) => memoryOf(db, models, who),
@@ -71,7 +77,9 @@ const make = Effect.fnUntraced(function* ({ distiller = undefined, embedder = bu
     /** One round of the background work. Any number of processes may do this at once; the database keeps them apart. */
     tick,
     /** Round after round, at once and then every minute: after an upgrade there may be a whole history to give vectors to. */
-    work: orLogged('background work failed', finish(tick)).pipe(Effect.repeat(Schedule.windowed(TICK)), Effect.provideService(Clock.Clock, clock)),
+    work: Effect.timeoutOption(round, LONGEST_ROUND).pipe(
+      Effect.andThen(repeating('The work in the background', { every: TICK, longest: LONGEST_ROUND }, round)),
+      Effect.andThen(Effect.never), Effect.scoped, Effect.provideService(Clock.Clock, clock)),
     embedPending, finish,
     stats: (userId: string) => stats(userId, { distiller, embedder, reranker, monthlyTokenLimit: limits.monthlyTokenLimit }).pipe(here),
   };

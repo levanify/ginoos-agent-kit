@@ -12,6 +12,7 @@ import { importsIn, strip } from "./imports.ts";
 import {
   APART,
   circles,
+  FOR_TESTS,
   filesHere,
   isShared,
   linkedBy,
@@ -98,6 +99,11 @@ export function broken(all: Packages, texts: Map<string, string>): Problem[] {
             path,
             `Write "workspace:*" for ${name}, so that everyone uses the code that is here.`,
           ]);
+        if (name === FOR_TESTS && kind !== "devDependencies")
+          problems.push([
+            path,
+            `Move ${name} to devDependencies. It is for tests, and does not ship.`,
+          ]);
         for (const [part, never, why] of NEVER)
           if (part === partOf(folder) && name === never)
             problems.push([path, `Remove ${name}. ${why}.`]);
@@ -153,6 +159,8 @@ export function broken(all: Packages, texts: Map<string, string>): Problem[] {
       const to = folders.get(name);
       const wrong = to !== undefined && crossing(from, to);
       if (wrong) found.push([path, wrong]);
+      else if (name === FOR_TESTS && !isTool)
+        found.push([path, `Use ${name} in tests only. It does not ship, so this would not start.`]);
       else if (!isNamed(all, owner, name, isTool))
         found.push([path, `Add ${name} to ${manifestOf(owner)}. It is found here only by luck.`]);
     };

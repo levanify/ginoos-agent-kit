@@ -1,0 +1,35 @@
+{
+  "name": "@office/checks",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/public.ts"
+  },
+  "dependencies": {
+    "@agent-access/client": "workspace:*",
+    "@agent-kit/product": "workspace:*",
+    "@office/pdf": "workspace:*",
+    "@office/core": "workspace:*",
+    "@office/deck": "workspace:*",
+    "@office/doc": "workspace:*",
+    "@office/draw": "workspace:*",
+    "@office/office-addins": "workspace:*",
+    "@office/ooxml": "workspace:*",
+    "@office/react": "workspace:*",
+    "@office/server": "workspace:*",
+    "@office/sheet": "workspace:*",
+    "ajv": "8.21.0",
+    "playwright-core": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "effect": "4.2.3",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/core": "2.6.0",
+    "@modelcontextprotocol/ext-apps": "2.2.0"
+  }
+}

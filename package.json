@@ -12,7 +12,7 @@
     "start": "node src/main.ts",
     "build:packages": "pnpm --filter \"{packages/*}\" --filter \"@agent-access/client\" --filter \"@agent-access/cli\" --filter \"@agent-doc-parser/client\" run build",
     "prepare": "[ -n \"$ONE_PART\" ] || pnpm run build:packages",
-    "test": "node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
+    "test": "node --import @agent-kit/testing/node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
     "bench": "PRODUCTS=\"${PRODUCTS:-$PWD/..}\" node scripts/bench.mjs tsx evals/tools.ts",
     "check": "pnpm run build:packages && pnpm run borders && pnpm run standard && node scripts/bench.mjs --check && oxfmt --check \"!products\" \"!apps\" && pnpm run lint && pnpm run test",
     "pilot": "tsc -p pilot/tsconfig.json && tsx --tsconfig products/access/tsconfig.json pilot/run.ts",
@@ -27,7 +27,7 @@
     "siblings": "node scripts/siblings.mjs",
     "borders": "node scripts/borders.ts",
     "check:changed": "node scripts/changed.ts",
-    "test:postgres": "node --test \"packages/database/test/*.test.ts\"",
+    "test:postgres": "node --import @agent-kit/testing/node --test \"packages/database/test/*.test.ts\"",
     "test:package": "scripts/pack.sh dist/files",
     "test:image": "docker build --tag agent-kit . && scripts/image.sh agent-kit"
   },
@@ -39,6 +39,7 @@
     "eventsource-parser": "3.1.1"
   },
   "devDependencies": {
+    "@agent-kit/testing": "workspace:*",
     "@effect/tsgo": "0.81.1",
     "@hono/node-server": "^1.19.5",
     "@modelcontextprotocol/client": "2.6.0",

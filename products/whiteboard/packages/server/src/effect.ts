@@ -4,7 +4,7 @@ import { layerFrom } from '@agent-access/client/effect'
 import type { Bucket } from '@agent-kit/database'
 import { Database, Files } from '@agent-kit/database/effect'
 import { loadFormulas } from '@agent-whiteboard/engine'
-import { Cause, Effect, Layer, Schedule } from 'effect'
+import { Effect, Layer } from 'effect'
 import { Site } from './actions/site.ts'
 import { whiteboardApp } from './edge/app.ts'
 import { aroundLayer } from './services/around.ts'
@@ -32,21 +32,8 @@ export interface Settings extends Place {
   readonly checkEvery?: number
 }
 
-/** What was uploaded to the bucket, and then not saved or not needed any more. */
-export const sweeping = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const files = yield* Files
-    yield* files.sweep.pipe(
-      Effect.catchCause((cause) =>
-        Cause.hasInterruptsOnly(cause)
-          ? Effect.void
-          : Effect.logError('Clearing up the bucket failed:', Cause.squash(cause)),
-      ),
-      Effect.schedule(Schedule.fixed('1 hour')),
-      Effect.forkScoped,
-    )
-  }),
-)
+/** What was uploaded to the bucket, and then not saved or not needed any more, is removed every hour. */
+export const sweeping = Files.sweeping
 /** All that was asked for is saved before anything it needs ends. */
 const settling = Layer.effectDiscard(Effect.flatMap(Boards, ({ settled }) => Effect.addFinalizer(() => settled)))
 

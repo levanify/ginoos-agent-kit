@@ -6,7 +6,7 @@ import type { Connecting } from '@agent-access/client';
 import { Console, Effect, Schema } from 'effect';
 import type { Settings } from '../config.js';
 import type { Attached, Brain, FileResult, Gap, ReviewItem, Rule } from '../types.js';
-import { attempt, type CommandFailed, Existing, failed, line, Remote, why } from './remote.js';
+import { attempt, type CommandFailed, Existing, failed, line, LONG, Remote, why } from './remote.js';
 import type { Typed } from './words.js';
 
 const say = Console.log;
@@ -84,7 +84,7 @@ That is every brain you can open. For one alone, add its id: ${address}/<id>${pa
             const q = new URLSearchParams({ name: f.name, ...(flags.external && { external: 'true' }) });
             const bytes = yield* attempt(() => readFile(f.path));
             const fields = yield* metadata;
-            const res = yield* send('POST', `${yield* inBrain}/files?${q.toString()}`, fields ? { 'X-Brain-Metadata': inHeader(fields) } : {}, new Uint8Array(bytes));
+            const res = yield* send('POST', `${yield* inBrain}/files?${q.toString()}`, fields ? { 'X-Brain-Metadata': inHeader(fields) } : {}, new Uint8Array(bytes), LONG);
             for (const each of told(yield* answer<FileResult>(res))) yield* say(each);
           }).pipe(Effect.catchTag('CommandFailed', ({ message }) => { end = NOT_ALL; return say(`failed    ${f.name}: ${message}`); }));
         }
@@ -92,7 +92,7 @@ That is every brain you can open. For one alone, add its id: ${address}/<id>${pa
       return end;
     }),
     tend: Effect.gen(function* () {
-      const r = yield* (yield* Remote).ask<{ read: number; screened: number; notRead: string | null; labelled: { sources: number } | null; organised: { sources: number; claims: number; entities: number } | null; skillsProposed: number }>('POST', '/tend');
+      const r = yield* (yield* Remote).ask<{ read: number; screened: number; notRead: string | null; labelled: { sources: number } | null; organised: { sources: number; claims: number; entities: number } | null; skillsProposed: number }>('POST', '/tend', undefined, LONG);
       if (r.read) yield* say(`Read ${r.read} files.`);
       if (r.screened) yield* say(`Looked at ${r.screened} mails with your filter.`);
       if (r.notRead) yield* say(`Files are still waiting for the document parser: ${r.notRead}`);
@@ -137,14 +137,13 @@ That is every brain you can open. For one alone, add its id: ${address}/<id>${pa
     fetch: saying(Effect.gen(function* () {
       const id = yield* want(first, 'which source');
       const { send, answer, inBrain } = yield* Remote;
-      const res = yield* send('GET', `${yield* inBrain}/sources/${id}/file`, {});
+      const res = yield* send('GET', `${yield* inBrain}/sources/${id}/file`, {}, undefined, LONG);
       if (!res.ok) return yield* Effect.as(answer(res), '');
       // The name was chosen by whoever sent the file: only its last part, and nothing here is overwritten.
       const given = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? id;
       const name = (yield* Effect.try({ try: () => decodeURIComponent(given), catch: () => failed('URI malformed') })).split(/[\\/]/).at(-1)?.replace(/^\.+/, '') || id;
       const to = resolve(second ?? name);
-      const bytes = new Uint8Array(yield* attempt(() => res.arrayBuffer()));
-      yield* attempt(() => writeFile(to, bytes, { flag: 'wx' }), (e) => (Schema.is(Existing)(e) ? `${to} exists already. Name another file: agent-brain fetch ${id} <file>` : why(e)));
+      yield* attempt(() => writeFile(to, res.body, { flag: 'wx' }), (e) => (Schema.is(Existing)(e) ? `${to} exists already. Name another file: agent-brain fetch ${id} <file>` : why(e)));
       return `Wrote ${to}.`;
     })),
     erase: Effect.gen(function* () {

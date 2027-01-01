@@ -1,0 +1,169 @@
+{
+  "name": "agent-office-sdk",
+  "version": "0.6.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "check": "pnpm check:static && pnpm check:tests",
+    "check:static": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint' 'pnpm typecheck'",
+    "check:tests": "node packages/checks/factory/runtime/tests.ts --quick ${SHARD:+--on=github --share=$SHARD}",
+    "check:all": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint' 'pnpm typecheck' --all",
+    "typecheck": "node packages/checks/run/types.mjs",
+    "lint": "node packages/checks/run/lint.mjs",
+    "check:format": "node packages/checks/run/format.mjs",
+    "format": "node packages/checks/run/format.mjs --write",
+    "check:files": "node packages/checks/run/files.mjs",
+    "test": "node packages/checks/factory/runtime/tests.ts",
+    "test:package": "packaging/try-packages.sh",
+    "test:image": "packaging/try-images.sh image",
+    "test:service": "packaging/try-server.sh",
+    "nightly:tests": "node packages/checks/factory/runtime/tests.ts ${SHARD:+--on=github --share=$SHARD} ${REPORTS:+--report=$REPORTS/tests.xml}",
+    "nightly:engines": "packaging/try-images.sh engines",
+    "nightly:stopped-merges": "node packages/checks/run/long.mjs server-merges --steps 800 --night $(date -u +%Y%m%d)",
+    "nightly:people": "node packages/checks/run/long.mjs server-sheet server-deck server-doc server-folders --steps 800 --night $(date -u +%Y%m%d)",
+    "nightly:sheets": "node packages/checks/run/long.mjs sheet --steps 3000 --night $(date -u +%Y%m%d)",
+    "nightly:decks": "node packages/checks/run/long.mjs deck --steps 1500 --night $(date -u +%Y%m%d)",
+    "nightly:documents": "node packages/checks/run/long.mjs doc --chains 200 --night $(date -u +%Y%m%d)",
+    "nightly:charts": "node packages/checks/run/long.mjs chart --chains 150 --night $(date -u +%Y%m%d)",
+    "nightly:merges": "node packages/checks/run/long.mjs merge-pairs --chains 2000 --night $(date -u +%Y%m%d)",
+    "nightly:faults": "node packages/checks/run/long.mjs office-faults office-organisations --steps 800 --night $(date -u +%Y%m%d)",
+    "drive": "node packages/checks/run/drive.mjs",
+    "speed": "node packages/checks/run/speed.mjs",
+    "contract": "node packages/checks/run/contract.mjs",
+    "report": "node packages/checks/factory/report.ts",
+    "pace": "node packages/checks/factory/pace.ts",
+    "repair": "node packages/checks/factory/repair.ts",
+    "second-look": "node packages/checks/factory/second-look.ts",
+    "fails-first": "node packages/checks/factory/fails-first.ts",
+    "gate": "node packages/checks/factory/gate.ts",
+    "evidence:renew": "node packages/checks/factory/renew-evidence.ts",
+    "nightly": "node packages/checks/factory/nightly.ts",
+    "drill": "node packages/checks/factory/drill.ts",
+    "customer": "node packages/checks/factory/customer.ts",
+    "inventory": "node packages/checks/factory/inventory.ts",
+    "features": "node packages/checks/factory/features.ts",
+    "ready": "node packages/checks/factory/release.ts",
+    "database": "docker compose up -d --wait",
+    "chat": "OFFICE_PAGE=chat pnpm --filter @office/app build && node app/src/server/local-chat.ts",
+    "start": "node app/src/server/start.ts"
+  },
+  "ci": {
+    "check": {
+      "split": [
+        "check:static",
+        "check:tests"
+      ]
+    },
+    "check:static": {
+      "needs": [
+        "history"
+      ]
+    },
+    "check:tests": {
+      "needs": [
+        "history",
+        "poppler",
+        "engine",
+        "samples"
+      ],
+      "shards": 30
+    },
+    "test:service": {
+      "needs": [
+        "engine"
+      ]
+    },
+    "nightly:tests": {
+      "needs": [
+        "history",
+        "poppler",
+        "engine",
+        "samples"
+      ],
+      "shards": 12
+    },
+    "nightly:engines": {
+      "minutes": 40
+    },
+    "nightly:stopped-merges": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    },
+    "nightly:people": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    },
+    "nightly:sheets": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    },
+    "nightly:decks": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    },
+    "nightly:documents": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    },
+    "nightly:charts": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    },
+    "nightly:merges": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    },
+    "nightly:faults": {
+      "needs": [
+        "engine",
+        "samples"
+      ],
+      "minutes": 90
+    }
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.81.1",
+    "@office/core": "workspace:*",
+    "@office/deck": "workspace:*",
+    "@office/doc": "workspace:*",
+    "@office/draw": "workspace:*",
+    "@office/sheet": "workspace:*",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "prettier": "3.10.3",
+    "rolldown": "1.6.0",
+    "tar": "8.2.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

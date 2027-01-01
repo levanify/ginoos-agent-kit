@@ -40,6 +40,8 @@ Harnesses are set to ask before every command, change of a file and tool of a se
 
 **What ends a program.** A session has a scope, and the program lives in it. A stop, a failed start, five idle minutes and the end of the server all close that scope, which asks the program and everything it started to end and then makes them. For a server that is killed and can close nothing, a small shell beside each program waits for the server to go and does the same.
 
+Claude Code gives each command a process group of its own, so ending its group does not reach a command that goes on by itself. Every program is started with a mark in its environment, which all that it starts inherits. At the end that shell looks for the mark and ends whatever still has it.
+
 **What is never repeated.** A turn. Not after a crash, not after a lost connection, and not as a stored job: its tools may have done their work already.
 
 One suite, [conformance.ts](../packages/harnesses/test/conformance.ts), runs against all three real programs. A new harness is done when it passes.
@@ -64,7 +66,11 @@ Durable events have a `seq`, which is also the SSE id: `turn.started`, `handoff`
 
 Live events have none and are not stored: `item.started`, `item.delta`. On reconnect, the client gets the log after its last `seq`, then each unfinished item once more with its content so far. `item.completed` always has the whole item, so a client that ignores live events is still correct.
 
+`send` answers once the message itself is saved. When that fails, whoever sent it is told, nothing is charged, and the message can be sent again.
+
 An event that cannot be saved stops the turn, which then ends as failed. Going on would show half a conversation.
+
+The end of a turn is saved again and again until the database has it, because without it every client shows a turn that runs for ever. Each try has a minute. A message that comes meanwhile is refused after 15 seconds. A server that stops goes on trying for ten seconds, and the next start ends what is left.
 
 `applyEvent` in core folds the events into what a chat shows. It is pure, so it works with any UI library.
 
@@ -126,7 +132,7 @@ Known limits:
 - With `HARNESS_UNSAFE_WORKSPACE_TOOLS` on Linux, Antigravity still wraps each command in a sandbox of its own. Where the system does not allow user namespaces (Ubuntu 24.04, most containers) its commands fail with "operation not permitted". Use our sandbox instead, which does not need them.
 - On a Mac, the labs' programs may look into the keychain of whoever runs the server, and a window then asks for it. The adapters turn that off where a program has a setting for it, which is Codex only. In our Docker sandbox there is no keychain.
 - Reading files in the workspace: Claude Code does not ask, Antigravity does.
-- Without a sandbox, a command that opens a process group of its own, such as one that starts a service, goes on after a stop and after the end of the server. What ends a program ends its group. In a sandbox everything ends with the container.
+- Without a sandbox, a command that opens a process group of its own, such as one that starts a service, goes on after a stop, until its session ends. On Linux it ends then. It escapes when it clears its environment, and on a Mac, where a program cannot see the environment of others, it goes on. In a sandbox everything ends with the container.
 - Disk use in a sandbox is not limited.
 - Workspace conversations stop working when the operator takes the sandbox away. They never fall back to the host.
 - Claude's background commands are off. Claude Code answers by itself when one ends, and that answer would be taken for the next turn's.

@@ -141,6 +141,11 @@
       "holds": "what every product tries on its own actions"
     },
     {
+      "path": "packages/testing/src/",
+      "kind": "script",
+      "holds": "the test kit: no internet, a clean environment, servers that misbehave, a browser"
+    },
+    {
       "path": "packages/database/src/",
       "kind": "services",
       "holds": "the database with promises: Postgres, migrations, large files, the move from SQLite"

@@ -96,8 +96,13 @@ export class SiteDataError extends Error {
 
 const POLL_MS = 4_000;
 const SLOWEST_POLL_MS = 60_000;
+/** A server that is silent must not end a `watch`. A write may take longer: it can carry a lot over a slow line. */
+const LONGEST_READ_MS = 60_000;
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(
+  path: string,
+  init: RequestInit = { signal: AbortSignal.timeout(LONGEST_READ_MS) },
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/_sites/${path}`, init);

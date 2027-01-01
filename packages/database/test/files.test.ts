@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
+import { pretendStorage } from "@agent-kit/testing";
 import {
   bucketFrom,
   FILES_STEP,
@@ -9,7 +10,6 @@ import {
   type Sql,
 } from "../src/index.ts";
 import { testDatabase } from "../src/testing.ts";
-import { storage } from "./storage.ts";
 
 async function database(t: TestContext) {
   const { url, remove } = await testDatabase();
@@ -27,7 +27,7 @@ const text = async (files: Files, sql: Sql, key: string) => {
 for (const place of ["the database", "a bucket"])
   test(`Files in ${place} change together with what refers to them`, async (t) => {
     const db = await database(t);
-    const { env } = await storage(t);
+    const { env } = await pretendStorage(t);
     const files = openFiles(db, place === "a bucket" ? bucketFrom(env) : undefined);
     for (const key of ["org/1", "org/1/a", "org/1/b", "org/10"])
       await (await files.upload(bytes(key))).save(db, key);
@@ -51,7 +51,7 @@ for (const place of ["the database", "a bucket"])
 
 test("A bucket keeps an object as long as something may need it, and no longer", async (t) => {
   const db = await database(t);
-  const { objects, env } = await storage(t);
+  const { objects, env } = await pretendStorage(t);
   const files = openFiles(db, bucketFrom(env));
   const later = () => db.run("UPDATE files_unused SET since = now() - interval '2 days'");
   await (await files.upload(bytes("kept"))).save(db, "kept");

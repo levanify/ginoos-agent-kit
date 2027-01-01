@@ -230,6 +230,24 @@ describe.each(Object.entries(THEIRS))("a call that fails with %s", (_, theirs) =
   });
 });
 
+test("a call that never answers does not keep the next action from being sent", async () => {
+  vi.useFakeTimers();
+  const got: ActionRecord[][] = [];
+  let isSilent = true;
+  const call = async (_: string, { actions }: { actions: ActionRecord[] }) => {
+    if (isSilent) await new Promise(() => {});
+    got.push(actions);
+    return {};
+  };
+  const recorder = createRecorder({ call: call as never });
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  await vi.advanceTimersByTimeAsync(5_000);
+  isSilent = false;
+  recorder.record(agent, { action: "second", outcome: "ok" });
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
+});
+
 test("sending that broke off does not keep the next action from being sent", async () => {
   const { got, access: to } = access(away());
   const sending: Promise<unknown>[] = [];

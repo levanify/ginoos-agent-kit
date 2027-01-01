@@ -10,7 +10,7 @@
  */
 import { spawn } from 'node:child_process';
 import { dropping } from '@agent-kit/product/effect/schema';
-import { Effect, Redacted, Result, Schema } from 'effect';
+import { Effect, Option, Redacted, Result, Schema } from 'effect';
 import type { Provider, readProviders } from '../settings.js';
 import { failure, MODEL_FAILURES, type ModelFailure, Problem, RejectedInput, UnusableAnswer } from './problem.js';
 
@@ -52,6 +52,19 @@ export const bring = {
   reranker: (given: Reranker): Rereads => ({
     name: given.name, isReady: () => given.ready, score: (question, passages) => Effect.tryPromise({ try: () => given.score(question, passages), catch: (e) => failure(given.name, e) }).pipe(Effect.catchTag(MODEL_FAILURES, () => Effect.succeed(null))),
   }),
+};
+
+/** Less than the time for which one worker has a memory to itself (distill.ts), and more than our own models take. */
+const LONGEST = '4 minutes';
+/** Whoever searches waits for it, and agents give up after ten seconds. */
+const LONGEST_SCORE = '8 seconds';
+const within = <A, R>(name: string, work: Effect.Effect<A, ModelFailure, R>) =>
+  Effect.timeoutOrElse(work, { duration: LONGEST, orElse: () => Effect.fail(new Problem({ ours: `${name} did not answer in ${LONGEST}.` })) });
+/** A program can bring a model that never answers. Then it fails, and holds up nothing else. */
+export const limited = {
+  distiller: (model: Distils): Distils => ({ ...model, complete: (input) => within(model.name, model.complete(input)) }),
+  embedder: (model: Embeds): Embeds => ({ ...model, embed: (texts) => within(model.name, model.embed(texts)) }),
+  reranker: (model: Rereads): Rereads => ({ ...model, score: (question, passages) => Effect.map(Effect.timeoutOption(model.score(question, passages), LONGEST_SCORE), Option.getOrNull) }),
 };
 
 /** Settings that cannot be used are one more way in which a model fails. */

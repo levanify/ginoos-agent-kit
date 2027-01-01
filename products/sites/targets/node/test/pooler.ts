@@ -32,7 +32,7 @@ const message = (type: string, ...parts: (string | number)[]): Buffer => {
 const kind = (m: Buffer): string => String.fromCharCode(m.readUInt8(0));
 const IDLE = "I".charCodeAt(0);
 /** No password is asked for, and the connection is ready. */
-const SIGNED_IN = Buffer.from("R\0\0\0\x08\0\0\0\0Z\0\0\0\x05I");
+export const SIGNED_IN = Buffer.from("R\0\0\0\x08\0\0\0\0Z\0\0\0\x05I");
 
 /** Stands in front of one database. */
 export async function pooler(url: string): Promise<{ url: string; close: () => Promise<void> }> {

@@ -24,9 +24,20 @@ export const platformLayer = Layer.mergeAll(sourcesLayer, transferLayer, session
   Layer.provideMerge(logs),
 );
 
-/** Once a minute: sources that are due, and sites that have been in the trash for long enough. */
-export const tick = Effect.gen(function* () {
-  const { runDue } = yield* Sources;
-  const { purgeTrash } = yield* Trash;
-  yield* Effect.all([runDue(), purgeTrash], { concurrency: "unbounded", discard: true });
+/** What a server does by itself, every minute. Each on its own, so that none waits for another that takes long. */
+export const chores: readonly {
+  readonly name: string;
+  readonly work: Effect.Effect<unknown, never, Sources | Trash>;
+}[] = [
+  {
+    name: "Refreshing the sources that are due",
+    work: Effect.flatMap(Sources, (to) => to.runDue()),
+  },
+  { name: "Emptying the trash", work: Effect.flatMap(Trash, (the) => the.purgeTrash) },
+];
+
+/** All of it once, for a cloud that calls us every minute. */
+export const tick = Effect.forEach(chores, ({ work }) => work, {
+  concurrency: "unbounded",
+  discard: true,
 }).pipe(Effect.withSpan("tick"));

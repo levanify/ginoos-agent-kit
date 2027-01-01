@@ -24,7 +24,7 @@ describe('fetching the reranker', () => {
     vi.stubGlobal('fetch', answer);
     const said: string[] = [];
     const made = await reranker((m) => said.push(m));
-    await vi.waitFor(() => expect(said.join('\n')).toContain('no reranking until the next start'));
+    await vi.waitFor(() => expect(said.join('\n')).toContain('no reranking for now'));
     return { made, said: said.join('\n') };
   };
 
@@ -43,6 +43,31 @@ describe('fetching the reranker', () => {
     const { made } = await started(answer);
     expect(made.isReady()).toBe(false);
     expect(await made.score('q', ['p'])).toBeNull();
+  });
+});
+
+describe('a reranker that could not be fetched', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  it.each([
+    ['the network was down', async () => { throw new TypeError('fetch failed'); }],
+    ['nobody expected what came', async () => null as unknown as Response],
+  ])('is fetched again an hour later when %s', { timeout: 5_000 }, async (_, answer) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const asked = vi.fn(answer);
+    vi.stubGlobal('fetch', asked);
+    const said: string[] = [];
+    await reranker((line) => said.push(line));
+    const event = () => new Promise((done) => { setImmediate(done); });
+    const turns = async () => { for (let i = 0; i < 200; i++) await event(); };
+    while (!said.join().includes('no reranking for now')) await event();
+    await turns();
+    const first = asked.mock.calls.length;
+    expect(first).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    await turns();
+    expect(asked).toHaveBeenCalledTimes(first);
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    while (asked.mock.calls.length === first) await event();
   });
 });
 

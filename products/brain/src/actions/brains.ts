@@ -122,5 +122,5 @@ export const tendNow = Effect.fn('brains.tendNow')(function* () {
   const payer = credits && price && organization !== null ? { credits, price, organization, person: person.id } : null;
   // A server that stops does not wait for a model. Ended like this, the work counts nothing and frees the brain.
   const stopping = Effect.flatMap(Stopping, Deferred.await).pipe(Effect.andThen(Effect.fail(new Conflict({ message: 'Not finished: This operation was aborted' }))));
-  return yield* brain.tend({ payer }).pipe(Effect.raceFirst(stopping), Effect.catchTags({ LimitReached: unfinished, ModelFailed: unfinished, StoreFailed: unfinished, UnusableAnswer: unfinished, TakenOver: unfinished }));
+  return yield* brain.tend({ payer }).pipe(Effect.raceFirst(stopping), Effect.catchTags({ LimitReached: unfinished, ModelFailed: unfinished, UnusableAnswer: unfinished, TakenOver: unfinished }));
 });
