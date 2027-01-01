@@ -11,7 +11,7 @@ await withSuite(19770, async (suite) => {
   const elsewhere = await organization(owner, "Elsewhere");
   await add("tables", async ({ origin, people }) => {
     const { createTables, openStore } = await import(
-      "../../agent-tables-sdk/packages/server/src/index.ts"
+      "../products/tables/packages/server/src/index.ts"
     );
     const database = await openStore({ url: "memory:" });
     const { app, close } = createTables({ people, database, origin });
