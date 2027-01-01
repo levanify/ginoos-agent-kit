@@ -5,7 +5,7 @@ interface Node {
   readonly [part: string]: unknown;
 }
 interface Context {
-  report(problem: { readonly node: Node; readonly message: string }): void;
+  readonly report: (problem: { readonly node: Node; readonly message: string }) => void;
 }
 interface Rule {
   create(context: Context): Readonly<Record<string, (node: Node) => void>>;

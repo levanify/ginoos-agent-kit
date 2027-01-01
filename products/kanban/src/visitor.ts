@@ -6,4 +6,4 @@ import type { Session } from "./model.js";
 export type Visiting = Omit<Session, "members" | "asked" | "directoryPartial"> & {
   readonly delegated: boolean;
 };
-export class Visitor extends Context.Service<Visitor, Visiting>()("agent-kanban/Visitor") {}
+export class Visitor extends Context.Service<Visitor, Visiting>()("agent-kanban-sdk/visitor") {}

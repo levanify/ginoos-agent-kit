@@ -61,6 +61,7 @@ function place(p: Project, t: Task, column: string, before?: string): Checked<vo
 }
 /** Callers can pass explicit undefined for an optional property. It means the same as leaving it out. */
 function given<T extends object>(fields: T) {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has the same fields, and TypeScript does not see which are gone
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as {
     [K in keyof T]: Exclude<T[K], undefined>;
   };
@@ -157,6 +158,12 @@ export const apply = (p: Project, e: Edit, s: Session, now: string): Checked<Tas
         yield* dates(p, t, now);
         return t;
       }
+      // These are about a task that is there.
+      case "update":
+      case "comment":
+      case "move":
+      case "archive":
+        break;
     }
     if (e.type === "update") {
       const { assignee } = e.fields;

@@ -74,8 +74,8 @@ type Form<Name extends FormName> = (
   about: Abouts[Name],
   p: Project,
 ) => {
-  content(values: Fields[Name]): Html;
-  read(form: HTMLFormElement): Fields[Name];
+  content: (values: Fields[Name]) => Html;
+  read: (form: HTMLFormElement) => Fields[Name];
 };
 const task: Form<"task"> = ({ id }, p) => {
   const t = p.tasks.find((x) => x.id === id);

@@ -45,5 +45,6 @@ export const accessFailures = {
       message: "Agent Access cannot be reached, so nothing was changed.",
       next: "Try again soon.",
     }),
+  // oxlint-disable-next-line kit/no-or-die -- Agent Access refuses only a question that is wrong, which is a mistake of ours or of the settings
   AccessRefused: (error: AccessRefused) => Effect.die(error),
 };

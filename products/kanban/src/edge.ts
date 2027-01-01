@@ -25,7 +25,7 @@ import { Visitor } from "./visitor.js";
 const web = (name: string) => new URL("../dist/web/" + name, import.meta.url);
 const Version = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const { version } = Result.getOrThrow(
-  Schema.decodeUnknownResult(Version)(textFile(new URL("../package.json", import.meta.url))),
+  Schema.decodeResult(Version)(textFile(new URL("../package.json", import.meta.url))),
 );
 const html = textFile(web("panel.html"));
 const mimeType = "text/html;profile=mcp-app";
@@ -241,9 +241,8 @@ export const kanbanApp = (origin: string) => {
           Effect.fnUntraced(function* (ask) {
             const entered = yield* enter(ask);
             if (action.tool === false && isAgent(ask)) return text("404 Not Found", 404);
-            const body = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(
-              yield* ask.text,
-            );
+            const sent = yield* ask.text;
+            const body = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(sent);
             const { data } = yield* perform(
               kanban,
               action,

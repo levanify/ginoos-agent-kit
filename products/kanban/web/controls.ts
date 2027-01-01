@@ -54,7 +54,10 @@ export const dropdown = (name: string, title: string, list: Html[]) =>
 export const area = (name: string, title: string, value = "") =>
   html`<label>${title}<textarea name="${name}">${value}</textarea></label>`;
 /** What somebody typed in a field. */
-export const read = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+export const read = (form: FormData, name: string) => {
+  const value = form.get(name);
+  return typeof value === "string" ? value.trim() : "";
+};
 /** What somebody chose from a list. */
 export function pick<T extends string>(form: FormData, name: string, values: readonly T[]): T {
   const found = values.find((value) => value === read(form, name));

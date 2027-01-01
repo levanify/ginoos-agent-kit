@@ -53,7 +53,8 @@ const seed = Effect.gen(function* () {
     members: [me],
   });
   if ((yield* own.list).length) return;
-  yield* own.commit(demoBoard(yield* Clock.currentTimeMillis));
+  const time = yield* Clock.currentTimeMillis;
+  yield* own.commit(demoBoard(time));
 });
 const main = Effect.gen(function* () {
   const { port, host, origin } = yield* readSettings(isDemo);

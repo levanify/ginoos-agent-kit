@@ -99,7 +99,8 @@ const PAGE = [
 export function react(before: Model, commands: readonly Command[]) {
   const model = now();
   if (PAGE.some((name) => model[name] !== before[name])) render(model);
-  for (const command of commands) perform(command);
+  // Nobody waits for it. What a command waits for tells the model itself how it went.
+  for (const command of commands) void perform(command);
   showSaving(now());
 }
 function render(model: Model) {

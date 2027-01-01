@@ -27,7 +27,7 @@ const memberIn =
     `member:${org}:${id}`;
 
 /** An answer for each of them, in the same order. */
-const ask = Effect.fn("visit.ask")(function* (principals: Principal[], offset = 0) {
+const ask = Effect.fn("visit.ask")(function* (principals: Principal[], offset: number = 0) {
   const people = yield* People;
   const answers = yield* people
     .call("members", { principals, ...(offset ? { offset } : {}) })
@@ -67,7 +67,8 @@ const open = Effect.fnUntraced(function* (members: Member[], asked?: string[]) {
 /** For what needs no other people. */
 export const enter = Effect.gen(function* () {
   const { actor } = yield* Visitor;
-  return yield* open(yield* current([actor.id]));
+  const self = yield* current([actor.id]);
+  return yield* open(self);
 });
 /** The start of the directory, for a visitor who is in it. */
 const start = Effect.gen(function* () {

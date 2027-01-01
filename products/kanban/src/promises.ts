@@ -2,7 +2,13 @@
 import { Database } from "@agent-kit/database/effect";
 import { bridge, explain, isRefusal, reading, sayRefusal } from "@agent-kit/product/effect";
 import { DateTime, Effect, Layer, type Redacted, Result, Schema } from "effect";
-import { Boards, membership, READ_ONLY, type Workspace as WorkspaceOfEffects } from "./boards.js";
+import {
+  Boards,
+  boardsLayer,
+  membership,
+  READ_ONLY,
+  type Workspace as WorkspaceOfEffects,
+} from "./boards.js";
 import * as model from "./model.js";
 import { Forbidden, type Problem, type Refused, sayProblems } from "./refusals.js";
 import { MIGRATIONS, OLD } from "./schema.js";
@@ -10,11 +16,10 @@ import * as rules from "./select.js";
 
 type Code = "invalid" | "missing" | "conflict" | "forbidden";
 export class KanbanError extends Error {
-  constructor(
-    public code: Code,
-    message: string,
-  ) {
+  code: Code;
+  constructor(code: Code, message: string) {
     super(message);
+    this.code = code;
   }
 }
 export function requireThat(
@@ -88,7 +93,7 @@ export type OpenOptions = {
 };
 /** Boards in a database: `postgres://...`, a folder, or `memory:`. */
 export const boardsIn = (url: string | Redacted.Redacted, options: OpenOptions = {}) =>
-  Boards.layer.pipe(
+  boardsLayer.pipe(
     Layer.provide(
       Database.layer({
         url,
@@ -100,9 +105,9 @@ export const boardsIn = (url: string | Redacted.Redacted, options: OpenOptions =
     ),
   );
 /** Checks what a host gives before anything else is done. */
-const check = <T>({ safeParse }: Checker<T>, value: unknown) =>
+const check = <T>(schema: Checker<T>, value: unknown) =>
   Effect.suspend(() => {
-    const result = safeParse(value);
+    const result = schema.safeParse(value);
     return result.success ? Effect.succeed(result.data) : Effect.fail(result.error);
   });
 const openEdge = (url: string, options: OpenOptions) => bridge(boardsIn(url, options), { rejects });

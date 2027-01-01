@@ -63,7 +63,7 @@ export const membership = (s: Session) =>
   );
 
 const isFault = (error: unknown): error is DatabaseError =>
-  DatabaseErrors.some((Kind) => error instanceof Kind);
+  DatabaseErrors.some((Kind) => Schema.is(Kind)(error));
 function workspaceOf(db: DatabaseService, s: Session): Workspace {
   const org = s.organization;
   /** As the role that sees the rows of this organization and no others. */
@@ -254,7 +254,8 @@ function workspaceOf(db: DatabaseService, s: Session): Workspace {
           "UPDATE inbox SET seen=true WHERE org=$1 AND recipient=$2 AND id<=$3 AND NOT seen",
           [org, s.actor.id, through],
         );
-        if (updated) yield* outcome("markRead", yield* now);
+        const at = yield* now;
+        if (updated) yield* outcome("markRead", at);
         return { updated };
       });
       return yield* inOrg(mark, inboxLock);
@@ -302,15 +303,14 @@ export class Boards extends Context.Service<
     readonly ping: Effect.Effect<void, DatabaseError>;
     readonly in: (session: Session) => Effect.Effect<Workspace, Forbidden>;
   }
->()("agent-kanban/Boards") {
-  static readonly layer = Layer.effect(
-    Boards,
-    Effect.map(Database, (db) =>
-      Boards.of({
-        ping: Effect.asVoid(db.one("SELECT 1")),
-        in: (session) =>
-          Effect.fromResult(membership(session)).pipe(Effect.map(() => workspaceOf(db, session))),
-      }),
-    ),
-  );
-}
+>()("agent-kanban-sdk/boards") {}
+export const boardsLayer = Layer.effect(
+  Boards,
+  Effect.map(Database, (db) =>
+    Boards.of({
+      ping: Effect.asVoid(db.one("SELECT 1")),
+      in: (session) =>
+        Effect.fromResult(membership(session)).pipe(Effect.map(() => workspaceOf(db, session))),
+    }),
+  ),
+);
