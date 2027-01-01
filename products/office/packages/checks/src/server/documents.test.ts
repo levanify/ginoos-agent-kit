@@ -2,6 +2,7 @@ import { judgeDocumentLinks, report } from './document-links.ts'
 import { judgeUpdatedLinks } from './linked-values.ts'
 import { refreshChart, texts, bytesAt, send } from './reading-artifacts.ts'
 import { readFile } from 'node:fs/promises'
+import { freePort } from '@agent-kit/testing'
 import { readDocument } from '@office/doc'
 import { loadFonts } from '@office/draw'
 import { documents, picturePainter, spreadsheets, type Office } from '@office/server'
@@ -45,9 +46,7 @@ describe('a document on the real server', () => {
   beforeAll(async () => {
     place = await makePlace()
     const fonts = await loadFonts((file) => readFile(new URL(file, fontFolder))),
-      first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+      port = await freePort()
     office = openOffice(place, {
       types: [documents(fonts), spreadsheets(fonts)],
       painter: await picturePainter(fontFolder),

@@ -71,7 +71,7 @@ x-content-type-options: nosniff
 <main id="content" class="narrow">
 <div class="stack">
 <h1>Something broke</h1>
-<p>This is our fault. Try again soon.</p>
+<p>This is our fault. What you sent may have been saved, so look before you send it again.</p>
 <a class="button main" href="/">Go to the start page</a>
 </div>
 </main>
@@ -169,7 +169,7 @@ x-content-type-options: nosniff
 <main id="content" class="narrow">
 <div class="stack">
 <h1>Something broke</h1>
-<p>This is our fault. Try again soon.</p>
+<p>This is our fault. What you sent may have been saved, so look before you send it again.</p>
 <a class="button main" href="/">Go to the start page</a>
 </div>
 </main>

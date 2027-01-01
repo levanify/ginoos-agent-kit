@@ -280,7 +280,11 @@ export interface OperatorApi {
   };
   /** Says who runs this server. Changes nothing when somebody does already. */
   begin: { input: { name: string; email: string }; output: { name: string; email: string } };
-  organization: { input: { name: string }; output: { id: string } };
+  /** Each call makes one. With a `reference` of yours, the same one again gives the organization that it made. */
+  organization: {
+    input: { name: string; reference?: string | undefined };
+    output: { id: string };
+  };
   invite: {
     input: { organization: string; email: string; role: OrganizationRole };
     output: { url: string; emailed: boolean };

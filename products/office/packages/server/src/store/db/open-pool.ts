@@ -10,8 +10,13 @@ const settingsOf = (address: string, task: Task): ClientConfig => ({
   application_name: 'office-' + task,
 })
 export const oneClient = (address: string, task: Task): Client => new Client(settingsOf(address, task))
-export function openPool(address: string, task: Task, max: number, report: (error: Error) => void): Pool {
-  const pool = new Pool({ ...settingsOf(address, task), max, idleTimeoutMillis: 10_000 })
+export function openPool(address: string, task: Task, max: number, report: (error: Error) => void, seconds = 0): Pool {
+  const pool = new Pool({
+    ...settingsOf(address, task),
+    max,
+    idleTimeoutMillis: 10_000,
+    query_timeout: seconds * 1_000,
+  })
   pool.on('connect', (client) => {
     client.on('error', report)
   })
@@ -29,8 +34,14 @@ export class Sessions {
   readonly #pool: Pool
   readonly #waiting = new Set<() => void>()
   #closed = false
-  constructor(address: string, task: 'app' | 'door' | 'work', max: number, report: (error: Error) => void) {
-    this.#pool = openPool(address, task, max, report)
+  constructor(
+    address: string,
+    task: 'app' | 'door' | 'work',
+    max: number,
+    report: (error: Error) => void,
+    seconds: number,
+  ) {
+    this.#pool = openPool(address, task, max, report, seconds)
   }
   readonly reserve: Effect.Effect<Held, DatabaseError> = Effect.suspend(() =>
     this.#closed ? Effect.fail(closed()) : this.#wait,

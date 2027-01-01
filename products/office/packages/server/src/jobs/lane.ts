@@ -14,6 +14,7 @@ export class Lane<E> {
   readonly #its: LaneOptions<E>
   readonly #running = new Going<number, Trouble>()
   #again = false
+  #isStopped = false
   #first: (() => Effect.Effect<void, Trouble>) | undefined
   constructor(its: LaneOptions<E>) {
     this.#its = its
@@ -26,16 +27,21 @@ export class Lane<E> {
       return this.#running.join('all', this.#drain())
     })
   }
+  stop(): void {
+    this.#isStopped = true
+  }
+  #next(): Effect.Effect<Taken | undefined, Trouble> {
+    return Effect.suspend(() => (this.#isStopped ? Effect.undefined : this.#its.database.nextJob(this.#its.kinds)))
+  }
   #drain(): Effect.Effect<number, Trouble> {
     return Effect.gen({ self: this }, function* () {
-      const { database, kinds } = this.#its
       let done = 0
       while (this.#again) {
         const first = this.#first
         this.#again = false
         this.#first = undefined
         if (first !== undefined) yield* first()
-        for (let taken = yield* database.nextJob(kinds); taken !== undefined; taken = yield* database.nextJob(kinds)) {
+        for (let taken = yield* this.#next(); taken !== undefined; taken = yield* this.#next()) {
           yield* this.#one(taken)
           done++
         }

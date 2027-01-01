@@ -1,5 +1,6 @@
 import { readdir, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
+import { freePort } from '@agent-kit/testing'
 import { Effect } from 'effect'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { isRefusal, type Refusal } from '@office/core'
@@ -10,9 +11,7 @@ describe('cleaning up', () => {
   let place: Place, office: Office, acme: Company, origin: string
   beforeAll(async () => {
     place = await makePlace()
-    const first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+    const port = await freePort()
     origin = `http://127.0.0.1:${port}`
     office = openOffice(place, { origin })
     await office.listen({ port })

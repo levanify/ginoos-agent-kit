@@ -192,7 +192,7 @@ describe('the settings of a server', () => {
     expect(came).toEqual([
       ['Bearer key-1', { from: 'office@example.com', to: ['ana@acme.test'], subject: 'Hello', text: 'Open this' }],
     ])
-    await expect(letters?.(letter)).rejects.toBeInstanceOf(Error)
+    await expect(letters?.(letter)).rejects.toMatchObject({ maybeTaken: true })
     await new Promise<void>((go) => {
       service.close(() => {
         go()

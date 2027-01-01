@@ -17,7 +17,8 @@ async function workspace(folder: string): Promise<void> {
     recursive: true,
     filter: (path) => !path.endsWith('/dist'),
   })
-  for (const path of ['tsconfig.base.json', 'effect.json', 'LICENSE']) await cp(join(root, path), join(folder, path))
+  for (const path of ['tsconfig.base.json', 'effect.json', 'LICENSE', 'NOTICE'])
+    await cp(join(root, path), join(folder, path))
   await symlink(join(root, 'node_modules'), join(folder, 'node_modules'))
   for (const path of [
     'app/dist/assets',
@@ -109,7 +110,7 @@ it('V01 packs every public module with declarations and dependency notices witho
       expect(await entry('dist/public.d.ts')).toContain('value: number')
       expect(await entry('dist/public.js')).toContain('42')
       expect(await entry('THIRD-PARTY-LICENCES.txt')).toContain('Fixture library notice')
-      expect(await entry('LICENSE')).toBe(await readFile(join(root, 'LICENSE'), 'utf8'))
+      for (const file of ['LICENSE', 'NOTICE']) expect(await entry(file)).toBe(await readFile(join(root, file), 'utf8'))
       if (name === 'pdf') expect(await entry('dist/pdfium/engine.d.ts')).not.toContain('@embedpdf')
       if (name === 'server')
         expect(

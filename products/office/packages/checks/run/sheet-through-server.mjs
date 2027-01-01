@@ -1,11 +1,11 @@
 import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { freePort } from '@agent-kit/testing'
 import { signHostPerson } from '@agent-access/client'
 import { chromium } from 'playwright-core'
 import { builtPage } from '../src/beside-chat/built-pages.ts'
@@ -19,15 +19,7 @@ const [pictures] = process.argv.slice(2),
   folder = await mkdtemp(join(tmpdir(), 'sheet-served-')),
   mod = process.platform === 'darwin' ? 'Meta' : 'Control',
   run = promisify(execFile)
-const freePort = () =>
-    new Promise((done) => {
-      const probe = createServer()
-      probe.listen(0, '127.0.0.1', () => {
-        const { port } = probe.address()
-        probe.close(() => done(port))
-      })
-    }),
-  pause = (ms) => new Promise((go) => setTimeout(go, ms))
+const pause = (ms) => new Promise((go) => setTimeout(go, ms))
 const built = await builtPage('app'),
   served = join(root, 'app/dist')
 await rm(served, { recursive: true, force: true })

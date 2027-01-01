@@ -83,3 +83,5 @@ Nothing fails when you skip these, so read them.
 Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint` and `pnpm test`.
 `pnpm format` fixes what it can, `pnpm dev` starts the server. The tests read the client from `dist`, so `pnpm test` builds
 first. After a change of SQL also run `pnpm test:containers`, which starts its own Postgres in Docker.
+`pnpm test:failures` tries what goes wrong with every server one day, with every operation of both APIs. It needs
+`TEST_DATABASE_URL=postgres://...` of an empty Postgres. A new operation needs an example there.

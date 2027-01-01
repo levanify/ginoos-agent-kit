@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { inspect } from 'node:util'
+import { freePort } from '@agent-kit/testing'
 import { fileWorkers, joinedTypes } from '@office/server'
 import { Schema } from 'effect'
 import { OfficePackage } from '@office/ooxml'
@@ -30,9 +31,7 @@ export async function lockedOffice() {
     },
     place = await makePlace(),
     types = await joinedTypes(fontFolder),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const origin = `http://127.0.0.1:${port}`,
     workshop = fileWorkers(fontFolder, report, { seconds: 300, secondsToStart: 300 }),
     office = openOffice(place, { types, origin, workshop, report })

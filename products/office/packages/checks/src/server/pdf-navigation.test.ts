@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { readAs, actionClient, actions, isRefusal, type OfficeActionClient } from '@office/core'
 import { pdfPages } from '@office/server'
 import { expect, it, vi } from 'vitest'
@@ -46,9 +47,7 @@ it('T12 validates private PDF navigation alongside explicit deck consent [cap:AC
 type Connect = (who: Caller) => OfficeActionClient
 async function compare(surface: 'sdk' | 'http' | 'mcp', via: (origin: string) => Connect) {
   const place = await makePlace(),
-    first = openOffice(place),
-    { port } = await first.listen({ port: 0 })
-  await first.close()
+    port = await freePort()
   const origin = 'http://127.0.0.1:' + port
   const launch = () => openOffice(place, { types: [pdfPages()], origin })
   let office = launch()

@@ -81,6 +81,8 @@ key is sent only over `https://`, or to this computer.
 A script that connects products can run again. `POST /v1/operator/server` lists what is connected. For a product with
 that address or handle, send `update` with its `id`, which keeps its secret, and otherwise `connect`. A second `connect`
 with the same MCP address is refused. `ensureProject` in `@agent-access/cli` does all of this when it has the secret.
+`organization` makes a new one each time. Send a `reference` of yours with its `name`, and the same one again gives the
+organization that it made.
 
 Whoever has the owner key can do all of this from anywhere that reaches the server. After 20 wrong keys from one
 network, it answers nobody there for 15 minutes.

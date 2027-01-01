@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { textOfBytes, unpackFiles } from '@office/ooxml'
 import { fileWorkers, joinedTypes, type Office } from '@office/server'
 import { expect, it } from 'vitest'
@@ -24,9 +25,7 @@ const fonts = new URL('../../../draw/fonts/', import.meta.url)
 async function team() {
   const place = await makePlace(),
     types = await joinedTypes(fonts),
-    probe = openOffice(place, { types }),
-    { port } = await probe.listen({ port: 0 })
-  await probe.close()
+    port = await freePort()
   const origin = `http://127.0.0.1:${port}`,
     start = async (): Promise<Office> => {
       const office = openOffice(place, {
