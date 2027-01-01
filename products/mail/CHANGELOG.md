@@ -1,11 +1,23 @@
 # Changelog
 
-## Next
+## 0.3.0 (1 January 2027)
 
-Agent Mail is written with Effect now. For you nothing changes: the same addresses, answers, page and stored data.
+Agent Mail is written with Effect now. Nothing that you use changes: the addresses, the answers, the page, the settings and the stored data are as in 0.2.0.
 
-- New: `agent-mail-sdk/effect` has the SDK for programs that use Effect 4. Each call is an effect that fails with `MailRefused` or `MailUnreachable`. `agent-mail-sdk` stays as it is and needs no package.
+**To upgrade:**
+
+1. If people sign in through Agent Access, update its server to [0.5.1](https://github.com/levanify/agent-access-sdk/releases/tag/v0.5.1) first. It repairs a security fault, and its notes say whom that concerns. With only an owner key there is nothing to do here.
+2. Make a backup of the database, then start the new version. Keep `MAIL_KEY` as it is. The database does not change.
+3. To go back, start 0.2.0 again. It reads what 0.3.0 wrote, also a message whose send is not confirmed yet.
+
+**What is better:**
+
+- Agent Mail has the client 0.5.1 of Agent Access. A session that Agent Access ended because somebody proved that the address is theirs ends here at once. Before, it could last up to two minutes more.
+- When Agent Access is gone for a moment, Agent Mail asks a second time before it says that it cannot be reached.
 - When Gmail or Outlook says with a date how long to wait, Agent Mail waits until then. Before, it always waited one minute.
+- New: `agent-mail-sdk/effect` has the SDK for programs that use Effect, and needs `effect` 4.2.3 there. Each call is an effect that fails with `MailRefused` or `MailUnreachable`. `agent-mail-sdk` stays as it is and needs no package.
+
+**Known limits:** Gmail and Outlook have only been tested against simulated providers. See [release verification](docs/release.md).
 
 ## 0.2.0
 
