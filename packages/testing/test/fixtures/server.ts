@@ -88,6 +88,7 @@ interface Tool {
   run(input: Input, who: Who, signal: AbortSignal): Promise<object>;
 }
 let isWarm = false;
+let isSwapped = false;
 const noteAt = async (ask: Ask, { id }: Input, who: Who, more = "") => {
   const isFree = fault === "knows no organizations";
   const home = isFree ? "" : " AND home = $2";
@@ -102,7 +103,12 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   list: {
     right: "read",
     async run(_, who) {
+      const count = () => ask("SELECT count(*) FROM notes WHERE home = $1", [who.home]);
+      // As when it asks both at once. Then either can come first.
+      isSwapped = !isSwapped;
+      if (isSwapped) await count();
       const { rows } = await ask("SELECT id, body FROM notes WHERE home = $1", [who.home]);
+      if (!isSwapped) await count();
       if (fault === "asks for each row")
         for (const { id } of rows) await ask("SELECT 1 FROM notes WHERE id = $1", [id]);
       return { notes: rows };
