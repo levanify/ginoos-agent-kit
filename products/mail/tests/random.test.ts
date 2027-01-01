@@ -2,8 +2,8 @@
 // prints the smallest input that breaks it. The nightly run tries many more.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import { escapeText, plain, safe } from "../src/content.ts";
 import type { Message } from "../src/sdk.ts";
 import { fake, input, must, runs, setup, finished } from "./helpers.ts";

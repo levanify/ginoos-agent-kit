@@ -1,10 +1,10 @@
 // What Mail does again and again goes on after a round that goes wrong, and one mailbox holds up no other.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { People } from "@agent-access/client/effect";
 import { Context, Effect, Exit, Layer, Redacted, References, Scope } from "effect";
 import { TestClock } from "effect/testing";
+import { test } from "vitest";
 import { backgroundLayer, clock } from "../src/background.ts";
 import { AccountId } from "../src/inputs.ts";
 import { mail } from "../src/layers.ts";

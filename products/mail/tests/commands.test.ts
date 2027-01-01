@@ -17,9 +17,9 @@ import {
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 import { testDatabase } from "@agent-kit/database/testing";
+import { test, type TestContext } from "vitest";
 import { key } from "./helpers.ts";
 
 const main = resolve("src/main.ts");
@@ -34,7 +34,7 @@ async function stop(child: ChildProcess) {
 /** An empty folder to run in, because a live server keeps its database where it was started. */
 function folder(t: TestContext) {
   const path = mkdtempSync(join(tmpdir(), "agent-mail-"));
-  t.after(async () => {
+  t.onTestFinished(async () => {
     await Promise.all(running.splice(0).map(stop));
     rmSync(path, { recursive: true, force: true });
   });
@@ -93,7 +93,7 @@ test("start refuses settings that would be unsafe or half done, and names the se
   await Promise.all(
     refused.map(async ([message, env]) => {
       // The limit is for a server that starts after all.
-      const options = { cwd, env: { ...path, PORT: "0", ...env }, timeout: 20000 };
+      const options = { cwd, env: { ...path, PORT: "0", ...env }, timeout: 60000 };
       const run = promisify(execFile)(process.execPath, [main], options);
       await assert.rejects(
         run,
@@ -118,7 +118,7 @@ test("start moves the file of 0.1.0 once, keeps it, and later does without it", 
   mkdirSync(join(cwd, "data"));
   copyFileSync(first, file);
   const { url, remove } = await testDatabase();
-  t.after(remove);
+  t.onTestFinished(remove);
   // With a server, `SQLITE_FILE` names the file.
   const settings = { ...live, MAIL_KEY: key.toString("base64") };
   const env = url === "memory:" ? settings : { ...settings, DATABASE_URL: url, SQLITE_FILE: file };

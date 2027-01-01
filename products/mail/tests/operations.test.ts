@@ -2,7 +2,7 @@
 // twice, a stranger, somebody whose account ended, an agent, and nobody at all.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import {
   MailError,
   type Detail,

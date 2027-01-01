@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test, vi } from "vitest";
 import { parse } from "yaml";
 import { safe } from "../src/content.ts";
 import type { Detail, Message, Overview, Submission } from "../src/sdk.ts";
@@ -165,14 +165,12 @@ test("a package for MCP is found on every way on which Mail would get it", () =>
 });
 
 /** Everything that the process prints while the test runs. */
-function printed(t: TestContext) {
+function printed() {
   const lines: string[] = [];
   for (const name of ["log", "info", "warn", "error", "debug"] as const)
-    t.mock.method(
-      console,
-      name,
-      (...args: unknown[]) => void lines.push(args.map(String).join(" ")),
-    );
+    vi.spyOn(console, name).mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(" "));
+    });
   return lines;
 }
 // The first is short and comes first, because an error of JSON.parse quotes only a few characters.
@@ -202,8 +200,8 @@ for (const provider of ["gmail", "outlook"] as const)
         " fails with " +
         name +
         ": no error, log or account repeats mail, addresses or tokens",
-      async (t) => {
-        const lines = printed(t);
+      async () => {
+        const lines = printed();
         let status = 0;
         for (const [op, body] of Object.entries(inputs("m", "r", "t"))) {
           const { app, db, a, one, who } = await fake(provider, answer);
@@ -320,18 +318,18 @@ test("a link in an answer never takes the token out of the mailbox of its owner"
   }
 });
 
-test("every poll looks for mail, however long the sync before it took", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+test("every poll looks for mail, however long the sync before it took", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
   let syncs = 0;
   const { mail, people } = await fake("gmail", (path) => {
-    if (path.startsWith("/messages?")) t.mock.timers.setTime(Date.now() + 20000);
+    if (path.startsWith("/messages?")) vi.setSystemTime(Date.now() + 20000);
     if (path === "/labels") syncs++;
     return Response.json({ historyId: "1" });
   });
   const { poll } = await backgroundSync(mail, people);
   const began = Date.now();
   for (let minute = 0; minute < 5; minute++) {
-    t.mock.timers.setTime(began + minute * 60000);
+    vi.setSystemTime(began + minute * 60000);
     for (const a of await mail.db.accounts()) await mail.db.change(a, { checkpoints: {} });
     await poll();
   }

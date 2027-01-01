@@ -1,8 +1,8 @@
 // When both SDKs ask, and with what. A program may empty its form right after a call.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Effect } from "effect";
+import { test, vi } from "vitest";
 import { createMail as effectMail } from "../src/client.ts";
 import { type Action, createMail, type Draft, type Query } from "../src/sdk.ts";
 import { input, must, origin } from "./helpers.ts";
@@ -77,7 +77,7 @@ test("each call has asked with what it was given before it returns, whatever bec
   assert.deepEqual(JSON.parse(String(must(asked[0]).body)), filled().draft);
 });
 
-test("whatever goes wrong before there is a request rejects, and throws nothing at the caller", async (t) => {
+test("whatever goes wrong before there is a request rejects, and throws nothing at the caller", async () => {
   const broken = createMail({
     fetch: () => {
       throw new RangeError("No network here.");
@@ -95,7 +95,7 @@ test("whatever goes wrong before there is a request rejects, and throws nothing 
   const answers = [mail.search(query), mail.account("a").drafts.save(draft)];
   for (const answer of answers) await assert.rejects(answer, /circular/);
   assert.equal(asked.length, 0);
-  t.mock.property(globalThis, "fetch", undefined);
+  vi.stubGlobal("fetch", undefined);
   const without = createMail().overview();
   await assert.rejects(without, TypeError);
 });

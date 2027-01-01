@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { createCipheriv, createDecipheriv } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { Detail, Submission } from "../src/sdk.ts";
 import { client, grant, input, key, must, origin, person, setup, store } from "./helpers.ts";
 import { newAccount, type Store } from "./promised.ts";

@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { testDatabase } from "@agent-kit/database/testing";
+import { test } from "vitest";
 import type { MailError } from "../src/sdk.ts";
 import {
   browserOf,

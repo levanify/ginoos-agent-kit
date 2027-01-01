@@ -1,9 +1,9 @@
 import { strict as assert } from "node:assert";
 import { existsSync } from "node:fs";
-import test, { after } from "node:test";
 import { Effect, Exit, Scope } from "effect";
 import { chromium, type Page } from "playwright";
 import { expect } from "playwright/test";
+import { afterAll, test } from "vitest";
 import { listen } from "../src/http.ts";
 import { createMail, type Overview } from "../src/sdk.ts";
 import { client, input, origin, must, setup, store, withHeaders } from "./helpers.ts";
@@ -28,7 +28,7 @@ const browser = await chromium.launch({
   timeout: 20000,
   ...(installed && { executablePath: installed }),
 });
-after(() => browser.close());
+afterAll(() => browser.close());
 async function fixture(width: number, fn: (page: Page) => Promise<void>) {
   const db = await store();
   const app = await appFor(new Service(db, { origin, clients: {} }));

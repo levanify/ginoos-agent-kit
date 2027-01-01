@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
-import { test } from "node:test";
 import { testDatabase } from "@agent-kit/database/testing";
+import { test, vi } from "vitest";
 import { safe } from "../src/content.ts";
 import type { Action } from "../src/sdk.ts";
 import { fake, input, key, setup, grant, must, person } from "./helpers.ts";
@@ -32,7 +32,7 @@ test("database reopens, seals sensitive data and fails closed with wrong key", a
     rmSync(root, { recursive: true, force: true });
   }
 });
-test("mail and cursors cannot cross accounts or users", async (t) => {
+test("mail and cursors cannot cross accounts or users", async () => {
   const { a, b, db, who, two, away, box } = await setup(),
     them = person(two.id, away);
   await assert.rejects(box.open(must((await db.list(b))[0]).id), /unavailable/);
@@ -45,9 +45,9 @@ test("mail and cursors cannot cross accounts or users", async (t) => {
     /search changed/,
   );
   // A list stays open for hours, and the page asks for it again every half minute.
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 86400000 });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 86400000 });
   assert.equal((await db.search(who, { ...q, cursor: first.next })).items.length, 3);
-  t.mock.timers.reset();
+  vi.useRealTimers();
   const ids = new Set(first.items.map((m) => m.id));
   let cursor = first.next;
   while (cursor) {

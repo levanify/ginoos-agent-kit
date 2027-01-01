@@ -1,8 +1,8 @@
 // The page without a browser: events go in, and the next state and what has to happen come out.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import type { Account, Detail, Overview, Page } from "../src/types.ts";
 import {
   compose,

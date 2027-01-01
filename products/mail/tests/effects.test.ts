@@ -1,13 +1,14 @@
 // What the server does with a provider that is silent, a browser that leaves and a stop, and what it tells meanwhile.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { Effect, Exit, Layer, Logger, Scope, Tracer } from "effect";
+import { test, vi } from "vitest";
 import { createMail } from "../src/client.ts";
 import { listen } from "../src/http.ts";
 import {
   client,
+  closed,
   fake,
   input,
   must,
@@ -47,12 +48,6 @@ const silent = ({ signal }: RequestInit) =>
 const until = async (check: () => boolean) => {
   while (!check()) await pause(5);
 };
-/** Whether a server still takes requests. */
-const isOpen = (url: string) =>
-  fetch(url).then(
-    () => true,
-    () => false,
-  );
 /** Listens as the program does. */
 async function listening(answer: (request: Request) => Effect.Effect<Response>) {
   const scope = Scope.makeUnsafe();
@@ -65,20 +60,20 @@ async function listening(answer: (request: Request) => Effect.Effect<Response>) 
   };
 }
 
-test("a provider that says nothing for 20 seconds leaves the send unclear, and it is asked once", async (t) => {
+test("a provider that says nothing for 20 seconds leaves the send unclear, and it is asked once", async () => {
   const { seen, answer } = gmail(silent);
   const { box } = await fake("gmail", answer, {}, await store(false));
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
   const sending = box.send("d", "v1", "key");
   while (!seen.sends) await new Promise(setImmediate);
-  t.mock.timers.tick(19999);
+  vi.advanceTimersByTime(19999);
   assert.equal(
     await Promise.race([sending, new Promise((r) => setImmediate(r, "waits"))]),
     "waits",
   );
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   assert.equal((await sending).state, "checking");
-  t.mock.timers.reset();
+  vi.useRealTimers();
   assert.equal((await box.status("key")).state, "checking");
   assert.equal(seen.sends, 1);
 });
@@ -102,10 +97,10 @@ test("a browser that leaves in the middle of a send changes nothing about it", a
   leave.abort();
   await assert.rejects(asked);
   // The server stops now too, and waits for the end of the send.
-  const closed = server.close();
-  while (await isOpen(server.url)) await pause(5);
+  const stopped = server.close();
+  await closed(server.url);
   answered();
-  await closed;
+  await stopped;
   assert.equal((await box.status("key")).state, "submitted");
   assert.equal(seen.sends, 1);
 });

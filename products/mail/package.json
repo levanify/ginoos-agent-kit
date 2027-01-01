@@ -14,14 +14,14 @@
     "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts",
     "format": "oxfmt",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
-    "test": "pnpm build && node --test --test-timeout=300000 \"tests/*.test.ts\"",
+    "test": "pnpm build && vitest run --project unit",
     "bench": "node ../../scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
     "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm test",
     "pack:sdk": "pnpm build && node pack.mjs",
     "test:postgres": "pnpm test",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-mail ../.. && scripts/image.sh agent-mail",
-    "test:nightly": "RANDOM_RUNS=2000 pnpm test"
+    "test:nightly": "RUNS=2000 pnpm test"
   },
   "exports": {
     ".": {
@@ -59,6 +59,7 @@
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
     "typescript": "7.1.2",
+    "vitest": "5.1.2",
     "yaml": "2.9.1"
   }
 }

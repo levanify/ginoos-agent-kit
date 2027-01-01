@@ -1,7 +1,7 @@
 // What happens to the files of a message when it is read, forwarded and saved.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { FilePart } from "../src/sdk.ts";
 import { fake, input, must } from "./helpers.ts";
 

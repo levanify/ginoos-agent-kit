@@ -2,7 +2,7 @@
 // with these requests, and a wrong one would answer just as politely.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { Action, Collection, Folder, Provider } from "../src/sdk.ts";
 import { fake, grant, input, inputs, origin, post } from "./helpers.ts";
 import { mime } from "./promised.ts";

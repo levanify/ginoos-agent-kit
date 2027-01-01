@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import { Effect } from "effect";
+import { test } from "vitest";
 import { isFromGoogle } from "../src/notifications.ts";
 import type { MailError } from "../src/sdk.ts";
 import { client, origin, grant, input, fake, header, must, store, whoOf } from "./helpers.ts";

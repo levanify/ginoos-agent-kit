@@ -2,8 +2,8 @@
 // meets every event that can follow it, in every order.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import type { Provider, Submission } from "../src/sdk.ts";
 import { browserOf, fake, grant, input, must, runs, finished } from "./helpers.ts";
 import { mime } from "./promised.ts";

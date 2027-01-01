@@ -1,8 +1,8 @@
 // Every address of the server: who may call it, and what the notifications of Google and Microsoft may do.
 
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { test, vi } from "vitest";
 import type { Provider } from "../src/sdk.ts";
 import { fake, must, origin, post, setup, store, whoOf } from "./helpers.ts";
 
@@ -15,19 +15,18 @@ const syncs = (calls: { path: string }[]) =>
 
 /** A live account with a notification lease, and a clock that the test moves. */
 async function notified(
-  t: TestContext,
   provider: Provider,
   answer: (path: string) => Response | Promise<Response> = () =>
     new Response(null, { status: 503 }),
 ) {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
   const f = await fake(provider, answer, push, await store(false));
   await f.db.change(f.a, {
     watch: { id: "lease", secret: "lease-secret", renew: Date.now() + 1e9 },
   });
   /** How many syncs have started one second later. */
   const later = async () => {
-    t.mock.timers.tick(1000);
+    vi.advanceTimersByTime(1000);
     // The sync asks Agent Access first, and both answer without a timer.
     await new Promise(setImmediate);
     await f.mail.idle();
@@ -36,8 +35,8 @@ async function notified(
   return { ...f, later };
 }
 
-test("POST /hooks/outlook syncs only for the secret of the lease, and once for many events", async (t) => {
-  const { app, later, db, a } = await notified(t, "outlook");
+test("POST /hooks/outlook syncs only for the secret of the lease, and once for many events", async () => {
+  const { app, later, db, a } = await notified("outlook");
   const send = async (value: unknown) =>
     (await app.request(origin + "/hooks/outlook", post({ value }))).status;
   const event = { subscriptionId: "lease", clientState: "lease-secret" };
@@ -54,9 +53,9 @@ test("POST /hooks/outlook syncs only for the secret of the lease, and once for m
   assert.equal(await send(Array(501).fill(event)), 400);
 });
 
-test("POST /hooks/outlook during a sync still renews the lease afterwards", async (t) => {
+test("POST /hooks/outlook during a sync still renews the lease afterwards", async () => {
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { app, db, a, box, calls, later } = await notified(t, "outlook", async (path) => {
+  const { app, db, a, box, calls, later } = await notified("outlook", async (path) => {
     const lease = { id: "lease", expirationDateTime: new Date(Date.now() + 1e9).toISOString() };
     if (path.includes("/subscriptions")) return Response.json(lease);
     await held;
@@ -116,9 +115,9 @@ const signed = (x: Token = {}) =>
     .sign(x.key ?? google.privateKey);
 const data = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64");
 
-test("POST /hooks/gmail syncs the named mailbox, and only when Google signed for this server", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => Response.json({ keys: [jwk] }));
-  const { app, later, a } = await notified(t, "gmail");
+test("POST /hooks/gmail syncs the named mailbox, and only when Google signed for this server", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ keys: [jwk] }));
+  const { app, later, a } = await notified("gmail");
   const send = async (token: string, emailAddress = a.email, subscription = "sub") => {
     const body = { subscription, message: { data: data({ emailAddress }) } };
     return (

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 import { client, fake, input, origin, setup } from "./helpers.ts";
 
 type Answer = { status: number; body: unknown; headers?: Record<string, string> };

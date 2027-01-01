@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 import { createMail } from "../src/sdk.ts";
 import { fake } from "./helpers.ts";
 import { operation } from "./promised.ts";
@@ -55,12 +55,9 @@ test("the catalogue has every command that is not for work on this repository", 
   assert.deepEqual(listed("commands"), commands.map((name) => "pnpm " + name).sort());
 });
 
-test("every test runs, because nothing ends a file early", () => {
-  // `--test-force-exit` ends a file at its first top-level await, and leaves out the tests behind it in silence.
-  assert.doesNotMatch(
-    read("package.json").scripts.test,
-    /force-exit|only|skip-pattern|name-pattern/,
-  );
+test("every test runs, because no setting leaves some out", () => {
+  // `--bail`, `--shard`, `-t` and the like run a part of them, and say of the others nothing.
+  assert.match(read("package.json").scripts.test, /^pnpm build && vitest run --project unit$/);
 });
 
 test("there are no tools and no panels, because Mail stays outside Agent Kit", () => {

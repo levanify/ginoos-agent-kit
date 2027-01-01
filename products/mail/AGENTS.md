@@ -13,7 +13,7 @@ pnpm test:package                            # packs the SDK and installs it as 
 pnpm test:image                              # builds the image and starts it. Needs Docker
 ```
 
-One file: `pnpm build && node --test tests/promises.test.ts`. The tests wait with promises: `tests/promised.ts` runs the server for them. The code is written with Effect 4. The tests use a database in memory. `TEST_DATABASE_URL=postgres://...` runs them on a server, each file in databases of its own. The server tests need the built page. `RANDOM_RUNS=2000` tries more random cases, as `pnpm test:nightly` does every night.
+One file: `pnpm test tests/promises.test.ts`. The tests run on Vitest and wait with promises: `tests/promised.ts` runs the server for them. The code is written with Effect 4. The tests use a database in memory. `TEST_DATABASE_URL=postgres://...` runs them on a server, each file in databases of its own. The server tests need the built page. `RUNS=2000` tries more random cases, as `pnpm test:nightly` does every night.
 
 ## Where things go
 
@@ -49,6 +49,7 @@ What each file holds stands in `map` of `standard.json`.
 | Routes, sessions and headers | `src/server.ts`. Only `src/http.ts` knows how Node serves them |
 | A setting | `src/settings.ts`, `.env.example` and `docs/setup.md` |
 | The sample mail | `src/demo.ts` |
+| A lint rule that only Mail has | `lint/plugin.ts`, with code that it refuses in `tests/lint.test.ts` |
 | What is synced, how much at a time and how often | `pnpm bench --against main` says whether people see their mail sooner. `evals/arrival.ts` simulates both providers |
 | What the page does | `web/state.ts`, and `web/composing.ts` for the composer: an event goes in, the next state and commands come out. `web/run.ts` carries out the commands. `web/page.ts` holds the one state. `beginning.ts` decides who a reply goes to and what it starts with |
 | What the page shows | `app`, `sidebar`, `list`, `reader`, `letter`, `compose`, `dialogs` and `accounts` show one part each |

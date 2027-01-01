@@ -1,6 +1,9 @@
-import { after, afterEach } from "node:test";
+import { once } from "node:events";
+import { connect } from "node:net";
+import { setTimeout as pause } from "node:timers/promises";
 import { pretendPeople } from "@agent-access/client/effect/testing";
 import { testDatabase } from "@agent-kit/database/testing";
+import { afterAll, afterEach } from "vitest";
 import { createMail, type Draft, type Provider } from "../src/sdk.ts";
 import {
   appFor,
@@ -32,7 +35,7 @@ export const input: Draft = {
   files: [],
 };
 /** How many random cases a property tries. The nightly run sets more. */
-export const runs = Number(process.env.RANDOM_RUNS ?? 100);
+export const runs = Number(process.env.RUNS ?? 100);
 /** The value, or a failed test when there is none. */
 export function must<T>(value: T | undefined | null): T {
   if (value === undefined || value === null) throw new Error("The test expected a value here.");
@@ -67,7 +70,7 @@ export const finished = (db: Store) => void idle.push(db);
 afterEach(
   () => void idle.splice(0, idle.length, ...opened.filter((o) => o.again).map((o) => o.db)),
 );
-after(async () => {
+afterAll(async () => {
   for (const { db, remove } of opened) {
     await db.close();
     await remove();
@@ -110,6 +113,20 @@ export const inputs = (id: string, revision: string, thread: string) =>
     status: { key: "k" },
     update: { ids: [id], action: { type: "trash" } },
   }) satisfies Record<(typeof operation.options)[number], unknown>;
+/** Until nothing listens there. A connection that is open already may still be used then, so each try is a new one. */
+export async function closed(url: string) {
+  const { hostname, port } = new URL(url);
+  for (;;) {
+    const socket = connect({ host: hostname, port: Number(port) });
+    const isOpen = await once(socket, "connect").then(
+      () => true,
+      () => false,
+    );
+    socket.destroy();
+    if (!isOpen) return;
+    await pause(10);
+  }
+}
 /** What a request has, and these headers too. */
 export const withHeaders = (init: RequestInit | undefined, more: Record<string, string>) => {
   const headers = new Headers(init?.headers);

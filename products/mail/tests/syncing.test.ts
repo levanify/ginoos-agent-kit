@@ -1,8 +1,8 @@
 // What a sync leaves in the list, whatever Gmail and Outlook answer.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import { fake, finished, must, runs, whoOf } from "./helpers.ts";
 
 const json = Response.json.bind(Response),

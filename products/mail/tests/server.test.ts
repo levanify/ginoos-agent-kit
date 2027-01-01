@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
-import test from "node:test";
 import { Redacted } from "effect";
+import { test } from "vitest";
 import type { Overview } from "../src/sdk.ts";
 import { browserOf, must, origin, store } from "./helpers.ts";
 import { appFor, justMe } from "./promised.ts";
