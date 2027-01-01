@@ -114,7 +114,7 @@ export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image
   /** From here on the message is in the log, whatever happens to its turn. */
   const accept = Effect.fnUntraced(function* ({ turn, harness, message, model, effort }: Plan) {
     const { conversation } = turn;
-    const { text, images = [], context } = message;
+    const { id = yield* newId, text, images = [], context } = message;
     turn.log({ type: "turn.started", harness: harness.id, model, ...(effort && { effort }) });
     yield* turn.saved;
     const refs = yield* Effect.forEach(
@@ -128,7 +128,7 @@ export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image
       { concurrency: 1 },
     );
     const said = {
-      ...{ type: "message" as const, id: yield* newId, role: "user" as const, text },
+      ...{ type: "message" as const, id, role: "user" as const, text },
       ...(refs.length > 0 && { images: refs }),
       ...(context && { context }),
     };

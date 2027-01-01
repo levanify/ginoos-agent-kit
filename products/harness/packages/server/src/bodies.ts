@@ -73,6 +73,7 @@ const ImageBody = Schema.Struct({
   ),
 );
 export const MessageBody = Schema.Struct({
+  id: Schema.optionalKey(ownId),
   text: upTo(500_000),
   images: Schema.optionalKey(list(ImageBody).check(Schema.isMaxLength(MAX_IMAGES))),
   context: Schema.optionalKey(upTo(100_000)),

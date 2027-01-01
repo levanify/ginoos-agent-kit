@@ -92,6 +92,53 @@ describe("a conversation with an ID that its owner chose", () => {
   });
 });
 
+describe("a message with an ID that its sender chose", () => {
+  const message = { id: "0b7f9a52-3c1e-4d55-9f0a-6a1d2c3b4e5f", ...claude, text: "pay Ada" };
+
+  it("is said once when it was saved and the answer got lost", async () => {
+    const { harness, log } = echo();
+    const store = losingAnswerOf((body) => body.type === "item.completed");
+    const { engine } = engineWith([harness], {}, { store });
+    const { id } = await engine.createConversation(me);
+    await expect(engine.send(id, message)).rejects.toThrow(/terminated/);
+    await engine.idle(id);
+    const saved = (await store.readLog(id, 0)).find(({ type }) => type === "item.completed");
+    expect(saved).toMatchObject({ item: { id: message.id, text: "pay Ada" } });
+    await expect(engine.send(id, message)).resolves.toEqual({ turnId: saved?.turnId });
+    await engine.idle(id);
+    expect(log.prompts).toEqual([]);
+    expect((await store.readLog(id, 0)).filter(({ type }) => type === "turn.started")).toHaveLength(
+      1,
+    );
+  });
+
+  it("is said once when it is sent three times while its turn is prepared and runs", async () => {
+    let end = () => {};
+    const isOver = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const { harness, log } = fakeHarness("claude", async () => {
+      await isOver;
+      return completed;
+    });
+    const { engine } = engineWith([harness]);
+    const { id } = await engine.createConversation(me);
+    const [first, second] = await Promise.all([engine.send(id, message), engine.send(id, message)]);
+    expect(second).toEqual(first);
+    await vi.waitFor(() => expect(log.prompts).toHaveLength(1));
+    await expect(engine.send(id, message)).resolves.toEqual(first);
+    const other = { ...message, id: "1c8f9a52-3c1e-4d55-9f0a-6a1d2c3b4e5f" };
+    await expect(engine.send(id, other)).rejects.toMatchObject({ code: "conflict" });
+    end();
+    await engine.idle(id);
+    // Also later, when another one runs.
+    await engine.send(id, other);
+    await expect(engine.send(id, message)).resolves.toEqual(first);
+    await engine.idle(id);
+    expect(log.prompts).toHaveLength(2);
+  });
+});
+
 /** Asks for as many commands at once as it is told. */
 const asking = (count: number) =>
   fakeHarness("claude", async (_, turn) => {
