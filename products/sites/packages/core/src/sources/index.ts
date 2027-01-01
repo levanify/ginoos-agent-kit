@@ -185,6 +185,18 @@ const make = Effect.gen(function* () {
     ]);
   });
 
+  /** The server stops in the middle. The next one need not wait for the lease to end. */
+  const giveBack = ({ row, leaseUntil }: Claim) =>
+    run(control, [
+      sql`UPDATE sources SET lease_until = NULL WHERE site_id = ${row.site_id}
+          AND name = ${row.name} AND lease_until = ${leaseUntil.toISOString()}`,
+    ]);
+
+  const carryOut = (manifest: Manifest, source: Source, claimed: Claim) =>
+    Effect.tap(refresh(manifest, source, claimed), (outcome) =>
+      finish(claimed, source, outcome),
+    ).pipe(Effect.onInterrupt(() => giveBack(claimed)));
+
   /** Whether it ran: another server may have been faster, or the source may be gone. */
   const runScheduled = Effect.fn("Sources.runScheduled")(function* (siteId: string, name: string) {
     const claimed = yield* claim(siteId, name, sql`next_run_at <= ${yield* nowText}`, false);
@@ -196,7 +208,7 @@ const make = Effect.gen(function* () {
       yield* run(control, [sql`DELETE FROM sources WHERE site_id = ${siteId} AND name = ${name}`]);
       return false;
     }
-    yield* finish(claimed, source, yield* refresh(manifest, source, claimed));
+    yield* carryOut(manifest, source, claimed);
     return true;
   });
 
@@ -232,8 +244,7 @@ const make = Effect.gen(function* () {
           `"${name}" is being refreshed or was refreshed a moment ago. Wait ${MANUAL_INTERVAL_MS / 1000} seconds, then look at its status.`,
           { retryAfterSeconds: MANUAL_INTERVAL_MS / 1000 },
         );
-      const outcome = yield* refresh(manifest, source, claimed);
-      yield* finish(claimed, source, outcome);
+      const outcome = yield* carryOut(manifest, source, claimed);
       yield* sites.unchecked.record(site.id, actor, "source.refreshed", {
         source: name,
         state: outcome.state,

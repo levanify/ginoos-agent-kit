@@ -278,8 +278,10 @@ function one<Id, S extends object>(
   tag: Services_.Key<Id, S>,
   layer: Layer.Layer<Id, never, Supplied | contracts.Services>,
   context: Context,
+  /** Stops what is under way, as the end of a server does. */
+  signal?: AbortSignal,
 ): Promised<S> {
-  const run: Runs = (effect) => runtime.runPromise(effect);
+  const run: Runs = (effect) => runtime.runPromise(effect, signal && { signal });
   const runtime = ManagedRuntime.make(
     layer.pipe(Layer.provide(others(context, run)), Layer.provideMerge(supplied(context))),
   );
@@ -307,8 +309,8 @@ export const handleMcp = (context: Context, request: Request) =>
 export const handleConsole = (context: Context, request: Request) =>
   doors(context).runPromise(consoleDoor(request));
 
-export const createSources = (context: Context) =>
-  one(contracts.Sources, sourcesLayer as never, context);
+export const createSources = (context: Context, signal?: AbortSignal) =>
+  one(contracts.Sources, sourcesLayer as never, context, signal);
 export const createData = (context: Context) => one(contracts.Data, dataLayer as never, context);
 export const createTransfer = (context: Context) =>
   one(

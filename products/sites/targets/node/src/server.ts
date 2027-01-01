@@ -1,9 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { repeating } from "@agent-kit/database/effect";
 import {
   Blobs,
   Control,
   certain,
+  chores,
   handle,
   logs,
   migrate,
@@ -12,9 +14,8 @@ import {
   platformLayer,
   SiteData,
   type Sql,
-  tick,
 } from "@agent-sites/core";
-import { Deferred, Effect, Exit, Fiber, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { fileBlobs } from "./blobs/files.ts";
 import { serveHttp } from "./http.ts";
 import { createOutbound } from "./outbound.ts";
@@ -22,17 +23,15 @@ import { openPostgres } from "./postgres.ts";
 import type { Settings } from "./settings.ts";
 import { openSqlite } from "./sqlite.ts";
 
-const TICK_MS = 60_000;
-
 /**
- * Runs until its scope closes. Then it takes no new requests, lets those under way and the tick
- * finish, sends what agents did, and closes the database.
+ * Runs until its scope closes. Then it takes no new requests, lets those under way finish, stops what it does by
+ * itself, sends what agents did, and closes the database.
  */
 export const startServer = Effect.fn("startServer")(function* (settings: Settings) {
   mkdirSync(settings.dataDir, { recursive: true });
   const services = yield* Layer.build(serverLayer(settings));
   const start = Effect.gen(function* () {
-    yield* keepTicking;
+    yield* keepUp;
     return yield* serveHttp(handle, {
       ...{ port: settings.port, trustProxy: settings.trustProxy },
       scheme: settings.config.appOrigin.startsWith("https:") ? "https:" : "http:",
@@ -41,7 +40,7 @@ export const startServer = Effect.fn("startServer")(function* (settings: Setting
   return yield* Effect.provide(start, services);
 });
 
-/** Everything that requests and the tick need. */
+/** Everything that requests and the chores need. */
 const serverLayer = (settings: Settings) =>
   platformLayer.pipe(
     Layer.provideMerge(Layer.succeed(PlatformSettings, settings.config)),
@@ -56,29 +55,15 @@ const serverLayer = (settings: Settings) =>
     Layer.provideMerge(logs),
   );
 
-/** The next tick is set only when this one is done, so they never overlap. */
-const keepTicking = Effect.gen(function* () {
-  const stopping = yield* Deferred.make<void>();
-  /** True when the server stops first. */
-  const pause = (delay: number) =>
-    Effect.raceFirst(
-      Effect.as(Effect.sleep(delay), false),
-      Effect.as(Deferred.await(stopping), true),
-    );
-  const running = yield* Effect.forkScoped(
-    Effect.gen(function* () {
-      let isStopping = yield* pause(1_000);
-      while (!isStopping) {
-        const done = yield* Effect.exit(tick);
-        if (Exit.isFailure(done)) yield* Effect.logError("Scheduled refresh failed:", done.cause);
-        isStopping = yield* pause(TICK_MS);
-      }
-    }),
-  );
-  yield* Effect.addFinalizer(() =>
-    Effect.andThen(Deferred.succeed(stopping, undefined), Fiber.await(running)),
-  );
-});
+/**
+ * The next round begins a minute after the last one has ended, so they never overlap. 20 sources, four at a time, may
+ * each take the five minutes of their lease, and then a round has to end.
+ */
+export const keepUp = Effect.forEach(
+  chores,
+  ({ name, work }) => repeating(name, { every: "1 minute", longest: "30 minutes" }, work),
+  { concurrency: 1, discard: true },
+);
 
 /** Sites and documents share one database here. Safe to run from several servers at once. */
 export const migrateAll = (db: Sql) =>
