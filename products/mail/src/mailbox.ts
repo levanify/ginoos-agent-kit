@@ -4,6 +4,7 @@ import {
   Cause,
   Clock,
   Context,
+  Deferred,
   Effect,
   Exit,
   Layer,
@@ -37,6 +38,8 @@ type Found = {
 }
 type Attach = (who: Who, provider: Local['provider'], found: Found) => Effect.Effect<Local, Trouble>
 type Named = { readonly draftId: DraftId; readonly revision: string }
+/** For what else works with a mailbox to end, such as a first sync. */
+const longestWait = '1 minute'
 const newAccountId = Effect.map(Effect.sync(randomUUID), (id) => AccountId.make(id))
 const newMessage = Effect.map(Effect.sync(randomUUID), (id) => MessageId.make(id))
 
@@ -50,15 +53,23 @@ export class Mailboxes extends Context.Service<Mailboxes>()('agent-mail/Mailboxe
 
     /**
      * Works with an account of this person while nobody else does, on this server or on another one: a mailbox has one
-     * sync, one save, one send and one renewal of its access at a time. The only way to work with an account.
+     * sync, one save, one send and one renewal of its access at a time. The only way to work with an account. Whoever
+     * does not get it within a minute hears that, and then nothing was done.
      */
     const alone = <A, E, R>(who: Who, id: AccountId, work: (a: Local) => Effect.Effect<A, E, R>) =>
-      Effect.scoped(
-        Effect.gen(function* () {
+      Effect.gen(function* () {
+        const began = yield* Deferred.make<void>()
+        const inside = Effect.gen(function* () {
           const lane = yield* RcMap.get(lanes, id)
-          return yield* lane.withPermit(Effect.scoped(Effect.flatMap(store.claim(who, id), work)))
-        }),
-      )
+          const claimed = Effect.tap(store.claim(who, id), () => Deferred.succeed(began, undefined))
+          return yield* lane.withPermit(Effect.scoped(Effect.flatMap(claimed, work)))
+        }).pipe(Effect.scoped)
+        const tooLate = Effect.sleep(longestWait).pipe(
+          Effect.andThen(Deferred.isDone(began)),
+          Effect.flatMap((hasBegun) => (hasBegun ? Effect.never : Effect.fail(failures.mailboxBusy()))),
+        )
+        return yield* Effect.raceFirst(inside, tooLate)
+      })
     const mailbox = (a: Local): Effect.Effect<Mailbox> =>
       Effect.map(remotes.of(a), a.provider === 'gmail' ? gmail : graph)
 

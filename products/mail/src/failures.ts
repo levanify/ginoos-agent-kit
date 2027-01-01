@@ -73,6 +73,8 @@ export const changedThere = () =>
 export const movedThere = () => new Conflict(say('conflict', 409, 'Message moved elsewhere. Undo skipped.'))
 export const keyUsed = () =>
   new Conflict(say('conflict', 409, 'This key was already used for another message.'))
+export const mailboxBusy = () =>
+  new Conflict(say('busy', 409, 'This mailbox is busy with something else.', 'Try again in a moment.'))
 export const sentBefore = () =>
   new Conflict(say('duplicate', 409, 'Already submitted.', 'Check Sent before trying again.'))
 export const saveUnclear = () =>

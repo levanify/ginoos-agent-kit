@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
-import { Database, type DatabaseError, type Options } from '@agent-kit/database/effect'
-import { Clock, Context, Effect, Layer, Result, Schedule, Schema, type Scope } from 'effect'
+import { Database, type DatabaseError, type Options, repeating } from '@agent-kit/database/effect'
+import { Clock, Context, Effect, Layer, Result, Schema, type Scope } from 'effect'
 import { isOpen, itself, summary, type Who } from './accounts.ts'
 import { type Missing, missing, otherMailbox, searchChanged, sentBefore } from './failures.ts'
 import type { AccountId, MessageId, Search, SendKey } from './inputs.ts'
@@ -11,7 +11,7 @@ import { orderOf, wanted } from './search.ts'
 import { Connecting, Cursor, type Kept, Local, Message, Submission, type Summary } from './stored.ts'
 import type { Page } from './types.ts'
 
-export { Database, type DatabaseError }
+export { Database, type DatabaseError, repeating }
 
 type Fields = Partial<Omit<Local, 'id' | 'owner' | 'organization' | 'provider' | 'demo'>>
 /** The encryption of each shape that is stored. */
@@ -80,6 +80,7 @@ const MIGRATIONS = [
 /** One person, and only what they connected for themselves or for an organization that they are in now. */
 const allowed = 'owner = $1 AND (organization IS NULL OR organization = ANY($2))'
 const Row = Schema.Struct({ body: Schema.String, organization: Schema.NullOr(Schema.String) })
+const Listed = Schema.Struct({ ...Row.fields, id: Schema.String })
 const Body = Schema.Struct({ body: Schema.String })
 
 /** What the server keeps. Nothing else reads or writes the database. */
@@ -92,7 +93,9 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
       Effect.catchTag(Effect.fromResult(read), 'Unreadable', (error) =>
         Effect.andThen(Effect.logError(error.message), Effect.die(error)),
       )
+    const unreadable = new Set<string>()
     const rows = db.rows(Row),
+      listed = db.rows(Listed),
       bodies = db.rows(Body)
     const read = ({ body, organization }: typeof Row.Type) =>
       Result.map(seal.local.decode(body), (a): Local => ({ ...a, organization }))
@@ -106,11 +109,25 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
       const mine = 'SELECT body, organization FROM accounts WHERE ' + allowed + ' ORDER BY number'
       return yield* accountsIn(yield* rows.all(mine, [owner, [...organizations]]))
     })
-    /** Those of everybody, for the work that no request asked for. */
-    const everyAccount = Effect.flatMap(
-      rows.all('SELECT body, organization FROM accounts ORDER BY number'),
-      accountsIn,
-    ).pipe(Effect.withSpan('Store.everyAccount'))
+    /**
+     * Those of everybody, for the work that no request asked for. One that cannot be read is left out, so that the mail of
+     * all others still comes, and the log names it once.
+     */
+    const everyAccount = Effect.gen(function* () {
+      const found: Local[] = []
+      for (const row of yield* listed.all('SELECT id, body, organization FROM accounts ORDER BY number')) {
+        const account = read(row)
+        if (Result.isSuccess(account)) found.push(account.success)
+        else if (!unreadable.has(row.id)) {
+          unreadable.add(row.id)
+          yield* Effect.logError(
+            'An account cannot be read, so it is not synced',
+            account.failure.message,
+          ).pipe(Effect.annotateLogs({ account: row.id }))
+        }
+      }
+      return found
+    }).pipe(Effect.withSpan('Store.everyAccount'))
     const one = Effect.fnUntraced(function* ({ owner, organizations }: Who, id: AccountId, end = '') {
       const statement = 'SELECT body, organization FROM accounts WHERE ' + allowed + ' AND id = $3' + end
       const row = yield* rows.one(statement, [owner, [...organizations], id])
@@ -169,15 +186,9 @@ export class Store extends Context.Service<Store>()('agent-mail/Store', {
       let row = yield* Effect.andThen(one(who, id), attempt)
       while (!row)
         row = yield* Effect.sleep('100 millis').pipe(Effect.andThen(one(who, id)), Effect.andThen(attempt))
-      // One that fails is made up for by the next.
-      yield* db
-        .run(keep + 'busy_by = $1', [by, id])
-        .pipe(
-          Effect.ignore({ log: true }),
-          Effect.delay('10 seconds'),
-          Effect.repeat(Schedule.forever),
-          Effect.forkScoped,
-        )
+      // One that fails is made up for by the next, and that still comes within the 30 seconds.
+      const again = { every: '10 seconds', longest: '5 seconds' } as const
+      yield* repeating('Keeping a mailbox', again, db.run(keep + 'busy_by = $1', [by, id]))
       return yield* accountIn(row)
     })
     /**
