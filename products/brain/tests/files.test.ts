@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { createServer, type ServerResponse } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { filesFrom } from '../src/index.js';
 
 const folder = await mkdtemp(join(tmpdir(), 'brain-files-'));
@@ -36,4 +37,46 @@ describe.each(stores)('%s', (_, store) => {
 it('leaves no half files in the folder, and knows which places it cannot use', async () => {
   expect((await readdir(folder, { recursive: true })).filter((f) => f.endsWith('.part'))).toEqual([]);
   expect(() => filesFrom('ftp://x/y')).toThrow(/Cannot keep files/);
+});
+
+describe('an S3 store that breaks', () => {
+  /** What it does with each request, in turn. After that it works. */
+  const faults: ((res: ServerResponse) => void)[] = [];
+  const silent = () => {};
+  let asked = 0;
+  const server = createServer((req, res) => {
+    asked++;
+    req.resume();
+    const fault = faults.shift();
+    if (fault) fault(res); else req.on('end', () => { res.end(req.method === 'GET' ? 'kept' : undefined); });
+  });
+  let store: ReturnType<typeof filesFrom>;
+  beforeAll(async () => {
+    vi.stubEnv('AWS_ACCESS_KEY_ID', 'test');
+    vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'test');
+    await new Promise<void>((done) => { server.listen(0, '127.0.0.1', done); });
+    const address = server.address();
+    store = filesFrom('s3://kept/brains', { endpoint: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`, silentMs: 200 });
+  });
+  afterAll(() => { vi.unstubAllEnvs(); server.closeAllConnections(); server.close(); });
+  const half = (res: ServerResponse) => { res.writeHead(200, { 'content-length': 1000 }); res.write('half'); };
+
+  it('is given up when it never answers, and asked again the next time', async () => {
+    for (const ask of [() => store.get('b1/s_1'), () => store.put('b1/s_1', new Uint8Array([1]), 'text/plain'), () => store.remove('b1/s_1'), () => store.removeAll('b1')]) {
+      asked = 0;
+      faults.push(silent, silent, silent);
+      await expect(ask()).rejects.toThrow(/timed out/);
+      expect(asked).toBe(3);
+    }
+    expect(Buffer.from((await store.get('b1/s_1'))!).toString()).toBe('kept');
+  }, 15_000);
+  it('is given up when it stops in the middle of a file', async () => {
+    faults.push(half);
+    await expect(store.get('b1/s_1')).rejects.toThrow();
+    expect(Buffer.from((await store.get('b1/s_1'))!).toString()).toBe('kept');
+  }, 15_000);
+  it('is asked again when it breaks once', async () => {
+    faults.push((res) => { res.destroy(); }, (res) => { res.writeHead(503).end(); });
+    expect(Buffer.from((await store.get('b1/s_1'))!).toString()).toBe('kept');
+  }, 15_000);
 });

@@ -61,9 +61,15 @@ What asks nobody is kept apart, in `sites.unchecked`.
 
 All of it is written with [Effect](https://effect.website). A service is a `Context.Service` that a layer
 makes, and `platform.ts` puts the layers together. A target gives the ports as layers and runs `handle` for
-each request and `tick` once a minute. On Node the program stops with its scope: it takes no new requests,
-finishes those under way and the tick, sends what is still to be reported, and closes the database. A Worker
-is never told to stop, so its scope stays open.
+each request and `tick` once a minute. On Node each of the `chores` in the tick has rounds of its own, so that one
+that takes long holds up no other. Whatever goes wrong in a round, the next one comes.
+
+On Node the program stops with its scope: it takes no new requests, finishes those under way, stops its chores,
+sends what is still to be reported, and closes the database. A source that was being fetched is given back, and
+the next server fetches it at once. A Worker is never told to stop, so its scope stays open.
+
+Whatever the server waits for has a limit: a minute for a statement to Postgres and for a file in S3 or Azure, 15
+seconds for a source. On Postgres the server uses the connections of `@agent-kit/database`, as the other products do.
 
 Expected failures are `SiteError`s, one class for each code, and are in the type of what can fail with them.
 The code decides the HTTP status everywhere: 413 `limit` for something too large, 429 `too_many` for

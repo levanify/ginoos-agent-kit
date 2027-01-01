@@ -167,6 +167,7 @@ These need judgment:
 - An expected failure is a `SiteError` that says what to do next: `return yield* refuse("not_found", "...")`. Anything else
   is a defect, a bug of ours: `Effect.die`. Whoever asked hears "Something went wrong", and never its text.
 - Work whose failure must not stop the rest, such as one source or one site of the trash, goes through `contained` in `log.ts`.
+- Whatever waits for a service has a limit on time. `targets/node/test/faults.ts` has services that are silent, for its test.
 - JSON from our own tables is read with `stored.ts`, all other JSON with `parseJson` and a Schema.
 - On Cloudflare a request must never wait for work that another request began: that one may be cancelled
   (`requests.test.ts`). The client of Agent Access may share a question, because `waitUntil` keeps it going.

@@ -18,7 +18,7 @@ RUN --mount=type=secret,id=ca \
     npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')" && \
     ONE_PART=1 pnpm install --frozen-lockfile --filter "@agent-sites/node..."
 # What core and client build is in the repository.
-RUN pnpm --filter @agent-kit/product --filter @agent-access/client --filter @agent-sites/node run build
+RUN pnpm --filter @agent-kit/product --filter @agent-kit/database --filter @agent-access/client --filter @agent-sites/node run build
 
 FROM base
 # Amazon RDS signs with its own authority, which Node does not know. Node adds this to its list.

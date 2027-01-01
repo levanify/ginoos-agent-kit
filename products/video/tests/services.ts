@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import type { Principal, Scope } from "@agent-access/client";
 import { type Database as OpenDatabase, openDatabase } from "@agent-kit/database";
-import { Database, Files } from "@agent-kit/database/effect";
+import { Database, DatabaseUnavailable, Files } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import { bridge, reading } from "@agent-kit/product/effect";
 import { Clock, Effect, Layer, Result, Schema } from "effect";
@@ -20,6 +20,9 @@ import { Renders, type Task } from "../src/renders.ts";
 import { MIGRATIONS } from "../src/schema.ts";
 import { type StoreOptions, storage, storageOver } from "../src/storage.ts";
 import { Store as Projects } from "../src/store.ts";
+
+/** For tests of what goes wrong under the services. */
+export { DatabaseUnavailable, Files };
 
 export const cutOf = Schema.decodeUnknownSync(cut);
 

@@ -1,5 +1,5 @@
 /** Signing in and out, with the owner key, a password, a link or a provider. */
-import { Console, Effect, Schedule } from "effect";
+import { Console, Effect, Exit, Schedule } from "effect";
 import { batch } from "../db/database.ts";
 import {
   checkPassword,
@@ -237,17 +237,25 @@ const endSession = Effect.fnUntraced(function* (request: Request) {
   );
   return { headers, ended };
 });
-/** Half a minute in all, each time waiting twice as long. */
+/** Half a minute in all if each is answered at once, each time waiting twice as long. */
 const AGAIN = { times: 5, schedule: Schedule.exponential("1 second") };
+/** Whatever goes wrong in one try, and if nobody answers, the next one comes. What it was could quote the session. */
+const goOnEnding = Effect.fnUntraced(function* (request: Request) {
+  const once = Effect.exit(Effect.timeout(endSession(request), "5 seconds"));
+  const last = yield* Effect.repeat(once, {
+    ...AGAIN,
+    until: (tried) => Exit.isSuccess(tried) && tried.value.ended,
+  });
+  if (Exit.isSuccess(last) && last.value.ended) return;
+  yield* Console.error("A session could not be ended, and nobody tries any more.");
+});
 
 export const signOut = Effect.fn("auth.signOut")(function* (request: Request) {
   yield* readForm(request);
   const { headers, ended } = yield* endSession(request);
   if (ended) return redirect(`${(yield* Settings).appOrigin}/signin`, headers);
   yield* Console.error("A session could not be ended, because the database failed.");
-  yield* (yield* Later).after(
-    endSession(request).pipe(Effect.repeat({ ...AGAIN, until: (tried) => tried.ended })),
-  );
+  yield* (yield* Later).after(goOnEnding(request));
   return message(
     503,
     "You are signed out only in this browser",

@@ -9,12 +9,19 @@ import { policyOf } from './policy.js';
 const problem = (status: number, message: string) => Object.assign(new Error(message), { status });
 export const statusOf = (e: unknown): unknown => (e instanceof Error && 'status' in e ? e.status : undefined);
 const sayingOf = (out: unknown): string | undefined => (out as { error?: { message?: string } } | null)?.error?.message;
+/** In milliseconds. Changes may take a model, or a large file on a slow line. */
+const LONGEST = { GET: 60_000, other: 10 * 60_000 };
+const isLate = (e: unknown) => e instanceof DOMException && e.name === 'TimeoutError';
+const unreached = (method: string) => (e: unknown): never => {
+  if (!isLate(e)) throw problem(0, 'The server cannot be reached. Check that it is running.');
+  throw problem(0, `The server did not answer in time.${method === 'GET' ? ' Try again.' : ' What you asked may still be done, so look before you try again.'}`);
+};
 /** `path` is below `/v1`. The answer has the shape that the server's own types say. */
 export async function call<Answer>({ method, path, body }: Call): Promise<Answer> {
   const isFile = body instanceof File;
-  const res = await fetch(`/v1${path}`, { method, headers: body !== undefined && !isFile ? { 'content-type': 'application/json' } : {}, ...(body === undefined ? {} : { body: isFile ? body : JSON.stringify(body) }) })
-    .catch(() => { throw problem(0, 'The server cannot be reached. Check that it is running.'); });
-  const out: unknown = await res.json().catch(() => ({}));
+  const res = await fetch(`/v1${path}`, { method, headers: body !== undefined && !isFile ? { 'content-type': 'application/json' } : {}, ...(body === undefined ? {} : { body: isFile ? body : JSON.stringify(body) }), signal: AbortSignal.timeout(method === 'GET' ? LONGEST.GET : LONGEST.other) })
+    .catch(unreached(method));
+  const out: unknown = await res.json().catch((e: unknown) => (isLate(e) ? unreached(method)(e) : {}));
   if (!res.ok) throw problem(res.status, sayingOf(out) ?? `The server answered ${res.status}.`);
   return out as Answer;
 }

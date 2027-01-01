@@ -127,4 +127,7 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
   for the next day, and the others go.
 
 Test on both: `testDatabase()` from `@agent-kit/database/testing` gives `memory:`, or a new database on the server in
-`TEST_DATABASE_URL` with a login that has no special rights.
+`TEST_DATABASE_URL` with a login that has no special rights. `failOnce(t, /INSERT INTO notes/)` breaks the connection at
+that statement, once, and with `{ when: "after" }` it is saved and only the answer is lost. `jobsDone` of
+`@agent-kit/database/effect/testing` waits until all jobs are done. The rest is in the
+[test kit](../packages/testing/README.md).

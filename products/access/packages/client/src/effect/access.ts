@@ -110,7 +110,8 @@ export const connect = Effect.fnUntraced(function* (options: Connection & Keepin
     function* (path: string, init: RequestInit) {
       const method = (init.method ?? "GET").toUpperCase();
       // Nobody but a programmer chooses it.
-      if (!HttpMethod.isHttpMethod(method)) return yield* Effect.die(`No such method: ${method}`);
+      if (!HttpMethod.isHttpMethod(method))
+        return yield* Effect.die(new Error(`No such method: ${method}`));
       const trace = yield* Trace;
       const request = HttpClientRequest.empty.pipe(
         HttpClientRequest.setMethod(method),

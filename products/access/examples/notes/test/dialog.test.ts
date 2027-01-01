@@ -2,6 +2,7 @@
 
 import { once } from "node:events";
 import { mkdirSync } from "node:fs";
+import { createServer as createHttp } from "node:http";
 import { type AddressInfo, createServer } from "node:net";
 import { agentAccess, answerSharing, type Share } from "@agent-access/client";
 import { createHttpServer } from "@agent-access/node/http";
@@ -226,6 +227,42 @@ describe.runIf(browser)("the share dialog", () => {
     await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
     await page.keyboard.press("Escape");
   });
+
+  for (const how of ["says nothing", "stops in the middle"])
+    test(`says so when the server ${how}, and works when it is opened again`, async () => {
+      // A minute, a thousand times as fast, once.
+      await page.evaluate(() => {
+        const real = AbortSignal.timeout.bind(AbortSignal);
+        AbortSignal.timeout = (ms) => {
+          AbortSignal.timeout = real;
+          return real(ms / 1_000);
+        };
+      });
+      const silent = createHttp((_, response) => {
+        if (how === "says nothing") return;
+        response.writeHead(200, { "access-control-allow-origin": "*" });
+        response.write('{"name":');
+      }).listen(0, "127.0.0.1");
+      await once(silent, "listening");
+      const { port } = silent.address() as AddressInfo;
+      const open = (src: string) =>
+        page.evaluate((src) => {
+          const share = document.querySelector("agent-share");
+          const before = share?.getAttribute("src") ?? "";
+          share?.setAttribute("src", src);
+          share?.open();
+          return before;
+        }, src);
+      const src = await open(`http://127.0.0.1:${port}/`);
+      await page.getByText("This did not work. Check your connection and try again.").waitFor();
+      await page.keyboard.press("Escape");
+      await open(src);
+      await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
+      await page.keyboard.press("Escape");
+      silent.closeAllConnections();
+      silent.close();
+      await page.reload();
+    });
 
   test("fits a phone, in the dark", async () => {
     await page.setViewportSize({ width: 375, height: 700 });

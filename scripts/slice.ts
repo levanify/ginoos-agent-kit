@@ -9,7 +9,7 @@
 import { cpSync, existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parse, stringify } from "yaml";
-import { git, type Manifest, packagesHere, partOf, usedBy } from "./parts.ts";
+import { FOR_TESTS, git, type Manifest, packagesHere, partOf, usedBy } from "./parts.ts";
 
 const [part = "", folder = ""] = process.argv.slice(2);
 const out = resolve(folder);
@@ -41,7 +41,7 @@ const copy = (path: string) =>
 mkdirSync(out, { recursive: true });
 // The lockfile names what the top needs, so its packages come along too.
 const folders = [...new Set([...usedBy(all, part), ...usedBy(all, ".")])].filter(
-  (each) => each !== ".",
+  (each) => each !== "." && all.get(each)?.manifest.name !== FOR_TESTS,
 );
 copy(part);
 for (const each of folders.filter((each) => partOf(each) !== part)) {

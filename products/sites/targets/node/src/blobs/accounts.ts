@@ -1,6 +1,9 @@
 /** Where the files of sites are kept, and as whom. */
 import type { Redacted } from "effect";
 
+/** How long one file may take, with the tries of a library. A storage that is silent must not hold up work for ever. */
+export const LONGEST_SEND = "1 minute";
+
 /** Signs in with a connection string, or as the machine's managed identity to an account URL. */
 export type AzureAccount = { connectionString: Redacted.Redacted } | { accountUrl: string };
 
