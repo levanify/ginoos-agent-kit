@@ -46,10 +46,30 @@ const attempt = <A>(work: () => Promise<A>) =>
         ? new NotRead({ kind: e.name, message: e.message })
         : new NotRead({ kind: "Error", message: String(e) }),
   });
+/** What the server starts this process with. */
+const Asked = Schema.fromJsonString(
+  Schema.Struct({
+    runtime: Schema.String,
+    provider: Schema.Literals(["webgpu", "cpu"]),
+    threads: Schema.Finite,
+    network: Schema.String,
+    tokenizer: Schema.String,
+    tokenizerConfig: Schema.String,
+    dense: Schema.String,
+    norm: Schema.String,
+    out: Schema.String,
+  }),
+);
+/** The tokenizer says itself what it misses in these. */
+const objectIn = (file: Buffer): object =>
+  Schema.decodeSync(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(
+    file.toString("utf8"),
+  );
 const file = (path: string) => attempt(() => readFile(path));
 
 /** Gives what scores the passages of a question. Null when that is not done in time. */
 const load = Effect.fnUntraced(function* (at: Setup) {
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- the runtime is fetched by this version number, and not there when this is checked
   const ort: Runtime = createRequire(at.runtime)("onnxruntime-node");
   const session = yield* attempt(() =>
     ort.InferenceSession.create(at.network, {
@@ -58,22 +78,24 @@ const load = Effect.fnUntraced(function* (at: Setup) {
       logSeverityLevel: 3,
     }),
   );
-  const encoder = new Tokenizer(
-    JSON.parse((yield* file(at.tokenizer)).toString("utf8")),
-    JSON.parse((yield* file(at.tokenizerConfig)).toString("utf8")),
-  );
+  const tokenizer = yield* file(at.tokenizer);
+  const tokenizerConfig = yield* file(at.tokenizerConfig);
+  const encoder = new Tokenizer(objectIn(tokenizer), objectIn(tokenizerConfig));
+  const dense = yield* file(at.dense);
+  const norm = yield* file(at.norm);
+  const out = yield* file(at.out);
   const head = headOf({
-    ...tensors(yield* file(at.dense), "dense."),
-    ...tensors(yield* file(at.norm), "norm."),
-    ...tensors(yield* file(at.out), "out."),
+    ...tensors(dense, "dense."),
+    ...tensors(norm, "norm."),
+    ...tensors(out, "out."),
   });
 
   return Effect.fnUntraced(function* ({ question, passages, until }: Task) {
     const asked = encoder.encode(question).ids;
-    const end = asked.at(-1)!;
+    const end = asked.slice(-1);
     const start =
       asked.length > MAX_QUESTION_TOKENS
-        ? [...asked.slice(0, MAX_QUESTION_TOKENS - 1), end]
+        ? [...asked.slice(0, MAX_QUESTION_TOKENS - 1), ...end]
         : asked;
     const inputs = passages
       .map((p, index) => ({
@@ -83,15 +105,15 @@ const load = Effect.fnUntraced(function* (at: Setup) {
           ...encoder
             .encode(p, { add_special_tokens: false })
             .ids.slice(0, MAX_TOKENS - start.length - 1),
-          end,
+          ...end,
         ],
       }))
       .sort((a, b) => a.ids.length - b.ids.length);
-    const scores = new Array<number>(passages.length);
+    const scores = passages.map(() => 0);
     for (let i = 0; i < inputs.length; i += BATCH) {
       if ((yield* Clock.currentTimeMillis) > until) return null;
       const batch = inputs.slice(i, i + BATCH);
-      const width = batch.at(-1)!.ids.length;
+      const width = Math.max(...batch.map((x) => x.ids.length));
       const ids = new BigInt64Array(batch.length * width);
       const mask = new BigInt64Array(batch.length * width);
       batch.forEach((x, row) =>
@@ -141,18 +163,21 @@ function headOf(weights: Record<string, Float32Array>): {
   const score = (first: Float32Array): number => {
     const x = Array.from({ length: size }, (_, row) => {
       let sum = 0;
-      for (let i = 0; i < size; i++) sum += dense[row * size + i]! * first[i]!;
+      for (let i = 0; i < size; i++) sum += nth(dense, row * size + i) * nth(first, i);
       return sum * 0.5 * (1 + erf(sum / Math.SQRT2));
     });
     const mean = x.reduce((a, b) => a + b, 0) / size;
     const deviation = Math.sqrt(x.reduce((a, b) => a + (b - mean) ** 2, 0) / size + 1e-5);
     return x.reduce(
-      (sum, v, i) => sum + out[i]! * (((v - mean) / deviation) * scale[i]! + shift[i]!),
-      bias[0]!,
+      (sum, v, i) => sum + nth(out, i) * (((v - mean) / deviation) * nth(scale, i) + nth(shift, i)),
+      nth(bias, 0),
     );
   };
   return Object.assign(score, { size });
 }
+
+/** Nothing can be worked out with a number that is not there. */
+const nth = (list: Float32Array, index: number): number => list[index] ?? NaN;
 
 /** Abramowitz and Stegun 7.1.26, right to seven digits. */
 function erf(x: number): number {
@@ -165,13 +190,16 @@ function erf(x: number): number {
   return x < 0 ? -y : y;
 }
 
+const Header = Schema.fromJsonString(
+  Schema.Record(
+    Schema.String,
+    Schema.Struct({ data_offsets: Schema.optional(Schema.Tuple([Schema.Finite, Schema.Finite])) }),
+  ),
+);
 /** A safetensors file: the length of a JSON header, the header, then the numbers. */
 function tensors(file: Buffer, prefix: string): Record<string, Float32Array> {
   const start = 8 + Number(file.readBigUInt64LE(0));
-  const header = JSON.parse(file.toString("utf8", 8, start)) as Record<
-    string,
-    { data_offsets?: [number, number] }
-  >;
+  const header = Schema.decodeSync(Header)(file.toString("utf8", 8, start));
   return Object.fromEntries(
     Object.entries(header).flatMap(([name, { data_offsets: at }]) =>
       at
@@ -187,7 +215,8 @@ function tensors(file: Buffer, prefix: string): Record<string, Float32Array> {
 }
 
 const program = Effect.gen(function* () {
-  const score = yield* load(JSON.parse(process.argv[2]!) as Setup);
+  const asked = yield* Schema.decodeUnknownEffect(Asked)(process.argv[2]);
+  const score = yield* load(asked);
   // The first full batch is slow, as a graphics chip has to be prepared for it. Better now than when someone waits.
   yield* score({
     id: 0,
@@ -199,11 +228,13 @@ const program = Effect.gen(function* () {
   process.on("message", (task: Task) => {
     Queue.offerUnsafe(tasks, task);
   });
-  process.send!("ready");
+  const tell = (said: "ready" | Answer) => process.send?.(said);
+  tell("ready");
   reading = true;
+  // oxlint-disable-next-line kit/no-dying-loop -- its end is the end of this process, which goes to the log, and the server starts another one
   return yield* Effect.forever(
     Effect.flatMap(Queue.take(tasks), (task) =>
-      Effect.map(score(task), (scores) => process.send!({ id: task.id, scores } satisfies Answer)),
+      Effect.map(score(task), (scores) => tell({ id: task.id, scores })),
     ),
   );
 });

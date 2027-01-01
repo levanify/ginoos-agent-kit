@@ -168,7 +168,12 @@ export const crossEncoder = Effect.fnUntraced(function* ({
     ),
     (soon) => soon ?? AGAIN_MS,
   );
-  yield* pause.pipe(Effect.flatMap(Effect.sleep), Effect.forever, Effect.forkScoped);
+  yield* pause.pipe(
+    Effect.flatMap(Effect.sleep),
+    Effect.ignoreCause({ log: true }),
+    Effect.forever,
+    Effect.forkScoped,
+  );
   const reranker: Rereads = {
     name: MODEL,
     isReady: () => reader !== undefined,

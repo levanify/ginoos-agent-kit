@@ -48,12 +48,17 @@ export function pieces(text: string): (number | null)[] {
     const found: number[] = [];
     for (let from = 0; from < word.length;) {
       let to = word.length > MAX_WORD ? from : word.length;
-      while (to > from && !ids.has((from ? "##" : "") + word.slice(from, to))) to--;
-      if (to === from) {
+      let id: number | undefined;
+      while (to > from) {
+        id = ids.get((from ? "##" : "") + word.slice(from, to));
+        if (id !== undefined) break;
+        to--;
+      }
+      if (id === undefined) {
         found.length = 0;
         break;
       }
-      found.push(ids.get((from ? "##" : "") + word.slice(from, to))!);
+      found.push(id);
       from = to;
     }
     out.push(...(found.length ? found : [null]));
@@ -79,9 +84,13 @@ export function meaning(text: string): number[] | null {
   )
     return null;
   const { scales, rows } = table();
-  const sum = new Array<number>(SIZE).fill(0);
-  for (const id of known)
-    for (let i = 0; i < SIZE; i++) sum[i]! += rows[id * SIZE + i]! * scales[id]!;
+  const sum = Array.from({ length: SIZE }, () => 0);
+  for (const id of known) {
+    const scale = scales[id] ?? NaN;
+    rows.subarray(id * SIZE, (id + 1) * SIZE).forEach((x, i) => {
+      sum[i] = (sum[i] ?? 0) + x * scale;
+    });
+  }
   return unit(sum);
 }
 
@@ -101,7 +110,7 @@ const REPLY = 0.4;
 function turnMeaning(user: number[] | null, reply: number[] | null): number[] | null {
   if (!user || !reply) return user ?? reply;
   const [u, r] = [unit(user), unit(reply)];
-  return u && r && unit(u.map((x, i) => x + REPLY * r[i]!));
+  return u && r && unit(u.map((x, i) => x + REPLY * (r[i] ?? NaN)));
 }
 
 /** Give rows that have none their vector, newest first: one user's when `userId` is set, else everyone's. Returns how many. */
@@ -132,7 +141,7 @@ export const embedRows = Effect.fnUntraced(function* <R>(
   const vectors = texts.map((x) => (x.trim() ? (answers.shift() ?? null) : null));
   const given = pending.map((r, i) => ({
     ...r,
-    vector: turnMeaning(vectors[i * 2]!, vectors[i * 2 + 1]!),
+    vector: turnMeaning(vectors[i * 2] ?? null, vectors[i * 2 + 1] ?? null),
   }));
   for (const table of ["facts", "events"]) {
     const rows = given
@@ -202,7 +211,7 @@ export const floorOf = (embedder: Embeds) =>
     const ask = Effect.map(embedder.embed(UNRELATED), (vectors) => {
       const v = vectors.map((x) => x && unit(x)).filter((x) => x !== null);
       const pairs = v.flatMap((a, i) =>
-        v.slice(0, i).map((b) => a.reduce((s, x, k) => s + x * b[k]!, 0)),
+        v.slice(0, i).map((b) => a.reduce((s, x, k) => s + x * (b[k] ?? NaN), 0)),
       );
       return (known = Math.min(
         0.9,
