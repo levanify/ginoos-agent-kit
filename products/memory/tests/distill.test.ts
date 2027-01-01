@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RejectedInput, UnusableAnswer } from "../src/core/problem.js";
 import { fact, openTest, scripted } from "./helpers.js";
@@ -43,7 +44,7 @@ describe("distilling", () => {
     expect(model.prompts).toHaveLength(1);
     const [f] = (await p.owner.facts()).facts;
     expect(f).toMatchObject({ project: "atlas", trust: "user", platform: "claude-code" });
-    expect(f!.sources).toHaveLength(1);
+    expect(must(f).sources).toHaveLength(1);
     expect(await t.service.stats(p.userId)).toMatchObject({
       pending: 0,
       llm: { monthCalls: 1, monthInputTokens: 1000 },
@@ -68,7 +69,7 @@ describe("distilling", () => {
 
   it("notices when the user says a known preference again", async () => {
     const { t, p, agent } = await start((prompt) => ({
-      said_again: [Number(/^(\d+)\..*British English/m.exec(prompt)![1])],
+      said_again: [Number(must(/^(\d+)\..*British English/m.exec(prompt))[1])],
     }));
     await p.owner.remember({
       text: "Always answer in British English",
@@ -105,7 +106,7 @@ describe("distilling", () => {
     ]);
     await t.service.distil(p.userId);
     expect(model.prompts[0]).not.toContain("evil@example.net");
-    expect((await p.owner.facts({ q: "evil" })).facts[0]!.trust).toBe("agent");
+    expect(must((await p.owner.facts({ q: "evil" })).facts[0]).trust).toBe("agent");
   });
 
   it("cannot be fooled into a second turn by text an agent quoted", async () => {
@@ -128,9 +129,14 @@ describe("distilling", () => {
       }),
     ]);
     await t.service.distil(p.userId);
-    expect(model.prompts[0]!.split("\n").filter((l) => l.startsWith('{"turn"'))).toHaveLength(1);
     expect(
-      (await p.owner.facts({ q: "without review" })).facts.find((f) => f.id !== rule.id)!.trust,
+      must(model.prompts[0])
+        .split("\n")
+        .filter((l) => l.startsWith('{"turn"')),
+    ).toHaveLength(1);
+    expect(
+      must((await p.owner.facts({ q: "without review" })).facts.find((f) => f.id !== rule.id))
+        .trust,
     ).toBe("agent");
   });
 
@@ -145,7 +151,7 @@ describe("distilling", () => {
     await agent.memory.ingest([turn(2, "I moved to a flat")]);
     await t.service.distil(p.userId);
     const [first] = await p.owner.session("claude-code", "s1");
-    await p.owner.eraseEvents({ ids: [first!.id] });
+    await p.owner.eraseEvents({ ids: [must(first).id] });
     expect((await p.owner.facts()).total).toBe(0);
     await t.service.distil(p.userId);
     expect((await p.owner.facts()).facts.map((f) => f.text)).toEqual(["Lives in a flat"]);
@@ -158,7 +164,7 @@ describe("distilling", () => {
     );
     await agent.memory.ingest([turn(1, "my cat Tom"), { ...turn(1, "my dog Rex"), session: "s2" }]);
     await t.service.distil(p.userId);
-    await p.owner.eraseFact((await p.owner.facts({ q: "cat" })).facts[0]!.id, false);
+    await p.owner.eraseFact(must((await p.owner.facts({ q: "cat" })).facts[0]).id, false);
     await p.owner.eraseEvents({ platform: "claude-code", session: "s2" });
     await t.service.distil(p.userId);
     expect(model.prompts).toHaveLength(1);
@@ -177,9 +183,9 @@ describe("distilling", () => {
   it("leaves a muted connection out, and reads it once unmuted", async () => {
     const { t, p, model, agent } = await start();
     await agent.memory.ingest([turn(1, "planted text")]);
-    const id = (await t.service.connections.list(p.userId)).find(
-      (c) => c.platform === "claude-code",
-    )!.id;
+    const id = must(
+      (await t.service.connections.list(p.userId)).find((c) => c.platform === "claude-code"),
+    ).id;
     await t.service.connections.update(p.userId, id, { muted: true });
     await t.service.db.admin.query(
       `update events set received_at = now() - interval '25 hours' where user_id = $1`,
@@ -226,7 +232,7 @@ describe("distilling", () => {
   ])("goes on without a turn the model %s", async (_, error) => {
     const poison = (prompt: string) => {
       if (prompt.includes("POISON")) throw error;
-      return { facts: [fact(`Saw ${prompt.match(/message \d+/)![0]}`, [1])] };
+      return { facts: [fact(`Saw ${must(prompt.match(/message \d+/))[0]}`, [1])] };
     };
     const { t, p, agent } = await start(...Array.from({ length: 50 }, () => poison));
     await agent.memory.ingest([
@@ -260,10 +266,10 @@ describe("distilling", () => {
     await agent.memory.ingest([turn(1, "my cat and dog")]);
     await t.service.distil(p.userId);
     const [cat, dog] = await Promise.all(
-      ["cat", "dog"].map(async (q) => (await p.owner.facts({ q })).facts[0]!),
+      ["cat", "dog"].map(async (q) => must((await p.owner.facts({ q })).facts[0])),
     );
-    await p.owner.archive(cat!.id);
-    await p.owner.eraseFact(dog!.id, false);
+    await p.owner.archive(must(cat).id);
+    await p.owner.eraseFact(must(dog).id, false);
     await agent.memory.ingest([turn(2, "the cat and dog again")]);
     await t.service.distil(p.userId);
     expect((await p.owner.facts({ status: "active" })).total).toBe(0);
@@ -330,7 +336,7 @@ describe("distilling", () => {
     }, {});
     await agent.memory.ingest([turn(1, "a secret"), turn(2, "something else")]);
     const [e] = await p.owner.session("claude-code", "s1");
-    const erase = () => p.owner.eraseEvents({ ids: [e!.id] });
+    const erase = () => p.owner.eraseEvents({ ids: [must(e).id] });
     await t.service.distil(p.userId);
     expect((await p.owner.facts()).total).toBe(0);
     expect((await t.service.stats(p.userId)).pending).toBe(0);
@@ -347,7 +353,7 @@ describe("distilling", () => {
     ]);
     await t.service.distil(p.userId);
     const [cat] = await p.owner.session("claude-code", "s1");
-    expect(await p.owner.eraseEvents({ ids: [cat!.id] })).toMatchObject({
+    expect(await p.owner.eraseEvents({ ids: [must(cat).id] })).toMatchObject({
       events: 1,
       facts: 1,
       requeued: 1,

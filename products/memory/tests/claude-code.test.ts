@@ -1,7 +1,9 @@
 /** One conversation of Claude Code comes in twice: turn by turn from its hooks, and later from its transcript. Both have to agree on what a turn is. */
+
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { Stream } from "effect";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { connect } from "../src/adapters/connect.js";
@@ -149,7 +151,7 @@ it.each(
 it("a conversation that was erased stays erased, also the part that no hook had seen", async () => {
   for (const story of [
     ...Object.values(STORIES),
-    [...STORIES["every prompt was answered"]!, { prompt: "call Dr Okapi" }],
+    [...must(STORIES["every prompt was answered"]), { prompt: "call Dr Okapi" }],
   ]) {
     const { owner, bring } = await play(story, false);
     await owner.eraseEvents({ platform: "claude-code", session: SESSION });

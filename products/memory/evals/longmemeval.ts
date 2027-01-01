@@ -11,6 +11,7 @@
  * model and measures retrieval only: the share of questions where the right conversations are among the
  * first k. The baseline is what Postgres does on its own, with the same data and the same question.
  */
+
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { Effect, Exit, Scope } from "effect";
@@ -18,6 +19,7 @@ import { crossEncoder } from "../src/core/cross-encoder.js";
 import { logTo } from "../src/core/problem.js";
 import { Service } from "../src/runtime.js";
 import { heldOut, load, nobody, turnsOf, type Question } from "./data.js";
+import { must } from "./must.js";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -30,7 +32,7 @@ const { values, positionals } = parseArgs({
     part: { type: "string", default: "1/1" },
   },
 });
-const questions = load(positionals[0]!).filter((_, i) => i % Number(values.every) === 0);
+const questions = load(must(positionals[0])).filter((_, i) => i % Number(values.every) === 0);
 const KS = [1, 3, 5, 10];
 
 /** What one question showed. */
@@ -109,7 +111,7 @@ async function one(q: Question): Promise<Result> {
 
   const unasked = (query: string) => memory.recall({ query, mode: "auto", budget: 500 });
   const own = await unasked(q.question);
-  const stranger = questions[(questions.indexOf(q) + 1) % questions.length]!;
+  const stranger = must(questions[(questions.indexOf(q) + 1) % questions.length]);
   const other = await unasked(stranger.question);
   const long = turnsOf(stranger)
     .map((t) => t.user)
@@ -128,9 +130,9 @@ async function one(q: Question): Promise<Result> {
     turns: turns.length,
     latency,
     tokens: found.text.length / 4,
-    ours: [...new Set(found.items.map((i) => sessionOf.get(i.id)!))],
+    ours: [...new Set(found.items.map((i) => must(sessionOf.get(i.id))))],
     plain: [...new Set(base.rows.map((r) => r.session))],
-    own: own.items.some((i) => q.answer_session_ids.includes(sessionOf.get(i.id)!)),
+    own: own.items.some((i) => q.answer_session_ids.includes(must(sessionOf.get(i.id)))),
     other: other.items.length ? other.text.length / 4 : null,
     long: long !== undefined && (await unasked(long)).items.length > 0,
   };
@@ -167,21 +169,21 @@ function score(sessions: (r: Result) => string[]): Map<string, Tally> {
     ]) {
       const t =
         into.get(group) ??
-        into.set(group, { n: 0, any: KS.map(() => 0), all: KS.map(() => 0) }).get(group)!;
+        must(into.set(group, { n: 0, any: KS.map(() => 0), all: KS.map(() => 0) }).get(group));
       t.n++;
-      KS.forEach((k, i) => {
+      const hits = KS.map((k) => {
         const top = new Set(sessions(r).slice(0, k));
-        const hits = q.answer_session_ids.filter((s) => top.has(s)).length;
-        if (hits) t.any[i]!++;
-        if (hits === q.answer_session_ids.length) t.all[i]!++;
+        return q.answer_session_ids.filter((s) => top.has(s)).length;
       });
+      t.any = t.any.map((n, i) => n + (hits[i] ? 1 : 0));
+      t.all = t.all.map((n, i) => n + (hits[i] === q.answer_session_ids.length ? 1 : 0));
     }
   return into;
 }
 
 const pct = (n: number, of = done.length) => `${((100 * n) / of).toFixed(1)}`.padStart(6);
 const quantile = (xs: number[], p: number) =>
-  xs.toSorted((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))]!;
+  must(xs.toSorted((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))]);
 console.log(
   `${done.length} of ${questions.length} questions, ${done.reduce((n, { r }) => n + r.turns, 0)} turns, ${((Date.now() - started) / 1000).toFixed(0)} s in this process${reranker ? `, reranked with ${reranker.name}` : ""}\n`,
 );

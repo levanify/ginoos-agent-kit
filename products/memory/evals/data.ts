@@ -1,7 +1,9 @@
 /** LongMemEval-S as turns that the memory can take in. */
+
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { justMe } from "@agent-access/client";
+import { must } from "./must.js";
 
 export interface Question {
   question_id: string;
@@ -55,7 +57,7 @@ const time = (s: string) =>
   ).getTime();
 /** When a conversation took place, had the question been asked today. Without this, "two weeks ago" means nothing. */
 export const heldOn = (q: Question, i: number): Date =>
-  new Date(Date.now() - time(q.question_date) + time(q.haystack_dates[i]!));
+  new Date(Date.now() - time(q.question_date) + time(must(q.haystack_dates[i])));
 
 /** Whether a text holds, nearly word for word, every message the answer rests on: 70% of each one's runs of four words. */
 export function holdsEvidence(q: Question, text: string): boolean {
@@ -83,13 +85,13 @@ export function turnsOf(q: Question): Turn[] {
       for (const m of session) {
         if (m.role === "user" || !out.length)
           out.push({
-            session: q.haystack_session_ids[i]!,
+            session: must(q.haystack_session_ids[i]),
             turn: String(out.length),
             user: "",
             assistant: "",
             at: at(i, session.length, out.length),
           });
-        const last = out.at(-1)!;
+        const last = must(out.at(-1));
         last[m.role] += (last[m.role] ? "\n" : "") + m.content;
       }
       return out;

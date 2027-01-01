@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import pg from "pg";
@@ -111,7 +112,7 @@ it("refuses a database that a newer version has changed", async () => {
 const server = process.env.TEST_DATABASE_URL;
 describe.runIf(server)("hosted: a login that only owns its database, behind a pooler", () => {
   it("lets several copies start at once, also where another database of the server made the role already", async () => {
-    const databases = [await hostedDatabase(server!), await hostedDatabase(server!)];
+    const databases = [await hostedDatabase(must(server)), await hostedDatabase(must(server))];
     try {
       const copies = await Promise.all(
         databases.flatMap(({ url }) => [url, url, url, url]).map((url) => openDb(url)),
@@ -142,12 +143,12 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
   });
 
   it("starts with a second login once that may use the role", async () => {
-    const d = await hostedDatabase(server!);
+    const d = await hostedDatabase(must(server));
     const login = `${new URL(d.direct).pathname.slice(1)}_login`;
     try {
       await (await openDb(d.url)).close();
       await run(
-        server!,
+        must(server),
         `create role ${login} login createrole password 'test'`,
         `create database ${login} owner ${login}`,
       );
@@ -156,14 +157,14 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
         username: login,
       }).href;
       await run(
-        Object.assign(new URL(server!), { pathname: `/${login}` }).href,
+        Object.assign(new URL(must(server)), { pathname: `/${login}` }).href,
         "create extension vector",
       );
       await expect(openDb(theirs)).rejects.toThrow(
         'permission denied to grant role "agent_memory_app"',
       );
       // As docs/self-hosting.md says.
-      await run(server!, `grant agent_memory_app to ${login} with admin option`);
+      await run(must(server), `grant agent_memory_app to ${login} with admin option`);
       const db = await openDb(theirs);
       expect(
         await db.asUser(ID, async (sql) => (await sql.query("select current_user as who")).rows),
@@ -172,7 +173,7 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
     } finally {
       await d.close();
       await run(
-        server!,
+        must(server),
         `drop database if exists ${login} with (force)`,
         `drop role if exists ${login}`,
       );
@@ -180,7 +181,7 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
   });
 
   it("opens five connections at most, or as many as it is told", async () => {
-    const d = await hostedDatabase(server!);
+    const d = await hostedDatabase(must(server));
     try {
       for (const pool of [undefined, 2]) {
         const db = await openDb(d.direct, { pool });
@@ -189,8 +190,13 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
             db.asUser(
               ID,
               async (sql) =>
-                (await sql.query<{ pid: number }>("select pg_backend_pid() as pid, pg_sleep(0.05)"))
-                  .rows[0]!.pid,
+                must(
+                  (
+                    await sql.query<{ pid: number }>(
+                      "select pg_backend_pid() as pid, pg_sleep(0.05)",
+                    )
+                  ).rows[0],
+                ).pid,
             ),
           ),
         );
@@ -203,7 +209,7 @@ describe.runIf(server)("hosted: a login that only owns its database, behind a po
   });
 
   it("would be stopped by the pooler of these tests if it needed a session", async () => {
-    const d = await hostedDatabase(server!);
+    const d = await hostedDatabase(must(server));
     const ask = async (query: string | pg.QueryConfig, options: pg.ClientConfig = {}) => {
       const client = new pg.Client({ connectionString: d.url, ...options });
       client.on("error", () => {});

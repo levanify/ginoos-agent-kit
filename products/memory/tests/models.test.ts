@@ -1,5 +1,6 @@
 /** The two provider formats, against a stand-in for the network. */
 
+import { must } from "@agent-kit/testing";
 import { Effect, Result } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { distillerFrom, embedderFrom, modelsFrom } from "../src/core/models.js";
@@ -97,8 +98,8 @@ it("uses the key as it is now, so a program can renew it while memory runs insid
   );
   for (const key of ["first", "renewed"]) {
     env.OPENAI_API_KEY = key;
-    await Effect.runPromise(distiller!.complete(ask));
-    await Effect.runPromise(embedder!.embed(["a"]));
+    await Effect.runPromise(must(distiller).complete(ask));
+    await Effect.runPromise(must(embedder).embed(["a"]));
   }
   expect(asked.map((x) => x.headers.authorization)).toEqual([
     "Bearer first",

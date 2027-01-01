@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryClient, MemoryHttpError } from "../src/client/index.js";
 import { VERSION } from "../src/version.js";
@@ -91,10 +92,10 @@ describe("REST", () => {
       sessions: [{ platform: "codex", session: "s", turns: 3, title: "question 1" }],
     });
     const [first, second] = await agent.sessionEvents("codex", "s", { limit: 2 });
-    expect(await agent.get(second!.id)).toMatchObject({
+    expect(await agent.get(must(second).id)).toMatchObject({
       type: "event",
       event: { user: "question 2" },
-      before: [{ id: first!.id }],
+      before: [{ id: must(first).id }],
       after: [{ user: "question 3" }],
     });
 
@@ -122,7 +123,7 @@ describe("REST", () => {
         facts: [{ text: "Lives in Lisbon" }],
       }),
     ).toEqual({ stored: 1, duplicates: 0, erased: 0, facts: 1 });
-    expect(await owner.eraseEvent(first!.id)).toEqual({
+    expect(await owner.eraseEvent(must(first).id)).toEqual({
       events: 1,
       facts: 0,
       requeued: 0,

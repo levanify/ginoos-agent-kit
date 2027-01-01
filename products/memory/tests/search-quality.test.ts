@@ -3,6 +3,7 @@
  * not pass unnoticed. It is far too small to tune on: use evals/ for that, and only move a floor here
  * after a run there says the change is an improvement.
  */
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 import { openTest } from "./helpers.js";
 
@@ -204,9 +205,11 @@ it("finds what was said, and keeps quiet when nothing was asked of it", async ()
     let all = 0;
     for (const [question, ...wanted] of QUESTIONS) {
       const found = [
-        ...new Set((await owner.recall({ query: question })).items.map((i) => titles.get(i.id)!)),
+        ...new Set(
+          (await owner.recall({ query: question })).items.map((i) => must(titles.get(i.id))),
+        ),
       ];
-      if (wanted.includes(found[0]!)) first++;
+      if (wanted.includes(must(found[0]))) first++;
       if (wanted.every((w) => found.slice(0, 5).includes(w))) all++;
       else
         missed.push(`${question} wanted ${wanted.join(", ")}, got ${found.slice(0, 5).join(", ")}`);

@@ -1,4 +1,5 @@
 /** Who sees what, and that what was erased is gone. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fact, openTest, scripted } from "./helpers.js";
 
@@ -24,7 +25,8 @@ describe("spaces, muting and people", () => {
     await home.memory.ingest([turn(2, "what is for dinner")]);
     expect((await home.memory.brief()).text).not.toContain("WORKSECRET");
     const a = await home.memory.remember({ text: "The lynx report is due" });
-    const score = async (q: string) => (await home.memory.recall({ query: q })).items[0]!.score;
+    const score = async (q: string) =>
+      must((await home.memory.recall({ query: q })).items[0]).score;
     const before = await score("lynx");
     await work.memory.ingest(
       Array.from({ length: 5 }, (_, i) => turn(`w${i}`, `lynx number ${i}`)),
@@ -74,7 +76,7 @@ describe("spaces, muting and people", () => {
     expect((await home.memory.facts()).total).toBe(0);
     expect((await home.memory.sessions()).total).toBe(0);
     expect(await home.memory.session("codex", "s1")).toEqual([]);
-    await expect(home.memory.open(e!.id)).rejects.toThrow(/No such/);
+    await expect(home.memory.open(must(e).id)).rejects.toThrow(/No such/);
     await expect(home.memory.open(f.id)).rejects.toThrow(/No such/);
     await expect(home.memory.archive(f.id)).rejects.toThrow(/No such/);
     const both = await p.connect("assistant", {
@@ -205,11 +207,11 @@ describe("erasing", () => {
     const f = await p.owner.remember({ text: "Salary is 100" });
     await t.service.db.admin.query(
       "insert into fact_sources (user_id, fact_id, event_id) values ($1, $2, $3)",
-      [p.userId, f.id, e!.id],
+      [p.userId, f.id, must(e).id],
     );
     const edited = await p.owner.revise(f.id, { text: "Salary is 120" });
-    expect(edited.sources).toEqual([e!.id]);
-    await p.owner.eraseEvents({ ids: [e!.id] });
+    expect(edited.sources).toEqual([must(e).id]);
+    await p.owner.eraseEvents({ ids: [must(e).id] });
     expect((await p.owner.facts()).total).toBe(0);
   });
 

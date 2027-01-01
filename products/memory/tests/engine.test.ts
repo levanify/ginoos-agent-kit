@@ -1,4 +1,5 @@
 /** What is kept of a conversation, and the facts on top of it. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clean } from "../src/core/text.js";
 import { Forbidden } from "../src/errors.js";
@@ -69,7 +70,7 @@ describe("capture", () => {
     await a.memory.ingest([turn(1, "do it", "Started. Finished the zebra migration.")]);
     await a.memory.ingest([turn(1, "do it", "Started.")]);
     const [e] = await p.owner.session("claude-code", "s1");
-    expect(e!.assistant).toContain("zebra");
+    expect(must(e).assistant).toContain("zebra");
     expect((await a.memory.recall({ query: "zebra" })).items).toHaveLength(1);
   });
 
@@ -84,9 +85,9 @@ describe("capture", () => {
       ),
     ]);
     const [e] = await p.owner.session("claude-code", "s1");
-    expect(e!.user).not.toMatch(/giraffe|a1B2|\u0000/);
-    expect(e!.user).toContain("[redacted api key]");
-    expect(e!.assistant).not.toContain("hunter2");
+    expect(must(e).user).not.toMatch(/giraffe|a1B2|\u0000/);
+    expect(must(e).user).toContain("[redacted api key]");
+    expect(must(e).assistant).not.toContain("hunter2");
   });
 
   it("takes the same time per character however hostile the text", async () => {
@@ -249,7 +250,7 @@ describe("facts and the brief", () => {
       await a.memory.ingest([turn(1, "compare databases", answer)]);
     const events = await p.owner.session("claude-code", "s1");
     expect(events).toHaveLength(1);
-    expect(events[0]!.assistant).toBe(`${first}\n\n${last}`);
+    expect(must(events[0]).assistant).toBe(`${first}\n\n${last}`);
     expect((await a.memory.recall({ query: "cockroachdb" })).items).toHaveLength(1);
   });
 
@@ -257,7 +258,9 @@ describe("facts and the brief", () => {
     const p = await t.person();
     const agents = await Promise.all(["codex", "cursor", "claude-code"].map((x) => p.connect(x)));
     await Promise.all(
-      Array.from({ length: 24 }, (_, i) => agents[i % 3]!.memory.remember({ text: "Uses pnpm" })),
+      Array.from({ length: 24 }, (_, i) =>
+        must(agents[i % 3]).memory.remember({ text: "Uses pnpm" }),
+      ),
     );
     expect((await p.owner.facts()).total).toBe(1);
   });
@@ -336,7 +339,7 @@ describe("facts and the brief", () => {
     const gone = await p.owner.remember({ text: "Has a cat" });
     await p.owner.archive(gone.id);
     const [, second] = await p.owner.session("claude-code", "s1");
-    await p.owner.eraseEvents({ ids: [second!.id] });
+    await p.owner.eraseEvents({ ids: [must(second).id] });
     await t.service.db.admin.query(`update events set distilled_at = now() where user_id = $1`, [
       p.userId,
     ]);

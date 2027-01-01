@@ -1,4 +1,5 @@
 /** The program itself, started and stopped as a person would, in a home folder of its own. */
+
 import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
@@ -13,6 +14,7 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { beforeAll, expect, test } from "vitest";
 import { connectionFor } from "../src/adapters/home.js";
@@ -50,7 +52,7 @@ async function elsewhere(me: object): Promise<{ url: string; close: () => void }
 /** A home folder of somebody, with a database in it unless it is `empty`, which takes the first start a second more. */
 function computer(empty = false) {
   const home = mkdtempSync(join(tmpdir(), "am-cli-"));
-  const env = { PATH: process.env.PATH!, HOME: home, AGENT_MEMORY_HOME: join(home, "m") };
+  const env = { PATH: must(process.env.PATH), HOME: home, AGENT_MEMORY_HOME: join(home, "m") };
   if (!empty) {
     mkdirSync(join(home, "m/data"), { recursive: true, mode: 0o700 });
     execFileSync("tar", ["-xf", TEMPLATE, "-C", join(home, "m/data")], { stdio: "ignore" });
@@ -68,7 +70,7 @@ function computer(empty = false) {
         (e, stdout, stderr) =>
           resolve({ code: e ? Number(e.code ?? 1) : 0, text: stdout + stderr }),
       );
-      child.stdin!.end(input);
+      must(child.stdin).end(input);
     });
   const ownerKey = () => readFileSync(join(home, "m/owner-key"), "utf8").trim();
   return {
@@ -238,7 +240,7 @@ it("brings back the same server after a restart: a local model stays local", asy
   const port = await freePort();
   const asked: string[] = [];
   const model = createHttpServer((req, res) => {
-    asked.push(req.url!);
+    asked.push(must(req.url));
     req.resume().on("end", () =>
       res.setHeader("content-type", "application/json").end(
         JSON.stringify({
@@ -281,7 +283,7 @@ it("does not take the address of a model from whatever app a hook runs in", asyn
   const port = await freePort();
   const asked: string[] = [];
   const stranger = createHttpServer((req, res) => {
-    asked.push(req.url!);
+    asked.push(must(req.url));
     res.writeHead(500).end();
   });
   await new Promise<void>((done) => {
@@ -357,7 +359,7 @@ it("says how many turns wait", async ({ here: { home, run } }) => {
     writeFileSync(
       join(
         home,
-        `m/spool/cursor.${connectionFor("cursor", { AGENT_MEMORY_HOME: join(home, "m") })!.memory}.${i}.json`,
+        `m/spool/cursor.${must(connectionFor("cursor", { AGENT_MEMORY_HOME: join(home, "m") })).memory}.${i}.json`,
       ),
       "{}",
     );

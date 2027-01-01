@@ -1,6 +1,8 @@
 /** Who reaches which memory: one's own, one's own in an organization, and what an agent was allowed. */
+
 import { fileURLToPath } from "node:url";
 import { AccessError, justMe, type People } from "@agent-access/client";
+import { must } from "@agent-kit/testing";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MemoryClient, signIn } from "../src/client/index.js";
 import { UnusableAnswer } from "../src/core/problem.js";
@@ -21,7 +23,7 @@ const credits: People["credits"] = {
   settle: async ({ id, credits: came }) => {
     const wrong = lost.shift();
     if (wrong) throw wrong;
-    taken[Number(id)]!.settled = came;
+    must(taken[Number(id)]).settled = came;
     return { available: null };
   },
 };
@@ -67,17 +69,17 @@ describe("memories", () => {
       [null, studio, side].map(async (o) => (await (await p.at(o)).connect("codex")).token),
     );
     for (const [i, word] of ["private", "studio", "side"].entries()) {
-      await agent(tokens[i]!).ingest(turn(1, `the ${word} ocelot`));
-      await agent(tokens[i]!).remember(`The ${word} plan`);
+      await agent(must(tokens[i])).ingest(turn(1, `the ${word} ocelot`));
+      await agent(must(tokens[i])).remember(`The ${word} plan`);
     }
     for (const [i, word] of ["private", "studio", "side"].entries()) {
-      const { text } = await agent(tokens[i]!).recall("ocelot plan");
+      const { text } = await agent(must(tokens[i])).recall("ocelot plan");
       expect(text).toContain(`${word} ocelot`);
-      expect((await agent(tokens[i]!).listFacts()).facts.map((f) => f.text)).toEqual([
+      expect((await agent(must(tokens[i])).listFacts()).facts.map((f) => f.text)).toEqual([
         `The ${word} plan`,
       ]);
-      expect(text.match(/private|studio|side/g)!.every((w) => w === word)).toBe(true);
-      expect((await agent(tokens[i]!).brief()).text).toContain(`The ${word} plan`);
+      expect(must(text.match(/private|studio|side/g)).every((w) => w === word)).toBe(true);
+      expect((await agent(must(tokens[i])).brief()).text).toContain(`The ${word} plan`);
     }
     expect((await as(p).listFacts()).facts.map((f) => f.text)).toEqual(["The private plan"]);
     expect((await as(p, studio).listFacts()).facts.map((f) => f.text)).toEqual(["The studio plan"]);
@@ -91,7 +93,7 @@ describe("memories", () => {
     // An id from another memory is as good as one that never was.
     const [secret] = (await as(p).listFacts()).facts;
     for (const token of tokens.slice(1))
-      await expect(agent(token).get(secret!.id)).rejects.toMatchObject({ status: 404 });
+      await expect(agent(token).get(must(secret).id)).rejects.toMatchObject({ status: 404 });
     // In the same organization, and still nobody else's.
     expect((await as(other, studio).listFacts()).total).toBe(0);
     expect(
@@ -135,12 +137,14 @@ describe("memories", () => {
     await expect(agent(token).recall("lynx")).rejects.toMatchObject({ status: 401 });
     await expect(as(p, studio).stats()).rejects.toMatchObject({ status: 404 });
     // Nobody asks here, so the work itself has to notice.
-    const { userId } = (
-      await t.service.db.admin.query<{ userId: string }>(
-        'select id as "userId" from users where person = $1 and organization = $2',
-        [p.id, studio],
-      )
-    ).rows[0]!;
+    const { userId } = must(
+      (
+        await t.service.db.admin.query<{ userId: string }>(
+          'select id as "userId" from users where person = $1 and organization = $2',
+          [p.id, studio],
+        )
+      ).rows[0],
+    );
     model = scripted({ facts: [fact("A deal", [1])] });
     await expect(t.service.distil(userId)).rejects.toThrow(/no longer in the organization/);
     expect(model.prompts).toEqual([]);
@@ -297,7 +301,7 @@ describe("a server that one person has to themselves", () => {
       web,
       me,
       by: (platform?: string) =>
-        new MemoryClient({ url: origin, token: key!, platform, fetch: via(web) }),
+        new MemoryClient({ url: origin, token: must(key), platform, fetch: via(web) }),
     };
   };
 

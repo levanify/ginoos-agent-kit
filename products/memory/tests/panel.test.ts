@@ -1,5 +1,7 @@
 /** The panel in a real browser. The chat around it is a stand-in, and in the last tests the server is not. */
+
 import { showPanel, type ToolCall } from "@agent-kit/product/testing";
+import { must } from "@agent-kit/testing";
 import type { Client } from "@modelcontextprotocol/client";
 import type { Browser, FrameLocator } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -27,8 +29,9 @@ const unconfirmed = {
 /** The page as a chat gets it: the address stands at the tool, and the server gives what is there. */
 async function pageFor(client: Client): Promise<string> {
   const { tools } = await client.listTools();
-  const uri = (tools.find((x) => x.name === "recall")!._meta!["ui"] as { resourceUri: string })
-    .resourceUri;
+  const uri = (
+    must(must(tools.find((x) => x.name === "recall"))._meta)["ui"] as { resourceUri: string }
+  ).resourceUri;
   const [page] = (await client.readResource({ uri })).contents;
   expect(page).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
   return (page as { text: string }).text;
@@ -135,11 +138,11 @@ it("remembers, finds, opens and forgets a fact on the real server", async () => 
     expect(fact).toMatchObject({ text: "Prefers oolong tea", status: "active", trust: "agent" });
     await frame.getByLabel("Search personal memory").fill("oolong");
     await press(frame, "Recall");
-    await press(frame, `Review ${fact!.id}`);
+    await press(frame, `Review ${must(fact).id}`);
     await press(frame, "Forget");
     await press(frame, "Confirm forget");
     await frame.getByText(/^Forgotten\./).waitFor();
-    expect(((await owner.open(fact!.id)) as { fact: object }).fact).toMatchObject({
+    expect(((await owner.open(must(fact).id)) as { fact: object }).fact).toMatchObject({
       status: "archived",
     });
   });

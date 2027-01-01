@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { describe, expect, it } from "vitest";
 import { folder, run, zip } from "./helpers.js";
 
@@ -163,7 +164,7 @@ describe("chatgpt", () => {
       "chatgpt",
       folder({ "conversations.json": JSON.stringify(many) }),
     );
-    expect(batches.map((b) => b.events!.length)).toEqual([100, 100, 50]);
+    expect(batches.map((b) => must(b.events).length)).toEqual([100, 100, 50]);
   });
 });
 
@@ -279,7 +280,7 @@ describe("claude", () => {
       "Drinks sencha every morning",
       "Dislikes black tea a lot",
     ]);
-    expect(facts[1]!.since).toEqual(new Date("2026-04-01T00:00:00Z"));
+    expect(must(facts[1]).since).toEqual(new Date("2026-04-01T00:00:00Z"));
   });
 
   it("reads the memory export", async () => {

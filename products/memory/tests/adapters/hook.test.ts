@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { connect } from "../../src/adapters/connect.js";
 import { connectionFor } from "../../src/adapters/home.js";
@@ -60,12 +61,12 @@ describe.each(HOST_IDS)("%s", (host) => {
     const start = JSON.parse(await run(host, "start", s.events.start));
     expect(s.injected.start(start)).toBe(server.brief.text);
     expect(server.calls[0]).toMatchObject({ auth: `Bearer token-${host}`, platform: host });
-    expect(server.calls[0]!.path).toContain("project=web-shop");
+    expect(must(server.calls[0]).path).toContain("project=web-shop");
 
     const prompt = await run(host, "prompt", s.events.prompt);
     if (s.injected.prompt) {
       expect(s.injected.prompt(JSON.parse(prompt))).toBe(server.recall.text);
-      expect(server.calls.at(-1)!.body).toMatchObject({
+      expect(must(server.calls.at(-1)).body).toMatchObject({
         query: PROMPT,
         mode: "auto",
         exclude: ["f_1"],
@@ -108,7 +109,7 @@ describe.each(HOST_IDS)("%s", (host) => {
     });
     await run(host, "prompt", next(s.events.prompt));
     if (s.injected.prompt)
-      expect(server.calls.findLast((c) => c.path === "/v1/recall")!.body.exclude).toEqual([
+      expect(must(server.calls.findLast((c) => c.path === "/v1/recall")).body.exclude).toEqual([
         "f_1",
         "f_2",
       ]);
@@ -149,7 +150,7 @@ describe.each(HOST_IDS)("%s", (host) => {
     for (const [event, payload] of Object.entries(s.events))
       expect(await run(host, event, payload)).toBe("");
     expect(spooled()).toHaveLength(1);
-    expect(statSync(join(memory(), "spool", spooled()[0]!)).mode & 0o777).toBe(0o600);
+    expect(statSync(join(memory(), "spool", must(spooled()[0]))).mode & 0o777).toBe(0o600);
     server.mode = "ok";
     await run(host, "start", s.events.start);
     expect([...server.turns.values()]).toEqual([
@@ -250,7 +251,8 @@ describe("staying out of the way", () => {
       for (const [, names, from] of readFileSync(file, "utf8").matchAll(
         /^(?:import|export)\s+(?!type\b)([^;]*?)\s*from '([^']+)'/gm,
       )) {
-        if (names && from!.startsWith(".")) visit(join(file, "..", from!.replace(/\.js$/, ".ts")));
+        if (names && must(from).startsWith("."))
+          visit(join(file, "..", must(from).replace(/\.js$/, ".ts")));
         else expect(from).toMatch(/^node:/);
       }
     };
@@ -387,7 +389,7 @@ describe("what is saved", () => {
         join(
           memory(),
           "spool",
-          `claude-code.${connectionFor("claude-code", env)!.memory}.${i}.json`,
+          `claude-code.${must(connectionFor("claude-code", env)).memory}.${i}.json`,
         ),
         JSON.stringify({ session: "s", turn: `${i}`, user: "x" }),
       );
@@ -502,7 +504,7 @@ it("still sends what waits after connecting again with the same key, now that th
   };
   const known = { url: server.url, token: "key", memory: "mine", home };
   connect("codex", { url: server.url, token: "key", home });
-  const before = connectionFor("codex", env)!.memory;
+  const before = must(connectionFor("codex", env)).memory;
   server.mode = "error";
   await say("one");
   connect("codex", { ...known, dryRun: true });
@@ -513,7 +515,7 @@ it("still sends what waits after connecting again with the same key, now that th
   const turn = { session: "one", turn: "one", user: "Said one" };
   enqueue(
     "codex",
-    connectionFor("codex", env)!.memory,
+    must(connectionFor("codex", env)).memory,
     { ...turn, assistant: "the new file" },
     env,
   );

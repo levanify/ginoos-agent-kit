@@ -1,4 +1,5 @@
 /** What a search finds, and how much of it an agent gets. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { wordPrefix } from "../src/core/access.js";
 import { RejectedInput } from "../src/core/problem.js";
@@ -29,7 +30,7 @@ describe("recall", () => {
     ]);
     expect((await a.memory.recall({ query: "东京" })).items).toHaveLength(1);
     expect((await a.memory.recall({ query: "config" })).text).toContain("parseConfigFile");
-    expect((await a.memory.recall({ query: "billing migration" })).items[0]!.text).toContain(
+    expect(must((await a.memory.recall({ query: "billing migration" })).items[0]).text).toContain(
       "migrating",
     );
   });
@@ -54,7 +55,7 @@ describe("recall", () => {
     const p = await t.person();
     const a = await p.connect("codex");
     await a.memory.ingest([turn(1, "the walrus deploy key lives in vault")]);
-    const seen = (await a.memory.recall({ query: "walrus" })).items[0]!.id;
+    const seen = must((await a.memory.recall({ query: "walrus" })).items[0]).id;
     expect((await a.memory.recall({ query: "walrus", session: "s1" })).items).toHaveLength(0);
     expect((await a.memory.recall({ query: "walrus", exclude: [seen] })).items).toHaveLength(0);
   });
@@ -69,7 +70,7 @@ describe("recall", () => {
       ),
     );
     const r = await a.memory.recall({ query: "narwhal budget", budget: 500 });
-    expect(r.items[0]!.text).toContain("narwhal");
+    expect(must(r.items[0]).text).toContain("narwhal");
     expect(r.text.length / 4).toBeLessThan(700);
   });
 
@@ -87,7 +88,7 @@ describe("recall", () => {
       items: [found],
       text,
     } = await a.memory.recall({ query: "narwhal tour", limit: 1 });
-    expect(found!.around).toBe("My sister Ines comes along / We need a car with four seats");
+    expect(must(found).around).toBe("My sister Ines comes along / We need a car with four seats");
     expect(text).toContain("My sister Ines comes along");
     expect(text).not.toMatch(/PASTED|allergic|reply about cars/);
   });
@@ -161,13 +162,13 @@ describe("recall", () => {
         turn(2, "the vehicle needs new tyres"),
       ]);
       await s.service.embedPending();
-      expect((await a.memory.recall({ query: "how old is my puppy" })).items[0]!.text).toContain(
-        "Biscuit",
-      );
+      expect(
+        must((await a.memory.recall({ query: "how old is my puppy" })).items[0]).text,
+      ).toContain("Biscuit");
       const long = await p.connect("cursor");
       await long.memory.ingest([turn(5, "TOOLONG for the provider"), turn(6, "pizza for lunch")]);
       await s.service.embedPending();
-      expect((await a.memory.recall({ query: "food" })).items[0]!.text).toContain("pizza");
+      expect(must((await a.memory.recall({ query: "food" })).items[0]).text).toContain("pizza");
       up = false;
       expect((await a.memory.recall({ query: "labrador" })).items).toHaveLength(1);
     } finally {
@@ -213,7 +214,7 @@ describe("recall", () => {
     await a.memory.ingest([
       { session: "new", turn: "1", user: "atlas atlas atlas", assistant: "" },
     ]);
-    expect((await a.memory.recall({ query: "atlas" })).items[0]!.text).toContain(
+    expect(must((await a.memory.recall({ query: "atlas" })).items[0]).text).toContain(
       "atlas atlas atlas",
     );
     expect(

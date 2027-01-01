@@ -1,6 +1,8 @@
 /** What agents get over MCP, what Agent Kit was promised, and what Agent Access is told. */
+
 import { fileURLToPath } from "node:url";
 import { checkContract } from "@agent-kit/product/check";
+import { must } from "@agent-kit/testing";
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Scope } from "../src/types.js";
@@ -15,7 +17,7 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 const TRACE = "0c6d5a4e-3f0b-4f6e-9d0a-1f2e3d4c5b6a";
-const said = (r: unknown) => (r as { content: { text: string }[] }).content[0]!.text;
+const said = (r: unknown) => must((r as { content: { text: string }[] }).content[0]).text;
 const kitOf = (r: { _meta?: Record<string, unknown> | undefined }) => r._meta?.["kit"];
 /** Somebody in an organization, and an agent of theirs that signed in as a chat does. Outside one, nothing is reported. */
 async function inOrganization(scopes: Scope[] = ["read", "write"], headers = {}) {
@@ -43,16 +45,16 @@ it("three tools share one memory with everything else", async () => {
   ]);
   const c = await connectMcp(app, (await p.connect("chatgpt", { channel: "mcp" })).token);
   expect((await c.listTools()).tools.map((x) => x.name)).toEqual(["recall", "remember", "forget"]);
-  expect(c.getInstructions()!.slice(0, 512)).toContain("call recall with no arguments");
+  expect(must(c.getInstructions()).slice(0, 512)).toContain("call recall with no arguments");
   const found = said(await c.callTool({ name: "recall", arguments: { query: "heron release" } }));
   expect(found).toContain("9 June");
-  const id = found.match(/e_\w+/)![0];
+  const id = must(found.match(/e_\w+/))[0];
   expect(said(await c.callTool({ name: "recall", arguments: { id } }))).toContain(">> ");
   const result = await c.callTool({
     name: "remember",
     arguments: { text: "Prefers metric units", kind: "preference" },
   });
-  const fact = said(result).match(/f_\w+/)![0];
+  const fact = must(said(result).match(/f_\w+/))[0];
   expect(result.structuredContent).toEqual({
     version: 1,
     personal: true,

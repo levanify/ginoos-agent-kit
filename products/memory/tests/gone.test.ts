@@ -1,5 +1,7 @@
 /** What was erased, forgotten or muted stays away, by whatever way it comes back. And nothing else goes with it. */
+
 import { createServer } from "node:http";
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Memory } from "../src/runtime.js";
 import type { SavedRecord } from "../src/types.js";
@@ -51,8 +53,8 @@ describe("a forgotten fact", () => {
     const [stammer, paris] = await Promise.all(
       lines.map((text) => p.owner.remember({ text }, file)),
     );
-    await p.owner.archive(stammer!.id);
-    await p.owner.revise(paris!.id, { text: "Lives in Rome" });
+    await p.owner.archive(must(stammer).id);
+    await p.owner.revise(must(paris).id, { text: "Lives in Rome" });
     const heron = await p.owner.remember({ text: "Works at Heron" });
     expect(await memory.remember({ text: "Works at Egret", replaces: [heron.id] })).toMatchObject({
       status: "disputed",
@@ -77,7 +79,7 @@ it("what was replaced or forgotten in one project is not gone in another, by imp
   const [a] = await Promise.all(
     ["a", "b"].map((project) => p.owner.remember({ text: "Uses pnpm", project })),
   );
-  await p.owner.remember({ text: "Uses yarn", project: "a", replaces: [a!.id] });
+  await p.owner.remember({ text: "Uses yarn", project: "a", replaces: [must(a).id] });
   await p.owner.remember({ text: "Uses pnpm", project: "c" }, file);
   expect(
     (await p.owner.facts({ status: "active" })).facts.map((f) => `${f.project} ${f.text}`).sort(),
@@ -140,7 +142,7 @@ describe("what was not erased", () => {
     await distil();
     const early = await saved(p.owner);
     const [first] = await p.owner.session("claude-code", "s1");
-    expect(await p.owner.eraseEvents({ ids: [first!.id] })).toMatchObject({
+    expect(await p.owner.eraseEvents({ ids: [must(first).id] })).toMatchObject({
       events: 1,
       facts: 1,
       requeued: 1,
@@ -374,11 +376,11 @@ it("an agent that may only write learns nothing of what is there", async () => {
       createdAt: expect.any(String),
       sources: [],
     });
-    expect(Date.now() - Date.parse(answers[i]!.since)).toBeLessThan(60_000);
-    await expect(memory.archive(answers[i]!.id)).rejects.toThrow(
+    expect(Date.now() - Date.parse(must(answers[i]).since)).toBeLessThan(60_000);
+    await expect(memory.archive(must(answers[i]).id)).rejects.toThrow(
       "The user did not allow this agent to read their memory.",
     );
-    await expect(memory.remember({ text: "x", replaces: [answers[i]!.id] })).rejects.toThrow(
+    await expect(memory.remember({ text: "x", replaces: [must(answers[i]).id] })).rejects.toThrow(
       "The user did not allow this agent to read their memory.",
     );
   }

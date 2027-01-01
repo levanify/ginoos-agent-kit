@@ -7,9 +7,11 @@
  * LongMemEval in README.md, which needs a download. It uses only what `agent-memory-sdk/server` exports, so
  * `pnpm bench --against v0.6.0` works.
  */
+
 import { writeFileSync } from "node:fs";
 import { Service } from "../src/server/index.js";
 import { nobody } from "./data.js";
+import { must } from "./must.js";
 
 const { BENCH_OUT, BENCH_VERSION, BENCH_MACHINE } = process.env;
 if (!BENCH_OUT) throw new Error("Run it with `pnpm bench`");
@@ -308,7 +310,7 @@ const REST = [
 /** The same seed gives the same people. */
 let seed = 7;
 const roll = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-const pick = <T>(list: readonly T[]): T => list[Math.floor(roll() * list.length)]!;
+const pick = <T>(list: readonly T[]): T => must(list[Math.floor(roll() * list.length)]);
 const some = (least: number, most: number) => least + Math.floor(roll() * (most - least + 1));
 const rest = (sentences: number) => Array.from({ length: sentences }, () => pick(REST)).join(" ");
 const used = new Set<string>();
@@ -319,7 +321,7 @@ const name = (): string => {
     pick([..."lnrx"]);
   if (used.has(made)) return name();
   used.add(made);
-  return made[0]!.toUpperCase() + made.slice(1);
+  return must(made[0]).toUpperCase() + made.slice(1);
 };
 const put = (sentence: string, one: string) => sentence.replace("#", one);
 
@@ -377,7 +379,7 @@ const PLACES: Record<string, Place> = {
   "spread over three conversations": (t) => {
     const all = [name(), name(), name()];
     return {
-      talks: all.map((a, i) => [said(put(t.tell[i]!, a)), said(rest(1))]),
+      talks: all.map((a, i) => [said(put(must(t.tell[i]), a)), said(rest(1))]),
       asks: t.all,
       needs: all,
     };
@@ -390,7 +392,7 @@ for (let person = 0; person < 2 * TOPICS.length; person++) {
   // Each place gets each topic twice, from two people.
   const questions = Object.entries(PLACES).map(([place, make], i) => {
     const n = (person + i) % TOPICS.length;
-    return { place, n, ...make(TOPICS[n]!) };
+    return { place, n, ...make(must(TOPICS[n])) };
   });
   const other = TOPICS.flatMap((t): Conversation[] => [
     [said(put(t.others, name()))],
@@ -402,7 +404,7 @@ for (let person = 0; person < 2 * TOPICS.length; person++) {
   const year = [
     ...questions.flatMap(({ talks }) => {
       const days = talks.map(() => 1 + roll() * 360).sort((a, b) => b - a);
-      return talks.map((talk, i) => ({ talk, ago: days[i]! }));
+      return talks.map((talk, i) => ({ talk, ago: must(days[i]) }));
     }),
     ...other.map((talk) => ({ talk, ago: 1 + roll() * 360 })),
   ].sort((a, b) => b.ago - a.ago);
@@ -431,10 +433,10 @@ for (let person = 0; person < 2 * TOPICS.length; person++) {
       from: `topic ${n + 1}`,
       held: n % 3 === 2,
       values: {
-        complete: Number(usual!.there === needs.length),
-        share: usual!.there / needs.length,
-        little: Number(little!.there === needs.length),
-        read: usual!.text.length,
+        complete: Number(must(usual).there === needs.length),
+        share: must(usual).there / needs.length,
+        little: Number(must(little).there === needs.length),
+        read: must(usual).text.length,
       },
     });
   }

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { People } from "@agent-access/client/effect";
+import { must } from "@agent-kit/testing";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { peopleOf } from "../src/server/main.js";
@@ -60,7 +61,7 @@ describe("settings", () => {
       { AGENT_MEMORY_RERANK: "yes" },
       { AGENT_MEMORY_CREDITS: "free" },
     ] as Record<string, string>[]) {
-      expect(() => read(env)).toThrow(new RegExp(Object.keys(env)[0]!));
+      expect(() => read(env)).toThrow(new RegExp(must(Object.keys(env)[0])));
     }
     expect(read({ AGENT_MEMORY_DB_POOL: "8" }).pool).toBe(8);
     expect(read({ AGENT_MEMORY_MONTHLY_TOKENS: "none" }).monthlyTokenLimit).toBeNull();

@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { Effect, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 import { readZip } from "../../src/importers/zip.js";
@@ -13,7 +14,7 @@ async function read(
   const [entry] = await Effect.runPromise(
     readZip(`${folder({ "x.zip": damage ? damage(bytes) : bytes })}/x.zip`, max),
   );
-  return Buffer.concat(await Effect.runPromise(Stream.runCollect(entry!.content))).toString();
+  return Buffer.concat(await Effect.runPromise(Stream.runCollect(must(entry).content))).toString();
 }
 
 describe("zip", () => {

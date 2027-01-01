@@ -1,5 +1,7 @@
 /** Rules that hold the design together and that neither the compiler nor the linter sees. The message says what to do instead. */
+
 import { readdirSync, readFileSync } from "node:fs";
+import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 
 const root = new URL("../", import.meta.url);
@@ -23,7 +25,7 @@ it("each table has few places that write to it", () => {
     for (const [, table] of text.matchAll(
       /\b(?:insert\s+into|delete\s+from|update)\s+([a-z_]+)(?=\s+(?:[a-z]\s+)?(?:set|where|using)\b|\s*\()/g,
     ))
-      writers[table!] = [...new Set([...(writers[table!] ?? []), file])].sort();
+      writers[must(table)] = [...new Set([...(writers[must(table)] ?? []), file])].sort();
   }
   // transfer.ts puts back what was exported, as it was. Everything else that is new goes through the engine and facts.ts.
   expect(

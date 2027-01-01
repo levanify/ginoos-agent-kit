@@ -1,4 +1,5 @@
 /** What docs/security.md and docs/architecture.md promise, each checked from the outside. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Memory } from "../src/runtime.js";
 import type { SavedRecord } from "../src/types.js";
@@ -49,7 +50,7 @@ describe.each(Object.entries(READS))("reading by %s", (name, read) => {
       text: "The aardvark merger closes in May",
       kind: "project",
     });
-    const event = (await p.owner.session("codex", "s1"))[0]!.id;
+    const event = must((await p.owner.session("codex", "s1"))[0]).id;
     const seen = async (m: Memory) =>
       JSON.stringify(await read(m, { event, fact: id }).catch((e: Error) => e.message));
     return { p, writer, event, fact: id, seen };
@@ -141,7 +142,9 @@ describe("erasing", () => {
     }));
     await p.owner.restore(records);
     const { facts } = await agent.memory.facts({ limit: 500 });
-    expect((await p.owner.eraseFact(facts.at(-1)!.id, false)).readBy).toEqual([agent.client.id]);
+    expect((await p.owner.eraseFact(must(facts.at(-1)).id, false)).readBy).toEqual([
+      agent.client.id,
+    ]);
   });
 
   it("holds against an export from another server that still has the turn and what was drawn from it", async () => {

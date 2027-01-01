@@ -1,4 +1,5 @@
 /** The dashboard in a real browser, with the real server behind it. What it decides is tested without either, in tests/web. */
+import { must } from "@agent-kit/testing";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { browser } from "./browser.js";
@@ -116,12 +117,12 @@ it("erases once, after a second look, and says who may have read it", async () =
   const {
     items: [found],
   } = await owner.recall({ query: "secret" });
-  await visit(cookie, `#/memory/${found!.id}`, async (page, hold) => {
+  await visit(cookie, `#/memory/${must(found).id}`, async (page, hold) => {
     await press(page, "Erase…");
     await page.keyboard.press("Escape");
     await expect.poll(() => focused(page)).toBe("Erase…");
     await press(page, "Erase…");
-    const { asked, release } = hold(`DELETE /v1/facts/${found!.id}`);
+    const { asked, release } = hold(`DELETE /v1/facts/${must(found).id}`);
     await press(page, "Erase for good");
     await expect
       .poll(() => page.getByRole("button", { name: "Erase for good" }).isDisabled())

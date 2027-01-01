@@ -1,10 +1,11 @@
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { meaning } from "../src/core/meaning.js";
 import { days } from "../src/core/when.js";
 import { openTest } from "./helpers.js";
 
 const alike = (a: string, b: string) =>
-  meaning(a)!.reduce((sum, x, i) => sum + x * meaning(b)![i]!, 0);
+  must(meaning(a)).reduce((sum, x, i) => sum + x * must(must(meaning(b))[i]), 0);
 let t: Awaited<ReturnType<typeof openTest>>;
 beforeAll(async () => {
   t = await openTest();
@@ -45,10 +46,10 @@ describe("the built-in search by meaning", () => {
       },
     ]);
     await a.memory.remember({ text: "Allergic to shellfish", kind: "profile" });
-    expect((await a.memory.recall({ query: "which dog breed do I own" })).items[0]!.text).toContain(
-      "Biscuit",
-    );
-    expect((await a.memory.recall({ query: "can I eat seafood" })).items[0]!.text).toBe(
+    expect(
+      must((await a.memory.recall({ query: "which dog breed do I own" })).items[0]).text,
+    ).toContain("Biscuit");
+    expect(must((await a.memory.recall({ query: "can I eat seafood" })).items[0]).text).toBe(
       "Allergic to shellfish",
     );
   });
@@ -99,8 +100,8 @@ describe("days in a question", () => {
     expect(of("trips in November")).toBe("11/1/2025 12/1/2025");
     expect(of("what happened on 3 May 2024")).toBe("5/2/2024 5/5/2024");
     const [from, to] = [
-      days("what did I buy two weeks ago", now)!.from,
-      days("what did I buy two weeks ago", now)!.to,
+      must(days("what did I buy two weeks ago", now)).from,
+      must(days("what did I buy two weeks ago", now)).to,
     ];
     expect(from.getTime()).toBeLessThan(new Date(2026, 5, 3).getTime());
     expect(to.getTime()).toBeGreaterThan(new Date(2026, 5, 4).getTime());
@@ -138,6 +139,6 @@ describe("days in a question", () => {
       },
     ]);
     const { items } = await a.memory.recall({ query: "what were we up to 3 days ago?" });
-    expect(items[0]!.text).toContain("release notes");
+    expect(must(items[0]).text).toContain("release notes");
   });
 });

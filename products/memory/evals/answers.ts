@@ -11,6 +11,7 @@
  * `claude -p`. The names `none` and `all` stand for no memory, and for the right conversations in full.
  * Questions come from the half that was never used for tuning, unless --tuning asks for the other.
  */
+
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -25,6 +26,7 @@ import {
   turnsOf,
   type Question,
 } from "./data.js";
+import { must } from "./must.js";
 
 interface Answer {
   id: string;
@@ -45,7 +47,7 @@ const { values: o, positionals } = parseArgs({
     budget: { type: "string", default: "4000" },
   },
 });
-const questions = load(positionals[0]!)
+const questions = load(must(positionals[0]))
   .filter((q) => heldOut(q) !== o.tuning)
   .sort((a, b) => (order(a) < order(b) ? -1 : 1))
   .slice(0, Number(o.n));
@@ -91,12 +93,14 @@ if (o.answer) {
   );
   const memoryOf = (q: Question): string => {
     if (o.answer === "none") return "";
-    if (o.answer !== "all") return found.get(q.question_id)!;
+    if (o.answer !== "all") return must(found.get(q.question_id));
     return q.answer_session_ids
       .map((id) => q.haystack_session_ids.indexOf(id))
       .map(
         (i) =>
-          `Conversation on ${heldOn(q, i).toDateString()}:\n${q.haystack_sessions[i]!.map((m) => `${m.role}: ${m.content}`).join("\n")}`,
+          `Conversation on ${heldOn(q, i).toDateString()}:\n${must(q.haystack_sessions[i])
+            .map((m) => `${m.role}: ${m.content}`)
+            .join("\n")}`,
       )
       .join("\n\n");
   };
@@ -120,7 +124,7 @@ if (o.grade) {
     JSON.parse(readFileSync(`${o.grade}.answers.json`, "utf8")) as Answer[],
     Number(o.at),
     async ({ id, answer }) => {
-      const q = byId.get(id)!;
+      const q = must(byId.get(id));
       // Asked for one word only, a small model gives a different verdict on the same answer each time.
       const verdict = await ask(
         o.judge,
@@ -133,7 +137,7 @@ if (o.grade) {
       const ok = /\bRIGHT\W*$/.test(verdict);
       if (!ok && !/\bWRONG\W*$/.test(verdict)) throw new Error(`No verdict in: ${verdict}`);
       for (const g of ["all questions", q.question_type])
-        (right.get(g) ?? right.set(g, []).get(g)!).push(ok);
+        (right.get(g) ?? must(right.set(g, []).get(g))).push(ok);
       graded.push({
         id,
         type: q.question_type,

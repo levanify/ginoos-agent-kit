@@ -1,5 +1,7 @@
 /** catalogue.json lists all that others can use. The names here come from the code, so nothing new stays without a test. */
+
 import { readFileSync } from "node:fs";
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as client from "../src/client/index.js";
 import * as effect from "../src/effect.js";
@@ -73,7 +75,7 @@ it("lists every command", () => {
   const source = read("src/cli.ts");
   const commands = [
     ...source.slice(source.indexOf("switch (command)")).matchAll(/^ {4}case "([^"]+)"/gm),
-  ].map((m) => m[1]!);
+  ].map((m) => must(m[1]));
   expect(listed("commands")).toEqual([...commands, "hook"].sort());
 });
 

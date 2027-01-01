@@ -1,4 +1,5 @@
 /** Everything the HTTP API and the client library can do: by everyone who may and may not, twice, and in a memory of some age. */
+import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryClient } from "../src/client/index.js";
 import type { Client, EventRecord, Fact, Scope } from "../src/types.js";
@@ -315,7 +316,13 @@ async function world() {
     organization,
     ada,
     agent,
-    w: { ada, event: event!, fact: used, hidden, codex: (await ada.clients())[0]! } satisfies World,
+    w: {
+      ada,
+      event: must(event),
+      fact: used,
+      hidden,
+      codex: must((await ada.clients())[0]),
+    } satisfies World,
   };
 }
 /** All there is, apart from when an agent last came and when something was last said again. */
@@ -402,14 +409,14 @@ it("every method uses the address that it is listed with", async () => {
     const watched = new MemoryClient({
       url: origin,
       fetch: async (url, init) => {
-        asked.push(`${init!.method!} ${new URL(url as string).pathname}`);
+        asked.push(`${must(must(init).method)} ${new URL(url as string).pathname}`);
         return new Response("{}");
       },
     });
     await EXAMPLES[action].call(watched, w).catch(() => {});
     const [method, path] = EXAMPLES[action].endpoint.split(" ");
     expect(asked, action).toEqual([
-      expect.stringMatching(new RegExp(`^${method!} ${path!.replace(":id", "[^/]+")}$`)),
+      expect.stringMatching(new RegExp(`^${must(method)} ${must(path).replace(":id", "[^/]+")}$`)),
     ]);
   }
 });

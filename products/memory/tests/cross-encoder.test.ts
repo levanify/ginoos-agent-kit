@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { Effect, Exit, Scope } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crossEncoder, startReader } from "../src/core/cross-encoder.js";
@@ -330,7 +331,9 @@ describe.runIf(process.env.TEST_RERANKER === "1")("the real reranker", () => {
         "User: Fix the failing test in parser.ts",
       ]);
       expect(scores).toHaveLength(3);
-      expect(scores![1]).toBeGreaterThan(Math.max(scores![0]!, scores![2]!) + 5);
+      expect(must(scores)[1]).toBeGreaterThan(
+        Math.max(must(must(scores)[0]), must(must(scores)[2])) + 5,
+      );
 
       // Everything else goes on meanwhile.
       let longest = 0;

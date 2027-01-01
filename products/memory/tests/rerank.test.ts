@@ -1,3 +1,4 @@
+import { must } from "@agent-kit/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Reranker } from "../src/core/models.js";
 import { openTest } from "./helpers.js";
@@ -45,13 +46,15 @@ const BIKES = [
 describe("reranking", () => {
   it("is not needed", async () => {
     const { memory } = await withTurns(undefined, BIKES);
-    expect((await memory.recall({ query: "bicycle" })).items[0]!.text).toContain("red bicycle");
+    expect(must((await memory.recall({ query: "bicycle" })).items[0]).text).toContain(
+      "red bicycle",
+    );
   });
 
   it("puts first what the reranker finds the better answer", async () => {
     const { memory } = await withTurns(likes("Tandem"), BIKES);
     const { items } = await memory.recall({ query: "bicycle" });
-    expect(items[0]!.text).toContain("Tandem Works");
+    expect(must(items[0]).text).toContain("Tandem Works");
     expect(items.map((x) => x.score)).toEqual(items.map((x) => x.score).toSorted((a, b) => b - a));
   });
 
@@ -118,7 +121,9 @@ describe("reranking", () => {
     ["has no opinion", likes("Tandem", { score: async () => null })],
   ])("keeps the normal order when it %s", async (_, reranker) => {
     const { memory } = await withTurns(reranker, BIKES);
-    expect((await memory.recall({ query: "bicycle" })).items[0]!.text).toContain("red bicycle");
+    expect(must((await memory.recall({ query: "bicycle" })).items[0]).text).toContain(
+      "red bicycle",
+    );
   });
 
   it("is left out of what hooks ask before every prompt", async () => {

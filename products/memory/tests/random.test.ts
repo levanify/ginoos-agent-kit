@@ -2,6 +2,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { Effect, Schema, Stream } from "effect";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -306,7 +307,7 @@ const reader: Distiller = {
       .flatMap((l) =>
         l.startsWith('{"turn"') ? [JSON.parse(l) as { turn: number; user: string }] : [],
       );
-    const facts = [...new Set(turns.map((x) => x.user.split(":")[0]!))].map((about) =>
+    const facts = [...new Set(turns.map((x) => must(x.user.split(":")[0])))].map((about) =>
       fact(
         `${about} matters`,
         turns.filter((x) => x.user.startsWith(`${about}:`)).map((x) => x.turn),
@@ -406,7 +407,7 @@ it("what was erased, forgotten or replaced is never seen again, and nothing else
         };
         for (const s of steps) {
           if ("by" in s) {
-            const memory = await agents[s.by]!.again();
+            const memory = await must(agents[s.by]).again();
             if (s.do === "talk") {
               await memory.ingest([turn(s.n)]);
               if (!away.has(s.n) && !turns.has(s.n)) turns.set(s.n, s.by);
@@ -430,7 +431,7 @@ it("what was erased, forgotten or replaced is never seen again, and nothing else
             }
           } else if (s.do === "mute") {
             muted = !muted;
-            await own.service.connections.update(p.userId, agents[1]!.client.id, { muted });
+            await own.service.connections.update(p.userId, must(agents[1]).client.id, { muted });
           } else if (s.do === "read") await own.service.distil(p.userId);
           else if (s.do === "export") file = (await records(await owner())).slice(0, 500);
           else if (s.do === "put back") {
@@ -505,7 +506,9 @@ it("what was erased, forgotten or replaced is never seen again, and nothing else
         }
         // Every turn that is still here has been read.
         if (muted)
-          await own.service.connections.update(p.userId, agents[1]!.client.id, { muted: false });
+          await own.service.connections.update(p.userId, must(agents[1]).client.id, {
+            muted: false,
+          });
         muted = false;
         await own.service.distil(p.userId);
         for (const n of turns.keys())
@@ -778,7 +781,7 @@ it("disconnecting gives back every settings file as it was before connecting", a
       (host, first, second, newline) => {
         const home = tempHome();
         try {
-          for (const [i, file] of FILES[host]!.entries()) {
+          for (const [i, file] of must(FILES[host]).entries()) {
             mkdirSync(join(home, file, ".."), { recursive: true });
             // Cursor asks for the version, and connecting puts it there for good.
             writeFileSync(

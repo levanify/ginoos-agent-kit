@@ -1,7 +1,9 @@
 /** A folder that an earlier version left behind opens with everything in it, and is still only its owner's. One case for each version of the tables. */
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { must } from "@agent-kit/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { expect, it } from "vitest";
@@ -84,7 +86,7 @@ it.each(MIGRATIONS.map((_, i) => i + 1))("version %i", async (version) => {
           expect(has[table], table).toHaveLength(rows.length);
           for (const [i, row] of rows.entries()) {
             const { role: _r, channel: _c, revoked_at: _v, ...kept } = row; // Agent Access has these since version 3.
-            expect(has[table]![i], `${table} ${i}`).toMatchObject(kept);
+            expect(must(has[table])[i], `${table} ${i}`).toMatchObject(kept);
           }
         }
         expect(
