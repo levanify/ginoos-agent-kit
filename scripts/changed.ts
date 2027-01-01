@@ -122,6 +122,10 @@ if (import.meta.main) {
   const sides = [...all.keys()].filter((folder) => !isShared(folder));
   let found = new Map(sides.map((folder) => [folder, "everything was asked for"]));
   if (!has("--all") && !has("--nightly")) {
+    // A clone of one branch does not know `main`. Without a network, the one from before has to do.
+    try {
+      git("fetch", "--quiet", "origin", "+main:refs/remotes/origin/main");
+    } catch {}
     const base = git("merge-base", process.env.BASE ?? "origin/main", "HEAD").trim();
     const files = [
       ...git("diff", "--name-only", "--no-renames", "-z", base).split("\0"),

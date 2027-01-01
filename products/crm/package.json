@@ -21,7 +21,7 @@
     "typecheck": "effect-tsgo tsc --noEmit",
     "format": "prettier --write . && biome lint --write",
     "test": "node --test \"tests/*.test.ts\"",
-    "test:browser": "node --test \"tests/browser/*.ts\"",
+    "test:browser": "pnpm build && node --test \"tests/browser/*.ts\"",
     "build": "effect-tsgo tsc -p tsconfig.build.json && vite build app --outDir ../dist/web --emptyOutDir",
     "start": "node dist/src/server.js",
     "demo": "node dist/src/server.js --demo",
