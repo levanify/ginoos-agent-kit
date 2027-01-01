@@ -130,6 +130,7 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | A test of what an agent observes | `tests/`, with the stand-ins in `tests/support.ts` |
 | A test with real products | `pilot/`, with `pilot/suite.mjs` |
 | What Kit and all products must have | `scripts/standard.mjs` |
+| A lint rule for all code, or one of our own | `.oxlintrc.json`, `scripts/lint/`, then `docs/repository-standard.md` |
 
 ## Rules
 
@@ -146,7 +147,8 @@ One file: `node --test tests/calls.test.ts`. For browser tests, set `CHROMIUM` t
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
 | `packages/product` has no dependencies and runs in a browser, but for `check.ts`. Only `src/effect/` uses Effect, and only its `node.ts` uses Node | `packages/product/test/check.test.ts` |
 | Kit and all products meet the same standard, the one on `main` | the guard on each pull request |
-| No known way around the standard works | `tests/standard.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
+| No known way around the standard works | `tests/standard.test.ts`, `tests/new-tools.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
+| Each lint rule of our own refuses bad code and lets good code through, and every rule about Effect is decided on | `tests/lint.test.ts` |
 | The examples of `docs/effect.md` compile and meet the standard | `tests/effect-guide.test.ts` |
 | Folders that have moved to Effect stay moved, and imports go only where the map allows | the standard, from `standard.json` |
 
