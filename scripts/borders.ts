@@ -240,6 +240,29 @@ export function unseen(files: string[], all: Packages, workspace: string): Probl
   return problems;
 }
 
+/**
+ * What an image copies and is not here. Else only the build of that image says so, and that takes minutes. `images` are
+ * those that are built at the top of the repository.
+ */
+export function uncopied(files: string[], images: Map<string, string>): Problem[] {
+  const here = (wanted: string) =>
+    files.some(
+      (path) => posix.matchesGlob(path, wanted) || posix.matchesGlob(path, `${wanted}/**`),
+    );
+  return [...images].flatMap(([path, text]) =>
+    [...text.replace(/\\\n/g, " ").matchAll(/^(?:COPY|ADD)\s+(?!.*--from=)(.+)$/gm)].flatMap(
+      ([, words = ""]) =>
+        words
+          .split(/\s+/)
+          .filter((word) => word && !word.startsWith("--"))
+          .slice(0, -1)
+          .map((wanted) => posix.normalize(wanted).replace(/\/$/, ""))
+          .filter((wanted) => wanted !== "." && !/^\w+:/.test(wanted) && !here(wanted))
+          .map((wanted): Problem => [path, `Do not copy ${wanted}. It is not in the repository.`]),
+    ),
+  );
+}
+
 if (import.meta.main) {
   if (process.argv[2]) process.chdir(process.argv[2]);
   const files = filesHere();
@@ -258,6 +281,14 @@ if (import.meta.main) {
       .filter((folder) => all.has(partOf(folder)) && !all.has(folder))
       .map((folder): Problem => ["scripts/borders.ts", `OFFERED names ${folder}, which is gone.`]),
     ...broken(all, new Map(code.map((path) => [path, readFileSync(path, "utf8")]))),
+    ...uncopied(
+      files,
+      new Map(
+        files
+          .filter((path) => /^(products\/[^/]+\/)?Dockerfile$/.test(path))
+          .map((path) => [path, readFileSync(path, "utf8")]),
+      ),
+    ),
   ];
   for (const [path, says] of problems) console.error(`${path}\n  ${says}`);
   console.error(
