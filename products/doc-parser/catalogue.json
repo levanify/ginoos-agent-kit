@@ -1,47 +1,15 @@
 {
-  "functions": {
-    "@agent-doc-parser/client docParser": [
-      "packages/client/test/client.test.ts: are refused at the start, and not for an hour",
-      "packages/client/test/client.test.ts: refuses every limit out of bounds at the start",
-      "packages/client/test/queue.test.ts: has the limits that the README names, and sends away at once whoever finds the queue full"
-    ],
-    "@agent-doc-parser/client docParser().parse": [
-      "packages/client/test/client.test.ts: becomes markdown, with its pages",
-      "packages/client/test/client.test.ts: gets the file again when a worker was lost",
-      "packages/client/test/client.test.ts: do not send the key to another address",
-      "packages/client/test/answers.test.ts: has one meaning, from %s",
-      "packages/client/test/answers.test.ts: ends in time with a result or a documented refusal, whatever the service says",
-      "packages/client/test/queue.test.ts: keeps its promises about the queue in every order of coming, finishing and leaving"
-    ],
-    "@agent-doc-parser/client docParser().reads": [
-      "packages/client/test/client.test.ts: knows what it reads by the ending",
-      "packages/client/test/live.test.ts: reads .%s"
-    ],
-    "@agent-doc-parser/client docParser().ready": [
-      "packages/client/test/client.test.ts: is ready when the service says so, and only then"
-    ],
-    "@agent-doc-parser/client DocParserError": [
-      "packages/client/test/answers.test.ts: ends in time with a result or a documented refusal, whatever the service says",
-      "packages/client/test/words.test.ts: an error is an error with a code, and can be made by a product"
-    ],
-    "@agent-doc-parser/client/effect DocParser": [
-      "packages/client/test/effect.test.ts: reads a file as a service",
-      "packages/client/test/effect.test.ts: whoever is interrupted stops the request and gives the place back"
-    ],
-    "@agent-doc-parser/client/effect DocParser.layer": [
-      "packages/client/test/effect.test.ts: reads a file as a service"
-    ],
-    "@agent-doc-parser/client/effect DocParser.make": [
-      "packages/client/test/effect.test.ts: the settings, already when the layer is made"
-    ],
-    "@agent-doc-parser/client/effect FileUnreadable": [
-      "packages/client/test/effect.test.ts: the file"
-    ],
-    "@agent-doc-parser/client/effect ParserRefused": [
-      "packages/client/test/effect.test.ts: the settings, already when the layer is made"
-    ],
-    "@agent-doc-parser/client/effect ParserUnavailable": [
-      "packages/client/test/effect.test.ts: the service, after the time that one file has"
-    ]
-  }
+  "functions": [
+    "@agent-doc-parser/client docParser",
+    "@agent-doc-parser/client docParser().parse",
+    "@agent-doc-parser/client docParser().reads",
+    "@agent-doc-parser/client docParser().ready",
+    "@agent-doc-parser/client DocParserError",
+    "@agent-doc-parser/client/effect DocParser",
+    "@agent-doc-parser/client/effect DocParser.layer",
+    "@agent-doc-parser/client/effect DocParser.make",
+    "@agent-doc-parser/client/effect FileUnreadable",
+    "@agent-doc-parser/client/effect ParserRefused",
+    "@agent-doc-parser/client/effect ParserUnavailable"
+  ]
 }

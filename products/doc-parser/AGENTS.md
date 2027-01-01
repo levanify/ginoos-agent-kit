@@ -11,28 +11,14 @@ service. It has no server, no sign-in and no MCP tools of its own.
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `packages/client/src/index.ts` | runtime | What products call with promises. It only translates. |
-| `packages/client/src/effect.ts` | index | What products on Effect import. |
-| `packages/client/src/service.ts` | services | The parser as a service, with its queue and its deadline. |
-| `packages/client/src/requests.ts` | services | Requests to Docling, with retries and pauses. |
-| `packages/client/src/answers.ts` | rules | What an answer or a status of Docling means. |
-| `packages/client/src/settings.ts` | rules | The options of a product, their defaults and limits. |
-| `packages/client/src/endings.ts` | rules | Which files are worth sending, and which have pages. |
-| `packages/client/src/failures.ts` | data | The kinds of failure, with their status and advice. |
-| `packages/client/test/` | tests | Tests of the client, and the stand-in for the service. |
-| `scripts/` | script | What a release attaches, and the test with the real service. |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `packages/client/src/failures.ts` | schemas, IDs and errors | data |
+| rules | `packages/client/src/answers.ts`, `packages/client/src/settings.ts`, `packages/client/src/endings.ts` | product logic and calculations, as plain functions | rules, data |
+| services | `packages/client/src/service.ts`, `packages/client/src/requests.ts` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| start, runtime | `packages/client/src/index.ts` | starts the program and puts all services together | everything |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| index | what a package shows to others: only export lines | what it shows |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| rules | product logic and calculations, as plain functions | rules, data |
-| data | schemas, IDs and errors | data |
-| tests | tests, and what only they use | everything |
-| script | tools for the people and agents who work here | everything |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 

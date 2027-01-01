@@ -10,11 +10,10 @@
   "scripts": {
     "standard": "node ../../scripts/standard.mjs",
     "build": "pnpm --filter @agent-doc-parser/client run build",
-    "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
-    "lint": "biome check .",
-    "format": "biome check --write .",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
     "test": "vitest run",
-    "check": "pnpm run standard && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check": "pnpm run standard && oxfmt --check && pnpm run lint && pnpm run test",
     "test:service": "scripts/service.sh",
     "test:infra": "kubectl kustomize deploy/kubernetes > /dev/null",
     "test:package": "scripts/pack.sh ../../dist/files",
@@ -30,8 +29,6 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
     "@effect/vitest": "4.2.3",
     "@types/node": "^26.6.12",
     "effect": "4.2.3",

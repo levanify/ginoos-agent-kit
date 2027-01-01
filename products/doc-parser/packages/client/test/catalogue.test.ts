@@ -16,7 +16,7 @@ it("the catalogue names everything that a product can call", () => {
     "/effect DocParser.layer",
     "/effect DocParser.make",
   ];
-  expect(Object.keys(functions).sort()).toEqual(
+  expect(functions.sort()).toEqual(
     offered.map((name) => `@agent-doc-parser/client${name}`).sort(),
   );
   // What the service answers over HTTP is Docling's, and a product reaches it through the client only.
