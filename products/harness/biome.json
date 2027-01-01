@@ -6,15 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/dist",
-      "!docs/research",
-      "!**/test/fixtures",
-      "!scripts/standard.mjs",
-      "!scripts/bench.mjs",
-      "!evals/baselines"
-    ]
+    "includes": ["**", "!**/dist", "!docs/research", "!**/test/fixtures", "!evals/baselines"]
   },
   "formatter": {
     "indentStyle": "space",

@@ -223,7 +223,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "commands for who works on this"
+      "holds": "packs a release, and tries the package and the image"
     }
   ],
   "old": [],

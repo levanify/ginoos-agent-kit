@@ -52,8 +52,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/levanify/agent-harness-sdk.git",
-    "directory": "packages/client"
+    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "directory": "products/harness/packages/client"
   },
   "engines": {
     "node": ">=26"

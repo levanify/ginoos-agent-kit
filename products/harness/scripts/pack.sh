@@ -1,20 +1,22 @@
-#!/bin/bash
-# Makes the files of a release in ./files: the four packages, and the three that are not on npm and that the
-# server needs. With a folder as argument it also installs them there and starts the server once.
+#!/usr/bin/env bash
+# Makes what a release attaches, and installs it as people do: scripts/pack.sh <folder>
+# These are the four packages, and the three that are not on npm and that the server needs. No image, because
+# Claude Code's licence does not let us publish one that contains it.
 set -euo pipefail
+mkdir -p "$1"
+out=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
-rm -rf files && mkdir files
-pnpm build
-for name in core harnesses server client; do
-  pnpm -C "packages/$name" pack --pack-destination "$PWD/files" >/dev/null
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/files" "$work/app"
+pnpm run build
+for folder in packages/{core,harnesses,server,client} ../../packages/{product,database} ../access/packages/client; do
+  pnpm -C "$folder" pack --pack-destination "$work/files" > /dev/null
 done
-cp vendor/*.tgz files/
-files=$PWD/files
-(cd files && shasum -a 256 ./*.tgz | sed 's| \./| |' >SHA256SUMS && cat SHA256SUMS)
+cp "$work"/files/*.tgz "$out"
 
-[ $# -eq 0 ] && exit
-mkdir -p "$1" && cd "$1"
-node - "$files" <<'JS'
+cd "$work/app"
+node - "$work/files" <<'JS'
 const { readdirSync, writeFileSync } = require("node:fs");
 const files = process.argv[2];
 const file = (start) => `file:${files}/${readdirSync(files).find((name) => name.startsWith(start))}`;

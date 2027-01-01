@@ -11,7 +11,7 @@
     "./pages": "./src/pages.ts"
   },
   "dependencies": {
-    "@agent-kit/product": "file:../../vendor/agent-kit-product-0.2.2.tgz",
+    "@agent-kit/product": "workspace:*",
     "effect": "4.2.3"
   },
   "files": [
@@ -39,8 +39,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/levanify/agent-harness-sdk.git",
-    "directory": "packages/core"
+    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "directory": "products/harness/packages/core"
   },
   "engines": {
     "node": ">=26"

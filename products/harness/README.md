@@ -12,7 +12,11 @@ Read [what is tested and what is not](#what-is-tested-and-what-is-not) before yo
 
 ## Start
 
-You need Node 26 and pnpm.
+You need Node 26 and pnpm (`npm install --global pnpm@10.34.11`).
+
+```bash
+git clone https://github.com/levanify/ginoos-agent-kit.git && cd ginoos-agent-kit/products/harness
+```
 
 ```bash
 pnpm install && pnpm install-antigravity
@@ -79,7 +83,7 @@ Messages can have images: `images: [await imageFrom(file)]`. The next model sees
 
 The stream picks up where it was after a lost connection or a reload. The [example chat](examples/chat/src) is a complete client in about 700 lines.
 
-To run it inside your own Node server, use `createHarnessServer` from `@levanify/harness-server`, or `Engine` from `@levanify/harness-core` with your own storage. It keeps its data in `dataDir`, or in the `database` that you give it: `await openDatabase({ url: "postgres://..." })` from the same package. That one is yours to close. The packages are not on npm yet. Each [release](https://github.com/levanify/agent-harness-sdk/releases) has them as files. They need each other, so tell pnpm where all of them are:
+To run it inside your own Node server, use `createHarnessServer` from `@levanify/harness-server`, or `Engine` from `@levanify/harness-core` with your own storage. It keeps its data in `dataDir`, or in the `database` that you give it: `await openDatabase({ url: "postgres://..." })` from the same package. That one is yours to close. The packages are not on npm yet. Each [release](https://github.com/levanify/ginoos-agent-kit/releases) has them as files. They need each other, so tell pnpm where all of them are:
 
 ```json
 {
@@ -91,7 +95,7 @@ To run it inside your own Node server, use `createHarnessServer` from `@levanify
   "pnpm": {
     "overrides": {
       "@agent-access/client": "file:files/agent-access-client-0.5.1.tgz",
-      "@agent-kit/database": "file:files/agent-kit-database-0.2.0.tgz",
+      "@agent-kit/database": "file:files/agent-kit-database-0.2.1.tgz",
       "@agent-kit/product": "file:files/agent-kit-product-0.2.2.tgz",
       "@levanify/harness-core": "file:files/levanify-harness-core-0.6.0.tgz",
       "@levanify/harness-adapters": "file:files/levanify-harness-adapters-0.6.0.tgz"
@@ -119,7 +123,7 @@ const talk = Effect.gen(function* () {
 
 ## People, organizations and credits
 
-With [Agent Access](https://github.com/levanify/agent-access-sdk), people sign in there, once for all its products. [Set up Agent Access](#set-up-agent-access) has the steps.
+With [Agent Access](../access), people sign in there, once for all its products. [Set up Agent Access](#set-up-agent-access) has the steps.
 
 - A conversation belongs to one person, and works for one of their organizations or only for them. Nobody else can open it. When they leave the organization, it closes.
 - Agents and scripts can read and write conversations for whoever connected them. They cannot touch keys or connections, or delete a conversation. One that may write can also answer approvals, with **Allow in this conversation** too, and can set a conversation to `approval: "auto"`, after which nobody is asked.
@@ -127,13 +131,13 @@ With [Agent Access](https://github.com/levanify/agent-access-sdk), people sign i
 
 ## Set up Agent Access
 
-[Agent Access](https://github.com/levanify/agent-access-sdk) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it when several people use one server. Alone, an owner key is enough. When Harness is part of your own app, [use your app’s sign-in](#put-it-in-your-app) in place of it.
+[Agent Access](../access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it when several people use one server. Alone, an owner key is enough. When Harness is part of your own app, [use your app’s sign-in](#put-it-in-your-app) in place of it.
 
 **1. Start Agent Access**
 
 ```sh
-git clone https://github.com/levanify/agent-access-sdk.git
-cd agent-access-sdk
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/access
 pnpm install
 pnpm dev
 ```
@@ -184,7 +188,7 @@ Agents and scripts use the address with `/v1`, and a key. Make one in Agent Acce
 
 - Set only one of `AGENT_ACCESS_…`, `HOST_APP_…` and `OWNER_KEY`. With two of them the server does not start.
 - Decide before you begin to work. With another one of the three, people get other IDs, and cannot open what they made before.
-- Outside your own computer both servers need an `https://` address. Set `ORIGIN` to the one of Harness. [Run Agent Access](https://github.com/levanify/agent-access-sdk/blob/main/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
+- Outside your own computer both servers need an `https://` address. Set `ORIGIN` to the one of Harness. [Run Agent Access](../access/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
 - Whoever is removed in Agent Access loses access here within about a minute.
 
 ## Whiteboards, tables, sites and the others
@@ -200,9 +204,9 @@ await client.putConnection("tickets", {
 });
 ```
 
-The [workbench](examples/workbench) is one app on all of them, with what the models make next to the chat:
+An app can show what the models make next to the chat, as in this trial with Office, Sites, Memory and Brain:
 
-![The workbench: Gemini made slides whose numbers are linked to a spreadsheet that Claude made](docs/images/workbench.jpg)
+![Gemini made slides whose numbers are linked to a spreadsheet that Claude made](docs/images/workbench.jpg)
 
 Servers on a private network must be named in `HARNESS_TRUSTED_HOSTS`, for example `localhost:4100`. `trusted: true` runs a server's tools without asking. When you take that back, or change its headers, it counts from the next turn. `connections` on a conversation limits it to some of them.
 
@@ -236,7 +240,7 @@ DATABASE_URL=postgres://user:password@host/harness
 The [Dockerfile](Dockerfile) makes an image of the server with the three harness programs. Build it yourself and do not publish it, because Claude Code's licence does not allow that:
 
 ```sh
-docker build --tag agent-harness .
+docker build --file Dockerfile --tag agent-harness ../..
 docker run --publish 4700:4700 --volume harness:/data --env-file .env agent-harness
 ```
 
@@ -272,7 +276,7 @@ The built-in database is for one process at a time. A second server on the same 
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Real Claude, Codex and Antigravity programs against a scripted model | 29 shared cases each: streaming, exact token counts, images, tools, file changes, approvals and refusals of each kind, questions, failed tools, slow and missing servers, a broken connection, rate limits, stopping at every point, closing in a turn, resume, lost session, killed process, wrong key, no secrets left on disk. Three more for what only Codex does |
 | The same cases inside Docker                                         | Yes, plus tests of the isolation and of switching between all three. CI runs them for every change                                                                                                                                                                                                                                                                    |
-| Real Office, Sites, Memory and Brain servers                         | Each harness wrote something in each, and all three found it. With real models: Claude and Gemini worked on the same files, site, memory and notes in the workbench. Since the four take their people from the workbench, only a short try with Claude, one call to each, and Office with a Postgres outside Docker                                                   |
+| Real Office, Sites, Memory and Brain servers                         | Each harness wrote something in each, and all three found it. With real models: Claude and Gemini worked on the same files, site, memory and notes in one app. Since the four take their people from that app, only a short try with Claude, one call to each, and Office with a Postgres outside Docker                                                              |
 | **Real models**                                                      | **Claude and Gemini**, with logins: conversations, images, and switching between the two. Codex reached OpenAI but its plan had no quota left. Gemini with an API key uses another Google program, which has only met the scripted model. The adapter for the Gemini login (`agy`) was rewritten after its last real run, so try it first                             |
 | Agent Access                                                         | A real one, in a browser: signing in, allowing Whiteboard for an organization, and the real Claude program with a scripted model drawing on a board, credits held and settled, and a person removed, who was out within a minute                                                                                                                                      |
 | Amazon Bedrock                                                       | The requests look right against a stand-in. No call to AWS was made. Claude models only                                                                                                                                                                                                                                                                               |

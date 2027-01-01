@@ -1,27 +1,52 @@
 {
   "name": "agent-harness-sdk",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "packageManager": "pnpm@10.11.1",
   "engines": {
     "node": ">=26"
   },
   "scripts": {
     "install-antigravity": "node packages/harnesses/src/install-antigravity.ts",
-    "build-sandbox": "docker build -f sandbox/Dockerfile -t agent-harness-sandbox .",
+    "build-sandbox": "docker build --file sandbox/Dockerfile --tag agent-harness-sandbox ../..",
     "start": "node --env-file-if-exists=.env packages/server/src/main.ts",
     "chat": "pnpm --filter @levanify/harness-example-chat dev",
-    "package": "scripts/package.sh",
     "build": "pnpm --filter './packages/*' build",
-    "standard": "node scripts/standard.mjs",
-    "bench": "node scripts/bench.mjs node evals/switch.ts",
+    "standard": "node ../../scripts/standard.mjs",
+    "bench": "node ../../scripts/bench.mjs node evals/switch.ts",
     "typecheck": "effect-tsgo tsc --noEmit -p tsconfig.json",
     "lint": "biome check --error-on-warnings . && knip",
     "format": "biome check --write .",
     "test": "vitest run",
+    "test:postgres": "TEST_DATABASE_URL=\"${TEST_DATABASE_URL:?}\" vitest run packages/server",
+    "test:package": "scripts/pack.sh ../../dist/files && pnpm --filter @levanify/harness-example-chat build",
+    "test:image": "docker build --file Dockerfile --tag agent-harness ../.. && scripts/image.sh agent-harness",
     "test:sandbox": "pnpm build-sandbox && HARNESS_TEST_SANDBOX=1 vitest run packages/harnesses/test/sandbox",
-    "check": "pnpm standard && node scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test"
+    "nightly:random": "RANDOM_RUNS=60 vitest run random store gateway --test-timeout 900000",
+    "nightly:sandbox": "pnpm build-sandbox && for time in 1 2 3 4 5; do HARNESS_TEST_SANDBOX=1 vitest run packages/harnesses/test/sandbox || exit 1; done",
+    "check": "pnpm standard && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm install-antigravity && pnpm test"
+  },
+  "ci": {
+    "check": {
+      "needs": [
+        "namespaces"
+      ]
+    },
+    "test:sandbox": {
+      "needs": [
+        "namespaces"
+      ]
+    },
+    "nightly:random": {
+      "minutes": 30
+    },
+    "nightly:sandbox": {
+      "needs": [
+        "namespaces"
+      ],
+      "minutes": 30
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
@@ -34,5 +59,10 @@
     "playwright": "1.66.1",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "directory": "products/harness"
   }
 }

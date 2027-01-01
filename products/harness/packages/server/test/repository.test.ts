@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import * as serverPackage from "../src/index.ts";
 import { server } from "./support.ts";
 
-/** What this repository says of itself, compared with what the code offers. */
+/** What this product says of itself, compared with what the code offers. */
 
 const root = new URL("../../../", import.meta.url);
 const read = async (path: string) => JSON.parse(await readFile(new URL(path, root), "utf8"));
@@ -16,9 +16,8 @@ const functionsOf = (name: string, module: object) =>
   Object.entries(module).flatMap(([key, value]) =>
     typeof value === "function" ? [`${name}: ${key}`] : [],
   );
-/** What is only for whoever works on this repository. */
+/** What is only for whoever works on this product. */
 const ours = [
-  "package",
   "build",
   "typecheck",
   "lint",
@@ -26,7 +25,12 @@ const ours = [
   "standard",
   "bench",
   "test",
+  "test:postgres",
+  "test:package",
+  "test:image",
   "test:sandbox",
+  "nightly:random",
+  "nightly:sandbox",
   "check",
 ];
 
@@ -60,11 +64,25 @@ it("lists in catalogue.json every endpoint, function and command, and nothing el
 });
 
 it("has one version, in every package, in what it tells the harnesses and in the changelog", async () => {
-  const { version } = await read("packages/server/package.json");
-  for (const name of ["packages/core", "packages/harnesses", "packages/client", "examples/chat"])
+  const { version } = await read("package.json");
+  for (const name of ["core", "harnesses", "server", "client"].map((name) => `packages/${name}`))
     expect((await read(`${name}/package.json`)).version, name).toBe(version);
+  expect((await read("examples/chat/package.json")).version).toBe(version);
   const { client } = await import("../../harnesses/src/words.ts");
   expect(client.version).toBe(version);
   const changelog = await readFile(new URL("CHANGELOG.md", root), "utf8");
   expect(changelog.split("\n")[0]).toMatch(new RegExp(`^# v${version.replaceAll(".", "\\.")}\\b`));
+});
+
+it("names in the README the files that a release has", async () => {
+  const readme = await readFile(new URL("README.md", root), "utf8");
+  const packages = ["core", "harnesses", "server", "client"].map((name) => `packages/${name}`);
+  const shared = ["../../packages/product", "../../packages/database", "../access/packages/client"];
+  const files = [];
+  for (const folder of [...packages, ...shared]) {
+    const { name, version } = await read(`${folder}/package.json`);
+    files.push(`${name.replace("@", "").replace("/", "-")}-${version}.tgz`);
+  }
+  const named = readme.matchAll(/file:files\/([^"]+)/g);
+  expect([...new Set([...named].map(([, file]) => file))].sort()).toEqual(files.sort());
 });

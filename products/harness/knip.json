@@ -6,9 +6,13 @@
     ".": {
       "entry": ["evals/*.ts"]
     },
+    "packages/core": {},
     "packages/harnesses": {
       "entry": ["src/sandbox/worker.ts"],
       "ignoreDependencies": ["@openai/codex"]
-    }
+    },
+    "packages/server": {},
+    "packages/client": {},
+    "examples/chat": {}
   }
 }

@@ -9,7 +9,7 @@
     "./effect": "./src/effect.ts"
   },
   "dependencies": {
-    "@agent-kit/product": "file:../../vendor/agent-kit-product-0.2.2.tgz",
+    "@agent-kit/product": "workspace:*",
     "@anthropic-ai/claude-agent-sdk": "0.3.357",
     "@levanify/harness-core": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0",
@@ -37,8 +37,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/levanify/agent-harness-sdk.git",
-    "directory": "packages/harnesses"
+    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "directory": "products/harness/packages/harnesses"
   },
   "engines": {
     "node": ">=26"

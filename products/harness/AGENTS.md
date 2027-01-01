@@ -5,27 +5,29 @@ Read `docs/design.md` for the reasons, and `docs/extending.md` before you add a 
 
 ## Commands
 
-| Command                       | What it does                                                                                    |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `pnpm check`                  | Decides whether a change is done: the standard, lint and format, types, tests. CI runs the same |
-| `pnpm vitest run <file>`      | One test file, while you work                                                                   |
-| `pnpm bench`                  | After a change to the handoff: what does the next model still know? No model is called          |
-| `pnpm format`                 | Formats, and fixes what is safe to fix                                                          |
-| `pnpm test:sandbox`           | Builds the image and runs the real harness programs in Docker                                   |
-| `pnpm start`, `pnpm chat`     | The server, and the example chat in front of it                                                 |
-| `docker build -t harness .`   | The server as an image. Never publish it: it has Claude Code in it                              |
-| `scripts/package.sh <folder>` | Makes the files of a release, installs them in that folder and starts the server once           |
+| Command                   | What it does                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm check`              | Decides whether a change is done: the standard, lint and format, types, tests. CI runs the same |
+| `pnpm vitest run <file>`  | One test file, while you work                                                                   |
+| `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called          |
+| `pnpm format`             | Formats, and fixes what is safe to fix                                                          |
+| `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                                   |
+| `pnpm start`, `pnpm chat` | The server, and the example chat in front of it                                                 |
+| `pnpm test:image`         | Builds the server as an image and starts it. Never publish it: it has Claude Code in it         |
+| `pnpm test:package`       | Makes the files of a release, installs them and starts the server once                          |
 
 On a Mac, the tests leave out the labs' own programs, because those may open the user's keychain. Run them with
 `pnpm test:sandbox`. Set `HARNESS_TEST_KEYCHAIN=1` to run them outside Docker only when the person whose keychain it is has said so.
 The tests of the server use a Postgres that is built in. With `TEST_DATABASE_URL=postgres://...` they use a server, where calls
-really run at the same moment, so do that after a change to `store.ts` or `vault.ts`. CI does both.
+really run at the same moment, so do that after a change to `store.ts` or `vault.ts`. CI does both: `pnpm test:postgres`.
 
 The browser tests use Google Chrome, or the browser that `CHROMIUM` names. `RANDOM_RUNS=50` tries 50 times as many random cases.
+At night CI runs `nightly:random`, with many more of them, and `nightly:sandbox`: what depends on the moment, such as stopping a
+program as it starts, fails only now and then, so that one runs five times.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path                                            | Kind     | Holds                                                     |
 | ----------------------------------------------- | -------- | --------------------------------------------------------- |
@@ -73,7 +75,7 @@ The browser tests use Google Chrome, or the browser that `CHROMIUM` names. `RAND
 | `packages/client/src/`                          | pages    | the client for browsers, and its hooks                    |
 | `examples/`                                     | script   | programs that use this                                    |
 | `evals/`                                        | script   | how much the next model still knows                       |
-| `scripts/`                                      | script   | commands for who works on this                            |
+| `scripts/`                                      | script   | packs a release, and tries the package and the image      |
 
 | Stays without Effect              | Why                                                                       |
 | --------------------------------- | ------------------------------------------------------------------------- |
@@ -124,7 +126,7 @@ Every endpoint, exported function and command is in `catalogue.json` with the te
 | Only `store.ts` writes conversations, and only `vault.ts` secrets                                 | lint: `noRestrictedImports` on `@agent-kit/database`    |
 | What is written because of what was read has a lock. Nothing else is waited for inside            | `store-contract.ts`, `store.test.ts` with calls at once |
 | Settings come from the environment in `main.ts` only                                              | lint: `noProcessEnv`                                    |
-| No `any`, no lost promise, no import cycle, no forgotten case                                     | lint, and `scripts/standard.mjs --prove`                |
+| No `any`, no lost promise, no import cycle, no forgotten case                                     | lint, and `../../scripts/standard.mjs --prove`          |
 | A tool runs only when the policy or the user allows it                                            | `approvals.test.ts`, `random.test.ts`, `conformance.ts` |
 | Whoever may not open something gets the same answer as when it is not there                       | `endpoints.test.ts`                                     |
 | A conversation reaches a product only while that works for its organization                       | `products.test.ts`                                      |
@@ -145,4 +147,5 @@ Every endpoint, exported function and command is in `catalogue.json` with the te
 - Trust our own types. Check data where it enters: HTTP, the output of a program, a sandbox.
 - Comments say why, not what. No dead code, and no options that nobody asked for.
 - For a bug, commit the test that fails first, then the fix.
+- Releases are plain numbers. The tag `harness-v0.6.0` releases Harness alone, as files. Never let a release make or attach an image.
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
