@@ -6,6 +6,8 @@
 version. A server of 0.4.0 that goes on beside it cannot start again later. And if the new one breaks off in the middle of
 a render, nobody can render on 0.4.0 for up to five minutes.
 
+If people sign in to Video through Agent Access, update that to 0.5.1 before Video, because it repairs a security fault.
+
 Version 0.4.0 refuses to start with a database that this version has used, and changes nothing in it. Either go back to
 the copy, or keep the work: on a Postgres server, stop all servers of Video, make another copy, and run
 
@@ -40,6 +42,8 @@ Video is built with Effect now. Tools, documented addresses, inputs, answers, pa
 
 **What is better**
 
+- The client of Agent Access is 0.5.1. When somebody proves that an address is theirs, a session in Video that another
+  person had opened for it ends at once, if Agent Access is 0.5.1 too.
 - A render that the service was making when it was cut off has failed within about a minute of the next start. It took up
   to five minutes. A stop ends a render at once, as before.
 - A renderer of your own gets an `AbortSignal` as its fourth argument. It says that nobody wants the film any more, because
