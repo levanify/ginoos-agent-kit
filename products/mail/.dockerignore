@@ -1,0 +1,10 @@
+*
+!src
+!web
+!vendor
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig*.json
+!effect.json
+!build.mjs
