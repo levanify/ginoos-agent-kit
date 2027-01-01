@@ -332,7 +332,11 @@ test("an agent whose call is cut gets an answer with its ID, once that is known,
   const text = `Refused (stopped): ${STOPPED.message}`;
   const no = (id: number) => ({
     ...{ jsonrpc: "2.0", id },
-    result: { isError: true, content: [{ type: "text", text }] },
+    // Kit and the panels read the mark: it may have been saved.
+    result: {
+      ...{ isError: true, content: [{ type: "text", text }] },
+      _meta: { kit: { unconfirmed: true } },
+    },
   });
   assert.deepEqual(await one, [200, no(7)]);
   assert.deepEqual(await some, [200, [no(8), no(9)]]);

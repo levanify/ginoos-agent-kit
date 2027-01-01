@@ -31,7 +31,9 @@ export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged
 ```
 
 Every one has `_tag`, `status`, `code`, `message`, `next?` and is an `Error`. An edge says `message` and then `next`. Everything
-else that fails is a defect: it is logged, and outside gets `refusals.broken` (500).
+else that fails is a defect: it is logged, and outside gets `refusals.broken` (500). That one never says that nothing was changed, because the change
+may be saved by then. Over MCP a write also has `_meta.kit.unconfirmed`. If your product has words or a `tool` of
+its own, hand on the action: `refusedTool(refusal, action)`.
 `yield* respond(Response.redirect(url, 303))` ends a request with any answer.
 
 ## Actions

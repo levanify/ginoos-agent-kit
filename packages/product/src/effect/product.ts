@@ -80,14 +80,23 @@ export interface Refusals {
   readonly json: (refusal: Refusal) => object;
   readonly tool: (refusal: Refusal, action?: About) => ToolResult;
 }
-/** `Refused (code): message`. Only the request was wrong at 400 and 409, so a panel keeps what it shows. */
-export const refusedTool = (refusal: Refusal): ToolResult => ({
-  isError: true,
-  content: [{ type: "text", text: `Refused (${refusal.code}): ${sayRefusal(refusal)}` }],
-  ...((refusal.status === 400 || refusal.status === 409) && {
-    _meta: { kit: { refused: "request" } },
-  }),
-});
+/** A change that broke off can be saved all the same, or a part of it. A server that stopped says `stopped`. */
+const isInDoubt = ({ status, code }: { status: number; code?: string }, action?: About) =>
+  action?.scope === "write" && (status === 500 || code === "stopped");
+/**
+ * `Refused (code): message`. Only the request was wrong at 400 and 409, so a panel keeps what it shows. With the action,
+ * it also marks a change of which nobody knows whether it was done.
+ */
+export const refusedTool = (refusal: Refusal, action?: About): ToolResult => {
+  const { status } = refusal;
+  const isRequest = status === 400 || status === 409;
+  return {
+    isError: true,
+    content: [{ type: "text", text: `Refused (${refusal.code}): ${sayRefusal(refusal)}` }],
+    ...(isRequest && { _meta: { kit: { refused: "request" } } }),
+    ...(isInDoubt(refusal, action) && { _meta: { kit: { unconfirmed: true } } }),
+  };
+};
 export const usualRefusals: Refusals = {
   invalid: (problems) => new Invalid({ message: problemText(problems) }),
   scope: ({ scope }) =>
@@ -101,7 +110,8 @@ export const usualRefusals: Refusals = {
     _tag: "Broken",
     status: 500,
     code: "internal",
-    message: "That did not work, and nothing was changed.",
+    message: "Something went wrong here, and it is not known whether anything was saved.",
+    next: "Look at what is there before you try again.",
   },
   json: (refusal) => ({ error: { code: refusal.code, message: sayRefusal(refusal) } }),
   tool: refusedTool,

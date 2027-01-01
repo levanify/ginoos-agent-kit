@@ -220,3 +220,38 @@ test("A handler that cannot be stopped does not hold up the end of the process",
   await Effect.runPromise(Scope.close(scope, Exit.void));
   assert(performance.now() - before < 8000);
 });
+
+test("A dead job that cannot be noted does not keep the product from hearing of later ones", async (t) => {
+  const { run, work, logs } = await place(t);
+  const hopeless = job({ ...render, tries: 1 });
+  let isRepaired = false;
+  for (const id of ["v:1", "v:2", "v:3"])
+    await run(jobs((all) => all.offer(hopeless, cut, { id })));
+  await work(hopeless, () => Effect.fail(new Error("the words of somebody")), {
+    onDead: (_, { id }) => {
+      if (id === "v:1" && !isRepaired) return Effect.die(new Error("the words of somebody"));
+      return Effect.asVoid(use((db) => db.run(ADD, [id])));
+    },
+  });
+  await until(async () => (await run(titles)).length === 2);
+  assert.deepEqual(await run(titles), ["v:2", "v:3"]);
+  assert(logs.some((line) => line.includes("A dead job could not be told of")));
+  // It is not given up either.
+  isRepaired = true;
+  await until(async () => (await run(titles)).length === 3);
+  assert.deepEqual(await run(titles), ["v:2", "v:3", "v:1"]);
+  assert.doesNotMatch(JSON.stringify(logs), /somebody/);
+});
+
+test("A note of a dead job that never ends is given up, and later ones are told", async (t) => {
+  const { run, work } = await place(t);
+  const hopeless = job({ ...render, tries: 1 });
+  for (const id of ["v:1", "v:2"]) await run(jobs((all) => all.offer(hopeless, cut, { id })));
+  await work(hopeless, () => Effect.fail(new Error("no")), {
+    longestNote: "100 millis",
+    onDead: (_, { id }) =>
+      id === "v:1" ? Effect.never : Effect.asVoid(use((db) => db.run(ADD, [id]))),
+  });
+  await until(async () => (await run(titles)).length === 1);
+  assert.deepEqual(await run(titles), ["v:2"]);
+});

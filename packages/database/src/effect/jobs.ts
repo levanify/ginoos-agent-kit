@@ -7,15 +7,15 @@ import {
   Effect,
   Fiber,
   Layer,
-  Predicate,
   type Schedule,
   Schema,
 } from "effect";
 import { PersistedQueue } from "effect/persistence";
 import { type SqlClient, SqlError } from "effect/sql";
 import { Database } from "./database.ts";
-import { type DatabaseError, errorOf, QueryFailed } from "./errors.ts";
+import { type DatabaseError, errorOf } from "./errors.ts";
 import { holdProcess, quietClock, quietly } from "./quiet.ts";
+import { whyOf } from "./why.ts";
 
 /**
  * A step for the list of a product that has jobs. It is the table of `effect/persistence` with times that know their
@@ -47,6 +47,8 @@ CREATE INDEX agent_jobs_old ON agent_jobs (state, updated_at) WHERE state <> 'pe
 const LEASE_SECONDS = 30;
 /** Often enough that a busy process does not lose its jobs. */
 const RENEWED = "5 seconds";
+/** A note that hangs holds up the jobs that died after it. */
+const LONGEST_NOTE = "30 seconds";
 /** A process has 8 seconds to end, and the database closes after its jobs. */
 const LONGEST_STOP = "5 seconds";
 
@@ -102,6 +104,8 @@ export interface WorkerOptions<Payload, E, R> {
   readonly atOnce?: number | undefined;
   /** Notes in the product that a job is dead. In one transaction with the note that this was told, so it happens once. */
   readonly onDead?: ((payload: Payload, dead: DeadJob) => Effect.Effect<void, E, R>) | undefined;
+  /** How long `onDead` may take. 30 seconds if not given. What fails or takes longer is tried again later. */
+  readonly longestNote?: Duration.Input | undefined;
 }
 export interface JobsOptions {
   /** How long the ID of a job that is done is remembered. 30 days if not given. */
@@ -140,26 +144,6 @@ class TryFailed extends Schema.TaggedError<TryFailed, { readonly brand: unique s
   { message: Schema.String },
 ) {}
 const isTryFailed = Schema.is(TryFailed);
-const isQueryFailed = Schema.is(QueryFailed);
-/** Names and places only. The words of an error can hold what somebody wrote. */
-const whyOf = (cause: Cause.Cause<unknown>): string =>
-  cause.reasons
-    .map((reason) => {
-      if (Cause.isInterruptReason(reason)) return "interrupted";
-      const error = Cause.isFailReason(reason) ? reason.error : reason.defect;
-      const name = Predicate.hasProperty(error, "_tag")
-        ? String(error._tag)
-        : error instanceof Error
-          ? error.name
-          : typeof error;
-      // Ours never hold values.
-      const said = isQueryFailed(error) ? `: ${error.message}` : "";
-      const places = error instanceof Error ? (error.stack ?? "").split("\n") : [];
-      return [`${name}${said}`, ...places.filter((line) => /^\s+at /.test(line)).slice(0, 5)].join(
-        "\n",
-      );
-    })
-    .join("\n");
 
 const Dead = Schema.Struct({
   job: Schema.String,
@@ -274,7 +258,7 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
   static readonly worker = <Payload, E, R, E2 = never, R2 = never>(
     job: Job<Payload>,
     handler: Handler<Payload, E, R>,
-    { atOnce = 1, onDead }: WorkerOptions<Payload, E2, R2> = {},
+    { atOnce = 1, onDead, longestNote = LONGEST_NOTE }: WorkerOptions<Payload, E2, R2> = {},
   ): Layer.Layer<never, never, Jobs | PersistedQueue.PersistedQueueFactory | Database | R | R2> =>
     Layer.effectDiscard(
       Effect.gen(function* () {
@@ -294,36 +278,49 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
             }),
           );
         };
-        /** One dead job that nobody has heard of. False if there is none. */
-        const tell = db.transaction(
-          Effect.gen(function* () {
-            const row = yield* db.rows(Untold).one(
-              `SELECT ${DEAD}, sequence, element FROM agent_jobs
-               WHERE queue_name = $1 AND state = 'failed' AND told IS NULL ORDER BY sequence LIMIT 1 FOR UPDATE SKIP LOCKED`,
-              [job.name],
-            );
-            if (!row) return false;
-            const { sequence, element, ...dead } = row;
-            yield* db.run("UPDATE agent_jobs SET told = now() WHERE sequence = $1", [sequence]);
-            yield* Effect.logError("A job is dead", dead.why).pipe(
-              Effect.annotateLogs({ job: job.name, id: dead.id, tries: dead.tries }),
-            );
-            const payload = yield* Effect.option(read(element));
-            if (onDead && payload._tag === "Some") yield* onDead(payload.value, dead);
-            return true;
-          }),
-        );
         const read = Schema.decodeUnknownEffect(
           Schema.fromJsonString(Schema.toCodecJson(job.payload)),
         );
-        const tellAll = Effect.repeat(tell, { while: (told) => told }).pipe(
-          Effect.asVoid,
-          Effect.catchCause((cause) =>
-            Effect.logWarning("A dead job could not be told of", whyOf(cause)).pipe(
-              Effect.annotateLogs({ job: job.name }),
-            ),
-          ),
-        );
+        /** The first dead job after this place that nobody has heard of. `found` hears of it also when the note then fails. */
+        const tell = (after: number, found: (place: number, id: string) => void) =>
+          db.transaction(
+            Effect.gen(function* () {
+              const row = yield* db.rows(Untold).one(
+                `SELECT ${DEAD}, sequence, element FROM agent_jobs
+                 WHERE queue_name = $1 AND state = 'failed' AND told IS NULL AND sequence > $2
+                 ORDER BY sequence LIMIT 1 FOR UPDATE SKIP LOCKED`,
+                [job.name, after],
+              );
+              if (!row) return;
+              const { sequence, element, ...dead } = row;
+              found(sequence, dead.id);
+              yield* db.run("UPDATE agent_jobs SET told = now() WHERE sequence = $1", [sequence]);
+              yield* Effect.logError("A job is dead", dead.why).pipe(
+                Effect.annotateLogs({ job: job.name, id: dead.id, tries: dead.tries }),
+              );
+              const payload = yield* Effect.option(read(element));
+              if (onDead && payload._tag === "Some")
+                yield* Effect.timeout(onDead(payload.value, dead), longestNote);
+            }),
+          );
+        // One that cannot be noted stays for the next round, and does not hold up those after it.
+        const tellAll = Effect.gen(function* () {
+          let place = 0;
+          for (let before = -1; before !== place; ) {
+            before = place;
+            const about: Record<string, string> = { job: job.name };
+            yield* tell(place, (found, id) => {
+              place = found;
+              about.id = id;
+            }).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("A dead job could not be told of", whyOf(cause)).pipe(
+                  Effect.annotateLogs(about),
+                ),
+              ),
+            );
+          }
+        });
         // Also those whose worker died in their last try.
         const teller = Effect.forever(Effect.andThen(tellAll, Effect.sleep(RENEWED)));
         // From the moment that there is a job until its end is saved.
