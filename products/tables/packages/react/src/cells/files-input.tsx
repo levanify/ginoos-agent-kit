@@ -75,7 +75,7 @@ export async function addFiles(place: FilesPlace, chosen: readonly File[]): Prom
 /** Makes an element take files that are dropped on it, or pasted while it has the focus. */
 export function takesFiles(take: ((files: readonly File[]) => void) | undefined) {
   if (take === undefined) return {};
-  const use = (event: DragEvent | ClipboardEvent, files: readonly File[]) => {
+  const hand = (event: DragEvent | ClipboardEvent, files: readonly File[]) => {
     // The button that takes files as well has done so already.
     if (files.length === 0 || event.defaultPrevented) return;
     event.preventDefault();
@@ -86,12 +86,12 @@ export function takesFiles(take: ((files: readonly File[]) => void) | undefined)
     onDragOver: (event: DragEvent) => {
       if (event.dataTransfer.types.includes("Files")) event.preventDefault();
     },
-    onDrop: (event: DragEvent) => use(event, [...event.dataTransfer.files]),
+    onDrop: (event: DragEvent) => hand(event, [...event.dataTransfer.files]),
     onPaste: (event: ClipboardEvent) => {
       // Text from a spreadsheet brings a picture of itself along.
       const isTyping =
         event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-      if (!isTyping) use(event, [...event.clipboardData.files]);
+      if (!isTyping) hand(event, [...event.clipboardData.files]);
     },
   };
 }

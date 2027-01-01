@@ -26,7 +26,7 @@ import { type Ai, type Answer, askFor, readAnswer } from "../rules/asks.ts";
 import { momentOf } from "../rules/moments.ts";
 import type { Actor } from "../rules/people.ts";
 import { afterOthers, isQuiet } from "../rules/quiet.ts";
-import { AiAsks, aiAsksLayer, type Asker, type Waiting } from "./ai-asks.ts";
+import { AiAsks, type Asker, aiAsksLayer, type Waiting } from "./ai-asks.ts";
 import { type Alarm, makeAlarm } from "./alarm.ts";
 import { Bases } from "./bases.ts";
 import { Changes } from "./changes.ts";
@@ -245,7 +245,8 @@ export const aiFieldsLayer = ({ ai, aDay: mostADay = usualADay, credits = 0 }: A
                     records: [{ id: record, values: { [field]: value } }],
                   },
                 ],
-                now = momentOf(yield* time.now),
+                started = yield* time.now,
+                now = momentOf(started),
                 context = { id: idsFrom(turn), by, byName, isOwner: false, now, isAi: true };
               const done = yield* orNo(
                 write(
@@ -461,13 +462,9 @@ export const aiFieldsLayer = ({ ai, aDay: mostADay = usualADay, credits = 0 }: A
                   "too_large",
                   `At most ${mostWaiting} records of a base can wait for AI${limited ? ". Ask for fewer, or wait a while" : `, and ${waiting} do`}`,
                 );
-              const { id, name } = actor.person;
-              yield* asks.ask(
-                base,
-                cells,
-                { by: id, name, isByHand: true, isQuiet: false },
-                yield* time.now,
-              );
+              const { id, name } = actor.person,
+                now = yield* time.now;
+              yield* asks.ask(base, cells, { by: id, name, isByHand: true, isQuiet: false }, now);
             }),
           );
           yield* tellSoon(base);

@@ -76,8 +76,9 @@ export const connectionsLayer = Layer.effect(
         yield* remove(base, name);
         if ((yield* list(base)).length >= mostConnections)
           return yield* refuse("too_large", `A base keeps at most ${mostConnections} connections`);
+        const now = yield* time.now;
         yield* db.run("INSERT INTO connections VALUES ($1, $2, $3, $4, $5)", [
-          ...[base, name, app, JSON.stringify(read), momentOf(yield* time.now)],
+          ...[base, name, app, JSON.stringify(read), momentOf(now)],
         ]);
       }),
       find: (base, name) =>

@@ -27,7 +27,7 @@ export interface Alarm {
 export const makeAlarm = Effect.fnUntraced(function* (
   look: Effect.Effect<void>,
   next: Effect.Effect<number | undefined, DatabaseError>,
-  shortestWait = 0,
+  shortestWait: number = 0,
 ) {
   const time = yield* Time,
     going = yield* Going;

@@ -206,7 +206,7 @@ function valueInWords(value: Json): string {
   if (value === null) return say("blank");
   if (Array.isArray(value)) return value.map((one: Json) => valueInWords(one)).join(", ");
   if (typeof value === "object")
-    return "name" in value ? String(value.name) : JSON.stringify(value);
+    return "name" in value ? valueInWords(value.name ?? null) : JSON.stringify(value);
   return value === true ? say("yes") : String(value);
 }
 function inWords(one: Shown): string {

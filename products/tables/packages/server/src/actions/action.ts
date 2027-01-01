@@ -33,7 +33,8 @@ export class Broken extends refusal<Broken>()("Broken", { status: 500, code: "br
 export const onlyReads = new NotAllowed({ message: mayOnlyRead });
 export const broken = new Broken({ message: "Something went wrong here. Try again" });
 
-const logged = Effect.fnUntraced(function* (error: unknown) {
+/** Tells the log what broke. */
+export const logged = Effect.fnUntraced(function* (error: unknown) {
   yield* Effect.logError(`${yield* Asked} failed:`, error);
   return yield* broken;
 });

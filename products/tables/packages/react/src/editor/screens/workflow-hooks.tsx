@@ -38,7 +38,13 @@ function Hooks({
             {mayEdit && removeChangeHook !== undefined ? (
               <Press
                 says={say("Remove {host}", { host: one.host })}
-                onPress={() => attempt(() => removeChangeHook(one.hook), hooks.refresh, host.say)}
+                onPress={() =>
+                  attempt(
+                    () => removeChangeHook(one.hook),
+                    () => void hooks.refresh(),
+                    host.say,
+                  )
+                }
               />
             ) : null}
           </li>

@@ -143,7 +143,8 @@ export const syncsLayer = Layer.effect(
       going = yield* Going,
       sources = yield* Sources,
       time = yield* Time,
-      turn = turnFor(changes, yield* Crowd),
+      crowd = yield* Crowd,
+      turn = turnFor(changes, crowd),
       asks = new Limits(60_000),
       running = new Set<string>(),
       /** The syncs that led to the next run of one, if no person did. */
@@ -236,12 +237,13 @@ export const syncsLayer = Layer.effect(
       { base, in_table }: Row,
       problem: Refused | undefined,
     ) {
-      if (problem === undefined)
+      if (problem === undefined) {
+        const now = yield* time.now;
         yield* db.run(
           "UPDATE syncs SET updated = $1, problem = NULL WHERE base = $2 AND in_table = $3",
-          [...[momentOf(yield* time.now), base, in_table]],
+          [momentOf(now), base, in_table],
         );
-      else
+      } else
         yield* db.run("UPDATE syncs SET problem = $1 WHERE base = $2 AND in_table = $3", [
           ...[problem.message, base, in_table],
         ]);
@@ -254,7 +256,8 @@ export const syncsLayer = Layer.effect(
       keeps: boolean | undefined,
     ) {
       const changeId = newId(""),
-        now = momentOf(yield* time.now);
+        started = yield* time.now,
+        now = momentOf(started);
       saving.set(changeId, trail);
       brought.set(base, trail);
       const change = yield* orNo(
@@ -284,7 +287,8 @@ export const syncsLayer = Layer.effect(
       const key = keyOf(one),
         { base, in_table: table } = one,
         from = originIn(one),
-        next = nextOf(from, yield* time.now);
+        started = yield* time.now,
+        next = nextOf(from, started);
       // Before anything is read, so that what changes from now on leads to one more run.
       yield* db.run("UPDATE syncs SET next = $1 WHERE base = $2 AND in_table = $3", [
         next,
@@ -401,8 +405,9 @@ export const syncsLayer = Layer.effect(
       keeps?: boolean,
     ) {
       const one = yield* known(actor, base, table),
-        key = keyOf(one);
-      if (!asks.take(yield* time.now, base, mostAsks))
+        key = keyOf(one),
+        now = yield* time.now;
+      if (!asks.take(now, base, mostAsks))
         return yield* refuse("too_many", "Too many updates at once. Wait a minute");
       const problem = yield* Effect.suspend((): Effect.Effect<Refused | undefined, Fails> => {
         if (running.has(key)) return refuse("too_many", "It is being updated right now");
@@ -411,7 +416,8 @@ export const syncsLayer = Layer.effect(
       });
       yield* alarm.wait;
       yield* unlessNo(problem);
-      return { updated: momentOf(yield* time.now) };
+      const ended = yield* time.now;
+      return { updated: momentOf(ended) };
     });
 
     return Syncs.of({
@@ -480,7 +486,8 @@ export const syncsLayer = Layer.effect(
         yield* mayAdd(actor, base);
         if ((view === undefined) === (csv === undefined))
           return yield* refuse("invalid", "Give either a view or a CSV address");
-        if (!asks.take(yield* time.now, base, mostAsks))
+        const asked = yield* time.now;
+        if (!asks.take(asked, base, mostAsks))
           return yield* refuse("too_many", "Too many at once. Wait a minute");
         const from: Origin =
           view !== undefined

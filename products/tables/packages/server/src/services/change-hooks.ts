@@ -4,7 +4,7 @@ import { atLeast, type Base, type Change, find, reportKinds, reportOf } from "@a
 import { stored } from "@agent-tables/engine/schema";
 import { Context, Effect, Layer } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
-import { fromJson } from "../data/stored.ts";
+import { fromJson, textOrNull } from "../data/stored.ts";
 import { momentOf } from "../rules/moments.ts";
 import type { Actor } from "../rules/people.ts";
 import { type Answer, notAllowed, signatureOf } from "../rules/sending.ts";
@@ -176,9 +176,10 @@ export const changeHooksLayer = Layer.effect(
             ...(table === undefined ? {} : { table: table.id }),
             kinds: [...new Set(asked.kinds ?? reportKinds)],
           };
+        const now = yield* time.now;
         yield* db.run("INSERT INTO change_hooks VALUES ($1, $2, $3, $4, $5, $6, $7, NULL)", [
           ...[hook, id, asked.address, JSON.stringify(about), secret, actor.person.id],
-          momentOf(yield* time.now),
+          momentOf(now),
         ]);
         return { hook, secret };
       }),
@@ -198,7 +199,8 @@ export const changeHooksLayer = Layer.effect(
           firstOf = new Map(firsts.map((first) => [String(first.hook), first]));
         return rows.map((row) => {
           const { table, kinds } = wantedIn(fromJson(String(row.wanted))),
-            first = firstOf.get(String(row.id));
+            first = firstOf.get(String(row.id)),
+            stopped = textOrNull(row.stopped);
           return {
             hook: String(row.id),
             host: new URL(String(row.address)).host,
@@ -212,7 +214,7 @@ export const changeHooksLayer = Layer.effect(
             ...(typeof first?.problem === "string"
               ? { problem: first.problem, again: momentOf(Number(first.next)) }
               : {}),
-            ...(row.stopped === null ? {} : { stopped: String(row.stopped) }),
+            ...(stopped === null ? {} : { stopped }),
           };
         });
       }),

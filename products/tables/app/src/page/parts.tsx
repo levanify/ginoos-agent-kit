@@ -23,6 +23,11 @@ export function Form({
     </form>
   );
 }
+/** What was written in a box of a form. */
+export function textIn(fields: FormData, name: string): string {
+  const written = fields.get(name);
+  return typeof written === "string" ? written : "";
+}
 export function Dialog({
   title,
   close,

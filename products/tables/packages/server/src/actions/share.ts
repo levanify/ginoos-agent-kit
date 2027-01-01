@@ -146,7 +146,8 @@ export const shareActions = [
     input: { base, table },
     answer: Schema.Struct({ ...updated.fields, table: Schema.String }),
     run: Effect.fnUntraced(function* ({ base, table }, actor) {
-      return { ...updatedIn(yield* (yield* Syncs).updateNow(actor, base, table)), table };
+      const done = yield* (yield* Syncs).updateNow(actor, base, table);
+      return { ...updatedIn(done), table };
     }),
   }),
   act({

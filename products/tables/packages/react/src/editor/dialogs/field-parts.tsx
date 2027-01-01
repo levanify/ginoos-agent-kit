@@ -13,6 +13,7 @@ import {
   fieldsOf,
   fieldTakes,
   formulaShown,
+  isMany,
   isWorkedOut,
   type Json,
   type Kind,
@@ -124,8 +125,7 @@ function startIn(kind: Kind, draft: Draft, options: readonly OptionDraft[]): Jso
       .map(({ name }) => name);
     return kind === "choice" ? (names[0] ?? null) : names;
   }
-  if (kind === "person")
-    return [...(startsWithMe ? ["me"] : []), ...(Array.isArray(start) ? start : [])];
+  if (kind === "person") return [...(startsWithMe ? ["me"] : []), ...(isMany(start) ? start : [])];
   return Array.isArray(start) ? null : ((start as Json | undefined) ?? null);
 }
 /** What the draft says about a field of this kind, as the edits take it. */

@@ -2,7 +2,7 @@ import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import type { Ran } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
 import { Context, Effect, Layer, Schema } from "effect";
-import { fromJson } from "../data/stored.ts";
+import { fromJson, textOrNull } from "../data/stored.ts";
 import { momentOf } from "../rules/moments.ts";
 import { notesAfter, notesOf, since } from "../rules/runs.ts";
 import { type Noted, noted } from "../rules/work.ts";
@@ -91,10 +91,11 @@ export const runsLayer = Layer.effect(
         if (row === undefined) return;
         const steps = notesAfter(notesIn(row.steps), step, problem, again),
           // The first thing that went wrong for good is what the run says.
-          wrong = row.problem ?? (again === undefined ? problem : undefined) ?? null;
+          wrong = textOrNull(row.problem) ?? (again === undefined ? problem : undefined) ?? null;
+        const now = yield* time.now;
         yield* db.run("UPDATE runs SET steps = $1, problem = $2, took = $3 WHERE id = $4", [
-          ...[JSON.stringify(steps), wrong === null ? null : String(wrong)],
-          ...[since(String(row.at), yield* time.now), id],
+          ...[JSON.stringify(steps), wrong],
+          ...[since(String(row.at), now), id],
         ]);
       }),
       list: (base) =>
@@ -107,11 +108,11 @@ export const runsLayer = Layer.effect(
             rows.map((row) => {
               const steps = notesIn(row.steps);
               return {
-                id: row.id === null ? null : String(row.id),
+                id: textOrNull(row.id),
                 at: String(row.at),
                 workflow: String(row.workflow),
                 records: Number(row.records),
-                problem: row.problem === null ? null : String(row.problem),
+                problem: textOrNull(row.problem),
                 took: row.took === null ? null : Number(row.took),
                 waiting: steps.reduce((sum, { waiting = 0 }) => sum + waiting, 0),
                 steps,

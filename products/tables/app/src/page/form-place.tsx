@@ -13,7 +13,7 @@ import { NotDone } from "@agent-tables/react/send";
 import { Schema } from "effect";
 import type { ReactNode } from "react";
 import { startWith, update } from "./form-lock.ts";
-import { Form, useAction, Wrong } from "./parts.tsx";
+import { Form, textIn, useAction, Wrong } from "./parts.tsx";
 import { messageOf } from "./resource.ts";
 import { ask, nothing, openForm } from "./server.ts";
 
@@ -154,7 +154,7 @@ function PasswordFirst({
     <div className="ao at-form">
       <h1>{isAgain ? say("The password is needed again") : say("This form needs a password")}</h1>
       {isAgain ? <p>{say("Your answers are still here.")}</p> : null}
-      <Form onSend={(fields) => void run(() => unlock(String(fields.get("password"))))}>
+      <Form onSend={(fields) => void run(() => unlock(textIn(fields, "password")))}>
         <label className="ao-field">
           {say("Password")}
           <input

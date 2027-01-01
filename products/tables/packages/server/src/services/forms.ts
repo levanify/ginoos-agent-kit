@@ -149,7 +149,8 @@ export const formsLayer = Layer.effect(
       files = yield* Files,
       going = yield* Going,
       time = yield* Time,
-      turn = turnFor(changes, yield* Crowd);
+      crowd = yield* Crowd,
+      turn = turnFor(changes, crowd);
     // Kept apart, so that many visitors cannot push out what is counted for a form.
     const both = (lasts: number) => ({ visitor: new Limits(lasts), form: new Limits(lasts) }),
       tried = both(15 * minute),
@@ -189,7 +190,9 @@ export const formsLayer = Layer.effect(
       const { base, form } = door,
         open = yield* automation.form(base, form),
         hash = yield* hashOf(base, form);
-      return hash === undefined || passes(yield* time.now, door, hash)
+      if (hash === undefined) return open;
+      const now = yield* time.now;
+      return passes(now, door, hash)
         ? open
         : yield* refuse("needs_password", "This form needs a password");
     });
@@ -311,12 +314,14 @@ export const formsLayer = Layer.effect(
                 base,
                 form.id,
               ]);
-            else
+            else {
+              const now = yield* time.now;
               yield* db.run(
                 `INSERT INTO form_passwords VALUES ($1, $2, $3, $4)
                  ON CONFLICT (base, form) DO UPDATE SET hash = excluded.hash, changed = excluded.changed`,
-                [base, form.id, hash, momentOf(yield* time.now)],
+                [base, form.id, hash, momentOf(now)],
               );
+            }
             return { form: form.id, hasPassword: hash !== null };
           }),
         );

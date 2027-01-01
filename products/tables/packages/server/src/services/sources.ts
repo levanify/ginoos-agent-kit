@@ -61,7 +61,7 @@ export const sourcesLayer = Layer.effect(
       if (may === undefined || isNo(may))
         return yield* refuse(
           "not_allowed",
-          `${actor?.person.name ?? "Whoever set this up"} ${may !== undefined && may.code === "not_allowed" ? "no longer sees all of" : "can no longer open"} the base this is filled from`,
+          `${actor?.person.name ?? "Whoever set this up"} ${may?.code === "not_allowed" ? "no longer sees all of" : "can no longer open"} the base this is filled from`,
         );
       const { base } = may,
         table = base.tables[from.table],
@@ -127,9 +127,9 @@ export const sourcesLayer = Layer.effect(
           identity === null ? undefined : personOf(identity),
         ),
       read: Effect.fn("Sources.read")(function* (actor, target, table, from) {
-        return from.kind === "view"
-          ? yield* readView(yield* actor, target, from)
-          : yield* readCsv(target, table, from);
+        if (from.kind !== "view") return yield* readCsv(target, table, from);
+        const now = yield* actor;
+        return yield* readView(now, target, from);
       }),
       viewAsked: Effect.fn("Sources.viewAsked")(function* (actor, base, asked) {
         if (asked.base === base)

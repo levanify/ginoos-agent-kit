@@ -1,6 +1,6 @@
 import { SharedView, say, type VisitedView } from "@agent-tables/react";
 import { type ReactNode, useSyncExternalStore } from "react";
-import { Form, useAction, Wrong } from "./parts.tsx";
+import { Form, textIn, useAction, Wrong } from "./parts.tsx";
 
 /** A view that somebody shared by a link. */
 export function ViewPage({ visited }: { readonly visited: VisitedView }): ReactNode {
@@ -19,7 +19,7 @@ export function ViewPage({ visited }: { readonly visited: VisitedView }): ReactN
         <h1>{say("Shared view")}</h1>
         <p>{say("This view needs a password.")}</p>
         <Form
-          onSend={(fields) => void action.run(() => visited.unlock(String(fields.get("password"))))}
+          onSend={(fields) => void action.run(() => visited.unlock(textIn(fields, "password")))}
         >
           <label className="ao-field">
             {say("Password")}

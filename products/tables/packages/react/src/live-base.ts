@@ -105,18 +105,13 @@ const ask = Effect.fnUntraced(function* <T>(
     message: messageIn(answer) ?? say("The base could not be opened"),
   });
 });
-/** The same as a promise, which rejects with that reason, or with the error of `fetch` if nothing came back. */
+/** The same as a promise, which rejects with that reason, or with `NoConnection` if nothing came back. */
 const get = <T>(
   address: string,
   shape: Schema.ConstraintDecoder<T>,
   body?: object,
   method?: string,
-): Promise<T> =>
-  Effect.runPromise(
-    Effect.catchTag(ask(address, shape, body, method), "NoConnection", ({ cause }) =>
-      Effect.die(cause),
-    ),
-  );
+): Promise<T> => Effect.runPromise(ask(address, shape, body, method));
 
 /**
  * A base that lives on a server. Edits show at once and are sent one after another in the background.
@@ -517,7 +512,7 @@ export class LiveBase implements BaseHost {
         this.#heard({ is: "not reached" });
         return Effect.fail(again);
       }),
-      Effect.retry(calmly),
+      Effect.retry(Schedule.while(calmly, () => this.#model.closed === undefined)),
       Effect.orElseSucceed(() => undefined),
       Effect.map((answer) => this.#heard(told(answer))),
     );
@@ -543,7 +538,7 @@ export class LiveBase implements BaseHost {
       ({ revision }) => revision >= (this.#model.anew ?? 0),
       () => again,
     ),
-    Effect.retry(calmly),
+    Effect.retry(Schedule.while(calmly, () => !this.#end.signal.aborted)),
     Effect.map((now) => this.#heard({ is: "loaded", now })),
   );
 }

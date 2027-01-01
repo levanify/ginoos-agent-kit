@@ -22,7 +22,7 @@ function problemIn(error: unknown): string {
         ? tooSlow
         : message === "out of memory"
           ? "It needed too much memory"
-          : `${name}: ${message}`;
+          : [name, message].map(String).join(": ");
   return `${line === undefined ? "" : `Line ${line}: `}${says}`.slice(0, 500);
 }
 /**

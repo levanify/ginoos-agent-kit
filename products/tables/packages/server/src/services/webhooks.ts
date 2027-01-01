@@ -32,11 +32,12 @@ export const webhooksLayer = Layer.effect(
       time = yield* Time;
     return Webhooks.of({
       make: Effect.fnUntraced(function* (base, workflow) {
-        const secret = newToken();
+        const secret = newToken(),
+          now = yield* time.now;
         yield* db.run(
           `INSERT INTO webhooks VALUES ($1, $2, $3, $4)
            ON CONFLICT (base, workflow) DO UPDATE SET secret = excluded.secret, created = excluded.created`,
-          [base, workflow, printOf(secret), momentOf(yield* time.now)],
+          [base, workflow, printOf(secret), momentOf(now)],
         );
         return secret;
       }),

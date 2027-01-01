@@ -41,12 +41,14 @@ export const schedulesLayer = Layer.effect(
           const text = JSON.stringify(plan),
             isSame = known.get(workflow.id) === text;
           known.delete(workflow.id);
-          if (!isSame)
+          if (!isSame) {
+            const now = yield* time.now;
             yield* db.run(
               `INSERT INTO schedules VALUES ($1, $2, $3, $4)
                ON CONFLICT (base, workflow) DO UPDATE SET plan = excluded.plan, next = excluded.next`,
-              [base, workflow.id, text, nextAfter(plan, yield* time.now) ?? null],
+              [base, workflow.id, text, nextAfter(plan, now) ?? null],
             );
+          }
         }
         if (known.size > 0)
           yield* db.run("DELETE FROM schedules WHERE base = $1 AND workflow = ANY($2)", [

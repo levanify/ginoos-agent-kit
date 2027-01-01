@@ -151,7 +151,8 @@ export const crowdLayer = Layer.effect(
       if (different(base, known, now).length === 0) return;
       yield* db.transaction(
         Effect.gen(function* () {
-          for (const { person, name, role } of different(base, yield* about(base), now))
+          const latest = yield* about(base);
+          for (const { person, name, role } of different(base, latest, now))
             yield* role === null ? leave(base, person) : note(base, person, name, role);
         }),
         { lock: `crowd:${base}` },
@@ -169,12 +170,14 @@ export const crowdLayer = Layer.effect(
       );
       for (const { person, role } of known.there) {
         if (role === null || listed.has(person)) continue;
-        const identity = yield* elsewhere.identity(person),
-          has =
-            identity === null
-              ? null
-              : roleFrom(yield* shares(base), identity, { sharePublicly: false });
-        if (identity === null || has === null) yield* leave(base, person);
+        const identity = yield* elsewhere.identity(person);
+        if (identity === null) {
+          yield* leave(base, person);
+          continue;
+        }
+        const now = yield* shares(base),
+          has = roleFrom(now, identity, { sharePublicly: false });
+        if (has === null) yield* leave(base, person);
         else yield* note(base, person, identity.person.name, has);
       }
     });

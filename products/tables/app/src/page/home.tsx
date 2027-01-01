@@ -16,8 +16,9 @@ const jsonIn = (file: File): Promise<unknown> =>
     Effect.runPromise(
       Effect.try({
         try: (): unknown => JSON.parse(text),
-        catch: () =>
+        catch: (cause) =>
           new NotDone({
+            cause,
             status: 0,
             message: say(
               'Choose a base file: the one that Export gives as "The whole base as a file"',

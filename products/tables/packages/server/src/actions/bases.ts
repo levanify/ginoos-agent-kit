@@ -187,7 +187,8 @@ export const baseActions = [
           "not_allowed",
           "Not all of this base is open to you, so you cannot export it. Ask an owner",
         );
-      return { file: fileOfBase(yield* bases.title(base), now.base) };
+      const title = yield* bases.title(base);
+      return { file: fileOfBase(title, now.base) };
     }),
   }),
   act({

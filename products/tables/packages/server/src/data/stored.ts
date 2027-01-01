@@ -8,3 +8,6 @@ export function fromJson(text: string): unknown {
   if (Result.isSuccess(given)) return given.success;
   throw new Error("What is stored here is not JSON", { cause: given.failure });
 }
+/** A text that may be missing. */
+export const textOrNull = (value: unknown): string | null =>
+  typeof value === "string" ? value : null;

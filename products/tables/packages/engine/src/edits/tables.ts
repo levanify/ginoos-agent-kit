@@ -647,7 +647,6 @@ export const tableEdits = [
           : fieldFrom(
               base,
               table,
-              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it reads only the parts that this kind of field takes
               {
                 ...kept,
                 ...(from === undefined ? {} : { field: from }),

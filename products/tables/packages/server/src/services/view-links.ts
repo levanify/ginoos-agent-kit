@@ -340,8 +340,8 @@ export const viewLinksLayer = ({
                 may.base.tables[old.in_table]?.views[old.view]?.kind === "chart"
               )
                 return yield* noCsv();
-              const ends =
-                  asked.ends === undefined ? old.ends : yield* endsAt(asked.ends, yield* time.now),
+              const now = yield* time.now,
+                ends = asked.ends === undefined ? old.ends : yield* endsAt(asked.ends, now),
                 turn = asked.newAddress === true ? old.turn + 1 : old.turn;
               // Whoever changes a link that has stopped answers for it from then on.
               const shows = yield* stillShows(bases, base, [old.person]);
@@ -370,8 +370,8 @@ export const viewLinksLayer = ({
         }),
         read: Effect.fn("ViewLinks.read")(function* (token, pass) {
           const { link, shown } = yield* findLink(token);
-          if (!isOpen(yield* time.now, link, pass))
-            return { print: "locked", text: '{"locked":true}' };
+          const now = yield* time.now;
+          if (!isOpen(now, link, pass)) return { print: "locked", text: '{"locked":true}' };
           const about = `"csv":${link.csv},${maps === undefined ? "" : `"maps":${JSON.stringify(maps)},`}`;
           return {
             print: printOf(`${about} ${shown.print}`),

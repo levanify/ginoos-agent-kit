@@ -13,6 +13,8 @@ export class NotDone extends Schema.TaggedError<NotDone, { readonly brand: uniqu
     /** What the server answered. 0 if nothing came back, or if it had no part in it. */
     status: Schema.Finite,
     message: Schema.String,
+    /** What went wrong, for a log. */
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 export interface Came {

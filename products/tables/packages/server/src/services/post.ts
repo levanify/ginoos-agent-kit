@@ -19,13 +19,14 @@ const longestSend = "10 seconds",
 
 class NoAnswer extends Schema.TaggedError<NoAnswer, { readonly brand: unique symbol }>()(
   "NoAnswer",
-  {},
+  { cause: Schema.optional(Schema.Defect()) },
 ) {}
 /** Nobody reads what else is in it, and whether that can be said does not matter. */
 const letGo = (cancel: () => Promise<void> | undefined) =>
-  Effect.tryPromise({ try: () => cancel() ?? Promise.resolve(), catch: () => new NoAnswer() }).pipe(
-    Effect.catchTag("NoAnswer", () => Effect.void),
-  );
+  Effect.tryPromise({
+    try: () => cancel() ?? Promise.resolve(),
+    catch: (cause) => new NoAnswer({ cause }),
+  }).pipe(Effect.catchTag("NoAnswer", () => Effect.void));
 /** Reads part after part, until `goesOn` says that it is enough or the answer ends. */
 const readParts = (
   { body }: Response,
@@ -39,7 +40,7 @@ const readParts = (
           for (;;) {
             const { done, value } = yield* Effect.tryPromise({
               try: () => reader.read(),
-              catch: () => new NoAnswer(),
+              catch: (cause) => new NoAnswer({ cause }),
             });
             if (done || !goesOn(value)) return;
           }
@@ -96,7 +97,7 @@ export const postLayer = (sendTo: readonly string[]) =>
       const ask = (url: string, init: RequestInit) =>
         Effect.tryPromise({
           try: (signal) => fetch(url, { ...init, redirect: "manual", signal }),
-          catch: () => new NoAnswer(),
+          catch: (cause) => new NoAnswer({ cause }),
         });
 
       return Post.of({

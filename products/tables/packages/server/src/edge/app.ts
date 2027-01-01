@@ -68,7 +68,8 @@ const signingIn = Effect.fnUntraced(function* (ask: Question) {
   const mine = isBelow(url.pathname, "/access")
     ? yield* Effect.result(held(ask, 64 * 1024))
     : undefined;
-  if (mine?._tag === "Failure") return Response.json(bodyOf(mine.failure), { status: 413 });
+  if (mine?._tag === "Failure")
+    return Response.json(bodyOf(mine.failure), { status: mine.failure.status });
   const reply = yield* people.handle(mine === undefined ? request : again(ask, mine.success));
   if (reply?.status === 303 && url.pathname === "/access/signout")
     yield* leave(ask.header("Cookie") ?? "");
@@ -82,10 +83,9 @@ const notOurs = () =>
 /** Who speaks MCP hears of a mistake as before, without a word on how long an answer may be kept. */
 const mcpDoor = (ask: Question) =>
   outward(doors.agent(ask)).pipe(
-    Effect.catch((error) =>
-      error._tag === "Respond"
-        ? Effect.fail(error)
-        : respond(Response.json(bodyOf(error), { status: error.status })),
+    Effect.catchIf(
+      (error) => error._tag !== "Respond",
+      (error) => respond(Response.json(bodyOf(error), { status: error.status })),
     ),
   );
 /** A page on another site can make a browser send the cookie. It cannot make it send our Origin. */

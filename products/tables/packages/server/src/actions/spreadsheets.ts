@@ -25,12 +25,14 @@ class ExcelBroke extends Schema.TaggedError<ExcelBroke, { readonly brand: unique
 ) {}
 const excel = <T>(work: () => Promise<T>) =>
   Effect.tryPromise({ try: work, catch: (cause) => new ExcelBroke({ cause }) }).pipe(
+    // oxlint-disable-next-line kit/no-or-die -- a file that cannot be read is a refusal, so what is thrown is a bug
     Effect.catchTag("ExcelBroke", ({ cause }) => Effect.die(cause)),
   );
 
 const sheetsOf = Effect.fnUntraced(function* (sent: string, name: string | undefined) {
   const bytes = new Uint8Array(Buffer.from(sent, "base64")),
-    sheets = yield* orRefuse(yield* excel(() => readExcel(bytes)));
+    read = yield* excel(() => readExcel(bytes)),
+    sheets = yield* orRefuse(read);
   if (name === undefined) return sheets;
   const named = sheets.map((one) => ({ ...one, id: one.name }));
   return [yield* orRefuse(find("sheet", named, name))];

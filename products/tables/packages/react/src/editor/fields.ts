@@ -5,6 +5,7 @@ import {
   type Filter,
   fieldsIn,
   howOf,
+  isMany,
   type Json,
   type Kind,
   type RawEdit,
@@ -274,8 +275,7 @@ export function startValues(
     const start = startValue(base, field, test, value),
       before = values[id];
     if (start !== undefined)
-      values[id] =
-        Array.isArray(start) && Array.isArray(before) ? [...new Set([...before, ...start])] : start;
+      values[id] = isMany(start) && isMany(before) ? [...new Set([...before, ...start])] : start;
   }
   return values;
 }

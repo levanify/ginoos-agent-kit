@@ -23,7 +23,10 @@ export class Resource<T> {
   readonly subscribe = (listener: () => void): (() => void) => {
     const isFirst = this.#listeners.size === 0;
     this.#listeners.add(listener);
-    const read = Effect.sync(() => void this.refresh());
+    const read = Effect.ignoreCause(
+      Effect.sync(() => void this.refresh()),
+      { log: true },
+    );
     if (isFirst)
       this.#again = Effect.runFork(
         this.#every === undefined ? read : Effect.repeat(read, Schedule.fixed(this.#every)),

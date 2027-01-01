@@ -23,7 +23,9 @@ export const hear = Effect.fnUntraced(function* ({ base, after, session, now }: 
     now: Effect.map(now, (identity) => (identity === null ? undefined : personOf(identity))),
   };
   const from = yield* known(sentRevision, after);
-  return (yield* Rooms).join(who, yield* Person, base, from).pipe(
+  const rooms = yield* Rooms,
+    actor = yield* Person;
+  return rooms.join(who, actor, base, from).pipe(
     Stream.map((event) => {
       if (event.kind === "changed") return { event, revision: event.change.revision };
       // After "anew" the page has the base at that revision or later, and hears the rest from here on.

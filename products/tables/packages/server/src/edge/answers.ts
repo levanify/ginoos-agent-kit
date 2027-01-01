@@ -1,8 +1,8 @@
 /** What the routes share: reading a request, and writing the answer to it. */
 import type { Respond as OfAccess } from "@agent-access/client/effect";
 import { type Ask, type Refusal, type Respond, type Route, route } from "@agent-kit/product/effect";
-import { Context, Effect, Stream } from "effect";
-import { Asked, type Broken, outward } from "../actions/action.ts";
+import { Context, Effect, Schema, Stream } from "effect";
+import { Asked, type Broken, logged, outward } from "../actions/action.ts";
 import type { Kept } from "../actions/page/asking.ts";
 import { type Fails, TooLarge } from "../data/refusals.ts";
 
@@ -32,11 +32,22 @@ export const no = (refusal: Refusal, headers?: Readonly<Record<string, string>>)
 
 export const tooLarge = new TooLarge({ message: "Send less at a time" });
 
-/** Why a body ended too early. The error around it says the whole address, and a secret can be in that. */
-const whyBroken = (error: unknown): unknown =>
-  typeof error === "object" && error !== null && "cause" in error && error.cause instanceof Error
-    ? error.cause
-    : "The body broke off";
+/** A body that ended too early, as when a phone loses its connection. */
+class BodyBroken extends Schema.TaggedError<BodyBroken, { readonly brand: unique symbol }>()(
+  "BodyBroken",
+  { cause: Schema.Defect() },
+) {}
+/** The error around the reason says the whole address, and a secret can be in that. */
+const whyBroken = (error: unknown) =>
+  new BodyBroken({
+    cause:
+      typeof error === "object" &&
+      error !== null &&
+      "cause" in error &&
+      error.cause instanceof Error
+        ? error.cause
+        : "The body broke off",
+  });
 /** Reads the body, and stops where it is larger than `most` bytes. */
 export const held = Effect.fnUntraced(function* (
   { request }: Question,
@@ -53,13 +64,13 @@ export const held = Effect.fnUntraced(function* (
   const parts: Uint8Array[] = [];
   let size = 0;
   yield* Stream.fromReadableStream({ evaluate: () => body, onError: whyBroken }).pipe(
-    Stream.orDie,
     Stream.runForEach((part: Uint8Array) => {
       size += part.byteLength;
       if (size > most) return Effect.fail(refusal);
       parts.push(part);
       return Effect.void;
     }),
+    Effect.catchTag("BodyBroken", ({ cause }) => logged(cause)),
   );
   const bytes = new Uint8Array(Buffer.concat(parts));
   return { bytes, text: new TextDecoder().decode(bytes) };

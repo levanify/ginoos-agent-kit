@@ -19,7 +19,8 @@ export const ask = <T>(
       ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
     }).pipe(
       Effect.mapError(
-        () => new NotDone({ status: 0, message: say("There is no connection to the server") }),
+        (cause) =>
+          new NotDone({ status: 0, message: say("There is no connection to the server"), cause }),
       ),
       Effect.flatMap((came) =>
         came.ok

@@ -169,7 +169,9 @@ export const hookAsk = forVisitor({
       bearer = /^Bearer (.+)$/.exec(header("Authorization") ?? "")?.[1];
     // The secret comes before what was sent, so a stranger does not hear what is wrong with that.
     yield* automation.opens(base, workflow, secret || (bearer ?? ""));
-    const data = sent.text.trim() === "" ? {} : yield* known(Schema.Json, yield* parsed(sent.text));
-    yield* automation.call(base, workflow, data);
+    if (sent.text.trim() === "") return yield* automation.call(base, workflow, {});
+    const given = yield* parsed(sent.text),
+      data = yield* known(Schema.Json, given);
+    return yield* automation.call(base, workflow, data);
   }),
 });

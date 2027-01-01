@@ -91,7 +91,8 @@ const timeBy = ({ now, lookEvery, after }: Clock) =>
     Time,
     Effect.gen(function* () {
       const scope = yield* Effect.scope,
-        run = Effect.runPromiseWith(yield* Effect.context<never>());
+        context = yield* Effect.context<never>(),
+        run = Effect.runPromiseWith(context);
       return Time.of({
         ...{ now: Effect.sync(now), lookEvery },
         after: (milliseconds, work) =>
@@ -161,9 +162,8 @@ export function tablesOn(
       const { watch } = yield* Going,
         handle = handlerOf(app),
         // Not on the runtime itself, which cuts off what runs on it when it is closed.
-        run = Effect.runPromiseWith(
-          yield* Effect.context<Effect.Services<ReturnType<typeof handle>>>(),
-        );
+        context = yield* Effect.context<Effect.Services<ReturnType<typeof handle>>>(),
+        run = Effect.runPromiseWith(context);
       return (request: Request, peer?: string) => run(watch(handle(request, peer)));
     }),
   );

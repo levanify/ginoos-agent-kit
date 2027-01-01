@@ -137,7 +137,9 @@ const isSimple = (field: unknown) =>
   field.type !== "object" &&
   field.type !== "array";
 function operation({ name, description, method, path = "/", inputSchema }: Action<unknown>) {
-  const fields = Object.entries(inputSchema.properties ?? {}),
+  const fields: readonly (readonly [string, unknown])[] = Object.entries(
+      inputSchema.properties ?? {},
+    ),
     needed: readonly unknown[] = Array.isArray(inputSchema.required) ? inputSchema.required : [],
     inPath = (field: string) => path.split("/").includes(`:${field}`);
   const parameters = fields

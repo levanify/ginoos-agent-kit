@@ -1,5 +1,6 @@
 import { Database } from "@agent-kit/database/effect";
 import {
+  type Answers as FormAnswers,
   type AppName,
   type Base,
   type Change,
@@ -7,7 +8,6 @@ import {
   describeApps,
   due,
   endOf,
-  type Answers as FormAnswers,
   find,
   hasScripts,
   headerName,
@@ -409,7 +409,8 @@ export const automationLayer = Layer.effect(
             workflow = yield* orRefuse(find("workflow", open.base.workflows, key));
           if (hasScripts(workflow) && (yield* counts.count(`tries ${base}`)) > triesAMinute)
             return yield* tooManyTries();
-          const now = momentOf(yield* time.now),
+          const started = yield* time.now,
+            now = momentOf(started),
             answers = answersFrom(scripts);
           for (;;) {
             const until = clock.currentTimeMillisUnsafe() + longestRun;
@@ -527,7 +528,8 @@ export const automationLayer = Layer.effect(
               const open = yield* form(base, id);
               yield* refuses(open);
               const edit = yield* orRefuse(submission(open, answers)),
-                now = momentOf(yield* time.now);
+                sent = yield* time.now,
+                now = momentOf(sent);
               return yield* orRefuse(
                 request(
                   held.base,

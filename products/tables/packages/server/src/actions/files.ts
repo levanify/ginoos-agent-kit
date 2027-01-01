@@ -98,7 +98,8 @@ export const fileActions = [
       if (field.kind !== "files")
         return yield* refuse("invalid", `${field.name} does not hold files`);
       const row = yield* rowIn(table, record),
-        file = yield* (yield* Catalog).addFile(actor, base, name, yield* bytesIn(content)),
+        bytes = yield* bytesIn(content),
+        file = yield* (yield* Catalog).addFile(actor, base, name, bytes),
         files = [...filesIn(row.values[field.id]), file].map(packFile);
       const change = yield* (yield* Changes).edit(actor, base, {
         changeId: changeId ?? newId(""),
@@ -223,7 +224,8 @@ export const fileActions = [
       if (comment !== undefined && (found?.table !== table.id || found.record !== record))
         return yield* refuse("not_there", `There is no comment ${comment} on this record`);
       yield* rowIn(table, record);
-      const file = yield* (yield* Catalog).addFile(actor, base, name, yield* bytesIn(content)),
+      const bytes = yield* bytesIn(content),
+        file = yield* (yield* Catalog).addFile(actor, base, name, bytes),
         files = [...filesIn(found?.files), file].map(packFile),
         answers = replyTo === undefined ? {} : { replyTo };
       const change = yield* (yield* Changes).edit(actor, base, {

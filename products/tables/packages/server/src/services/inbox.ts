@@ -6,9 +6,9 @@ import {
   type Change,
   commentWords,
   find,
+  type Inbox as InboxShown,
   type InboxItem,
   type InboxSettings,
-  type Inbox as InboxShown,
   inboxKind,
   type LiveEvent,
   type MakerNames,
@@ -365,7 +365,10 @@ export const inboxLayer = ({
         const known = new Map<string, Shown | undefined>();
         return Effect.fnUntraced(function* (row: Kept) {
           const { base } = row;
-          if (!known.has(base)) known.set(base, yield* shown(actor, base));
+          if (!known.has(base)) {
+            const read = yield* shown(actor, base);
+            known.set(base, read);
+          }
           const at = known.get(base);
           return at === undefined ? undefined : itemOf(row, at, actor.person.id);
         });

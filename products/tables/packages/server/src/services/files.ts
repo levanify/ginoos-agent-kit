@@ -257,7 +257,8 @@ export const filesLayer = ({
             [to, [...more.keys()]],
           ))
             more.delete(id);
-          return more.values().reduce((sum, size) => sum + size, yield* held(to)) <= limits.base;
+          const before = yield* held(to);
+          return more.values().reduce((sum, size) => sum + size, before) <= limits.base;
         }),
         share: (from, to, tree) =>
           Effect.asVoid(

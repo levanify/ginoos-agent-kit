@@ -76,6 +76,7 @@ const asked = <A>(work: () => Promise<A>): Effect.Effect<A, DatabaseError> =>
   Effect.tryPromise({ try: work, catch: (error) => new Thrown({ error }) }).pipe(
     Effect.catchTag("Thrown", ({ error }) => {
       const problem = problemOf(error);
+      // oxlint-disable-next-line kit/no-or-die -- whatever a database says by itself is a problem above, so this is a wrong query of ours
       if (problem === undefined) return Effect.die(error);
       thrown.set(problem, error);
       return Effect.fail(problem);
@@ -187,6 +188,7 @@ function through(given: GivenDatabase): DatabaseService {
       // Without the reason, which has in it what somebody wrote.
       const read = (row: unknown) =>
         Effect.catchTag(Schema.decodeUnknownEffect(schema)(row), "SchemaError", () =>
+          // oxlint-disable-next-line kit/no-or-die -- only Agent Tables writes these rows, so it is a bug of ours
           Effect.die(
             new QueryFailed({
               code: "",
