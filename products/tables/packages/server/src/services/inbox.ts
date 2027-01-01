@@ -17,7 +17,7 @@ import {
   nameOf,
 } from '@agent-tables/engine'
 import { stored } from '@agent-tables/engine/schema'
-import { Context, Deferred, Effect, Exit, Layer, Schema } from 'effect'
+import { Cause, Context, Deferred, Effect, Exit, Layer, Result, Schema } from 'effect'
 import { orNothing } from '../data/as-values.ts'
 import { type Fails, type Outage, orRefuse, refuse } from '../data/refusals.ts'
 import { messageOf } from '../rules/inbox-mail.ts'
@@ -30,7 +30,7 @@ import { Bases } from './bases.ts'
 import { Changes } from './changes.ts'
 import { Crowd } from './crowd.ts'
 import { Going } from './going.ts'
-import type { Mail } from './mail.ts'
+import { type Mail, sendMail } from './mail.ts'
 import { Time } from './time.ts'
 import { Watches } from './watches.ts'
 
@@ -78,12 +78,10 @@ export interface InboxAsked {
   readonly unread?: boolean | undefined
 }
 class MailNotSent extends Schema.TaggedError<MailNotSent, { readonly brand: unique symbol }>()('MailNotSent', {
-  cause: Schema.Defect(),
-}) {
-  override get message(): string {
-    return 'The mail server did not take it'
-  }
-}
+  message: Schema.String,
+  /** Whether it may work later. Not where nobody knows whether it was taken, or it could come twice. */
+  tryAgain: Schema.Boolean,
+}) {}
 const joined = (some: readonly string[], more: readonly string[]) => JSON.stringify([...new Set([...some, ...more])])
 
 /**
@@ -328,10 +326,10 @@ export class Inbox extends Context.Service<
             if (item !== undefined) items.push(item)
           }
           if (items.length === 0 || email === '' || mail === undefined) return
-          yield* Effect.tryPromise({
-            try: () => mail({ to: email, ...messageOf(items.slice(0, mostInMail), items.length, origin) }),
-            catch: (cause) => new MailNotSent({ cause }),
+          const { problem, tryAgain = false } = yield* sendMail(mail, {
+            ...{ to: email, ...messageOf(items.slice(0, mostInMail), items.length, origin) },
           })
+          if (problem !== undefined) return yield* new MailNotSent({ message: problem, tryAgain })
           failed.delete(person)
         })
         const send = Effect.fnUntraced(function* (
@@ -343,8 +341,10 @@ export class Inbox extends Context.Service<
             .map((row) => keptIn(row))
           const done = yield* Effect.exit(mailAbout(person, rows))
           if (Exit.isSuccess(done) || isClosed) return
-          const times = (failed.get(person)?.times ?? 0) + 1
-          if (times < mostMails) {
+          const times = (failed.get(person)?.times ?? 0) + 1,
+            failure = Result.getOrUndefined(Cause.findError(done.cause)),
+            isOver = failure?._tag === 'MailNotSent' && !failure.tryAgain
+          if (!isOver && times < mostMails) {
             failed.set(person, { times, next: (yield* time.now) + quiet * 2 ** times })
             yield* db.run("UPDATE notifications SET mail = 'waits' WHERE id = ANY($1)", [rows.map(({ id }) => id)])
             yield* alarm.wait

@@ -1,4 +1,4 @@
-/** The document parser as an Effect service: `DocParser.layer({ url })`, then `(yield* DocParser).parse(name, bytes)`. */
+/** The document parser as an Effect service: `docParserLayer({ url })`, then `(yield* DocParser).parse(name, bytes)`. */
 export type { Parsed } from "./answers.ts";
 export {
   type DocParserFailure,
@@ -6,5 +6,5 @@ export {
   ParserRefused,
   ParserUnavailable,
 } from "./failures.ts";
-export { DocParser } from "./service.ts";
+export { DocParser, docParserLayer } from "./service.ts";
 export type { DocParserSettings } from "./settings.ts";

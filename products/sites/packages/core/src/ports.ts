@@ -95,6 +95,3 @@ export const consoleUrl = (config: Pick<Config, "appOrigin">, siteId: string) =>
 export class Settings extends Context.Service<Settings, Config>()(
   "@agent-sites/core/ports/Settings",
 ) {}
-
-/** What a cloud has to supply. */
-export type Ports = Control | SiteData | Blobs | Outbound;

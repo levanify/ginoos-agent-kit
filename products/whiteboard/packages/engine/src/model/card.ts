@@ -12,4 +12,3 @@ export const card = record({
   person: Schema.optional(lastingText('CardPerson', 200, /\S/).check(Schema.makeFilter(wellFormed))),
   due: Schema.optional(day),
 })
-export type Card = typeof card.Type

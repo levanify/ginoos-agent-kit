@@ -198,7 +198,13 @@ function isNamed(all: Packages, owner: string, name: string, isTool: boolean) {
     return name in given || `@types/${name.replace(/^@/, "").replace("/", "__")}` in given;
   });
 }
-/** Folders that nothing would look at. */
+/** What the repository has once, at the top. In a part nothing reads it, and somebody would change the wrong one. */
+const ONCE =
+  /(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lockb?|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|\.node-version|\.?renovate\.json5?|dependabot\.ya?ml)$|^[^/]+\/[^/]+\/(\.github\/|scripts\/(standard|bench)\.mjs$)|(^|\/)vendor\/.*\.tgz$/;
+/** The steps of Office that our own workflows call. */
+const ACTIONS = "products/office/.github/actions/";
+
+/** Folders that nothing would look at, and files that nothing would read. */
 export function unseen(files: string[], all: Packages, workspace: string): Problem[] {
   const problems: Problem[] = [];
   const parts = partsOf(all);
@@ -213,6 +219,18 @@ export function unseen(files: string[], all: Packages, workspace: string): Probl
       ]);
   for (const path of files.filter((path) => /^(packages|products|apps)\/[^/]+$/.test(path)))
     problems.push([path, "Put it into the folder of a part. Nothing looks at it here."]);
+  for (const path of files)
+    if (
+      partOf(path) !== "." &&
+      ONCE.test(path) &&
+      !path.startsWith(ACTIONS) &&
+      !/(^|\/)fixtures\//.test(path) &&
+      !APART.some((folder) => path.startsWith(`${folder}/`))
+    )
+      problems.push([
+        path,
+        "Remove it. The repository has this once, at the top, and reads no other.",
+      ]);
   for (const path of manifestsIn(files))
     if (!isLinked(posix.dirname(path)) && !APART.includes(posix.dirname(path)))
       problems.push([
@@ -220,6 +238,29 @@ export function unseen(files: string[], all: Packages, workspace: string): Probl
         "Name its folder in pnpm-workspace.yaml. Without that it gets no versions of the lockfile, and no rule holds in it.",
       ]);
   return problems;
+}
+
+/**
+ * What an image copies and is not here. Else only the build of that image says so, and that takes minutes. `images` are
+ * those that are built at the top of the repository.
+ */
+export function uncopied(files: string[], images: Map<string, string>): Problem[] {
+  const here = (wanted: string) =>
+    files.some(
+      (path) => posix.matchesGlob(path, wanted) || posix.matchesGlob(path, `${wanted}/**`),
+    );
+  return [...images].flatMap(([path, text]) =>
+    [...text.replace(/\\\n/g, " ").matchAll(/^(?:COPY|ADD)\s+(?!.*--from=)(.+)$/gm)].flatMap(
+      ([, words = ""]) =>
+        words
+          .split(/\s+/)
+          .filter((word) => word && !word.startsWith("--"))
+          .slice(0, -1)
+          .map((wanted) => posix.normalize(wanted).replace(/\/$/, ""))
+          .filter((wanted) => wanted !== "." && !/^\w+:/.test(wanted) && !here(wanted))
+          .map((wanted): Problem => [path, `Do not copy ${wanted}. It is not in the repository.`]),
+    ),
+  );
 }
 
 if (import.meta.main) {
@@ -240,6 +281,14 @@ if (import.meta.main) {
       .filter((folder) => all.has(partOf(folder)) && !all.has(folder))
       .map((folder): Problem => ["scripts/borders.ts", `OFFERED names ${folder}, which is gone.`]),
     ...broken(all, new Map(code.map((path) => [path, readFileSync(path, "utf8")]))),
+    ...uncopied(
+      files,
+      new Map(
+        files
+          .filter((path) => /^(products\/[^/]+\/)?Dockerfile$/.test(path))
+          .map((path) => [path, readFileSync(path, "utf8")]),
+      ),
+    ),
   ];
   for (const [path, says] of problems) console.error(`${path}\n  ${says}`);
   console.error(

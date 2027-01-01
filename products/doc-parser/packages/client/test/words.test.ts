@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DocParserError, type DocParserOptions, docParser } from "../src/index.ts";
-import { done, fastClock, file, inside, SUBMIT, settled, task } from "./stand-in.ts";
+import { done, file, inside, SUBMIT, settled, task } from "./stand-in.ts";
 
 /** What products and their logs get to see: the words of each refusal, what is asked for, and when. */
 type Reply = (url: string, init: RequestInit) => Response | Promise<Response>;
@@ -357,11 +357,7 @@ describe("what a product hands in", () => {
 });
 
 describe("the pauses", () => {
-  beforeEach(fastClock);
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }));
   /** How long after the one before each request came. */
   async function between(replies: Parameters<typeof service>[0], timeoutMs: number) {
     const at: number[] = [];

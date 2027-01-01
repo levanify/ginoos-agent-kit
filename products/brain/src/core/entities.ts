@@ -12,13 +12,6 @@ import { newId } from './random.js';
 import { type EntityId, type EntityRef, type SourceId } from '../types.js';
 import { words } from '../rules/text.js';
 
-
-export interface Groups {
-  /** The entity that stands for this one. */
-  readonly root: (id: EntityId) => EntityId;
-  /** Everything merged with this one, the one that stands for them first. */
-  readonly members: (id: EntityId) => EntityId[];
-}
 /** Merged entities point at the one that stands for them. Everything reads through this map. */
 export const groups = Effect.fn('entities.groups')(function* () {
   const sql = yield* InBrain;
@@ -29,7 +22,6 @@ export const groups = Effect.fn('entities.groups')(function* () {
   for (const id of parent.keys()) under.set(root(id), [...(under.get(root(id)) ?? []), id]);
   return { root, members: (id: EntityId) => [root(id), ...(under.get(root(id)) ?? [])] };
 });
-
 
 /** Entities the text may be about: named in it, or sharing a word with it. The closest come first. */
 export const mentioned = Effect.fn('entities.mentioned')(function* (text: string, people: string[], limit: number) {
@@ -76,7 +68,6 @@ export interface Seen {
   /** Everything it was shown, the likeliest first. */
   shown: Known[];
 }
-
 
 export const resolve = Effect.fn('entities.resolve')(function* (seen: Seen, sourceId: SourceId, mayRename: (id: EntityId) => Effect.Effect<boolean, DatabaseError, InBrain>) {
   const sql = yield* InBrain;

@@ -1,8 +1,8 @@
 # Working on Doc Parser
 
-Read `docs/design.md` first, and before changing how the service is run also `docs/self-hosting.md`. Then make the
-change, and run `pnpm check` until it passes. It is what CI runs, and it decides whether a change is done. Nobody reads
-every change, so what it does not check has to be right by itself.
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
+Read `docs/design.md` first, and before changing how the service is run also `docs/self-hosting.md`.
 
 We run [Docling](https://docling.ai) as it is. This folder holds a client for products, and the settings of the
 service. It has no server, no sign-in and no MCP tools of its own.
@@ -11,28 +11,14 @@ service. It has no server, no sign-in and no MCP tools of its own.
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `packages/client/src/index.ts` | runtime | What products call with promises. It only translates. |
-| `packages/client/src/effect.ts` | index | What products on Effect import. |
-| `packages/client/src/service.ts` | services | The parser as a service, with its queue and its deadline. |
-| `packages/client/src/requests.ts` | services | Requests to Docling, with retries and pauses. |
-| `packages/client/src/answers.ts` | rules | What an answer or a status of Docling means. |
-| `packages/client/src/settings.ts` | rules | The options of a product, their defaults and limits. |
-| `packages/client/src/endings.ts` | rules | Which files are worth sending, and which have pages. |
-| `packages/client/src/failures.ts` | data | The kinds of failure, with their status and advice. |
-| `packages/client/test/` | tests | Tests of the client, and the stand-in for the service. |
-| `scripts/` | script | What a release attaches, and the test with the real service. |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `packages/client/src/failures.ts` | schemas, IDs and errors | data |
+| rules | `packages/client/src/answers.ts`, `packages/client/src/settings.ts`, `packages/client/src/endings.ts` | product logic and calculations, as plain functions | rules, data |
+| services | `packages/client/src/service.ts`, `packages/client/src/requests.ts` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| start, runtime | `packages/client/src/index.ts` | starts the program and puts all services together | everything |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| index | what a package shows to others: only export lines | what it shows |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| rules | product logic and calculations, as plain functions | rules, data |
-| data | schemas, IDs and errors | data |
-| tests | tests, and what only they use | everything |
-| script | tools for the people and agents who work here | everything |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 
@@ -73,13 +59,9 @@ Nothing fails when you skip these, so read them.
 - Files are untrusted, and so is what a worker answers. Do not open a way out of a worker.
 - When you raise a version, read its release notes and let CI run the real service.
 - A number in the docs was measured, and the docs say on what.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check.
-- Comments say why, not what. No dead code, no speculative options.
-- Releases are plain numbers. `package.json` and `packages/client/package.json` have the same one. Say in `CHANGELOG.md` what
-  changes for users.
+- `package.json` and `packages/client/package.json` have the same version.
 - Products import the client from `dist`. After a change of it, run `pnpm build` before you check a product that uses it.
 
-Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm format` fixes
+Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint` (types too) and `pnpm test`. `pnpm format` fixes
 what it can. `RUNS=5000 pnpm test` tries more random cases. `pnpm test:service` lets a real service read
 real files: the one at `DOC_PARSER_URL`, with `DOC_PARSER_KEY`, or else one that it starts in Docker and removes again.

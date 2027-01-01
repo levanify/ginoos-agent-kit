@@ -18,4 +18,4 @@ if [ -z "${DOC_PARSER_URL:-}" ]; then
   export DOC_PARSER_URL
   curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-all-errors "$DOC_PARSER_URL/ready"
 fi
-pnpm exec vitest run packages/client/test/live.test.ts
+pnpm exec vitest run --project service

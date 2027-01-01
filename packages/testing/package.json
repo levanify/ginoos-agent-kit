@@ -17,6 +17,10 @@
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"
     },
+    "./own-temp": {
+      "types": "./dist/own-temp.d.ts",
+      "default": "./dist/own-temp.js"
+    },
     "./effect": {
       "types": "./dist/effect.d.ts",
       "default": "./dist/effect.js"
@@ -24,6 +28,14 @@
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./failures": {
+      "types": "./dist/failures/index.d.ts",
+      "default": "./dist/failures/index.js"
+    },
+    "./program": {
+      "types": "./dist/program.d.ts",
+      "default": "./dist/program.js"
     },
     "./vitest": {
       "types": "./dist/vitest.d.ts",
