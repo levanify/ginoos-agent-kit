@@ -10,7 +10,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { AccessFailure } from "@agent-access/client/effect";
-import type { Database } from "@agent-kit/database/effect";
+import type { Database, DatabaseError } from "@agent-kit/database/effect";
 import { dropping, inputJsonSchema, int, withDefault } from "@agent-kit/product/effect/schema";
 import { Cause, Effect, Exit, Schema } from "effect";
 import type { Invalid } from "../errors.js";
@@ -156,7 +156,7 @@ export interface DistillOptions {
 }
 
 /** All that can stop a pass. The turns stay pending. */
-type Stopped = ModelFailure | AccessFailure | Invalid;
+type Stopped = ModelFailure | AccessFailure | Invalid | DatabaseError;
 
 /** Users whose pending turns are worth a call now. */
 export const due = (limit = 100) =>

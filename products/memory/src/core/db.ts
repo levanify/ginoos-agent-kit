@@ -1,7 +1,13 @@
 /** The database, a server (`postgres://...`) or built into this process with its files in a folder. The SQL is the same for both. */
-import { Database, DatabaseNotOpened } from "@agent-kit/database/effect";
-import { Context, Effect, Layer } from "effect";
+import {
+  Database,
+  type DatabaseError,
+  DatabaseNotOpened,
+  DatabaseErrors,
+} from "@agent-kit/database/effect";
+import { Context, Effect, Layer, Schema } from "effect";
 import { hold } from "./lock.js";
+import { forLog } from "./problem.js";
 import { MIGRATIONS } from "./schema.js";
 
 export interface DbOptions {
@@ -41,15 +47,6 @@ export const databaseAt = (url: string, options: DbOptions = {}) =>
 
 export type Value = NonNullable<Parameters<Database["Service"]["all"]>[1]>[number];
 
-/** Nobody who asks for their memory can do something about a database that fails, so it is our failure: logged, and not explained. */
-const FAILING = [
-  "ConstraintViolation",
-  "DatabaseUnavailable",
-  "LockTimeout",
-  "SerializationFailure",
-  "UniqueViolation",
-] as const;
-
 /** Of whom the rows are that a statement sees. Only `asUser` gives it, so what is written with `query` cannot run outside of it. */
 class OneMemory extends Context.Service<OneMemory, { readonly userId: string }>()(
   "agent-memory-sdk/core/db/OneMemory",
@@ -57,10 +54,17 @@ class OneMemory extends Context.Service<OneMemory, { readonly userId: string }>(
 
 /** What work inside `asUser` may need. */
 export type InOneMemory = Database | OneMemory;
+const isOfDatabase = Schema.is(Schema.Union(DatabaseErrors));
+/** Whoever asked only hears that they can try again, so the log is told which error it was. */
+const noted = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  Effect.tapError(work, (error) =>
+    isOfDatabase(error) ? Effect.logWarning(`the database failed: ${forLog(error)}`) : Effect.void,
+  );
+
 /** What a statement gives. */
 export type Asked<T extends object, R> = Effect.Effect<
   Effect.Success<ReturnType<typeof admin.query<T>>>,
-  never,
+  DatabaseError,
   R
 >;
 
@@ -69,19 +73,16 @@ export const admin = {
   query: <T extends object = Record<string, unknown>>(
     text: string,
     values: readonly Value[] = [],
-  ) =>
-    Effect.flatMap(Database, (db) =>
-      Effect.catchTag(db.query<T>(text, values), FAILING, Effect.die),
-    ),
+  ) => noted(Effect.flatMap(Database, (db) => db.query<T>(text, values))),
 };
 /** One statement in the transaction of `asUser`. */
 export const query = <T extends object = Record<string, unknown>>(
   text: string,
   values?: readonly Value[],
-) => Effect.flatMap(OneMemory, () => admin.query<T>(text, values));
+) => Effect.flatMap(OneMemory, () => Effect.flatMap(Database, (db) => db.query<T>(text, values)));
 /** Checking what is there and adding to it must not interleave, so each user has one writer at a time. Call it first. */
 export const oneWriter = Effect.flatMap(OneMemory, ({ userId }) =>
-  Effect.flatMap(Database, (db) => Effect.catchTag(db.lock(userId), FAILING, Effect.die)),
+  Effect.flatMap(Database, (db) => db.lock(userId)),
 );
 
 /** Many rows as one value, for `jsonb_to_recordset`. Postgres takes no character 0 in text, so another one says that there was something. */
@@ -98,14 +99,10 @@ export const asUser =
   (userId: string) =>
   <A, E, R>(work: Effect.Effect<A, E, R>) =>
     Effect.flatMap(Database, (db) =>
-      Effect.catchTag(
-        db.transaction(Effect.provideService(work, OneMemory, { userId }), {
-          as: {
-            role: "agent_memory_app",
-            settings: { "app.user_id": userId, statement_timeout: "15s", lock_timeout: "10s" },
-          },
-        }),
-        FAILING,
-        Effect.die,
-      ),
-    );
+      db.transaction(Effect.provideService(work, OneMemory, { userId }), {
+        as: {
+          role: "agent_memory_app",
+          settings: { "app.user_id": userId, statement_timeout: "15s", lock_timeout: "10s" },
+        },
+      }),
+    ).pipe(noted);

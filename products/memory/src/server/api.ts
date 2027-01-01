@@ -287,11 +287,9 @@ const enter = (origin: string) =>
   });
 
 /** Whether the server is well. */
-export const isWell: Effect.Effect<
-  Response,
-  never,
-  Effect.Services<typeof connections.settleAll>
-> = Effect.map(admin.query("select 1"), () => Response.json({ ok: true, version: VERSION }));
+export const isWell = Effect.map(admin.query("select 1"), () =>
+  Response.json({ ok: true, version: VERSION }),
+);
 
 /**
  * Everybody waits in a line of their own. Whoever asked may give up waiting, and what they asked for is done all the same:

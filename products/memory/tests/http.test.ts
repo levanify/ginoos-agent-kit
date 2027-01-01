@@ -1,8 +1,9 @@
+import { failOnce } from "@agent-kit/database/testing";
 import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryClient, MemoryHttpError } from "../src/client/index.js";
 import { VERSION } from "../src/version.js";
-import { fact, openApp, openTest, origin, scripted, type App } from "./helpers.js";
+import { connectMcp, fact, openApp, openTest, origin, scripted, type App } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof openTest>>;
 let app: App;
@@ -197,6 +198,30 @@ describe("REST", () => {
     ).toBe(413);
     expect(app.logs).toEqual([]);
     await expect(sdk("bad").brief()).rejects.toBeInstanceOf(MemoryHttpError);
+  });
+
+  it("asks to try again when the database does not answer, and logs which error it was", async (test) => {
+    const p = await t.person();
+    const { token } = await p.connect("codex");
+    const mcp = await connectMcp(app, token);
+    const brief = /row_number\(\) over \(partition by f\.kind/;
+    failOnce(test, brief);
+    const answer = await app.send("/v1/brief", { headers: { cookie: p.cookie } });
+    expect([answer.status, await answer.json()]).toEqual([
+      503,
+      { error: { code: "unavailable", message: "The database does not answer." } },
+    ]);
+    failOnce(test, brief);
+    expect(await mcp.callTool({ name: "recall", arguments: {} })).toMatchObject({
+      isError: true,
+      content: [{ type: "text", text: "The database does not answer. Try again in a moment." }],
+      structuredContent: { refused: "unavailable" },
+    });
+    await mcp.close();
+    expect(app.logs).toHaveLength(2);
+    for (const line of app.logs)
+      expect(line).toContain("the database failed: DatabaseUnavailable ");
+    app.logs.length = 0;
   });
 
   it("takes whole turns from the holder of a key, and not from an app that signed in", async () => {

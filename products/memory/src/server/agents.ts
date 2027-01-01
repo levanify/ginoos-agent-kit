@@ -5,6 +5,7 @@ import {
   mcpRoute,
   product,
   type Refusal,
+  sayRefusal,
   type ToolResult,
 } from "@agent-kit/product/effect";
 import { panelPage } from "@agent-kit/product/page";
@@ -39,7 +40,7 @@ const allowedBy = (scopes: readonly string[]): Allowed =>
 
 /** The panel offers to change something only if it may. */
 const refused = (refusal: Refusal, writable: boolean): ToolResult => ({
-  content: [{ type: "text", text: refusal.message }],
+  content: [{ type: "text", text: sayRefusal(refusal) }],
   structuredContent: { version: 1, personal: true, refused: refusal.code },
   isError: true,
   // A panel goes on showing what it has when only the call was wrong. When a record is gone it does not.
