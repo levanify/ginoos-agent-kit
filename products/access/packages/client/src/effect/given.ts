@@ -13,14 +13,14 @@ class GivenFailed extends Schema.TaggedError<GivenFailed, { readonly brand: uniq
   "GivenFailed",
   { cause: Schema.Defect() },
 ) {}
-const asked = <A>(ask: (signal: AbortSignal) => Promise<A>) =>
+export const asked = <A>(ask: (signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise({
     // Without types some give the value itself.
     try: (signal) => Promise.resolve(ask(signal)),
     catch: (cause) => new GivenFailed({ cause }),
   });
 /** Nobody here can know it. Whoever wrote the function gets it back as it was. */
-const asItWas = ({ cause }: GivenFailed) => Effect.die(cause);
+export const asItWas = ({ cause }: GivenFailed) => Effect.die(cause);
 
 /** For a function that is not expected to fail. */
 export const trusted = <A>(ask: (signal: AbortSignal) => Promise<A>): Effect.Effect<A> =>

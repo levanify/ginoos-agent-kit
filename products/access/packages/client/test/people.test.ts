@@ -322,6 +322,16 @@ test.each([
   expect(await answer?.text()).toContain("Send it again");
 });
 
+test("the error with which a program ends a form that is too large comes back as it was", async () => {
+  const tooLarge = Object.assign(new Error("Send less at a time."), { status: 413 });
+  const people = justMe({ ...options, project: "boards", ownerKey: SECRET });
+  const request = new Request(`${ORIGIN}/access/signin`, {
+    ...{ method: "POST", headers: { origin: ORIGIN }, duplex: "half" },
+    body: new ReadableStream({ pull: (sending) => sending.error(tooLarge) }),
+  });
+  await expect(people.handle(request)).rejects.toBe(tooLarge);
+});
+
 describe("just me", () => {
   const people = justMe({ ...options, project: "boards", ownerKey: SECRET });
   const enter = (key: string, to: string, origin = ORIGIN) =>

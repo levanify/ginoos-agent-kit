@@ -1,6 +1,7 @@
 /** What every way of signing in needs: signed cookies, safe redirects, and a small page. */
 import { Clock, Effect, Option, Schema } from "effect";
 import { AccessRefused, refused } from "./errors.ts";
+import { asItWas, asked } from "./given.ts";
 
 export interface Browser {
   /**
@@ -121,15 +122,21 @@ export const fromOurPage = (
     ? Effect.void
     : Effect.fail(refused("forbidden", problem));
 
+/** Such as the one with which a program ends a body that is too large. */
+const hasStatus = (cause: unknown) =>
+  cause instanceof Error && "status" in cause && typeof cause.status === "number";
 /** What somebody sent with a form. Their connection can break off in the middle of it. */
 export const formOf = (request: Request) =>
-  Effect.tryPromise({
-    try: () => request.text(),
-    catch: (cause) =>
-      new AccessRefused({
-        ...{ code: "invalid", message: "The form did not arrive in full. Send it again.", cause },
-      }),
-  }).pipe(Effect.map((sent) => new URLSearchParams(sent)));
+  asked(() => request.text()).pipe(
+    Effect.map((sent) => new URLSearchParams(sent)),
+    Effect.catchTag("GivenFailed", (failure) => {
+      const { cause } = failure;
+      // The program knows the answer to its own error.
+      if (hasStatus(cause)) return asItWas(failure);
+      const message = "The form did not arrive in full. Send it again.";
+      return Effect.fail(new AccessRefused({ code: "invalid", message, cause }));
+    }),
+  );
 
 /** The token that an agent sent. */
 export const bearerOf = (request: Request) =>
