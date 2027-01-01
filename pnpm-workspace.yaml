@@ -1,5 +1,19 @@
 packages:
   - packages/*
   - products/*
-onlyBuiltDependencies:
-  - esbuild
+  # A product can have packages of its own. They are checked and released with it.
+  - products/*/packages/*
+  - products/*/targets/*
+  - products/*/app
+  - products/access/examples/*
+  - products/harness/examples/chat
+  - products/office/plugin
+  - apps/*
+  - apps/demo/kit
+onlyBuiltDependencies: [esbuild, sharp, workerd]
+# An install script that nobody allowed stops the install.
+strictDepBuilds: true
+# A library that somebody took over is mostly found within a day.
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude: [effect, "@effect/*"]
+blockExoticSubdeps: true

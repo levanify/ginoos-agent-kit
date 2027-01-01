@@ -6,6 +6,7 @@
  * Run: node scripts/standard.mjs [folder] [--prove] [--write]. Exceptions live in standard.json, each with a reason and an end date.
  * `--write` makes effect.json and the table in AGENTS.md again from the map in standard.json.
  */
+import { importsIn, strip } from "./imports.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
@@ -84,7 +85,7 @@ const skipped = [/(^|\/)(vendor|dist|node_modules|reference|fixtures|generated)\
 const ours = files.filter(
   (path) => !skipped.some((pattern) => pattern.test(path)) && !(settings.skip ?? []).some((start) => path.startsWith(start)),
 );
-const code = ours.filter((path) => /\.[cm]?[jt]sx?$/i.test(path) && !path.endsWith("scripts/standard.mjs"));
+const code = ours.filter((path) => /\.[cm]?[jt]sx?$/i.test(path) && !/(^|\/)scripts\/(standard\.mjs|imports\.ts)$/.test(path));
 const isTest = (path) => /(^|\/)(tests?|e2e|evals|checks|pilot)\/|\.(test|spec)\./.test(path);
 
 // 1. An agent reads one guide, and it says where things go and what enforces each rule.
@@ -112,6 +113,11 @@ const reaches = (name, seen = new Set()) => {
 const everything = reaches("check").replace(/\becho\b[^&|;]*/g, "");
 for (const name of ["lint", "typecheck"]) if (scripts.check && !(scripts[name] && everything.includes(scripts[name].replace(/\becho\b[^&|;]*/g, "")))) report("check", "package.json", `Add a script \`${name}\` and let \`check\` run it. The standard runs it on code with a mistake, to see that it notices.`);
 if (/\|\|\s*(true|:|exit 0|echo)|;\s*(true|:|exit 0)\s*($|&)/.test(everything)) report("check", "package.json", "Let a failing command fail. Remove `|| true` from what `check` runs.");
+// CI runs the parts of a long script side by side. So together they have to be that script.
+for (const [name, { split }] of Object.entries(manifest.ci ?? {})) {
+  const same = split?.map((each) => `pnpm ${each}`).join(" && ");
+  if (split && scripts[name] !== same) report("check", "package.json", `Let \`${name}\` be \`${same}\`, because CI runs these in its place.`);
+}
 if (scripts.check && !/standard\.mjs/.test(everything)) report("check", "package.json", "Let `check` run `node scripts/standard.mjs`.");
 if (scripts.check && !/\b(vitest|node --test|--test|tests?\.ts|playwright)\b/.test(everything)) report("check", "package.json", "Let `check` run the tests.");
 const workflows = files.filter((path) => /^\.github\/workflows\/.*\.ya?ml$/.test(path)).map((path) => [path, read(path).replace(/(^|\s)#.*$/gm, "")]);
@@ -133,12 +139,16 @@ const usesBun = house.packageManager?.startsWith("bun@") ?? false;
 if (usesBun && house.packageManager !== `bun@${BUN}`) report("toolchain", "package.json", `Use bun@${BUN} as \`packageManager\`.`);
 if (!usesBun && (!hasOnce(".node-version") || readFileSync(join(top, ".node-version"), "utf8").trim() !== NODE)) report("toolchain", ".node-version", `Write ${NODE} in it. CI reads it with \`node-version-file\`.`);
 if (manifest.engines?.node && !manifest.engines.node.startsWith(`>=${nodeMajor}`)) report("toolchain", "package.json", `Say \`"node": ">=${nodeMajor}"\` in \`engines\`.`);
+/** The one version of each library that two packages use, from pnpm-workspace.yaml at the top. */
+const workspace = existsSync(join(top, "pnpm-workspace.yaml")) ? readFileSync(join(top, "pnpm-workspace.yaml"), "utf8") : "";
+const catalog = Object.fromEntries([...(/^catalog:\n((?:[ \t]+.*\n|\s*\n)*)/m.exec(`${workspace}\n`)?.[1] ?? "").matchAll(/^\s+["']?([@\w./-]+)["']?:\s*["']?([^\s"'#]+)/gm)].map(([, name, version]) => [name, version]));
+const versionOf = (name, given) => (given === "catalog:" ? (catalog[name] ?? "nothing") : given);
 const manifests = ours.filter((path) => /(^|\/)package\.json$/.test(path)).map((path) => [path, JSON.parse(read(path))]);
 for (const [path, { version, dependencies, devDependencies }] of manifests) {
   const uses = { ...dependencies, ...devDependencies };
   for (const [name, wanted] of [["typescript", TYPESCRIPT], ["bun", BUN], ["@types/bun", BUN]])
-    if (uses[name] && uses[name] !== wanted && !uses[name].startsWith("catalog:")) report("toolchain", path, `Use ${name} ${wanted}, without a range.`);
-  if (uses["@types/node"] && !new RegExp(`^[~^]?${nodeMajor}\\.`).test(uses["@types/node"])) report("toolchain", path, `Use @types/node ${nodeMajor}.`);
+    if (uses[name] && versionOf(name, uses[name]) !== wanted) report("toolchain", path, `Use ${name} ${wanted}, without a range.`);
+  if (uses["@types/node"] && !new RegExp(`^[~^]?${nodeMajor}\\.`).test(versionOf("@types/node", uses["@types/node"]))) report("toolchain", path, `Use @types/node ${nodeMajor}.`);
   // A release is a plain number, so that every one is newer than the last and none needs a flag to install.
   if (version && !/^\d+\.\d+\.\d+$/.test(version)) report("release", path, `Release ${version.split("-")[0]} instead of ${version}.`);
 }
@@ -214,6 +224,12 @@ const leftOut = (text) => {
   const config = jsonc(text ?? "{}");
   return [...(config.files?.includes ?? []), ...(config.linter?.includes ?? [])].filter((pattern) => pattern.startsWith("!")).concat(config.ignorePatterns ?? []);
 };
+/** The rules of a linter file with those of the files that it extends. */
+const withBase = (path) => {
+  const config = jsonc(readFileSync(at(path), "utf8"));
+  const bases = [config.extends ?? []].flat().filter((base) => base.startsWith(".")).map((base) => withBase(join(dirname(path), base)));
+  return { ...config, rules: Object.assign({}, ...bases.map((base) => base.rules), config.rules) };
+};
 const level = (value) => (Array.isArray(value) ? level(value[0]) : typeof value === "object" && value ? value.level : value);
 const isError = (value) => ["error", "deny", 2].includes(level(value));
 /** Every rule under `rules`, by its name without a group or plugin, in one spelling. */
@@ -225,7 +241,7 @@ const rulesOf = (rules, found = new Map()) => {
 };
 if (!lintFile) report("lint", "biome.json", "Add a linter to `check`. Copy standard/lint.json from agent-kit.");
 else {
-  const config = jsonc(read(lintFile));
+  const config = withBase(lintFile);
   if (isHeld)
     for (const pattern of leftOut(read(lintFile)))
       if (!leftOut(onMain(lintFile)).includes(pattern)) report("lint", lintFile, `Do not leave out ${pattern}. What a program wrote goes into a folder called generated.`);
@@ -355,64 +371,6 @@ const home = (near, ...kinds) => kinds.map((kind) => {
 const packages = manifests.map(([path, manifest]) => ({ ...manifest, folder: posix.dirname(path) === "." ? "" : `${posix.dirname(path)}/` })).sort((a, b) => b.folder.length - a.folder.length);
 const packageOf = (path) => packages.find(({ folder }) => path.startsWith(folder));
 
-/** The code without comments (`spoken`), and also without the insides of texts (`bare`). Every character keeps its place. */
-const strip = (text) => {
-  const bare = text.split("");
-  const spoken = text.split("");
-  const hide = (list, from, to) => {
-    for (let i = from; i < Math.min(to, text.length); i++) if (list[i] !== "\n") list[i] = " ";
-  };
-  /** The depth of `{` at which each open `${` began. */
-  const inside = [];
-  let depth = 0;
-  let last = "";
-  let i = 0;
-  const template = () => {
-    const from = i;
-    while (i < text.length && text[i] !== "`" && !(text[i] === "$" && text[i + 1] === "{")) i += text[i] === "\\" ? 2 : 1;
-    hide(bare, from, i);
-    last = text[i] === "$" ? "{" : "`";
-    if (text[i] === "$") inside.push(depth);
-    i += text[i] === "$" ? 2 : 1;
-  };
-  while (i < text.length) {
-    const char = text[i];
-    const next = text[i + 1];
-    if (char === "/" && (next === "/" || next === "*")) {
-      const end = next === "/" ? text.indexOf("\n", i) : text.indexOf("*/", i + 2) + 2;
-      const to = end < i + 2 ? text.length : end;
-      hide(bare, i, to);
-      hide(spoken, i, to);
-      i = to;
-      continue;
-    }
-    if (char === "`" || (char === "}" && inside.length && inside.at(-1) === depth)) {
-      if (char === "}") inside.pop();
-      i++;
-      template();
-      continue;
-    }
-    const isRegex = char === "/" && next !== ">" && (last === "" || /[(,=:[!&|?{;+*%~^>-]/.test(last) || /\b(return|typeof|case|in|of|void|do|else|yield|await)\s*$/.test(text.slice(Math.max(0, i - 12), i)));
-    if (char === '"' || char === "'" || isRegex) {
-      let end = i + 1;
-      let isSet = false;
-      while (end < text.length && text[end] !== "\n" && (isSet || text[end] !== char)) {
-        if (isRegex && text[end] === "[") isSet = true;
-        else if (text[end] === "]") isSet = false;
-        end += text[end] === "\\" ? 2 : 1;
-      }
-      // A quote that does not end on its line stands in the words of a page.
-      if (text[end] === char) {
-        hide(bare, i + 1, end);
-        i = end;
-      }
-    } else if (char === "{") depth++;
-    else if (char === "}") depth--;
-    if (!/\s/.test(char)) last = char;
-    i++;
-  }
-  return { bare: bare.join(""), spoken: spoken.join("") };
-};
 const lineAt = (text, at) => text.slice(0, at).split("\n").length;
 
 const known = new Set(files);
@@ -440,27 +398,6 @@ const resolved = (from, wanted) => {
   targets.push(...(part === "." ? [found.main ?? "./index.js", "./src/index.ts"] : [part]));
   return targets.flatMap((each) => [each, each.replace(/^(\.\/)?dist\//, "./src/")]).map((each) => file(posix.join(found.folder, each))).find(Boolean);
 };
-const CLAUSE = String.raw`(?:type\s+)?(?:([\w$]+)\s*,?\s*)?(\{[^{}]*\}|\*(?:\s*as\s+[\w$]+)?)?`;
-const IMPORTS = [
-  new RegExp(String.raw`(?<![\w$.])(?<word>import|export)\s*${CLAUSE}\s*from\s*(?=["'])`, "g"),
-  /(?<![\w$.])(?<word>import)\s*(?=["'])/g,
-  /(?<![\w$.])(?<word>import|require)\s*\(\s*(?=["'`])/g,
-  // A worker runs the file. Any other address of a file is only for reading it.
-  /\bWorker\s*\(\s*new\s+(?<word>URL)\s*\(\s*(?=["'`])/g,
-];
-/** What a file imports, and what it hands on: `{ wanted, names, all, isExport, isType, isLater, at }`. `all` is a whole module, `isLater` one that loads only when it is needed. */
-const importsIn = ({ bare, spoken }) =>
-  IMPORTS.flatMap((pattern) =>
-    [...bare.matchAll(pattern)].flatMap((match) => {
-      const start = match.index + match[0].length;
-      const end = spoken.indexOf(spoken[start], start + 1);
-      const wanted = spoken.slice(start + 1, end);
-      if (match.groups.word === "URL" && !wanted.startsWith(".")) return [];
-      const list = match[3]?.startsWith("{") ? match[3].slice(1, -1).split(",").map((name) => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)).filter(([name]) => name) : [];
-      if (match[2] && match[2] !== "type") list.push(["default", match[2]]);
-      return [{ wanted, names: list, all: !list.length, isExport: match.groups.word === "export", isType: /^(import|export)\s*type(\s*[{*]|\s+(?!from\b)[\w$])/.test(match[0]), isLater: /\($/.test(match[0].trimEnd()), at: match.index }];
-    }),
-  );
 const parsed = new Map();
 /** A file taken apart, once. */
 const partsOf = (path) => {
@@ -769,11 +706,10 @@ if (settings.map && !hasOwnChecker && files.includes("AGENTS.md")) {
   if (from === -1 || to < from || flat(guide.slice(from, to + TABLE[1].length)) !== flat(table())) report("map", "AGENTS.md", `\`Where things go\` differs from the map in standard.json. Run \`node ${SELF} --write\`.`);
 }
 if (usesEffect) {
-  const catalog = Object.fromEntries(files.includes("pnpm-workspace.yaml") ? [...read("pnpm-workspace.yaml").matchAll(/^\s+["']?([@\w/-]+)["']?:\s*["']?([^\s"'#]+)/gm)].map(([, name, version]) => [name, version]) : []);
   for (const [path, manifest] of manifests)
     for (const [name, given] of Object.entries(usesOf(manifest))) {
       const wanted = name === "@effect/tsgo" ? TSGO : EFFECT;
-      if (isEffect(name) && (given === "catalog:" ? (catalog[name] ?? manifest.catalog?.[name] ?? manifests.find(([, each]) => each.workspaces?.catalog?.[name])?.[1].workspaces.catalog[name]) : given) !== wanted) report("effect", path, `Use ${name} ${wanted}, without a range. All repositories have the same version.`);
+      if (isEffect(name) && versionOf(name, given) !== wanted) report("effect", path, `Use ${name} ${wanted}, without a range. All repositories have the same version.`);
     }
   if (!manifests.some(([, manifest]) => usesOf(manifest)["@effect/tsgo"])) report("effect", "package.json", `Add @effect/tsgo ${TSGO} to devDependencies.`);
   const typecheck = reaches("typecheck");

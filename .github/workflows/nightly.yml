@@ -5,44 +5,61 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: nightly
 jobs:
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      jobs: ${{ steps.plan.outputs.jobs }}
+      every: ${{ steps.plan.outputs.every }}
+      long: ${{ steps.plan.outputs.long }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: ./.github/actions/prepare
       - id: plan
-        run: echo "jobs=$(node scripts/changed.ts --jobs --nightly)" >> "$GITHUB_OUTPUT"
-  part:
-    # Many more random cases than a pull request waits for.
+        run: |
+          every=$(node scripts/changed.ts --jobs --all)
+          long=$(node scripts/changed.ts --jobs --nightly)
+          printf 'every=%s\nlong=%s\n' "$every" "$long" >> "$GITHUB_OUTPUT"
+  every:
+    # All jobs of all parts. So a link that the plan of a pull request does not know is seen within a day.
     needs: plan
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
-    name: ${{ matrix.part }}
+    uses: ./.github/workflows/parts.yml
+    with:
+      jobs: ${{ needs.plan.outputs.every }}
+  long:
+    # Many more random cases than a pull request waits for. After the short jobs, so that these do not take all runners.
+    needs: [plan, every]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.long != '[]'
+    uses: ./.github/workflows/parts.yml
+    with:
+      jobs: ${{ needs.plan.outputs.long }}
+  audit:
+    # Known weaknesses in the libraries of everything that runs.
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm -C "$FOLDER" run test:nightly
+      - uses: ./.github/actions/prepare
+      - run: pnpm audit --prod --audit-level high
+  tell:
+    # One issue for all nights, because nobody looks at a list of runs.
+    needs: [plan, every, long, audit]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - run: |
+          text="The nightly run failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label nightly --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$text"
+          else gh issue create --repo "$GITHUB_REPOSITORY" --label nightly --title "The nightly run fails" --body "$text"; fi
         env:
-          FOLDER: ${{ matrix.folder }}
+          GH_TOKEN: ${{ github.token }}

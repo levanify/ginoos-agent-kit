@@ -7,11 +7,11 @@
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@10.11.1",
+  "packageManager": "pnpm@10.34.11",
   "scripts": {
     "start": "node src/main.ts",
-    "build:packages": "pnpm --filter \"./packages/*\" run build",
-    "prepare": "pnpm run build:packages",
+    "build:packages": "pnpm --filter \"{packages/*}\" --filter \"@agent-access/client\" --filter \"@agent-doc-parser/client\" run build",
+    "prepare": "[ -n \"$ONE_PART\" ] || pnpm run build:packages",
     "test": "node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
     "bench": "PRODUCTS=\"${PRODUCTS:-$PWD/..}\" node scripts/bench.mjs tsx evals/tools.ts",
     "check": "pnpm run build:packages && pnpm run borders && pnpm run standard && node scripts/bench.mjs --check && pnpm run lint && pnpm run typecheck && pnpm run test",
@@ -45,6 +45,7 @@
     "@hono/node-server": "^1.19.5",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
+    "hono": "4.13.28",
     "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "7.1.2",

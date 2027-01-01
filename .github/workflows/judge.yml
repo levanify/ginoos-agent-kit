@@ -1,6 +1,6 @@
 name: Judge
 # guard.yml calls this at `main`. So a pull request cannot change what judges it.
-# It takes the standard of `main` and runs it over the files of the change. It never runs those files.
+# It takes the rules of `main` and runs them over the files of the change. It never runs those files.
 on:
   workflow_call:
 permissions:
@@ -23,11 +23,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: rules/.node-version
-      # The program that judges is the one of `main`. The one of the change is only looked at.
+      # The programs that judge are those of `main`. Those of the change are only looked at.
       - run: |
           git -C change fetch --quiet --depth=1 origin main:refs/remotes/origin/main
           failed=0
           for folder in change change/products/* change/apps/*; do
             if [ "$folder" = change ] || [ -f "$folder/package.json" ]; then node rules/scripts/standard.mjs "$folder" || failed=1; fi
           done
+          node rules/scripts/borders.ts change || failed=1
+          (cd change && node ../rules/scripts/changed.ts --lost) || failed=1
           exit "$failed"
