@@ -3574,7 +3574,8 @@ i.at-part[data-at="true"] {
 .at-print :is(.at-after, .at-calendar-head .ao-press, .at-outline-fold, .at-weekday:empty) {
   display: none;
 }
-.at-print :is(.at-scroll, .at-calendar, .at-timeline, .at-month, .at-hours, .at-hours-whole, .at-gallery) {
+.at-print
+  :is(.at-scroll, .at-calendar, .at-timeline, .at-month, .at-hours, .at-hours-whole, .at-gallery) {
   display: block;
   max-height: none;
   overflow: visible;

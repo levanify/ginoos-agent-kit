@@ -1,82 +1,94 @@
-import { atLeast, pagesFor } from '@agent-tables/engine'
-import { BaseEditor, type BaseView, IconPress, type LiveBase, type Opened, Press, say } from '@agent-tables/react'
-import { type ReactNode, useState, useSyncExternalStore } from 'react'
-import { cleanText } from '../extensions/clean-text.tsx'
-import { describeTable } from '../extensions/describe-table.tsx'
-import { History } from './history.tsx'
-import { Bell } from './inbox.tsx'
-import { useAction, Wrong } from './parts.tsx'
-import { ask, nothing } from './server.ts'
-import { Sharing } from './sharing.tsx'
+import { atLeast, pagesFor } from "@agent-tables/engine";
+import {
+  BaseEditor,
+  type BaseView,
+  IconPress,
+  type LiveBase,
+  type Opened,
+  Press,
+  say,
+} from "@agent-tables/react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { cleanText } from "../extensions/clean-text.tsx";
+import { describeTable } from "../extensions/describe-table.tsx";
+import { History } from "./history.tsx";
+import { Bell } from "./inbox.tsx";
+import { useAction, Wrong } from "./parts.tsx";
+import { ask, nothing } from "./server.ts";
+import { Sharing } from "./sharing.tsx";
 
-export const extensions = [describeTable, cleanText]
+export const extensions = [describeTable, cleanText];
 export const ended = () =>
   ({
-    deleted: say('This base was deleted.'),
-    no_access: say('You no longer have access to this base.'),
-    signed_out: say('You are signed out. Sign in again to go on.'),
-  }) as const
+    deleted: say("This base was deleted."),
+    no_access: say("You no longer have access to this base."),
+    signed_out: say("You are signed out. Sign in again to go on."),
+  }) as const;
 /** Whether what somebody did has reached the server. */
 export const stateOf = ({ closed, connected, waiting }: BaseView): string =>
   closed !== undefined
-    ? say('Closed')
+    ? say("Closed")
     : !connected
       ? waiting === 0
-        ? say('Offline')
-        : say('Offline · {count} not saved', { count: waiting })
+        ? say("Offline")
+        : say("Offline · {count} not saved", { count: waiting })
       : waiting > 0
-        ? say('Saving')
-        : say('Saved')
+        ? say("Saving")
+        : say("Saved");
 export const Notices = ({
   base,
   notices,
 }: {
-  readonly base: LiveBase
-  readonly notices: BaseView['notices']
+  readonly base: LiveBase;
+  readonly notices: BaseView["notices"];
 }): ReactNode =>
   notices.map((notice) => (
     <p key={notice.id} className="aw-row aw-notice" role="status">
       {notice.message}
       <span className="ao-spread" />
-      <IconPress icon="close" says={say('Dismiss')} onPress={() => base.forget(notice.id)} />
+      <IconPress icon="close" says={say("Dismiss")} onPress={() => base.forget(notice.id)} />
     </p>
-  ))
+  ));
 export function BasePage({
   base,
   start,
   canShare,
 }: {
-  readonly base: LiveBase
-  readonly start: Opened | undefined
-  readonly canShare: boolean
+  readonly base: LiveBase;
+  readonly start: Opened | undefined;
+  readonly canShare: boolean;
 }): ReactNode {
-  const view = useSyncExternalStore(base.subscribe, base.view)
-  const [shows, show] = useState<'history'>()
-  const action = useAction()
-  const { id, title, role, limited, connected, closed, people, me } = view
+  const view = useSyncExternalStore(base.subscribe, base.view);
+  const [shows, show] = useState<"history">();
+  const action = useAction();
+  const { id, title, role, limited, connected, closed, people, me } = view;
   return (
     <div className="ao aw-base">
       <header className="aw-row aw-bar">
-        <a className="ao-press" href="#" aria-label={say('All bases')}>
-          {say('All bases')}
+        <a className="ao-press" href="#" aria-label={say("All bases")}>
+          {say("All bases")}
         </a>
         <input
           key={title}
           className="aw-name"
-          aria-label={say('Name of the base')}
+          aria-label={say("Name of the base")}
           defaultValue={title}
           maxLength={200}
-          readOnly={!atLeast(role, 'editor') || limited}
+          readOnly={!atLeast(role, "editor") || limited}
           onBlur={(event) => {
-            const next = event.currentTarget.value.trim()
-            if (next !== '' && next !== title)
-              void action.run(() => ask('PATCH', `/api/bases/${id}`, nothing, { title: next }))
+            const next = event.currentTarget.value.trim();
+            if (next !== "" && next !== title)
+              void action.run(() => ask("PATCH", `/api/bases/${id}`, nothing, { title: next }));
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur()
+            if (event.key === "Enter") event.currentTarget.blur();
           }}
         />
-        <span className="ao-said" data-kind={connected && closed === undefined ? undefined : 'warn'} role="status">
+        <span
+          className="ao-said"
+          data-kind={connected && closed === undefined ? undefined : "warn"}
+          role="status"
+        >
           {stateOf(view)}
         </span>
         <span className="ao-spread" />
@@ -89,19 +101,21 @@ export function BasePage({
           ))}
         {pagesFor(view.base, role).length === 0 ? null : (
           <a className="ao-press" href={`#app/${id}`}>
-            {say('Open as app')}
+            {say("Open as app")}
           </a>
         )}
         <Bell me={me.id} />
-        {limited ? null : <Press icon="history" says={say('History')} onPress={() => show('history')} />}
+        {limited ? null : (
+          <Press icon="history" says={say("History")} onPress={() => show("history")} />
+        )}
         {canShare ? <Sharing base={id} /> : null}
       </header>
       <Wrong error={action.error ?? (closed === undefined ? undefined : ended()[closed])} />
       <Notices base={base} notices={view.notices} />
       <BaseEditor host={base} start={start} extensions={extensions} />
-      {shows === 'history' && !limited ? (
-        <History base={id} isEditor={atLeast(role, 'editor')} close={() => show(undefined)} />
+      {shows === "history" && !limited ? (
+        <History base={id} isEditor={atLeast(role, "editor")} close={() => show(undefined)} />
       ) : null}
     </div>
-  )
+  );
 }

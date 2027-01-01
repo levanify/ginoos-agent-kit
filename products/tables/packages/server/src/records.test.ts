@@ -1,152 +1,193 @@
-import type { Pretender } from '@agent-access/client/testing'
-import type { RawEdit } from '@agent-tables/engine'
-import { expect, test } from 'vitest'
-import { worked } from '../../engine/src/base.testing.ts'
-import { crew } from './crew.ts'
-import type { createTables } from './index.ts'
-import type { Database } from './store.ts'
-import { newStore, serve } from './test-server.ts'
+import type { Pretender } from "@agent-access/client/testing";
+import type { RawEdit } from "@agent-tables/engine";
+import { expect, test } from "vitest";
+import { worked } from "../../engine/src/base.testing.ts";
+import { crew } from "./crew.ts";
+import type { createTables } from "./index.ts";
+import type { Database } from "./store.ts";
+import { newStore, serve } from "./test-server.ts";
 
-const origin = 'http://localhost:4500'
-type App = ReturnType<typeof createTables>['app']
-type Reply = { readonly status: number; readonly body: ReturnType<typeof JSON.parse> }
-let turn = 0
+const origin = "http://localhost:4500";
+type App = ReturnType<typeof createTables>["app"];
+type Reply = { readonly status: number; readonly body: ReturnType<typeof JSON.parse> };
+let turn = 0;
 
 async function start(database?: Database) {
   const team = crew(origin),
-    { app } = await serve({ people: team.people, origin, ...(database && { database }) })
-  return { team, app }
+    { app } = await serve({ people: team.people, origin, ...(database && { database }) });
+  return { team, app };
 }
 class Person {
-  readonly #app: App
-  readonly #session = `session-${++turn}`
-  readonly who: Pretender | undefined
-  readonly #key: string
-  constructor(app: App, who?: Pretender, key = '') {
-    this.#app = app
-    this.who = who
-    this.#key = key
+  readonly #app: App;
+  readonly #session = `session-${++turn}`;
+  readonly who: Pretender | undefined;
+  readonly #key: string;
+  constructor(app: App, who?: Pretender, key = "") {
+    this.#app = app;
+    this.who = who;
+    this.#key = key;
   }
   async send(method: string, path: string, body?: unknown): Promise<Reply> {
     const response = await this.#app.request(path, {
       method,
       headers: {
         Origin: origin,
-        ...(path.startsWith('/v1') ? { Authorization: `Bearer ${this.#key}` } : { Cookie: this.who?.cookie ?? '' }),
+        ...(path.startsWith("/v1")
+          ? { Authorization: `Bearer ${this.#key}` }
+          : { Cookie: this.who?.cookie ?? "" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-    return { status: response.status, body: await response.json() }
+    });
+    return { status: response.status, body: await response.json() };
   }
   async edit(base: string, baseRevision: number, ...edits: readonly RawEdit[]): Promise<Reply> {
-    const sent = { changeId: `change-${++turn}`, baseRevision, session: this.#session, says: 'Test', edits }
-    return this.send('POST', `/api/bases/${base}/changes`, sent)
+    const sent = {
+      changeId: `change-${++turn}`,
+      baseRevision,
+      session: this.#session,
+      says: "Test",
+      edits,
+    };
+    return this.send("POST", `/api/bases/${base}/changes`, sent);
   }
   bringBack(base: string, items: readonly string[]): Promise<Reply> {
-    const sent = { changeId: `bring-back-${++turn}`, session: this.#session, items }
-    return this.send('POST', `/api/bases/${base}/trash`, sent)
+    const sent = { changeId: `bring-back-${++turn}`, session: this.#session, items };
+    return this.send("POST", `/api/bases/${base}/trash`, sent);
   }
 }
 const people: RawEdit = {
-  edit: 'addTable',
-  id: 't_people',
-  name: 'People',
+  edit: "addTable",
+  id: "t_people",
+  name: "People",
   fields: [
-    { id: 'f_name', name: 'Name', kind: 'text' },
-    { id: 'f_stage', name: 'Stage', kind: 'choice', options: ['Lead', 'Customer'] },
-    { id: 'f_boss', name: 'Boss', kind: 'link', table: 't_people' },
+    { id: "f_name", name: "Name", kind: "text" },
+    { id: "f_stage", name: "Stage", kind: "choice", options: ["Lead", "Customer"] },
+    { id: "f_boss", name: "Boss", kind: "link", table: "t_people" },
   ],
-}
+};
 const add = (id: string, values: object): RawEdit => ({
-  edit: 'addRecords',
-  table: 'People',
+  edit: "addRecords",
+  table: "People",
   records: [{ id, values }],
-})
-const set = (id: string, values: object): RawEdit => ({ edit: 'setValues', table: 'People', records: [{ id, values }] })
-const remove = (...records: readonly string[]): RawEdit => ({ edit: 'deleteRecords', table: 'People', records })
+});
+const set = (id: string, values: object): RawEdit => ({
+  edit: "setValues",
+  table: "People",
+  records: [{ id, values }],
+});
+const remove = (...records: readonly string[]): RawEdit => ({
+  edit: "deleteRecords",
+  table: "People",
+  records,
+});
 
 /** Ann owns a base with Ada and Bob in it, and has given Ben a role. */
-async function shared(role = 'editor', database?: Database) {
-  const { team, app } = await start(database)
+async function shared(role = "editor", database?: Database) {
+  const { team, app } = await start(database);
   const person = (name: string) => {
-    const who = team.join(name)
-    return { who, page: new Person(app, who, team.agent(who)) }
-  }
-  const { who, page: ann } = person('ann'),
-    { who: other, page: ben } = person('ben')
-  const base: string = (await ann.send('POST', '/api/bases', { title: 'Sales' })).body.id
+    const who = team.join(name);
+    return { who, page: new Person(app, who, team.agent(who)) };
+  };
+  const { who, page: ann } = person("ann"),
+    { who: other, page: ben } = person("ben");
+  const base: string = (await ann.send("POST", "/api/bases", { title: "Sales" })).body.id;
   const made = await ann.edit(
     base,
     0,
     people,
-    add('r_ada', { Name: 'Ada', Stage: 'Lead' }),
-    add('r_bob', { Name: 'Bob' }),
-  )
-  expect(made.status).toBe(200)
-  expect(await team.share(app, who.cookie, base, other, role)).toBe(200)
-  const records = async () => (await ann.send('GET', `/api/bases/${base}`)).body.base.tables.t_people?.records
-  const history = (record: string, query = '') =>
-    ann.send('GET', `/api/bases/${base}/tables/People/records/${record}/history${query}`)
-  return { app, ann, ben, base, records, history }
+    add("r_ada", { Name: "Ada", Stage: "Lead" }),
+    add("r_bob", { Name: "Bob" }),
+  );
+  expect(made.status).toBe(200);
+  expect(await team.share(app, who.cookie, base, other, role)).toBe(200);
+  const records = async () =>
+    (await ann.send("GET", `/api/bases/${base}`)).body.base.tables.t_people?.records;
+  const history = (record: string, query = "") =>
+    ann.send("GET", `/api/bases/${base}/tables/People/records/${record}/history${query}`);
+  return { app, ann, ben, base, records, history };
 }
 
-test('a record shows who changed what, at both ends of a link', async () => {
-  const { ann, ben, base, history } = await shared()
-  await ben.edit(base, 1, set('r_ada', { Stage: 'Customer', Boss: ['r_bob'] }))
-  await ann.edit(base, 2, set('r_bob', { Name: 'Bobby' }))
-  expect((await history('r_ada')).body.changes).toMatchObject([
+test("a record shows who changed what, at both ends of a link", async () => {
+  const { ann, ben, base, history } = await shared();
+  await ben.edit(base, 1, set("r_ada", { Stage: "Customer", Boss: ["r_bob"] }));
+  await ann.edit(base, 2, set("r_bob", { Name: "Bobby" }));
+  expect((await history("r_ada")).body.changes).toMatchObject([
     {
-      byName: 'ben',
-      what: 'changed',
+      byName: "ben",
+      what: "changed",
       revision: 2,
       fields: [
-        { field: 'Stage', before: 'Lead', after: 'Customer' },
-        { field: 'Boss', before: '', after: 'Bobby' },
+        { field: "Stage", before: "Lead", after: "Customer" },
+        { field: "Boss", before: "", after: "Bobby" },
       ],
     },
-    { byName: 'ann', what: 'added', fields: [{ field: 'Name', before: '', after: 'Ada' }, { field: 'Stage' }] },
-  ])
+    {
+      byName: "ann",
+      what: "added",
+      fields: [{ field: "Name", before: "", after: "Ada" }, { field: "Stage" }],
+    },
+  ]);
   expect(
-    (await history('r_bob')).body.changes.map(({ fields }: { fields: { field: string }[] }) => fields[0]?.field),
-  ).toEqual(['Name', 'Boss (back)', 'Name'])
-  expect((await history('r_nobody')).status).toBe(404)
-  const agent = await ben.send('GET', `/v1/bases/${base}/record-history?table=People&record=r_ada&limit=1`)
-  expect(agent.body).toMatchObject({ changes: [{ revision: 2 }], next: 2 })
-  const older = await ben.send('GET', `/v1/bases/${base}/record-history?table=People&record=r_ada&limit=1&before=2`)
-  expect(older.body.changes).toMatchObject([{ revision: 1, what: 'added' }])
-})
-test('somebody without access sees no history and no trash, and brings nothing back', async () => {
-  const { app, ann, ben, base } = await shared('commenter')
-  await ann.edit(base, 1, remove('r_ada'))
-  expect((await ben.send('GET', `/api/bases/${base}/trash`)).body.items).toHaveLength(1)
-  expect((await ben.bringBack(base, ['tables/t_people/records/r_ada'])).status).toBe(403)
-  const other = (await ben.send('POST', '/api/bases', { title: 'Mine' })).body.id
-  for (const path of ['trash', 'tables/People/records/r_ada/history'])
-    expect((await ann.send('GET', `/api/bases/${other}/${path}`)).status, path).toBe(404)
-  expect((await ann.bringBack(other, ['tables/t_people'])).status).toBe(404)
-  expect((await new Person(app).send('GET', `/api/bases/${base}/trash`)).status).toBe(401)
-})
-test('what is deleted waits in the trash with who and when, and comes back without setting off workflows', async () => {
-  const { ann, ben, base, records } = await shared()
-  await ann.edit(base, 1, set('r_ada', { Boss: ['r_bob'] }), {
-    edit: 'addWorkflow',
-    table: 'People',
-    name: 'New one',
-    steps: [{ kind: 'set', values: { Stage: 'Lead' } }],
-  })
-  const before = await records()
-  await ben.edit(base, 2, remove('r_ada'))
-  await ann.edit(base, 3, remove('r_bob'), { edit: 'deleteField', table: 'People', field: 'Stage' })
-  const { items, count } = (await ann.send('GET', `/api/bases/${base}/trash`)).body
-  expect(count).toBe(3)
+    (await history("r_bob")).body.changes.map(
+      ({ fields }: { fields: { field: string }[] }) => fields[0]?.field,
+    ),
+  ).toEqual(["Name", "Boss (back)", "Name"]);
+  expect((await history("r_nobody")).status).toBe(404);
+  const agent = await ben.send(
+    "GET",
+    `/v1/bases/${base}/record-history?table=People&record=r_ada&limit=1`,
+  );
+  expect(agent.body).toMatchObject({ changes: [{ revision: 2 }], next: 2 });
+  const older = await ben.send(
+    "GET",
+    `/v1/bases/${base}/record-history?table=People&record=r_ada&limit=1&before=2`,
+  );
+  expect(older.body.changes).toMatchObject([{ revision: 1, what: "added" }]);
+});
+test("somebody without access sees no history and no trash, and brings nothing back", async () => {
+  const { app, ann, ben, base } = await shared("commenter");
+  await ann.edit(base, 1, remove("r_ada"));
+  expect((await ben.send("GET", `/api/bases/${base}/trash`)).body.items).toHaveLength(1);
+  expect((await ben.bringBack(base, ["tables/t_people/records/r_ada"])).status).toBe(403);
+  const other = (await ben.send("POST", "/api/bases", { title: "Mine" })).body.id;
+  for (const path of ["trash", "tables/People/records/r_ada/history"])
+    expect((await ann.send("GET", `/api/bases/${other}/${path}`)).status, path).toBe(404);
+  expect((await ann.bringBack(other, ["tables/t_people"])).status).toBe(404);
+  expect((await new Person(app).send("GET", `/api/bases/${base}/trash`)).status).toBe(401);
+});
+test("what is deleted waits in the trash with who and when, and comes back without setting off workflows", async () => {
+  const { ann, ben, base, records } = await shared();
+  await ann.edit(base, 1, set("r_ada", { Boss: ["r_bob"] }), {
+    edit: "addWorkflow",
+    table: "People",
+    name: "New one",
+    steps: [{ kind: "set", values: { Stage: "Lead" } }],
+  });
+  const before = await records();
+  await ben.edit(base, 2, remove("r_ada"));
+  await ann.edit(base, 3, remove("r_bob"), {
+    edit: "deleteField",
+    table: "People",
+    field: "Stage",
+  });
+  const { items, count } = (await ann.send("GET", `/api/bases/${base}/trash`)).body;
+  expect(count).toBe(3);
   expect(items).toMatchObject([
-    { kind: 'field', name: 'Stage', table: 'People', byName: 'ann' },
-    { kind: 'record', name: 'Bob', table: 'People', byName: 'ann' },
-    { item: 'tables/t_people/records/r_ada', kind: 'record', name: 'Ada', byName: 'ben', at: expect.any(String) },
-  ])
-  const alone = await ben.bringBack(base, ['tables/t_people/records/r_ada'])
-  expect(alone.body.missing).toEqual(['1 record that Ada linked to in Boss'])
-  expect((await ben.send('GET', `/api/bases/${base}/history`)).body.changes[0].says).toBe('Bring back from the trash')
+    { kind: "field", name: "Stage", table: "People", byName: "ann" },
+    { kind: "record", name: "Bob", table: "People", byName: "ann" },
+    {
+      item: "tables/t_people/records/r_ada",
+      kind: "record",
+      name: "Ada",
+      byName: "ben",
+      at: expect.any(String),
+    },
+  ]);
+  const alone = await ben.bringBack(base, ["tables/t_people/records/r_ada"]);
+  expect(alone.body.missing).toEqual(["1 record that Ada linked to in Boss"]);
+  expect((await ben.send("GET", `/api/bases/${base}/history`)).body.changes[0].says).toBe(
+    "Bring back from the trash",
+  );
   expect(
     (
       await ann.bringBack(
@@ -154,113 +195,156 @@ test('what is deleted waits in the trash with who and when, and comes back witho
         items.slice(0, 2).map(({ item }: { item: string }) => item),
       )
     ).body.missing,
-  ).toEqual([])
-  expect(await records()).toEqual(before)
-  expect((await ann.send('GET', `/api/bases/${base}/trash`)).body).toEqual({ items: [], count: 0 })
-  expect((await ann.bringBack(base, ['tables/t_people/records/r_ada'])).status).toBe(400)
-  expect((await ann.bringBack(base, ['tables/t_people/records/r_none'])).status).toBe(404)
-  expect((await ann.send('GET', `/api/bases/${base}/runs`)).body.runs).toEqual([])
-})
-test('an agent reads the trash and brings a table back, and a person can undo that', async () => {
-  const { ann, base, records } = await shared()
-  await ann.edit(base, 1, { edit: 'deleteTable', table: 'People' })
-  const [{ item }] = (await ann.send('GET', `/v1/bases/${base}/trash`)).body.items
-  const back = await ann.send('POST', `/v1/bases/${base}/trash`, { items: [item], changeId: 'bring-it-back' })
-  expect(back.body).toMatchObject({ revision: 3, missing: [] })
-  expect(Object.keys(await records())).toEqual(['r_ada', 'r_bob'])
+  ).toEqual([]);
+  expect(await records()).toEqual(before);
+  expect((await ann.send("GET", `/api/bases/${base}/trash`)).body).toEqual({ items: [], count: 0 });
+  expect((await ann.bringBack(base, ["tables/t_people/records/r_ada"])).status).toBe(400);
+  expect((await ann.bringBack(base, ["tables/t_people/records/r_none"])).status).toBe(404);
+  expect((await ann.send("GET", `/api/bases/${base}/runs`)).body.runs).toEqual([]);
+});
+test("an agent reads the trash and brings a table back, and a person can undo that", async () => {
+  const { ann, base, records } = await shared();
+  await ann.edit(base, 1, { edit: "deleteTable", table: "People" });
+  const [{ item }] = (await ann.send("GET", `/v1/bases/${base}/trash`)).body.items;
+  const back = await ann.send("POST", `/v1/bases/${base}/trash`, {
+    items: [item],
+    changeId: "bring-it-back",
+  });
+  expect(back.body).toMatchObject({ revision: 3, missing: [] });
+  expect(Object.keys(await records())).toEqual(["r_ada", "r_bob"]);
   // Sent again after a lost answer, it still happened once.
-  const again = await ann.send('POST', `/v1/bases/${base}/trash`, { items: [item], changeId: 'bring-it-back' })
-  expect(again.body.change).toBe(back.body.change)
-  const undone = await ann.send('POST', `/api/bases/${base}/undo`, {
-    changeId: 'undo-bring-back',
-    session: 'session-of-ann',
+  const again = await ann.send("POST", `/v1/bases/${base}/trash`, {
+    items: [item],
+    changeId: "bring-it-back",
+  });
+  expect(again.body.change).toBe(back.body.change);
+  const undone = await ann.send("POST", `/api/bases/${base}/undo`, {
+    changeId: "undo-bring-back",
+    session: "session-of-ann",
     undoes: back.body.change,
-  })
-  expect(undone.status).toBe(200)
-  expect((await ann.send('GET', `/api/bases/${base}/trash`)).body.items).toMatchObject([{ kind: 'table' }])
-})
-test('the trash forgets after 30 days', async () => {
-  const database = await newStore()
-  const { ann, base } = await shared('editor', database)
-  await ann.edit(base, 1, remove('r_ada'))
-  const old = new Date(Date.now() - 31 * 86_400_000).toISOString()
+  });
+  expect(undone.status).toBe(200);
+  expect((await ann.send("GET", `/api/bases/${base}/trash`)).body.items).toMatchObject([
+    { kind: "table" },
+  ]);
+});
+test("the trash forgets after 30 days", async () => {
+  const database = await newStore();
+  const { ann, base } = await shared("editor", database);
+  await ann.edit(base, 1, remove("r_ada"));
+  const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
   await database.run(
     "UPDATE changes SET content = jsonb_set(content::jsonb, '{at}', to_jsonb($1::text))::text WHERE base = $2 AND revision = 2",
     [old, base],
-  )
-  expect((await ann.send('GET', `/api/bases/${base}/trash`)).body.count).toBe(0)
-  expect((await ann.bringBack(base, ['tables/t_people/records/r_ada'])).status).toBe(404)
-})
-test('people mention members only, and change only their own comments', async () => {
-  const { ann, ben, base } = await shared('commenter')
+  );
+  expect((await ann.send("GET", `/api/bases/${base}/trash`)).body.count).toBe(0);
+  expect((await ann.bringBack(base, ["tables/t_people/records/r_ada"])).status).toBe(404);
+});
+test("people mention members only, and change only their own comments", async () => {
+  const { ann, ben, base } = await shared("commenter");
   const comment = (text: string, parts = {}): RawEdit => ({
-    edit: 'addComment',
-    table: 'People',
-    record: 'r_ada',
+    edit: "addComment",
+    table: "People",
+    record: "r_ada",
     text,
     ...parts,
-  })
-  const { people: here } = (await ben.send('GET', `/v1/bases/${base}/comments?table=People&record=r_ada`)).body
+  });
+  const { people: here } = (
+    await ben.send("GET", `/v1/bases/${base}/comments?table=People&record=r_ada`)
+  ).body;
   expect(here).toEqual([
-    { id: expect.any(String), name: 'ann' },
-    { id: expect.any(String), name: 'ben' },
-  ])
-  expect((await ben.edit(base, 1, comment('Hi <@u_nobody>'))).body.message).toBe(
-    'There is no u_nobody in this base to mention',
-  )
-  expect((await ben.edit(base, 1, comment(`Hi <@${here[0].id}>`))).status).toBe(200)
-  const read = async () => (await ann.send('GET', `/v1/bases/${base}/comments?table=People&record=r_ada`)).body.threads
+    { id: expect.any(String), name: "ann" },
+    { id: expect.any(String), name: "ben" },
+  ]);
+  expect((await ben.edit(base, 1, comment("Hi <@u_nobody>"))).body.message).toBe(
+    "There is no u_nobody in this base to mention",
+  );
+  expect((await ben.edit(base, 1, comment(`Hi <@${here[0].id}>`))).status).toBe(200);
+  const read = async () =>
+    (await ann.send("GET", `/v1/bases/${base}/comments?table=People&record=r_ada`)).body.threads;
   const [{ comments }] = await read(),
-    { id } = comments[0]
-  expect((await ann.edit(base, 2, { edit: 'changeComment', comment: id, text: 'Mine now' })).status).toBe(403)
-  expect((await ben.edit(base, 2, { edit: 'changeComment', comment: id, text: 'Hello' })).status).toBe(200)
-  await ann.edit(base, 3, comment('Hello back', { replyTo: id }))
-  await ann.edit(base, 4, { edit: 'reactToComment', comment: id, with: 'party' })
+    { id } = comments[0];
+  expect(
+    (await ann.edit(base, 2, { edit: "changeComment", comment: id, text: "Mine now" })).status,
+  ).toBe(403);
+  expect(
+    (await ben.edit(base, 2, { edit: "changeComment", comment: id, text: "Hello" })).status,
+  ).toBe(200);
+  await ann.edit(base, 3, comment("Hello back", { replyTo: id }));
+  await ann.edit(base, 4, { edit: "reactToComment", comment: id, with: "party" });
   expect(await read()).toMatchObject([
     {
       done: false,
       comments: [
-        { text: 'Hello', edited: expect.any(String), reactions: [{ with: 'party', byName: 'ann' }] },
-        { text: 'Hello back', byName: 'ann' },
+        {
+          text: "Hello",
+          edited: expect.any(String),
+          reactions: [{ with: "party", byName: "ann" }],
+        },
+        { text: "Hello back", byName: "ann" },
       ],
     },
-  ])
-})
-test('an agent finds duplicates, merges them, and replaces text after a look', async () => {
-  const { ann, base, records } = await shared()
-  await ann.edit(base, 1, add('r_ada2', { Name: ' ada', Stage: 'Customer' }))
-  const found = await ann.send('GET', `/v1/bases/${base}/duplicates?table=People&fields=["Name"]&loose=true`)
-  expect(found.body).toMatchObject({ groups: [['r_ada', 'r_ada2']], count: 1 })
-  const merged = await ann.send('POST', `/v1/bases/${base}/edits`, {
+  ]);
+});
+test("an agent finds duplicates, merges them, and replaces text after a look", async () => {
+  const { ann, base, records } = await shared();
+  await ann.edit(base, 1, add("r_ada2", { Name: " ada", Stage: "Customer" }));
+  const found = await ann.send(
+    "GET",
+    `/v1/bases/${base}/duplicates?table=People&fields=["Name"]&loose=true`,
+  );
+  expect(found.body).toMatchObject({ groups: [["r_ada", "r_ada2"]], count: 1 });
+  const merged = await ann.send("POST", `/v1/bases/${base}/edits`, {
     revision: found.body.revision,
-    says: 'Merge',
-    edits: [{ edit: 'mergeRecords', table: 'People', keep: 'r_ada', records: ['r_ada2'], take: { Stage: 'r_ada2' } }],
-  })
-  expect(merged.status).toBe(200)
-  const asked = { table: 'People', find: 'b', replace: 'p', fields: ['Name'] }
+    says: "Merge",
+    edits: [
+      {
+        edit: "mergeRecords",
+        table: "People",
+        keep: "r_ada",
+        records: ["r_ada2"],
+        take: { Stage: "r_ada2" },
+      },
+    ],
+  });
+  expect(merged.status).toBe(200);
+  const asked = { table: "People", find: "b", replace: "p", fields: ["Name"] };
   const look = await ann.send(
-    'GET',
+    "GET",
     `/v1/bases/${base}/replace?table=People&find=b&replace=p&fields=${encodeURIComponent('["Name"]')}`,
-  )
-  expect(look.body).toMatchObject({ changes: [{ record: 'r_bob', field: 'Name', before: 'Bob', after: 'pop' }] })
-  expect((await records()).r_bob.values.f_name).toBe('Bob')
-  const done = await ann.send('POST', `/v1/bases/${base}/replace`, { ...asked, revision: look.body.revision })
-  expect(done.body).toMatchObject({ replaced: 1, left: 0 })
-  expect((await records()).r_bob.values.f_name).toBe('pop')
+  );
+  expect(look.body).toMatchObject({
+    changes: [{ record: "r_bob", field: "Name", before: "Bob", after: "pop" }],
+  });
+  expect((await records()).r_bob.values.f_name).toBe("Bob");
+  const done = await ann.send("POST", `/v1/bases/${base}/replace`, {
+    ...asked,
+    revision: look.body.revision,
+  });
+  expect(done.body).toMatchObject({ replaced: 1, left: 0 });
+  expect((await records()).r_bob.values.f_name).toBe("pop");
   expect(
-    (await ann.send('GET', `/v1/bases/${base}/replace?table=People&find=x&replace=1&fields=["Boss"]`)).status,
-  ).toBe(400)
-})
-test('the history of one record stays quick among many changes and large ones', async () => {
-  const { ann, base, history } = await shared()
-  const many = Array.from({ length: 2_000 }, (_, at) => ({ id: `r_${at}`, values: { Name: `P${at}`, Stage: 'Lead' } }))
-  await ann.edit(base, 1, { edit: 'addRecords', table: 'People', records: many })
-  for (let at = 0; at < 200; at++) await ann.edit(base, at + 2, set(`r_${at}`, { Name: `Q${at}` }))
-  await history('r_7')
+    (
+      await ann.send(
+        "GET",
+        `/v1/bases/${base}/replace?table=People&find=x&replace=1&fields=["Boss"]`,
+      )
+    ).status,
+  ).toBe(400);
+});
+test("the history of one record stays quick among many changes and large ones", async () => {
+  const { ann, base, history } = await shared();
+  const many = Array.from({ length: 2_000 }, (_, at) => ({
+    id: `r_${at}`,
+    values: { Name: `P${at}`, Stage: "Lead" },
+  }));
+  await ann.edit(base, 1, { edit: "addRecords", table: "People", records: many });
+  for (let at = 0; at < 200; at++) await ann.edit(base, at + 2, set(`r_${at}`, { Name: `Q${at}` }));
+  await history("r_7");
   const started = worked(),
-    { changes } = (await history('r_7')).body,
-    took = worked() - started
-  expect(changes.map(({ what }: { what: string }) => what)).toEqual(['changed', 'added'])
-  console.log(`one record among 200 changes and 2,000 added: ${Math.round(took)} ms`)
-  expect(took).toBeLessThan(1_000)
-})
+    { changes } = (await history("r_7")).body,
+    took = worked() - started;
+  expect(changes.map(({ what }: { what: string }) => what)).toEqual(["changed", "added"]);
+  console.log(`one record among 200 changes and 2,000 added: ${Math.round(took)} ms`);
+  expect(took).toBeLessThan(1_000);
+});

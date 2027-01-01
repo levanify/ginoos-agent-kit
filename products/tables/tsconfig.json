@@ -24,5 +24,13 @@
     "types": ["node"],
     "exactOptionalPropertyTypes": true
   },
-  "include": ["*.d.ts", "packages/*/src", "packages/*/scripts", "app/src", "app/*.ts", "evals", "*.ts"]
+  "include": [
+    "*.d.ts",
+    "packages/*/src",
+    "packages/*/scripts",
+    "app/src",
+    "app/*.ts",
+    "evals",
+    "*.ts"
+  ]
 }

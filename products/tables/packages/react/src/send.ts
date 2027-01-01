@@ -1,30 +1,33 @@
-import { loosely, wrongWith } from '@agent-tables/engine/schema'
-import { Effect, Result, Schema } from 'effect'
+import { loosely, wrongWith } from "@agent-tables/engine/schema";
+import { Effect, Result, Schema } from "effect";
 
 /** Nothing came back. The message is what the browser says about it. */
-export class NoConnection extends Schema.TaggedError<NoConnection, { readonly brand: unique symbol }>()(
-  'NoConnection',
-  { message: Schema.String, cause: Schema.Defect() },
-) {}
+export class NoConnection extends Schema.TaggedError<
+  NoConnection,
+  { readonly brand: unique symbol }
+>()("NoConnection", { message: Schema.String, cause: Schema.Defect() }) {}
 /** Something that a person asked for and that did not happen. The message is for people. */
-export class NotDone extends Schema.TaggedError<NotDone, { readonly brand: unique symbol }>()('NotDone', {
-  /** What the server answered. 0 if nothing came back, or if it had no part in it. */
-  status: Schema.Finite,
-  message: Schema.String,
-}) {}
+export class NotDone extends Schema.TaggedError<NotDone, { readonly brand: unique symbol }>()(
+  "NotDone",
+  {
+    /** What the server answered. 0 if nothing came back, or if it had no part in it. */
+    status: Schema.Finite,
+    message: Schema.String,
+  },
+) {}
 export interface Came {
-  readonly ok: boolean
-  readonly status: number
-  readonly headers: Headers
+  readonly ok: boolean;
+  readonly status: number;
+  readonly headers: Headers;
   /** Undefined if it was no JSON. */
-  readonly answer: unknown
+  readonly answer: unknown;
   /** Why it was no JSON. */
-  readonly problem?: string
+  readonly problem?: string;
 }
-const textOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
+const textOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 
 /** For the first word of an answer. However long the rest takes, it is on its way then. */
-const longestSilence = '1 minute'
+const longestSilence = "1 minute";
 /**
  * The one place where the pages send a request. It ends when nobody waits for it any more, and one that only reads also
  * when the server says nothing, so that the page can ask again.
@@ -33,42 +36,51 @@ export const send = Effect.fnUntraced(function* (address: string, about: Request
   const asked = Effect.tryPromise({
     try: (signal) => fetch(address, { ...about, signal }),
     catch: (cause) => new NoConnection({ message: textOf(cause), cause }),
-  })
+  });
   const silent = () => {
-    const message = 'The server does not answer'
-    return new NoConnection({ message, cause: new Error(message) })
-  }
-  const response = yield* (about.method ?? 'GET') === 'GET'
+    const message = "The server does not answer";
+    return new NoConnection({ message, cause: new Error(message) });
+  };
+  const response = yield* (about.method ?? "GET") === "GET"
     ? Effect.timeoutOrElse(asked, { duration: longestSilence, orElse: silent })
-    : asked
+    : asked;
   const { ok, status, headers } = response,
     read = yield* Effect.result(
       Effect.tryPromise({
         try: (): Promise<unknown> => response.json(),
         catch: (cause) => new NoConnection({ message: textOf(cause), cause }),
       }),
-    )
+    );
   const came: Came = Result.isSuccess(read)
     ? { ok, status, headers, answer: read.success }
-    : { ok, status, headers, answer: undefined, problem: read.failure.message }
-  return came
-})
+    : { ok, status, headers, answer: undefined, problem: read.failure.message };
+  return came;
+});
 /** The same for who does without it: undefined if nothing came back. */
 export const tryToSend = (address: string, about?: RequestInit): Effect.Effect<Came | undefined> =>
-  send(address, about).pipe(Effect.catchTag('NoConnection', () => Effect.succeed(undefined)))
+  send(address, about).pipe(Effect.catchTag("NoConnection", () => Effect.succeed(undefined)));
 /** What to send with a body that is JSON. */
 export const posting = (body: unknown): RequestInit => ({
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
-})
+});
 
-const refused = loosely(Schema.Struct({ message: Schema.String }))
+const refused = loosely(Schema.Struct({ message: Schema.String }));
 /** What the server says about something that it did not do. */
 export const messageIn = (answer: unknown): string | undefined =>
-  Result.match(refused(answer), { onSuccess: ({ message }) => message, onFailure: () => undefined })
+  Result.match(refused(answer), {
+    onSuccess: ({ message }) => message,
+    onFailure: () => undefined,
+  });
 /** An answer in the form that this page knows. */
-export const readAs = <T>(shape: Schema.ConstraintDecoder<T>, { status, answer }: Came): Effect.Effect<T, NotDone> =>
+export const readAs = <T>(
+  shape: Schema.ConstraintDecoder<T>,
+  { status, answer }: Came,
+): Effect.Effect<T, NotDone> =>
   Effect.fromResult(
-    Result.mapError(loosely(shape)(answer), (error) => new NotDone({ status, message: wrongWith(error) })),
-  )
+    Result.mapError(
+      loosely(shape)(answer),
+      (error) => new NotDone({ status, message: wrongWith(error) }),
+    ),
+  );

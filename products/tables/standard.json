@@ -178,5 +178,9 @@
       "holds": "packs a release, and tries the package and the image"
     }
   ],
-  "old": ["packages/engine/src/clock.ts", "packages/engine/src/excel.ts", "packages/engine/src/zip.ts"]
+  "old": [
+    "packages/engine/src/clock.ts",
+    "packages/engine/src/excel.ts",
+    "packages/engine/src/zip.ts"
+  ]
 }

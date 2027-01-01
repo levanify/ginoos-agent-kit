@@ -1,14 +1,14 @@
-import type { ReactNode } from 'react'
-import { say } from '../words/say.ts'
-import { askBeside } from './hooks/ask-beside.ts'
+import type { ReactNode } from "react";
+import { say } from "../words/say.ts";
+import { askBeside } from "./hooks/ask-beside.ts";
 
 export interface FileWish {
-  readonly says: string
-  readonly accept: string
-  readonly onFiles: (files: readonly File[]) => void
-  readonly off?: boolean | undefined
-  readonly many?: boolean | undefined
-  readonly camera?: boolean | undefined
+  readonly says: string;
+  readonly accept: string;
+  readonly onFiles: (files: readonly File[]) => void;
+  readonly off?: boolean | undefined;
+  readonly many?: boolean | undefined;
+  readonly camera?: boolean | undefined;
 }
 
 export function FileField({ says, accept, onFiles, off, many, camera }: FileWish): ReactNode {
@@ -20,14 +20,14 @@ export function FileField({ says, accept, onFiles, off, many, camera }: FileWish
       accept={accept}
       multiple={many}
       disabled={off}
-      capture={camera === true ? 'environment' : undefined}
+      capture={camera === true ? "environment" : undefined}
       onChange={(event) => {
-        const files = [...(event.currentTarget.files ?? [])]
-        event.currentTarget.value = ''
-        if (files.length > 0) onFiles(files)
+        const files = [...(event.currentTarget.files ?? [])];
+        event.currentTarget.value = "";
+        if (files.length > 0) onFiles(files);
       }}
     />
-  )
+  );
 }
 export function ChooseFiles({
   shown,
@@ -42,7 +42,7 @@ export function ChooseFiles({
         data-look="plain"
         disabled={wish.off}
         onClick={(event) => {
-          askBeside(event.currentTarget)
+          askBeside(event.currentTarget);
         }}
       >
         {shown ?? wish.says}
@@ -50,7 +50,7 @@ export function ChooseFiles({
       <FileField {...wish} />
       {chosen === undefined ? null : <span className="ao-chosen-file">{chosen}</span>}
     </span>
-  )
+  );
 }
 export function DropFiles(wish: FileWish): ReactNode {
   return (
@@ -60,20 +60,20 @@ export function DropFiles(wish: FileWish): ReactNode {
         className="ao-drop-files"
         disabled={wish.off}
         onClick={(event) => {
-          askBeside(event.currentTarget)
+          askBeside(event.currentTarget);
         }}
         onDragOver={(event) => {
-          event.preventDefault()
+          event.preventDefault();
         }}
         onDrop={(event) => {
-          event.preventDefault()
-          wish.onFiles([...event.dataTransfer.files])
+          event.preventDefault();
+          wish.onFiles([...event.dataTransfer.files]);
         }}
       >
         <b>{wish.says}</b>
-        <span>{say('or drop it here')}</span>
+        <span>{say("or drop it here")}</span>
       </button>
       <FileField {...wish} />
     </>
-  )
+  );
 }

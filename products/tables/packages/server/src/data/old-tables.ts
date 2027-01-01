@@ -1,7 +1,7 @@
 /** What versions before 0.10 kept in a SQLite file. `store.ts` moves it. */
 
 /** Databases from before 0.9 had accounts of their own, and nobody in them is anybody here. */
-export const firstOldStep = 12
+export const firstOldStep = 12;
 /** What versions before 0.10 did to their SQLite file. These never change, and there are no new ones. */
 export const oldSteps = [
   // People are known elsewhere. A base without an organization belongs to one person alone, and `publicly` is what its
@@ -75,5 +75,5 @@ export const oldSteps = [
    CREATE INDEX outcome_due ON edit_outcomes(due,sequence) WHERE organization IS NOT NULL;
    CREATE INDEX outcome_lease ON edit_outcomes(lease) WHERE lease IS NOT NULL;`,
   // Agent Access keeps what agents did. Nothing here reads this any more.
-  'DROP TABLE edit_outcomes;',
-]
+  "DROP TABLE edit_outcomes;",
+];

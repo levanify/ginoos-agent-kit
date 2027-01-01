@@ -1,5 +1,5 @@
 /** The tables of the database, and how they came to be. */
-import { FILES_STEP } from '@agent-kit/database'
+import { FILES_STEP } from "@agent-kit/database";
 
 /**
  * Each step runs once, in order. Add a step at the end; never change one that has been released.
@@ -165,16 +165,36 @@ CREATE TABLE syncs (
 CREATE INDEX syncs_next ON syncs (next);
 CREATE INDEX syncs_source ON syncs (source_base);`,
   // An email that was handed to the mail server, until its answer is noted.
-  'ALTER TABLE sends ADD COLUMN begun boolean NOT NULL DEFAULT false',
-]
+  "ALTER TABLE sends ADD COLUMN begun boolean NOT NULL DEFAULT false",
+];
 
 /** Everything in the file of an earlier version, each table after those it refers to. */
 export const tables = [
-  ...['files', 'bases', 'snapshots', 'shares', 'crowd', 'changes', 'edit_receipts', 'touches', 'gone', 'trails'],
-  ...['base_files', 'form_files', 'form_passwords', 'runs', 'sends', 'schedules', 'webhooks', 'secret_headers'],
-  ...['connections', 'mail_days', 'script_runs', 'change_hooks', 'reports', 'notifications'],
-  ...['notification_settings', 'watches', 'ai_asks', 'ai_days', 'view_links', 'syncs'],
-]
+  ...[
+    "files",
+    "bases",
+    "snapshots",
+    "shares",
+    "crowd",
+    "changes",
+    "edit_receipts",
+    "touches",
+    "gone",
+    "trails",
+  ],
+  ...[
+    "base_files",
+    "form_files",
+    "form_passwords",
+    "runs",
+    "sends",
+    "schedules",
+    "webhooks",
+    "secret_headers",
+  ],
+  ...["connections", "mail_days", "script_runs", "change_hooks", "reports", "notifications"],
+  ...["notification_settings", "watches", "ai_asks", "ai_days", "view_links", "syncs"],
+];
 
 /** In bytes, how much of a snapshot is in one row. */
-export const mostInPart = 1_000_000
+export const mostInPart = 1_000_000;

@@ -1,118 +1,132 @@
-import type { Pretender } from '@agent-access/client/testing'
-import { type Base, describeBase, type RawEdit } from '@agent-tables/engine'
-import { expect, test } from 'vitest'
-import { crew } from './crew.ts'
-import { serve } from './test-server.ts'
+import type { Pretender } from "@agent-access/client/testing";
+import { type Base, describeBase, type RawEdit } from "@agent-tables/engine";
+import { expect, test } from "vitest";
+import { crew } from "./crew.ts";
+import { serve } from "./test-server.ts";
 
-const origin = 'http://localhost:4500'
+const origin = "http://localhost:4500";
 /** A base with a page, an owner and a viewer, and an agent of the owner. */
 async function setUp() {
   const team = crew(origin),
-    there: Record<string, Pretender> = { ann: team.join('ann'), vic: team.join('vic') },
-    { ann, vic } = there as { ann: Pretender; vic: Pretender }
-  const tables = await serve({ people: team.people, origin })
+    there: Record<string, Pretender> = { ann: team.join("ann"), vic: team.join("vic") },
+    { ann, vic } = there as { ann: Pretender; vic: Pretender };
+  const tables = await serve({ people: team.people, origin });
   const send = async (who: string, method: string, path: string, body?: unknown, key?: string) => {
     const response = await tables.app.request(path, {
       method,
       headers: {
         Origin: origin,
-        'Content-Type': 'application/json',
-        ...(key === undefined ? { Cookie: there[who]?.cookie ?? '' } : { Authorization: `Bearer ${key}` }),
+        "Content-Type": "application/json",
+        ...(key === undefined
+          ? { Cookie: there[who]?.cookie ?? "" }
+          : { Authorization: `Bearer ${key}` }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-    return { status: response.status, body: (await response.json()) as Record<string, unknown> }
-  }
-  const id = String((await send('ann', 'POST', '/api/bases', { title: 'Sales' })).body.id)
-  expect(await team.share(tables.app, ann.cookie, id, vic, 'viewer')).toBe(200)
-  const key = team.agent(ann)
+    });
+    return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+  };
+  const id = String((await send("ann", "POST", "/api/bases", { title: "Sales" })).body.id);
+  expect(await team.share(tables.app, ann.cookie, id, vic, "viewer")).toBe(200);
+  const key = team.agent(ann);
   const agent = async (edits: readonly RawEdit[]) => {
-    const { revision } = (await send('ann', 'GET', `/api/bases/${id}`)).body
-    return send('', 'POST', `/v1/bases/${id}/edits`, { revision, says: 'Build', edits }, key)
-  }
+    const { revision } = (await send("ann", "GET", `/api/bases/${id}`)).body;
+    return send("", "POST", `/v1/bases/${id}/edits`, { revision, says: "Build", edits }, key);
+  };
   return {
     id,
     send,
     agent,
-    read: async () => (await send('', 'GET', `/v1/bases/${id}`, undefined, key)).body,
-    base: async () => (await send('ann', 'GET', `/api/bases/${id}`)).body.base as Base,
+    read: async () => (await send("", "GET", `/v1/bases/${id}`, undefined, key)).body,
+    base: async () => (await send("ann", "GET", `/api/bases/${id}`)).body.base as Base,
     press: (who: string, workflow: string, records: readonly string[]) =>
-      send(who, 'POST', `/api/bases/${id}/press`, { workflow, records }),
-  }
+      send(who, "POST", `/api/bases/${id}/press`, { workflow, records }),
+  };
 }
 const edits: readonly RawEdit[] = [
   {
-    edit: 'addTable',
-    name: 'People',
+    edit: "addTable",
+    name: "People",
     fields: [
-      { name: 'Name', kind: 'text' },
-      { name: 'Stage', kind: 'choice', options: ['Lead', 'Customer'] },
+      { name: "Name", kind: "text" },
+      { name: "Stage", kind: "choice", options: ["Lead", "Customer"] },
     ],
   },
-  { edit: 'addTable', name: 'Reports', fields: [{ name: 'Name', kind: 'text' }] },
-  { edit: 'addRecords', table: 'People', records: [{ id: 'r_ada', values: { Name: 'Ada', Stage: 'Lead' } }] },
+  { edit: "addTable", name: "Reports", fields: [{ name: "Name", kind: "text" }] },
   {
-    edit: 'addWorkflow',
-    id: 'w_report',
-    name: 'Report',
-    table: 'Reports',
-    when: 'pressed',
-    steps: [{ kind: 'add', table: 'Reports', values: { Name: 'Weekly' } }],
+    edit: "addRecords",
+    table: "People",
+    records: [{ id: "r_ada", values: { Name: "Ada", Stage: "Lead" } }],
   },
   {
-    edit: 'addWorkflow',
-    id: 'w_win',
-    name: 'Win',
-    table: 'People',
-    when: 'pressed',
-    steps: [{ kind: 'set', values: { Stage: 'Customer' } }],
+    edit: "addWorkflow",
+    id: "w_report",
+    name: "Report",
+    table: "Reports",
+    when: "pressed",
+    steps: [{ kind: "add", table: "Reports", values: { Name: "Weekly" } }],
   },
   {
-    edit: 'addDashboard',
-    id: 'd_desk',
-    name: 'Desk',
-    icon: 'people',
+    edit: "addWorkflow",
+    id: "w_win",
+    name: "Win",
+    table: "People",
+    when: "pressed",
+    steps: [{ kind: "set", values: { Stage: "Customer" } }],
+  },
+  {
+    edit: "addDashboard",
+    id: "d_desk",
+    name: "Desk",
+    icon: "people",
     widgets: [
-      { id: 'g_people', title: 'People', kind: 'review', table: 'People' },
-      { title: 'Report', kind: 'button', does: { kind: 'run', workflow: 'Report' } },
-      { title: 'Win', kind: 'button', does: { kind: 'run', workflow: 'Win' }, follows: { widget: 'g_people' } },
+      { id: "g_people", title: "People", kind: "review", table: "People" },
+      { title: "Report", kind: "button", does: { kind: "run", workflow: "Report" } },
+      {
+        title: "Win",
+        kind: "button",
+        does: { kind: "run", workflow: "Win" },
+        follows: { widget: "g_people" },
+      },
     ],
   },
-  { edit: 'setApp', name: 'Sales desk', opens: true },
-]
+  { edit: "setApp", name: "Sales desk", opens: true },
+];
 
-test('an agent builds an app over the API and reads it back', async () => {
-  const { agent, read, base } = await setUp()
-  expect((await agent(edits)).status).toBe(200)
-  const said = describeBase(await base())
-  expect((await read()).dashboards).toEqual(said.dashboards)
-  expect(await read()).toMatchObject({ app: { name: 'Sales desk', opens: true } })
-})
-test('a workflow that is about no record runs once for the page, and any other needs one', async () => {
-  const { agent, press, base } = await setUp()
-  await agent(edits)
-  expect((await press('ann', 'w_report', [])).status).toBe(200)
-  const names = Object.values((await base()).tables).map(({ name, records }) => [name, Object.keys(records).length])
+test("an agent builds an app over the API and reads it back", async () => {
+  const { agent, read, base } = await setUp();
+  expect((await agent(edits)).status).toBe(200);
+  const said = describeBase(await base());
+  expect((await read()).dashboards).toEqual(said.dashboards);
+  expect(await read()).toMatchObject({ app: { name: "Sales desk", opens: true } });
+});
+test("a workflow that is about no record runs once for the page, and any other needs one", async () => {
+  const { agent, press, base } = await setUp();
+  await agent(edits);
+  expect((await press("ann", "w_report", [])).status).toBe(200);
+  const names = Object.values((await base()).tables).map(({ name, records }) => [
+    name,
+    Object.keys(records).length,
+  ]);
   expect(names).toEqual([
-    ['People', 1],
-    ['Reports', 1],
-  ])
-  expect((await press('ann', 'w_win', [])).body.message).toBe('Choose at least one record')
-  expect((await press('ann', 'w_win', ['r_ada'])).status).toBe(200)
-})
-test('the server refuses what a page offers to somebody who may not edit', async () => {
-  const { id, agent, press, send } = await setUp()
-  await agent(edits)
-  expect((await press('vic', 'w_report', [])).status).toBe(403)
-  const { revision } = (await send('vic', 'GET', `/api/bases/${id}`)).body
+    ["People", 1],
+    ["Reports", 1],
+  ]);
+  expect((await press("ann", "w_win", [])).body.message).toBe("Choose at least one record");
+  expect((await press("ann", "w_win", ["r_ada"])).status).toBe(200);
+});
+test("the server refuses what a page offers to somebody who may not edit", async () => {
+  const { id, agent, press, send } = await setUp();
+  await agent(edits);
+  expect((await press("vic", "w_report", [])).status).toBe(403);
+  const { revision } = (await send("vic", "GET", `/api/bases/${id}`)).body;
   const change = (edit: RawEdit) =>
-    send('vic', 'POST', `/api/bases/${id}/changes`, {
-      changeId: 'change-vic-1',
+    send("vic", "POST", `/api/bases/${id}/changes`, {
+      changeId: "change-vic-1",
       baseRevision: revision,
-      session: 'session-1',
-      says: 'Test',
+      session: "session-1",
+      says: "Test",
       edits: [edit],
-    })
-  expect((await change({ edit: 'setApp', opens: false })).status).toBe(403)
-  expect((await change({ edit: 'deleteDashboard', dashboard: 'Desk' })).status).toBe(403)
-})
+    });
+  expect((await change({ edit: "setApp", opens: false })).status).toBe(403);
+  expect((await change({ edit: "deleteDashboard", dashboard: "Desk" })).status).toBe(403);
+});

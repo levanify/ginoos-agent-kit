@@ -117,7 +117,12 @@
       }
     },
     {
-      "includes": ["packages/react/src/**", "app/src/page/**", "app/src/extensions/**", "!**/*.test.ts"],
+      "includes": [
+        "packages/react/src/**",
+        "app/src/page/**",
+        "app/src/extensions/**",
+        "!**/*.test.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
