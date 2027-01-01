@@ -8,7 +8,7 @@
  *
  * A program that has memory inside may bring its own, with promises. `bring` makes them into what the rest here uses.
  */
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { dropping } from "@agent-kit/product/effect/schema";
 import { Effect, Option, Redacted, Result, Schema } from "effect";
 import type { Provider, readProviders } from "../settings.js";
@@ -297,6 +297,16 @@ function openai(model: string, providers: AsProviders): Distils {
   };
 }
 
+const hasGroups = process.platform !== "win32";
+/** A program and all that it started. It may have been asked to end, and not have listened. */
+function killAll(child: ChildProcess) {
+  if (!hasGroups || child.pid === undefined) return void child.kill("SIGKILL");
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    // It ended by itself.
+  }
+}
 function command(line: string, providers: AsProviders): Distils {
   const [program = "", ...args] = line.split(/\s+/);
   const name = `command:${program}`;
@@ -306,12 +316,15 @@ function command(line: string, providers: AsProviders): Distils {
       const prompt = `${system}\n\nAnswer with one JSON object that matches this schema, and nothing else:\n${JSON.stringify(schema)}\n\n${user}`;
       const { environment } = yield* providers;
       const out = yield* Effect.callback<string, ModelFailure>((resume) => {
-        // The program may be an agent with our hooks installed; it must not record this as a conversation.
         const child = spawn(program, args, {
+          // The program may be an agent with our hooks installed; it must not record this as a conversation.
           env: { ...environment, AGENT_MEMORY_DISABLE: "1" },
           stdio: ["pipe", "pipe", "pipe"],
-          timeout: TIMEOUT_MS,
+          // In a group of its own, so that what it starts ends with it. Windows has no such groups.
+          detached: hasGroups,
         });
+        const kill = () => killAll(child);
+        process.once("exit", kill);
         let out = "";
         let err = "";
         child.stdout.setEncoding("utf8").on("data", (d) => {
@@ -320,8 +333,13 @@ function command(line: string, providers: AsProviders): Distils {
         child.stderr.setEncoding("utf8").on("data", (d) => {
           err += d;
         });
-        child.on("error", (e) => resume(Effect.fail(failure(name, e))));
-        child.on("close", (code) =>
+        child.on("error", (e) => {
+          // It did not start, and then nothing closes either.
+          if (child.pid === undefined) process.off("exit", kill);
+          resume(Effect.fail(failure(name, e)));
+        });
+        child.on("close", (code) => {
+          process.off("exit", kill);
           resume(
             code === 0
               ? Effect.succeed(out)
@@ -329,14 +347,20 @@ function command(line: string, providers: AsProviders): Distils {
                   ours: `${program} ended with code ${code}`,
                   theirs: err.slice(0, 300),
                 }),
-          ),
-        );
+          );
+        });
         child.stdin.on("error", () => {}); // The program may exit without reading; `close` reports why.
         child.stdin.end(prompt);
-        return Effect.sync(() => {
-          child.kill();
-        });
-      });
+        return Effect.sync(kill);
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: TIMEOUT_MS,
+          orElse: () =>
+            Effect.fail(
+              new Problem({ ours: `${program} did not answer in ${TIMEOUT_MS / 60_000} minutes` }),
+            ),
+        }),
+      );
       const usage = {
         inputTokens: Math.ceil(prompt.length / 4),
         outputTokens: Math.ceil(out.length / 4),
