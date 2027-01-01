@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type HarnessEvent,
   isLogEvent,
@@ -6,7 +6,7 @@ import {
   memoryStore,
   type Store,
 } from "../src/index.ts";
-import { completed, echo, engineWith, fakeHarness, me, until } from "./fake.ts";
+import { completed, echo, engineWith, fakeHarness, me, passing, until } from "./fake.ts";
 
 /** A database on a server answers late, in another order than it was asked, and sometimes not at all. */
 
@@ -94,26 +94,54 @@ async function allowAll(
   const answers: Promise<void>[] = [];
   for (const request of requests) {
     answers.push(engine.answer(id, request, always));
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await vi.advanceTimersByTimeAsync(5);
   }
   return answers;
 }
 
-it("remembers all that was allowed shortly after each other, whichever is saved first", async () => {
-  const { engine } = engineWith([asking(2)], {}, { store: slowToAllow([40, 0]) });
-  const { id } = await engine.createConversation(me);
-  await Promise.all(await allowAll(engine, id, 2));
-  expect((await engine.getConversation(id)).allowed).toHaveLength(2);
-});
+describe("a store that takes its time", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 
-it("does not allow again what a change of the settings has forgotten", async () => {
-  const { engine } = engineWith([asking(1)], {}, { store: slowToAllow([60]) });
-  const { id } = await engine.createConversation(me);
-  const answered = await allowAll(engine, id, 1);
-  await engine.idle(id);
-  await engine.updateConversation(id, { approval: "ask" });
-  await Promise.all(answered);
-  expect((await engine.getConversation(id)).allowed).toEqual([]);
+  it("remembers all that was allowed shortly after each other, whichever is saved first", async () => {
+    const { engine } = engineWith([asking(2)], {}, { store: slowToAllow([40, 0]) });
+    const { id } = await engine.createConversation(me);
+    await passing(Promise.all(await allowAll(engine, id, 2)));
+    expect((await engine.getConversation(id)).allowed).toHaveLength(2);
+  });
+
+  it("does not allow again what a change of the settings has forgotten", async () => {
+    const { engine } = engineWith([asking(1)], {}, { store: slowToAllow([60]) });
+    const { id } = await engine.createConversation(me);
+    const answered = await allowAll(engine, id, 1);
+    await passing(engine.idle(id));
+    await passing(engine.updateConversation(id, { approval: "ask" }));
+    await passing(Promise.all(answered));
+    expect((await engine.getConversation(id)).allowed).toEqual([]);
+  });
+
+  it("takes the next message and new settings from whoever has just seen the end of a turn", async () => {
+    const store = memoryStore();
+    const slow: Store = {
+      ...store,
+      async setBinding(...binding) {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        await store.setBinding(...binding);
+      },
+    };
+    const { harness, log } = echo();
+    const { engine } = engineWith([harness], {}, { store: slow });
+    const { id } = await engine.createConversation(me);
+    await engine.send(id, { ...claude, text: "one" });
+    await passing(until(engine, id, "turn.ended"));
+    await passing(engine.updateConversation(id, { title: "New" }));
+    // Of two at once, still only one.
+    const sent = await passing(
+      Promise.allSettled(["two", "three"].map((text) => engine.send(id, { ...claude, text }))),
+    );
+    expect(sent.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+    await passing(engine.idle(id));
+    expect(log.prompts).toHaveLength(2);
+  });
 });
 
 it("ends the stream of a conversation that was deleted just before", async () => {
@@ -121,30 +149,6 @@ it("ends the stream of a conversation that was deleted just before", async () =>
   const { id } = await engine.createConversation(me);
   await engine.deleteConversation(id);
   expect(await engine.events(id).next()).toEqual({ done: true, value: undefined });
-});
-
-it("takes the next message and new settings from whoever has just seen the end of a turn", async () => {
-  const store = memoryStore();
-  const slow: Store = {
-    ...store,
-    async setBinding(...binding) {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      await store.setBinding(...binding);
-    },
-  };
-  const { harness, log } = echo();
-  const { engine } = engineWith([harness], {}, { store: slow });
-  const { id } = await engine.createConversation(me);
-  await engine.send(id, { ...claude, text: "one" });
-  await until(engine, id, "turn.ended");
-  await engine.updateConversation(id, { title: "New" });
-  // Of two at once, still only one.
-  const sent = await Promise.allSettled(
-    ["two", "three"].map((text) => engine.send(id, { ...claude, text })),
-  );
-  expect(sent.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
-  await engine.idle(id);
-  expect(log.prompts).toHaveLength(2);
 });
 
 it("does not let a tool run when the user stops between the yes and its saving", async () => {

@@ -3,7 +3,7 @@
  * none. `src` answers with `answerSharing`. Set `--agent-share-accent` and `--agent-share-accent-ink`
  * for the project's own colours. It speaks the language of the page (`lang`), if it knows it.
  */
-import type { Failure, Listed, Principal, Role } from "./api.ts";
+import type { Listed, Principal, Role } from "./api.ts";
 import { say, type Words } from "./share-words.ts";
 import type { Added, Sharing } from "./types.ts";
 
@@ -68,6 +68,14 @@ function el<Tag extends keyof HTMLElementTagNameMap>(
   return made;
 }
 
+/** What a refusal says to people. */
+function messageIn(answer: unknown): string | null {
+  if (typeof answer !== "object" || !answer || !("error" in answer)) return null;
+  const { error } = answer;
+  if (typeof error !== "object" || !error || !("message" in error)) return null;
+  return typeof error.message === "string" ? error.message : null;
+}
+
 type Share = Sharing["shares"][number];
 
 /** For one request. A server that says nothing would leave the dialog at "Loading…" for ever. */
@@ -92,7 +100,9 @@ export class AgentShare extends HTMLElement {
       { type: "button", part: "button" },
       el("slot", {}, this.#say("Share")),
     );
-    button.addEventListener("click", () => this.open());
+    button.addEventListener("click", () => {
+      void this.open();
+    });
     this.#root.append(button, this.#dialog);
     this.#dialog.addEventListener("click", (event) => {
       if (event.target === this.#dialog) this.#dialog.close();
@@ -135,10 +145,11 @@ export class AgentShare extends HTMLElement {
     }).catch(() => null);
     // Undefined when it broke off in the middle, which no whole answer is.
     const answer: unknown = await response?.json().catch(() => undefined);
-    if (response?.ok && answer !== undefined) return answer as Answer;
+    if (response?.ok && answer !== undefined)
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `answerSharing` of the project gives it, and this dialog comes without a library that could check
+      return answer as Answer;
     throw new Error(
-      (answer as Partial<Failure> | null | undefined)?.error?.message ??
-        this.#say("This did not work. Check your connection and try again."),
+      messageIn(answer) ?? this.#say("This did not work. Check your connection and try again."),
     );
   }
 
@@ -272,11 +283,11 @@ export class AgentShare extends HTMLElement {
     const nothing = el("option", { value: "", selected: !role }, none);
     if (always) choice.prepend(nothing);
     else choice.append(nothing);
-    choice.addEventListener("change", () =>
-      choice.value
+    choice.addEventListener("change", () => {
+      void (choice.value
         ? this.#change("POST", { principal, role: choice.value }, role ? undefined : name)
-        : this.#change("DELETE", { principal }),
-    );
+        : this.#change("DELETE", { principal }));
+    });
     return el("li", {}, who, choice);
   }
 
@@ -362,12 +373,15 @@ export class AgentShare extends HTMLElement {
       const text = input.value.trim();
       const mine = ++asked;
       if (!text) return show([]);
-      timer = setTimeout(async () => {
+      const search = async () => {
         const listed = await this.#ask<Listed[]>("GET", undefined, text).catch(() => []);
         // Answers can overtake each other.
         if (mine !== asked) return;
         const already = new Set(this.#sharing?.shares.map((each) => each.principal));
         show(listed.filter((each) => !already.has(each.principal)));
+      };
+      timer = setTimeout(() => {
+        void search();
       }, 150);
     });
     input.addEventListener("keydown", (event) => {
@@ -412,13 +426,16 @@ export class AgentShare extends HTMLElement {
       "aria-label": this.#say("Link for them"),
     });
     const copy = el("button", { type: "button" }, this.#say("Copy"));
-    copy.addEventListener("click", async () => {
+    const select = async () => {
       field.select();
       const copied = await navigator.clipboard.writeText(url).then(
         () => true,
         () => false,
       );
       copy.textContent = this.#say(copied ? "Copied" : "Selected");
+    };
+    copy.addEventListener("click", () => {
+      void select();
     });
     box.replaceChildren(
       el(

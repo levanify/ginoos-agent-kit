@@ -16,6 +16,7 @@ export const ProductFields = ({
 }) => (
   <>
     <div class="field">
+      {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the pages of the Kit write `for`, and the rule knows only `htmlFor` */}
       <label for="project">Product</label>
       <select id="project" name="project">
         {products.map((product) => (
@@ -100,6 +101,7 @@ export function productsPage(
             <form method="post" class="stack">
               <ProductFields products={products}>
                 <div class="field">
+                  {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the pages of the Kit write `for`, and the rule knows only `htmlFor` */}
                   <label for="principal">Who</label>
                   <select id="principal" name="principal">
                     <option value={`organization:${id}`}>Everybody</option>

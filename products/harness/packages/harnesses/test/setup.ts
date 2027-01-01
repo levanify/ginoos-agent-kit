@@ -8,6 +8,7 @@ import {
   type Credential,
   defaultModels,
   Engine,
+  type EngineOptions,
   type Harness,
   type HarnessEvent,
   type HarnessId,
@@ -39,7 +40,11 @@ const credentials = (apiKey: string, url: string): Record<HarnessId, Credential>
 });
 
 /** An engine with real harness programs, a scripted model and an MCP server. */
-export async function setup(harnesses: Harness[], trustedHosts: string[] = []) {
+export async function setup(
+  harnesses: Harness[],
+  trustedHosts: string[] = [],
+  limits: EngineOptions["limits"] = {},
+) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "harness-")));
   const model = await startMockModel(KEY);
   const mcp = await startMockMcp(MCP_TOKEN);
@@ -52,6 +57,7 @@ export async function setup(harnesses: Harness[], trustedHosts: string[] = []) {
       harnesses,
       store,
       gateway,
+      limits,
       tools: ["mcp", "workspace"],
       folders: localFolders(root),
       mcpServers: async ({ id }) => connected.get(id) ?? [],

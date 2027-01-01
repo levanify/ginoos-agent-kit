@@ -78,52 +78,60 @@ export const OPERATIONS: Record<OperatorOperation, { run: (body: unknown) => Wor
   organization: operation(
     "organization",
     Effect.fnUntraced(function* ({ name }) {
-      return { id: yield* createOrganization(yield* operator(), name) };
+      const by = yield* operator();
+      return { id: yield* createOrganization(by, name) };
     }),
   ),
   invite: operation(
     "invite",
     Effect.fnUntraced(function* ({ organization, ...person }) {
-      return yield* inviteMember(yield* operator(), organization, person);
+      const by = yield* operator();
+      return yield* inviteMember(by, organization, person);
     }),
   ),
   connect: operation(
     "connect",
     Effect.fnUntraced(function* (project) {
-      return yield* connectProject(yield* operator(), project);
+      const by = yield* operator();
+      return yield* connectProject(by, project);
     }),
   ),
   update: operation(
     "update",
     Effect.fnUntraced(function* ({ id, ...project }) {
-      yield* updateProject(yield* operator(), id, project);
+      const by = yield* operator();
+      yield* updateProject(by, id, project);
       return {};
     }),
   ),
   secret: operation(
     "secret",
     Effect.fnUntraced(function* ({ id }) {
-      return { secret: yield* replaceSecret(yield* operator(), id) };
+      const by = yield* operator();
+      return { secret: yield* replaceSecret(by, id) };
     }),
   ),
   disconnect: operation(
     "disconnect",
     Effect.fnUntraced(function* ({ id }) {
-      yield* disconnectProject(yield* operator(), id);
+      const by = yield* operator();
+      yield* disconnectProject(by, id);
       return {};
     }),
   ),
   permit: operation(
     "permit",
     Effect.fnUntraced(function* (wanted) {
-      yield* permit(yield* operator(), wanted);
+      const by = yield* operator();
+      yield* permit(by, wanted);
       return {};
     }),
   ),
   standard: operation(
     "standard",
     Effect.fnUntraced(function* (wanted) {
-      yield* setStandard(yield* operator(), wanted);
+      const by = yield* operator();
+      yield* setStandard(by, wanted);
       return {};
     }),
   ),

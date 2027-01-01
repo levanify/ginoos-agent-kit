@@ -20,6 +20,11 @@ const COMPARE: Partial<Record<NonNullable<CleanedWhere["operator"]>, string>> = 
   gte: ">=",
 };
 
+/** What better-auth wants to store or to find. */
+const given = (value: unknown) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `config` below makes better-auth turn everything into texts and numbers
+  value as SqlValue;
+
 /** Null for a comparison that we do not have. */
 function condition({ field, operator, value }: CleanedWhere): Statement | null {
   const column = snake(field);
@@ -31,7 +36,7 @@ function condition({ field, operator, value }: CleanedWhere): Statement | null {
   if (value === null) return { sql: `${column} IS ${operator === "ne" ? "NOT NULL" : "NULL"}` };
   const compare = COMPARE[operator ?? "eq"];
   if (!compare) return null;
-  return { sql: `${column} ${compare} ?`, params: [value as SqlValue] };
+  return { sql: `${column} ${compare} ?`, params: [given(value)] };
 }
 
 /** better-auth's rule: every AND condition holds, and at least one of the OR conditions if any. */
@@ -64,7 +69,8 @@ const storeAllowed = Effect.fnUntraced(function* (
   { sql: into, params = [] }: Statement,
   token: Record<string, unknown>,
 ) {
-  const [resource = ""] = token.resources ? storedTexts(String(token.resources)) : [];
+  const { resources } = token;
+  const [resource = ""] = typeof resources === "string" && resources ? storedTexts(resources) : [];
   const allowed = isAllowed(String(token.userId), String(token.clientId), resource);
   const [stored] = yield* batch([
     {
@@ -100,18 +106,19 @@ export const sqlAdapter = (run: Run) =>
           sql: ` WHERE id IN (SELECT id FROM ${table(model)}${sql} LIMIT 1)`,
           params,
         }));
-      const assign = (values: Record<string, unknown>): Required<Omit<Statement, "mustWin">> => ({
-        sql: Object.keys(values)
-          .map((field) => `${snake(field)} = ?`)
-          .join(", "),
-        params: Object.values(values) as SqlValue[],
-      });
+      const assign = (values: unknown): Required<Omit<Statement, "mustWin">> => {
+        const fields: [string, unknown][] = Object.entries(values ?? {});
+        return {
+          sql: fields.map(([field]) => `${snake(field)} = ?`).join(", "),
+          params: fields.map(([, value]) => given(value)),
+        };
+      };
       const changed = (statement: Statement) =>
         Effect.map(batch([statement]), ([result]) => result?.changes ?? 0);
       const insert = (model: string, data: Record<string, unknown>) => {
         const fields = Object.keys(data);
         const into = `INSERT INTO ${table(model)} (${fields.map(snake).join(", ")})`;
-        const params = Object.values(data) as SqlValue[];
+        const params = Object.values(data).map(given);
         return getDefaultModelName(model) === "oauthRefreshToken"
           ? storeAllowed({ sql: into, params }, data)
           : batch([{ sql: `${into} VALUES (${fields.map(() => "?").join(", ")})`, params }]);
@@ -171,7 +178,7 @@ export const sqlAdapter = (run: Run) =>
           where: CleanedWhere[];
           update: T;
         }) => {
-          const set = assign(update as Record<string, unknown>);
+          const set = assign(update);
           return run(
             Effect.flatMap(one(model, conditions), ({ sql, params }) =>
               first<T>({

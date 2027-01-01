@@ -82,7 +82,7 @@ const developmentDefaults = Effect.fnUntraced(function* (port: number, dataDir: 
   );
   if (isNew) return { ...defaults, ...keys };
   const text = yield* Effect.try({ try: () => readFileSync(file, "utf8"), catch: failed });
-  const kept = yield* Schema.decodeUnknownEffect(Keys)(text).pipe(
+  const kept = yield* Schema.decodeEffect(Keys)(text).pipe(
     // Says nothing of what is in there, which are keys.
     Effect.catchTag("SchemaError", () =>
       wrong(`${file} does not hold the two keys any more. Bring it back, or remove it.`),

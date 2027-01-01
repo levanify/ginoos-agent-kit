@@ -5,6 +5,7 @@ import {
   type Conversation,
   ImageType,
   type LogEvent,
+  type LogEventBody,
   type PartFailed,
   Store,
 } from "@levanify/harness-core/effect";
@@ -14,11 +15,13 @@ import { failed, written } from "./rows.ts";
 const EventRow = Schema.Struct({
   seq: Schema.Finite,
   turn_id: Schema.String,
-  data: written<Pick<LogEvent, "time" | "type">>(),
+  // The event without what stands in the row beside it.
+  data: written<{ readonly time: string } & LogEventBody>(),
 });
-const eventOf = (conversationId: string, { seq, turn_id: turnId, data }: typeof EventRow.Type) =>
-  // What was written is the event without these three.
-  ({ ...data, seq, conversationId, turnId }) as LogEvent;
+const eventOf = (
+  conversationId: string,
+  { seq, turn_id: turnId, data }: typeof EventRow.Type,
+): LogEvent => ({ ...data, seq, conversationId, turnId });
 const fileOf = (conversationId: string, id: string) => `${conversationId}/${id}`;
 
 const makeStore = Effect.gen(function* () {
@@ -56,7 +59,8 @@ const makeStore = Effect.gen(function* () {
         [conversationId, turnId, body.type],
       ));
     if (ended) return eventOf(conversationId, ended);
-    const data = { time: DateTime.formatIso(yield* DateTime.now), ...body };
+    const now = yield* DateTime.now;
+    const data = { time: DateTime.formatIso(now), ...body };
     const row = yield* numbers.one(
       `INSERT INTO events (conversation_id, seq, turn_id, type, data)
        SELECT $1, coalesce(max(seq), 0) + 1, $2, $3, $4 FROM events WHERE conversation_id = $1

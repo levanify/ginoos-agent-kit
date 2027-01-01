@@ -62,7 +62,7 @@ export function takingBack(database: () => Sql) {
       [ours, other] = [await organization(olive, "Ours"), await organization(olive, "Theirs")];
       boards = await world.project("Notes");
       mia = await join(olive, ours, { name: "Max", email: "max@example.com", role: "admin" });
-    }, 60_000);
+    });
 
     let count = 0;
     /** Two links for one address: from a colleague, and from the operator, who vouches for it. */
@@ -149,7 +149,7 @@ export function takingBack(database: () => Sql) {
       expect((await choose()).status).toBe(500);
       expect((await fake.send("/account")).status).toBe(200);
       const [first, second] = await Promise.all([choose(), choose()]);
-      expect([first.status, second.status].sort()).toEqual([303, 404]);
+      expect([first.status, second.status].sort((a, b) => a - b)).toEqual([303, 404]);
       expect((await fake.send("/account")).status).toBe(303);
     });
 
@@ -190,8 +190,8 @@ export function takingBack(database: () => Sql) {
         const hers = await allows();
         expect(await works(hers.access_token)).toBe(true);
         expect(await works(again.access_token ?? "")).toBe(false);
-        const { access_token: later = "" } = await renew(client, again.refresh_token);
-        expect(await works(later)).toBe(false);
+        const later = await renew(client, again.refresh_token);
+        expect(await works(later.access_token ?? "")).toBe(false);
         expect(kept.error).toBe("invalid_grant");
       },
     );
@@ -329,7 +329,7 @@ export function takingBack(database: () => Sql) {
         const { fake, ann, proves } = await signedIn();
         const making = Array.from({ length: 20 }, async (_, at) => {
           // Some begin before the proof, some in the middle of it.
-          await new Promise((resolve) => setTimeout(resolve, at * 3));
+          for (let turn = 0; turn < at; turn++) await new Promise((next) => setImmediate(next));
           return fake.post("/agents", { ...key, project: boards.id });
         });
         const [answers] = await Promise.all([Promise.all(making), proves()]);
@@ -339,6 +339,6 @@ export function takingBack(database: () => Sql) {
         expect(await Promise.all(keys.filter(Boolean).map(works))).not.toContain(true);
         expect(await ann.page("/agents")).not.toContain("Kept");
       }
-    }, 60_000);
+    });
   });
 }

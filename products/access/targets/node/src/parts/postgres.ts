@@ -18,7 +18,8 @@ const parsers: Record<number, (text: string) => number> = {
   [builtins.BOOL]: (text) => (text === "t" ? 1 : 0),
 };
 const types = {
-  getTypeParser: (oid: number, format?: "text" | "binary") =>
+  getTypeParser: (oid: number, format?: "text" | "binary"): ((text: string) => unknown) =>
+    // oxlint-disable-next-line typescript/no-unsafe-return -- `pg` says `any` for its own parsers
     parsers[oid] ?? pg.types.getTypeParser(oid, format),
 } as pg.CustomTypesConfig;
 
@@ -95,7 +96,9 @@ const runBatch = (pool: pg.Pool, begin: string, queries: Query[]) =>
         yield* asked(() => client.query(begin));
         const results: SqlResult[] = [];
         for (const query of queries) {
-          const { rows, command, rowCount } = yield* asked(() => client.query(query));
+          const { rows, command, rowCount } = yield* asked(() =>
+            client.query<SqlResult["rows"][number]>(query),
+          );
           const isWrite = command === "INSERT" || command === "UPDATE" || command === "DELETE";
           results.push({ rows, changes: isWrite ? (rowCount ?? 0) : 0 });
         }

@@ -25,29 +25,32 @@ export function Settings({ client, me, onClose }: Props) {
   const [connection, setConnection] = useState({ name: "", url: "" });
   const [problem, setProblem] = useState<string>();
 
-  const load = useCallback(async () => {
-    setKeys(await client.keys());
-    setConnections(await client.connections());
-    setProducts(await client.products(location.href));
-  }, [client]);
-  const change = useCallback(
-    async (work: () => Promise<unknown>) => {
-      setProblem(undefined);
-      try {
-        await work();
-        await load();
-        return true;
-      } catch (error) {
-        setProblem((error as Error).message);
-        return false;
-      }
-    },
-    [load],
+  const load = useCallback(
+    () =>
+      client
+        .keys()
+        .then(setKeys)
+        .then(client.connections)
+        .then(setConnections)
+        .then(() => client.products(location.href))
+        .then(setProducts),
+    [client],
   );
+  const change = async (work: () => Promise<unknown>) => {
+    setProblem(undefined);
+    try {
+      await work();
+      await load();
+      return true;
+    } catch (error) {
+      setProblem((error as Error).message);
+      return false;
+    }
+  };
   useEffect(() => {
     dialog.current?.showModal();
-    void change(async () => {});
-  }, [change]);
+    load().catch((error: Error) => setProblem(error.message));
+  }, [load]);
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="settings-title">
@@ -72,7 +75,7 @@ export function Settings({ client, me, onClose }: Props) {
               <span>
                 {providers[key.type]} ending in {key.hint}
               </span>
-              <button type="button" onClick={() => change(() => client.removeKey(key.type))}>
+              <button type="button" onClick={() => void change(() => client.removeKey(key.type))}>
                 Remove
               </button>
             </li>
@@ -153,7 +156,10 @@ export function Settings({ client, me, onClose }: Props) {
                 {name} <small>{url}</small>
                 {trusted && <small>Runs without asking</small>}
               </span>
-              <button type="button" onClick={() => change(() => client.removeConnection(name))}>
+              <button
+                type="button"
+                onClick={() => void change(() => client.removeConnection(name))}
+              >
                 Remove
               </button>
             </li>

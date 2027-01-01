@@ -2,7 +2,7 @@
  * An address has one spelling. A guard that looks at the path must never see another one than the code
  * behind it, so anything else is no address at all: `/V1/identity`, `/agents/`, `//agents`.
  */
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { OPERATIONS } from "../src/api.ts";
 import { createAuth } from "../src/auth/index.ts";
 import { PLACES } from "../src/index.ts";
@@ -25,9 +25,10 @@ beforeAll(async () => {
     ...Object.keys(PAGES).filter((path) => path !== "/"),
     ...Object.keys(organizationPages).map((place) => `/organizations/${c.acme}/${place}`),
   ];
+});
+beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
-afterAll(() => void vi.restoreAllMocks());
 
 const first = (path: string) => path.charAt(1);
 const coded = (text: string) => `%${text.charCodeAt(0).toString(16)}`;

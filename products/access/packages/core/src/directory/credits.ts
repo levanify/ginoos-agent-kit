@@ -265,7 +265,8 @@ export const usageReport = Effect.fn("credits.usageReport")(function* (
   organization: string,
   person: string | null,
 ) {
-  const since = monthStart(yield* currentTime);
+  const now = yield* currentTime;
+  const since = monthStart(now);
   const [only, params] = person ? [" AND u.person_id = ?", [person]] : ["", []];
   const grouped = Effect.fnUntraced(function* (name: string, join: string) {
     const rows = yield* all<UsageLine>({

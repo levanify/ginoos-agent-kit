@@ -1,6 +1,6 @@
-import { createServer } from "node:http";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { listening, until } from "@agent-kit/testing";
+import { describe, expect, it, vi } from "vitest";
 import { completed, fakeHarness } from "../../core/test/fake.ts";
 import { pictures } from "../../harnesses/test/setup.ts";
 import type { ServerOptions } from "../src/index.ts";
@@ -43,9 +43,11 @@ describe("the server", () => {
       if ("seq" in event) seqs.push(event.seq);
       if (event.type === "request.opened") {
         server.cut();
-        // Lets the pooled connections notice.
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        await ann.answer(id, event.request.id, { type: "approval", decision: "allow" });
+        // It fails until the pooled connections have noticed.
+        await until(async () => {
+          await ann.answer(id, event.request.id, { type: "approval", decision: "allow" });
+          return true;
+        });
       }
       if (event.type === "turn.ended") break;
     }
@@ -175,8 +177,10 @@ describe("the server", () => {
   it("ends the stream of a deleted conversation with an error", async () => {
     const ann = server.as("ann");
     const { id } = await ann.createConversation();
+    const asked = vi.spyOn(globalThis, "fetch");
     const stream = ann.events(id).next();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const answer = await until(() => asked.mock.results.at(-1)?.value);
+    expect(answer).toMatchObject({ status: 200 });
     await ann.deleteConversation(id);
     await expect(stream).rejects.toMatchObject({ status: 404 });
   });
@@ -318,14 +322,9 @@ describe("the server's settings", () => {
   };
   const shared = [{ type: "anthropic", apiKey: "shared" }] as const;
 
-  it("pays with the user's own key first, then with a shared one", async () => {
-    const provider = createServer((request, response) =>
-      response.end(request.headers["x-api-key"]),
-    );
-    await new Promise<void>((done) => provider.listen(0, "127.0.0.1", done));
-    const address = provider.address();
-    const host = `127.0.0.1:${typeof address === "object" ? address?.port : ""}`;
-    const baseUrl = `http://${host}`;
+  it("pays with the user's own key first, then with a shared one", async (t) => {
+    const baseUrl = await listening(t, ({ headers }) => new Response(headers.get("x-api-key")));
+    const { host } = new URL(baseUrl);
     const ann = await over({
       sharedKeys: [{ type: "anthropic", apiKey: "shared", baseUrl }],
       trustedHosts: [host],
@@ -342,7 +341,6 @@ describe("the server's settings", () => {
     expect(await paidWith()).toBe("shared");
     await ann.putKey({ type: "anthropic", apiKey: "her-own-key", baseUrl });
     expect(await paidWith()).toBe("her-own-key");
-    provider.close();
   });
 
   it("uses the login of this machine only when told to, and only for this machine", async () => {
