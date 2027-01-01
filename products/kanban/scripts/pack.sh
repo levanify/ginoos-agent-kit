@@ -6,10 +6,11 @@ out=$(cd "$1" && pwd)
 work=$(mktemp -d)
 trap 'kill "${server:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
 mkdir "$work/source" "$work/user" "$work/run"
-git archive HEAD | tar -x -C "$work/source"
+git -C "$(git rev-parse --show-toplevel)" archive HEAD | tar -x -C "$work/source"
 cd "$work/source"
-pnpm install --frozen-lockfile --prefer-offline
-pnpm pack --pack-destination "$out"
+pnpm install --frozen-lockfile --prefer-offline --ignore-scripts --filter "agent-kanban-sdk..."
+pnpm --filter "agent-kanban-sdk^..." run build
+pnpm -C products/kanban pack --pack-destination "$out"
 
 cd "$work/user"
 echo '{ "private": true, "type": "module" }' > package.json

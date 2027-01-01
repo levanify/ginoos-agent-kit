@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * What every Agent Kit repository must have so that an agent can work in it unsupervised.
- * The original is agent-kit/standard/standard.mjs. Copy it unchanged to scripts/standard.mjs.
+ * The original is standard/standard.mjs in the repository of Agent Kit. Its copy in scripts/ is the one that judges.
+ * A product in products/ or apps/ of that repository is judged alone, as if it were a repository: node ../../scripts/standard.mjs
+ * What the whole repository has once stands at the top: the lockfile, the version of Node, the workflows and this file.
  * Run: node scripts/standard.mjs [folder] [--prove] [--write]. Exceptions live in standard.json, each with a reason and an end date.
  * `--write` makes effect.json and the table in AGENTS.md again from the map in standard.json.
  */
@@ -12,7 +14,14 @@ import { dirname, join, posix, resolve } from "node:path";
 const root = resolve(process.argv.slice(2).find((word) => !word.startsWith("--")) ?? ".");
 const at = (path) => join(root, path);
 const read = (path) => readFileSync(at(path), "utf8");
-const tracked = execFileSync("git", ["ls-files", "-sz"], { cwd: root, encoding: "utf8", maxBuffer: 1e8 }).split("\0");
+const everyLine = execFileSync("git", ["ls-files", "-sz"], { cwd: root, encoding: "utf8", maxBuffer: 1e8 }).split("\0");
+/** The folder of the repository, and whether this is a product inside it. */
+const top = resolve(root, execFileSync("git", ["rev-parse", "--show-cdup"], { cwd: root, encoding: "utf8" }).trim());
+const isInside = top !== root;
+const isProduct = (path) => /^(products|apps)\/[^/]+\//.test(path ?? "");
+/** The products below the top. Each has its own standard.json, and is judged by a run of its own. */
+const below = everyLine.map((line) => line.split("\t")[1]).filter((path) => !isInside && isProduct(path) && /^[^/]+\/[^/]+\/(package|standard)\.json$/.test(path) && existsSync(at(path)));
+const tracked = everyLine.filter((line) => isInside || !isProduct(line.split("\t")[1]));
 const files = tracked
   .map((line) => line.split("\t")[1])
   .filter((path) => path && existsSync(at(path)));
@@ -23,6 +32,7 @@ const files = tracked
  */
 const settings = existsSync(at("standard.json")) ? JSON.parse(read("standard.json")) : {};
 const problems = [];
+for (const path of below) if (path.endsWith("/package.json") && !below.includes(path.replace("package.json", "standard.json"))) problems.push(["settings", dirname(path), "Add a standard.json with its map, and let its `check` run the standard. Nothing else looks at this folder."]);
 const today = new Date().toISOString().slice(0, 10);
 const DAY = 86_400_000;
 const latest = new Date(Date.now() + 92 * DAY).toISOString().slice(0, 10);
@@ -52,8 +62,10 @@ const git = (...args) => {
 };
 if (process.env.CI && git("rev-parse", "origin/main") === undefined) git("fetch", "--quiet", "--depth=1", "origin", "main:refs/remotes/origin/main");
 if (process.env.CI && git("rev-parse", "origin/main") === undefined) problems.push(["settings", "origin/main", "Fetch `main` first. What loosens a rule is compared with it."]);
-const onMain = (path) => git("show", `origin/main:${path}`);
-if (onMain("scripts/standard.mjs") !== undefined) {
+const onMain = (path) => git("show", `origin/main:./${path}`);
+/** Whether what is on `main` met the standard already. */
+const isHeld = onMain(isInside ? "standard.json" : "scripts/standard.mjs") !== undefined;
+if (isHeld) {
   const before = JSON.parse(onMain("standard.json") ?? "{}");
   for (const [path, limit] of Object.entries(settings.maxLines ?? {}))
     if (limit > (before.maxLines?.[path] ?? 0) && limit > (onMain(path)?.split("\n").length ?? 1) - 1)
@@ -89,6 +101,9 @@ if (!files.includes("CLAUDE.md") || (!/AGENTS\.md/.test(read("CLAUDE.md")) && re
 // 2. One command decides whether a change is done, and CI runs that same command.
 const manifest = files.includes("package.json") ? JSON.parse(read("package.json")) : {};
 const scripts = manifest.scripts ?? {};
+/** What the whole repository has once. */
+const house = isInside ? JSON.parse(readFileSync(join(top, "package.json"), "utf8")) : manifest;
+const hasOnce = (path) => (isInside ? existsSync(join(top, path)) : files.includes(path));
 if (!scripts.check) report("check", "package.json", "Add a `check` script that runs the standard, format, lint, types, dead code and tests.");
 const reaches = (name, seen = new Set()) => {
   if (seen.has(name) || !scripts[name]) return "";
@@ -101,21 +116,23 @@ if (/\|\|\s*(true|:|exit 0|echo)|;\s*(true|:|exit 0)\s*($|&)/.test(everything)) 
 if (scripts.check && !/standard\.mjs/.test(everything)) report("check", "package.json", "Let `check` run `node scripts/standard.mjs`.");
 if (scripts.check && !/\b(vitest|node --test|--test|tests?\.ts|playwright)\b/.test(everything)) report("check", "package.json", "Let `check` run the tests.");
 const workflows = files.filter((path) => /^\.github\/workflows\/.*\.ya?ml$/.test(path)).map((path) => [path, read(path).replace(/(^|\s)#.*$/gm, "")]);
-if (!workflows.some(([, text]) => /pull_request/.test(text) && /\b(pnpm|npm|bun)( run)? check\b/.test(text)))
+if (isInside && workflows.length) report("ci", ".github/workflows", "Move it to the top. GitHub runs no workflow of a folder below.");
+if (!isInside && !workflows.some(([, text]) => /pull_request/.test(text) && (/\b(pnpm|npm|bun)( run)? check\b/.test(text) || /\bchanged\.ts --jobs/.test(text))))
   report("ci", ".github/workflows", "Add a workflow on `pull_request` that runs the same `check` command an agent runs.");
 for (const [path, text] of workflows)
   if (/continue-on-error:\s*true/.test(text)) report("ci", path, "Remove `continue-on-error`: a check that cannot fail protects nothing.");
-if (!manifest.packageManager) report("pinned", "package.json", "Pin `packageManager` to an exact version, so that every agent installs the same thing.");
-if (!files.some((path) => /^(pnpm-lock\.yaml|package-lock\.json|bun\.lock)$/.test(path))) report("pinned", "lockfile", "Commit the lockfile.");
+if (!house.packageManager) report("pinned", "package.json", "Pin `packageManager` to an exact version, so that every agent installs the same thing.");
+if (!["pnpm-lock.yaml", "package-lock.json", "bun.lock"].some(hasOnce)) report("pinned", "lockfile", "Commit the lockfile.");
+if (isInside) for (const path of ["pnpm-lock.yaml", "pnpm-workspace.yaml", ".node-version", "scripts/standard.mjs"]) if (files.includes(path)) report("pinned", path, "Remove it. The whole repository has one, at the top.");
 
 // One toolchain everywhere. To upgrade, change it here and copy this file to every repository.
 const NODE = "26.15.1";
 const TYPESCRIPT = "7.1.2";
 const BUN = "1.5.0";
 const nodeMajor = NODE.split(".")[0];
-const usesBun = manifest.packageManager?.startsWith("bun@") ?? false;
-if (usesBun && manifest.packageManager !== `bun@${BUN}`) report("toolchain", "package.json", `Use bun@${BUN} as \`packageManager\`.`);
-if (!usesBun && (!files.includes(".node-version") || read(".node-version").trim() !== NODE)) report("toolchain", ".node-version", `Write ${NODE} in it. CI reads it with \`node-version-file\`.`);
+const usesBun = house.packageManager?.startsWith("bun@") ?? false;
+if (usesBun && house.packageManager !== `bun@${BUN}`) report("toolchain", "package.json", `Use bun@${BUN} as \`packageManager\`.`);
+if (!usesBun && (!hasOnce(".node-version") || readFileSync(join(top, ".node-version"), "utf8").trim() !== NODE)) report("toolchain", ".node-version", `Write ${NODE} in it. CI reads it with \`node-version-file\`.`);
 if (manifest.engines?.node && !manifest.engines.node.startsWith(`>=${nodeMajor}`)) report("toolchain", "package.json", `Say \`"node": ">=${nodeMajor}"\` in \`engines\`.`);
 const manifests = ours.filter((path) => /(^|\/)package\.json$/.test(path)).map((path) => [path, JSON.parse(read(path))]);
 for (const [path, { version, dependencies, devDependencies }] of manifests) {
@@ -154,6 +171,10 @@ if (workflows.length && !gate) report("ci", ".github/workflows", "Call the job t
 else if (gate) {
   if (!/^ {4}needs:/m.test(gate) && !/\b(pnpm|npm|bun)( run)? check\b/.test(gate.replace(/#.*/g, ""))) report("ci", ".github/workflows", "Let the job `check` run the check command, or the jobs in its `needs` that share the work.");
   if (/^ {6,}(- )?if:/m.test(gate.replace(/\bif: (failure|always)\(\).*/g, "")) || /\bcheck\b.*(\|\||;)/.test(gate)) report("ci", ".github/workflows", "Let every step of the job `check` run, and let it fail when a command fails.");
+  // With `always()` it also runs after a job that failed, so it has to look.
+  if (/always\(\)|!cancelled\(\)/.test(gate) && !/needs\.\*\.result/.test(gate))
+    for (const name of (/^ {4}needs:\s*\[?([^\]\n]*)/m.exec(gate)?.[1] ?? "").split(",").map((each) => each.trim()).filter(Boolean))
+      if (!gate.includes(`needs.${name}.result`)) report("ci", ".github/workflows", `Let the job \`check\` look at \`needs.${name}.result\`. It runs also when \`${name}\` failed.`);
   const when = /^ {4}if:\s*(.+)$/m.exec(gate)?.[1];
   if (when && !/^(\$\{\{\s*)?(always\(\)|!cancelled\(\))(\s*\}\})?$/.test(when.replace(/^["']|["']$/g, "").trim())) report("ci", ".github/workflows", "Remove `if` from the job `check`. A job that is left out counts as passed.");
 }
@@ -161,13 +182,13 @@ else if (gate) {
 // 4. The rules themselves are the same everywhere. The workflow `guard` runs the copy on `main` against a pull request.
 const COPIES = { "scripts/standard.mjs": "standard/standard.mjs", ".github/workflows/guard.yml": ".github/workflows/guard.yml" };
 const judge = resolve(import.meta.dirname, "..");
-for (const [path, original] of Object.entries(COPIES)) {
+for (const [path, original] of isInside ? [] : Object.entries(COPIES)) {
   if (!files.includes(path)) report("copies", path, "Copy it unchanged from agent-kit: `pnpm fleet --write` there.");
   // Git keeps a link as a line of its own. Read through it, any file could look like the original.
   else if (tracked.some((line) => line.startsWith("120000") && line.endsWith(`\t${path}`))) report("copies", path, "Put the file itself here, and not a link to it.");
   // agent-kit has the originals.
   else if (onMain("standard/standard.mjs") === undefined && judge !== root && ![onMain(path), readFileSync(join(judge, original), "utf8")].includes(read(path))) {
-    const latest = await fetch(`https://raw.githubusercontent.com/levanify/agent-kit/main/${original}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+    const latest = await fetch(`https://raw.githubusercontent.com/levanify/ginoos-agent-kit/main/${original}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
     if (!latest?.ok || (await latest.text()) !== read(path)) report("copies", path, "Put the original from agent-kit back. A repository cannot change the rules that judge it.");
   }
 }
@@ -210,7 +231,7 @@ const rulesOf = (rules, found = new Map()) => {
 if (!lintFile) report("lint", "biome.json", "Add a linter to `check`. Copy standard/lint.json from agent-kit.");
 else {
   const config = jsonc(read(lintFile));
-  if (onMain("scripts/standard.mjs") !== undefined)
+  if (isHeld)
     for (const pattern of leftOut(read(lintFile)))
       if (!leftOut(onMain(lintFile)).includes(pattern)) report("lint", lintFile, `Do not leave out ${pattern}. What a program wrote goes into a folder called generated.`);
   const main = rulesOf(config.linter?.rules ?? config.rules);
@@ -723,7 +744,9 @@ const effectSettings = () => {
   for (const { path, kind } of strict) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(HOLD.product.filter((rule) => !LOOSE[kind]?.includes(rule) && !(isPlain(path) && PLAIN_RULE.includes(rule))), "error") } });
   return { compilerOptions: { plugins: [{ name: "@effect/language-service", includeSuggestionsInTsc: false, diagnosticSeverity: severities([...HOLD.always, ...HOLD.product], "error"), allowedUnstableApis: [], overrides }] } };
 };
-const TABLE = ["<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->", "<!-- /map -->"];
+/** What a product calls this file, from its own folder. */
+const SELF = `${isInside ? "../../" : ""}scripts/standard.mjs`;
+const TABLE = [`<!-- map: made from standard.json by \`node ${SELF} --write\` -->`, "<!-- /map -->"];
 const table = () => {
   const kinds = [...new Set(map.map(({ kind }) => kind))];
   const rows = map.map(({ path, kind, holds }) => `| \`${path}\` | ${kind} | ${holds.replaceAll("|", "\\|")} |`);
@@ -748,7 +771,7 @@ if (process.argv.includes("--write") && settings.map && !problems.some(([rule]) 
 if (settings.map && !hasOwnChecker && files.includes("AGENTS.md")) {
   const guide = read("AGENTS.md");
   const [from, to] = TABLE.map((mark) => guide.indexOf(mark));
-  if (from === -1 || to < from || flat(guide.slice(from, to + TABLE[1].length)) !== flat(table())) report("map", "AGENTS.md", "`Where things go` differs from the map in standard.json. Run `node scripts/standard.mjs --write`.");
+  if (from === -1 || to < from || flat(guide.slice(from, to + TABLE[1].length)) !== flat(table())) report("map", "AGENTS.md", `\`Where things go\` differs from the map in standard.json. Run \`node ${SELF} --write\`.`);
 }
 if (usesEffect) {
   const catalog = Object.fromEntries(files.includes("pnpm-workspace.yaml") ? [...read("pnpm-workspace.yaml").matchAll(/^\s+["']?([@\w/-]+)["']?:\s*["']?([^\s"'#]+)/gm)].map(([, name, version]) => [name, version]) : []);
@@ -815,7 +838,7 @@ const scriptsOnMain = JSON.parse(onMain("package.json") ?? "{}").scripts;
 const changed =
   JSON.stringify(scriptsOnMain) !== JSON.stringify(scripts) ||
   files.some((path) => /(^|\/)(tsconfig[^/]*\.json|biome\.jsonc?|\.oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
-if (process.argv.includes("--prove") || (judge === root && !problems.length && changed)) {
+if (process.argv.includes("--prove") || (judge === top && !problems.length && changed)) {
   /** One folder of each part that has code of the product. */
   const places = new Map();
   for (const path of code.filter((each) => /\.tsx?$/.test(each) && !/\.d\.ts$/.test(each) && !isTest(each) && !/^(scripts|examples?)\//.test(each) && each.includes("/")))
@@ -839,7 +862,7 @@ if (process.argv.includes("--prove") || (judge === root && !problems.length && c
       if (target && !wrongImports(file, kind, { ...text, imports: importsIn(text) }).length) problems.push(["proof", path, `The standard does not notice an import of ${target} here. Tell the owner of agent-kit.`]);
     }
   }
-  const manager = (manifest.packageManager ?? "npm").split("@")[0];
+  const manager = (house.packageManager ?? "npm").split("@")[0];
   for (const by of ["lint", "typecheck"].filter((name) => scripts[name])) {
     let left = [...places].flatMap(([part, folder], at) =>
       MISTAKES.filter((one) => one.by === by).map((one, index) => ({ ...one, part, path: join(folder, `planted-by-standard-${at}-${index}.ts`) })),

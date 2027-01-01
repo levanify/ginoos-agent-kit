@@ -1,8 +1,12 @@
+# For Kit itself. Each product has its own list beside its Dockerfile.
 *
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+!tsconfig.json
+!effect.json
 !vendor
+!scripts/deploy.mjs
 !packages
 !src
 **/node_modules

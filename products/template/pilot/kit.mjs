@@ -4,8 +4,8 @@
  */
 import assert from "node:assert/strict";
 import { layerFrom } from "@agent-access/client/effect";
-import { panel } from "../../agent-kit/pilot/editor.ts";
-import { withSuite } from "../../agent-kit/pilot/suite.mjs";
+import { panel } from "../../../pilot/editor.ts";
+import { withSuite } from "../../../pilot/suite.mjs";
 import { openProduct } from "../scripts/open.ts";
 import { product } from "../src/product.ts";
 

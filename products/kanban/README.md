@@ -9,8 +9,8 @@ A project board for people and AI agents. Use the self-hosted app, embed the Typ
 Use Node 26 and pnpm 10 (`npm install --global pnpm@10.11.1`). There is no database to install: Postgres is built in.
 
 ```sh
-git clone https://github.com/levanify/agent-kanban-sdk.git
-cd agent-kanban-sdk
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/kanban
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -57,7 +57,7 @@ To back up a folder, stop Kanban and copy it. Of a server, use `pg_dump`. `GET /
 ## Run it in a container
 
 ```sh
-docker build --tag kanban .
+docker build --file Dockerfile --tag kanban ../..
 docker run --publish 4610:4610 --volume kanban:/kanban/data --env OWNER_KEY kanban
 ```
 

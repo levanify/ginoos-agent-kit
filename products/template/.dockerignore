@@ -1,6 +1,0 @@
-*
-!package.json
-!pnpm-lock.yaml
-!vendor/
-!src/
-!public/

@@ -4,16 +4,15 @@ Notes that belong to an organization. People write them on a page and share them
 MCP and HTTP. Every change is a new revision, so nothing is lost and everything can be undone.
 
 <!-- <only-template> -->
-**This repository is the template for a new product of [Agent Kit](https://github.com/levanify/agent-kit).** On GitHub
-choose **Use this template**, or clone it. Then:
+**This folder is the template for a new product of [Agent Kit](../../README.md).** In this folder:
 
 ```sh
 pnpm install
 pnpm new invoices --title "Invoices" --port 4630
-pnpm check
+pnpm -C ../invoices check
 ```
 
-This renames everything and removes what only the template needs. [docs/new-product.md](docs/new-product.md) leads from there
+This makes `products/invoices`, with every name changed and without what only the template needs. [docs/new-product.md](docs/new-product.md) leads from there
 to the first release.
 <!-- </only-template> -->
 

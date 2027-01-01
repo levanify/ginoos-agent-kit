@@ -2,25 +2,20 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import manifest from "../package.json" with { type: "json" };
 import { product } from "../src/product.ts";
-import { freePort, must } from "./support.ts";
+import { freePort } from "./support.ts";
 
 test("the package starts alone with an owner key, stops when asked, and keeps what was saved", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "package-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  execFileSync("pnpm", ["pack", "--pack-destination", folder], { stdio: "pipe" });
-  execFileSync("tar", ["-xzf", must(readdirSync(folder)[0]), "--strip-components", "1"], { cwd: folder });
-  cpSync("pnpm-lock.yaml", join(folder, "pnpm-lock.yaml"));
-  execFileSync("pnpm", ["install", "--prod", "--frozen-lockfile", "--offline"], {
-    cwd: folder,
-    stdio: "pipe",
-  });
+  // As the Dockerfile does it.
+  execFileSync(process.execPath, ["../../scripts/deploy.mjs", manifest.name, folder], { stdio: "pipe" });
   assert.ok(
     !("exports" in manifest),
     "Node runs no TypeScript below node_modules. Compile what others import, and import each entry here.",

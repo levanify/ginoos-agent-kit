@@ -15,13 +15,13 @@ node --test tests/store.test.ts   # one file
 You need the Node version in `.node-version`. There is no build: Node and the browser get the files as they are.
 <!-- <only-template> -->
 
-New products start from this repository, so every line here is copied into all of them. Add only what every product needs, and
+New products start from this folder, so every line here is copied into all of them. Add only what every product needs, and
 write "note" only for the item, because `pnpm new` renames that word everywhere. Run `pnpm test:new` after every change.
 <!-- </only-template> -->
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ write "note" only for the item, because `pnpm new` renames that word everywhere.
 <!-- /map -->
 
 A page of Effect patterns with examples is in
-[agent-kit/docs/effect.md](https://github.com/levanify/agent-kit/blob/main/docs/effect.md), and what the shared packages offer is in
+[docs/effect.md](../../docs/effect.md), and what the shared packages offer is in
 `node_modules/@agent-kit/product/README.md`. For Effect itself read `node_modules/effect/AGENTS.md`: it is version 4, and
 what you remember is probably version 3. What is measured is in `evals/search.ts`: then `pnpm bench --save`.
 
@@ -79,9 +79,9 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 | --- | --- |
 | Every action has a scope and an example that runs. Every store method has a least role | types, `tests/actions.test.ts`, `tests/store.test.ts` |
 | A query names its organization, and one about a note also the note | the types in `src/database.ts` |
-| Each file has one kind, and imports only what the table above allows | `scripts/standard.mjs` |
-| Only `src/store.ts` reads and writes rows | lint, `scripts/standard.mjs` |
-| Nothing is thrown. What somebody can act on is a `refusal` with a type, and a bug is a defect | `scripts/standard.mjs`, `pnpm typecheck` |
+| Each file has one kind, and imports only what the table above allows | `../../scripts/standard.mjs` |
+| Only `src/store.ts` reads and writes rows | lint, `../../scripts/standard.mjs` |
+| Nothing is thrown. What somebody can act on is a `refusal` with a type, and a bug is a defect | `../../scripts/standard.mjs`, `pnpm typecheck` |
 | Two changes of one note happen one after the other, on all servers | `lock` in `src/store.ts`, `tests/store.test.ts` |
 | A stranger does not learn that a note exists. The same id means nothing in another organization | `tests/store.test.ts` |
 | An edit names a revision, and an old one is refused. Something that adds takes a `changeId`, and happens once | `tests/actions.test.ts` |
@@ -90,9 +90,9 @@ what you remember is probably version 3. What is measured is in `evals/search.ts
 | Each call that an agent chose is reported once, also when it was refused, and without anything that somebody wrote | `tests/actions.test.ts`, `tests/contract.test.ts` |
 | A released tool keeps its name. If it changes, its `actionVersion` rises | `tests/contract.test.ts` |
 | A released database step never changes | `tests/schema.test.ts` |
-| Everything that others can call is in `catalogue.json` with a test | `tests/contract.test.ts`, `scripts/standard.mjs` |
+| Everything that others can call is in `catalogue.json` with a test | `tests/contract.test.ts`, `../../scripts/standard.mjs` |
 | The package starts alone, with nothing that only development needs | `tests/package.test.ts` |
-| No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file | lint, `scripts/standard.mjs` |
+| No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file | lint, `../../scripts/standard.mjs` |
 
 These need judgment:
 
@@ -106,5 +106,5 @@ These need judgment:
 - A benchmark never fails a change. If `pnpm bench` says WORSE, say in the pull request why that is worth it.
 - Look at what you built: call it as each person with `pnpm try`, and take a picture after a change of the page or panel.
 - A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
-- Releases are plain numbers. Raise `version` in `package.json`, merge, and publish a GitHub release `v0.2.0`.
-- `scripts/standard.mjs`, `scripts/bench.mjs` and `.github/workflows/guard.yml` are copies from agent-kit. Change them there.
+- Releases are plain numbers. Raise `version` in `package.json`, merge, and publish a GitHub release `notes-v0.2.0`. The first part is the name of the folder.
+- `../../scripts/standard.mjs` judges every product. Its original is `../../standard/standard.mjs`.

@@ -228,7 +228,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "The shared standard and the benchmark runner."
+      "holds": "packs a release, and tries the package and the image"
     }
   ]
 }

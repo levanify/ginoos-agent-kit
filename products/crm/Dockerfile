@@ -1,22 +1,24 @@
+# Build it at the top of the repository: docker build --file products/crm/Dockerfile .
 FROM node:26-bookworm-slim AS build
-WORKDIR /crm
-COPY package.json pnpm-lock.yaml ./
+WORKDIR /repository
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json effect.json ./
+COPY scripts/deploy.mjs scripts/
 COPY vendor/ vendor/
+COPY packages/ packages/
+COPY products/crm/ products/crm/
 # A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
 RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')" && \
-    pnpm install --frozen-lockfile
-COPY tsconfig*.json effect.json ./
-COPY src/ src/
-COPY app/ app/
-RUN pnpm build && pnpm prune --prod
+    pnpm install --frozen-lockfile --filter "agent-crm-sdk..."
+RUN pnpm --filter "agent-crm-sdk^..." run build && pnpm --filter agent-crm-sdk run build && \
+    node scripts/deploy.mjs agent-crm-sdk /out
 
 FROM node:26-bookworm-slim
 WORKDIR /crm
-COPY --from=build /crm/dist dist/
-COPY --from=build /crm/node_modules node_modules/
-COPY --chown=node:node package.json ./
+COPY --from=build /out/dist dist/
+COPY --from=build /out/node_modules node_modules/
+COPY --from=build --chown=node:node /out/package.json ./
 RUN mkdir data && chown node:node data
 ENV HOST=0.0.0.0
 USER node

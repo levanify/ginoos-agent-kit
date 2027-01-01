@@ -129,7 +129,7 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
 test("the package can be installed anywhere, because it brings the packages that are only in vendor", () => {
   const { dependencies, bundleDependencies = [] } = read("../package.json");
   const vendored = Object.entries<string>(dependencies)
-    .filter(([, from]) => from.startsWith("file:"))
+    .filter(([, from]) => /^(file|workspace):/.test(from))
     .map(([name]) => name);
   assert.deepEqual(bundleDependencies, vendored);
 });

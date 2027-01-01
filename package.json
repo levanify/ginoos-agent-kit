@@ -10,9 +10,11 @@
   "packageManager": "pnpm@10.11.1",
   "scripts": {
     "start": "node src/main.ts",
+    "build:packages": "pnpm --filter \"./packages/*\" run build",
+    "prepare": "pnpm run build:packages",
     "test": "node --test \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
     "bench": "PRODUCTS=\"${PRODUCTS:-$PWD/..}\" node scripts/bench.mjs tsx evals/tools.ts",
-    "check": "pnpm run standard && node scripts/bench.mjs --check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check": "pnpm run build:packages && pnpm run borders && pnpm run standard && node scripts/bench.mjs --check && pnpm run lint && pnpm run typecheck && pnpm run test",
     "pilot": "tsc -p pilot/tsconfig.json && tsx --tsconfig ../agent-access-sdk/tsconfig.json pilot/run.ts",
     "plugins": "node scripts/plugins.ts",
     "demo": "TSX_TSCONFIG_PATH=../agent-access-sdk/tsconfig.json node --import tsx pilot/run.ts --demo",
@@ -24,7 +26,12 @@
     "format": "biome check --write .",
     "typecheck": "effect-tsgo tsc --noEmit",
     "fleet": "node scripts/fleet.mjs",
-    "siblings": "node scripts/siblings.mjs"
+    "siblings": "node scripts/siblings.mjs",
+    "borders": "node scripts/borders.ts",
+    "check:changed": "node scripts/changed.ts",
+    "test:postgres": "node --test \"packages/database/test/*.test.ts\"",
+    "test:package": "scripts/pack.sh dist/files",
+    "test:image": "docker build --tag agent-kit . && scripts/image.sh agent-kit"
   },
   "dependencies": {
     "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
@@ -41,6 +48,7 @@
     "@types/node": "^26.6.12",
     "playwright": "1.66.1",
     "tsx": "^4.23.16",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "yaml": "2.9.1"
   }
 }

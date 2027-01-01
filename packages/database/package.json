@@ -9,35 +9,27 @@
     "node": ">=26"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./testing": "./src/testing.ts",
-    "./effect": "./src/effect/index.ts",
-    "./effect/testing": "./src/effect/testing.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./effect": {
+      "types": "./dist/effect/index.d.ts",
+      "default": "./dist/effect/index.js"
+    },
+    "./effect/testing": {
+      "types": "./dist/effect/testing.d.ts",
+      "default": "./dist/effect/testing.js"
+    }
   },
   "files": [
     "dist",
     "LICENSE"
   ],
-  "publishConfig": {
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "./testing": {
-        "types": "./dist/testing.d.ts",
-        "default": "./dist/testing.js"
-      },
-      "./effect": {
-        "types": "./dist/effect/index.d.ts",
-        "default": "./dist/effect/index.js"
-      },
-      "./effect/testing": {
-        "types": "./dist/effect/testing.d.ts",
-        "default": "./dist/effect/testing.js"
-      }
-    }
-  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "pnpm run build"

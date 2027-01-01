@@ -1,7 +1,9 @@
 # docker compose up, after `cp .env.example .env`. In production, put a proxy that ends TLS in front.
 services:
   server:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/template/Dockerfile
     init: true
     ports: ["127.0.0.1:4700:4700"]
     env_file: .env

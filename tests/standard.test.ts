@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { promisify } from "node:util";
 
@@ -43,16 +43,20 @@ execFileSync(process.execPath, [CHECK, main, "--write"], { stdio: "pipe" });
 asOnMain();
 
 /** What the standard says about a change on top of it. */
-async function judge(change: Change, ...more: string[]) {
+async function judge(
+  change: Change,
+  { prove, part = "" }: { prove?: boolean; part?: string } = {},
+) {
   const folder = mkdtempSync(join(tmpdir(), "kit-standard-"));
   try {
     cpSync(main, folder, { recursive: true });
-    if (more.length) symlinkSync(join(process.cwd(), "node_modules"), join(folder, "node_modules"));
+    if (prove) symlinkSync(join(process.cwd(), "node_modules"), join(folder, "node_modules"));
     const edit: Edit = (path, by) => {
       const file = join(folder, path);
       const before = existsSync(file) ? readFileSync(file, "utf8") : "";
       const next = by(before);
       assert.notEqual(next, before, `nothing changed in ${path}`);
+      mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, next);
     };
     const remove = (path: string) => rmSync(join(folder, path));
@@ -75,7 +79,11 @@ async function judge(change: Change, ...more: string[]) {
       settings: (now) => edit("standard.json", () => JSON.stringify(now)),
     });
     inside(folder)("add -A");
-    return await run(process.execPath, [CHECK, folder, ...more]).then(
+    return await run(process.execPath, [
+      CHECK,
+      join(folder, part),
+      ...(prove ? ["--prove"] : []),
+    ]).then(
       () => ({ passed: true, says: "" }),
       ({ stderr }: { stderr: string }) => ({ passed: false, says: stderr }),
     );
@@ -97,6 +105,8 @@ const long = "export const line = 1;\n".repeat(700);
 const catalogued = "tests/panels.test.ts";
 const title = "The home view asks for an item by its name";
 
+/** The step that sees whether all others passed. */
+const GATE = `- run: '[[ "$PLAN $PART" =~ `;
 const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   "a long file": [/src\/new\.ts[\s\S]*700 lines/, ({ edit }) => edit("src/new.ts", () => long)],
   "a long file with a limit of its own": [
@@ -206,7 +216,7 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     /Let every step of the job `check` run/,
     ({ edit }) =>
       edit(".github/workflows/ci.yml", (text) =>
-        text.replace("- run: pnpm check\n", "- run: pnpm check\n        if: false\n"),
+        text.replace(GATE, GATE.replace("- run:", "- if: false\n        run:")),
       ),
   ],
   "a file that silences the lint": [
@@ -253,7 +263,7 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       ),
   ],
   "a slow job": [
-    /Give the job `check`/,
+    /Give the job `part`/,
     ({ edit }) =>
       edit(".github/workflows/ci.yml", (text) =>
         text.replace("timeout-minutes: 10", "timeout-minutes: 60"),
@@ -263,7 +273,14 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     /Let the job `check` run the check command/,
     ({ edit }) =>
       edit(".github/workflows/ci.yml", (text) =>
-        text.replace("- run: pnpm check\n", "- run: true # pnpm check\n"),
+        text.replace("    needs: [plan, part]\n", "").replace(GATE, "- run: true # pnpm check"),
+      ),
+  ],
+  "a required job that does not look at the others": [
+    /Let the job `check` look at `needs\.part\.result`/,
+    ({ edit }) =>
+      edit(".github/workflows/ci.yml", (text) =>
+        text.replace(/\$\{\{ needs\.part\.result \}\}/, "success"),
       ),
   ],
   "a required job that is left out": [
@@ -329,6 +346,26 @@ describe("The standard", { concurrency: 6 }, () => {
     const { passed, says } = await judge(({ edit }) => edit("README.md", (text) => `${text}\n`));
     assert.ok(passed, says);
   });
+  test("leaves each product to its own run, and wants every product to have one", async () => {
+    const path = "products/template/src/long.ts";
+    const { passed, says } = await judge(({ edit }) => edit(path, () => long));
+    assert.ok(passed, says);
+    const without = await judge(({ remove }) => remove("products/template/standard.json"));
+    assert.match(without.says, /products\/template\s+Add a standard\.json/);
+  });
+  test("judges a product by itself, with what the repository has once", async () => {
+    const of = (change: Change) => judge(change, { part: "products/template" });
+    const same = await of(({ edit }) => edit("README.md", (text) => `${text}\n`));
+    assert.ok(same.passed, same.says);
+    const other = await of(({ edit }) => {
+      edit("products/template/src/long.ts", () => long);
+      edit("products/template/.github/workflows/ci.yml", () => "on: push\n");
+      edit("products/template/pnpm-lock.yaml", () => "lockfileVersion: '9.0'\n");
+    });
+    assert.match(other.says, /src\/long\.ts\s+700 lines/);
+    assert.match(other.says, /GitHub runs no workflow of a folder below/);
+    assert.match(other.says, /pnpm-lock\.yaml\s+Remove it/);
+  });
   test("takes the name of a script as a name, and not as a pattern", async () => {
     const { passed, says } = await judge(({ edit }) =>
       edit("package.json", (text) => {
@@ -346,7 +383,7 @@ describe("The standard", { concurrency: 6 }, () => {
   });
   for (const [way, [expected, change]] of Object.entries(SETTINGS_THAT_LIE))
     test(`plants a mistake, and sees ${way}`, async () => {
-      const { passed, says } = await judge(change, "--prove");
+      const { passed, says } = await judge(change, { prove: true });
       assert.equal(passed, false);
       assert.match(says, expected);
       assert.equal(says.includes("proof"), true, says);

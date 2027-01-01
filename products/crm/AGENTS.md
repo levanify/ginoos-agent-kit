@@ -12,11 +12,11 @@ pnpm build && pnpm demo             # http://localhost:4620 with sample data
 
 `node --test tests/organizations.test.ts` runs one file, and needs no build. Each test gets a new database: one in
 memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI does both.
-`FC_RUNS=3000 node --test tests/random.test.ts` looks for rare cases, as `.github/workflows/nightly.yml` does.
+`FC_RUNS=3000 node --test tests/random.test.ts` looks for rare cases, as `../../.github/workflows/nightly.yml` does.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path                 | Kind     | Holds                                                                                        |
 | -------------------- | -------- | -------------------------------------------------------------------------------------------- |
@@ -65,7 +65,7 @@ memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI d
 | `app/`               | pages    | The page: one model in state.ts, and the parts that draw it.                                 |
 | `tests/`             | tests    | Tests, with every answer word for word in answers.test.ts and answers-mcp.test.ts.           |
 | `evals/`             | script   | The benchmark of search.                                                                     |
-| `scripts/`           | script   | The shared standard and the benchmark runner.                                                |
+| `scripts/`           | script   | packs a release, and tries the package and the image                                         |
 
 | Kind     | What it is                                                                         | May import                                   |
 | -------- | ---------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -112,7 +112,7 @@ memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI d
 | What is written because of what was read is in one `write`, which has the organization to itself. `read` cannot write                                                                                                              | Postgres, `tests/concurrent.test.ts`                                          |
 | Only `src/stored.ts` asks the database, and only `src/live.ts` opens it                                                                                                                                                            | Lint, `noRestrictedImports`                                                   |
 | Only `src/people.ts` and `src/directory.ts` ask Agent Access about people. Everything behind them works with a `Session`                                                                                                           | Lint, `noRestrictedImports`                                                   |
-| The page uses the model, the rules, `src/calls.ts` and `src/views.tsx`, and nothing else of the server                                                                                                                             | Folder map, `scripts/standard.mjs`                                            |
+| The page uses the model, the rules, `src/calls.ts` and `src/views.tsx`, and nothing else of the server                                                                                                                             | Folder map, `../../scripts/standard.mjs`                                      |
 | Released migrations never change. Add a step instead                                                                                                                                                                               | Hashes in `tests/migrations.test.ts`                                          |
 | An upgrade loses no record, revision, receipt or privacy                                                                                                                                                                           | Files of v0.1, v0.2 and v0.3 in `tests/migrations.test.ts`                    |
 | Tool names, inputs and contracts stay the same. `UPDATE_CONTRACT=1` changes `tests/kit-contract.json`, only for what agents should see                                                                                             | `tests/contract.test.ts`                                                      |
@@ -122,15 +122,15 @@ memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI d
 | A request asks Agent Access about its own person and the members it names. Only `workspace` and `settings` read everybody, once a minute                                                                                           | `tests/directory.test.ts`                                                     |
 | Each action of an agent is reported once, through every door, and never with something that somebody wrote. A request reaches `Crm` only through `act` of its `Caller`                                                             | The type `Entered` in `src/people.ts`, `tests/actions.test.ts`                |
 | Every tool has an example that runs as every role, twice and with old state                                                                                                                                                        | The type `Record<ToolName, Example>` in `tests/tools.test.ts`                 |
-| `catalogue.json` names a test for every tool, endpoint, export, command and panel                                                                                                                                                  | `tests/catalogue.test.ts`, `scripts/standard.mjs`                             |
+| `catalogue.json` names a test for every tool, endpoint, export, command and panel                                                                                                                                                  | `tests/catalogue.test.ts`, `../../scripts/standard.mjs`                       |
 | `version` in `src/version.ts` and `package.json` is the same                                                                                                                                                                       | `tests/contract.test.ts`                                                      |
-| No `any`, no `!`, no forgotten promise, no import cycle, at most 500 lines a file                                                                                                                                                  | Lint, `scripts/standard.mjs`                                                  |
+| No `any`, no `!`, no forgotten promise, no import cycle, at most 500 lines a file                                                                                                                                                  | Lint, `../../scripts/standard.mjs`                                            |
 
 - Effect: read `node_modules/effect/LLMS.md` before you write it. The rules are in agent-kit/docs/effect.md.
 - What people wrote is never in a log. An unexpected error is logged by its name and its place only.
 - Members are never deleted, because records and history name them. Whoever left is `former`.
 - The digest of a receipt is made from the method, the path and the data. Old keys stop working if that changes.
-- `scripts/standard.mjs` comes from the agent-kit repository. Do not edit it here.
+- `../../scripts/standard.mjs` judges every product. Its original is `../../standard/standard.mjs`.
 - Tests run on the source, and say what a person or an agent can observe. Start with one that fails.
-- Releases are plain numbers. Write what changed for users in `CHANGELOG.md`.
+- Releases are plain numbers. Write what changed for users in `CHANGELOG.md`. The tag `crm-v0.5.2` releases CRM alone.
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.

@@ -1,5 +1,18 @@
 # Working on Agent Kit
 
+This repository holds Kit at the top, the code that all share in `packages/`, and one folder for each product in `products/`.
+**Work on a product in its folder, with its own `AGENTS.md`.** This guide is about Kit and the shared code. For all parts:
+
+- `pnpm check:changed` runs what your change can break, and nothing else. Run it before you finish. CI runs the same.
+- After a change in `packages/`, run `pnpm build:packages`. Products import what was built.
+- A product uses shared code by name, and never another product. `tests/borders.test.ts` holds that.
+- A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
+- The tag `crm-v0.5.2` releases CRM alone, and `agent-kit-v0.3.2` releases Kit. A merge releases nothing.
+- The tests `test:browser`, `test:postgres`, `test:package` and `test:image` of a part run in CI, side by side. The last needs Docker.
+- `scripts/join/` brings an old repository in, with its history.
+
+## Kit
+
 Kit is one MCP address in front of all products. It stores nothing. Agent Access says who asks and which products they
 may use, and each product decides again. Nobody reads every change here, so what no check covers has to be right by itself.
 

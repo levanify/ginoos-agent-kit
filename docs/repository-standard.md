@@ -2,7 +2,7 @@
 
 Agents write and maintain every Agent Kit repository, and nobody reads each change. Assume that the next agent sees only the files it opened, copies the nearest example and takes the shortest path that compiles. A change that looks right from one file must be right for the whole repository.
 
-`standard/standard.mjs` checks what can be checked. Every repository has an unchanged copy at `scripts/standard.mjs`, and `check` runs it first. After a change, `pnpm fleet --write` copies it to the checkouts next to this one. CI compares all copies every night.
+`standard/standard.mjs` checks what can be checked. Its copy at `scripts/standard.mjs` is the one that judges, and `check` runs it first. Kit at the top and each folder in `products/` are judged alone, each with its own `standard.json`. What the whole repository has once is at the top: the lockfile, the version of Node, the workflows and the standard.
 
 ## Prevent a mistake at the highest level that works
 
@@ -128,16 +128,15 @@ products together, large random runs. To make a job fast, first look at where it
 
 ## Merging
 
-`main` accepts only pull requests whose `check` passed. The rule applies to administrators too. Without it every other rule here is advice.
+`main` accepts only pull requests whose `gate` passed. That job waits for all others that the change needs. The rule applies to administrators too. Without it every other rule here is advice.
 
 ## What stops an agent that is stuck
 
 An agent that cannot meet a rule could change the rule. Three things stop that:
 
-- **The guard.** `.github/workflows/guard.yml` calls `judge.yml` of this repository at `main`. That takes the standard from `main` of
-  the product and runs it over the files of the pull request. A changed `scripts/standard.mjs` fails, unless it is the one that this
-  repository has now. Then that one judges the pull request. In agent-kit itself the original comes first, and its copy in `scripts/`
-  with `effect.json` in a second pull request.
+- **The guard.** `.github/workflows/guard.yml` calls `judge.yml` at `main`. That runs the standard of `main` over Kit and every product
+  of the pull request. A new rule comes in two pull requests: first the original in `standard/`, then its copy in `scripts/`, with
+  every `effect.json` that changes because of it.
 - **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
   new exceptions. If a rule is wrong, change it here, for every repository.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard

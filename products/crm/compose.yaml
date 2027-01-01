@@ -1,6 +1,8 @@
 services:
   crm:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/crm/Dockerfile
     environment:
       # Empty means the database that is built in, in the volume below.
       DATABASE_URL: ${DATABASE_URL:-}

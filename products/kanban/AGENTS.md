@@ -19,7 +19,7 @@ the shortest story that breaks a rule.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ the shortest story that breaks a rule.
 | What the page asks the server and the browser for | A command in `web/model.ts`, done in `web/perform.ts` |
 | What a button does | Its name in `web/actions.ts`, its handler in `web/app.ts`, a try in `test/browser/page.browser.ts` |
 | The view inside a chat | `web/panel.html`. It has no build step and no imports |
-| A release | The version in `package.json`, and what changed for users in `CHANGELOG.md` |
+| A release | The version in `package.json`, and what changed for users in `CHANGELOG.md`. The tag `kanban-v0.5.1` releases it |
 
 ## Rules
 
@@ -118,7 +118,7 @@ the shortest story that breaks a rule.
 These need judgment:
 
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check. `scripts/standard.mjs` and `guard.yml` are copies from agent-kit: change them there, for everyone.
+  the check. `../../scripts/standard.mjs` judges every product: its original is `../../standard/standard.mjs`.
 - A change goes through `commit`: one transaction, all or nothing, with history and notices. Never wait for Agent Access in it. Do not add a second way to write a project.
 - An agent acts as its person, never with more rights, and its changes carry its name.
 - Refuse with a class of `src/refusals.ts` and a message that says what to do. Anything else that fails is a bug, and its text is not shown.

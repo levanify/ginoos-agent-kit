@@ -1,13 +1,14 @@
 /**
- * Turns this template into another product, in place:
+ * Makes another product from this template, in a folder beside it:
  *
  *   pnpm new invoices --title "Invoices" --port 4630
  *
- * `--item` is what one of them is called, if that is not the name without its last s. Then the template's own
- * parts are gone, this file too.
+ * `--item` is what one of them is called, if that is not the name without its last s. The template's own
+ * parts are not in there, such as this file. The new files are added to git, because the checks read only those.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { Script } from "node:vm";
 import { openDatabase } from "@agent-kit/database";
@@ -70,20 +71,26 @@ function ownWords(path: string) {
   );
 }
 
+const folder = `../${name}`;
+if (existsSync(folder)) throw Error(`There is a folder products/${name} already.`);
+const files = run("git", "ls-files").split("\n");
+for (const path of files) if (path && existsSync(path)) cpSync(path, join(folder, path));
+process.chdir(folder);
+
 rmSync("tests/new", { recursive: true });
 rmSync("scripts/new.ts");
 rmSync("tests/released/contract.json");
 rmSync("evals/baselines", { recursive: true });
 writeFileSync("tests/released/steps.json", "[]\n");
 
-const kept =
-  /^(vendor\/|LICENSE$|pnpm-lock\.yaml$|scripts\/(standard|bench)\.mjs$|\.github\/workflows\/guard\.yml$)/;
-for (const path of run("git", "ls-files").split("\n")) {
+const kept = /^(vendor\/|LICENSE$)/;
+for (const path of files) {
   if (!path || kept.test(path) || !existsSync(path)) continue;
   const before = readFileSync(path, "utf8");
   const after = before
     .replace(/^.*<only-template>[\s\S]*?<\/only-template>.*\n/gm, "")
     .replace(/^ +"(new|test:new)": .*\n/gm, "")
+    .replaceAll("products/template", `products/${name}`)
     .replaceAll('title: "Notes"', () => `title: ${JSON.stringify(title)}`)
     .replace(/^# Notes$/m, () => `# ${title}`)
     .replace(/\b([Aa]) note\b/g, (_, article) => `${article}${/^[aeiou]/.test(item) ? "n" : ""} ${item}`)
@@ -95,7 +102,12 @@ for (const path of run("git", "ls-files").split("\n")) {
     .replace(/\b4700\b/g, port);
   if (after !== before) writeFileSync(path, after);
 }
+run("pnpm", "install", "--no-frozen-lockfile", "--prefer-offline");
+run("git", "add", "--all", ".");
 run("pnpm", "fix");
 run("pnpm", "test:update");
 run("pnpm", "bench", "--save");
-console.log(`This is ${title} now. Run \`pnpm check\`, commit, and go on with docs/new-product.md.`);
+run("git", "add", "--all", ".");
+console.log(
+  `${title} is in products/${name}. Run \`pnpm check\` there, commit, and go on with docs/new-product.md.`,
+);

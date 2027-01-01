@@ -1,10 +1,10 @@
-# From this repository to a product
+# From the template to a product
 
 You start with a small product that works: people and agents write notes, share them and undo changes. Replace one part at a
 time and keep `pnpm check` passing. Delete this file with the first release.
 <!-- <only-template> -->
 
-First make it yours: `pnpm new invoices --title "Invoices" --port 4630`. The name is one word of lowercase letters: Kit puts
+First make it: `pnpm new invoices --title "Invoices" --port 4630`. The name is one word of lowercase letters: Kit puts
 it in front of every tool, as in `invoices_read_invoice`. Add `--item` if one of them is not called like the name without its
 last s. Commit before you go on. Ports that are taken: 4100 Office, 4400 Whiteboard, 4500 Tables, 4600 Kit, 4610 Kanban, 4620 CRM,
 4710 Harness, 4800 Video, 8787 Sites, 8788 Access.
@@ -79,5 +79,5 @@ delete `tests/released/contract.json` and write it again.
 - [ ] `docker compose up` works with an empty volume, and again with the same one.
 - [ ] A pull request has its result in less than 5 minutes, and `main` accepts only what passed `check`, for administrators too.
 - [ ] `tests/released` holds what you release. From now on its steps and tools stay.
-- [ ] `version` in `package.json` is a plain number, and the release `v…` got the package.
-- [ ] The product is added to the lists of repositories in `agent-kit/scripts/fleet.mjs`, and to the documentation.
+- [ ] `version` in `package.json` is a plain number, and the release `notes-v…` got the package.
+- [ ] The product is in the documentation.

@@ -9,30 +9,43 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  check:
-    # The name that branch protection asks for.
+  plan:
+    # Which parts the change can break. On `main` all of them, so that a link that the plan does not know is seen there.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install chromium --only-shell
-      # Exactly what an agent runs before it is done.
-      - run: pnpm check
-      - run: pnpm plugins https://kit.example.com/mcp
-  postgres:
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm borders
+      - run: pnpm standard
+      - id: plan
+        run: |
+          node scripts/changed.ts --list ${{ github.event_name == 'push' && '--all' || '' }}
+          echo "jobs=$(node scripts/changed.ts --jobs ${{ github.event_name == 'push' && '--all' || '' }})" >> "$GITHUB_OUTPUT"
+  part:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.part }} ${{ matrix.script }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:18
+        # Without a name, GitHub starts none.
+        image: ${{ matrix.script == 'test:postgres' && 'postgres:18' || '' }}
         env: { POSTGRES_PASSWORD: test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
@@ -45,23 +58,26 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      # This builds the shared packages too.
       - run: pnpm install --frozen-lockfile
-      - run: node --test "packages/database/test/*.test.ts"
-        env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/postgres" }
-  image:
+      # The same script that an agent runs.
+      - run: |
+          if [ "$SCRIPT" = test:postgres ]; then export TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres; fi
+          pnpm -C "$FOLDER" run "$SCRIPT"
+        env:
+          FOLDER: ${{ matrix.folder }}
+          SCRIPT: ${{ matrix.script }}
+          # The runner has Chrome, so nothing is downloaded.
+          CHROMIUM: /usr/bin/google-chrome
+  check:
+    # The one name that branch protection asks for, whatever ran.
+    name: gate
+    needs: [plan, part]
+    if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: docker build --tag kit .
-      - name: It starts and answers
-        run: |
-          docker run --detach --name kit --publish 4600:4600 \
-            --env AGENT_ACCESS_URL=https://access.test --env AGENT_ACCESS_ID=prj_kit \
-            --env AGENT_ACCESS_SECRET=example --env KIT_ORIGIN=https://kit.test kit
-          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
-            http://localhost:4600/healthz || { docker logs kit; exit 1; }
-  products:
-    uses: ./.github/workflows/products.yml
+      - run: '[[ "$PLAN $PART" =~ ^success\ (success|skipped)$ ]]'
+        env:
+          PLAN: ${{ needs.plan.result }}
+          PART: ${{ needs.part.result }}

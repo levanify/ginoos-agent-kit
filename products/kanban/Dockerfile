@@ -1,22 +1,24 @@
+# Build it at the top of the repository: docker build --file products/kanban/Dockerfile .
 FROM node:26-bookworm-slim AS build
-WORKDIR /kanban
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+WORKDIR /repository
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json effect.json ./
+COPY scripts/deploy.mjs scripts/
 COPY vendor/ vendor/
+COPY packages/ packages/
+COPY products/kanban/ products/kanban/
 # A corporate proxy CA can be supplied as a BuildKit secret. It never enters the image.
 RUN --mount=type=secret,id=ca \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')" && \
-    pnpm install --frozen-lockfile
-COPY effect.json tsconfig.json build.mjs ./
-COPY src/ src/
-COPY web/ web/
-RUN pnpm build && pnpm prune --prod
+    pnpm install --frozen-lockfile --filter "agent-kanban-sdk..."
+RUN pnpm --filter "agent-kanban-sdk^..." run build && pnpm --filter agent-kanban-sdk run build && \
+    node scripts/deploy.mjs agent-kanban-sdk /out
 
 FROM node:26-bookworm-slim
 WORKDIR /kanban
-COPY --from=build /kanban/dist dist/
-COPY --from=build /kanban/node_modules node_modules/
-COPY package.json ./
+COPY --from=build /out/dist dist/
+COPY --from=build /out/node_modules node_modules/
+COPY --from=build /out/package.json ./
 RUN mkdir data && chown node:node data
 # Without DATABASE_URL the boards are in this folder. Mount a volume on /kanban/data to keep them.
 ENV HOST=0.0.0.0 KANBAN_DB=data/boards

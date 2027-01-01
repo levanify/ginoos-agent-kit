@@ -6,71 +6,56 @@
   "description": "What a product needs to work in Agent Kit: the contract of its tools, a check for its CI, and its panel's connection to the chat.",
   "private": true,
   "exports": {
-    ".": "./src/contract.ts",
-    "./check": "./src/check.ts",
-    "./panel": "./src/panel.ts",
-    "./page": "./src/page.ts",
-    "./testing": "./src/testing.ts",
-    "./effect": "./src/effect/index.ts",
-    "./effect/node": "./src/effect/node.ts",
-    "./effect/schema": "./src/effect/schema.ts",
-    "./effect/testing": "./src/effect/testing.ts",
-    "./html/jsx-runtime": "./src/html/jsx-runtime.ts",
-    "./html/jsx-dev-runtime": "./src/html/jsx-runtime.ts"
+    ".": {
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    },
+    "./check": {
+      "types": "./dist/check.d.ts",
+      "default": "./dist/check.js"
+    },
+    "./panel": {
+      "types": "./dist/panel.d.ts",
+      "default": "./dist/panel.js"
+    },
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "default": "./dist/page.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./effect": {
+      "types": "./dist/effect/index.d.ts",
+      "default": "./dist/effect/index.js"
+    },
+    "./effect/node": {
+      "types": "./dist/effect/node.d.ts",
+      "default": "./dist/effect/node.js"
+    },
+    "./effect/schema": {
+      "types": "./dist/effect/schema.d.ts",
+      "default": "./dist/effect/schema.js"
+    },
+    "./effect/testing": {
+      "types": "./dist/effect/testing.d.ts",
+      "default": "./dist/effect/testing.js"
+    },
+    "./html/jsx-runtime": {
+      "types": "./dist/html/jsx-runtime.d.ts",
+      "default": "./dist/html/jsx-runtime.js"
+    },
+    "./html/jsx-dev-runtime": {
+      "types": "./dist/html/jsx-runtime.d.ts",
+      "default": "./dist/html/jsx-runtime.js"
+    }
   },
   "files": [
     "dist",
     "assets",
     "LICENSE"
   ],
-  "publishConfig": {
-    "exports": {
-      ".": {
-        "types": "./dist/contract.d.ts",
-        "default": "./dist/contract.js"
-      },
-      "./check": {
-        "types": "./dist/check.d.ts",
-        "default": "./dist/check.js"
-      },
-      "./panel": {
-        "types": "./dist/panel.d.ts",
-        "default": "./dist/panel.js"
-      },
-      "./page": {
-        "types": "./dist/page.d.ts",
-        "default": "./dist/page.js"
-      },
-      "./testing": {
-        "types": "./dist/testing.d.ts",
-        "default": "./dist/testing.js"
-      },
-      "./effect": {
-        "types": "./dist/effect/index.d.ts",
-        "default": "./dist/effect/index.js"
-      },
-      "./effect/node": {
-        "types": "./dist/effect/node.d.ts",
-        "default": "./dist/effect/node.js"
-      },
-      "./effect/schema": {
-        "types": "./dist/effect/schema.d.ts",
-        "default": "./dist/effect/schema.js"
-      },
-      "./effect/testing": {
-        "types": "./dist/effect/testing.d.ts",
-        "default": "./dist/effect/testing.js"
-      },
-      "./html/jsx-runtime": {
-        "types": "./dist/html/jsx-runtime.d.ts",
-        "default": "./dist/html/jsx-runtime.js"
-      },
-      "./html/jsx-dev-runtime": {
-        "types": "./dist/html/jsx-runtime.d.ts",
-        "default": "./dist/html/jsx-runtime.js"
-      }
-    }
-  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "pnpm run build"

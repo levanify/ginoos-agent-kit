@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Runs a benchmark, and says what got better or worse for users, and where. A benchmark never fails a change: it informs one.
- * The original is agent-kit/standard/bench.mjs. Copy it unchanged to scripts/bench.mjs.
+ * The original is standard/bench.mjs in the repository of Agent Kit, with a copy in scripts/. A product runs ../../scripts/bench.mjs.
  *
  *   "bench": "node scripts/bench.mjs tsx evals/headline.ts"
  *
@@ -185,18 +185,21 @@ const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 /** The older version in a folder of its own, measured with the benchmark of today. */
 function runOld(command, ref) {
   const commit = git("rev-parse", "--short", `${ref}^{commit}`);
-  const folder = join(mkdtempSync(join(tmpdir(), "bench-old-")), "repo");
-  git("worktree", "add", "--detach", "--quiet", folder, commit);
+  const repository = join(mkdtempSync(join(tmpdir(), "bench-old-")), "repo");
+  git("worktree", "add", "--detach", "--quiet", repository, commit);
+  const folder = join(repository, git("rev-parse", "--show-prefix"));
   try {
     rmSync(join(folder, "evals"), { recursive: true, force: true });
     cpSync("evals", join(folder, "evals"), { recursive: true, filter: (path) => path !== DATA });
     if (existsSync(DATA)) symlinkSync(resolve(DATA), join(folder, DATA));
     // The older version can have had another package manager.
-    const [, install] = Object.entries(INSTALL).find(([lockfile]) => existsSync(join(folder, lockfile))) ?? [];
-    if (install) execFileSync(install[0], install.slice(1), { cwd: folder, stdio: ["ignore", 2, 2] });
+    // And before it moved into this repository, a product had a lockfile of its own.
+    const place = [folder, repository].find((each) => Object.keys(INSTALL).some((lockfile) => existsSync(join(each, lockfile))));
+    const [, install] = place ? Object.entries(INSTALL).find(([lockfile]) => existsSync(join(place, lockfile))) : [];
+    if (install) execFileSync(install[0], install.slice(1), { cwd: place, stdio: ["ignore", 2, 2] });
     return run(command, folder, `${ref} (${commit})`);
   } finally {
-    git("worktree", "remove", "--force", folder);
+    git("worktree", "remove", "--force", repository);
   }
 }
 

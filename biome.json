@@ -9,6 +9,8 @@
     "includes": [
       "**",
       "!**/dist",
+      "!products",
+      "!apps",
       "!**/vendor",
       "!**/*.md",
       "!**/scripts/standard.mjs",

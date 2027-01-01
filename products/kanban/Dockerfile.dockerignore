@@ -1,0 +1,19 @@
+# The image is built at the top of the repository.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!effect.json
+!vendor
+!scripts/deploy.mjs
+!packages
+!products/kanban
+**/node_modules
+**/dist
+**/test
+**/tests
+**/evals
+**/docs
+**/.env
+products/kanban/data
