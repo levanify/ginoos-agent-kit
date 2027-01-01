@@ -915,7 +915,7 @@ if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === 
         const path = (index) => join(folder, `planted-effect-${at}-${index}.ts`);
         const off = newWay.looseAt(topRules, made[0][1], path(0));
         // `effect.json` allows some unstable parts for all code, and our own rule says for which.
-        const ofEffect = EFFECT_MISTAKES.map(([rule, ...rest]) => [rule === "unstableApiUsage" ? "kit/imports" : `effecttsgo/${kebab(rule)}`, ...rest]);
+        const ofEffect = EFFECT_MISTAKES.filter(([rule]) => rule !== "unstableApiUsage" || !isShared(path(0))).map(([rule, ...rest]) => [rule === "unstableApiUsage" ? "kit/imports" : `effecttsgo/${kebab(rule)}`, ...rest]);
         return [...ofEffect, ...KIT_MISTAKES]
           .filter(([rule]) => !off.includes(rule))
           .map(([rule, text, what, name], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`/${rule.replace("/", "\\(")}(-in-effect)?\\)${name ? `|Cannot find name '${name}'` : ""}`), path: path(index) }));

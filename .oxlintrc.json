@@ -306,6 +306,21 @@
         "react/rules-of-hooks": "error"
       }
     },
+    // A page loads these one after the other, without `import`. What one defines at the top is there for the next.
+    {
+      "files": ["**/assets/*.js"],
+      "rules": {
+        "eslint/no-unused-vars": [
+          "error",
+          {
+            "vars": "local",
+            "argsIgnorePattern": "^_",
+            "varsIgnorePattern": "^_",
+            "ignoreRestSiblings": true
+          }
+        ]
+      }
+    },
     // JavaScript has no types to lose.
     {
       "files": ["**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx"],
