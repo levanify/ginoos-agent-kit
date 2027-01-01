@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please do not open a public issue. Use
-[GitHub's private report form](https://github.com/levanify/agent-whiteboard-sdk/security/advisories/new).
+[GitHub's private report form](https://github.com/levanify/ginoos-agent-kit/security/advisories/new).
 Say what an attacker could do and the steps to show it.
 
 Test against a server of your own, never someone else's.

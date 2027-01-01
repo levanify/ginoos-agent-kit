@@ -169,7 +169,7 @@
             }
           },
           {
-            "include": ["app/src/texts/**/*", "app/**/*", "evals/**/*", "experiments/**/*", "scripts/**/*"],
+            "include": ["app/src/texts/**/*", "app/**/*", "evals/**/*", "scripts/**/*"],
             "options": {
               "diagnosticSeverity": {
                 "anyUnknownInErrorContext": "off",

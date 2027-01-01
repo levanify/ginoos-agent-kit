@@ -195,14 +195,9 @@
       "holds": "how long typical jobs take"
     },
     {
-      "path": "experiments/",
-      "kind": "script",
-      "holds": "comparisons that were made once"
-    },
-    {
       "path": "scripts/",
       "kind": "script",
-      "holds": "checks and the release"
+      "holds": "packs a release, and tries the package and the image"
     }
   ],
   "plain": {

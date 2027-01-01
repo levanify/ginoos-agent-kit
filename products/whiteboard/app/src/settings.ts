@@ -33,12 +33,6 @@ export const readSettings = Effect.fn('readSettings')(function* (
       ...{ PORT: env['PORT']?.trim(), DATABASE_POOL: env['DATABASE_POOL']?.trim() },
     }),
     place = resolve(local)
-  // The package for databases takes any whole number.
-  if (database.pool !== undefined && database.pool < 1)
-    return yield* new SettingsWrong({
-      ...{ names: ['DATABASE_POOL'] },
-      message: 'DATABASE_POOL is how many connections to the database there can be at once, such as 5',
-    })
   return {
     ...{ port, host, isShared, local: place },
     origin: Option.getOrElse(shown, () => `http://localhost:${port}`),

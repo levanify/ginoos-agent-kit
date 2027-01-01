@@ -14,13 +14,21 @@
     "typecheck": "effect-tsgo tsc -p .",
     "lint": "biome check --error-on-warnings .",
     "test": "vitest run",
-    "test:page": "pnpm build && vitest run --root app",
+    "test:browser": "pnpm build && vitest run --root app",
     "texts": "node app/src/texts/main.ts",
     "format": "biome check --write .",
-    "release": "node scripts/release.mjs",
     "bench": "node ../../scripts/bench.mjs node evals/layout.ts",
     "standard": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check",
-    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm texts --check && pnpm test"
+    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm texts --check && pnpm test",
+    "test:postgres": "vitest run packages/server app",
+    "test:package": "scripts/pack.sh ../../dist/files",
+    "test:image": "docker build --file Dockerfile --tag agent-whiteboard ../.. && scripts/image.sh agent-whiteboard",
+    "test:nightly": "PAIRS=all vitest run packages/engine/src/pairs any-text --shard=${SHARD:-1/1}"
+  },
+  "ci": {
+    "test:nightly": {
+      "shards": 4
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

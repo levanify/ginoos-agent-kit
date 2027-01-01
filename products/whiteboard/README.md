@@ -34,9 +34,11 @@ the history says who did what.
 
 ## Try it
 
-You need Node 26 and pnpm: `npm install --global pnpm@10.11.1`.
+You need Node 26 and pnpm: `npm install --global pnpm@10.34.11`.
 
 ```sh
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/whiteboard
 pnpm install
 pnpm dev
 ```
@@ -205,6 +207,6 @@ Not there yet: more than one process for the same boards. Open boards are held i
 | [`packages/server`](packages/server) | Sharing, live changes, MCP and HTTP, on Postgres |
 | [`app`](app) | The app that puts them together |
 
-[Agent Tables](https://github.com/levanify/agent-tables-sdk) and
+[Agent Tables](../tables) and
 [Agent Office](https://github.com/levanify/agent-office-sdk) do the same for records and for
 documents, spreadsheets and slides.

@@ -49,3 +49,11 @@ test('catalogue.json lists all that others can use, and nothing else', async () 
     Object.fromEntries(Object.entries(offered).map(([kind, names]) => [kind, [...new Set(names)].sort()])),
   )
 })
+
+test('every package has the version that the changelog begins with', async () => {
+  const changes = await readFile(new URL('../../CHANGELOG.md', import.meta.url), 'utf8'),
+    // What is not released yet stands above it.
+    [, version] = /^## (\d+\.\d+\.\d+) /m.exec(changes) ?? []
+  for (const folder of ['', 'app/', 'packages/engine/', 'packages/react/', 'packages/server/'])
+    expect([folder, (await read(`${folder}package.json`))['version']]).toEqual([folder, version])
+})

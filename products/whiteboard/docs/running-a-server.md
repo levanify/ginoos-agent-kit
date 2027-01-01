@@ -1,12 +1,13 @@
 # Running a server
 
-Say first [who your people are](#who-your-people-are) in `.env`. Then:
+Say first [who your people are](#who-your-people-are) in `.env`, in the folder `products/whiteboard`. Then, in the same folder:
 
 ```sh
 docker compose up --detach
 ```
 
-Or without Docker: `pnpm install`, `pnpm build`, and then `node app/src/main.ts`.
+Or without Docker: `pnpm install`, `pnpm build`, and then `node app/src/main.ts`. Each release has an archive with the page
+already built, `agent-whiteboard-<version>.tgz`. The README at its top says how to start it.
 
 | Setting | |
 | --- | --- |

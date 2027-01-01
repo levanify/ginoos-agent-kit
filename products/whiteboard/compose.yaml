@@ -5,9 +5,14 @@
 #
 # For other people to reach it, put ORIGIN=https://boards.example.com in `.env` and a proxy that ends
 # TLS in front.
+
+# The volume with the database is called after this name. Another name starts with an empty one.
+name: agent-whiteboard-sdk
 services:
   server:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/whiteboard/Dockerfile
     image: agent-whiteboard
     ports: ["127.0.0.1:${PORT:-4400}:4400"]
     environment:
