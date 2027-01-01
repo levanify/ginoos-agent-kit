@@ -1,0 +1,99 @@
+{
+  "name": "agent-brain-sdk",
+  "version": "0.7.1",
+  "description": "A brain your team feeds on purpose. It organises what it is given, and any AI agent can ask it. Self-hosted.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "bench": "node ../../scripts/bench.mjs tsx evals/firm/run.ts bench",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "effect-tsgo tsc && effect-tsgo tsc -p web",
+    "lint": "oxlint --type-aware src tests evals web",
+    "test": "vitest run",
+    "test:postgres": "AGENT_BRAIN_TEST_DB=\"${TEST_DATABASE_URL:?}\" vitest run --exclude tests/dashboard.test.ts --exclude tests/panel.test.ts",
+    "test:package": "scripts/pack.sh ../../dist/files",
+    "test:image": "docker build --file Dockerfile --tag agent-brain ../.. && scripts/image.sh agent-brain",
+    "test:nightly": "RANDOM_RUNS=1000 vitest run tests/random.test.ts && node --import tsx evals/intelligence/replay.ts",
+    "nightly:postgres-16": "pnpm test:postgres"
+  },
+  "ci": {
+    "nightly:postgres-16": {
+      "postgres": "pgvector/pgvector:pg16"
+    }
+  },
+  "bundleDependencies": [
+    "@agent-access/client",
+    "@agent-doc-parser/client",
+    "@agent-kit/database",
+    "@agent-kit/product"
+  ],
+  "dependencies": {
+    "@agent-access/client": "workspace:*",
+    "@agent-doc-parser/client": "workspace:*",
+    "@agent-kit/database": "workspace:*",
+    "@agent-kit/product": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@e965/xlsx": "^0.20.3",
+    "@effect/platform-node": "4.2.3",
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-pgvector": "^0.2.0",
+    "@kenjiuno/msgreader": "^1.29.0",
+    "aws4fetch": "1.0.20",
+    "effect": "4.2.3",
+    "fflate": "^0.8.4",
+    "mammoth": "^1.13.1",
+    "pg": "^8.23.1",
+    "postal-mime": "^4.3.0",
+    "stemmer": "^2.0.1",
+    "turndown": "^7.2.5",
+    "unpdf": "^3.1.0",
+    "word-extractor": "^1.0.4"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.81.1",
+    "@effect/vitest": "4.2.3",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/turndown": "^5.0.6",
+    "fast-check": "^5.0.1",
+    "hyparquet": "^1.35.3",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "playwright": "1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "bin": {
+    "agent-brain": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./effect": {
+      "types": "./dist/effect.d.ts",
+      "default": "./dist/effect.js"
+    }
+  },
+  "files": [
+    "CHANGELOG.md",
+    "dist",
+    "web",
+    "!web/tsconfig.json",
+    "plugin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "directory": "products/brain"
+  }
+}
