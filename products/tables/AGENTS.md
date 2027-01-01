@@ -10,7 +10,7 @@ pnpm test:browser    # the built page and the panel, in the Chrome of this compu
 pnpm test:package    # packs what a release attaches, and starts it
 pnpm test:image      # builds the image and uses it. Needs Docker
 pnpm vitest run packages/engine/src/forms.test.ts                            # one file
-FAST_CHECK_RUNS=5000 pnpm vitest run packages/engine/src/properties.test.ts  # more random work, as at night
+RUNS=5000 pnpm vitest run packages/engine/src/properties.test.ts             # more random work, as at night
 ```
 
 Three packages build on each other: `engine` is pure and runs everywhere,

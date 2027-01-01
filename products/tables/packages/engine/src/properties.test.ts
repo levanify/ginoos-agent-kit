@@ -1,4 +1,4 @@
-/** What has to hold for whatever people do, tried with random work. FAST_CHECK_RUNS says how often; the night does more. */
+/** What has to hold for whatever people do, tried with random work. RUNS says how often; the night does more. */
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { ann, attempt, crm, made, tableNamed } from "./base.testing.ts";
@@ -8,7 +8,7 @@ import { type Base, emptyBase, fieldsOf, inOrder, recordsOf } from "./model.ts";
 import { isRefusal, type Refusal } from "./refusal.ts";
 import { apply, type Json, meet, type Put, same, valueAt } from "./tree.ts";
 
-const numRuns = Number(process.env.FAST_CHECK_RUNS || 60);
+const numRuns = Number(process.env.RUNS || 60);
 const always = <Given extends [unknown, ...unknown[]]>(
   given: { [Part in keyof Given]: fc.Arbitrary<Given[Part]> },
   holds: (...given: Given) => void,
