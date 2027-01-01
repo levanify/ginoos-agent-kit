@@ -1,14 +1,14 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { type AddressInfo, connect, createServer, type Socket } from "node:net";
+import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { freePort, until } from "@agent-kit/testing";
 import { journey } from "@agent-sites/core/testing";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { createBucket, needs, s3Keys } from "./support.ts";
+import { createBucket, isClosed, needs, s3Keys } from "./support.ts";
 
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 const ownerKey = "an-owner-key-for-this-test-only";
@@ -51,14 +51,6 @@ test("generated keys are readable by their owner only", async () => {
   expect(JSON.parse(await readFile(file, "utf8"))).toHaveProperty("MASTER_KEY");
 });
 
-async function freePort() {
-  const probe = createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
-  return port;
-}
-
 async function start(port: number) {
   const { command, args, env } = server({ PORT: String(port) });
   const running = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -70,6 +62,9 @@ async function start(port: number) {
   await once(running.stdout, "data");
   return { running, exited, logged: () => logged };
 }
+
+/** What was sent before this has arrived once it is over, because the server reads in turn. */
+const hasArrived = (port: number) => fetch(`http://localhost:${port}/healthz`);
 
 /** All of an answer that says how long it is. */
 async function read(socket: Socket) {
@@ -95,10 +90,11 @@ test("a stop waits for the request under way, not for its connection to go idle"
     "Content-Length: 5",
   ];
   socket.write(`POST /access/signin HTTP/1.1\r\n${headers.join("\r\n")}\r\n\r\nkey`);
-  await sleep(300);
+  await once(socket, "connect");
+  await hasArrived(port);
   expect(socket.readableLength).toBe(0);
   running.kill("SIGTERM");
-  await sleep(300);
+  await until(() => isClosed(port));
   const answered = once(socket, "data");
   socket.write("=x");
   expect(String((await answered)[0])).toMatch(/^HTTP\/1\.1 \d+/);
@@ -133,9 +129,9 @@ test("a client that leaves in a message, or sends too much to sign in, is no fau
     "Content-Length: 5000",
   ];
   socket.write(`POST /mcp HTTP/1.1\r\n${headers.join("\r\n")}\r\n\r\n{"json`);
-  await sleep(500);
+  await once(socket, "connect");
+  await hasArrived(port);
   socket.destroy();
-  await sleep(500);
 
   // Without a length it is refused only while it is read.
   const tooLarge = await fetch(`${app}/access/signin`, {
@@ -171,9 +167,10 @@ test("what an agent was saving when the server was told to stop is answered, and
   socket.write(
     `POST /mcp HTTP/1.1\r\n${lines.join("\r\n")}\r\ncontent-length: ${body.length}\r\n\r\n${body.slice(0, 20)}`,
   );
-  await sleep(300);
+  await once(socket, "connect");
+  await hasArrived(port);
   first.running.kill("SIGTERM");
-  await sleep(300);
+  await until(() => isClosed(port));
   socket.write(body.slice(20));
   const answer = await read(socket);
   expect(answer).toMatch(/^HTTP\/1\.1 200/);

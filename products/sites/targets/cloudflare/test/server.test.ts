@@ -23,6 +23,8 @@ journey("The Worker, in wrangler dev", async () => {
       DATA_DIR: folder,
       PATH: `${fileURLToPath(new URL("../node_modules/.bin", import.meta.url))}:${process.env.PATH}`,
       WRANGLER_SEND_METRICS: "false",
+      // With the banner it asks the internet whether there is a newer Wrangler.
+      WRANGLER_HIDE_BANNER: "true",
     },
     ownerKey,
   };

@@ -12,10 +12,16 @@ const people = Effect.runSync(
   Effect.provide(People, Effect.runSync(Layer.buildWithScope(layer, Scope.makeUnsafe()))),
 );
 
+/** Who was asked about, once for each request that began. */
+const begun: string[] = [];
+
 export default {
   async fetch(request: Request): Promise<Response> {
     const { pathname, searchParams } = new URL(request.url);
-    const asking = Effect.runPromise(people.identity(searchParams.get("person") ?? ""));
+    const person = searchParams.get("person") ?? "";
+    if (pathname === "/begun") return Response.json(begun.filter((each) => each === person).length);
+    begun.push(person);
+    const asking = Effect.runPromise(people.identity(person));
     // As when somebody closes the page while it loads.
     if (pathname === "/gone") return new Response();
     return Response.json(await asking);

@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import type { Server } from "node:http";
-import { connect } from "node:net";
-import { setTimeout as sleep } from "node:timers/promises";
+import { connect, type Socket } from "node:net";
+import { setImmediate as turn } from "node:timers/promises";
 import { open } from "@agent-sites/core/testing";
 import { Effect } from "effect";
 import { afterEach, expect, test, vi } from "vitest";
@@ -129,19 +129,32 @@ test("a refusal reaches someone who is still uploading", async () => {
 
 test("an endless body is not read on once there is an answer", async () => {
   const running = await open(
-    serveHttp(() => Effect.sync(() => new Response(null, { status: 303 })), {
-      ...{ port: 0, scheme: "http:", trustProxy: false },
-    }),
+    serveHttp(
+      (request) => {
+        const reading = new URL(request.url).pathname === "/read" ? request.arrayBuffer() : null;
+        const answer = () => new Response(null, { status: 303 });
+        // At once, before anybody has begun to read.
+        return reading ? Effect.promise(() => reading.then(answer)) : Effect.sync(answer);
+      },
+      { port: 0, scheme: "http:", trustProxy: false },
+    ),
   );
   ({ close } = running);
-  const socket = connect(running.value.port, "127.0.0.1");
+  const { port, server } = running.value;
+  const connected = once(server, "connection") as Promise<[Socket]>;
+  const socket = connect(port, "127.0.0.1");
   socket.write("POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000000000\r\n\r\n");
   const sent = 30_000_000;
   socket.write(Buffer.alloc(sent));
   const [answer] = await once(socket, "data");
   expect(String(answer)).toMatch(/^HTTP\/1.1 303/);
-  await sleep(500);
-  expect(socket.writableLength).toBeGreaterThan(sent / 2);
+  // Meanwhile it reads as much from somebody else.
+  for (let i = 0; i < 3; i++)
+    await fetch(`http://127.0.0.1:${port}/read`, {
+      ...{ method: "POST", redirect: "manual", body: Buffer.alloc(sent) },
+    });
+  const [{ bytesRead }] = await connected;
+  expect(bytesRead).toBeLessThan(sent / 10);
   socket.destroy();
 });
 
@@ -156,7 +169,7 @@ test("when the visitor leaves, the work stops", async () => {
       new ReadableStream({
         async pull(controller) {
           controller.enqueue(new Uint8Array(1024));
-          await sleep(5);
+          await turn();
         },
         cancel() {
           cancelled = true;

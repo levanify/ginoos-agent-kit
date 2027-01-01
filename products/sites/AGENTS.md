@@ -8,13 +8,13 @@ pnpm check     # the standard, lint, types and tests
 pnpm format    # fixes the format
 ```
 
-One test file: `pnpm vitest run packages/core/test/publish.test.ts`. The browser tests use Chrome; `CHROMIUM` names another one.
+One test file: `pnpm vitest run --project unit packages/core/test/publish.test.ts`. The browser tests use Chrome; `CHROMIUM` names another one.
 
 | After a change to | Also run |
 | --- | --- |
 | Storage or SQL | `pnpm test:containers`, which needs Docker |
-| Publishing, versions, trash or `packages/format` | `RUNS=1000 pnpm vitest run properties`, as CI does each night with more |
-| The guide in `packages/core/src/mcp`, `packages/cli/plugin` or a version | `node scripts/build-plugin.ts`, and commit what it writes |
+| Publishing, versions, trash or `packages/format` | `RUNS=1000 pnpm vitest run --project unit properties`, as CI does each night with more |
+| The guide in `packages/core/src/mcp`, `packages/cli/plugin` or a version | `node scripts/build-plugin.ts && pnpm format`, and commit what it writes |
 | `packages/client`, the preview, `../../packages/product` or the client of Agent Access | `pnpm build`, and commit what it writes |
 | `infra/` | `pnpm test:infra`, which needs Docker |
 | The image or the packed command | `pnpm test:image`, which needs Docker, or `pnpm test:package` |

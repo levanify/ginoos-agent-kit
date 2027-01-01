@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { until } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestHarness } from "wrangler";
 
@@ -10,13 +10,20 @@ const identity = (id: string) => ({
   person: { id, name: id, email: `${id}@example.com`, confirmed: true },
   ...{ organizations: [], principals: [`person:${id}`], signedOutAt: null },
 });
-/** An Agent Access that takes its time. */
+/** How many requests want to know it at the same time. */
+const WANTED = new Map([
+  ["ann", 3],
+  ["bob", 2],
+]);
+const begun = async (person: string) =>
+  Number(await (await server.fetch(`http://people/begun?person=${person}`)).text());
+/** An Agent Access that answers once all of them have begun. */
 const access = createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
   const { person } = JSON.parse(body) as { person: string };
   asked.push(person);
-  await sleep(500);
+  await until(async () => (await begun(person)) === WANTED.get(person));
   response.setHeader("content-type", "application/json");
   response.end(JSON.stringify(identity(person)));
 });

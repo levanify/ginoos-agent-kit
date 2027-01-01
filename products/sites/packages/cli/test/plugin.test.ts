@@ -44,10 +44,16 @@ async function expectOnePlugin(folder: string, url: string, marketplace: string)
 
 test("the checked-in plugin is what the script writes", async () => {
   const files = await Effect.runPromise(pluginFiles("http://localhost:8787"));
-  for (const [path, content] of files)
-    expect(await readFile(join(ROOT, path), "utf8"), `${path}: run scripts/build-plugin.ts`).toBe(
-      typeof content === "string" ? content : new TextDecoder().decode(content),
-    );
+  // `pnpm format` breaks the lines of JSON in its own way.
+  const meant = (path: string, text: string): unknown =>
+    path.endsWith(".json") ? JSON.parse(text) : text;
+  for (const [path, content] of files) {
+    const text = typeof content === "string" ? content : new TextDecoder().decode(content);
+    expect(
+      meant(path, await readFile(join(ROOT, path), "utf8")),
+      `${path}: run scripts/build-plugin.ts, then pnpm format`,
+    ).toEqual(meant(path, text));
+  }
   const entries = await readdir(join(ROOT, "plugin"), { recursive: true, withFileTypes: true });
   const written = entries.filter((entry) => entry.isFile() && entry.name !== ".DS_Store");
   expect(written).toHaveLength(

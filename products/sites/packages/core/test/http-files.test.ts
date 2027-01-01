@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { Browser, type TestApp, testApp } from "./http-support.ts";
 
 let test: TestApp;

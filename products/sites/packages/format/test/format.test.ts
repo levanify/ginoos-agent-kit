@@ -1,5 +1,5 @@
 import { Result } from "effect";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   type DocumentSchema,
   describeAccess,
@@ -93,11 +93,12 @@ test("reading a site.json ends soon, whatever its schemas ask for", () => {
   });
   const collections = (each: (index: number) => unknown) =>
     Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`c${i}`, { schema: each(i) }]));
-  const started = performance.now();
+  const builtIn = vi.spyOn(globalThis, "RegExp");
   expect(
     parseManifest(site({ collections: collections((i) => schema(0x4e00 + i * 100)) })).ok,
   ).toBe(true);
-  expect(performance.now() - started).toBeLessThan(10_000);
+  // So it never gets one of these classes, and at most single properties.
+  expect(builtIn.mock.calls.filter(([source]) => String(source).length > 50)).toEqual([]);
 
   // One budget for all collections: one passes alone, six do not.
   const large = { anyOf: Array.from({ length: 200 }, () => ({ pattern: "(a|b){300}" })) };
@@ -115,12 +116,12 @@ test("checking documents is charged for what it costs, and builds no message nob
     { const: "\u0001".repeat(5_000) },
     { type: Array(4_000).fill("null") },
   ];
-  const started = performance.now();
+  const messages = vi.spyOn(JSON, "stringify");
   for (const schema of schemas)
     expect(
       schemaValidator({ items: { anyOf: [schema, {}] } })(items, new Work(10_000_000)),
     ).toEqual(Result.succeed([]));
-  expect(performance.now() - started).toBeLessThan(10_000);
+  expect(messages).not.toHaveBeenCalled();
 
   const steps = (schema: DocumentSchema, data: unknown) => {
     const work = new Work(1e9);

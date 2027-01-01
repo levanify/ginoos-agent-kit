@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import type { Document, Site } from "../src/contracts.ts";
 import { Browser, type TestApp, testApp } from "./http-support.ts";
 import { jsonOf } from "./support.ts";

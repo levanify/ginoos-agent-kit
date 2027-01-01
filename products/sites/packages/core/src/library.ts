@@ -13,8 +13,10 @@ export const attempt = <A>(
 ): Effect.Effect<A, LibraryFailed> =>
   Effect.tryPromise({ try: work, catch: (cause) => new LibraryFailed({ cause }) });
 
-/** For whoever runs the server, such as a full disk: it is logged, and the caller hears of a fault. */
-// oxlint-disable-next-line kit/no-or-die -- nobody who asks can do anything about it, and a fault says so and is logged
+/**
+ * For whoever runs the server, such as a full disk: it is logged, and the caller hears of a fault,
+ * because nobody who asks can do anything about it.
+ */
 export const fault = ({ cause }: LibraryFailed) => Effect.die(cause);
 
 /** For work that has no reason to fail. */
