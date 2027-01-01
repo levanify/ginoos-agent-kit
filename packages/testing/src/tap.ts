@@ -12,6 +12,7 @@ export interface Statement {
   readonly text: string;
   /** How many rows it changed, or 1 for a new table. Set when its answer came. */
   rows: number;
+  readonly at: number;
 }
 /** A statement is found again by its text, and by how often the same one came before. */
 export interface Place {
@@ -41,8 +42,10 @@ export interface Tap {
   arm(place: Place, act: () => Act | Promise<Act>): Armed;
   /** Called after each save and before the program hears of it. With `false` it never does. */
   saved: ((texts: readonly string[]) => boolean | Promise<boolean>) | undefined;
-  /** Until no statement came for a moment. */
+  /** Until every statement is answered, and no other came for a moment. */
   quiet(): Promise<void>;
+  /** Until nothing moves, because all is done or something waits for a lock. */
+  still(): Promise<void>;
   /** What the program does by itself, such as looking for work. It is no part of what an action does. */
   learnIdle(milliseconds: number): Promise<void>;
   isIdle(text: string): boolean;
@@ -50,11 +53,18 @@ export interface Tap {
 
 const WRITES = /^(INSERT|UPDATE|DELETE|MERGE|COPY)\b.*?(\d+)$/;
 const MAKES = /^(CREATE|ALTER|DROP|TRUNCATE)\b/;
-const QUIET = 100;
+/** How long nothing may come until all is done. A server that looks for work now and then needs longer. */
+const QUIET = 50;
+const LONGEST_QUIET = 400;
+const STILL = 100;
 const pause = (milliseconds: number) =>
   new Promise<void>((done) => {
     setTimeout(done, milliseconds);
   });
+
+/** The longest time between two of them. */
+const longestGap = (times: readonly number[]) =>
+  Math.max(0, ...times.slice(1).map((time, at) => time - (times[at] ?? time)));
 
 /** How many rows a statement changed, from the word that Postgres ends it with, such as `UPDATE 3`. */
 function changedBy(word: string, text: string): number {
@@ -67,13 +77,21 @@ function changedBy(word: string, text: string): number {
   return isHidden ? Number(word.slice("SELECT ".length)) : 0;
 }
 
-export async function tapped(t: Ending, url: string): Promise<Tap> {
+/** `settled` waits for work that the program does later, and is asked each time that it has to be quiet. */
+export async function tapped(
+  t: Ending,
+  url: string,
+  settled: () => Promise<unknown> = () => Promise.resolve(),
+): Promise<Tap> {
   const { hostname, port } = new URL(url);
   const sockets = new Set<Socket>();
   const traps = new Set<Trap>();
   const idle = new Set<string>();
   let seen: Statement[] | undefined;
   let last = 0;
+  let quiet = QUIET;
+  /** Sent, and not answered, on all connections. */
+  let waiting = 0;
 
   async function actAt(text: string): Promise<Act> {
     for (const trap of traps) {
@@ -88,6 +106,8 @@ export async function tapped(t: Ending, url: string): Promise<Tap> {
   }
 
   function join(client: Socket) {
+    /** Sent, and not answered. Postgres answers in the same order. */
+    const open: Statement[] = [];
     const server = connect({ host: hostname.replace(/^\[|\]$/g, ""), port: Number(port || 5432) });
     for (const socket of [client, server])
       socket
@@ -95,12 +115,11 @@ export async function tapped(t: Ending, url: string): Promise<Tap> {
         .on("error", () => {})
         .once("close", () => {
           sockets.delete(socket);
+          waiting -= open.splice(0).length;
           client.destroy();
           server.destroy();
         });
     sockets.add(client).add(server);
-    /** Sent, and not answered. Postgres answers in the same order. */
-    const open: Statement[] = [];
     /** What the transaction changed, which is nothing until it is saved. */
     let changed: string[] = [];
     let isLost = false;
@@ -123,17 +142,22 @@ export async function tapped(t: Ending, url: string): Promise<Tap> {
         for (const message of whole) {
           const text = statementIn(message)?.text.trim();
           if (text) {
-            last = performance.now();
-            const statement: Statement = { text, rows: 0 };
-            if (!idle.has(text)) seen?.push(statement);
+            const statement: Statement = { text, rows: 0, at: performance.now() };
+            const isOwn = idle.has(text);
+            if (!isOwn) seen?.push(statement);
+            const moves = () => {
+              if (!isOwn) last = performance.now();
+            };
+            moves();
             const act = await actAt(text);
-            last = performance.now();
+            moves();
             if (act === "before" || client.destroyed) {
               client.destroy();
               return;
             }
             if (act === "after") isLost = true;
             open.push(statement);
+            waiting += 1;
           }
           server.write(message);
         }
@@ -146,9 +170,9 @@ export async function tapped(t: Ending, url: string): Promise<Tap> {
         const { whole, rest } = messagesIn(Buffer.concat([bytes, chunk]));
         bytes = Buffer.from(rest);
         for (const message of whole) {
-          last = performance.now();
           const kind = kindOf(message);
           const now = open[0];
+          if (now && !idle.has(now.text)) last = performance.now();
           if (kind === "C" && now) {
             const word = message.toString("latin1", 5, message.length - 1);
             const rows = changedBy(word, now.text);
@@ -157,7 +181,7 @@ export async function tapped(t: Ending, url: string): Promise<Tap> {
             if (word === "ROLLBACK") changed = [];
           }
           if (kind === "Z") {
-            open.shift();
+            if (open.shift()) waiting -= 1;
             const isSaved = message.toString("latin1", 5) === "I" && changed.length > 0;
             const texts = changed;
             if (isSaved) changed = [];
@@ -212,11 +236,11 @@ export async function tapped(t: Ending, url: string): Promise<Tap> {
       return { hit: promise, isHit: () => isHit, disarm: () => void traps.delete(trap) };
     },
     async quiet() {
-      for (;;) {
-        const since = performance.now() - last;
-        if (since >= QUIET) return;
-        await pause(QUIET - since);
-      }
+      await settled();
+      while (waiting > 0 || performance.now() - last < quiet) await pause(5);
+    },
+    async still() {
+      while (performance.now() - last < STILL) await pause(5);
     },
     async learnIdle(milliseconds) {
       const statements: Statement[] = [];
@@ -224,6 +248,8 @@ export async function tapped(t: Ending, url: string): Promise<Tap> {
       await pause(milliseconds);
       seen = undefined;
       for (const { text } of statements) idle.add(text);
+      const rhythm = 2 * longestGap(statements.map(({ at }) => at));
+      quiet = Math.min(Math.max(QUIET, rhythm), LONGEST_QUIET);
     },
     isIdle: (text) => idle.has(text),
   };

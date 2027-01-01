@@ -25,8 +25,8 @@ import {
   worldOf,
 } from "./stage.ts";
 
-/** Long enough for everything that does not wait for a lock. */
-const UNLESS_LOCKED = 300;
+/** For a server that is never still, because it looks for work all the time. */
+const UNLESS_LOCKED = 500;
 /** More than enough to take a right away. */
 const TAKING = 5000;
 const EDGES = /^(BEGIN|START TRANSACTION|COMMIT|ROLLBACK)\b(?! TO\b)/i;
@@ -37,14 +37,14 @@ async function meanwhile<A, B>(
   arm: (act: () => Promise<Act>) => Armed,
   held: () => Promise<A>,
   other: () => Promise<B>,
-  longest = UNLESS_LOCKED,
+  enough: () => Promise<unknown>,
 ) {
   const { promise, resolve } = Promise.withResolvers<Act>();
   const trap = arm(() => promise);
   const first = held();
   await Promise.race([trap.hit, first]);
   const second = other();
-  const isDone = await Promise.race([second.then(() => true), pause(longest)]);
+  const isDone = await Promise.race([second.then(() => true), enough()]);
   resolve("pass");
   trap.disarm();
   return { first: await first, second: await second, isDone: isDone === true, trap };
@@ -61,13 +61,14 @@ export async function twoAtOnce(t: Ending, tried: Tried) {
       stage.send(name, stage.input(action, thing, text));
     const fits = (answer: Answer, codes: readonly string[], where: string) =>
       assert(answer.ok || codes.includes(answer.code), `${name}, ${where}. ${said(answer)}`);
+    const enough = () => Promise.race([pause(100).then(stage.tap.still), pause(UNLESS_LOCKED)]);
     for (const place of places) {
       const during = `while another one waited at ${nameOf(place)}`;
       const thing = await stage.thing(action);
       const text = newText();
       await stage.tap.quiet();
       const arm = (act: () => Promise<Act>) => stage.tap.arm(place, act);
-      const twice = await meanwhile(arm, call(thing, text), call(thing, text));
+      const twice = await meanwhile(arm, call(thing, text), call(thing, text), enough);
       for (const answer of [twice.first, twice.second])
         fits(answer, again, `the same change ${during}`);
       const count = await stage.count(action, thing, text, { when: `the same change ${during}` });
@@ -79,7 +80,12 @@ export async function twoAtOnce(t: Ending, tried: Tried) {
       // Nothing in it says which change it is, so there are no two different ones.
       if (isDeepStrictEqual(one, two)) continue;
       await stage.tap.quiet();
-      const { first, second } = await meanwhile(arm, call(both, texts[0]), call(both, texts[1]));
+      const { first, second } = await meanwhile(
+        arm,
+        call(both, texts[0]),
+        call(both, texts[1]),
+        enough,
+      );
       assert(
         first.ok || second.ok,
         `${name}: of two changes ${during}, none worked. ${said(first)}`,
@@ -206,7 +212,7 @@ async function loses(tried: Tried, stage: Stage, actions: readonly (Reading | Ch
         async () => {
           await losing.take(stage.world, thing);
         },
-        TAKING,
+        () => pause(TAKING),
       );
       await losing.restore?.(stage.world);
       assert(

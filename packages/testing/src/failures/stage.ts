@@ -47,23 +47,21 @@ export const readsOf = ({ actions }: Tried): Reading[] =>
 export class Stage {
   readonly #t: Ending;
   readonly #tried: Tried;
-  readonly #url: string;
   readonly tap: Tap;
   running: Running;
-  private constructor(t: Ending, tried: Tried, url: string, tap: Tap, running: Running) {
+  private constructor(t: Ending, tried: Tried, tap: Tap, running: Running) {
     this.#t = t;
     this.#tried = tried;
-    this.#url = url;
     this.tap = tap;
     this.running = running;
   }
   static async open(t: Ending, tried: Tried, { env = {} as Record<string, string> } = {}) {
     const url = await databaseFor(t, tried);
-    const tap = await tapped(t, url);
+    const tap = await tapped(t, url, () => jobsEnd(url, tried.longestWork));
     const running = await started(t, {
       ...{ file: tried.program, database: tap.url, env: { ...tried.env, ...env } },
     });
-    const stage = new Stage(t, tried, url, tap, running);
+    const stage = new Stage(t, tried, tap, running);
     await tried.firstUse?.by(stage.world);
     return stage;
   }
@@ -117,7 +115,6 @@ export class Stage {
           what: `${name} is done${when && `, ${when}`}. ${this.#story()}`,
         },
       });
-    await this.#jobsEnd();
     await this.tap.quiet();
     return look();
   }
@@ -138,26 +135,6 @@ export class Stage {
   #story() {
     return `The log of the server:\n${this.running.output().slice(-2000)}`;
   }
-  /** Jobs of `@agent-kit/database`, if there are any. Each has to end, and well. */
-  async #jobsEnd() {
-    const client = new pg.Client({ connectionString: this.#url });
-    await client.connect();
-    try {
-      const { rows } = await client.query("SELECT to_regclass('agent_jobs') IS NOT NULL AS is");
-      if (!rows[0]?.is) return;
-      const left = async () => {
-        const open = `SELECT count(*)::int AS n FROM agent_jobs WHERE state NOT IN ('completed', 'failed')`;
-        return (await client.query(open)).rows[0]?.n === 0;
-      };
-      await until(left, { within: this.#longest, what: "every job ends" });
-      const dead = await client.query(
-        "SELECT queue_name AS job FROM agent_jobs WHERE state = 'failed'",
-      );
-      assert.deepEqual(dead.rows, [], "These jobs gave up.");
-    } finally {
-      await client.end();
-    }
-  }
 }
 
 /**
@@ -168,6 +145,26 @@ export async function caught(trap: Armed, call: Promise<unknown>, name: string, 
   await Promise.race([trap.hit, call.then(() => pause(LATEST))]);
   trap.disarm();
   assert(trap.isHit(), `${name} did not come to ${nameOf(place)} this time.`);
+}
+/** Jobs of `@agent-kit/database`, if there are any. Each has to end, and well. */
+async function jobsEnd(url: string, longest = LONGEST_WORK) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    const { rows } = await client.query("SELECT to_regclass('agent_jobs') IS NOT NULL AS is");
+    if (!rows[0]?.is) return;
+    const left = async () => {
+      const open = `SELECT count(*)::int AS n FROM agent_jobs WHERE state NOT IN ('completed', 'failed')`;
+      return (await client.query(open)).rows[0]?.n === 0;
+    };
+    await until(left, { within: longest, what: "every job ends" });
+    const dead = await client.query(
+      "SELECT queue_name AS job FROM agent_jobs WHERE state = 'failed'",
+    );
+    assert.deepEqual(dead.rows, [], "These jobs gave up.");
+  } finally {
+    await client.end();
+  }
 }
 /** A new database on the server of the tests. */
 export async function databaseFor(t: Ending, { database }: Tried): Promise<string> {
