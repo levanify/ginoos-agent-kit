@@ -191,10 +191,7 @@ const queueOf = <Payload>({ name, payload, tries, wait }: Job<Payload>) =>
 
 export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/database/Jobs") {
   /** Needs `JOBS_STEP` among the steps of the product. */
-  static readonly layer = ({
-    keepDone,
-    keepDead,
-  }: JobsOptions = {}): Layer.Layer<
+  static readonly layer = ({ keepDone, keepDead }: JobsOptions = {}): Layer.Layer<
     Jobs | PersistedQueue.PersistedQueueFactory,
     never,
     Database | SqlClient.SqlClient

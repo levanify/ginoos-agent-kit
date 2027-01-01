@@ -6,7 +6,15 @@ import { keep } from "./keep.ts";
 import { LONGEST_CLOCK, Places, type Wait, waitedTooLong } from "./waiting.ts";
 
 export type Value =
-  string | number | bigint | boolean | null | Date | Uint8Array | string[] | number[];
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | Date
+  | Uint8Array
+  | string[]
+  | number[];
 /**
  * Extensions of the built-in database, such as `{ vector }`. On a server, a migration makes them. Not the type of
  * PGlite: its declarations have errors in a program without `skipLibCheck`, and those of every product lead to ours.

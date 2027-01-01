@@ -172,8 +172,10 @@ export interface ProductAbout<
   /** The last word on the result of a tool. */
   readonly result?: (made: ToolResult, reply: Reply<unknown>, action: AnyAction) => ToolResult;
 }
-export interface Product<R, Name extends string = string>
-  extends Omit<ProductAbout<readonly Action<R, Name>[], R, R, R, R, R, R>, "tool" | "refusals"> {
+export interface Product<R, Name extends string = string> extends Omit<
+  ProductAbout<readonly Action<R, Name>[], R, R, R, R, R, R>,
+  "tool" | "refusals"
+> {
   readonly refusals: Refusals;
   /** Each action with its tool, except those that are only for HTTP. */
   readonly tools: readonly { readonly tool: Tool; readonly action: Action<R> }[];

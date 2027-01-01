@@ -130,7 +130,7 @@ async function startSuite(port, close) {
     // Access gives a follower only what is 30 seconds old, so that none is passed by.
     world.ports.clock = new Date(world.ports.clock.getTime() + 31_000);
     const all = [];
-    for (let after; ; ) {
+    for (let after; ;) {
       const page = await world.operate("actions", { organization: org, after });
       if (!page.actions.length) return all;
       all.push(...page.actions);

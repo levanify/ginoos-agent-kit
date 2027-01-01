@@ -9,4 +9,9 @@ export const liveWith = <E, E2>(
   origin: string,
   database: Layer.Layer<Database, E>,
   people: Layer.Layer<People, E2>,
-) => Layer.mergeAll(Store.layer.pipe(Layer.provide(database)), Layer.succeed(Site, { origin }), people);
+) =>
+  Layer.mergeAll(
+    Store.layer.pipe(Layer.provide(database)),
+    Layer.succeed(Site, { origin }),
+    people,
+  );

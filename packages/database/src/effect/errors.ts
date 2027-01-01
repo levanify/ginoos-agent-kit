@@ -112,7 +112,11 @@ export class SerializationFailure extends Schema.TaggedError<SerializationFailur
 }
 /** What any statement can fail with. */
 export type DatabaseError =
-  DatabaseUnavailable | UniqueViolation | ConstraintViolation | LockTimeout | SerializationFailure;
+  | DatabaseUnavailable
+  | UniqueViolation
+  | ConstraintViolation
+  | LockTimeout
+  | SerializationFailure;
 /** For the errors that an action or a route lists. */
 export const DatabaseErrors = [
   DatabaseUnavailable,

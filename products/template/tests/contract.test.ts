@@ -50,8 +50,12 @@ test("Kit can start, find and open a note, and only the panel sees what is meant
   const opened = await client.callTool({ name: tool, arguments: given });
   assert.deepEqual(opened._meta?.kit, { writable: true });
   const reader = await connect(read);
-  assert.deepEqual((await reader.callTool({ name: tool, arguments: given }))._meta?.kit, { writable: false });
-  const hidden = tools.filter(({ _meta }) => JSON.stringify(_meta?.ui)?.includes('"visibility":["app"]'));
+  assert.deepEqual((await reader.callTool({ name: tool, arguments: given }))._meta?.kit, {
+    writable: false,
+  });
+  const hidden = tools.filter(({ _meta }) =>
+    JSON.stringify(_meta?.ui)?.includes('"visibility":["app"]'),
+  );
   assert.deepEqual(
     hidden.map(({ name }) => name),
     ["view_note"],
@@ -62,9 +66,15 @@ test("an unknown tool or panel, and a call that makes no sense, are refused", as
   const { connect, key, people } = await setup(t);
   const client = await connect(key);
   await assert.rejects(client.callTool({ name: "delete_note", arguments: {} }), /no such tool/);
-  await assert.rejects(client.readResource({ uri: "ui://agent-notes/old.html" }), /no such resource/);
+  await assert.rejects(
+    client.readResource({ uri: "ui://agent-notes/old.html" }),
+    /no such resource/,
+  );
   assert.deepEqual(people.actions, []);
-  const answer = await client.callTool({ name: "read_note", arguments: { note: "my secret title" } });
+  const answer = await client.callTool({
+    name: "read_note",
+    arguments: { note: "my secret title" },
+  });
   assert.match(JSON.stringify(answer.content), /Refused \(invalid\)/);
   assert.partialDeepStrictEqual(people.actions, [
     { action: "read_note", outcome: "refused", item: undefined },

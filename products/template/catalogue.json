@@ -84,7 +84,9 @@
     "GET /api/:organization/notes/:note/view": [
       "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once if an agent chose it"
     ],
-    "GET /api/me": ["tests/server.test.ts: a person learns who they are and how to connect an agent"],
+    "GET /api/me": [
+      "tests/server.test.ts: a person learns who they are and how to connect an agent"
+    ],
     "GET /healthz": ["tests/server.test.ts: it is healthy only while it can read"],
     "ALL /mcp": [
       "tests/actions.test.ts: works the same over MCP, HTTP and the page, and is reported once if an agent chose it"

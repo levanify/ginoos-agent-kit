@@ -1,6 +1,19 @@
 /** Reading and changing notes. */
-import { type Check, Principal, ROLES, Role, roleFrom, type Share } from "@agent-access/client/effect";
-import { Database, type DatabaseError, once, printOf, type Receipts } from "@agent-kit/database/effect";
+import {
+  type Check,
+  Principal,
+  ROLES,
+  Role,
+  roleFrom,
+  type Share,
+} from "@agent-access/client/effect";
+import {
+  Database,
+  type DatabaseError,
+  once,
+  printOf,
+  type Receipts,
+} from "@agent-kit/database/effect";
 import { Invalid, NotAllowed, newId } from "@agent-kit/product/effect";
 import { Context, DateTime, Effect, Layer, Result, Schema } from "effect";
 import { Actor } from "./actor.ts";
@@ -35,7 +48,9 @@ const make = Effect.gen(function* () {
     const rows = rowsOf.about(organization, id);
     const role = roleFrom(yield* sharesOf({ rows }), identity, { sharePublicly: false });
     if (!role)
-      return yield* new NoteNotFound({ message: "There is no such note, or it is not shared with you." });
+      return yield* new NoteNotFound({
+        message: "There is no such note, or it is not shared with you.",
+      });
     if (ROLES.indexOf(role) < ROLES.indexOf(least))
       return yield* new NotAllowed({
         message: `This needs the role ${least}.`,
@@ -43,19 +58,28 @@ const make = Effect.gen(function* () {
       });
     return { id, role, rows } satisfies Opened;
   });
-  type Work<Input extends unknown[], T, E> = (opened: Opened, ...input: Input) => Effect.Effect<T, E, Actor>;
+  type Work<Input extends unknown[], T, E> = (
+    opened: Opened,
+    ...input: Input
+  ) => Effect.Effect<T, E, Actor>;
   type About<Input extends unknown[], T, E> = (
     id: NoteId,
     ...input: Input
   ) => Effect.Effect<T, E | Refused, Actor>;
   /** What needs `least` and changes nothing. */
   const reads =
-    <Input extends unknown[], T, E>(least: typeof Role.Type, work: Work<Input, T, E>): About<Input, T, E> =>
+    <Input extends unknown[], T, E>(
+      least: typeof Role.Type,
+      work: Work<Input, T, E>,
+    ): About<Input, T, E> =>
     (id, ...input) =>
       Effect.flatMap(access(id, least), (opened) => work(opened, ...input));
   /** What needs `least` and writes: all of it is saved, or nothing, and one change of a note at a time. */
   const changes =
-    <Input extends unknown[], T, E>(least: typeof Role.Type, work: Work<Input, T, E>): About<Input, T, E> =>
+    <Input extends unknown[], T, E>(
+      least: typeof Role.Type,
+      work: Work<Input, T, E>,
+    ): About<Input, T, E> =>
     (id, ...input) =>
       db.transaction(reads(least, work)(id, ...input), { lock: `note:${id}` });
 
@@ -75,7 +99,8 @@ const make = Effect.gen(function* () {
       revision,
     );
     return (
-      found ?? (yield* new Invalid({ message: "There is no such revision.", next: "Look at the history." }))
+      found ??
+      (yield* new Invalid({ message: "There is no such revision.", next: "Look at the history." }))
     );
   });
   /** Saves a new revision. Earlier ones stay as they are. */
@@ -145,7 +170,11 @@ const make = Effect.gen(function* () {
       Effect.provideService(Database, db),
       Effect.catchTag(
         "ChangeIdReused",
-        () => new Invalid({ message: "This changeId belongs to another change.", next: "Take a new one." }),
+        () =>
+          new Invalid({
+            message: "This changeId belongs to another change.",
+            next: "Take a new one.",
+          }),
       ),
     );
   });
@@ -179,7 +208,9 @@ const make = Effect.gen(function* () {
       const { organization, person, principals } = yield* Actor;
       const principal = Principal.make(`member:${organization}:${person.id}`);
       if (!principals.includes(principal))
-        return yield* new NotAllowed({ message: "Only members of the organization can add to it." });
+        return yield* new NotAllowed({
+          message: "Only members of the organization can add to it.",
+        });
       const work = Effect.gen(function* () {
         const id = NoteId.make(yield* newId);
         const rows = rowsOf.about(organization, id);
@@ -203,8 +234,15 @@ const make = Effect.gen(function* () {
     ),
     edit: changes(
       "editor",
-      Effect.fn("Store.edit")(function* (opened: Opened, revision: number, edits: Partial<Content>) {
-        return yield* save(opened, revision + 1, { ...(yield* unchanged(opened, revision)), ...edits });
+      Effect.fn("Store.edit")(function* (
+        opened: Opened,
+        revision: number,
+        edits: Partial<Content>,
+      ) {
+        return yield* save(opened, revision + 1, {
+          ...(yield* unchanged(opened, revision)),
+          ...edits,
+        });
       }),
     ),
     add: changes("editor", (opened, text: string, changeId?: string) => {

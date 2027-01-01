@@ -46,7 +46,8 @@ for (const [name, [least, call]] of Object.entries(methods))
     const as = open(t);
     for (const role of [null, ...ROLES]) {
       const { id } = await as(alice, (store) => store.create(plan));
-      if (role) await as(alice, (store) => store.share(id, { principal: "member:studio:bob", role }));
+      if (role)
+        await as(alice, (store) => store.share(id, { principal: "member:studio:bob", role }));
       const attempt = as(bob, (store) => call(store, id));
       if (!role) await assert.rejects(attempt, { status: 404 });
       else if (ROLES.indexOf(role) < ROLES.indexOf(least))
@@ -65,7 +66,10 @@ test("lists what is shared with somebody in one organization, once", async (t) =
   await as(alice, (store) => store.share(id, { principal: "organization:studio", role: "viewer" }));
   const titles = async (who: ActorShape, text = "") =>
     (await as(who, (store) => store.list(text))).notes.map(({ title }) => title);
-  const colleague: ActorShape = { ...alice, principals: [...alice.principals, "organization:studio"] };
+  const colleague: ActorShape = {
+    ...alice,
+    principals: [...alice.principals, "organization:studio"],
+  };
   assert.deepEqual(await titles(colleague), ["Plan"]);
   assert.deepEqual(await titles(actor("Alice", "other")), ["Elsewhere"]);
   assert.deepEqual(await titles(bob), []);
@@ -87,8 +91,11 @@ test("lists everything, in parts, also what was changed at the same moment", asy
     const made = yield* Effect.replicateEffect(store.create(plan), 65);
     const found: string[] = [];
     const parts: number[] = [];
-    for (let after: string | null = ""; after !== null; ) {
-      const { notes, next }: Effect.Success<ReturnType<Notes["list"]>> = yield* store.list("plan", after);
+    for (let after: string | null = ""; after !== null;) {
+      const { notes, next }: Effect.Success<ReturnType<Notes["list"]>> = yield* store.list(
+        "plan",
+        after,
+      );
       found.push(...notes.map(({ id }) => id));
       parts.push(notes.length);
       after = next;
@@ -174,7 +181,9 @@ test("a changeId is for one change of one connection, and gives nothing after ac
   assert.notEqual((await make(bob, plan, "one")).id, first.id);
   assert.notEqual((await make(alice, plan)).id, (await make(alice, plan)).id);
 
-  await as(alice, (store) => store.share(first.id, { principal: "member:studio:bob", role: "editor" }));
+  await as(alice, (store) =>
+    store.share(first.id, { principal: "member:studio:bob", role: "editor" }),
+  );
   await as(bob, (store) => store.add(first.id, "Two", "two"));
   await as(alice, (store) => store.unshare(first.id, "member:studio:bob"));
   await assert.rejects(
@@ -185,7 +194,9 @@ test("a changeId is for one change of one connection, and gives nothing after ac
 
 test("a note that would be too long is refused, and nothing is saved", async (t) => {
   const as = open(t);
-  const made = await as(alice, (store) => store.create({ title: "Long", body: "x".repeat(20_000) }));
+  const made = await as(alice, (store) =>
+    store.create({ title: "Long", body: "x".repeat(20_000) }),
+  );
   await assert.rejects(
     as(alice, (store) => store.add(made.id, "y", "one")),
     { code: "invalid" },

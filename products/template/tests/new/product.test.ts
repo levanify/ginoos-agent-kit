@@ -57,7 +57,11 @@ for (const [name, item, ...options] of [
     for (const path of files) {
       if (!path || /^(vendor|LICENSE)/.test(path) || !existsSync(join(folder, path))) continue;
       const text = readFileSync(join(folder, path), "utf8");
-      assert.doesNotMatch(text, /(?<![a-z])notes?(?![a-z])|Notes?(?![a-z])|only-template|pnpm new/, path);
+      assert.doesNotMatch(
+        text,
+        /(?<![a-z])notes?(?![a-z])|Notes?(?![a-z])|only-template|pnpm new/,
+        path,
+      );
       if (options.length) assert.doesNotMatch(text, /4700/, path);
     }
     const contract = JSON.parse(readFileSync(join(folder, "tests/released/contract.json"), "utf8"));

@@ -23,7 +23,9 @@ const target = { ...id, revision: Revision };
 /** Something that adds takes one, so that a call whose answer got lost can be sent again and happens once. */
 const changeId = Schema.optional(
   Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(128)),
-).annotate({ description: "Choose one for each change. Send the same again if the answer got lost." });
+).annotate({
+  description: "Choose one for each change. Send the same again if the answer got lost.",
+});
 /** What everything about one note can refuse. */
 const aboutNote = [NoteNotFound, Kit.NotAllowed] as const;
 
@@ -58,12 +60,10 @@ export const actions = [
     errors: [],
     run: Effect.fnUntraced(function* ({ text, after }) {
       const found = yield* (yield* Store).list(text, after);
-      const items = found.notes.map(
-        ({ id, title, updated }): KitItem => ({
-          ...{ id, title, type: "note", at: updated },
-          open: { tool: "read_note", arguments: { note: id } },
-        }),
-      );
+      const items = found.notes.map(({ id, title, updated }): KitItem => ({
+        ...{ id, title, type: "note", at: updated },
+        open: { tool: "read_note", arguments: { note: id } },
+      }));
       return Kit.reply(found, { items });
     }),
   }),
@@ -72,7 +72,11 @@ export const actions = [
     path: "/notes",
     description: "Start a note. Only its owner sees it until they share it on its page.",
     scope: "write",
-    input: { title: Title.pipe(Kit.withDefault("Untitled")), body: Body.pipe(Kit.withDefault("")), changeId },
+    input: {
+      title: Title.pipe(Kit.withDefault("Untitled")),
+      body: Body.pipe(Kit.withDefault("")),
+      changeId,
+    },
     kit: { start: "New note", retry: "key" },
     answer: Linked,
     errors: [...aboutNote, Kit.Invalid],
@@ -112,13 +116,17 @@ export const actions = [
       const store = yield* Store;
       const writable = yield* mayWrite(note);
       const history = yield* store.history(note);
-      return Kit.reply({ ...(yield* linked(yield* store.read(note))), history, writable }, { writable });
+      return Kit.reply(
+        { ...(yield* linked(yield* store.read(note))), history, writable },
+        { writable },
+      );
     }),
   }),
   Kit.action({
     name: "edit_note",
     path: "/notes/:note/edits",
-    description: "Replace the title or the text of the revision that you read. What you leave out stays.",
+    description:
+      "Replace the title or the text of the revision that you read. What you leave out stays.",
     scope: "write",
     destructive: true,
     input: { ...target, title: Schema.optionalKey(Title), body: Schema.optionalKey(Body) },
