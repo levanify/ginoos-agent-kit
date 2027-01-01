@@ -1,3 +1,24 @@
+# v0.5.1 · What was cut off says so
+
+1 January 2027
+
+**Upgrade:** stop CRM and start the new version. Nothing has to be set and the database does not change, so you can go back to v0.5.0 in the same way.
+
+## What breaks, and what to do
+
+Only for programs that serve CRM themselves and close its database:
+
+- A request that had begun and is cut off by closing gets 503 with the code `stopped` and "It may have been saved", and no longer `closed` with "Try again soon". Look whether it was saved, or send it again with the same key. A request that comes after closing gets `closed`, as before.
+- The log has one line for each request that was cut off, and one for the first that came too late. In v0.5.0 each later one had a line as well. The words are others: `was cut` and `was refused` in place of `was not answered`.
+
+## What is better
+
+- A call over MCP that is cut off gets this as an answer with its ID, so the agent that waits for it knows which call it was.
+
+## Known limits
+
+- If such a call is cut off before CRM has read it, the answer is the 503 without an ID. With the built-in database that happens when another change holds it up, because there is one connection for everything.
+
 # v0.5.0 · Written with Effect
 
 1 January 2027
