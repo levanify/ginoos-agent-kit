@@ -125,8 +125,10 @@ const make = Effect.gen(function* () {
       yield* Effect.fromResult(requireScope(actor, "write"));
       const home = yield* Effect.fromResult(homeFor(actor, input.organization));
       const name = yield* Effect.fromResult(checkName(input.name));
-      if (input.slug !== undefined)
-        return yield* insert(actor, home, name, yield* Effect.fromResult(checkSlug(input.slug)));
+      if (input.slug !== undefined) {
+        const slug = yield* Effect.fromResult(checkSlug(input.slug));
+        return yield* insert(actor, home, name, slug);
+      }
       for (const slug of slugsFor(name)) {
         const site = yield* insert(actor, home, name, slug).pipe(
           Effect.catchTag("Conflict", () => Effect.succeed(null)),

@@ -275,10 +275,11 @@ export const dataTools = {
     run: Effect.fnUntraced(function* ({ site: ref, source }, agent) {
       const site = yield* openSite(ref, "editor");
       const status = yield* (yield* Sources).refresh(agent, site.id, source);
+      const config = yield* Settings;
       const next = {
         ok: "Read the result with query_data.",
         failed: "Correct the source in site.json, publish, and refresh again.",
-        waiting: `It needs a secret that only a person can enter: ${consoleUrl(yield* Settings, site.id)}`,
+        waiting: `It needs a secret that only a person can enter: ${consoleUrl(config, site.id)}`,
         never_run: "Try again in a moment.",
       }[status.state];
       return {

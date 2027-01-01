@@ -17,7 +17,7 @@ import { handleConsole as consoleDoor } from "../src/console/index.tsx";
 import * as contracts from "../src/contracts.ts";
 import { dataLayer, purgeSiteData as purgeSite } from "../src/data/index.ts";
 import { limitStrangers as limit, withinLimits as within } from "../src/data/limits.ts";
-import { MIGRATIONS, migrate as migrateSteps, type Schema } from "../src/db/schema.ts";
+import { MIGRATIONS, migrate as migrateSteps, type Schema as DbSchema } from "../src/db/schema.ts";
 import { isSiteError, type SiteError } from "../src/errors.ts";
 import { handle } from "../src/http/index.ts";
 import { hashToken as hash, hashBytes as hashOf } from "../src/ids.ts";
@@ -366,7 +366,7 @@ export const createActivity = (context: Context) =>
     (effect) => Effect.runPromise(Effect.provide(effect, supplied(context))),
   );
 
-export const migrate = (db: Sql, schema: Schema, migrations: string[][] = MIGRATIONS[schema]) =>
+export const migrate = (db: Sql, schema: DbSchema, migrations: string[][] = MIGRATIONS[schema]) =>
   Effect.runPromise(
     migrateSteps(
       lateSql(() => db),

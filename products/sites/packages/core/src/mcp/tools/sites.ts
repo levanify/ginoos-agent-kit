@@ -74,8 +74,10 @@ const siteDetails = Effect.fnUntraced(function* (site: SiteWithRole) {
   const editor = atLeast(site.role, "editor");
   const history = editor ? yield* sites.history(agent, site.id) : [];
   const status = editor ? yield* (yield* Sources).status(agent, site.id) : [];
-  const stats = version ? yield* (yield* Data).stats(yield* dataContext(site, version)) : [];
+  const context = version && (yield* dataContext(site, version));
+  const stats = context ? yield* (yield* Data).stats(context) : [];
   const approved = yield* sites.unchecked.approvedHosts(site.id);
+  const config = yield* Settings;
   const files = Object.entries(version ? version.files : {}).sort(([a], [b]) => (a < b ? -1 : 1));
   return {
     description: manifest?.description ?? "",
@@ -99,7 +101,7 @@ const siteDetails = Effect.fnUntraced(function* (site: SiteWithRole) {
       created_at: entry.createdAt,
       live: entry.live,
     })),
-    console_url: consoleUrl(yield* Settings, site.id),
+    console_url: consoleUrl(config, site.id),
   };
 });
 

@@ -398,7 +398,10 @@ const make = Effect.gen(function* () {
         archive.entries,
         Effect.fnUntraced(function* ({ place, bytes: read }) {
           const bytes = yield* read;
-          if (place.kind === "file") files.set(place.path, yield* entryOf(bytes));
+          if (place.kind === "file") {
+            const entry = yield* entryOf(bytes);
+            files.set(place.path, entry);
+          }
           if (isManifest(place)) texts.manifest = new TextDecoder().decode(bytes);
           if (place.kind === "info") texts.info = new TextDecoder().decode(bytes);
           if (place.kind === "data")

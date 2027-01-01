@@ -34,8 +34,10 @@ export const readFolder = Effect.fn("readFolder")(function* (folder: string) {
         const path = relative(folder, full).split(sep).join("/");
         if (isHidden(path)) continue;
         if (entry.isDirectory()) yield* walk(full);
-        else if (entry.isFile()) files.set(path, yield* onDisk(() => readFile(full)));
-        else if (entry.isSymbolicLink()) links.push(path);
+        else if (entry.isFile()) {
+          const bytes = yield* onDisk(() => readFile(full));
+          files.set(path, bytes);
+        } else if (entry.isSymbolicLink()) links.push(path);
       }
     });
   yield* walk(folder);

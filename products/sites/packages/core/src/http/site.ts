@@ -295,13 +295,11 @@ const report = Effect.fnUntraced(function* (visit: Visit) {
   yield* Effect.fromResult(requireSameOrigin(request, origin));
   const form = yield* readBody(() => request.text());
   const reason = new URLSearchParams(form).get("reason")?.trim().slice(0, 500);
-  if (reason)
-    yield* (yield* Sites).unchecked.report(
-      site.id,
-      user ?? { kind: "visitor", visitorId: newId("reporter") },
-      { reason, path },
-      yield* addressKey(visit),
-    );
+  if (reason) {
+    const from = yield* addressKey(visit);
+    const reporter = user ?? { kind: "visitor", visitorId: newId("reporter") };
+    yield* (yield* Sites).unchecked.report(site.id, reporter, { reason, path }, from);
+  }
   return page({
     status: 200,
     title: "Thank you",

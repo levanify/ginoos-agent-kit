@@ -161,10 +161,8 @@ const make = Effect.gen(function* () {
       const message = yield* storeResponse(manifest, source, claimed, response);
       return { state: "ok", message };
     });
-    const { state, message } = yield* outcomeOf(
-      `Source ${name} of ${siteId} failed`,
-      yield* Effect.exit(attempt),
-    );
+    const exit = yield* Effect.exit(attempt);
+    const { state, message } = yield* outcomeOf(`Source ${name} of ${siteId} failed`, exit);
     if (state !== "waiting" && containsSecret(message, sent))
       return { state, message: "The details are left out because they contain a secret." };
     return { state, message };

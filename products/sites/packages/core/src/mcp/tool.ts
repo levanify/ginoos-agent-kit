@@ -195,7 +195,8 @@ export function siteKey(
 export const openSite = Effect.fnUntraced(function* (key: string, minimum?: Role) {
   const config = yield* Settings;
   const id = yield* Effect.fromResult(siteKey(config, key));
-  const site = yield* (yield* Sites).get(yield* Agent, id, minimum);
+  const agent = yield* Agent;
+  const site = yield* (yield* Sites).get(agent, id, minimum);
   yield* isAbout(site.id);
   return site;
 });

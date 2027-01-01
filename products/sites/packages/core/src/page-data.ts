@@ -76,7 +76,10 @@ export const readData = Effect.fnUntraced(function* (ctx: DataContext, url: URL)
       "not_found",
       "Use /_sites/data/{collection} or /_sites/data/{collection}/{id}.",
     );
-  if (id !== undefined) return forPage(ctx.membership, yield* service.get(ctx, collection, id));
+  if (id !== undefined) {
+    const found = yield* service.get(ctx, collection, id);
+    return forPage(ctx.membership, found);
+  }
   if (url.searchParams.has("revision"))
     return { revision: yield* service.revision(ctx, collection) };
   const query = yield* Effect.fromResult(

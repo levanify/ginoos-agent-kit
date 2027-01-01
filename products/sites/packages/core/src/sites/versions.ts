@@ -236,8 +236,8 @@ const make = Effect.gen(function* () {
       const content =
         "content" in change
           ? change.content
-          : yield* Effect.fromResult(
-              applyEdits(path, yield* readFile(siteId, current as FileEntry), change.edits, budget),
+          : yield* Effect.flatMap(readFile(siteId, current as FileEntry), (before) =>
+              Effect.fromResult(applyEdits(path, before, change.edits, budget)),
             );
       const bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;
       const hash = yield* hashBytes(bytes);
@@ -348,15 +348,14 @@ const make = Effect.gen(function* () {
         );
       const { manifest, files } = yield* version(site.id, number);
       if (managed)
-        for (const [path, entry] of Object.entries(files))
-          if (
-            path.includes(PRIVATE_REFERENCE) ||
-            new TextDecoder().decode(yield* readFile(site.id, entry)).includes(PRIVATE_REFERENCE)
-          )
+        for (const [path, entry] of Object.entries(files)) {
+          const bytes = path.includes(PRIVATE_REFERENCE) ? null : yield* readFile(site.id, entry);
+          if (!bytes || new TextDecoder().decode(bytes).includes(PRIVATE_REFERENCE))
             return yield* refuse(
               "invalid",
               "Remove private Agent Kit references before publishing.",
             );
+        }
       const date = yield* now;
       const at = date.toISOString();
       yield* guarded(

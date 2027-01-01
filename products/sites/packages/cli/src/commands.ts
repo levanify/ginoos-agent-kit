@@ -326,8 +326,10 @@ export const importSite = Effect.fn("importSite")(function* (
         `${path} already has documents in "${options.collection}", and this would replace them. Give another name with --collection, or import without --data.`,
       );
     const text = yield* readText(options.data);
-    const now = DateTime.formatIso(yield* DateTime.now);
-    const documents = yield* Effect.fromResult(toDocuments(basename(options.data), text, now));
+    const now = yield* DateTime.now;
+    const documents = yield* Effect.fromResult(
+      toDocuments(basename(options.data), text, DateTime.formatIso(now)),
+    );
     data.set(options.collection, documents);
     ({ files, added } = withCollection(files, options.collection));
   }

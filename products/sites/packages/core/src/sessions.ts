@@ -57,7 +57,8 @@ const make = Effect.gen(function* () {
     user: Effect.fn("Sessions.user")(function* (siteId, token) {
       const session = yield* find("session", siteId, token);
       const row = yield* first<{ person: string }>(control, session);
-      const identity = row && (yield* recall(people, row.person, yield* now));
+      const at = yield* now;
+      const identity = row && (yield* recall(people, row.person, at));
       return identity && asUser(identity);
     }),
 

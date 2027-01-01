@@ -38,7 +38,8 @@ export const pack = Effect.fn("pack")(function* ({ files, info, data }: Archive)
   const entries: Files = new Map(files);
   if (info || data.size) {
     entries.clear();
-    entries.set(ARCHIVE.info, info ?? newInfo(files, DateTime.formatIso(yield* DateTime.now)));
+    const now = yield* DateTime.now;
+    entries.set(ARCHIVE.info, info ?? newInfo(files, DateTime.formatIso(now)));
     for (const [path, bytes] of files) entries.set(ARCHIVE.files + path, bytes);
     for (const [collection, bytes] of data)
       for (const [index, part] of split(bytes).entries())

@@ -68,7 +68,8 @@ export const makeActivity = Effect.gen(function* () {
     function* (siteId, actor, action, detail) {
       const site = yield* access.find(siteId);
       const role = site && roleIn(site, actor);
-      yield* run(control, [logged(siteId, yield* nowText, attribute(actor, role), action, detail)]);
+      const at = yield* nowText;
+      yield* run(control, [logged(siteId, at, attribute(actor, role), action, detail)]);
     },
   );
 

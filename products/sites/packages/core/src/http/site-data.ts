@@ -55,13 +55,12 @@ const write = Effect.fnUntraced(function* (visit: Visit, context: (actor: Actor)
     { ...context(actor), address: yield* addressKey(visit) },
     writes,
   );
+  const config = yield* Settings;
   return json(
     written,
     200,
     newCookie
-      ? {
-          "set-cookie": setCookie(yield* Settings, VISITOR, newCookie, VISITOR_COOKIE_SECONDS),
-        }
+      ? { "set-cookie": setCookie(config, VISITOR, newCookie, VISITOR_COOKIE_SECONDS) }
       : {},
   );
 });
