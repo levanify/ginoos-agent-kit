@@ -1,6 +1,6 @@
 /**
- * This product with the real Agent Access and Agent Kit, as agents use it: `pnpm test:kit`. Needs agent-kit and
- * agent-access-sdk next to this folder, both installed. Not a part of `check`.
+ * This product with the real Agent Access and Agent Kit, as agents use it: `pnpm test:kit`. Not a part of
+ * `check`.
  */
 import assert from "node:assert/strict";
 import { layerFrom } from "@agent-access/client/effect";

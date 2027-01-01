@@ -11,7 +11,6 @@
   "files": [
     "src",
     "public",
-    "vendor",
     ".env.example"
   ],
   "scripts": {
@@ -28,13 +27,13 @@
     "test": "node --test 'tests/*.test.ts'",
     "test:browser": "node --test 'tests/browser/*.test.ts'",
     "test:update": "UPDATE_CONTRACT=1 node --test tests/contract.test.ts tests/schema.test.ts",
-    "test:kit": "../../node_modules/.bin/tsx --tsconfig ../../../agent-access-sdk/tsconfig.json pilot/kit.mjs",
+    "test:kit": "../../node_modules/.bin/tsx --tsconfig ../access/tsconfig.json pilot/kit.mjs",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-notes ../.. && scripts/image.sh agent-notes",
     "test:nightly": "RUNS=100 pnpm test && pnpm audit --prod --audit-level high"
   },
   "dependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@effect/platform-node": "4.2.3",

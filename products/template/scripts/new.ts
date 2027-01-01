@@ -84,7 +84,7 @@ rmSync("tests/released/contract.json");
 rmSync("evals/baselines", { recursive: true });
 writeFileSync("tests/released/steps.json", "[]\n");
 
-const kept = /^(vendor\/|LICENSE$)/;
+const kept = /^LICENSE$/;
 for (const path of files) {
   if (!path || kept.test(path) || !existsSync(path)) continue;
   const before = readFileSync(path, "utf8");

@@ -85,7 +85,10 @@ test("a change in shared code checks Kit and whoever uses it, also through anoth
   assert.deepEqual(hit(["packages/words/src/a.ts"]), [".", "products/crm", "products/tables"]);
 });
 test("a change in Kit checks Kit", () => {
-  assert.deepEqual(hit(["src/calls.ts", "README.md", "scripts/plugins.ts"]), ["."]);
+  assert.deepEqual(
+    hit(["src/calls.ts", "README.md", "scripts/plugins.ts", ".claude-plugin/marketplace.json"]),
+    ["."],
+  );
 });
 test("a change in what runs everything runs everything, also in a file that nobody thought of", () => {
   for (const path of [
