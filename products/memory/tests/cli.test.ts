@@ -1,8 +1,8 @@
 /** The program itself, started and stopped as a person would, in a home folder of its own. */
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
-import { createServer } from 'node:net';
+import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, expect, test } from 'vitest';
@@ -350,6 +350,34 @@ it('with Agent Access, sends agents there to sign in and tells it everything bef
     expect(await ended).toBe(0);
     expect(told).toMatchObject([{ action: 'recall', outcome: 'ok' }]);
   } finally { server.kill('SIGKILL'); access.close(); }
+});
+
+const ended = (server: ChildProcess) => new Promise((done) => { server.once('exit', (code, signal) => done(code ?? signal)); });
+it('stops cleanly when it is told to in the moment in which it says that it runs', async ({ here: { env }, expect }) => {
+  // It stops itself, which is sooner than anybody else can.
+  const atOnce = `
+    const write = process.stderr.write;
+    process.stderr.write = function (text, ...more) {
+      const written = write.call(this, text, ...more);
+      if (String(text).includes('agent-memory is running at')) process.kill(process.pid, 'SIGTERM');
+      return written;
+    };`;
+  const server = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(atOnce)}`, cli, 'serve'], { env: { ...env, PORT: await freePort() } });
+  try { expect(await ended(server)).toBe(0); } finally { server.kill('SIGKILL'); }
+});
+
+it('stops cleanly while it still waits for its database', async ({ here: { env }, expect }) => {
+  const silent = createServer().listen(0, '127.0.0.1');
+  await new Promise((done) => { silent.once('listening', done); });
+  const asked = new Promise<Socket>((done) => { silent.once('connection', done); });
+  const server = spawn(process.execPath, [cli, 'serve'], { env: { ...env, PORT: await freePort(), AGENT_MEMORY_DATABASE_URL: `postgres://somebody@127.0.0.1:${(silent.address() as { port: number }).port}/memory` } });
+  try {
+    const socket = await asked;
+    const end = ended(server);
+    server.kill('SIGTERM');
+    expect(await end).toBe(0);
+    socket.destroy();
+  } finally { server.kill('SIGKILL'); silent.close(); }
 });
 
 test('a program with memory inside ends by itself, also when it never closes it', async () => {
