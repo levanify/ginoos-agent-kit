@@ -80,7 +80,6 @@ export function GroupHeading({
       aria-rowindex={rowAt}
       style={style}
     >
-      {/** oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the grid, which names its active cell */}
       <div
         role="gridcell"
         className="at-group-name"
