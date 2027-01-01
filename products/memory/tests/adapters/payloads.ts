@@ -14,8 +14,12 @@ export interface Scenario {
   /** The end of a subagent's work, where the host sends it to the same hook. */
   subagentStop?: Record<string, unknown>;
   /** Where the injected text is in the output, or null when the host cannot take any. */
-  injected: { start: (out: any) => unknown; prompt: ((out: any) => unknown) | null };
+  injected: { start: (out: unknown) => unknown; prompt: ((out: unknown) => unknown) | null };
 }
+
+/** What JSON holds at this place. */
+const inside = (value: unknown, ...path: (string | number)[]): unknown =>
+  path.reduce((at, key) => (at as Record<string | number, unknown>)[key], value);
 
 export const PROMPT = "When do we deploy?";
 export const ANSWER = "On Fridays.";
@@ -26,7 +30,7 @@ export function scenario(host: HostId, cwd: string): Scenario {
     writeFileSync(file, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
     return file;
   };
-  const context = (out: any) => out.hookSpecificOutput.additionalContext;
+  const context = (out: unknown) => inside(out, "hookSpecificOutput", "additionalContext");
 
   switch (host) {
     case "claude-code": {
@@ -153,7 +157,8 @@ export function scenario(host: HostId, cwd: string): Scenario {
         error: "",
         fullyIdle: true,
       };
-      const step = (out: any) => out.injectSteps[0].systemMessage.systemMessage;
+      const step = (out: unknown) =>
+        inside(out, "injectSteps", 0, "systemMessage", "systemMessage");
       return {
         events: {
           start: { ...base, lastUserInput: "", hookEventName: "SessionStart" },
@@ -218,7 +223,7 @@ export function scenario(host: HostId, cwd: string): Scenario {
           tool_output: "",
           cwd,
         },
-        injected: { start: (out) => out.additional_context, prompt: null },
+        injected: { start: (out) => inside(out, "additional_context"), prompt: null },
       };
     }
     case "gemini-cli": {
@@ -280,8 +285,9 @@ export function scenario(host: HostId, cwd: string): Scenario {
         },
         subagentStop: { ...stop, agentId: "sub" },
         injected: {
-          start: (out) => out.additionalContext,
-          prompt: (out) => out.modifiedTransformedPrompt.replace(`<now/>${PROMPT}\n\n`, ""),
+          start: (out) => inside(out, "additionalContext"),
+          prompt: (out) =>
+            (inside(out, "modifiedTransformedPrompt") as string).replace(`<now/>${PROMPT}\n\n`, ""),
         },
       };
     }

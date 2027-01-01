@@ -17,6 +17,13 @@ import { TEMPLATE } from "./template.js";
 
 export const origin = "http://localhost:7490";
 
+/** This time of the day, so many days back. */
+export const ago = (days: number): Date => {
+  const at = new Date();
+  at.setDate(at.getDate() - days);
+  return at;
+};
+
 export interface Input {
   writeSpace?: string;
   readSpaces?: string[];

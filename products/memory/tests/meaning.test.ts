@@ -2,7 +2,7 @@ import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { meaning } from "../src/core/meaning.js";
 import { days } from "../src/core/when.js";
-import { openTest } from "./helpers.js";
+import { ago, openTest } from "./helpers.js";
 
 const alike = (a: string, b: string) =>
   must(meaning(a)).reduce((sum, x, i) => sum + x * must(must(meaning(b))[i]), 0);
@@ -121,7 +121,6 @@ describe("days in a question", () => {
 
   it("brings back the work of a day even when no word matches", async () => {
     const a = await (await t.person()).connect("codex");
-    const ago = (n: number) => new Date(Date.now() - n * 86_400_000);
     await a.memory.ingest([
       {
         session: "s1",

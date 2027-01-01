@@ -86,11 +86,9 @@ it("what was replaced or forgotten in one project is not gone in another, by imp
   ).toEqual(["a Uses yarn", "b Uses pnpm", "c Uses pnpm"]);
   const q = await t.person();
   await q.owner.restore(await saved(p.owner));
-  expect((await q.owner.facts({ status: "active" })).facts.map((f) => f.project).sort()).toEqual([
-    "a",
-    "b",
-    "c",
-  ]);
+  expect(
+    (await q.owner.facts({ status: "active" })).facts.map((f) => String(f.project)).sort(),
+  ).toEqual(["a", "b", "c"]);
 });
 
 describe("an erased fact", () => {
@@ -376,7 +374,7 @@ it("an agent that may only write learns nothing of what is there", async () => {
       createdAt: expect.any(String),
       sources: [],
     });
-    expect(Date.now() - Date.parse(must(answers[i]).since)).toBeLessThan(60_000);
+    expect(Date.parse(must(answers[i]).since)).toBeGreaterThan(Date.parse(mine.since));
     await expect(memory.archive(must(answers[i]).id)).rejects.toThrow(
       "The user did not allow this agent to read their memory.",
     );

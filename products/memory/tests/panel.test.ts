@@ -73,7 +73,7 @@ async function pretended(
   look: (frame: FrameLocator) => Promise<void>,
 ): Promise<void> {
   const { client } = await connected();
-  await shown(await pageFor(client), ({ name, arguments: args }) => tools[name]!(args), look);
+  await shown(await pageFor(client), ({ name, arguments: args }) => must(tools[name])(args), look);
   await client.close();
 }
 const press = (frame: FrameLocator, name: string) =>

@@ -25,7 +25,7 @@ interface Example {
   /** What Ada gets for it. */
   gives: (world: World) => unknown;
   /** What is in her memory afterwards that was not there before. Left out: nothing has changed. */
-  then?: (world: World) => Promise<void>;
+  leaves?: (world: World) => Promise<void>;
   /** The second time there is nothing left to do it to. */
   once?: true;
 }
@@ -130,7 +130,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     needs: "write",
     call: (c) => c.ingest({ session: "n", turn: "1", user: "New words", assistant: "ok" }),
     gives: () => ({ stored: 1, duplicates: 0, erased: 0 }),
-    then: async ({ ada }) =>
+    leaves: async ({ ada }) =>
       expect((await ada.recall("new words")).items).toMatchObject([
         { text: expect.stringContaining("New words") },
       ]),
@@ -146,7 +146,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
         status: "active",
         trust: "confirmed",
       }),
-    then: async ({ ada }) =>
+    leaves: async ({ ada }) =>
       expect((await ada.listFacts({ q: "cats" })).facts).toMatchObject([{ text: "Has two cats" }]),
   },
   archive: {
@@ -155,7 +155,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     once: true,
     call: (c, w) => c.archive(w.fact.id),
     gives: (w) => expect.objectContaining({ id: w.fact.id, status: "archived" }),
-    then: async ({ ada, fact: { id } }) =>
+    leaves: async ({ ada, fact: { id } }) =>
       expect((await ada.recall("zebedee")).items.map((i) => i.id)).not.toContain(id),
   },
 
@@ -165,7 +165,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     call: (c, w) => c.updateFact(w.hidden.id, { status: "active" }),
     gives: (w) =>
       expect.objectContaining({ id: w.hidden.id, status: "active", trust: "confirmed" }),
-    then: async ({ ada, hidden }) =>
+    leaves: async ({ ada, hidden }) =>
       expect((await ada.listFacts()).facts.map((f) => f.id)).toContain(hidden.id),
   },
   eraseFact: {
@@ -174,7 +174,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     once: true,
     call: (c, w) => c.eraseFact(w.fact.id),
     gives: () => receipt(0, 1),
-    then: async ({ ada, fact: { id } }) => {
+    leaves: async ({ ada, fact: { id } }) => {
       await expect(ada.get(id)).rejects.toMatchObject({ status: 404 });
     },
   },
@@ -184,7 +184,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     once: true,
     call: (c, w) => c.eraseEvent(w.event.id),
     gives: () => receipt(1, 0),
-    then: async ({ ada, event: { id } }) => {
+    leaves: async ({ ada, event: { id } }) => {
       await expect(ada.get(id)).rejects.toMatchObject({ status: 404 });
     },
   },
@@ -194,7 +194,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     once: true,
     call: (c) => c.eraseSession("codex", "s"),
     gives: () => receipt(2, 0),
-    then: async ({ ada }) =>
+    leaves: async ({ ada }) =>
       expect((await ada.sessions()).sessions).toMatchObject([{ session: "old" }]),
   },
   clients: {
@@ -209,7 +209,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     needs: "person",
     call: (c, w) => c.updateClient(w.codex.id, { muted: true }),
     gives: (w) => expect.objectContaining({ id: w.codex.id, mutedAt: expect.any(String) }),
-    then: async ({ ada }) => expect((await ada.listFacts()).total).toBe(0),
+    leaves: async ({ ada }) => expect((await ada.listFacts()).total).toBe(0),
   },
   stats: {
     endpoint: "GET /v1/stats",
@@ -227,7 +227,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
     needs: "person",
     call: (c) => c.consolidate(),
     gives: () => ({ events: 3, facts: 1 }),
-    then: async ({ ada }) =>
+    leaves: async ({ ada }) =>
       expect((await ada.listFacts({ q: "lighthouse" })).facts).toMatchObject([
         { text: "Lives in a lighthouse" },
       ]),
@@ -259,7 +259,7 @@ const EXAMPLES: Record<keyof MemoryClient, Example> = {
         facts: [{ text: "Plays the oboe" }],
       }),
     gives: () => ({ stored: 1, duplicates: 0, erased: 0, facts: 1 }),
-    then: async ({ ada }) => {
+    leaves: async ({ ada }) => {
       expect([
         (await ada.listFacts({ q: "oboe" })).total,
         (await ada.sessions({ platform: "chatgpt" })).total,
@@ -340,15 +340,15 @@ const AGENTS = {
 } satisfies Record<string, { scopes: Scope[]; may: Example["needs"][] }>;
 
 describe.each(actions)("%s", (action) => {
-  const { needs, call, gives, then, once } = EXAMPLES[action];
+  const { needs, call, gives, leaves, once } = EXAMPLES[action];
 
   it("does what it says for the person, and nothing more the second time", async () => {
     const { ada, w } = await world();
     const before = await everything(ada);
     expect(await call(ada, w)).toEqual(gives(w));
-    if (then) await then(w);
+    if (leaves) await leaves(w);
     const after = await everything(ada);
-    if (then) expect(after).not.toEqual(before);
+    if (leaves) expect(after).not.toEqual(before);
     else expect(after).toEqual(before);
     if (once) await expect(call(ada, w)).rejects.toMatchObject({ status: 404 });
     else await call(ada, w);

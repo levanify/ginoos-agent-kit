@@ -6,14 +6,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { distillerFrom, embedderFrom, modelsFrom } from "../src/core/models.js";
 import { readProviders } from "../src/settings.js";
 
-const asked: { url: string; headers: Record<string, string>; body: any }[] = [];
+const asked: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = [];
 function answer(body: unknown, status = 200) {
   asked.length = 0;
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     asked.push({
       url,
       headers: init.headers as Record<string, string>,
-      body: JSON.parse(init.body as string),
+      body: JSON.parse(init.body as string) as Record<string, unknown>,
     });
     return new Response(JSON.stringify(body), { status });
   });

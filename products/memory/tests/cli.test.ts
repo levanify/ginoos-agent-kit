@@ -14,26 +14,22 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
+import { freePort as anyPort, must, until } from "@agent-kit/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { beforeAll, expect, test } from "vitest";
 import { connectionFor } from "../src/adapters/home.js";
 import { signIn } from "../src/client/index.js";
+import { holderOf } from "../src/core/lock-file.js";
 import { VERSION } from "../src/version.js";
 import { TEMPLATE } from "./template.js";
 
 const root = new URL("..", import.meta.url).pathname;
 const cli = join(root, "dist/cli.js");
 /** Never the same one twice, because these tests run side by side. */
-const given = new Set<string>();
+const given = new Set<number>();
 const freePort = async (): Promise<string> => {
-  const port = await new Promise<string>((resolve) => {
-    const s = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = s.address() as { port: number };
-      s.close(() => resolve(String(port)));
-    });
-  });
-  return given.has(port) ? freePort() : (given.add(port), port);
+  const port = await anyPort();
+  return given.has(port) ? freePort() : (given.add(port), String(port));
 };
 /** A server elsewhere that knows this key. */
 async function elsewhere(me: object): Promise<{ url: string; close: () => void }> {
@@ -91,20 +87,20 @@ function computer(empty = false) {
   };
 }
 const it = test.extend<Record<"here" | "there" | "empty", ReturnType<typeof computer>>>({
-  empty: async ({}, use) => {
+  empty: async ({ onTestFinished }, use) => {
     const c = computer(true);
+    onTestFinished(c.end);
     await use(c);
-    await c.end();
   },
-  here: async ({}, use) => {
+  here: async ({ onTestFinished }, use) => {
     const c = computer();
+    onTestFinished(c.end);
     await use(c);
-    await c.end();
   },
-  there: async ({}, use) => {
+  there: async ({ onTestFinished }, use) => {
     const c = computer();
+    onTestFinished(c.end);
     await use(c);
-    await c.end();
   },
 }).concurrent;
 
@@ -116,7 +112,7 @@ beforeAll(() => {
     join(root, "tsconfig.build.json"),
   ]);
   execFileSync(process.execPath, [join(root, "scripts/pages.mjs")], { stdio: "pipe" });
-}, 60_000);
+});
 
 it("never opens the same memory twice, and moves to another port when asked properly", async ({
   empty: { env, run },
@@ -151,8 +147,9 @@ it("keeps its settings through a stop, and comes back after being killed", async
   expect((await run(["start"])).text).toContain(port);
   expect((await run(["status"])).text).toContain("command:true");
   process.kill(holder(), "SIGKILL");
-  await new Promise((r) => setTimeout(r, 300));
-  expect(existsSync(join(home, "m/data.lock"))).toBe(true);
+  const lock = join(home, "m/data.lock");
+  await until(() => holderOf(lock) === undefined);
+  expect(existsSync(lock)).toBe(true);
   expect((await run(["start"])).code).toBe(0);
 });
 
@@ -235,7 +232,7 @@ it("connects an agent here without a question, and one on another computer with 
 });
 
 it("brings back the same server after a restart: a local model stays local", async ({
-  here: { run, holder, say },
+  here: { home, run, holder, say },
 }) => {
   const port = await freePort();
   const asked: string[] = [];
@@ -262,11 +259,15 @@ it("brings back the same server after a restart: a local model stays local", asy
     expect((await run(["start"])).code).toBe(0);
     const killed = holder();
     process.kill(killed, "SIGKILL");
+    // Whatever starts the server opens its log first, and before it ends itself.
+    const log = join(home, "m/server.log");
+    rmSync(log);
     // An agent opened from the dock knows nothing of that address either.
     await run(["hook", "claude-code", "start"], "{}", { AGENT_MEMORY_DISABLE: "1" });
-    await new Promise((r) => setTimeout(r, 1000));
+    expect(existsSync(log)).toBe(false);
     expect(holder()).toBe(killed);
     await run(["hook", "claude-code", "start"], "{}");
+    expect(existsSync(log)).toBe(true);
     expect((await run(["start"])).code).toBe(0);
     expect(holder()).not.toBe(killed);
     await say(port, "hello");
@@ -728,4 +729,4 @@ test("a program with memory inside ends by itself, also when it never closes it"
     );
   });
   expect(said).toMatch(/^f_/);
-}, 90_000);
+});

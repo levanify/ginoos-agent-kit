@@ -22,7 +22,7 @@ export interface Call {
   path: string;
   auth: string | undefined;
   platform: string | string[] | undefined;
-  body: any;
+  body: Record<string, unknown> | undefined;
 }
 export interface FakeServer {
   url: string;
@@ -51,7 +51,7 @@ export async function fakeServer(): Promise<FakeServer> {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const path = req.url ?? "";
-    const body = raw ? JSON.parse(raw) : undefined;
+    const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined;
     fake.calls.push({
       method: req.method ?? "",
       path,
@@ -70,9 +70,9 @@ export async function fakeServer(): Promise<FakeServer> {
     if (path.startsWith("/v1/brief")) return send(200, fake.brief);
     if (path === "/v1/recall") return send(200, fake.recall);
     if (path === "/v1/events") {
-      for (const event of body.events as EventInput[])
-        fake.turns.set(`${event.session}/${event.turn}`, event);
-      return send(200, { stored: body.events.length, duplicates: 0, erased: 0 });
+      const events = body?.events as EventInput[];
+      for (const event of events) fake.turns.set(`${event.session}/${event.turn}`, event);
+      return send(200, { stored: events.length, duplicates: 0, erased: 0 });
     }
     return send(404, { error: { code: "not_found", message: "no such path" } });
   });

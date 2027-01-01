@@ -5,7 +5,7 @@
  */
 import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
-import { openTest } from "./helpers.js";
+import { ago, openTest } from "./helpers.js";
 
 /** Conversations of several turns, each about one thing, as they would happen over a year. */
 const HISTORY: Record<string, [user: string, agent: string][]> = {
@@ -184,7 +184,7 @@ it("finds what was said, and keeps quiet when nothing was asked of it", async ()
   const t = await openTest();
   try {
     const { owner } = await t.person();
-    const start = Date.now() - 300 * 86_400_000;
+    const start = ago(300).getTime();
     await owner.ingest(
       Object.entries(HISTORY).flatMap(([session, turns], i) =>
         turns.map(([user, assistant], n) => ({

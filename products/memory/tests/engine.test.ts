@@ -85,7 +85,8 @@ describe("capture", () => {
       ),
     ]);
     const [e] = await p.owner.session("claude-code", "s1");
-    expect(must(e).user).not.toMatch(/giraffe|a1B2|\u0000/);
+    expect(must(e).user).not.toMatch(/giraffe|a1B2/);
+    expect(must(e).user).not.toContain("\0");
     expect(must(e).user).toContain("[redacted api key]");
     expect(must(e).assistant).not.toContain("hunter2");
   });

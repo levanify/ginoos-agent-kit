@@ -5,21 +5,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { must } from "@agent-kit/testing";
 import { Stream } from "effect";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { connect } from "../src/adapters/connect.js";
 import { runHook } from "../src/adapters/hook.js";
 import { importers } from "../src/importers/index.js";
-import { openApp, openTest, origin } from "./helpers.js";
+import { ago, openApp, openTest, origin } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof openTest>>;
+let app: Awaited<ReturnType<typeof openApp>>;
 beforeAll(async () => {
   t = await openTest();
-  vi.stubGlobal("fetch", (await openApp(t)).fetch);
+  app = await openApp(t);
 });
-afterAll(async () => {
-  vi.unstubAllGlobals();
-  await t.close();
+beforeEach(() => {
+  vi.stubGlobal("fetch", app.fetch);
 });
+afterAll(() => t.close());
 
 const SESSION = "11111111-2222-4333-8444-555555555555";
 /** Without an answer, the user pressed Esc, after `partly` was said. `later` is the answer to a background task that reported back. */
@@ -171,10 +172,9 @@ it("a conversation goes on after it was erased", async () => {
   });
   await memory.ingest([turn(1)]);
   await p.owner.eraseEvents({ platform: "claude-code", session: "s" });
-  expect(
-    await memory.ingest([
-      turn(2, new Date(Date.now() - 60_000)),
-      turn(3, new Date(Date.now() + 1000)),
-    ]),
-  ).toEqual({ stored: 1, duplicates: 0, erased: 1 });
+  expect(await memory.ingest([turn(2, ago(1)), turn(3, new Date(Date.now() + 1000))])).toEqual({
+    stored: 1,
+    duplicates: 0,
+    erased: 1,
+  });
 });

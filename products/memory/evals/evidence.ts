@@ -314,11 +314,13 @@ const pick = <T>(list: readonly T[]): T => must(list[Math.floor(roll() * list.le
 const some = (least: number, most: number) => least + Math.floor(roll() * (most - least + 1));
 const rest = (sentences: number) => Array.from({ length: sentences }, () => pick(REST)).join(" ");
 const used = new Set<string>();
+const CONSONANTS = Array.from("bdfgklmnprstvz");
+const VOWELS = Array.from("aeiou");
+const ENDINGS = Array.from("lnrx");
 /** Six letters or more that are no word, and not yet taken. */
 const name = (): string => {
   const made =
-    Array.from({ length: 3 }, () => pick([..."bdfgklmnprstvz"]) + pick([..."aeiou"])).join("") +
-    pick([..."lnrx"]);
+    Array.from({ length: 3 }, () => pick(CONSONANTS) + pick(VOWELS)).join("") + pick(ENDINGS);
   if (used.has(made)) return name();
   used.add(made);
   return must(made[0]).toUpperCase() + made.slice(1);

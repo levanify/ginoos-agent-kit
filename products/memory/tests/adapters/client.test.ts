@@ -14,7 +14,7 @@ it("adds memory to a loop", async () => {
   expect(await chat.turn("Hello", model)).toBe("Fine.");
   await chat.turn("Again", model);
   expect(contexts).toEqual([`${server.brief.text}\n\n${server.recall.text}`, server.recall.text]);
-  expect(server.calls.filter((c) => c.path === "/v1/recall").map((c) => c.body.exclude)).toEqual([
+  expect(server.calls.filter((c) => c.path === "/v1/recall").map((c) => c.body?.exclude)).toEqual([
     ["f_1"],
     ["f_1", "f_2"],
   ]);

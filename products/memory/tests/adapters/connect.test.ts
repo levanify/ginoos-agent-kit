@@ -272,11 +272,14 @@ describe("plugin", () => {
       ["codex", "codex"],
     ] as const) {
       const registered = Object.entries(
-        read(`${plugin}/hooks/${file}.json`).hooks as Record<string, any[]>,
+        read(`${plugin}/hooks/${file}.json`).hooks as Record<
+          string,
+          { matcher?: string; hooks: { command: string }[] }[]
+        >,
       ).map(([on, [group]]) => ({
         on,
-        matcher: group.matcher,
-        event: / hook \S+ (\w+) /.exec(group.hooks[0].command)?.[1],
+        matcher: group?.matcher,
+        event: / hook \S+ (\w+) /.exec(group?.hooks[0]?.command ?? "")?.[1],
       }));
       expect(registered).toEqual(
         HOSTS[host].hooks.map(({ on, event, matcher }) => ({ on, matcher, event })),
