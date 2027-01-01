@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+`compose.yaml` has a fixed name, `agent-brain-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
+
 ## 0.7.1
 
 Released on 1 January 2027. Fixed: when a program that serves Brain itself closes it while a change is under way, whoever sent the change now hears that it may have been saved. Before, they heard "Try again soon". An agent gets a proper answer to its call, and the log has a line for each request that was cut off. Nothing has to be set, and nothing that is stored changes.
