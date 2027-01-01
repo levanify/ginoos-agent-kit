@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Agent Mail is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/mail`. New releases are there, under names such as `mail-v1.2.3`. Older ones stay where they are.
+
 **Repaired**
 
 - One account that could not be read stopped the mail of everybody, every minute. Now only that account gets no new mail, and the log names it once.

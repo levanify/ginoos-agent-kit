@@ -1,5 +1,8 @@
 # Unreleased
 
+Agent Sites is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/sites`. New releases are there, under names such as `sites-v1.2.3`. Older ones stay where they are.
+
 - `compose.yaml` has a fixed name, `agent-sites-sdk`, so that Docker finds the same volumes in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 - A service that takes connections and says nothing no longer stops a server for good. A statement to Postgres, and a
   file in S3 or Azure, now ends after a minute with an error in the log. Before, sources were not fetched and the trash

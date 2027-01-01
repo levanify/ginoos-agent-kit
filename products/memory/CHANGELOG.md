@@ -5,6 +5,17 @@ The newest version first. A release takes its notes from here. Earlier notes are
 
 ## Unreleased
 
+Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/memory`. New releases are there, under names such as `memory-v1.2.3`. Older ones stay where they are.
+
+- A model that your program brings has four minutes for an answer. Before, one that never answered stopped the distilling
+  of every memory until the next start.
+- A reranker that could not be fetched is tried again in an hour. Before, only the next start did that.
+- The server can be stopped from its first moment on. Before, a stop while it started ended it with nothing closed.
+- The dashboard gives up after a minute, or after ten for a change. Then it says that the change may have been made.
+- A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
+  steps. It was a 500 before.
+
 `compose.yaml` has a fixed name, `agent-memory-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 
 ## 0.11.1

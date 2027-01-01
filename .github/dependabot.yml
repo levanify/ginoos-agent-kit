@@ -33,3 +33,6 @@ updates:
     ignore:
       - dependency-name: node
         update-types: ["version-update:semver-major"]
+      # The tools for a backup have to fit the server, and the data of a server has to be moved by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
