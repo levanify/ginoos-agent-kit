@@ -10,9 +10,7 @@ import { appAt } from "./web.ts";
 /** `people` is Agent Access. Without it, members sign in with the tokens that this CRM gave them. */
 export function application(db: Database, origin: string, people?: People) {
   const app = appAt(origin);
-  const services = people
-    ? together(origin).pipe(Layer.provide(layerFrom(people)))
-    : alone;
+  const services = people ? together(origin).pipe(Layer.provide(layerFrom(people))) : alone;
   let answer: ((request: Request) => Promise<Response>) | undefined;
   // The services hold nothing that has to be closed. The database is whoever's who opened it.
   const handler = db.run(
@@ -32,8 +30,6 @@ export function application(db: Database, origin: string, people?: People) {
     // At once when it can, so that closing the database waits for a request from the moment it is given.
     fetch: (request: Request): Promise<Response> =>
       answer?.(request) ?? handler.then((made) => made(request)),
-    routes: app.routes.flatMap(({ methods, path }) =>
-      methods.map((method) => ({ method, path })),
-    ),
+    routes: app.routes.flatMap(({ methods, path }) => methods.map((method) => ({ method, path }))),
   };
 }

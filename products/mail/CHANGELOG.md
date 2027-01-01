@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+Agent Mail is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/mail`. New releases are there, under names such as `mail-v1.2.3`. Older ones stay where they are.
+
 **Repaired**
 
 - One account that could not be read stopped the mail of everybody, every minute. Now only that account gets no new mail, and the log names it once.
 - During a long sync, one error could end the claim on a mailbox, so that a second server could work with it at the same time. Now the claim is renewed again after any error.
 - Whoever opens, saves or sends while the mailbox is busy waits a minute at most. Then the answer is `busy` with status 409, and nothing was done. Before, there was no end to the wait.
+- `createMail` of `agent-mail-sdk` says "The answer is not from Agent Mail." when a proxy in front of Mail answered with an error of its own. The error is a `MailError` with an empty code. Before, it had no message, or was a `TypeError`.
 - A sync ends after 30 minutes, and the next one goes on where it stopped.
 
 The database does not change.

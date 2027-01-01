@@ -3,6 +3,7 @@
  * operator does. Harnesses leave halfway: at the gateway, and at the tunnel that stands before it in a sandbox.
  */
 import { PassThrough } from "node:stream";
+import { until } from "@agent-kit/testing";
 import { Effect, Result } from "effect";
 import { startGateway } from "../src/index.ts";
 import { makePeer } from "../src/rpc.ts";
@@ -44,7 +45,7 @@ const all = Effect.gen(function* () {
     const [messages, tools] = [through(`${access.baseUrl}/v1/messages`), through(office)];
     yield* Effect.promise(async () => {
       await Promise.all([cutMany(messages, message), cutMany(tools, list)]);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await until(() => model.open() === 0 && mcp.open() === 0);
       statuses.push(await ask(messages, message), await ask(tools, list));
     });
   }

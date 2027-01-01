@@ -1,32 +1,34 @@
-import { Download, FileText } from 'lucide-react'
-import { useState } from 'react'
-import type { Detail } from '../src/types.ts'
-import { download } from './common.tsx'
-import { size } from './words.ts'
+import { Download, FileText } from "lucide-react";
+import { useState } from "react";
+import type { Detail } from "../src/types.ts";
+import { download } from "./common.tsx";
+import { size } from "./words.ts";
 /** The body of a message. */
 export function Letter({ m }: { m: Detail }) {
-  const [text, setText] = useState(false)
+  const [text, setText] = useState(false);
   const html = m.html.replace(/<img\b[^>]*>/gi, (tag) => {
-    const cid = tag.match(/src="cid:([a-z0-9._@+-]+)"/i)?.[1]
-    const f = cid && m.files.find((f) => f.cid === cid)
+    const cid = tag.match(/src="cid:([a-z0-9._@+-]+)"/i)?.[1];
+    const f = cid && m.files.find((f) => f.cid === cid);
     return f && /^image\/(png|gif|jpeg|webp)$/i.test(f.type) && /^[a-z0-9+/]+=*$/i.test(f.data)
-      ? tag.replace('cid:' + cid, 'data:' + f.type + ';base64,' + f.data)
-      : ''
-  })
+      ? tag.replace("cid:" + cid, "data:" + f.type + ";base64," + f.data)
+      : "";
+  });
   return (
     <>
       {m.html && (
         <button type="button" className="texttoggle" onClick={() => setText(!text)}>
-          {text ? 'Show formatted' : 'Plain text'}
+          {text ? "Show formatted" : "Plain text"}
         </button>
       )}
-      {!m.text.trim() && !html.includes('<img') && (
-        <p className="letter">This message has no text. Pictures from other sites are not loaded.</p>
+      {!m.text.trim() && !html.includes("<img") && (
+        <p className="letter">
+          This message has no text. Pictures from other sites are not loaded.
+        </p>
       )}
       {m.html && !text ? (
         <div
           className="letter"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: the one place for it, after `safe` on the server
+          // oxlint-disable-next-line react/no-danger -- the one place for it, after `safe` on the server
           dangerouslySetInnerHTML={{ __html: html }}
         />
       ) : (
@@ -55,5 +57,5 @@ export function Letter({ m }: { m: Detail }) {
         </div>
       )}
     </>
-  )
+  );
 }

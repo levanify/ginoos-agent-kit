@@ -1,6 +1,7 @@
 /** Signing out ends with a page, whatever the server does. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { test, vi } from "vitest";
 
 const stored = { getItem: () => null, removeItem() {}, setItem() {} };
 const went: string[] = [];
@@ -26,11 +27,11 @@ for (const [name, fault] of Object.entries(faults))
     async (t) => {
       const real = AbortSignal.timeout.bind(AbortSignal);
       // A thousand times as fast. The timer of a signal alone does not keep Node alive.
-      t.mock.method(AbortSignal, "timeout", (ms: number) => real(ms / 1000));
+      vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => real(ms / 1000));
       const alive = setInterval(() => {}, 1000);
-      t.after(() => clearInterval(alive));
-      t.mock.method(globalThis, "fetch", (_: string, init: RequestInit) =>
-        fault(init.signal ?? new AbortController().signal),
+      atEnd(t, () => clearInterval(alive));
+      vi.spyOn(globalThis, "fetch").mockImplementation((_, init) =>
+        fault(init?.signal ?? new AbortController().signal),
       );
       went.length = 0;
       await signOut();

@@ -1,6 +1,8 @@
-import { lookup } from "node:dns/promises";
+import dns, { type LookupAddress } from "node:dns";
 import http from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import net, { type AddressInfo } from "node:net";
+import { listening } from "@agent-kit/testing";
 import { HarnessError } from "@levanify/harness-core";
 import { run } from "@levanify/harness-core/effect";
 import { Effect } from "effect";
@@ -10,23 +12,20 @@ import { cases } from "../../core/test/fake.ts";
 import { makeGateway } from "../src/gateway.ts";
 import { type RunningGateway, startGateway } from "../src/index.ts";
 
-const seen: { url: string | undefined; headers: http.IncomingHttpHeaders }[] = [];
-const upstream = http.createServer(({ url, headers }, response) => {
-  seen.push({ url, headers });
-  if (url?.includes("redirect")) response.writeHead(302, { location: "http://127.0.0.1:1/" }).end();
-  else response.writeHead(200, { "set-cookie": "a=b", "www-authenticate": "Bearer x" }).end("fine");
+const seen: { url: string; headers: Record<string, string> }[] = [];
+const upstream = await listening({ after: afterAll }, ({ url, headers }) => {
+  const { origin } = new URL(url);
+  seen.push({ url: url.slice(origin.length), headers: Object.fromEntries(headers) });
+  return url.includes("redirect")
+    ? new Response(null, { status: 302, headers: { location: "http://127.0.0.1:1/" } })
+    : new Response("fine", { headers: { "set-cookie": "a=b", "www-authenticate": "Bearer x" } });
 });
-let host: string;
+const { host } = new URL(upstream);
 let gateway: RunningGateway;
 beforeAll(async () => {
-  await new Promise<void>((done) => upstream.listen(0, "127.0.0.1", done));
-  host = `127.0.0.1:${(upstream.address() as AddressInfo).port}`;
   gateway = await startGateway({ trustedHosts: [host] });
 });
-afterAll(async () => {
-  await gateway.close();
-  upstream.close();
-});
+afterAll(() => gateway.close());
 
 const grant = async () => {
   const given = await gateway.grant(
@@ -143,6 +142,8 @@ it.each([
   "https://[::ffff:10.0.0.1]/mcp",
   "https://[fd00::1]/mcp",
   "https://169.254.169.254/latest",
+  "https://168.63.129.16/metadata",
+  "https://[64:ff9b::101:101]/mcp",
   "https://localhost/mcp",
   "file:///etc/passwd",
   "nonsense",
@@ -169,11 +170,15 @@ it.each([
   strange.close();
 });
 
-/** A real name on the internet that means this machine. Without a network there is nothing to test. */
-const inside = "localtest.me";
-const found = await lookup(inside).catch(() => undefined);
-
-it.skipIf(!found)("connects to no public name that points inside", async () => {
+it.each([
+  ["127.0.0.1", 4],
+  ["::1", 6],
+  ["64:ff9b::101:101", 6],
+])("connects to no public name that points to %s", async (address, family) => {
+  const inside = "inside.example.com";
+  const names = vi.fn((_: string, __: object, done: (error: null, all: LookupAddress[]) => void) =>
+    done(null, [{ address, family }]),
+  );
   let connections = 0;
   const listening = net.createServer((socket) => {
     connections++;
@@ -181,11 +186,17 @@ it.skipIf(!found)("connects to no public name that points inside", async () => {
   });
   await new Promise<void>((done) => listening.listen(0, "127.0.0.1", done));
   const { port } = listening.address() as AddressInfo;
+  // Only now, because whoever listens looks up an address too.
+  vi.spyOn(dns, "lookup").mockImplementation(names as unknown as typeof dns.lookup);
+  syncBuiltinESMExports();
   const url = `https://${inside}:${port}/mcp`;
   const given = await gateway.grant({ type: "login" }, [{ name: "x", url }]);
   expect((await fetch(given.mcpServers[0]?.url ?? "")).status).toBe(502);
+  expect(names.mock.lastCall?.[0]).toBe(inside);
   expect(connections).toBe(0);
   listening.close();
+  vi.restoreAllMocks();
+  syncBuiltinESMExports();
 });
 
 it("survives a key that cannot be sent", async () => {

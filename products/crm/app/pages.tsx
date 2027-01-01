@@ -1,14 +1,15 @@
 /** What stands in the middle: the page that was chosen, or what a search finds. */
 import { CalendarDays, Download, Plus, Upload } from "lucide-react";
+import { useState } from "react";
 import type { Workspace } from "../src/model.ts";
 import { search } from "../src/search.ts";
 import { Board } from "../src/views.tsx";
 import { download } from "./browser.ts";
 import { Interactions, Tasks } from "./lists.tsx";
+import type { Model } from "./model.ts";
 import { type Draft, itemsOf, labels, type Page, singular } from "./names.ts";
 import { type Outlook, tasksOf } from "./outlook.ts";
 import { RecordLink } from "./record-link.tsx";
-import type { Model } from "./model.ts";
 import { tell } from "./store.ts";
 import { Tabs } from "./tabs.tsx";
 import { Reports, Today } from "./today.tsx";
@@ -48,11 +49,7 @@ export function PageOf({ model, w, outlook }: Shown) {
       )}
       {(page === "companies" || page === "people") && (
         <section className="panel">
-          <Tabs
-            options={["Open", "Archived"]}
-            chosen={tab}
-            choose={chooseTab}
-          />
+          <Tabs options={["Open", "Archived"]} chosen={tab} choose={chooseTab} />
           {itemsOf(w)
             .filter(
               ({ kind, record }: { kind: string; record: Draft }) =>
@@ -61,9 +58,7 @@ export function PageOf({ model, w, outlook }: Shown) {
             .map((item) => (
               <RecordLink key={item.record.id} w={w} item={item} />
             ))}
-          {!w[page].length && (
-            <div className="empty">Use New to add a {singular[page]}.</div>
-          )}
+          {!w[page].length && <div className="empty">Use New to add a {singular[page]}.</div>}
         </section>
       )}
       {page === "deals" && (
@@ -71,17 +66,13 @@ export function PageOf({ model, w, outlook }: Shown) {
           <Tabs
             options={["Sales", "Investment", "Fundraising"]}
             chosen={pipeline}
-            choose={(chosen) =>
-              tell({ is: "choose pipeline", pipeline: chosen })
-            }
+            choose={(chosen) => tell({ is: "choose pipeline", pipeline: chosen })}
           />
           <Board
             workspace={w}
             deals={w.deals.filter((deal) => !deal.archived)}
             pipeline={pipeline}
-            onOpen={(record) =>
-              tell({ is: "open", item: { kind: "deals", record } })
-            }
+            onOpen={(record) => tell({ is: "open", item: { kind: "deals", record } })}
           />
         </>
       )}
@@ -105,22 +96,14 @@ function Extra({ page, w }: { page: Page; w: Workspace }) {
     );
   if (page === "people" && writes)
     return (
-      <button
-        type="button"
-        className="outline"
-        onClick={() => tell({ is: "open import" })}
-      >
+      <button type="button" className="outline" onClick={() => tell({ is: "open import" })}>
         <Upload size={16} />
         Import CSV
       </button>
     );
   if (page === "Reports")
     return (
-      <button
-        type="button"
-        className="outline"
-        onClick={() => download("crm.json", w)}
-      >
+      <button type="button" className="outline" onClick={() => download("crm.json", w)}>
         <Download size={16} />
         Export JSON
       </button>
@@ -129,6 +112,7 @@ function Extra({ page, w }: { page: Page; w: Workspace }) {
 }
 
 function Title({ page, name }: { page: Page; name: string }) {
+  const [now] = useState(() => new Date());
   if (page !== "Today")
     return (
       <div>
@@ -139,7 +123,7 @@ function Title({ page, name }: { page: Page; name: string }) {
     <div>
       <small>
         <CalendarDays size={15} />
-        {new Date().toLocaleDateString("en-US", {
+        {now.toLocaleDateString("en-US", {
           weekday: "long",
           month: "long",
           day: "numeric",

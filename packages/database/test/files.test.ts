@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { mock, type TestContext, test } from "node:test";
 import { pretendStorage } from "@agent-kit/testing";
 import {
   bucketFrom,
@@ -10,6 +10,8 @@ import {
   type Sql,
 } from "../src/index.ts";
 import { testDatabase } from "../src/testing.ts";
+import { isServer } from "./effect-support.ts";
+import { whileRemoving } from "./while-removing.ts";
 
 async function database(t: TestContext) {
   const { url, remove } = await testDatabase();
@@ -69,6 +71,55 @@ test("A bucket keeps an object as long as something may need it, and no longer",
   await assert.rejects(openFiles(db).read(db, "kept"), /Set S3_BUCKET/);
   objects.clear();
   await assert.rejects(files.read(db, "kept"), /404 NoSuchKey/);
+});
+
+test("A file that is saved while old ones are removed stays", async (t) => {
+  const db = await database(t);
+  const { objects, env } = await pretendStorage(t);
+  const files = openFiles(db, bucketFrom(env));
+  const [first, second, third] = [
+    await files.upload(bytes("first")),
+    await files.upload(bytes("second")),
+    await files.upload(bytes("third")),
+  ];
+  const old = () => db.run("UPDATE files_unused SET since = since - interval '2 days'");
+  await old();
+  const meanwhile = mock.fn(async () => {
+    await assert.rejects(first.save(db, "first"), /within a day/);
+    await second.save(db, "second");
+  });
+  whileRemoving(t, meanwhile);
+  await files.sweep();
+  assert.equal(meanwhile.mock.callCount(), 1);
+  assert.equal(await text(files, db, "second"), "second");
+  // And one whose transaction is open until they are gone.
+  const late = await files.upload(bytes("late"));
+  await old();
+  const isSaved = Promise.withResolvers<void>();
+  const swept = isSaved.promise.then(() => files.sweep());
+  await db.transaction(async (sql) => {
+    await late.save(sql, "late");
+    isSaved.resolve();
+    // The built-in database does one transaction after the other.
+    if (isServer) await swept;
+  });
+  await swept;
+  assert.equal(await text(files, db, "late"), "late");
+  assert.equal(objects.size, 2);
+  await assert.rejects(third.save(db, "third"), /within a day/);
+});
+
+test("An object that could not be removed cannot be saved any more", async (t) => {
+  const db = await database(t);
+  const { env } = await pretendStorage(t);
+  const files = openFiles(db, bucketFrom(env));
+  const upload = await files.upload(bytes("old"));
+  await db.run("UPDATE files_unused SET since = since - interval '2 days'");
+  // The bucket may have done it, and only its answer was lost.
+  whileRemoving(t, () => Promise.reject(new Error("lost")));
+  await assert.rejects(files.sweep());
+  await assert.rejects(upload.save(db, "old"), /within a day/);
+  assert.equal(await db.one("SELECT 1 AS one FROM files_unused").then((row) => row?.one), 1);
 });
 
 test("Half the settings of a bucket are a mistake, and none keep files in the database", () => {

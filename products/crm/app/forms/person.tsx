@@ -30,17 +30,10 @@ export function PersonForm({ w, record, draft, busy }: FormProps<"people">) {
         <Input label="Phone" name="phone" type="tel" value={draft.phone} />
       </div>
       <Input label="Job title" name="title" value={draft.title} />
-      <Choose
-        label="Company"
-        name="companyId"
-        options={w.companies}
-        value={draft.companyId}
-      />
+      <Choose label="Company" name="companyId" options={w.companies} value={draft.companyId} />
       <Notes value={draft.notes} />
       <Owner w={w} value={draft.ownerId} />
-      {record && (
-        <Check label="Archived" name="archived" value={draft.archived} />
-      )}
+      {record && <Check label="Archived" name="archived" value={draft.archived} />}
     </Form>
   );
 }

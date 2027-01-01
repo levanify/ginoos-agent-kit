@@ -32,7 +32,7 @@ afterEach(async () => {
 /** One turn, with everything the engine is told of it. Ids are different each time. */
 async function turn(
   text: string,
-  answers: Partial<Pick<TurnContext, "approve" | "question">> = {},
+  answers: Partial<Pick<TurnContext, "approve" | "question" | "delta">> = {},
 ) {
   const told: unknown[] = [];
   const outcome = await session.run(
@@ -140,8 +140,12 @@ it("ends the turn when the program says what nobody can read, and not the server
 });
 
 it("ends the turn of a session that is closed", async () => {
-  const running = turn("please wait");
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  let begin = () => {};
+  const begun = new Promise<void>((resolve) => {
+    begin = resolve;
+  });
+  const running = turn("please wait", { delta: () => begin() });
+  await begun;
   await session.close();
   const [ended] = await Promise.allSettled([running]);
   if (ended.status === "fulfilled") expect(ended.value.outcome.result.status).toBe("failed");

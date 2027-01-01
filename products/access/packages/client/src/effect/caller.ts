@@ -20,7 +20,9 @@ export interface CallerShape {
 }
 
 /** Read it with `yield* Caller`. Only what enters through a door has one. */
-export class Caller extends Context.Service<Caller, CallerShape>()("@agent-access/client/Caller") {}
+export class Caller extends Context.Service<Caller, CallerShape>()(
+  "@agent-access/client/effect/caller",
+) {}
 
 /** What the doors of `@agent-kit/product` take from whoever let somebody in. */
 export interface Entered {

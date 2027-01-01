@@ -1,6 +1,6 @@
 /** The three better-auth servers, as the rest of the code asks them. */
 import { type AccessFailure, AccessRefused, AccessUnreachable } from "@agent-access/client/effect";
-import { Context, Effect } from "effect";
+import { Context, Effect, Schema } from "effect";
 import { personOfSession } from "../directory/people.ts";
 import type { Account } from "../directory/types.ts";
 import { SignInFailed, SignInRefused } from "../errors.ts";
@@ -21,11 +21,11 @@ export class Servers extends Context.Service<
     /** What cookies and links are signed with. */
     readonly secret: Effect.Effect<string>;
   }
->()("agent-access/Servers") {}
+>()("@agent-access/core/auth/servers") {}
 
 /** What our own code said to better-auth comes back as it was. */
 const why = (cause: unknown): AccessFailure | SignInFailed | SignInRefused => {
-  if (cause instanceof AccessRefused || cause instanceof AccessUnreachable) return cause;
+  if (Schema.is(AccessRefused)(cause) || Schema.is(AccessUnreachable)(cause)) return cause;
   const status =
     typeof cause === "object" && cause && "statusCode" in cause ? cause.statusCode : undefined;
   // Its own, for example when the consent page was open too long.

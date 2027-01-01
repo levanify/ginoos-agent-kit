@@ -3,19 +3,18 @@ import { existsSync } from "node:fs";
 import { layer as peopleLayer } from "@agent-access/client/effect";
 import { Database, DatabaseNotOpened } from "@agent-kit/database/effect";
 import { Effect, Layer, type Redacted } from "effect";
-import { Crm } from "./crm.ts";
-import { Directory } from "./directory.ts";
+import { crmLayer } from "./crm.ts";
+import { directoryLocal, directoryLayer } from "./directory.ts";
 import { MIGRATIONS } from "./migrations.ts";
 import { accessDoor, localDoor } from "./people.ts";
 import { readPlace } from "./settings.ts";
 import { SQLITE } from "./sqlite.ts";
-import { Stored } from "./stored.ts";
+import { storedLayer } from "./stored.ts";
 
 /** Where versions before v0.4 had their data. */
 const OLD = "data/crm.sqlite";
 /** Whether something is there, or the data of an old file that moved and may be gone since. */
-const isThere = (path: string) =>
-  existsSync(path) || existsSync(`${path}.postgres`);
+const isThere = (path: string) => existsSync(path) || existsSync(`${path}.postgres`);
 
 export interface Place {
   /** A server, a folder, `memory:` or the SQLite file of an earlier version. */
@@ -50,16 +49,16 @@ export const databaseHere = ({ create = true } = {}) =>
 
 /** Everything over a database, without Agent Access. */
 export const alone = localDoor.pipe(
-  Layer.provideMerge(Crm.layer),
-  Layer.provideMerge(Directory.local),
-  Layer.provideMerge(Stored.layer),
+  Layer.provideMerge(crmLayer),
+  Layer.provideMerge(directoryLocal),
+  Layer.provideMerge(storedLayer),
 );
 /** Everything over a database and the people of Agent Access. */
 export const together = (origin: string) =>
   accessDoor(origin).pipe(
-    Layer.provideMerge(Crm.layer),
-    Layer.provideMerge(Directory.layer),
-    Layer.provideMerge(Stored.layer),
+    Layer.provideMerge(crmLayer),
+    Layer.provideMerge(directoryLayer),
+    Layer.provideMerge(storedLayer),
   );
 /** What Agent Access has to know about this CRM. */
 export const peopleAt = (origin: string) =>

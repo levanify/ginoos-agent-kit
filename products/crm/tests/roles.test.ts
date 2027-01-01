@@ -1,6 +1,6 @@
 /** Who may see and change what, for each kind of person, in one table. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { membersOf, organizations, rowsOf } from "./crew.ts";
 
 /** What each may do: read (r) and edit (e), or nothing (-). */
@@ -28,9 +28,7 @@ test("each role sees and changes what it may, by every way in", async (t) => {
   const team = access.organization("Team");
   const rival = access.organization("Rival");
   const names = ["Owner", "Mate", "Editor", "Viewer", "Gone"] as const;
-  const [owner, mate, editor, viewer, gone] = names.map((name) =>
-    access.person(name, team),
-  );
+  const [owner, mate, editor, viewer, gone] = names.map((name) => access.person(name, team));
   assert.ok(owner && mate && editor && viewer && gone);
   const stranger = access.person("Stranger", rival);
   const kit = { kit: { personal: false } };
@@ -68,13 +66,7 @@ test("each role sees and changes what it may, by every way in", async (t) => {
     companyIds: [company.id],
     followUp: { name: "Zebra task", due: "2026-05-03" },
   });
-  const ids = [
-    company.id,
-    deal.id,
-    call.id,
-    secret.id,
-    secret.followUpId ?? "",
-  ];
+  const ids = [company.id, deal.id, call.id, secret.id, secret.followUpId ?? ""];
   access.leave(gone.id, team);
 
   for (const [role, expected] of Object.entries(TABLE)) {
@@ -134,9 +126,7 @@ test("each role sees and changes what it may, by every way in", async (t) => {
       const canWrite = !/reads|viewer/.test(role);
       const wanted = canWrite ? (may === "re" ? 409 : 404) : 403;
       assert.equal(
-        await keep(
-          await http(`/${kind}/${id}`, { method: "PATCH", body: stale }),
-        ),
+        await keep(await http(`/${kind}/${id}`, { method: "PATCH", body: stale })),
         wanted,
         `${what} edit`,
       );
@@ -178,10 +168,7 @@ test("a team is for its members and its owner: whoever is taken out sees it no m
   // Somebody who may see it keeps their receipt of it, and somebody who left gets none.
   const edited = await mateAgent.api.update("deals", deal.id, 1, {}, "mine");
   assert.equal(edited.version, 2);
-  assert.equal(
-    (await mateAgent.api.update("deals", deal.id, 1, {}, "mine")).version,
-    2,
-  );
+  assert.equal((await mateAgent.api.update("deals", deal.id, 1, {}, "mine")).version, 2);
   // One person's key is nothing to another person.
   await assert.rejects(owner.api.update("deals", deal.id, 1, {}, "mine"), {
     code: "stale",

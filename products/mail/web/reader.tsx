@@ -14,23 +14,23 @@ import {
   Tag,
   Trash2,
   Undo2,
-} from 'lucide-react'
-import type { Action, Detail, Draft } from '../src/types.ts'
-import { Avatar, Icon, ProviderIcon } from './common.tsx'
-import { Letter } from './letter.tsx'
-import { useModel, useSend } from './page.ts'
-import { key, viewOf } from './state.ts'
-import { addresses, stamp } from './words.ts'
+} from "lucide-react";
+import type { Action, Detail, Draft } from "../src/types.ts";
+import { Avatar, Icon, ProviderIcon } from "./common.tsx";
+import { Letter } from "./letter.tsx";
+import { useModel, useSend } from "./page.ts";
+import { key, viewOf } from "./state.ts";
+import { addresses, stamp } from "./words.ts";
 export function Reader() {
   const model = useModel(),
-    send = useSend()
+    send = useSend();
   const { detail, thread } = model,
     { rows, index, current, account } = viewOf(model),
-    count = rows.length
-  const change = (action: Action) => send({ is: 'changeWanted', action }),
+    count = rows.length;
+  const change = (action: Action) => send({ is: "changeWanted", action }),
     /** `new` with a draft continues that draft. */
-    compose = (kind: Draft['kind'], draft?: Detail) =>
-      send({ is: 'composeWanted', kind, ...(draft && { draft }) })
+    compose = (kind: Draft["kind"], draft?: Detail) =>
+      send({ is: "composeWanted", kind, ...(draft && { draft }) });
   return (
     <section className="reader">
       <div className="toolbar">
@@ -38,43 +38,46 @@ export function Reader() {
           type="button"
           className="back"
           aria-label="Back to list"
-          onClick={() => send({ is: 'listShown' })}
+          onClick={() => send({ is: "listShown" })}
         >
           <ArrowLeft />
         </button>
         {current && (
           <>
-            {current.folder !== 'drafts' && (
+            {current.folder !== "drafts" && (
               <>
-                {['archive', 'trash', 'junk', 'other'].includes(current.folder) ? (
-                  <Icon title="Move to inbox" click={() => change({ type: 'restore' })}>
+                {["archive", "trash", "junk", "other"].includes(current.folder) ? (
+                  <Icon title="Move to inbox" click={() => change({ type: "restore" })}>
                     <Undo2 />
                   </Icon>
                 ) : (
-                  <Icon title="Archive" click={() => change({ type: 'archive' })}>
+                  <Icon title="Archive" click={() => change({ type: "archive" })}>
                     <Archive />
                   </Icon>
                 )}
                 <Icon
-                  title={current.unread ? 'Mark read' : 'Mark unread'}
-                  click={() => change({ type: 'read', value: current.unread })}
+                  title={current.unread ? "Mark read" : "Mark unread"}
+                  click={() => change({ type: "read", value: current.unread })}
                 >
                   {current.unread ? <MailOpen /> : <Mail />}
                 </Icon>
-                {current.folder !== 'trash' && (
-                  <Icon title="Move to trash" click={() => change({ type: 'trash' })}>
+                {current.folder !== "trash" && (
+                  <Icon title="Move to trash" click={() => change({ type: "trash" })}>
                     <Trash2 />
                   </Icon>
                 )}
                 <div className="divider" />
-                <Icon title="Organize" click={() => send({ is: 'dialogShown', dialog: 'organize' })}>
+                <Icon
+                  title="Organize"
+                  click={() => send({ is: "dialogShown", dialog: "organize" })}
+                >
                   <Tag />
                 </Icon>
                 <Icon
-                  title={current.starred ? 'Unstar message' : 'Star message'}
-                  click={() => change({ type: 'star', value: !current.starred })}
+                  title={current.starred ? "Unstar message" : "Star message"}
+                  click={() => change({ type: "star", value: !current.starred })}
                 >
-                  <Star className={current.starred ? 'gold' : ''} />
+                  <Star className={current.starred ? "gold" : ""} />
                 </Icon>
               </>
             )}
@@ -84,14 +87,14 @@ export function Reader() {
             </span>
             <Icon
               title="Previous message"
-              click={() => send({ is: 'pressed', key: 'k' })}
+              click={() => send({ is: "pressed", key: "k" })}
               disabled={index < 1}
             >
               <ChevronLeft />
             </Icon>
             <Icon
               title="Next message"
-              click={() => send({ is: 'pressed', key: 'j' })}
+              click={() => send({ is: "pressed", key: "j" })}
               disabled={index === count - 1}
             >
               <ChevronRight />
@@ -116,7 +119,7 @@ export function Reader() {
                 </span>
               ))}
           </div>
-          <h2>{detail.subject || '(No subject)'}</h2>
+          <h2>{detail.subject || "(No subject)"}</h2>
           {thread
             .filter((m) => m.id !== detail.id)
             .map((m) => (
@@ -124,7 +127,7 @@ export function Reader() {
                 type="button"
                 className="collapsed"
                 key={m.id}
-                onClick={() => send({ is: 'otherWanted', message: m })}
+                onClick={() => send({ is: "otherWanted", message: m })}
               >
                 <Avatar name={m.from.name || m.from.email} />
                 <b>{m.from.name || m.from.email}</b>
@@ -138,7 +141,7 @@ export function Reader() {
               <b>{detail.from.name || detail.from.email}</b>
               <details>
                 <summary>
-                  To {addresses(detail.to) || 'undisclosed recipients'} <ChevronDown />
+                  To {addresses(detail.to) || "undisclosed recipients"} <ChevronDown />
                 </summary>
                 <div>From {detail.from.email}</div>
                 {!!detail.cc.length && <div>Cc {addresses(detail.cc)}</div>}
@@ -152,21 +155,21 @@ export function Reader() {
           <Letter m={detail} />
           <div className="actions">
             {detail.draftId ? (
-              <button type="button" className="primary" onClick={() => compose('new', detail)}>
+              <button type="button" className="primary" onClick={() => compose("new", detail)}>
                 <PenSquare />
                 Edit draft
               </button>
             ) : (
               <>
-                <button type="button" onClick={() => compose('reply')}>
+                <button type="button" onClick={() => compose("reply")}>
                   <Reply />
                   Reply
                 </button>
-                <button type="button" onClick={() => compose('replyAll')}>
+                <button type="button" onClick={() => compose("replyAll")}>
                   <ReplyAll />
                   Reply all
                 </button>
-                <button type="button" onClick={() => compose('forward')}>
+                <button type="button" onClick={() => compose("forward")}>
                   <Forward />
                   Forward
                 </button>
@@ -177,9 +180,9 @@ export function Reader() {
       ) : (
         <div className="empty">
           <MailOpen />
-          {current ? 'Opening message…' : 'Select a message to read'}
+          {current ? "Opening message…" : "Select a message to read"}
         </div>
       )}
     </section>
-  )
+  );
 }

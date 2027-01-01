@@ -1,15 +1,16 @@
-import { Cloud, Mail } from 'lucide-react'
-import { type ReactNode, useEffect, useRef } from 'react'
-import type { FilePart, Provider } from '../src/types.ts'
+import { Cloud, Mail } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
+import type { FilePart, Provider } from "../src/types.ts";
 export function Avatar({ name }: { name: string }) {
   const colors = [
-    ['#e1e7fc', '#435eaa'],
-    ['#fbe4d5', '#a84c25'],
-    ['#d5eee8', '#1a7561'],
-    ['#f7dfed', '#9c477a'],
-    ['#ebe2fa', '#7349a3'],
-  ]
-  const [background, color] = colors[[...name].reduce((a, x) => a + x.charCodeAt(0), 0) % colors.length] ?? []
+    ["#e1e7fc", "#435eaa"],
+    ["#fbe4d5", "#a84c25"],
+    ["#d5eee8", "#1a7561"],
+    ["#f7dfed", "#9c477a"],
+    ["#ebe2fa", "#7349a3"],
+  ];
+  const [background, color] =
+    colors[Array.from(name).reduce((a, x) => a + x.charCodeAt(0), 0) % colors.length] ?? [];
   return (
     <span className="avatar" style={{ background, color }}>
       {name
@@ -17,7 +18,7 @@ export function Avatar({ name }: { name: string }) {
         .slice(0, 2)
         .map((x) => x[0]?.toUpperCase())}
     </span>
-  )
+  );
 }
 export function Icon({
   title,
@@ -25,10 +26,10 @@ export function Icon({
   children,
   disabled = false,
 }: {
-  title: string
-  click: () => void
-  children: ReactNode
-  disabled?: boolean
+  title: string;
+  click: () => void;
+  children: ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -41,10 +42,10 @@ export function Icon({
     >
       {children}
     </button>
-  )
+  );
 }
 export function ProviderIcon({ provider: p }: { provider: Provider }) {
-  return p === 'outlook' ? (
+  return p === "outlook" ? (
     <span className="provider blue">
       <Cloud size={14} fill="currentColor" />
     </span>
@@ -52,7 +53,7 @@ export function ProviderIcon({ provider: p }: { provider: Provider }) {
     <span className="provider">
       <Mail size={15} />
     </span>
-  )
+  );
 }
 export function Modal({
   title,
@@ -60,37 +61,39 @@ export function Modal({
   children,
   wide = false,
 }: {
-  title: string
-  close: () => void
-  children: ReactNode
-  wide?: boolean
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  wide?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const el = ref.current
-    el?.showModal()
-    return () => el?.close()
-  }, [])
+    const el = ref.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
   return (
     <dialog
       ref={ref}
       aria-label={title}
-      className={wide ? 'wide' : ''}
+      className={wide ? "wide" : ""}
       onCancel={(e) => {
-        e.preventDefault()
-        close()
+        e.preventDefault();
+        close();
       }}
     >
       {children}
     </dialog>
-  )
+  );
 }
 export function download(f: FilePart) {
-  const a = document.createElement('a')
+  const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: 'application/octet-stream' }),
-  )
-  a.download = f.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+    new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], {
+      type: "application/octet-stream",
+    }),
+  );
+  a.download = f.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }

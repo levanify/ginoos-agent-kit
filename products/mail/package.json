@@ -9,20 +9,19 @@
   },
   "scripts": {
     "dev": "pnpm build && pnpm start",
-    "build": "node build.mjs && effect-tsgo tsc -p tsconfig.sdk.json",
+    "build": "node build.mjs && tsc -p tsconfig.sdk.json",
     "start": "node src/main.ts",
     "preview": "HOST=0.0.0.0 PORT=3000 MAIL_DEMO=1 node src/main.ts",
-    "format": "prettier --write .",
-    "lint": "biome lint --error-on-warnings . && prettier --check .",
-    "typecheck": "effect-tsgo tsc -p .",
-    "test": "pnpm build && node --test --test-timeout=300000 \"tests/*.test.ts\"",
+    "format": "oxfmt",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "test": "pnpm build && vitest run --project unit",
     "bench": "node ../../scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
-    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm test",
     "pack:sdk": "pnpm build && node pack.mjs",
     "test:postgres": "pnpm test",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-mail ../.. && scripts/image.sh agent-mail",
-    "test:nightly": "RANDOM_RUNS=2000 pnpm test"
+    "test:nightly": "RUNS=2000 pnpm test"
   },
   "exports": {
     ".": {
@@ -50,8 +49,6 @@
     "sanitize-html": "^2.19.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.4",
@@ -60,8 +57,8 @@
     "esbuild": "^0.28.2",
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.3",
     "typescript": "7.1.2",
+    "vitest": "5.1.2",
     "yaml": "2.9.1"
   }
 }

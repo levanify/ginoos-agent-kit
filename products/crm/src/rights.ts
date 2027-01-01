@@ -20,12 +20,7 @@ export function isVisible(
   dealOf: (id: string) => Guarded | undefined,
 ): boolean {
   if (record.private && record.createdBy !== member) return false;
-  if (
-    record.team &&
-    record.createdBy !== member &&
-    !record.team.includes(member)
-  )
-    return false;
+  if (record.team && record.createdBy !== member && !record.team.includes(member)) return false;
   return (record.dealIds ?? []).every((id) => {
     const deal = dealOf(id);
     return deal !== undefined && isVisible(deal, member, dealOf);
@@ -46,23 +41,12 @@ export const present = (
     : Result.succeed(write ? member : { ...member, role: "viewer" });
 
 /** These stay as they were created, so that earlier versions never reach more people. */
-const FIXED = [
-  "team",
-  "private",
-  "dealIds",
-  "interactionId",
-  "pipeline",
-] as const;
+const FIXED = ["team", "private", "dealIds", "interactionId", "pipeline"] as const;
 type Fixed = { readonly id: string } & {
   readonly [Field in (typeof FIXED)[number]]?: unknown;
 };
-export function unchanged(
-  before: Fixed,
-  now: Fixed,
-): Result.Result<void, Invalid> {
-  const field = FIXED.find(
-    (each) => JSON.stringify(before[each]) !== JSON.stringify(now[each]),
-  );
+export function unchanged(before: Fixed, now: Fixed): Result.Result<void, Invalid> {
+  const field = FIXED.find((each) => JSON.stringify(before[each]) !== JSON.stringify(now[each]));
   return field
     ? Result.fail(
         new Invalid({

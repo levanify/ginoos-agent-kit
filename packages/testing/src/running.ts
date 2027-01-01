@@ -10,6 +10,7 @@ import type { Ready } from "./program.ts";
 /** Every process that a program starts has it in its environment, also one that leaves its group. */
 const MARK = "AGENT_KIT_RUN";
 const LONGEST_START = 60_000;
+const TRIES = 3;
 
 export interface Running {
   readonly about: Omit<Ready, "controls">;
@@ -66,7 +67,17 @@ function end(child: ChildProcess, run: string) {
     }
 }
 
+/** Another program can take the port before this one listens on it. That is no fault of the product. */
 export async function started(t: Ending, starting: Starting): Promise<Running> {
+  for (let tries = 1; ; tries++)
+    try {
+      return await startedOnce(t, starting);
+    } catch (error) {
+      const isTaken = error instanceof NotStarted && error.output.includes("EADDRINUSE");
+      if (!isTaken || tries === TRIES) throw error;
+    }
+}
+async function startedOnce(t: Ending, starting: Starting): Promise<Running> {
   const { file, env = {}, database } = starting;
   const run = crypto.randomUUID();
   const port = await freePort();

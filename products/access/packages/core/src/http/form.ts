@@ -15,5 +15,6 @@ const requireSameOrigin = Effect.fnUntraced(function* ({ headers }: Request) {
 /** Every form on our pages is read through this, so none can skip the same-origin check. */
 export const readForm = Effect.fn("body.readForm")(function* (request: Request) {
   yield* requireSameOrigin(request);
-  return new URLSearchParams(yield* readSent(request));
+  const sent = yield* readSent(request);
+  return new URLSearchParams(sent);
 });

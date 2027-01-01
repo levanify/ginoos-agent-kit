@@ -42,10 +42,11 @@ import { crashed } from "./words.ts";
 
 const ASK = "AskUserQuestion";
 
-export const makeClaude = (): Harness => ({
+/** `command` is another program in the place of the one that comes with the SDK, for tests. */
+export const makeClaude = (command?: string): Harness => ({
   id: "claude",
   accepts: ["anthropic", "bedrock", "login"],
-  start: (options) => Effect.mapError(start(options), notStarted),
+  start: (options) => Effect.mapError(start(options, command), notStarted),
 });
 
 type Turn = {
@@ -54,7 +55,7 @@ type Turn = {
   readonly ended: Deferred.Deferred<TurnOutcome>;
 };
 
-const start = Effect.fnUntraced(function* (options: SessionOptions) {
+const start = Effect.fnUntraced(function* (options: SessionOptions, command?: string) {
   const configDir = options.access.type === "login" ? join(homedir(), ".claude") : options.home;
   if (options.resume && !(yield* hasSession(configDir, options.resume)))
     return yield* new SessionLost();
@@ -97,7 +98,8 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
       return { behavior: "deny" as const, message: "No turn is running.", interrupt: true };
     const { context, reader } = turn;
     if (name === ASK) {
-      const questions = questionsFrom(yield* Effect.fromResult(askInput(input)));
+      const asks = yield* Effect.fromResult(askInput(input));
+      const questions = questionsFrom(asks);
       const given = yield* context.question(questions);
       const answers = Object.fromEntries(
         questions.map(({ id, text }) => [text, (given[id] ?? []).join(", ")]),
@@ -129,6 +131,7 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
         options: {
           ...(options.resume ? { resume: options.resume } : { sessionId: id }),
           cwd: options.workspace,
+          ...(command && { pathToClaudeCodeExecutable: command }),
           env: env,
           model: options.model,
           ...(options.effort && { effort: options.effort }),
@@ -161,8 +164,7 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
           },
           spawnClaudeCodeProcess: ({ command, args, cwd, env }) => {
             const program = spawnProgram({
-              ...{ command, args, cwd: cwd ?? options.workspace },
-              env: env as Record<string, string>,
+              ...{ command, args, cwd: cwd ?? options.workspace, env },
             });
             programs.add(program);
             run(watchGuard(program));
@@ -218,7 +220,8 @@ const start = Effect.fnUntraced(function* (options: SessionOptions) {
         if (isOver) return crashed("Claude");
         isStopping = false;
         const ended = Deferred.makeUnsafe<TurnOutcome>();
-        turn = { context, reader: new ClaudeReader(context, yield* newId), ended };
+        const message = yield* newId;
+        turn = { context, reader: new ClaudeReader(context, message), ended };
         Queue.offerUnsafe(prompts, messageOf(prompt));
         return yield* Deferred.await(ended);
       }),

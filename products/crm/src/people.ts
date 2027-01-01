@@ -1,42 +1,29 @@
 /** Who sent a request: with Agent Access, and in a CRM of one computer that runs without it. */
-import {
-  type AgentIdentity,
-  type Identity,
-  People,
-  traceOf,
-} from "@agent-access/client/effect";
+import { type AgentIdentity, type Identity, People, traceOf } from "@agent-access/client/effect";
 import { type Done, Respond } from "@agent-kit/product/effect";
 import { Context, Effect, Layer, Redacted, Result } from "effect";
 import { Crm } from "./crm.ts";
 import { away, Directory, OUTSIDE } from "./directory.ts";
 import { Forbidden, SignedOut, Unauthorized } from "./errors.ts";
 import { membersIn } from "./members.ts";
-import {
-  Caller,
-  Door,
-  LOCAL,
-  OrganizationId,
-  type Session,
-  type Shut,
-} from "./session.ts";
+import { Caller, Door, LOCAL, OrganizationId, type Session, type Shut } from "./session.ts";
 import { Stored } from "./stored.ts";
 
 const bearer = (request: Request) =>
   /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
 const agentOf = (who: Identity | AgentIdentity): AgentIdentity | null =>
   "agent" in who ? who : null;
-const forAgents = (request: Request) =>
-  new URL(request.url).pathname === "/mcp";
+const forAgents = (request: Request) => new URL(request.url).pathname === "/mcp";
 /** `headers` tell an agent how to sign in. */
 const unauthorized = (message: string, given: HeadersInit) => {
   const headers = new Headers(given);
   headers.delete("content-length");
   headers.set("content-type", "application/json");
   return new Respond({
-    response: new Response(
-      JSON.stringify({ error: message, code: "unauthorized" }),
-      { status: 401, headers },
-    ),
+    response: new Response(JSON.stringify({ error: message, code: "unauthorized" }), {
+      status: 401,
+      headers,
+    }),
   });
 };
 const calling = (crm: Crm["Service"], session: Effect.Effect<Session, Shut>) =>
@@ -83,17 +70,13 @@ export const accessDoor = (origin: string) =>
         AccessRefused: () => Effect.fail(away()),
         AccessUnreachable: () => Effect.fail(away()),
       };
-      const personOf = (request: Request) =>
-        Effect.catchTags(people.who(request), absent);
+      const personOf = (request: Request) => Effect.catchTags(people.who(request), absent);
       const agentIn = (request: Request) =>
         Effect.catchTags(people.agent(request), {
           ...absent,
           Respond: ({ response }) =>
             Effect.fail(
-              unauthorized(
-                "Connect this agent again in Agent Access.",
-                response.headers,
-              ),
+              unauthorized("Connect this agent again in Agent Access.", response.headers),
             ),
         });
       return Door.of({
@@ -104,17 +87,10 @@ export const accessDoor = (origin: string) =>
           return (yield* personOf(request)) ? null : people.ask(request);
         }),
         enter: Effect.fn("Door.enter")(function* (request) {
-          const isAgent =
-            forAgents(request) || request.headers.has("authorization");
-          const who = isAgent
-            ? yield* agentIn(request)
-            : yield* personOf(request);
+          const isAgent = forAgents(request) || request.headers.has("authorization");
+          const who = isAgent ? yield* agentIn(request) : yield* personOf(request);
           if (!who) return yield* new SignedOut({ message: "Sign in again." });
-          if (
-            !isAgent &&
-            request.method !== "GET" &&
-            request.headers.get("origin") !== origin
-          )
+          if (!isAgent && request.method !== "GET" && request.headers.get("origin") !== origin)
             return yield* new Forbidden({
               message: "Cross-origin request refused",
             });
@@ -162,13 +138,8 @@ const byToken = Effect.fn("Door.byToken")(function* (
   stored: Stored["Service"],
   token: Redacted.Redacted,
 ) {
-  const member = yield* stored
-    .of(LOCAL)
-    .read((rows) => membersIn(rows).ofToken(token));
-  return (
-    member ??
-    (yield* new Unauthorized({ message: "A valid CRM token is required" }))
-  );
+  const member = yield* stored.of(LOCAL).read((rows) => membersIn(rows).ofToken(token));
+  return member ?? (yield* new Unauthorized({ message: "A valid CRM token is required" }));
 });
 /** Without Agent Access: one organization on one computer. Whoever has a member's token is that member. */
 export const localDoor = Layer.effect(
@@ -183,10 +154,7 @@ export const localDoor = Layer.effect(
         const member = yield* Effect.catchTag(
           byToken(stored, token),
           "Unauthorized",
-          ({ message }) =>
-            Effect.fail(
-              unauthorized(message, { "www-authenticate": "Bearer" }),
-            ),
+          ({ message }) => Effect.fail(unauthorized(message, { "www-authenticate": "Bearer" })),
         );
         const session: Session = {
           organization: LOCAL,
@@ -211,9 +179,7 @@ export const localDoor = Layer.effect(
  * An agent on the same computer, which has the token of a member. The token is looked up for every request,
  * because it can be revoked while the connection lasts.
  */
-export const throughToken = Effect.fn("Door.throughToken")(function* (
-  token: Redacted.Redacted,
-) {
+export const throughToken = Effect.fn("Door.throughToken")(function* (token: Redacted.Redacted) {
   const stored = yield* Stored;
   const crm = yield* Crm;
   const session = Effect.map(byToken(stored, token), (member): Session => ({

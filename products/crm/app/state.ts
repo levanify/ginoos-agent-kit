@@ -2,24 +2,8 @@
 import { Result } from "effect";
 import type { Call } from "../src/calls.ts";
 import type { Workspace } from "../src/model.ts";
-import {
-  answered,
-  type Filing,
-  nothingYet,
-  refused,
-  type Step,
-  submit,
-} from "./filing.ts";
-import type {
-  Choices,
-  Command,
-  Dialog,
-  Failure,
-  Focus,
-  Message,
-  Model,
-  Saving,
-} from "./model.ts";
+import { answered, type Filing, nothingYet, refused, type Step, submit } from "./filing.ts";
+import type { Choices, Command, Dialog, Failure, Focus, Message, Model, Saving } from "./model.ts";
 import type { Editing, Page } from "./names.ts";
 
 export const start = (organization?: string): Model => ({
@@ -98,19 +82,12 @@ const finished = (
   return [next, [{ do: "wait", notice: notices }, ...commands]];
 };
 /** Goes on with the save of a form. */
-const go = (
-  model: Model,
-  saving: Saving,
-  editing: Editing,
-  step: Step,
-): Next => {
+const go = (model: Model, saving: Saving, editing: Editing, step: Step): Next => {
   const { filing } = step;
   const now = { ...model, saving: { ...saving, form: { editing, filing } } };
   if (step.is === "done") return finished(now, filing);
   const call = filing.unanswered[step.at]?.call;
-  return call
-    ? [now, [{ do: "send", call, at: step.at }]]
-    : finished(now, filing);
+  return call ? [now, [{ do: "send", call, at: step.at }]] : finished(now, filing);
 };
 
 function send(model: Model, saving: Saving, call: Call): Next {
@@ -203,8 +180,7 @@ function after(model: Model, message: Message): Next {
       };
       const next = { ...model, saving, failed: undefined };
       const step = submit(filing, editing, data, key);
-      if (Result.isFailure(step))
-        return finished(next, filing, { message: step.failure });
+      if (Result.isFailure(step)) return finished(next, filing, { message: step.failure });
       return go(next, saving, editing, step.success);
     }
     case "toggle": {
@@ -251,9 +227,7 @@ function after(model: Model, message: Message): Next {
       const step = refused(
         filing,
         at,
-        code !== undefined && status !== undefined
-          ? { code, status }
-          : undefined,
+        code !== undefined && status !== undefined ? { code, status } : undefined,
       );
       if (step.is === "refused") return finished(model, step.filing, failure);
       return go(model, saving, editing, step);
@@ -264,8 +238,7 @@ function after(model: Model, message: Message): Next {
       return [model, [{ do: "read history", from: id, item }]];
     }
     case "history": {
-      if (dialog?.mode !== "view" || dialog.id !== message.from)
-        return [model, []];
+      if (dialog?.mode !== "view" || dialog.id !== message.from) return [model, []];
       const { id, item } = dialog;
       const { changes } = message;
       return [
@@ -302,10 +275,7 @@ function after(model: Model, message: Message): Next {
       return [{ ...model, dialog: { ...dialog, ...read } }, []];
     }
     case "said":
-      return [
-        message.notice === model.notices ? { ...model, notice: "" } : model,
-        [],
-      ];
+      return [message.notice === model.notices ? { ...model, notice: "" } : model, []];
   }
 }
 
@@ -330,9 +300,7 @@ export function update(model: Model, message: Message): Next {
 export const alertOf = ({ failed, failure, dialog }: Model): string => {
   if (dialog) return "";
   if (failed?.why) return failed.why;
-  return failure
-    ? `This page could not be brought up to date. ${failure.message}`
-    : "";
+  return failure ? `This page could not be brought up to date. ${failure.message}` : "";
 };
 export const alertIn = ({ failed }: Model, dialog: Dialog): string =>
   failed?.from === dialog.id ? failed.why : "";

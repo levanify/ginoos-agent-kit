@@ -16,17 +16,14 @@ const start = Effect.gen(function* () {
   const work = Effect.gen(function* () {
     const copy = yield* (yield* Database).copy;
     yield* Effect.tryPromise({
-      try: (signal) =>
-        writeFile(target, copy.stream(), { flag: "wx", mode: 0o600, signal }),
+      try: (signal) => writeFile(target, copy.stream(), { flag: "wx", mode: 0o600, signal }),
       catch: (cause) =>
         new CannotRun({
           message: cause instanceof Error ? cause.message : String(cause),
         }),
     });
     // A copy that does not open is none.
-    yield* Effect.scoped(
-      Layer.build(databaseAt({ url: "memory:", start: copy })),
-    );
+    yield* Effect.scoped(Layer.build(databaseAt({ url: "memory:", start: copy })));
   });
   yield* Effect.provide(work, databaseHere({ create: false }));
   yield* Console.log("Verified backup:", target);

@@ -1,14 +1,6 @@
+import { Mail, Phone, Users, FileText, Handshake, Check, ArrowUpRight } from "lucide-react";
 import { closed, type Row, type Workspace } from "./model.ts";
 import { day, openTasks } from "./today.ts";
-import {
-  Mail,
-  Phone,
-  Users,
-  FileText,
-  Handshake,
-  Check,
-  ArrowUpRight,
-} from "lucide-react";
 export const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -17,9 +9,7 @@ export const initials = (name: string) =>
     .join("")
     .toUpperCase();
 export function Avatar({ name }: { name: string }) {
-  const color = ["#f5e5d7", "#e4e3fc", "#d5eee8", "#f6dfdf", "#dceaf9"][
-    name.charCodeAt(0) % 5
-  ];
+  const color = ["#f5e5d7", "#e4e3fc", "#d5eee8", "#f6dfdf", "#dceaf9"][name.charCodeAt(0) % 5];
   return (
     <span className="avatar" style={{ background: color }}>
       {initials(name)}
@@ -54,9 +44,7 @@ export function Queue({
     <div>
       {tasks.map((t) => {
         const person = w.people.find((p) => t.personIds?.includes(p.id)),
-          company = w.companies.find(
-            (c) => c.id === (t.companyIds?.[0] ?? person?.companyId),
-          );
+          company = w.companies.find((c) => c.id === (t.companyIds?.[0] ?? person?.companyId));
         const today = day(0, t.timeZone);
         return (
           <div className="item" key={t.id}>
@@ -64,9 +52,7 @@ export function Queue({
               type="button"
               disabled={w.me.role === "viewer"}
               className={`tick ${t.status === "Done" ? "done" : ""}`}
-              aria-label={
-                (t.status === "Done" ? "Reopen " : "Complete ") + t.name
-              }
+              aria-label={(t.status === "Done" ? "Reopen " : "Complete ") + t.name}
               onClick={() => onToggle(t)}
             >
               <Check size={13} />
@@ -83,20 +69,13 @@ export function Queue({
                     : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ") ||
-                  w.members.find((m) => m.id === t.ownerId)?.name}
+                  .join(" · ") || w.members.find((m) => m.id === t.ownerId)?.name}
               </small>
             </button>
             <span
               className={
                 "badge " +
-                (t.status === "Done"
-                  ? ""
-                  : t.due < today
-                    ? "red"
-                    : t.due === today
-                      ? "green"
-                      : "")
+                (t.status === "Done" ? "" : t.due < today ? "red" : t.due === today ? "green" : "")
               }
             >
               {t.status === "Done"
@@ -132,20 +111,14 @@ export function Timeline({
           Email: Mail,
         }[a.channel];
         return (
-          <button
-            type="button"
-            key={a.id}
-            className="item activity"
-            onClick={() => onOpen(a)}
-          >
+          <button type="button" key={a.id} className="item activity" onClick={() => onOpen(a)}>
             <span className={`glyph ${a.channel}`}>
               <Icon size={16} />
             </span>
             <span className="fill">
               <b>{a.name}</b>
               <small>
-                {shortDate(new Date(a.occurredAt).toLocaleDateString("sv-SE"))}{" "}
-                ·{" "}
+                {shortDate(new Date(a.occurredAt).toLocaleDateString("sv-SE"))} ·{" "}
                 {new Date(a.occurredAt).toLocaleTimeString("en-US", {
                   hour: "numeric",
                   minute: "2-digit",
@@ -175,31 +148,21 @@ export function Board({
   return (
     <div className="board">
       {w.pipelines[pipeline].map((stage) => {
-        const group = deals.filter(
-          (d) => d.pipeline === pipeline && d.stage === stage,
-        );
+        const group = deals.filter((d) => d.pipeline === pipeline && d.stage === stage);
         return (
           <section key={stage}>
             <h3>
               {stage} <small>{group.length}</small>
             </h3>
             {group.map((d) => (
-              <button
-                type="button"
-                className="panel card"
-                key={d.id}
-                onClick={() => onOpen(d)}
-              >
-                <small>
-                  {w.companies.find((c) => c.id === d.companyId)?.name}
-                </small>
+              <button type="button" className="panel card" key={d.id} onClick={() => onOpen(d)}>
+                <small>{w.companies.find((c) => c.id === d.companyId)?.name}</small>
                 <b>{d.name}</b>
                 <strong>{money(d.amount ?? 0, d.currency)}</strong>
                 <small>
                   {closed.includes(stage)
                     ? stage
-                    : (active.find((t) => t.dealIds?.includes(d.id))?.name ??
-                      "No next step")}
+                    : (active.find((t) => t.dealIds?.includes(d.id))?.name ?? "No next step")}
                 </small>
               </button>
             ))}

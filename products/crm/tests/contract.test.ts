@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
 import { checkContract } from "@agent-kit/product/check";
+import { test } from "vitest";
 import { REFUSALS } from "../src/client.ts";
 import { version } from "../src/version.ts";
 import { local, organizations } from "./crew.ts";
 
-const read = (path: string) =>
-  JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
 /** kit-contract.json is what v0.2.0 offered. UPDATE_CONTRACT=1 adds a tool or a new version of one. */
 test("every tool keeps its name, input and contract, through Kit and directly", async (t) => {
@@ -36,12 +35,14 @@ test("refusals keep their codes and statuses", () => {
     not_found: 404,
     unsupported: 405,
     stale: 409,
+    conflict: 409,
     key_reused: 409,
     key_withdrawn: 409,
     too_large: 413,
     not_json: 415,
     internal: 500,
     unavailable: 502,
+    busy: 503,
   });
 });
 
@@ -56,7 +57,10 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
   const { url, a, viewer } = await local(t);
   const ask = async (
     path: string,
-    { token = a.token, ...init }: RequestInit & { token?: string } = {},
+    {
+      token = a.token,
+      ...init
+    }: Omit<RequestInit, "headers"> & { token?: string; headers?: Record<string, string> } = {},
   ) => {
     const response = await fetch(url + path, {
       ...init,
@@ -72,10 +76,7 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
     body,
     headers: { ...json, ...headers },
   });
-  assert.deepEqual(await ask("/v1/workspace", { token: "wrong" }), [
-    401,
-    "unauthorized",
-  ]);
+  assert.deepEqual(await ask("/v1/workspace", { token: "wrong" }), [401, "unauthorized"]);
   assert.deepEqual(
     await ask("/v1/people", {
       ...post('{"name":"Noor"}'),
@@ -88,14 +89,8 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
   assert.deepEqual(await ask("/v1/unknown"), [400, "invalid"]);
   assert.deepEqual(await ask("/v1/people?limit=0"), [400, "invalid"]);
   assert.deepEqual(await ask("/v1/people", post("{")), [400, "invalid"]);
-  assert.deepEqual(await ask("/v1/people", { method: "POST", body: "x" }), [
-    415,
-    "not_json",
-  ]);
-  assert.deepEqual(await ask("/v1/people/unknown", { method: "DELETE" }), [
-    405,
-    "unsupported",
-  ]);
+  assert.deepEqual(await ask("/v1/people", { method: "POST", body: "x" }), [415, "not_json"]);
+  assert.deepEqual(await ask("/v1/people/unknown", { method: "DELETE" }), [405, "unsupported"]);
   assert.deepEqual(await ask("/mcp"), [405, "unsupported"]);
   assert.deepEqual(
     await ask("/v1/workspace", {
@@ -109,10 +104,7 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
     ...post('{"name":"Noor"}', { ...key, authorization: `Bearer ${a.token}` }),
   });
   const { id } = await created.json();
-  assert.deepEqual(await ask("/v1/people", post('{"name":"Other"}', key)), [
-    409,
-    "key_reused",
-  ]);
+  assert.deepEqual(await ask("/v1/people", post('{"name":"Other"}', key)), [409, "key_reused"]);
   const edit = {
     method: "PATCH",
     headers: json,
@@ -120,10 +112,7 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
   };
   assert.deepEqual(await ask(`/v1/people/${id}`, edit), [409, "stale"]);
   // Last, because the server closes the connection of whoever sends too much.
-  assert.deepEqual(
-    await ask("/v1/people", post(`"${"x".repeat(1_500_000)}"`)),
-    [413, "too_large"],
-  );
+  assert.deepEqual(await ask("/v1/people", post(`"${"x".repeat(1_500_000)}"`)), [413, "too_large"]);
 });
 
 test("the package can be installed anywhere, because it brings the packages that are only in this repository", () => {

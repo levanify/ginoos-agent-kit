@@ -1,3 +1,22 @@
+# Unreleased
+
+Agent Access is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/access`. New releases are there, under names such as `access-v1.2.3`. Older ones stay where they are.
+
+**What is better**
+
+- The server can be stopped from its first moment on, also while it waits for its database. Before, a stop in that time
+  ended it with nothing closed.
+- After a sign-out that the database refused, the later tries go on whatever goes wrong, and each has five seconds. If none
+  works, the log says so.
+- What agents did is sent again when Agent Access or a `call` of your own does not answer for 15 seconds. Before, one call
+  that never answered kept all later ones from being recorded.
+- With "just me" and inside a host app, a form whose connection broke off is answered with "The form did not arrive in
+  full. Send it again." Before, the product failed.
+- The share dialog says after a minute that it did not work. Before, it waited for ever.
+
+For programs on Effect there is `accessLayer`. `Access.layer` stays until the next big version.
+
 # v0.5.1 · Written with Effect
 
 **This version repairs a security fault. If people sign in to your server with passwords, update it now.** The other

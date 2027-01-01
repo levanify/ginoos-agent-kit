@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Kind, Row, Workspace } from "../../src/model.ts";
-import { type Draft, singular } from "../names.ts";
 import type { Choices } from "../model.ts";
+import { type Draft, singular } from "../names.ts";
 import { tell } from "../store.ts";
 
 /** What every form gets. What it says is sent on as it is, and the schema checks it. */
@@ -13,11 +13,12 @@ export interface FormProps<K extends Kind> {
   busy: boolean;
 }
 
-export const text = (form: FormData, name: string) =>
-  String(form.get(name) ?? "");
+export const text = (form: FormData, name: string) => {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+};
 /** An empty field takes the value away. */
-export const orNull = (form: FormData, name: string) =>
-  text(form, name) || null;
+export const orNull = (form: FormData, name: string) => text(form, name) || null;
 
 export function Form({
   kind,
@@ -160,59 +161,23 @@ export function ChooseMany({
   );
 }
 /** Somebody who left can stay the owner, and cannot become one. */
-export function Owner({
-  w,
-  value = w.me.id,
-}: {
-  w: Workspace;
-  value?: string | undefined;
-}) {
-  const members = w.members.filter(
-    (member) => !member.former || member.id === value,
-  );
-  return (
-    <Choose
-      label="Owner"
-      name="ownerId"
-      options={members}
-      value={value}
-      required
-    />
-  );
+export function Owner({ w, value = w.me.id }: { w: Workspace; value?: string | undefined }) {
+  const members = w.members.filter((member) => !member.former || member.id === value);
+  return <Choose label="Owner" name="ownerId" options={members} value={value} required />;
 }
 /** The people, companies and deals that a follow-up or an interaction is about. */
-export function About({
-  w,
-  draft,
-  deals,
-}: {
-  w: Workspace;
-  draft: Draft;
-  deals: boolean;
-}) {
+export function About({ w, draft, deals }: { w: Workspace; draft: Draft; deals: boolean }) {
   return (
     <>
       <small>Hold Ctrl or ⌘ to select multiple links.</small>
-      <ChooseMany
-        label="People"
-        name="personIds"
-        options={w.people}
-        value={draft.personIds}
-      />
+      <ChooseMany label="People" name="personIds" options={w.people} value={draft.personIds} />
       <ChooseMany
         label="Companies"
         name="companyIds"
         options={w.companies}
         value={draft.companyIds}
       />
-      {deals && (
-        <ChooseMany
-          label="Deals"
-          name="dealIds"
-          options={w.deals}
-          value={draft.dealIds}
-        />
-      )}
+      {deals && <ChooseMany label="Deals" name="dealIds" options={w.deals} value={draft.dealIds} />}
     </>
   );
 }

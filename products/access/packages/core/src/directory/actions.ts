@@ -111,7 +111,8 @@ export const actionsAfter = Effect.fn("actions.actionsAfter")(function* ({
   after?: string | undefined;
 }) {
   const [recorded = "", id = ""] = after.split("|");
-  const settled = isoAfter(yield* currentTime, -SETTLED_MS);
+  const now = yield* currentTime;
+  const settled = isoAfter(now, -SETTLED_MS);
   const rows = yield* all<Row>({
     sql: `${SELECT} WHERE a.organization_id = ? AND ${EACH_ONCE}
           AND (a.recorded_at > ? OR (a.recorded_at = ? AND a.id > ?)) AND a.recorded_at <= ?

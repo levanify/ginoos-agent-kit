@@ -11,5 +11,5 @@ for name in product database; do pnpm -C "packages/$name" pack --pack-destinatio
 # Without the products, but for the client of Agent Access, which Kit is built with.
 git archive --format=tar.gz --prefix="agent-kit-$version/" -o "$out/agent-kit-$version.tar.gz" HEAD -- \
   $(git ls-tree --name-only HEAD | grep --invert-match --line-regexp --extended-regexp 'products|apps') \
-  products/access/{package.json,tsconfig.json,effect.json,packages/client}
+  products/access/{package.json,tsconfig.json,packages/client}
 (cd dist && zip -qr "$out/agent-kit-local-demo-$version.zip" agent-kit)

@@ -9,9 +9,7 @@ const Task = Schema.Struct({ body: Schema.fromJsonString(RowOf("tasks")) });
 /** Linked tasks that v0.1.0 may have shown to more people than their creator asked for. Oldest first. */
 export const review = (rows: Rows) =>
   Effect.map(
-    rows
-      .rows(Task)
-      .all("SELECT body FROM records WHERE organization=$1 AND kind='tasks'"),
+    rows.rows(Task).all("SELECT body FROM records WHERE organization=$1 AND kind='tasks'"),
     (stored) =>
       stored
         .map(({ body }) => body)
@@ -25,17 +23,10 @@ export const review = (rows: Rows) =>
         })),
   );
 /** Makes one of them private to its creator, with its history. */
-export const restrict = Effect.fn("restrict")(function* (
-  rows: Rows,
-  id: string,
-  version: number,
-) {
+export const restrict = Effect.fn("restrict")(function* (rows: Rows, id: string, version: number) {
   const stored = yield* rows
     .rows(Task)
-    .one(
-      "SELECT body FROM records WHERE organization=$1 AND kind='tasks' AND id=$2",
-      [id],
-    );
+    .one("SELECT body FROM records WHERE organization=$1 AND kind='tasks' AND id=$2", [id]);
   if (!stored) return yield* new NotFound({ message: "Unknown task" });
   const { body: before } = stored;
   if (before.private || !before.interactionId)
@@ -46,18 +37,16 @@ export const restrict = Effect.fn("restrict")(function* (
     return yield* new Stale({
       message: "Version changed. Review the task again.",
     });
+  const now = yield* DateTime.now;
   const task = {
     ...before,
     private: true,
     ownerId: before.createdBy,
     version: version + 1,
-    updatedAt: DateTime.formatIso(yield* DateTime.now),
+    updatedAt: DateTime.formatIso(now),
   };
   const body = JSON.stringify(task);
-  yield* rows.run(
-    "UPDATE records SET body=$3 WHERE organization=$1 AND id=$2",
-    [id, body],
-  );
+  yield* rows.run("UPDATE records SET body=$3 WHERE organization=$1 AND id=$2", [id, body]);
   yield* rows.run(
     `INSERT INTO history(organization,id,version,actor,via,at,body)
      VALUES($1,$2,$3,'local-admin','privacy',$4,$5)`,
@@ -65,8 +54,7 @@ export const restrict = Effect.fn("restrict")(function* (
   );
   // Old answers can contain the task. The keys stay taken, so that a retry can neither show the earlier
   // answer nor create the task again. Quotes inside a text have a backslash, so only a field looks like this.
-  yield* rows.run(
-    "UPDATE receipts SET result=NULL WHERE organization=$1 AND strpos(result,$2)>0",
-    [`"id":${JSON.stringify(id)}`],
-  );
+  yield* rows.run("UPDATE receipts SET result=NULL WHERE organization=$1 AND strpos(result,$2)>0", [
+    `"id":${JSON.stringify(id)}`,
+  ]);
 });

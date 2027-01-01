@@ -17,12 +17,12 @@ import type { Account, Project } from "./types.ts";
 
 interface PermitRow {
   project_id: string;
-  principal: string;
+  principal: Principal;
   scopes: string;
 }
 const toPermit = (row: PermitRow): Permit => ({
   project: row.project_id,
-  principal: row.principal as Principal,
+  principal: row.principal,
   scopes: onlyScopes(storedTexts(row.scopes)),
 });
 

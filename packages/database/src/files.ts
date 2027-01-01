@@ -67,14 +67,20 @@ const forgets = (which: string) => [
   `DELETE FROM files WHERE ${which}`,
 ];
 export const SQL = {
-  note: "INSERT INTO files_unused (object) VALUES ($1)",
-  use: "DELETE FROM files_unused WHERE object = $1",
+  note: "INSERT INTO files_unused (object) VALUES ($1) RETURNING since::text AS since",
+  /** Not any more once a sweep took it, which sets `since` to a later time. */
+  use: "DELETE FROM files_unused WHERE object = $1 AND since <= $2::timestamptz",
   add: "INSERT INTO files (key, size, bytes, object) VALUES ($1, $2, $3, $4)",
   read: "SELECT bytes, object FROM files WHERE key = $1",
   unused:
     "SELECT object FROM files_unused WHERE since < now() - interval '1 day' ORDER BY since LIMIT 1000",
-  /** To the end of the line, and not again before a day has passed. */
-  later: "UPDATE files_unused SET since = now() WHERE object = $1",
+  /**
+   * Before the object is removed, so that from here on nobody can save it. Passes over one that is being saved. If it
+   * cannot be removed, it is at the end of the line, and tried again after a day.
+   */
+  take: `UPDATE files_unused SET since = now() WHERE object = (
+    SELECT object FROM files_unused WHERE object = $1 AND since < now() - interval '1 day' FOR UPDATE SKIP LOCKED)`,
+  gone: "DELETE FROM files_unused WHERE object = $1",
   forget: forgets(KEY),
   forgetAll: forgets(UNDER_KEY),
 };
@@ -93,15 +99,16 @@ export function openFiles(db: Database, bucket?: Bucket): Files {
       if (!send && given.length > MOST_IN_DATABASE) throw new Error(TOO_LARGE);
       const bytes = keep(given);
       const object = send && crypto.randomUUID();
+      let since = "";
       if (object) {
         // Noted first, so that an object is never there without anything that knows of it.
-        await db.run(SQL.note, [object]);
+        since = (await db.one<{ since: string }>(SQL.note, [object]))?.since ?? "";
         await send("PUT", object, bytes);
       }
       return {
         async save(sql, key) {
           await forget(sql, SQL.forget, key);
-          if (object && !(await sql.run(SQL.use, [object]))) throw new Error(USED_TWICE);
+          if (object && !(await sql.run(SQL.use, [object, since]))) throw new Error(USED_TWICE);
           await sql.run(SQL.add, [key, bytes.length, ...(object ? [null, object] : [bytes, null])]);
         },
       };
@@ -119,18 +126,20 @@ export function openFiles(db: Database, bucket?: Bucket): Files {
       if (!send) return 0;
       const unused = await db.all<{ object: string }>(SQL.unused);
       const wrong: unknown[] = [];
+      let count = 0;
       for (const { object } of unused) {
-        const isRemoved = await send("DELETE", object).then(
-          () => true,
-          (error: unknown) => {
-            wrong.push(error);
-            return false;
-          },
-        );
-        await db.run(isRemoved ? SQL.use : SQL.later, [object]);
+        if (!(await db.run(SQL.take, [object]))) continue;
+        try {
+          await send("DELETE", object);
+        } catch (error) {
+          wrong.push(error);
+          continue;
+        }
+        await db.run(SQL.gone, [object]);
+        count++;
       }
       if (wrong.length) throw wrong[0];
-      return unused.length;
+      return count;
     },
   };
 }

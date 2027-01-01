@@ -1,15 +1,12 @@
 /** What other apps import, from the client and for React. */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { Effect, Fiber, type Schema } from "effect";
 import { TestClock } from "effect/testing";
-import {
-  createElement,
-  type FunctionComponent,
-  type ReactElement,
-} from "react";
+import { createElement, type FunctionComponent, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { type TestContext, test, vi } from "vitest";
 import {
   CrmClient,
   CrmError,
@@ -43,22 +40,10 @@ import { local } from "./crew.ts";
 test("the client sends a new key with each write, unless it is given one", async (t) => {
   const { api } = await local(t);
   const data = { name: "Lumen" };
-  const [one, two] = [
-    await api.create("companies", data),
-    await api.create("companies", data),
-  ];
+  const [one, two] = [await api.create("companies", data), await api.create("companies", data)];
   assert.notEqual(one.id, two.id);
-  const kept = await api.update(
-    "companies",
-    one.id,
-    1,
-    { sector: "Energy" },
-    "k",
-  );
-  assert.deepEqual(
-    await api.update("companies", one.id, 1, { sector: "Energy" }, "k"),
-    kept,
-  );
+  const kept = await api.update("companies", one.id, 1, { sector: "Energy" }, "k");
+  assert.deepEqual(await api.update("companies", one.id, 1, { sector: "Energy" }, "k"), kept);
   assert.equal((await api.context("companies", one.id)).record.version, 2);
   assert.deepEqual(
     (await api.history("companies", one.id)).map(({ version }) => version),
@@ -77,7 +62,7 @@ test("a refusal reaches an app with its message, code and status, also a code fr
     );
     return true;
   });
-  t.mock.method(globalThis, "fetch", async () =>
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     Response.json({ error: "Come back", code: "sleeping" }, { status: 418 }),
   );
   await assert.rejects(wrong.workspace(), { code: "internal", status: 418 });
@@ -89,8 +74,7 @@ test("an answer that is none of CRM is an error that programs can catch and read
   const page = "<html><body><h1>502 Bad Gateway</h1></body></html>";
   const none = (status: number) =>
     `This is no answer of CRM (status ${status}). Check the address, or try again soon.`;
-  const silent = (status: number) =>
-    `CRM refused this and gave no reason (status ${status}).`;
+  const silent = (status: number) => `CRM refused this and gave no reason (status ${status}).`;
   for (const [body, status, code, as, message] of [
     [page, 502, "internal", 502, none(502)],
     ["Internal Server Error", 500, "internal", 500, none(500)],
@@ -102,16 +86,13 @@ test("an answer that is none of CRM is an error that programs can catch and read
     ['{"error":{"why":"x"}}', 400, "internal", 400, silent(400)],
   ] as const) {
     const answer = async () => new Response(body, { status });
-    const fake = t.mock.method(globalThis, "fetch", answer);
+    const fake = vi.spyOn(globalThis, "fetch").mockImplementation(answer);
     await assert.rejects(crm.workspace(), (error) => {
       assert.ok(error instanceof CrmError, body);
-      assert.deepEqual(
-        [error.code, error.status, error.message],
-        [code, as, message],
-      );
+      assert.deepEqual([error.code, error.status, error.message], [code, as, message]);
       return true;
     });
-    fake.mock.restore();
+    fake.mockRestore();
   }
   // Nobody answered at all: what the network says stays as it is.
   const nobody = new CrmClient("http://127.0.0.1:1", a.token);
@@ -122,11 +103,7 @@ test("a program on Effect gets records, typed refusals and lost connections", as
   const { url, a } = await local(t);
   const crm = { url, token: a.token };
   const asked = Effect.gen(function* () {
-    const { organization } = yield* call(
-      crm,
-      { method: "GET", path: "me" },
-      Myself,
-    );
+    const { organization } = yield* call(crm, { method: "GET", path: "me" }, Myself);
     const data = { name: "Lumen" };
     const add = { method: "POST", path: "companies", data, key: "one" };
     const made = yield* call(crm, add, RowOf("companies"));
@@ -148,10 +125,7 @@ test("a program on Effect gets records, typed refusals and lost connections", as
   });
   assert.ok(await Effect.runPromise(asked));
   const failed = (connection: typeof crm) =>
-    call(connection, { method: "GET", path: "me" }, Myself).pipe(
-      Effect.flip,
-      Effect.runPromise,
-    );
+    call(connection, { method: "GET", path: "me" }, Myself).pipe(Effect.flip, Effect.runPromise);
   const refused = await failed({ url, token: "wrong" });
   assert.ok(refused._tag === "Refused");
   assert.deepEqual([refused.code, refused.status], ["unauthorized", 401]);
@@ -160,9 +134,7 @@ test("a program on Effect gets records, typed refusals and lost connections", as
   assert.ok(lost._tag === "NoAnswer");
   assert.equal(lost.status, undefined);
   // Whether something behind a proxy was saved is not known, so that is no refusal.
-  t.mock.method(
-    globalThis,
-    "fetch",
+  vi.spyOn(globalThis, "fetch").mockImplementation(
     async () => new Response("<html>", { status: 502 }),
   );
   const hidden = await failed(crm);
@@ -175,47 +147,35 @@ for (const [what, answer] of [
   [
     "half an answer",
     async () =>
-      new Response(
-        new ReadableStream({ start: (half) => half.enqueue(Buffer.from("{")) }),
-      ),
+      new Response(new ReadableStream({ start: (half) => half.enqueue(Buffer.from("{")) })),
   ],
 ] as const)
-  test(`a program does not wait without end for ${what}`, async (t) => {
+  test(`a program does not wait without end for ${what}`, async () => {
     let signal: AbortSignal | null | undefined;
-    t.mock.method(globalThis, "fetch", (_: string, init: RequestInit) => {
-      signal = init.signal;
+    vi.spyOn(globalThis, "fetch").mockImplementation((_, init) => {
+      signal = init?.signal;
       return answer();
     });
     const asked = Effect.gen(function* () {
       const me = { method: "GET", path: "me" };
-      const waiting = yield* Effect.forkChild(
-        Effect.flip(call({ url: "http://crm" }, me, Myself)),
-      );
+      const waiting = yield* Effect.forkChild(Effect.flip(call({ url: "http://crm" }, me, Myself)));
       yield* TestClock.adjust("2 minutes");
       return yield* Fiber.join(waiting);
     });
-    const late = await Effect.runPromise(
-      Effect.provide(asked, TestClock.layer()),
-    );
+    const late = await Effect.runPromise(Effect.provide(asked, TestClock.layer()));
     assert.match(late.message, /did not answer within 2 minutes/);
     assert.ok(signal?.aborted);
   });
 
-test("a day is the date in a time zone, some days from now", (t) => {
-  t.mock.timers.enable({
-    apis: ["Date"],
-    now: Date.parse("2026-03-08T02:30:00Z"),
-  });
+test("a day is the date in a time zone, some days from now", () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-03-08T02:30:00Z") });
   assert.equal(day(0, "UTC"), "2026-03-08");
   assert.equal(day(0, "America/New_York"), "2026-03-07");
   assert.equal(day(1, "Asia/Tokyo"), "2026-03-09");
   assert.equal(day(-8, "UTC"), "2026-02-28");
 });
 
-const task = (
-  name: string,
-  rest: Partial<Row<"tasks">> = {},
-): Row<"tasks"> => ({
+const task = (name: string, rest: Partial<Row<"tasks">> = {}): Row<"tasks"> => ({
   ...{ id: name, version: 1, createdBy: "a", createdAt: "", updatedAt: "" },
   ...{ name, due: "2026-05-02", ...rest },
 });
@@ -284,23 +244,11 @@ test("the lists that forms are made of are what the server accepts", async (t) =
 });
 
 test("channels and stages keep their names and order, because records hold them", () => {
-  assert.deepEqual(channels, [
-    "Meeting",
-    "Call",
-    "Email",
-    "Introduction",
-    "Note",
-  ]);
+  assert.deepEqual(channels, ["Meeting", "Call", "Email", "Introduction", "Note"]);
   const { Sales, Investment, Fundraising, ...others } = templates;
   assert.deepEqual(others, {});
-  assert.equal(
-    Sales.join(),
-    "Discovery,Qualified,Proposal,Negotiation,Won,Lost",
-  );
-  assert.equal(
-    Investment.join(),
-    "Sourced,Screening,Diligence,Committee,Invested,Passed",
-  );
+  assert.equal(Sales.join(), "Discovery,Qualified,Proposal,Negotiation,Won,Lost");
+  assert.equal(Investment.join(), "Sourced,Screening,Diligence,Committee,Invested,Passed");
   assert.equal(
     Fundraising.join(),
     "Target,Contacted,Meeting,Diligence,Soft circle,Signed,Declined",
@@ -316,7 +264,7 @@ async function views(t: TestContext): Promise<typeof Views> {
     server: { middlewareMode: true, ws: false },
     optimizeDeps: { noDiscovery: true },
   });
-  t.after(() => vite.close());
+  atEnd(t, () => vite.close());
   return (await vite.ssrLoadModule("/src/views.tsx")) as typeof Views;
 }
 /** The words on it, and the element itself for a click. */
@@ -328,8 +276,7 @@ const wordsOf = (element: ReactElement) =>
 /** Everything in what a component gives that can be clicked. */
 function clicks(node: unknown): (() => void)[] {
   if (Array.isArray(node)) return node.flatMap(clicks);
-  if (typeof node !== "object" || node === null || !("props" in node))
-    return [];
+  if (typeof node !== "object" || node === null || !("props" in node)) return [];
   const { onClick, children } = node.props as {
     onClick?: () => void;
     children?: unknown;
@@ -338,13 +285,9 @@ function clicks(node: unknown): (() => void)[] {
 }
 
 test("the views show names, dates and money, and say what was clicked", async (t) => {
-  t.mock.timers.enable({
-    apis: ["Date"],
-    now: Date.parse("2026-05-02T12:00:00Z"),
-  });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-05-02T12:00:00Z") });
   const { api, viewer, url } = await local(t);
-  const { Avatar, Board, Queue, Timeline, initials, money, shortDate } =
-    await views(t);
+  const { Avatar, Board, Queue, Timeline, initials, money, shortDate } = await views(t);
   assert.equal(initials("Noor van  Khan"), "NV");
   assert.equal(shortDate("2026-05-01T23:59:00Z"), "May 1");
   assert.equal(money(123456, "EUR"), "€1,234.56");
@@ -392,8 +335,7 @@ test("the views show names, dates and money, and say what was clicked", async (t
     return words;
   };
 
-  const onToggle = ({ name }: { name: string }) =>
-    void opened.push(`toggle ${name}`);
+  const onToggle = ({ name }: { name: string }) => void opened.push(`toggle ${name}`);
   const tasks = [...workspace.tasks].reverse();
   const queue = show(Queue, { workspace, tasks, onOpen, onToggle });
   for (const row of [
@@ -405,10 +347,7 @@ test("the views show names, dates and money, and say what was clicked", async (t
   ])
     assert.ok(queue.includes(row), `${row} in ${queue}`);
   assert.deepEqual(opened.splice(0).slice(0, 2), ["toggle late", "late"]);
-  assert.match(
-    show(Queue, { workspace, tasks: [], onOpen, onToggle }),
-    /No follow-ups/,
-  );
+  assert.match(show(Queue, { workspace, tasks: [], onOpen, onToggle }), /No follow-ups/);
   const viewed = await new CrmClient(url, viewer.token).workspace();
   assert.equal(viewed.me.role, "viewer");
   const locked = renderToStaticMarkup(

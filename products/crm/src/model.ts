@@ -11,54 +11,22 @@ import {
 } from "@agent-kit/product/effect/schema";
 import { Schema, SchemaTransformation } from "effect";
 
-const text = (longest: number) =>
-  trimmed.check(Schema.isMaxCodePoints(longest));
-const Name = trimmed.check(
-  Schema.isMinCodePoints(1),
-  Schema.isMaxCodePoints(240),
-);
+const text = (longest: number) => trimmed.check(Schema.isMaxCodePoints(longest));
+const Name = trimmed.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(240));
 const Line = text(500);
 const Note = text(16_000);
 const { mutable, optional, NullOr } = Schema;
 const Ids = mutable(Schema.Array(uuid)).check(Schema.isMaxLength(100));
 
-export const channels = [
-  "Meeting",
-  "Call",
-  "Email",
-  "Introduction",
-  "Note",
-] as const;
+export const channels = ["Meeting", "Call", "Email", "Introduction", "Note"] as const;
 /** Pass or loss: a deal cannot get there without a reason. */
 export const lost = ["Passed", "Lost", "Declined"];
 export const templates = {
   Sales: ["Discovery", "Qualified", "Proposal", "Negotiation", "Won", "Lost"],
-  Investment: [
-    "Sourced",
-    "Screening",
-    "Diligence",
-    "Committee",
-    "Invested",
-    "Passed",
-  ],
-  Fundraising: [
-    "Target",
-    "Contacted",
-    "Meeting",
-    "Diligence",
-    "Soft circle",
-    "Signed",
-    "Declined",
-  ],
+  Investment: ["Sourced", "Screening", "Diligence", "Committee", "Invested", "Passed"],
+  Fundraising: ["Target", "Contacted", "Meeting", "Diligence", "Soft circle", "Signed", "Declined"],
 };
-export const closed = [
-  "Won",
-  "Lost",
-  "Invested",
-  "Passed",
-  "Signed",
-  "Declined",
-];
+export const closed = ["Won", "Lost", "Invested", "Passed", "Signed", "Declined"];
 
 const base = {
   name: Name,
@@ -103,16 +71,9 @@ const work = {
   priority: optional(Schema.Literals(["Normal", "High"])),
   snoozeUntil: optional(NullOr(isoDate)),
 };
-export const kinds = [
-  "companies",
-  "people",
-  "deals",
-  "interactions",
-  "tasks",
-] as const;
+export const kinds = ["companies", "people", "deals", "interactions", "tasks"] as const;
 export type Kind = (typeof kinds)[number];
-export const isKind = (text: string): text is Kind =>
-  kinds.some((kind) => kind === text);
+export const isKind = (text: string): text is Kind => kinds.some((kind) => kind === text);
 
 const company = {
   ...base,
@@ -134,14 +95,9 @@ const deal = {
   amount: optional(int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
     description: "Minor units, e.g. cents",
   }),
-  currency: optional(
-    Schema.Literals(["USD", "EUR", "GBP", "CAD", "AUD", "CHF"]),
-  ),
+  currency: optional(Schema.Literals(["USD", "EUR", "GBP", "CAD", "AUD", "CHF"])),
   probability: optional(
-    Schema.Finite.check(
-      Schema.isGreaterThanOrEqualTo(0),
-      Schema.isLessThanOrEqualTo(100),
-    ),
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(100)),
   ),
   closeDate: optional(NullOr(isoDate)),
   reason: optional(Line),
@@ -175,8 +131,7 @@ export const Creates = {
     // A nested task shares its parent's audience, including the public
     // followUpId. Use a separate linked task for a narrower audience.
     followUp: optional(Schema.Struct(work)).annotate({
-      description:
-        "Create together with this interaction. Links are inherited.",
+      description: "Create together with this interaction. Links are inherited.",
     }),
   }),
   tasks: Schema.Struct(task),

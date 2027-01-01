@@ -50,12 +50,14 @@
          "not_found",
          "unsupported",
          "stale",
+         "conflict",
          "key_reused",
          "key_withdrawn",
          "too_large",
          "not_json",
          "internal",
-         "unavailable"
+         "unavailable",
+         "busy"
         ],
         "description": "For programs. It never changes its meaning."
        }

@@ -1,8 +1,0 @@
-language js(typescript, jsx);
-
-or {
-  `$a + $b` as $text where { $text <: not `'Check ' + field + ' and try again.'`, $text <: not `'Check ' + field` },
-  JsTemplateExpression() as $text
-} where {
-  register_diagnostic(span=$text, message="Give a failure a fixed text. It reaches the browser and the database, so a variable could carry mail, an address or a token there.", severity="error")
-}

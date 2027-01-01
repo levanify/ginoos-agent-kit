@@ -156,6 +156,7 @@ const WORDS = {
 export type Words = keyof typeof WORDS;
 /** `language` is a tag such as `de-CH`. English for one that is not here. */
 export function say(language: string, words: Words, name = ""): string {
-  const at = LANGUAGES.indexOf(language.toLowerCase().split("-")[0] as "de");
+  const [wanted] = language.toLowerCase().split("-");
+  const at = LANGUAGES.findIndex((each) => each === wanted);
   return (WORDS[words][at] ?? words).replace("{name}", () => name);
 }
