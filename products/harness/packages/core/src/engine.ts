@@ -100,7 +100,7 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
   ) =>
     Effect.gen(function* () {
       // Whoever has just read that a turn ended may go on, though what its session has seen is still being saved.
-      for (let last = work.get(conversationId); last?.turn?.isEnded(); ) {
+      for (let last = work.get(conversationId); last?.turn?.isEnded();) {
         yield* Effect.timeoutOrElse(Deferred.await(last.done), {
           duration: LAST_TURN,
           orElse: () =>
