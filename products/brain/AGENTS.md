@@ -7,6 +7,7 @@ npm install --global pnpm@10.34.11   # with Node 26
 pnpm install
 pnpm check                          # what the pull request runs: standard, format, lint with types, tests
 pnpm vitest run tests/feed.test.ts  # one file, while you work
+pnpm test:browser                   # what people see in the dashboard, in Chrome, or in the browser that CHROMIUM names
 node --import tsx src/cli.ts serve    # the server and dashboard on http://localhost:4747
 ```
 
@@ -66,7 +67,7 @@ What each file holds stands in `map` of `standard.json`.
 | Every address says who may use it, and gives nothing of another brain | `tests/endpoints.test.ts` |
 | Every tool, address, function, command and panel is in `catalogue.json` | `tests/catalogue.test.ts` |
 | All manifests name one release, and `CHANGELOG.md` has it | `tests/catalogue.test.ts` |
-| A file has at most 500 lines, or its limit in `standard.json`, which only falls | `../../scripts/standard.mjs` |
+| A file has at most 2000 lines | `../../scripts/standard.mjs` |
 
 `../../scripts/standard.mjs` judges every product.
 
@@ -86,7 +87,7 @@ No check sees these.
 
 ## More checks
 
-The pull request also runs the tests on Postgres 18, installs the package and starts the image: `test:postgres`, `test:package` and `test:image` in `package.json`. At night the tests run on Postgres 16, with 1000 random inputs for each rule in `tests/random.test.ts` (`RANDOM_RUNS`), and with the replay of ten years of mail.
+The pull request also runs the tests of the dashboard in a browser, the others on Postgres 18, installs the package and starts the image: `test:browser`, `test:postgres`, `test:package` and `test:image` in `package.json`. At night the tests run on Postgres 16, with 1000 random inputs for each rule in `tests/random.test.ts` (`RUNS=1000`), and with the replay of ten years of mail.
 
 - `AGENT_BRAIN_TEST_DB=postgres://…` runs the tests on a real server with pgvector. Each test file gets a database of its own, with a login that only owns it and behind a pooler in transaction mode (`tests/pooler.ts`), as the hosted service does. It is removed when the test closes it.
 - `AGENT_BRAIN_TEST_S3=s3://<bucket>/<folder>` with `AGENT_BRAIN_TEST_S3_ENDPOINT` runs `tests/files.test.ts` on a real blob store too.

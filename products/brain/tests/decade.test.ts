@@ -140,7 +140,7 @@ it("keeps prompt IDs separate, exercises attachments and checks all calculations
     expect(answer(prompt, records).values, prompt.ask).toEqual(k.expected);
     expect(answer(prompt, records.slice(1)).values).toEqual({});
   }
-}, 60000);
+});
 
 it("does not use a later read at an early checkpoint and follows the attached ledger", async () => {
   const labels = ["ops", "people", "dispatch"],

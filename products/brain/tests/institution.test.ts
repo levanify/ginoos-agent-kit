@@ -53,7 +53,7 @@ it("builds a portable, temporally bounded office casebook with checkable evidenc
     overdue: 2,
     earliest: "Munich",
   });
-}, 30000);
+});
 
 it("recalculates net performance from the actual LP attachment, checks governance and avoids imputing a passed investment", () => {
   for (const seed of ["a", "b", "c"]) {

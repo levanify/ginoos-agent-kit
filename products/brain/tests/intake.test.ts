@@ -375,7 +375,7 @@ describe("a document of any size", () => {
     const [p] = (await brain.search({ query: "zephyr valve penalty" })).passages;
     expect(must(p).text).toContain("nine hundred dollars");
     expect((await finds("number59999 corridor"))[0]).toBe("lease");
-  }, 60_000);
+  });
   it("that is a sheet keeps its headings with every row, on every tab", async () => {
     const rows = Array.from({ length: 3000 }, (_, i) => [`Part ${i}`, i * 3, `Supplier${i % 7}`]);
     const r = await brain.feedFile(
@@ -385,7 +385,7 @@ describe("a document of any size", () => {
     expect(r.unread).toBeNull();
     const [p] = (await brain.search({ query: '"Part 2718" quantity' })).passages;
     expect(must(p).text).toMatch(/Part: Part 2718.*Quantity: 8154/);
-  }, 60_000);
+  });
 });
 
 describe("an archive that is here already", () => {

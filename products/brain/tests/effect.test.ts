@@ -42,7 +42,7 @@ it("makes, feeds and asks a brain, and says in the type what can go wrong", asyn
   } finally {
     rmSync(folder, { recursive: true });
   }
-}, 60_000);
+});
 
 it("saves what a request that was left behind is still writing when a server stops", async () => {
   const runtime = ManagedRuntime.make(

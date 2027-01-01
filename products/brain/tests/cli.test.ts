@@ -6,9 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { must } from "@agent-kit/testing";
+import { freePort, must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { freePort } from "./helpers.js";
 
 const node = ["--import", "tsx", fileURLToPath(new URL("../src/cli.ts", import.meta.url))];
 let env: NodeJS.ProcessEnv;
@@ -79,7 +78,7 @@ it("makes a brain, serves it, takes in a file and finds it again", async () => {
   await expect(run(elsewhere, "review", "--brain", "team")).rejects.toMatchObject({
     stderr: expect.stringContaining("An agent cannot do this") as string,
   });
-}, 120_000);
+});
 it("stops before a host kills it, whatever is still open, and leaves no brain taken", async () => {
   const own = {
     ...env,
@@ -134,7 +133,7 @@ it("stops before a host kills it, whatever is still open, and leaves no brain ta
   );
   server = await start();
   expect(await run(own, "tend")).toMatch(/1 source/);
-}, 120_000);
+});
 it("says what is wrong and fails, rather than going on", async () => {
   env.AGENT_BRAIN_MONTHLY_TOKENS = "lots";
   await expect(cli("serve")).rejects.toMatchObject({
@@ -148,4 +147,4 @@ it("says what is wrong and fails, rather than going on", async () => {
     stderr: expect.stringContaining("Set OWNER_KEY") as string,
   });
   await expect(cli("dance")).rejects.toMatchObject({ code: 2 });
-}, 60_000);
+});

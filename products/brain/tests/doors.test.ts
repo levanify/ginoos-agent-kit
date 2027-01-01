@@ -274,7 +274,7 @@ it("refuses over HTTP in the same words", async () => {
   await say("a link that is not there", "GET", "/files/none", {});
   await say("a link that is not there", "POST", "/files/none?name=a.txt", {}, eml(9));
   await expect(out.join("\n\n")).toMatchFileSnapshot("doors/http.txt");
-}, 60_000);
+});
 
 it("says the same over MCP", async () => {
   const { app, keys, people, mei, arjun, sofia, by } = o;
@@ -457,4 +457,4 @@ it("says the same over MCP", async () => {
     await call("", editor, "feed", args);
   expect(keys.editor).toBeTruthy();
   await expect(out.join("\n\n")).toMatchFileSnapshot("doors/mcp.txt");
-}, 60_000);
+});

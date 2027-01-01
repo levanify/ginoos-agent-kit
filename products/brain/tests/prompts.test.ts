@@ -171,7 +171,7 @@ it("asks the organiser the same: small sources, a conversation, a long text, wis
   });
   await brain.tend({ skills: false });
   await expect(written(asked)).toMatchFileSnapshot("prompts/organiser.txt");
-}, 60_000);
+});
 
 it("asks for labels the same", async () => {
   asked = [];
@@ -218,7 +218,7 @@ it("asks for labels the same", async () => {
   });
   await brain.tend();
   await expect(written(asked)).toMatchFileSnapshot("prompts/labels.txt");
-}, 60_000);
+});
 
 it("asks a filter, and for ways of working, the same", async () => {
   asked = [];
@@ -260,7 +260,7 @@ it("asks a filter, and for ways of working, the same", async () => {
     });
   await brain.tend();
   await expect(written(asked)).toMatchFileSnapshot("prompts/filter-and-skills.txt");
-}, 60_000);
+});
 
 it("sends texts to be embedded the same", async () => {
   asked = [];

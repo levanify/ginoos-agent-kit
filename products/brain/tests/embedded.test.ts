@@ -398,11 +398,10 @@ describe("a brain in your own server", () => {
               "Heron sells boats.",
             ])
           ).rows.length,
-        { timeout: 15_000 },
       )
       .toBe(1);
     await stop();
-  }, 30_000);
+  });
 });
 
 describe("what else the package exports", () => {

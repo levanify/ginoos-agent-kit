@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { must } from "@agent-kit/testing";
 import { inject } from "vitest";
 import { openDb, type Db } from "../src/index.js";
@@ -21,15 +20,6 @@ export async function testDb(): Promise<Db> {
       await close();
     },
   };
-}
-
-/** A port that nothing uses now. */
-export async function freePort(): Promise<number> {
-  const free = createServer().listen(0, "127.0.0.1");
-  await new Promise((done) => free.once("listening", done));
-  const address = free.address();
-  await new Promise((done) => free.close(done));
-  return typeof address === "object" && address ? address.port : 0;
 }
 
 import { pretendPeople } from "@agent-access/client/testing";

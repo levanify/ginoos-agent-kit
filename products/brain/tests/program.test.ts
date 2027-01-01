@@ -214,7 +214,7 @@ describe("a `Db` that a program has wrapped", () => {
     });
     await vi.advanceTimersByTimeAsync(30_000);
     vi.useRealTimers();
-    await expect.poll(() => model.asked.length, { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect.poll(() => model.asked.length).toBeGreaterThan(0);
     await stop();
     expect(all.length).toBeGreaterThan(0);
     expect(unheard).toEqual([]);
@@ -335,7 +335,7 @@ describe("closing a `Db`", () => {
     expect(await new Brain(again, none, caller).sources()).toHaveLength(3);
     await again.close();
     await rm(folder, { recursive: true });
-  }, 30_000);
+  });
   it("is not needed for a program to end, with three feeds under way", async () => {
     const program = `
       const { readFile } = await import('node:fs/promises');
@@ -353,7 +353,7 @@ describe("closing a `Db`", () => {
       program,
     ]);
     expect(stdout.trim().split("\n")).toEqual(["added", "added", "added"]);
-  }, 30_000);
+  });
   it("does not wait for ever for a transaction that never ends", async () => {
     const own = await testDb();
     let hasBegun = false;
@@ -364,7 +364,7 @@ describe("closing a `Db`", () => {
     hangs.catch(() => {});
     await expect.poll(() => hasBegun).toBe(true);
     await own.close();
-  }, 30_000);
+  });
   it("ends the upkeep, and does not wait for a model that never answers", async () => {
     const own = await testDb();
     const { caller } = await newBrain(own, { organiser: new Scripted() });
@@ -393,7 +393,7 @@ describe("closing a `Db`", () => {
     );
     await vi.advanceTimersByTimeAsync(30_000);
     vi.useRealTimers();
-    await expect.poll(() => asked, { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect.poll(() => asked).toBeGreaterThan(0);
     const began = Date.now();
     await own.close();
     expect(Date.now() - began).toBeLessThan(5000);

@@ -6,7 +6,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { must } from "@agent-kit/testing";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { filesFrom } from "../src/index.js";
 
 const folder = await mkdtemp(join(tmpdir(), "brain-files-"));
@@ -78,9 +78,12 @@ describe("an S3 store that breaks", () => {
       });
   });
   let store: ReturnType<typeof filesFrom>;
-  beforeAll(async () => {
+  // The shared setup takes them back after every test.
+  beforeEach(() => {
     vi.stubEnv("AWS_ACCESS_KEY_ID", "test");
     vi.stubEnv("AWS_SECRET_ACCESS_KEY", "test");
+  });
+  beforeAll(async () => {
     await new Promise<void>((done) => {
       server.listen(0, "127.0.0.1", done);
     });
@@ -91,7 +94,6 @@ describe("an S3 store that breaks", () => {
     });
   });
   afterAll(() => {
-    vi.unstubAllEnvs();
     server.closeAllConnections();
     server.close();
   });
@@ -113,12 +115,12 @@ describe("an S3 store that breaks", () => {
       expect(asked).toBe(3);
     }
     expect(Buffer.from(must(await store.get("b1/s_1"))).toString()).toBe("kept");
-  }, 15_000);
+  });
   it("is given up when it stops in the middle of a file", async () => {
     faults.push(half);
     await expect(store.get("b1/s_1")).rejects.toThrow();
     expect(Buffer.from(must(await store.get("b1/s_1"))).toString()).toBe("kept");
-  }, 15_000);
+  });
   it("is asked again when it breaks once", async () => {
     faults.push(
       (res) => {
@@ -129,5 +131,5 @@ describe("an S3 store that breaks", () => {
       },
     );
     expect(Buffer.from(must(await store.get("b1/s_1"))).toString()).toBe("kept");
-  }, 15_000);
+  });
 });

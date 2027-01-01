@@ -31,30 +31,26 @@ afterAll(() => {
 it.each([
   [["brains"], /did not answer in time/],
   [["create", "Boats"], /did not answer in time\. It may still do what you asked/],
-] as const)(
-  "agent-brain %s",
-  async (args, said) => {
-    const set = settings({ AGENT_BRAIN_URL: origin, AGENT_BRAIN_KEY: "agent-key" });
-    const words = typed([...args]);
-    const command = commandsOf(set, words)[args[0]];
-    const before = asked.length;
-    const exit = await Effect.runPromise(
-      Effect.gen(function* () {
-        const running = yield* Effect.forkChild(
-          Effect.provideServiceEffect(command, Remote, Remote.for(set, words)),
-        );
-        yield* Effect.promise(() => expect.poll(() => asked.length).toBe(before + 1));
-        yield* TestClock.adjust("2 minutes");
-        return yield* Fiber.await(running);
-      }).pipe(
-        Effect.provideService(Console.Console, globalThis.console),
-        Effect.provide(TestClock.layer()),
-      ),
-    );
-    expect(Exit.isFailure(exit) ? String(exit.cause) : "done").toMatch(said);
-  },
-  10_000,
-);
+] as const)("agent-brain %s", async (args, said) => {
+  const set = settings({ AGENT_BRAIN_URL: origin, AGENT_BRAIN_KEY: "agent-key" });
+  const words = typed([...args]);
+  const command = commandsOf(set, words)[args[0]];
+  const before = asked.length;
+  const exit = await Effect.runPromise(
+    Effect.gen(function* () {
+      const running = yield* Effect.forkChild(
+        Effect.provideServiceEffect(command, Remote, Remote.for(set, words)),
+      );
+      yield* Effect.promise(() => expect.poll(() => asked.length).toBe(before + 1));
+      yield* TestClock.adjust("2 minutes");
+      return yield* Fiber.await(running);
+    }).pipe(
+      Effect.provideService(Console.Console, globalThis.console),
+      Effect.provide(TestClock.layer()),
+    ),
+  );
+  expect(Exit.isFailure(exit) ? String(exit.cause) : "done").toMatch(said);
+});
 
 it("the dashboard says that no answer came, and that a change may have been made", async () => {
   vi.spyOn(AbortSignal, "timeout").mockImplementation(() =>
@@ -78,4 +74,4 @@ it("the dashboard says that no answer came, and that a change may have been made
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   }
-}, 10_000);
+});

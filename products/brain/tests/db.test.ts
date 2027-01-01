@@ -62,7 +62,7 @@ it("lets one process open a folder, and recovers a lock left by one that was kil
     await writeFile(join(dir, "agent-brain.lock"), String(pid));
     await (await openDb(dir)).close();
   }
-}, 90_000);
+});
 it("refuses a folder that another container has open, where the server has the same process number", async () => {
   const dir = join(await mkdtemp(join(tmpdir(), "brain-db-")), "data");
   const first = await openDb(dir);
@@ -76,7 +76,7 @@ it("refuses a folder that another container has open, where the server has the s
     await first.close();
   }
   await (await there.openDb(dir)).close();
-}, 90_000);
+});
 it("keeps what an older database holds searchable after an upgrade, but not replaced versions", async () => {
   const dir = join(await mkdtemp(join(tmpdir(), "brain-up-")), "data");
   const old = await PGlite.create(dir, { extensions: { vector } });
@@ -118,7 +118,7 @@ it("keeps what an older database holds searchable after an upgrade, but not repl
     ),
   );
   await now.close();
-}, 90_000);
+});
 
 const server = process.env.AGENT_BRAIN_TEST_DB;
 /** Whether a server has a connection of this kind. */
@@ -196,7 +196,6 @@ it.runIf(server)(
       await few.close();
     }
   },
-  40_000,
 );
 // Every test that uses `testDb` runs like this on a server. These are the parts that need more than one of something.
 describe.runIf(server)("hosted: a login that only owns its database, behind a pooler", () => {

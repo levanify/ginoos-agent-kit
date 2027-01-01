@@ -55,8 +55,8 @@ it("has every panel and page", async () => {
   const panels = resources.filter((r) => r.uri.startsWith("ui:")).map((r) => r.name);
   // That these are all the pages is checked in the browser, by dashboard.test.ts.
   const pages = [
-    ...read("tests/dashboard.test.ts").matchAll(/^ {2}(''|\w+): async \(page\)/gm),
-  ].map(([, name]) => `page "${name === "''" ? "" : name}"`);
+    ...read("tests/dashboard.test.ts").matchAll(/^ {2}(""|\w+): async \(page\)/gm),
+  ].map(([, name]) => `page "${name === '""' ? "" : name}"`);
   expect(listed("panels")).toEqual([...panels, ...pages, "agents", "your brains"].sort());
 });
 it("every manifest names the same release", () => {

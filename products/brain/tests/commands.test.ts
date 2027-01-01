@@ -7,11 +7,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { readPeople } from "@agent-access/client";
-import { must } from "@agent-kit/testing";
+import { freePort, must } from "@agent-kit/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { filesFrom } from "../src/index.js";
 import { createApp, projectOf } from "../src/index.js";
-import { answer, freePort, Scripted, testDb } from "./helpers.js";
+import { answer, Scripted, testDb } from "./helpers.js";
 import { listen } from "./listen.js";
 import { eml } from "./stock.js";
 
