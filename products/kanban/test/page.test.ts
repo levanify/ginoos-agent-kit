@@ -1,7 +1,7 @@
 /** What the page does next, without a browser. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { type Change, defaults, type Project } from "../dist/index.js";
+import { type Change, defaults, type Project } from "../src/index.ts";
 import { valuesOf } from "../web/drafts.ts";
 import {
   type Command,

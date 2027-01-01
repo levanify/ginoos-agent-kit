@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { contractOf, itemsOf, type ToolLike } from "@agent-kit/product";
-import type { ToolName } from "../dist/tools.js";
+import type { ToolName } from "../src/tools.ts";
 import { create, project, setup } from "./support.ts";
 
 type Prepared = Awaited<ReturnType<typeof prepare>>;

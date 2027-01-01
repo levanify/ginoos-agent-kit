@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { openDatabase, type Transaction } from "@agent-kit/database";
-import { Kanban, type Session } from "../dist/index.js";
-import { MIGRATIONS, ROLE } from "../dist/schema.js";
+import { Kanban, type Session } from "../src/index.ts";
+import { MIGRATIONS, ROLE } from "../src/schema.ts";
 import { lastingPlace } from "./support.ts";
 
 const [ana, ben] = [

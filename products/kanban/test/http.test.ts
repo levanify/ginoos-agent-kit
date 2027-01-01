@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Kanban } from "../dist/index.js";
-import { toolNames } from "../dist/tools.js";
+import { Kanban } from "../src/index.ts";
+import { toolNames } from "../src/tools.ts";
 import { create, lastingPlace, origin, project, setup } from "./support.ts";
 
 test("everybody gets the files of the page, and only who is signed in the page", async (t) => {

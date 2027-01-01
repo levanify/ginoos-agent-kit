@@ -7,8 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { roleStep } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
-import { type Change, Kanban, type Session } from "../dist/index.js";
-import { MIGRATIONS, ROLE } from "../dist/schema.js";
+import { type Change, Kanban, type Session } from "../src/index.ts";
+import { MIGRATIONS, ROLE } from "../src/schema.ts";
 
 const released = new URL("released/", import.meta.url);
 const ana = { id: "a", name: "Ana" },

@@ -1,557 +1,136 @@
 {
-  "tools": {
-    "projects": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: long lists come in parts",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "task": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "workspace": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/directory.test.ts: everybody in a large organization can be found by name",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "members": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/directory.test.ts: everybody in a large organization can be found by name",
-      "test/directory.test.ts: a directory that ignores the offset gives a partial answer",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "inbox": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/directory.test.ts: people are told of their tasks unless they left",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "markRead": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "project": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/access.test.ts: who is said to be a member, or an agent of it, has to be one",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "search": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: a search lists tasks without what can be long, and task has the rest",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "metrics": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "history": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: long lists come in parts",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ],
-    "commit": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/tools.test.ts: every tool can be sent twice, and a write is done once",
-      "test/tools.test.ts: every tool refuses what it does not take, and says so",
-      "test/tools.test.ts: what an agent did is reported once, with IDs and without words",
-      "test/access.test.ts: Kit gets contracts, private references and a panel, and cannot write blindly",
-      "test/directory.test.ts: the largest change asks about everybody in it in two questions",
-      "test/properties.test.ts: nothing that somebody sends makes a tool fail",
-      "test/tools.test.ts: every tool says in its contract what it does",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has",
-      "test/together.test.ts: whoever gets a task while somebody comments on it hears of the comment"
-    ]
-  },
-  "endpoints": {
-    "GET /healthz": [
-      "test/http.test.ts: whoever watches the server learns whether the database answers"
-    ],
-    "GET /favicon.ico": [
-      "test/http.test.ts: everybody gets the files of the page, and only who is signed in the page"
-    ],
-    "GET /app.js": [
-      "test/http.test.ts: everybody gets the files of the page, and only who is signed in the page"
-    ],
-    "GET /style.css": [
-      "test/http.test.ts: everybody gets the files of the page, and only who is signed in the page"
-    ],
-    "GET /": [
-      "test/http.test.ts: everybody gets the files of the page, and only who is signed in the page"
-    ],
-    "POST /api/me": [
-      "test/http.test.ts: the page learns who somebody is and how to connect an agent",
-      "test/http.test.ts: a page of one person does nothing for another who signed in"
-    ],
-    "POST /mcp": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/http.test.ts: each address takes only what it is for",
-      "test/command.test.ts: the command serves one person with a key, and keeps their work"
-    ],
-    "POST /api/projects": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/task": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/workspace": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/members": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/inbox": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/markRead": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/project": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/search": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/metrics": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/history": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for"
-    ],
-    "POST /api/commit": [
-      "test/tools.test.ts: every tool gives the same over MCP and HTTP, to an agent and to its person",
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes",
-      "test/http.test.ts: each address takes only what it is for",
-      "test/http.test.ts: a page of one person does nothing for another who signed in"
-    ],
-    "POST /api/people": [
-      "test/http.test.ts: the page gets the names of the people in a project",
-      "test/tools.test.ts: no tool or address shows or changes what another organization has"
-    ]
-  },
-  "functions": {
-    "Kanban": [
-      "test/core.test.ts: durable sessions, stale writes and retry tokens",
-      "test/stored.test.ts: keeps working",
-      "test/rows.test.ts: everything that a workspace does is under these rules"
-    ],
-    "KanbanError": ["test/sdk.test.ts: a refusal has a code and a message"],
-    "requireThat": ["test/sdk.test.ts: a refusal has a code and a message"],
-    "change": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "edit": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "filters": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "id": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "key": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "defaults": [
-      "test/sdk.test.ts: a new project starts with the default columns"
-    ],
-    "select": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others",
-      "test/edits.test.ts: a task is late from the day after its deadline"
-    ],
-    "report": [
-      "test/sdk.test.ts: a report counts what the filter selects",
-      "test/core.test.ts: rank, WIP, archive, restore and rollback"
-    ],
-    "Kanban.open": [
-      "test/core.test.ts: durable sessions, stale writes and retry tokens",
-      "test/stored.test.ts: keeps working"
-    ],
-    "Kanban.ping": ["test/sdk.test.ts: a closed database is not used again"],
-    "Kanban.close": ["test/sdk.test.ts: a closed database is not used again"],
-    "Kanban.for": [
-      "test/core.test.ts: org isolation, assignment and access control",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins"
-    ],
-    "workspace.get": [
-      "test/core.test.ts: org isolation, assignment and access control"
-    ],
-    "workspace.commit": [
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/core.test.ts: durable sessions, stale writes and retry tokens",
-      "test/core.test.ts: a request ID belongs to one person or agent",
-      "test/together.test.ts: changes to one project at once are all kept, one after the other",
-      "test/together.test.ts: a request that is sent many times at once is done once",
-      "test/together.test.ts: of many who create one project or change one revision, one can",
-      "test/together.test.ts: a work limit holds when many take the last place",
-      "test/together.test.ts: a change for people whom nobody asked about is refused"
-    ],
-    "workspace.concerns": [
-      "test/properties.test.ts: knowing only the people whom a change concerns gives the same as knowing all"
-    ],
-    "workspace.unread": [
-      "test/core.test.ts: inbox is private, transactional, paginated and scoped by organization"
-    ],
-    "workspace.inbox": [
-      "test/core.test.ts: inbox is private, transactional, paginated and scoped by organization"
-    ],
-    "workspace.markRead": [
-      "test/core.test.ts: inbox is private, transactional, paginated and scoped by organization",
-      "test/sdk.test.ts: notices are read up to a number and history in parts",
-      "test/together.test.ts: nobody marks a notice read that they could not see yet",
-      "test/together.test.ts: notices that are marked read twice at once are counted once"
-    ],
-    "workspace.list": [
-      "test/core.test.ts: org isolation, assignment and access control"
-    ],
-    "workspace.search": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others",
-      "test/edits.test.ts: what is archived takes no edits until it is restored"
-    ],
-    "workspace.history": [
-      "test/properties.test.ts: the history of a project makes the same project again",
-      "test/sdk.test.ts: notices are read up to a number and history in parts"
-    ],
-    "edit createProject": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "edit configure": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: what is archived takes no edits until it is restored",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "edit saveCycle": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "edit saveView": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins"
-    ],
-    "edit deleteView": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins"
-    ],
-    "edit create": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "edit update": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "edit move": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "edit archive": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: what is archived takes no edits until it is restored",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "edit comment": [
-      "test/edits.test.ts: every kind of edit changes what it says and tells whom it concerns",
-      "test/edits.test.ts: every kind of edit is for members who may write, and settings for the owner and admins",
-      "test/properties.test.ts: after any changes each project is sound, and a refused change leaves nothing",
-      "test/edits.test.ts: every edit of what is not there is refused"
-    ],
-    "filter text": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter column": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter kind": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter priority": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter assignee": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter label": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter cycle": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter parent": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter blocked": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others",
-      "test/edits.test.ts: what is done or canceled is closed, blocks nothing and is not late"
-    ],
-    "filter overdue": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others",
-      "test/edits.test.ts: what is done or canceled is closed, blocks nothing and is not late"
-    ],
-    "filter archived": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter dueBy": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others"
-    ],
-    "filter closed": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others",
-      "test/edits.test.ts: what is done or canceled is closed, blocks nothing and is not late"
-    ],
-    "effect Boards": [
-      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
-    ],
-    "effect boardsIn": [
-      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
-    ],
-    "effect Missing": [
-      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
-    ],
-    "effect Conflict": [
-      "test/sdk.test.ts: a program with Effect has the same boards, and refusals with a tag"
-    ],
-    "effect Forbidden": [
-      "test/tools.test.ts: every tool is refused to whoever may not use it, and nothing changes"
-    ],
-    "effect Invalid": [
-      "test/tools.test.ts: every tool refuses what it does not take, and says so"
-    ],
-    "effect change": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "effect edit": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "effect filters": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "effect id": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "effect key": [
-      "test/sdk.test.ts: the schemas take what the guide shows and nothing else"
-    ],
-    "effect event": [
-      "test/answers.test.ts: every door says the same as in version 0.4.0"
-    ],
-    "effect notice": [
-      "test/answers.test.ts: every door says the same as in version 0.4.0"
-    ],
-    "effect project": [
-      "test/answers.test.ts: every door says the same as in version 0.4.0"
-    ],
-    "effect task": [
-      "test/answers.test.ts: every door says the same as in version 0.4.0"
-    ],
-    "effect select": [
-      "test/edits.test.ts: every filter finds what it names, alone and with others",
-      "test/edits.test.ts: a task is late from the day after its deadline"
-    ],
-    "effect report": [
-      "test/sdk.test.ts: a report counts what the filter selects",
-      "test/core.test.ts: rank, WIP, archive, restore and rollback"
-    ]
-  },
-  "commands": {
-    "agent-kanban": [
-      "test/command.test.ts: the command serves one person with a key, and keeps their work",
-      "test/command.test.ts: the command does not start open when it should be managed",
-      "test/command.test.ts: the command tells Agent Access what agents did before it ends",
-      "test/command.test.ts: the command says which setting it cannot use"
-    ],
-    "agent-kanban --demo": [
-      "test/command.test.ts: the command with --demo has a board to look at, also the second time"
-    ]
-  },
-  "panels": {
-    "Kanban project": [
-      "test/browser/panel.browser.ts: the panel moves a task with tools that begin with",
-      "test/browser/panel.browser.ts: the panel shows what others changed after Refresh, as text",
-      "test/browser/panel.browser.ts: the panel offers no move to who may only read",
-      "test/browser/panel.browser.ts: the panel hides the project when a call is refused or lost, and comes back",
-      "test/browser/panel.browser.ts: the panel forgets the project when the chat closes it"
-    ],
-    "page activity": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page add": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/forms.browser.ts: other forms and a new task are saved too while others work",
-      "test/browser/lost.browser.ts: what is saved again after a lost answer is done once",
-      "test/browser/lost.browser.ts: a form stays when the session ends, for the person who opened it"
-    ],
-    "page addCol": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page agents": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page archive": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page close": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page cycle": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page filters": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page hideProject": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page hideTask": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/forms.browser.ts: a click counts although others changed something else"
-    ],
-    "page inbox": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/forms.browser.ts: a task of another project opens from My tasks and the inbox"
-    ],
-    "page menu": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page mine": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/forms.browser.ts: a task of another project opens from My tasks and the inbox",
-      "test/browser/lost.browser.ts: a late answer leaves the form alone that was opened meanwhile"
-    ],
-    "page new": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/lost.browser.ts: what is saved again after a lost answer is done once"
-    ],
-    "page project": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page refresh": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/lost.browser.ts: a form stays when the session ends, for the person who opened it"
-    ],
-    "page remove": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page reset": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page restoreProject": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page saveView": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page seen": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page settings": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/forms.browser.ts: other forms and a new task are saved too while others work"
-    ],
-    "page step": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page tab": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page task": [
-      "test/browser/page.browser.ts: every button of the page does its work",
-      "test/browser/board.browser.ts: a task is made, moved, filtered and seen by its assignee",
-      "test/browser/forms.browser.ts: a form saves only what was changed in it",
-      "test/browser/forms.browser.ts: who changed the same as somebody else sees both and chooses",
-      "test/browser/forms.browser.ts: in a large organization everybody has their name",
-      "test/browser/lost.browser.ts: a late answer leaves the form alone that was opened meanwhile",
-      "test/browser/lost.browser.ts: what is saved again after a lost answer is done once"
-    ],
-    "page up": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ],
-    "page view": [
-      "test/browser/page.browser.ts: every button of the page does its work"
-    ]
-  }
+  "tools": [
+    "projects",
+    "task",
+    "workspace",
+    "members",
+    "inbox",
+    "markRead",
+    "project",
+    "search",
+    "metrics",
+    "history",
+    "commit"
+  ],
+  "endpoints": [
+    "GET /healthz",
+    "GET /favicon.ico",
+    "GET /app.js",
+    "GET /style.css",
+    "GET /",
+    "POST /api/me",
+    "POST /mcp",
+    "POST /api/projects",
+    "POST /api/task",
+    "POST /api/workspace",
+    "POST /api/members",
+    "POST /api/inbox",
+    "POST /api/markRead",
+    "POST /api/project",
+    "POST /api/search",
+    "POST /api/metrics",
+    "POST /api/history",
+    "POST /api/commit",
+    "POST /api/people"
+  ],
+  "functions": [
+    "Kanban",
+    "KanbanError",
+    "requireThat",
+    "change",
+    "edit",
+    "filters",
+    "id",
+    "key",
+    "defaults",
+    "select",
+    "report",
+    "Kanban.open",
+    "Kanban.ping",
+    "Kanban.close",
+    "Kanban.for",
+    "workspace.get",
+    "workspace.commit",
+    "workspace.concerns",
+    "workspace.unread",
+    "workspace.inbox",
+    "workspace.markRead",
+    "workspace.list",
+    "workspace.search",
+    "workspace.history",
+    "edit createProject",
+    "edit configure",
+    "edit saveCycle",
+    "edit saveView",
+    "edit deleteView",
+    "edit create",
+    "edit update",
+    "edit move",
+    "edit archive",
+    "edit comment",
+    "filter text",
+    "filter column",
+    "filter kind",
+    "filter priority",
+    "filter assignee",
+    "filter label",
+    "filter cycle",
+    "filter parent",
+    "filter blocked",
+    "filter overdue",
+    "filter archived",
+    "filter dueBy",
+    "filter closed",
+    "effect Boards",
+    "effect boardsIn",
+    "effect Missing",
+    "effect Conflict",
+    "effect Forbidden",
+    "effect Invalid",
+    "effect change",
+    "effect edit",
+    "effect filters",
+    "effect id",
+    "effect key",
+    "effect event",
+    "effect notice",
+    "effect project",
+    "effect task",
+    "effect select",
+    "effect report"
+  ],
+  "commands": [
+    "agent-kanban",
+    "agent-kanban --demo"
+  ],
+  "panels": [
+    "Kanban project",
+    "page activity",
+    "page add",
+    "page addCol",
+    "page agents",
+    "page archive",
+    "page close",
+    "page cycle",
+    "page filters",
+    "page hideProject",
+    "page hideTask",
+    "page inbox",
+    "page menu",
+    "page mine",
+    "page new",
+    "page project",
+    "page refresh",
+    "page remove",
+    "page reset",
+    "page restoreProject",
+    "page saveView",
+    "page seen",
+    "page settings",
+    "page step",
+    "page tab",
+    "page task",
+    "page up",
+    "page view"
+  ]
 }

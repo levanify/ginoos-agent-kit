@@ -21,7 +21,8 @@ import { accessFailures, Forbidden, Invalid, Missing, sayProblems } from "./refu
 import { isWell, tools } from "./tools.js";
 import { Visitor } from "./visitor.js";
 
-const web = (name: string) => new URL("./web/" + name, import.meta.url);
+/** What the build made of `web/`, also for a test, which runs the source. */
+const web = (name: string) => new URL("../dist/web/" + name, import.meta.url);
 const Version = Schema.fromJsonString(Schema.Struct({ version: Schema.String }));
 const { version } = Result.getOrThrow(
   Schema.decodeUnknownResult(Version)(textFile(new URL("../package.json", import.meta.url))),

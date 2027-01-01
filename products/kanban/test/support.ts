@@ -5,8 +5,8 @@ import type { TestContext } from "node:test";
 import type { Api, Scope } from "@agent-access/client";
 import { pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
-import { application } from "../dist/http.js";
-import { Kanban } from "../dist/index.js";
+import { application } from "../src/http.ts";
+import { Kanban } from "../src/index.ts";
 
 export const origin = "http://localhost:4610";
 

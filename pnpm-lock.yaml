@@ -787,12 +787,6 @@ importers:
       '@agent-kit/product':
         specifier: workspace:*
         version: link:../../packages/product
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
@@ -808,9 +802,6 @@ importers:
       lucide:
         specifier: ^1.96.0
         version: 1.96.0
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
       typescript:
         specifier: 7.1.2
         version: 7.1.2

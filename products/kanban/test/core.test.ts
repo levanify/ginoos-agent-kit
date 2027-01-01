@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { testDatabase } from "@agent-kit/database/testing";
-import { type Change, type Edit, Kanban, report, type Session, select } from "../dist/index.js";
+import { type Change, type Edit, Kanban, report, type Session, select } from "../src/index.ts";
 import { openKanban } from "./support.ts";
 
 type Fields = Extract<Edit, { type: "update" }>["fields"];

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Page } from "@playwright/test";
-import type { Edit } from "../../dist/index.js";
+import type { Edit } from "../../src/index.ts";
 import { board, on } from "./board.ts";
 import { chrome } from "./chrome.ts";
 

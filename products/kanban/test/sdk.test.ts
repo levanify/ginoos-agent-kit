@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { Effect } from "effect";
-import * as effects from "../dist/effect.js";
+import * as effects from "../src/effect.ts";
 import {
   change,
   defaults,
@@ -15,7 +15,7 @@ import {
   key,
   report,
   requireThat,
-} from "../dist/index.js";
+} from "../src/index.ts";
 import { openKanban } from "./support.ts";
 
 const ana = { id: "a", name: "Ana" },

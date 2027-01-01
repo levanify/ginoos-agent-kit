@@ -13,8 +13,8 @@ import {
   KanbanError,
   type Project,
   type Session,
-} from "../dist/index.js";
-import { type ToolName, toolNames } from "../dist/tools.js";
+} from "../src/index.ts";
+import { type ToolName, toolNames } from "../src/tools.ts";
 import { create, openKanban, setup } from "./support.ts";
 
 const runs = { numRuns: Number(process.env.RUNS ?? 50) };

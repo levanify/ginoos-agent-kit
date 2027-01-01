@@ -13,7 +13,7 @@ import {
   type Session,
   select,
   type Task,
-} from "../dist/index.js";
+} from "../src/index.ts";
 import { openKanban } from "./support.ts";
 
 type Kind = Edit["type"];

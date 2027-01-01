@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { openDatabase } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
-import { type Edit, Kanban, KanbanError, type Session } from "../dist/index.js";
-import { MIGRATIONS } from "../dist/schema.js";
+import { type Edit, Kanban, KanbanError, type Session } from "../src/index.ts";
+import { MIGRATIONS } from "../src/schema.ts";
 import { create, openKanban, project, setup } from "./support.ts";
 
 const [ana, ben, cleo] = ["a", "b", "c"].map((id) => ({ id, name: id })) as [

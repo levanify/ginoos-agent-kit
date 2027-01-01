@@ -5,8 +5,8 @@ import { buffer } from "node:stream/consumers";
 import type { TestContext } from "node:test";
 import { pretendPeople } from "@agent-access/client/testing";
 import type { Browser, Page } from "@playwright/test";
-import { demoBoard } from "../../dist/demo.js";
-import { application } from "../../dist/http.js";
+import { demoBoard } from "../../src/demo.ts";
+import { application } from "../../src/http.ts";
 import { openKanban } from "../support.ts";
 import { newPage } from "./chrome.ts";
 
