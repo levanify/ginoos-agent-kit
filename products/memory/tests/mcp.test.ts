@@ -1,6 +1,7 @@
 /** What agents get over MCP, what Agent Kit was promised, and what Agent Access is told. */
 
 import { fileURLToPath } from "node:url";
+import { failOnce } from "@agent-kit/database/testing";
 import { checkContract } from "@agent-kit/product/check";
 import { must } from "@agent-kit/testing";
 import type { Client } from "@modelcontextprotocol/client";
@@ -16,6 +17,8 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
+/** The statement that looks for what an agent is told first. */
+const BRIEF = /row_number\(\) over \(partition by f\.kind/;
 const TRACE = "0c6d5a4e-3f0b-4f6e-9d0a-1f2e3d4c5b6a";
 const said = (r: unknown) => must((r as { content: { text: string }[] }).content[0]).text;
 const kitOf = (r: { _meta?: Record<string, unknown> | undefined }) => r._meta?.["kit"];
@@ -218,6 +221,19 @@ describe("Agent Access is told", () => {
       t.trouble.inMemory = null;
     }
     expect(t.pretend.actions).toMatchObject([{ action: "recall", outcome: "failed" }]);
+    await mcp.close();
+  });
+
+  it("that we failed, and not that the agent did wrong, when the database does not answer", async (test) => {
+    const { mcp, token } = await inOrganization();
+    failOnce(test, BRIEF);
+    await mcp.callTool({ name: "recall", arguments: {} });
+    failOnce(test, BRIEF);
+    await app.send("/v1/brief", { headers: { authorization: `Bearer ${token}` } });
+    expect(t.pretend.actions).toMatchObject([
+      { action: "recall", outcome: "failed" },
+      { action: "recall", outcome: "failed" },
+    ]);
     await mcp.close();
   });
 });

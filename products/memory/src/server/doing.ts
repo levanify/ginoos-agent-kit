@@ -27,10 +27,11 @@ export const doing = (memory: Memory, tell: (done: Done) => Effect.Effect<void>)
   Effect.fnUntraced(function* (action, work) {
     const from = yield* Clock.currentTimeNanos;
     const exit = yield* Effect.exit(work(memory));
-    // When the call was wrong or not allowed it was refused. Anything else is our failure.
+    // When the call was wrong or not allowed it was refused. Anything else is our failure, also a database that does not answer.
+    const why = Exit.isSuccess(exit) ? undefined : Cause.squash(exit.cause);
     const outcome = Exit.isSuccess(exit)
       ? "ok"
-      : isRefusal(Cause.squash(exit.cause))
+      : isRefusal(why) && why.status < 500
         ? "refused"
         : "failed";
     if (action)
