@@ -1,10 +1,10 @@
 # Working on Agent Kanban
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 ```sh
-npm install --global pnpm@10.34.11   # with the Node version in .node-version
-pnpm install
 pnpm dev            # http://localhost:4610 with demo data
-pnpm check          # the standard, lint, types and tests: run this before you finish. CI runs the same
+pnpm check          # the standard, lint, types and tests
 pnpm test:browser   # after a change to web/. Set CHROMIUM to your browser, or run `pnpm exec playwright install chromium`
 pnpm format         # fixes the format
 ```
@@ -117,10 +117,7 @@ the shortest story that breaks a rule.
 
 These need judgment:
 
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check. `../../scripts/standard.mjs` judges every product.
 - A change goes through `commit`: one transaction, all or nothing, with history and notices. Never wait for Agent Access in it. Do not add a second way to write a project.
 - An agent acts as its person, never with more rights, and its changes carry its name.
 - Refuse with a class of `src/refusals.ts` and a message that says what to do. Anything else that fails is a bug, and its text is not shown.
 - `src/index.ts` is a public SDK with promises. Its exports and `Session` can grow, but not change. `src/effect.ts` is the same for programs with Effect.
-- A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.

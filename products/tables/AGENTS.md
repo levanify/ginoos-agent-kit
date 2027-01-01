@@ -1,10 +1,10 @@
 # Working on Agent Tables
 
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
 ```sh
-npm install --global pnpm@10.34.11   # with the Node version in ../../.node-version
-pnpm install         # the whole repository. In this folder run everything below
 pnpm dev             # http://localhost:4500
-pnpm check           # standard, lint, types and tests: run this before you finish. CI runs the same
+pnpm check           # standard, lint, types and tests
 TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test  # on a server and not the built-in database
 pnpm test:browser    # the built page and the panel, in the Chrome of this computer or the browser in CHROMIUM
 pnpm test:package    # packs what a release attaches, and starts it
@@ -147,10 +147,4 @@ These need judgment:
   and refusals.
 - Tests check what a user or an agent can see. `stock.ts` has a base with something of everything, `crew.ts` the people.
 - Name a test in the catalogue only if it fails when the entry breaks. Break it once to find out.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not
-  change the check.
-- A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
-- Releases are plain numbers. Raise the version in every `package.json`, write what changed for users in `CHANGELOG.md`,
-  merge, and publish a release with the tag `tables-v0.11.0`. The workflow attaches the app.
-- What all products share is in `../../packages/`, and `../../scripts/standard.mjs` judges every product. The
-  [guide at the top](../../AGENTS.md) says how to change them.
+- For a release, raise the version in every `package.json`.

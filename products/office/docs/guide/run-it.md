@@ -94,7 +94,7 @@ Office keeps no accounts. Set one of these three, and no more than one:
 
 | Setting | Who signs people in |
 | --- | --- |
-| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` | [Agent Access](https://github.com/levanify/agent-access-sdk), one sign-in for several projects. It has the organisations, invitations, groups and connected agents |
+| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` | [Agent Access](../../../access), one sign-in for several products. It has the organisations, invitations, groups and connected agents |
 | `HOST_APP_URL` and `HOST_APP_SECRET` | Your own application, which Office is part of. [Put it in your app](put-it-in-your-app.md) shows how. The secret has at least 32 characters |
 | `OWNER_KEY` | Nobody else. You sign in with this key, and there is nothing to share. It has at least 16 characters |
 

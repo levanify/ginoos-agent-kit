@@ -1,8 +1,8 @@
 # Working on Doc Parser
 
-Read `docs/design.md` first, and before changing how the service is run also `docs/self-hosting.md`. Then make the
-change, and run `pnpm check` until it passes. It is what CI runs, and it decides whether a change is done. Nobody reads
-every change, so what it does not check has to be right by itself.
+[The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
+
+Read `docs/design.md` first, and before changing how the service is run also `docs/self-hosting.md`.
 
 We run [Docling](https://docling.ai) as it is. This folder holds a client for products, and the settings of the
 service. It has no server, no sign-in and no MCP tools of its own.
@@ -73,11 +73,7 @@ Nothing fails when you skip these, so read them.
 - Files are untrusted, and so is what a worker answers. Do not open a way out of a worker.
 - When you raise a version, read its release notes and let CI run the real service.
 - A number in the docs was measured, and the docs say on what.
-- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change
-  the check.
-- Comments say why, not what. No dead code, no speculative options.
-- Releases are plain numbers. `package.json` and `packages/client/package.json` have the same one. Say in `CHANGELOG.md` what
-  changes for users.
+- `package.json` and `packages/client/package.json` have the same version.
 - Products import the client from `dist`. After a change of it, run `pnpm build` before you check a product that uses it.
 
 Commands, in this folder: `pnpm check`, or its parts `pnpm standard`, `pnpm lint`, `pnpm typecheck` and `pnpm test`. `pnpm format` fixes

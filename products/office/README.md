@@ -14,7 +14,7 @@ Version 1 is **spreadsheets, documents and slide decks**. Exporting one of them 
 
 **PDF editing** and the **Excel and PowerPoint add-ins** are included as previews. Preview means you can use it now, but it may change without our compatibility promise. Do not keep important files in it yet. See the [known limits of each](docs/release-1.md#preview).
 
-Boards and tables are not part of this project any more. They are two projects of their own: [Agent Whiteboard SDK](https://github.com/levanify/agent-whiteboard-sdk) and [Agent Tables SDK](https://github.com/levanify/agent-tables-sdk).
+Boards and tables are products of their own: [Agent Whiteboard](../whiteboard) and [Agent Tables](../tables).
 
 ## Run the app locally
 
@@ -41,13 +41,13 @@ Press Ctrl+C to stop the server. Run `docker compose stop` to stop PostgreSQL wh
 
 ## Set up Agent Access
 
-[Agent Access](https://github.com/levanify/agent-access-sdk) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it to share files with other people. Alone, an owner key is enough.
+[Agent Access](../access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it to share files with other people. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 
 ```sh
-git clone https://github.com/levanify/agent-access-sdk.git
-cd agent-access-sdk
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/access
 pnpm install
 pnpm dev
 ```
@@ -99,7 +99,7 @@ Start Claude Code, type `/mcp`, choose agent-office and sign in. A page of Agent
 
 - Set only one of `AGENT_ACCESS_…`, `HOST_APP_…` and `OWNER_KEY`. With two of them the server does not start.
 - Decide before you begin to work. With another one of the three, people get other IDs, and cannot open what they made before.
-- Outside your own computer both servers need an `https://` address. Set `OFFICE_ADDRESS` to the one of Office. [Run Agent Access](https://github.com/levanify/agent-access-sdk/blob/main/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
+- Outside your own computer both servers need an `https://` address. Set `OFFICE_ADDRESS` to the one of Office. [Run Agent Access](../access/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
 - For the [container](docs/guide/run-it.md#who-your-people-are), put the three settings in `.env` beside `compose.yaml`. In Docker, `localhost` is the container itself, so give Agent Access an address that the container can reach too.
 - Whoever is removed in Agent Access loses access here within about 10 seconds.
 

@@ -39,7 +39,7 @@ agent-access connect --name Notes --url https://notes.example.com --handle notes
 agent-access permit Notes --to "Acme" --scopes read,write
 ```
 
-Put the settings into `.env` in place of `OWNER_KEY`. Then the tools are in [Agent Kit](https://github.com/levanify/agent-kit)
+Put the settings into `.env` in place of `OWNER_KEY`. Then the tools are in [Agent Kit](../..)
 as `notes_…`. An agent can also connect to `/mcp` itself.
 
 ## For agents and programs

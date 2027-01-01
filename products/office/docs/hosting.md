@@ -20,7 +20,7 @@ The service is one container. It needs three things around it, and all three are
 | --- | --- | --- | --- |
 | Postgres | Postgres 16, in Docker | Supabase, in Singapore | Any Postgres with the `pgvector` extension |
 | File storage | A folder, or [any S3-compatible storage](guide/run-it.md#files-in-a-bucket) | [Supabase Storage](https://supabase.com/docs/guides/storage/s3/compatibility), in Singapore | Their own, such as Amazon S3 |
-| Someone who signs people in | An owner key, for one person | [Agent Access](https://github.com/levanify/agent-access-sdk) | Agent Access, or [their own application](guide/run-it.md#who-your-people-are) |
+| Someone who signs people in | An owner key, for one person | [Agent Access](../../access) | Agent Access, or [their own application](guide/run-it.md#who-your-people-are) |
 | Something to run the container | Docker | Cloudflare Containers | Docker, Kubernetes or any container service |
 | An AI model | None. Agents connect from outside, and search works by words. The key in `.env` is not used yet | Our key, with a limit for each organisation | Their own key and provider |
 
