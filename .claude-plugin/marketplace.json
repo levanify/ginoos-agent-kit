@@ -1,0 +1,15 @@
+{
+  "name": "ginoos",
+  "description": "Plugins of the products in this repository.",
+  "owner": {
+    "name": "Agent Kit"
+  },
+  "plugins": [
+    {
+      "name": "agent-brain",
+      "source": "./products/brain/plugin",
+      "description": "Ask and feed your team's shared brain from any agent.",
+      "category": "Productivity"
+    }
+  ]
+}

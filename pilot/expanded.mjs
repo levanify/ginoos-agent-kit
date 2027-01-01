@@ -11,7 +11,7 @@ await withSuite(19770, async (suite) => {
   const elsewhere = await organization(owner, "Elsewhere");
   await add("tables", async ({ origin, people }) => {
     const { createTables, openStore } = await import(
-      "../../agent-tables-sdk/packages/server/src/index.ts"
+      "../products/tables/packages/server/src/index.ts"
     );
     const database = await openStore({ url: "memory:" });
     const { app, close } = createTables({ people, database, origin });
@@ -25,7 +25,7 @@ await withSuite(19770, async (suite) => {
     return { app, stop: close };
   });
   await add("brain", async ({ origin, people }) => {
-    const { createApp, createBrain, openDb } = await import("../../agent-brain-sdk/src/index.ts");
+    const { createApp, createBrain, openDb } = await import("../products/brain/src/index.ts");
     const db = await openDb("memory:");
     await createBrain(db, await people.identity(person), {
       name: "Research",
@@ -36,7 +36,7 @@ await withSuite(19770, async (suite) => {
       models: { organiser: null, embedder: null },
       origin,
       people,
-      webDir: resolve("../agent-brain-sdk/web"),
+      webDir: resolve("products/brain/web"),
     });
     return { app, stop: () => db.close() };
   });
