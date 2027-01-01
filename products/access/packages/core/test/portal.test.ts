@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { Browser, idOf, join, organization, problem, World } from "./support.ts";
+import type { Sql } from "../src/index.ts";
+import { Browser, idOf, interruptible, join, organization, problem, World } from "./support.ts";
 
-async function start(options: Parameters<typeof World.start>[0] = {}) {
-  const world = await World.start(options);
+async function start(options: Parameters<typeof World.start>[0] = {}, db?: Sql) {
+  const world = await World.start(options, db);
   const olive = await world.operator();
   const id = await organization(olive, "Harbour");
   const boards = await world.project();
@@ -79,6 +80,32 @@ test.each(["-5", "1e400", "abc", "99999999999999"])(
     expect(problem(await answer.text())).toBeTruthy();
   },
 );
+
+test("two who share one item with the same stranger at once make one invitation", async () => {
+  const { db, before, happened } = interruptible();
+  const { world, id, boards, mia, at, olive } = await start({}, db);
+  const person = await idOf(mia, boards);
+  const invite = () =>
+    world.call(boards, "invite", {
+      ...{ person, organization: id, email: "leo@client.example", about: "Launch plan" },
+      returnTo: `${boards.origin}/b/1`,
+    });
+  let other: Awaited<ReturnType<typeof invite>> | undefined;
+  before("INSERT INTO invitations", async () => (other = await invite()));
+  const { listed, url } = await invite();
+  expect(happened()).toBe(true);
+  expect(listed).toEqual(other?.listed);
+  expect((await olive.page(at("people"))).split(">leo@client.example<")).toHaveLength(2);
+  // As when they come one after the other, the last link is the one that works.
+  const leo = new Browser(world);
+  const accept = () => leo.post(url ?? "", { name: "Leo", password: "a long password" });
+  before("INSERT INTO invitations", accept);
+  const next = await invite();
+  expect(happened()).toBe(true);
+  // Whoever had the link has it now, and nobody proved yet that they have the address.
+  expect(await world.principals(boards, await idOf(leo, boards))).toContain(listed.principal);
+  expect(next.listed.principal).not.toBe(listed.principal);
+});
 
 test("turning off sharing with outsiders closes what they had, and turning it on opens it again", async () => {
   const { world, olive, id, boards, mia, at } = await start();
