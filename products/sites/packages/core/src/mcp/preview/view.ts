@@ -5,7 +5,7 @@
 import { toolName } from "@agent-kit/product/panel";
 import { findPath } from "@agent-sites/format/paths";
 import { buildPage } from "./page.ts";
-import type { FromFrame, PreviewFiles, ToFrame } from "./shared.ts";
+import { described, type PreviewFiles, type ToFrame } from "./shared.ts";
 
 /** Put here by build.ts. */
 declare const FRAME_JS: string;
@@ -35,16 +35,27 @@ interface ToolResult {
   content?: { text?: string }[];
 }
 
-const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const title = byId("title");
-const note = byId("note");
-const openButton = byId<HTMLButtonElement>("open");
-const enlargeButton = byId<HTMLButtonElement>("enlarge");
-const question = byId("question");
-const address = byId("address");
-const agreeButton = byId<HTMLButtonElement>("agree");
+function byId<T extends HTMLElement>(id: string, kind: new () => T): T {
+  const found = document.getElementById(id);
+  if (found instanceof kind) return found;
+  throw new Error(`view.html has no ${id}.`);
+}
+const title = byId("title", HTMLElement);
+const note = byId("note", HTMLElement);
+const openButton = byId("open", HTMLButtonElement);
+const enlargeButton = byId("enlarge", HTMLButtonElement);
+const question = byId("question", HTMLElement);
+const address = byId("address", HTMLElement);
+const agreeButton = byId("agree", HTMLButtonElement);
 
-const pending = new Map<number, { resolve(result: unknown): void; reject(error: Error): void }>();
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** What the chat was asked and has not answered. It answers with the number that we gave. */
+const pending = new Map<
+  unknown,
+  { resolve: (result: unknown) => void; reject: (error: Error) => void }
+>();
 let sent = 0;
 const send = (message: object) => parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
 const notify = (method: string, params: object = {}) => send({ method, params });
@@ -52,7 +63,7 @@ function request<T>(method: string, params: object): Promise<T> {
   const id = ++sent;
   send({ id, method, params });
   return new Promise<T>((resolve, reject) =>
-    pending.set(id, { resolve: (result) => resolve(result as T), reject }),
+    pending.set(id, { resolve: (result) => resolve(described<T>(result)), reject }),
   );
 }
 
@@ -63,7 +74,7 @@ async function load<T>(shown: Shown, path?: string): Promise<T> {
   });
   if (isError) throw new Error("The site could not be loaded.");
   // The Code tab of Claude hands over only the text.
-  return (structuredContent ?? JSON.parse(content?.[0]?.text ?? "")) as T;
+  return described<T>(structuredContent ?? JSON.parse(content?.[0]?.text ?? ""));
 }
 
 let shown: Shown | undefined;
@@ -103,17 +114,20 @@ function showPage(path: string) {
   document.body.append(next);
 }
 
-async function answerFrame(message: FromFrame, from: Window) {
+/** The site's own script can send anything here, and not only what frame.ts sends. */
+async function answerFrame(message: Record<string, unknown>, from: Window) {
   if (!shown) return;
   switch (message.kind) {
     case "data": {
+      const { id, path } = message;
+      if (typeof id !== "number" || typeof path !== "string") return;
       let answer: ToFrame;
       try {
-        const result = await load<{ status: number; body: string }>(shown, String(message.path));
-        answer = { id: message.id, status: result.status, body: result.body };
+        const result = await load<{ status: number; body: string }>(shown, path);
+        answer = { id, status: result.status, body: result.body };
       } catch {
         const error = { code: "offline", message: "The chat did not answer. Open the site." };
-        answer = { id: message.id, status: 502, body: JSON.stringify({ error }) };
+        answer = { id, status: 502, body: JSON.stringify({ error }) };
       }
       from.postMessage(answer, "*");
       return;
@@ -180,7 +194,7 @@ async function showResult({ isError, structuredContent }: ToolResult) {
     say("There is nothing to show.");
     return;
   }
-  shown = structuredContent as Shown;
+  shown = described<Shown>(structuredContent);
   openButton.hidden = false;
   say("Loading…");
   try {
@@ -191,22 +205,27 @@ async function showResult({ isError, structuredContent }: ToolResult) {
   }
 }
 
-addEventListener("message", ({ source, data }: MessageEvent) => {
-  if (frame && source === frame.contentWindow) {
-    void answerFrame(data as FromFrame, frame.contentWindow as Window);
+addEventListener("message", ({ source, data }: MessageEvent<unknown>) => {
+  if (!isObject(data)) return;
+  const from = frame?.contentWindow;
+  if (from && source === from) {
+    void answerFrame(data, from);
     return;
   }
-  if (source !== parent || data?.jsonrpc !== "2.0") return;
-  if (data.method === undefined) {
-    const { resolve, reject } = pending.get(data.id) ?? {};
-    pending.delete(data.id);
-    if (data.error) reject?.(new Error(data.error.message));
-    else resolve?.(data.result);
-  } else if (data.method === "ui/notifications/tool-result") void showResult(data.params);
-  else if (data.method === "ui/notifications/tool-cancelled") say("Stopped.");
-  else if (data.method === "ui/notifications/host-context-changed") useContext(data.params);
+  if (source !== parent || data.jsonrpc !== "2.0") return;
+  const { id, method, params = {}, result, error } = data;
+  if (method === undefined) {
+    const asked = pending.get(id);
+    pending.delete(id);
+    if (error) asked?.reject(new Error("The chat refused.", { cause: error }));
+    else asked?.resolve(result);
+  } else if (method === "ui/notifications/tool-result")
+    void showResult(described<ToolResult>(params));
+  else if (method === "ui/notifications/tool-cancelled") say("Stopped.");
+  else if (method === "ui/notifications/host-context-changed")
+    useContext(described<HostContext>(params));
   // Everything the chat asks for, such as ui/resource-teardown, needs an answer.
-  else if (data.id !== undefined) send({ id: data.id, result: {} });
+  else if (id !== undefined) send({ id, result: {} });
 });
 
 openButton.addEventListener("click", () => {
@@ -223,7 +242,7 @@ agreeButton.addEventListener("click", () => {
   question.hidden = true;
   void openLink(address.textContent ?? "");
 });
-byId("cancel").addEventListener("click", () => {
+byId("cancel", HTMLElement).addEventListener("click", () => {
   question.hidden = true;
 });
 enlargeButton.addEventListener("click", () => {

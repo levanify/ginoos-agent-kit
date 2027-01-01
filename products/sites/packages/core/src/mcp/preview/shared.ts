@@ -30,6 +30,10 @@ export interface ToFrame {
   body: string;
 }
 
+/** What our own server sends, and a chat as MCP Apps describes it. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a chat takes the whole preview as one text, so it has no library that checks
+export const described = <T>(value: unknown) => value as T;
+
 /** Stands for the site's address, which the preview has no use for. */
 const SITE = "https://site.invalid";
 
@@ -60,8 +64,13 @@ export const dataUrl = ({ type, text, base64 }: PreviewFile) =>
 
 /** Every `url(...)` in CSS that names a file of the site becomes that file. */
 export const inlineUrls = (css: string, from: string, files: PreviewFiles) =>
-  css.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/g, (whole, a, b, c) => {
-    const path = resolvePath(a ?? b ?? c, from);
-    const file = path && files[decodeURI(withoutQuery(path)).slice(1)];
-    return file ? `url("${dataUrl(file)}")` : whole;
-  });
+  css.replace(
+    /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/g,
+    (whole, ...names: (string | undefined)[]) => {
+      // In double quotes, in single quotes, or in none.
+      const [a, b, c = ""] = names;
+      const path = resolvePath(a ?? b ?? c, from);
+      const file = path && files[decodeURI(withoutQuery(path)).slice(1)];
+      return file ? `url("${dataUrl(file)}")` : whole;
+    },
+  );

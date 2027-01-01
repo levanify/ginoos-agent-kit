@@ -110,13 +110,17 @@ async function call<T>(
     throw new SiteDataError("offline", "Could not reach the server.");
   }
   const body = await response.json().catch(() => null);
-  if (response.ok && body) return body as T;
-  const { error } = (body ?? {}) as { error?: { code?: string; message?: string } };
+  if (response.ok && body) return promised<T>(body);
+  const error = promised<{ error?: { code?: string; message?: string } } | null>(body)?.error;
   throw new SiteDataError(
     error?.code ?? "internal",
     error?.message ?? `The server answered ${response.status}.`,
   );
 }
+
+/** What the server of this site says. Its version is the one that this library came with. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a schema here would be loaded by every page, to check our own server
+const promised = <T>(answer: unknown) => answer as T;
 
 /** Collection name -> what to run after this page has changed it. */
 const watchers = new Map<string, Set<() => void>>();
@@ -150,7 +154,7 @@ export function collection<T extends object = Record<string, unknown>>(
   const path = `data/${encodeURIComponent(name)}`;
   const list = (query: Query = {}): Promise<Page<T>> =>
     call(`${path}?q=${encodeURIComponent(JSON.stringify(query))}`);
-  const write = async (change: Write) => (await batch([change]))[0] as Document<T>;
+  const write = async (change: Write) => promised<Document<T>>((await batch([change]))[0]);
 
   return {
     get: (id) => call(`${path}/${encodeURIComponent(id)}`),
@@ -187,34 +191,41 @@ export function collection<T extends object = Record<string, unknown>>(
           shown = revision;
           failures = 0;
         } catch (error) {
-          problem = error as SiteDataError;
+          problem =
+            error instanceof SiteDataError ? error : new SiteDataError("internal", String(error));
           failures++;
         }
         checking = false;
         if (stopped) return;
         if (checkAgain) {
           checkAgain = false;
-          void check();
+          look();
         } else if (!document.hidden)
-          timer = setTimeout(check, Math.min(POLL_MS * 2 ** failures, SLOWEST_POLL_MS));
+          timer = setTimeout(look, Math.min(POLL_MS * 2 ** failures, SLOWEST_POLL_MS));
         // Last, so that an error thrown by the page's own code does not end the watch.
         if (page) onPage(page);
         if (problem) onError(problem);
       };
-      const onVisibility = () => (document.hidden ? clearTimeout(timer) : check());
+      const look = () => {
+        void check();
+      };
+      const onVisibility = () => {
+        if (document.hidden) clearTimeout(timer);
+        else look();
+      };
 
       const others = watchers.get(name) ?? new Set();
-      watchers.set(name, others.add(check));
+      watchers.set(name, others.add(look));
       document.addEventListener("visibilitychange", onVisibility);
-      window.addEventListener("focus", check);
-      void check();
+      window.addEventListener("focus", look);
+      look();
       return {
         stop() {
           stopped = true;
           clearTimeout(timer);
-          others.delete(check);
+          others.delete(look);
           document.removeEventListener("visibilitychange", onVisibility);
-          window.removeEventListener("focus", check);
+          window.removeEventListener("focus", look);
         },
       };
     },
