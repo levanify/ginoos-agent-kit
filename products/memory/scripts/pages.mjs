@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Makes dist/web of web/: the same files, and of TypeScript what a browser reads. The types are checked by `pnpm typecheck`. */
+/** Makes dist/web of web/: the same files, and of TypeScript what a browser reads. The linter checks the types. */
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 

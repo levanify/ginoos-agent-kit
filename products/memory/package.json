@@ -28,19 +28,19 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/pages.mjs",
-    "typecheck": "effect-tsgo tsc -p . && effect-tsgo tsc -p web",
-    "lint": "oxlint --deny-warnings src tests evals web",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
     "test": "vitest run",
     "test:postgres": "vitest run --exclude tests/panel.test.ts --exclude tests/dashboard.test.ts --exclude tests/cli.test.ts",
     "bench": "node ../../scripts/bench.mjs tsx evals/evidence.ts",
-    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && pnpm run lint && pnpm run typecheck && pnpm test",
+    "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm run lint && pnpm test",
     "dev": "tsx src/cli.ts serve",
     "prepack": "pnpm run build",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "scripts/image.sh",
     "test:nightly": "RANDOM_TIMES=30 vitest run tests/random.test.ts --test-timeout=500000",
     "nightly:postgres-16": "pnpm test:postgres",
-    "nightly:reranker": "TEST_RERANKER=1 vitest run tests/cross-encoder.test.ts"
+    "nightly:reranker": "TEST_RERANKER=1 vitest run tests/cross-encoder.test.ts",
+    "format": "oxfmt"
   },
   "ci": {
     "nightly:postgres-16": {
@@ -69,14 +69,11 @@
     "@agent-kit/database"
   ],
   "devDependencies": {
-    "@effect/tsgo": "0.81.1",
     "@effect/vitest": "4.2.3",
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "fast-check": "^5.0.1",
-    "oxlint": "^1.99.0",
-    "oxlint-tsgolint": "^7.1.2000",
     "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "7.1.2",

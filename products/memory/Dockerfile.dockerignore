@@ -7,9 +7,7 @@
 !effect.json
 !scripts/deploy.mjs
 !packages
-!products/access/package.json
-!products/access/tsconfig.json
-!products/access/effect.json
+!products/access/*.json
 !products/access/packages/client
 !products/memory
 **/node_modules

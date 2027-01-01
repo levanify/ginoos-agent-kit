@@ -9,9 +9,9 @@ import { connectMcp, openApp, openTest, type App } from "./helpers.js";
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const catalogue = JSON.parse(read("catalogue.json")) as Record<
   "tools" | "endpoints" | "functions" | "commands" | "panels",
-  Record<string, string[]>
+  string[]
 >;
-const listed = (kind: keyof typeof catalogue) => Object.keys(catalogue[kind]).sort();
+const listed = (kind: keyof typeof catalogue) => catalogue[kind].toSorted();
 
 let t: Awaited<ReturnType<typeof openTest>>;
 let app: App;
@@ -72,7 +72,7 @@ it("lists every command", () => {
   // The first name of each `case` is the command, and the rest are other ways to write it.
   const source = read("src/cli.ts");
   const commands = [
-    ...source.slice(source.indexOf("switch (command)")).matchAll(/^ {4}case '([^']+)'/gm),
+    ...source.slice(source.indexOf("switch (command)")).matchAll(/^ {4}case "([^"]+)"/gm),
   ].map((m) => m[1]!);
   expect(listed("commands")).toEqual([...commands, "hook"].sort());
 });
