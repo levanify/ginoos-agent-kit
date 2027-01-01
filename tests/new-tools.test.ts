@@ -193,6 +193,11 @@ describe("a product with the new tools", () => {
           ),
         ),
     ],
+    "settings that are not those of the top": [
+      /It differs from what the map/,
+      ({ edit }) =>
+        edit(".oxlintrc.json", (text) => text.replace('"htmlFor"', '"htmlFor", "name"')),
+    ],
     "code that the linter leaves out": [
       /It differs from what the map/,
       ({ edit }) =>
