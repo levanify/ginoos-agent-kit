@@ -7,11 +7,10 @@ import { promises as dns, type LookupAddress } from "node:dns";
 import type { IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { type NoAnswer, noAnswer, type Outbound, refuse } from "@agent-sites/core";
 import { Effect, Result } from "effect";
-import { toWeb } from "./streams.ts";
 
 /** IPv4 ranges that are not public, from the IANA special-purpose registry. */
 const PRIVATE_IPV4: [string, number][] = [
@@ -124,10 +123,9 @@ function toResponse(message: IncomingMessage): Response {
     message.resume();
     return new Response(null, { status, headers });
   }
-  return new Response(toWeb(decoded(message, headers)), {
-    status,
-    headers,
-  });
+  const body = Readable.toWeb(decoded(message, headers));
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same class, for which Node and the web have a type each
+  return new Response(body as ReadableStream, { status, headers });
 }
 
 /** Undo the content encoding, as `fetch` does. */
