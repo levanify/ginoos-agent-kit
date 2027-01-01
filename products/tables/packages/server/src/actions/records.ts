@@ -254,12 +254,10 @@ export const recordActions = [
         { table, revision, all } = yield* wouldReplace(now, asked);
       return {
         revision,
-        changes: all
-          .slice(after, after + limit)
-          .map(({ value: _value, field, ...one }) => ({
-            ...one,
-            field: table.fields[field]?.name,
-          })),
+        changes: all.slice(after, after + limit).map(({ value: _value, field, ...one }) => ({
+          ...one,
+          field: table.fields[field]?.name,
+        })),
         count: all.length,
         ...(after + limit < all.length ? { next: after + limit } : {}),
       };

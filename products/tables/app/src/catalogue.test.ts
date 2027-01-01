@@ -28,12 +28,12 @@ test("every tool, address, panel, function and command is in the catalogue", asy
     }),
   )(await rpc(agent, "tools/list"));
   const names = (list: typeof tools) => list.map(({ name }) => name).toSorted();
-  expect(Object.keys(catalogue.tools).toSorted()).toEqual(names(tools));
+  expect(catalogue.tools.toSorted()).toEqual(names(tools));
   // A panel is called by the tool that opens it.
-  expect(Object.keys(catalogue.panels)).toEqual(
+  expect(catalogue.panels).toEqual(
     names(tools.filter(({ _meta }) => _meta?.ui !== undefined)),
   );
-  expect(Object.keys(catalogue.commands).toSorted()).toEqual(
+  expect(catalogue.commands.toSorted()).toEqual(
     Object.keys(scripts)
       .map((name) => `pnpm ${name}`)
       .toSorted(),
@@ -41,8 +41,8 @@ test("every tool, address, panel, function and command is in the catalogue", asy
   const addresses = app.routes.flatMap(({ method, path }) =>
     method === "ALL" && path !== "/mcp" ? [] : [`${method} ${path}`],
   );
-  expect(Object.keys(catalogue.endpoints).toSorted()).toEqual([...new Set(addresses)].toSorted());
-  expect(Object.keys(catalogue.functions).toSorted()).toEqual(
+  expect(catalogue.endpoints.toSorted()).toEqual([...new Set(addresses)].toSorted());
+  expect(catalogue.functions.toSorted()).toEqual(
     [
       ...functionsOf("@agent-tables/engine", engine),
       ...functionsOf("@agent-tables/react", react),

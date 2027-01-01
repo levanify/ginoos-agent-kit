@@ -22,14 +22,12 @@ export const hold = (
       ({ id }): Settle =>
         (isAnswered) =>
           // The answer is there. If this is not heard, the credits are free again by themselves.
-          credits
-            .settle({ id, credits: isAnswered ? asked.credits : 0 })
-            .pipe(
-              Effect.ignoreCause({
-                log: "Error",
-                message: "Credits for an AI field could not be settled:",
-              }),
-            ),
+          credits.settle({ id, credits: isAnswered ? asked.credits : 0 }).pipe(
+            Effect.ignoreCause({
+              log: "Error",
+              message: "Credits for an AI field could not be settled:",
+            }),
+          ),
     ),
     Effect.catchTag("AccessRefused", (error) =>
       // It was paid before the server stopped, and the answer was lost.

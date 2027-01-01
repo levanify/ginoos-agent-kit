@@ -1535,12 +1535,6 @@ importers:
 
   products/tables:
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

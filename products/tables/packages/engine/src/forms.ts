@@ -194,13 +194,11 @@ export function asked({ form, table }: OpenForm, answers: Answers) {
       }
       isOff = isPageOff || !holds;
       // A heading alone is a text. One that lost all its questions to conditions goes with them.
-      pages
-        .at(-1)
-        ?.push({
-          section: item,
-          questions: [],
-          isEmpty: isOff || (item.heading === "" && item.text === ""),
-        });
+      pages.at(-1)?.push({
+        section: item,
+        questions: [],
+        isEmpty: isOff || (item.heading === "" && item.text === ""),
+      });
       continue;
     }
     if (isOff) continue;
