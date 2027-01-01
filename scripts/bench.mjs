@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Runs a benchmark, and says what got better or worse for users, and where. A benchmark never fails a change: it informs one.
- * The original is standard/bench.mjs in the repository of Agent Kit, with a copy in scripts/. A product runs ../../scripts/bench.mjs.
+ * A product runs it as ../../scripts/bench.mjs, in its own folder.
  *
- *   "bench": "node scripts/bench.mjs tsx evals/headline.ts"
+ *   "bench": "node ../../scripts/bench.mjs tsx evals/headline.ts"
  *
  *   pnpm bench                  run it, and compare with the results in evals/baselines
  *   pnpm bench --against main   run that version too, now and on this computer, and compare the two

@@ -69,9 +69,7 @@ try {
   const needs = own.dependencies ?? {};
   for (const name of (own.bundleDependencies ?? []) as string[]) {
     const to = join(made, "node_modules", name);
-    const wanted = needs[name] ?? "";
-    if (wanted.startsWith("file:")) unpack(join(source, product, wanted.slice(5)), to);
-    else put([...all].find(([, { manifest }]) => manifest.name === name)?.[0] ?? name, to);
+    put([...all].find(([, { manifest }]) => manifest.name === name)?.[0] ?? name, to);
     // What it needs and the product installs anyway is taken off its lists. Otherwise a second PGlite travels along, and
     // `npm install -g` takes Effect, their peer, for a part of this file and leaves its folder empty.
     const {
