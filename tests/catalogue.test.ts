@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import database from "../packages/database/package.json" with { type: "json" };
 import product from "../packages/product/package.json" with { type: "json" };
+import testing from "../packages/testing/package.json" with { type: "json" };
 import { ENDPOINTS } from "../src/server.ts";
 import { gateway } from "./gateway.ts";
 import { type Called, kit, names } from "./support.ts";
@@ -22,8 +23,10 @@ test("Every tool, address and function is in the catalogue", async (t) => {
     result: { tools: answer.result.tools.filter((each: Called) => hasPanel(each._meta)) },
   };
   const functions: string[] = [];
-  for (const { name, exports } of [product, database])
+  for (const { name, exports } of [product, database, testing])
     for (const [path, { default: file }] of Object.entries(exports)) {
+      // It has no functions, and would start the guard in the middle of this test.
+      if (path === "./node") continue;
       const from = name + path.slice(1);
       const folder = `../packages/${name.split("/")[1]}/`;
       const all = await import(new URL(file, new URL(folder, import.meta.url)).href);

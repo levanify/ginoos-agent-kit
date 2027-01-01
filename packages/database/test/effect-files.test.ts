@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
+import { pretendStorage } from "@agent-kit/testing";
 import { Cause, ConfigProvider, Effect, Exit, Layer, Logger, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import {
@@ -12,7 +13,6 @@ import {
 } from "../src/effect/index.ts";
 import { bucketFrom, openFiles } from "../src/index.ts";
 import { newUrl, runtimeOf, until, use } from "./effect-support.ts";
-import { storage } from "./storage.ts";
 
 async function opened(t: TestContext, bucket?: Bucket) {
   const url = await newUrl(t);
@@ -29,7 +29,7 @@ const save = (key: string, text: string) =>
 
 for (const place of ["the database", "a bucket"])
   test(`Files in ${place} change together with the transaction, and old code reads them`, async (t) => {
-    const { env } = await storage(t);
+    const { env } = await pretendStorage(t);
     const bucket = place === "a bucket" ? bucketFrom(env) : undefined;
     const app = await opened(t, bucket);
     for (const key of ["org/1", "org/1/a", "org/10"]) await app.runPromise(save(key, key));
@@ -55,7 +55,7 @@ for (const place of ["the database", "a bucket"])
   });
 
 test("Storage that is busy is asked again, and one that stays so ends in an error with a type", async (t) => {
-  const { env, refusals, objects } = await storage(t);
+  const { env, refusals, objects } = await pretendStorage(t);
   const app = await opened(t, bucketFrom(env));
   refusals.push(503, 429);
   await app.runPromise(save("a", "a"));
@@ -71,7 +71,7 @@ test("Storage that is busy is asked again, and one that stays so ends in an erro
 });
 
 test("An upload in a transaction is refused, because nothing would know of it after a rollback", async (t) => {
-  const { env, objects } = await storage(t);
+  const { env, objects } = await pretendStorage(t);
   const app = await opened(t, bucketFrom(env));
   const inside = use((db) => db.transaction(files((all) => all.upload(bytes("lost")))));
   await assert.rejects(app.runPromise(inside), /Upload before the transaction/);
@@ -87,7 +87,7 @@ test("Without a bucket, a file that is too large is refused with what to do", as
 });
 
 test("What nothing refers to for a day is removed from the bucket", async (t) => {
-  const { env, objects } = await storage(t);
+  const { env, objects } = await pretendStorage(t);
   const app = await opened(t, bucketFrom(env));
   await app.runPromise(save("kept", "kept"));
   const upload = await app.runPromise(files((all) => all.upload(bytes("never saved"))));
@@ -119,7 +119,7 @@ for (const [what, status] of [
   ["fails at", 500],
 ] as const)
   test(`A file that the bucket ${what} does not keep the others from being removed`, async (t) => {
-    const { env, objects, broken } = await storage(t);
+    const { env, objects, broken } = await pretendStorage(t);
     const app = await opened(t, bucketFrom(env));
     const [first = "", ...others] = await forgotten(app, 3);
     broken.set(first, status);
@@ -140,7 +140,7 @@ for (const [what, status] of [
   });
 
 test("Old code removes the other files too, and then says what was wrong", async (t) => {
-  const { env, objects, broken } = await storage(t);
+  const { env, objects, broken } = await pretendStorage(t);
   const app = await opened(t, bucketFrom(env));
   const [first = ""] = await forgotten(app, 3);
   broken.set(first, 403);
@@ -151,7 +151,7 @@ test("Old code removes the other files too, and then says what was wrong", async
 
 test("Old files are removed every hour, also after a round that failed", async (t) => {
   const url = await newUrl(t);
-  const { env, objects } = await storage(t);
+  const { env, objects } = await pretendStorage(t);
   const database = Database.layer({ url, name: "boards", migrations: [FILES_STEP] });
   const logs: string[] = [];
   const log = Logger.layer([Logger.make(({ message }) => void logs.push(JSON.stringify(message)))]);

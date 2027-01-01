@@ -63,6 +63,8 @@ export interface Driver extends Connection {
   copy(): Promise<Blob>;
   close(): Promise<void>;
 }
+/** Where a test gets between a product and its database. Only `testing.ts` sets it, and nothing that ships loads that. */
+export const between: { wrap?: (driver: Driver) => Driver } = {};
 
 // COUNT gives a bigint, and SUM of those a numeric. Both drivers would give text or a BigInt for some.
 const { BYTEA, INT8, NUMERIC } = pg.types.builtins;

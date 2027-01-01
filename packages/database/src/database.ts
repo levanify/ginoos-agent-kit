@@ -5,6 +5,7 @@ import {
   allowed,
   BUSY,
   type BuiltInOptions,
+  between,
   builtIn,
   type Connection,
   closed,
@@ -140,7 +141,8 @@ async function inMemory(options: DatabaseOptions): Promise<Database> {
   return open(await builtIn(undefined, { start: await copy, extensions, longest }), options);
 }
 
-async function open(driver: Driver, options: DatabaseOptions, file?: string): Promise<Database> {
+async function open(given: Driver, options: DatabaseOptions, file?: string): Promise<Database> {
+  const driver = between.wrap?.(given) ?? given;
   try {
     await migrate(driver, options, file);
   } catch (error) {

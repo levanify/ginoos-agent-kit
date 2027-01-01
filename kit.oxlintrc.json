@@ -16,7 +16,7 @@
   ],
   "overrides": [
     {
-      "files": ["scripts/**", "standard/**"],
+      "files": ["packages/testing/src/**", "scripts/**", "standard/**"],
       "rules": {
         "effecttsgo/abort-controller-in-effect": "off",
         "effecttsgo/any-unknown-in-error-context": "off",
