@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Agent Video · Studio</title>
+    <link rel="stylesheet" href="/static/studio.css" />
+    <script type="module" src="/static/hyperframes-player.js"></script>
+    <script type="module" src="/static/share-element.js"></script>
+    <script type="module" src="/static/studio/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="30" fill="none" aria-hidden="true">
+          <path d="M1 6 13 13 13 28 1 21Z" fill="#a99bff" />
+          <path d="M14 3 31 13 14 23Z" fill="#cabdff" />
+          <path d="M14 23 31 13 31 21 14 31Z" fill="#735adc" /></svg
+        >Agent Video
+      </div>
+      <button id="new">＋ New</button
+      ><select id="library" aria-label="Recent projects">
+        <option>Projects</option>
+      </select>
+      <input id="title" aria-label="Project title" maxlength="120" placeholder="Project title" hidden />
+      <span id="saved"></span>
+      <div class="spacer"></div>
+      <button id="connect">Connect agent</button>
+      <div id="share"></div>
+      <button id="source" disabled>Source ZIP</button
+      ><button class="primary" id="export" disabled>Export MP4</button>
+    </header>
+    <main id="desk">
+      <aside class="left">
+        <div class="section">
+          <h2>Project</h2>
+          <span id="role"></span>
+        </div>
+        <div class="pane">
+          <h3>Media bin</h3>
+          <label class="drop" id="drop"
+            ><svg aria-hidden="true" viewBox="0 0 24 24" width="25" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" /></svg
+            ><b>Import media</b><small>MP4 · WAV · MP3 &nbsp; / &nbsp; 32 MiB</small
+            ><input id="upload" type="file" multiple accept="video/mp4,audio/mpeg,audio/wav" hidden
+          /></label>
+          <div id="assets"></div>
+          <h3>Subtitles</h3>
+          <input id="subtitleFile" type="file" accept=".srt,.vtt" hidden />
+          <div class="row">
+            <button id="importSubs" disabled>Import SRT / VTT</button
+            ><button id="saveSubs" disabled>Save SRT</button>
+          </div>
+          <button class="asset" id="addCue" disabled><i>CC</i>Subtitle at playhead<span>＋</span></button>
+          <h3>Add to timeline</h3>
+          <button class="asset" id="addText"><i>T</i>Title card<span>＋</span></button>
+          <button class="asset" id="addShape"><i>◇</i>3D object<span>＋</span></button>
+          <button class="asset" id="addOverlay"><i>Cc</i>Text overlay<span>＋</span></button>
+        </div>
+      </aside>
+      <article>
+        <div class="section">
+          <h2>Program</h2>
+          <small id="engine">HyperFrames</small>
+          <div class="spacer"></div>
+          <small>1280 × 720 &nbsp; • &nbsp; 24 fps</small>
+        </div>
+        <div class="stage" id="stage">
+          <div id="welcome">
+            <div class="orb"></div>
+            <h1>Start a new cut</h1>
+            <p>Bring your clips, music and agent into one timeline.</p>
+            <button class="primary" id="example">Try a 3D sequence</button>
+            <button id="blank">New project</button>
+          </div>
+        </div>
+        <div class="transport">
+          <output id="time">00:00:00</output>
+          <div class="center">
+            <button id="prev" aria-label="Previous frame">❮</button
+            ><button id="play" aria-label="Play or pause">▶︎</button
+            ><button id="next" aria-label="Next frame">❯</button>
+          </div>
+          <output id="length">00:00:00</output>
+        </div>
+      </article>
+      <aside class="right">
+        <nav>
+          <button data-tab="inspector" class="active">Inspector</button
+          ><button data-tab="comments">Review <span id="count"></span></button
+          ><button data-tab="history">History</button>
+        </nav>
+        <div class="pane" id="inspector">Select a clip to edit its properties.</div>
+        <div class="pane" id="comments" hidden>
+          <form id="comment">
+            <textarea
+              id="note"
+              required
+              maxlength="2000"
+              placeholder="Leave a note at the playhead…"
+            ></textarea
+            ><button class="primary">Post comment</button>
+          </form>
+          <div id="discussion"></div>
+        </div>
+        <div class="pane" id="history" hidden></div>
+      </aside>
+      <section class="timeline">
+        <div class="section">
+          <h2>Timeline</h2>
+          <button id="split" title="Split at playhead (S)">✂︎ &nbsp; Split</button
+          ><button id="duplicate">Duplicate</button><button id="remove">Delete</button>
+          <span class="spacer"></span><small id="hint">Space to play &nbsp; · &nbsp; S to split</small
+          ><button id="zoomOut" aria-label="Zoom out">−</button
+          ><input
+            type="range"
+            id="zoom"
+            min="1"
+            max="8"
+            step=".25"
+            value="1"
+            aria-label="Timeline zoom"
+          /><button id="zoomIn" aria-label="Zoom in">＋</button>
+        </div>
+        <div class="rails">
+          <div id="names"></div>
+          <div id="scroll">
+            <div id="tracks">
+              <div id="ruler"></div>
+              <div id="lanes"></div>
+              <div id="head"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span class="dot"></span><span id="status" role="status">Connecting…</span><span class="spacer"></span
+      ><button id="reload">Reload cut</button><span id="person"></span>
+    </footer>
+    <dialog id="create">
+      <form id="setup">
+        <h2>New project</h2>
+        <label>Title<input id="projectName" value="Untitled video" required maxlength="120" /></label
+        ><label>Workspace<select id="organization"></select></label>
+        <div class="row">
+          <button type="button" id="cancel">Cancel</button><button class="primary">Create project</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="agents">
+      <h2>Connect an agent</h2>
+      <p>Use the same server and workspace in Codex or Claude to resume your cut.</p>
+      <label>Streamable HTTP endpoint<input readonly id="endpoint" /></label>
+      <label id="keyField">Agent bearer token<input type="password" id="agentKey" readonly /></label>
+      <p id="advice"></p>
+      <div class="row">
+        <button id="copy">Copy token</button><button id="done" class="primary">Done</button>
+      </div>
+    </dialog>
+  </body>
+</html>

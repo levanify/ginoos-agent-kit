@@ -6,8 +6,7 @@ The examples are one small product, and `tests/effect-guide.test.ts` compiles an
 
 ## Where code goes
 
-`map` in `standard.json` gives each folder a kind, and `AGENTS.md` shows it. Look there first. What each kind may import is in
-[the standard](repository-standard.md#the-folder-map). In short: edge → actions → services → rules → data. Only `start` puts it together.
+`map` in `standard.json` says what each folder holds, and its kind. [May import](repository-standard.md#the-folder-map): edge → actions → services → rules → data.
 
 ## Data and errors (`data`)
 
@@ -48,8 +47,8 @@ export const append = (note: Note, line: string): Result.Result<Note, NoteTooLon
 
 ## Product logic (`services`)
 
-One service for one subject, with its layer in the same file. Methods are `Effect.fn("Notes.append")`, so a trace shows them.
-Take other services when the layer is built, and not in the type of each method.
+One service for one subject. Its layer is a const beside it, because who needs only the service must not load how it is made. Its key is the
+package and the file. Methods are `Effect.fn("Notes.append")`, so a trace shows them. Take other services when the layer is built.
 
 ```ts
 // src/notes.ts
@@ -64,42 +63,44 @@ export class Notes extends Context.Service<
     readonly read: (id: NoteId) => Effect.Effect<Note, NoteNotFound | DatabaseError>;
     readonly append: (id: NoteId, line: string) => Effect.Effect<Note, NoteNotFound | NoteTooLong | DatabaseError>;
   }
->()("notes/Notes") {
-  static readonly layer = Layer.effect(
-    Notes,
-    Effect.gen(function* () {
-      const db = yield* Database;
-      const read = Effect.fn("Notes.read")(function* (id: NoteId) {
-        const note = yield* db.rows(Note).one("SELECT id, text FROM notes WHERE id = $1", [id]);
-        if (note) return note;
-        return yield* new NoteNotFound({ message: "There is no such note.", next: "Call list_notes." });
-      });
-      return Notes.of({
-        read,
-        append: Effect.fn("Notes.append")(function* (id, line) {
-          const change = Effect.gen(function* () {
-            const next = yield* Effect.fromResult(append(yield* read(id), line));
-            yield* db.run("UPDATE notes SET text = $2 WHERE id = $1", [id, next.text]);
-            return next;
-          });
-          return yield* db.transaction(change, { lock: `note:${id}` });
-        }),
-      });
-    }),
-  );
-}
+>()("agent-notes/notes") {}
+
+export const notesLayer = Layer.effect(
+  Notes,
+  Effect.gen(function* () {
+    const db = yield* Database;
+    const read = Effect.fn("Notes.read")(function* (id: NoteId) {
+      const note = yield* db.rows(Note).one("SELECT id, text FROM notes WHERE id = $1", [id]);
+      if (note) return note;
+      return yield* new NoteNotFound({ message: "There is no such note.", next: "Call list_notes." });
+    });
+    return Notes.of({
+      read,
+      append: Effect.fn("Notes.append")(function* (id, line) {
+        const change = Effect.gen(function* () {
+          const note = yield* read(id);
+          const next = yield* Effect.fromResult(append(note, line));
+          yield* db.run("UPDATE notes SET text = $2 WHERE id = $1", [id, next.text]);
+          return next;
+        });
+        return yield* db.transaction(change, { lock: `note:${id}` });
+      }),
+    });
+  }),
+);
 ```
 
 - **Errors.** Handle one by its name: `Effect.catchTag("NoteNotFound", ...)`. Never all at once: a new error would disappear too. A bug of
-  ours is `Effect.die(new Error("what broke"))`. It is logged, and nobody outside sees it.
+  ours is `Effect.die(new Error("what broke"))`. Nobody outside sees it. An error of the database never becomes one.
+- **Loops.** One bad round must not end it: `round.pipe(Effect.ignoreCause({ log: true }), Effect.repeat(...))`. `Effect.ignore` lets bugs through.
 - **Libraries with promises.** `Effect.tryPromise({ try: (signal) => ..., catch: (cause) => new Unavailable({ ... }) })`. Hand on the `signal`.
   Requests to other systems are the same, with `fetch(url, { signal })` inside `try`. Outside of an Effect `fetch` is refused.
 - **Something that must be closed.** `Effect.acquireRelease` in the layer. Shared and costly: `RcMap`, with all that decides about rights in the key.
 - **One at a time for one item.** `lock` of a transaction across servers, `makeLanes()` of the product package inside one process.
 - **A change that may be sent twice.** `once` of the database package, with the `changeId` of the caller.
 - **What must stay after a refusal**, such as a count of tries, is written outside of the transaction. A refusal undoes all of it.
-- **Slow work that must survive a restart.** `Jobs.offer` in the same transaction as the change. A handler may run twice.
-  Sending mail and turns of an agent are never jobs. What only repeats is `repeating(name, { every, longest }, work)`, which no error ends.
+- **Slow work that must survive a restart.** `Jobs.offer` in the transaction of the change. It may run twice, so never mail or a turn of an agent.
+- **What only repeats.** `repeating(name, { every, longest }, work)`, which no error ends.
 - **Many at once.** Always say how many: `Effect.forEach(ids, read, { concurrency: 4 })`.
 
 ## What people and agents can do (`actions`)
@@ -153,11 +154,11 @@ import { Database } from "@agent-kit/database/effect";
 import { bridge } from "@agent-kit/product/effect";
 import { Effect, Layer } from "effect";
 import type { Note, NoteId } from "./note.ts";
-import { Notes } from "./notes.ts";
+import { Notes, notesLayer } from "./notes.ts";
 
 export const openNotes = (url: string) => {
   const database = Database.layer({ name: "notes", url, migrations: [] });
-  const { run, close } = bridge(Notes.layer.pipe(Layer.provide(database)));
+  const { run, close } = bridge(notesLayer.pipe(Layer.provide(database)));
   const read = (id: NoteId): Promise<Note> => run(Effect.flatMap(Notes, (notes) => notes.read(id)));
   return { read, close };
 };
@@ -167,8 +168,7 @@ export const openNotes = (url: string) => {
 
 ## Pages (`pages`)
 
-One model, messages that say what happened, and one pure `update`. It returns side effects as data, so a test sees them without a browser.
-The change ID comes in with the message, and `update` stops the second click.
+One model, messages that say what happened, and one pure `update`. It returns side effects as data. The message has the change ID, so a second click does nothing.
 
 ```ts
 // public/state.ts

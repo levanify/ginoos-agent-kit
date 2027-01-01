@@ -40,7 +40,7 @@ const move = Effect.fn("Cards.move")(
 | `Database` | `all`, `one`, `run`, `query`, `rows(schema)`, `transaction`, `lock`, `afterCommit`, `copy` |
 | `Database.about(organization)` | Statements that must name `organization` and `$1` |
 | `once` | A change that may be sent twice, with the table of `ONCE_STEP` or one of the product |
-| `Jobs` | Slow work that survives a restart. Needs `JOBS_STEP` |
+| `Jobs` | Slow work that survives a restart. Needs `JOBS_STEP`, and `JOBS_CALL_STEP` for the number of the call |
 | `Files` | Large files. Needs `FILES_STEP`. The layer `Files.sweeping` clears up every hour |
 | `repeating` | Work that a server does by itself every so often |
 | `databaseSettings`, `bucketSettings` | The settings below |
@@ -64,6 +64,10 @@ const move = Effect.fn("Cards.move")(
 - **A dead job** is in the log, in `jobs.dead()`, and `onDead` can note it in the product. If the note fails or takes
   longer than `longestNote` (30 seconds), it is tried again, and later jobs are told of meanwhile. `jobs.revive` starts a dead
   job again.
+- **A job remembers the call that stored it**, if `JOBS_CALL_STEP` is among the steps, as a new one at the end. The log then
+  has the number of the call as `call` for every try, for a dead job and for the try that did the work. It is the `trace`
+  of Agent Kit. Jobs without a number, and servers of the release before, go on as they did. A job that stores another
+  job does not hand the number on.
 - **Waiting for jobs does not keep a process alive**, only a job that is at work does, until its end is saved. A server
   stays up because it listens. A process that has nothing but workers needs `Layer.launch` with `NodeRuntime.runMain`.
   A job that waits for its next try runs after the next start.

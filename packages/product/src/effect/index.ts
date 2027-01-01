@@ -12,6 +12,7 @@ export {
   undescribed,
 } from "./action.ts";
 export { type Bridge, bridge } from "./bridge.ts";
+export { closing } from "./closing.ts";
 export {
   Conflict,
   Invalid,

@@ -111,7 +111,13 @@ test("a change in what runs everything runs everything, also in a file that nobo
   }
 });
 test("a change in what judges the code runs only `check` of everything", () => {
-  for (const path of ["scripts/standard.mjs", "scripts/borders.ts"])
+  for (const path of [
+    "scripts/standard.mjs",
+    "scripts/borders.ts",
+    "scripts/lint/plugin.ts",
+    ".oxlintrc.json",
+    ".oxfmtrc.json",
+  ])
     assert.deepEqual(
       [...hits([path])].map(([part, { only }]) => `${part} ${only}`).sort(),
       EVERYTHING.map((part) => `${part} check`),

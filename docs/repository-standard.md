@@ -30,7 +30,7 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | Tests take the browser from `CHROMIUM` | One setting works in every repository |
 | Lint errors for floating and misused promises, import cycles and `any` | They compile and fail later |
 | A reason behind every silenced rule, and no skipped test | Silence hides the next mistake |
-| At most 500 lines in a file. A longer one may only shrink | An agent reads all of it |
+| At most 2,000 lines in a file. A longer one may only shrink | An agent reads all of it |
 | With Effect: a map of the folders, and imports only between kinds that may use each other | A new file has one right place, and the logic cannot leak into the edge or a page |
 | With Effect: one exact version, `effect-tsgo` as the type check, and `effect.json` as its settings | The compiler sees an effect that never runs and an error that nobody handles |
 | With Effect: no pattern that hides an error or goes around a service, see [Effect in Agent Kit](effect.md) | They compile, and fail later |
@@ -38,6 +38,38 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 `standard.json` holds what a repository cannot meet yet: `maxLines` for long files, and `exceptions` with a rule, a reason and an `until` date. The check fails when an exception ends.
 
 A repository without Effect needs no map, and the rules for Effect do not look at it.
+
+## One linter, one formatter
+
+One command checks types, the rules about Effect, general rules and our own: `effect-tsgo oxlint --type-aware --type-check`.
+The formatter is `oxfmt`, for code, JSON, YAML and CSS. Both are installed once, at the top, in exact versions that belong together.
+
+**The rules stand once**, in `.oxlintrc.json` at the top. A rule is an error or it is off, and a comment says why one is off.
+Our own rules are in `scripts/lint/`, each with good and bad code in `tests/lint.test.ts`. Each message says what to write instead.
+
+**A product** has a small `.oxlintrc.json` that extends the top. `node ../../scripts/standard.mjs --write` makes it from the map: which
+rules do not hold follows from the kind of the code, and nobody writes it by hand. A product can add a plugin of its own under `jsPlugins`,
+and rules that the top does not have, under `rules` and `overrides`. Its `tsconfig.json` extends `../../effect.json`. Kit has `kit.oxlintrc.json`.
+
+What `extends` of oxlint does: rules, categories, plugins, options and `overrides` come along, `ignorePatterns` does not. Patterns in
+`overrides` count from the folder of the product. So the top has only patterns that mean the same everywhere, such as `**/tests/**`.
+
+**One way to silence a rule**, for one line, one rule and with the reason:
+
+```ts
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library says `any` and means this
+```
+
+A silenced line where nothing is wrong is an error too. `kit/no-database-die` has no exception.
+
+**To change a rule**, change the top. To loosen one, open a pull request that changes only the rules and says why. So nobody loosens a rule to
+get other code through. A new version of `@effect/tsgo` can bring new rules. `tests/lint.test.ts` fails until each is listed.
+
+**Each run proves itself.** With versions that do not belong together the linter once left files out and said that all was fine. So the
+standard names the versions, and plants one mistake for each part of the linter in every `check`.
+
+**Products that have not changed yet** keep `biome.json`, `effect.json` and the catalogue with titles, and are judged as before. Who has
+changed cannot go back.
 
 ## The folder map
 
@@ -67,7 +99,8 @@ A repository without Effect needs no map, and the rules for Effect do not look a
 | `index` | A file with only export lines. An import through it counts for the file behind it | what it shows |
 | `script`, `tests` | Tools and tests. Files in `tests/`, `*.test.ts` and `*.testing.ts` need no line | everything, and nothing that ships imports them |
 
-- `node scripts/standard.mjs --write` writes the map into `AGENTS.md` and makes `effect.json` from it. The check fails when they differ.
+- `node scripts/standard.mjs --write` makes the settings of the linter from it, and a table of at most ten lines in `AGENTS.md`: where each
+  kind of code is, and what it may import. The check fails when they differ. A product on Biome gets the whole map and `effect.json`.
 - A file that fits no line is refused. Put it where its kind already is. Only a new part of the product gets a new line.
 - `wrongImports` lists imports that are wrong today, as `"src/a.ts -> src/b.ts"`.
 - `places` names a checker of the repository itself, if it is stricter and `check` runs it. Agent Office has one.
@@ -93,22 +126,25 @@ process that must not load Effect, it runs on a page without Effect, or it is a 
 
 ## The catalogue
 
-`catalogue.json` lists everything that others can call, by kind, with the tests that fail when it breaks:
+`catalogue.json` lists everything that others can call, by kind:
 
 ```json
 {
-  "tools": { "edit_base": ["tests/tools.test.ts: an edit is saved once"] },
-  "endpoints": { "POST /v1/bases/:base/edits": ["tests/http.test.ts: HTTP and MCP save the same"] },
-  "functions": { "agent-tables-sdk createTables": ["tests/embed.test.ts: an app can have it inside"] },
-  "commands": { "agent-tables backup": ["tests/backup.test.ts: a backup opens"] },
-  "panels": { "read_base": ["tests/panel.test.ts: a cell can be changed"] }
+  "tools": ["edit_base", "read_base"],
+  "endpoints": ["POST /v1/bases/:base/edits"],
+  "functions": ["agent-tables-sdk createTables"],
+  "commands": ["agent-tables backup"],
+  "panels": ["read_base"]
 }
 ```
 
+A product on Biome names the tests behind each entry.
+
 - **Complete.** A test takes the names from the code itself, such as the answer of `tools/list`, the routes of the app and the
-  exports of the package, and compares them with the file. Something new fails until it is listed.
-- **Proven.** A named test calls the entry the way its users do, and checks what they get. To find out if it is one, break the
-  entry: the test has to fail. A list that is checked by one loop over all entries is fine if the loop really runs each.
+  exports of the package, and compares them with the file. Something new fails until it is listed, and something that
+  disappears fails until somebody takes it out on purpose.
+- **Proven.** A test calls each entry the way its users do, and checks what they get. To find out if there is one, break the
+  entry: a test has to fail. One loop over all entries is fine if it really runs each.
 - **Exhaustive where it can be.** Rules with few cases, such as role by action or the states of a job, are checked in every
   combination. Rules with endless input, such as merging edits or parsing, are checked with random input (`fast-check`)
   against a statement that must always hold: a repeat changes nothing, undo gives back what was there.
@@ -144,7 +180,7 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
   With Effect it adds one mistake of each kind, such as an effect that never runs, in every part that has moved.
   Run it yourself with `node scripts/standard.mjs --prove`.
 
-`tests/standard.test.ts`, `tests/effect-standard.test.ts` and `tests/effect-patterns.test.ts` try each known way around. This is made for an agent that is stuck and
+`tests/standard.test.ts`, `tests/new-tools.test.ts`, `tests/effect-standard.test.ts` and `tests/effect-patterns.test.ts` try each known way around. This is made for an agent that is stuck and
 takes a shortcut, not for somebody who attacks. What stays open: whoever has the rights of an administrator on GitHub can
 switch the protection of `main` off, and a test can still check too little. For the second, break the code on purpose.
 

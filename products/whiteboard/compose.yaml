@@ -1,0 +1,42 @@
+# OWNER_KEY="$(openssl rand -base64 18)" docker compose up
+#   Or AGENT_ACCESS_URL, AGENT_ACCESS_ID and AGENT_ACCESS_SECRET in `.env`, for more people than you.
+#   One server, with its database in a volume, at http://localhost:4400.
+#   With DATABASE_URL in `.env` the boards are on a Postgres server instead.
+#
+# For other people to reach it, put ORIGIN=https://boards.example.com in `.env` and a proxy that ends
+# TLS in front.
+
+# The volume with the database is called after this name. Another name starts with an empty one.
+name: agent-whiteboard-sdk
+services:
+  server:
+    build:
+      context: ../..
+      dockerfile: products/whiteboard/Dockerfile
+    image: agent-whiteboard
+    ports: ["127.0.0.1:${PORT:-4400}:4400"]
+    environment:
+      ORIGIN: ${ORIGIN:-http://localhost:${PORT:-4400}}
+      OWNER_KEY: ${OWNER_KEY:-}
+      AGENT_ACCESS_URL: ${AGENT_ACCESS_URL:-}
+      AGENT_ACCESS_ID: ${AGENT_ACCESS_ID:-}
+      AGENT_ACCESS_SECRET: ${AGENT_ACCESS_SECRET:-}
+      HOST_APP_URL: ${HOST_APP_URL:-}
+      HOST_APP_SECRET: ${HOST_APP_SECRET:-}
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_POOL: ${DATABASE_POOL:-}
+      SQLITE_FILE: ${SQLITE_FILE:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    volumes: ["data:/data"]
+    stop_grace_period: 30s
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:
