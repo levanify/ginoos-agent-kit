@@ -1,4 +1,5 @@
 /** What goes wrong with every server one day. `tried` says how CRM is tried, and what is left out and why. */
+import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Database } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
@@ -91,7 +92,19 @@ const tests = failureTests({
     crm_update_task: update("tasks"),
   },
   losing: {
-    take: ({ tell }) => tell("leave"),
+    // CRM knows them from their first request on.
+    give: ({ call, callers }) => call("crm_settings", {}, callers.losing),
+    // Agent Access decides, and CRM hears of it when somebody wants to give them a task.
+    async take({ ask, call, callers, tell }) {
+      const { value } = await call("crm_settings", {}, callers.losing);
+      await tell("leave");
+      const data = { name: "One", due: "2026-05-04", ownerId: value.me.id };
+      const answer = await ask("crm_create_task", {
+        key: crypto.randomUUID(),
+        data,
+      });
+      assert(!answer.ok);
+    },
     restore: ({ tell }) => tell("come"),
   },
   programs: "CRM starts no other programs.",

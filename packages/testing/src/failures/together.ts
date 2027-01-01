@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Ending } from "../ending.ts";
 import type { Who } from "../program.ts";
 import { started } from "../running.ts";
-import type { Act, Armed } from "../tap.ts";
+import { type Act, type Armed, type Place, placesOf, type Statement } from "../tap.ts";
 import { until } from "../until.ts";
 import type { Answer } from "./answer.ts";
 import type { Thing, Tried } from "./product.ts";
@@ -27,6 +27,9 @@ import {
 
 /** Long enough for everything that does not wait for a lock. */
 const UNLESS_LOCKED = 300;
+/** More than enough to take a right away. */
+const TAKING = 5000;
+const EDGES = /^(BEGIN|START TRANSACTION|COMMIT|ROLLBACK)\b(?! TO\b)/i;
 const SERVERS = 8;
 
 /** Holds a statement, does something else meanwhile, and lets it go when that is done or waits itself. */
@@ -34,13 +37,14 @@ async function meanwhile<A, B>(
   arm: (act: () => Promise<Act>) => Armed,
   held: () => Promise<A>,
   other: () => Promise<B>,
+  longest = UNLESS_LOCKED,
 ) {
   const { promise, resolve } = Promise.withResolvers<Act>();
   const trap = arm(() => promise);
   const first = held();
   await Promise.race([trap.hit, first]);
   const second = other();
-  const isDone = await Promise.race([second.then(() => true), pause(UNLESS_LOCKED)]);
+  const isDone = await Promise.race([second.then(() => true), pause(longest)]);
   resolve("pass");
   trap.disarm();
   return { first: await first, second: await second, isDone: isDone === true, trap };
@@ -157,7 +161,20 @@ interface Ready {
   readonly text: string;
   readonly call: () => Promise<Answer>;
 }
-/** The first statement of each action waits, as it does for a lock. Meanwhile the right is taken away. */
+/**
+ * Where an action waits for others in real life: at its first statement, and where the transaction begins that saves. A
+ * right that is gone by then may not count any more.
+ */
+function waitsIn(statements: readonly Statement[]): Place[] {
+  const places = placesOf(statements);
+  const saves = statements.findIndex(({ rows }) => rows > 0);
+  const edge = statements.slice(0, saves + 1).findLastIndex(({ text }) => EDGES.test(text));
+  // What is not in a transaction is one of its own.
+  const begins = /^(COMMIT|ROLLBACK)/i.test(statements[edge]?.text ?? "COMMIT") ? saves : edge;
+  const at = new Set(saves < 0 ? [0] : [0, begins]);
+  return [...at].flatMap((index) => places[index] ?? []);
+}
+/** Each action waits at these places. Meanwhile the right is taken away. */
 async function loses(tried: Tried, stage: Stage, actions: readonly (Reading | Change)[]) {
   const { losing } = tried;
   if (typeof losing === "string") return;
@@ -174,28 +191,34 @@ async function loses(tried: Tried, stage: Stage, actions: readonly (Reading | Ch
     const usual = await ready();
     const { answer, statements } = await stage.tap.watch(usual.call);
     worked(`${name}, as \`losing\`,`, answer);
-    const [first] = statements;
-    assert(first, `${name} asked the database for nothing. Say in \`keeps\` why that is right.`);
-    const { thing, text, call } = await ready();
-    await stage.tap.quiet();
-    const { first: late } = await meanwhile(
-      (act) => stage.tap.arm({ text: first.text, nth: 1 }, act),
-      call,
-      async () => {
-        await losing.take(stage.world, thing);
-      },
-    );
-    await losing.restore?.(stage.world);
+    const places = waitsIn(statements);
     assert(
-      !late.ok && !late.isBroken,
-      `${name} works for somebody who lost the right while it waited. ${said(late)}`,
+      places.length > 0,
+      `${name} asked the database for nothing. Say in \`keeps\` why that is right.`,
     );
-    if (changes(action))
-      assert.equal(
-        await stage.count(action, thing, text, { has: false }),
-        0,
-        `${name} was refused, and it happened.`,
+    for (const place of places) {
+      const { thing, text, call } = await ready();
+      await stage.tap.quiet();
+      const { first: late } = await meanwhile(
+        (act) => stage.tap.arm(place, act),
+        call,
+        async () => {
+          await losing.take(stage.world, thing);
+        },
+        TAKING,
       );
+      await losing.restore?.(stage.world);
+      assert(
+        !late.ok && !late.isBroken,
+        `${name} works for somebody who lost the right while it waited at ${nameOf(place)}. ${said(late)}`,
+      );
+      if (changes(action))
+        assert.equal(
+          await stage.count(action, thing, text, { has: false }),
+          0,
+          `${name} was refused, and it happened.`,
+        );
+    }
   }
 }
 

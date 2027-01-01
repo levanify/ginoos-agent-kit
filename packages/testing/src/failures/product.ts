@@ -50,7 +50,7 @@ export type Example = Reads | Changes | Reason;
 export interface Losing {
   /** Lets `losing` do everything with the thing. */
   readonly give?: (world: World, thing: Thing) => Promise<unknown>;
-  /** Takes it back. */
+  /** Takes it back, so that the product knows it. If another service decides, ask the product once as `losing`. */
   readonly take: (world: World, thing: Thing) => Promise<unknown>;
   /** Puts back what `take` took, if the next test needs that. */
   readonly restore?: (world: World) => Promise<unknown>;
