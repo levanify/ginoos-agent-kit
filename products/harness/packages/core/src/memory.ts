@@ -42,7 +42,8 @@ export function makeMemoryStore(): Store["Service"] {
           .map((conversation) => structuredClone(conversation)),
       ),
     append: Effect.fnUntraced(function* (conversationId, turnId, body) {
-      const time = DateTime.formatIso(yield* DateTime.now);
+      const now = yield* DateTime.now;
+      const time = DateTime.formatIso(now);
       const log = logs.get(conversationId) ?? [];
       const ended =
         body.type === "turn.ended" &&

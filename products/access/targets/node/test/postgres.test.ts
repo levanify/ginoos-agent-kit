@@ -219,6 +219,7 @@ describe.runIf(url)("a batch that others keep getting in front of", () => {
       const began = performance.now();
       const ending = db
         .batch([row, { ...lost, mustWin: true }])
+        // oxlint-disable-next-line kit/no-real-clock -- Postgres ends the waits of a lock itself, and no clock of a test moves it
         .catch(() => performance.now() - began);
       let longest = 0;
       let isOver = false;
@@ -226,6 +227,7 @@ describe.runIf(url)("a batch that others keep getting in front of", () => {
         while (!isOver) {
           const asked = performance.now();
           await db.batch([{ sql: "SELECT id FROM busy" }]);
+          // oxlint-disable-next-line kit/no-real-clock -- Postgres ends the waits of a lock itself, and no clock of a test moves it
           longest = Math.max(longest, performance.now() - asked);
         }
       })();

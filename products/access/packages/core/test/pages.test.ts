@@ -1,5 +1,5 @@
 /** Every page and every button of the portal, for everybody who could be there. */
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { packKey } from "../src/payments.ts";
 import { PAGES } from "../src/portal/index.tsx";
 import { organizationPages } from "../src/portal/organization.tsx";
@@ -18,10 +18,11 @@ const SIGNED_IN: Who[] = ["olive", "ada", "mia", "eve"];
 let c: Cast;
 beforeAll(async () => {
   c = await cast();
+});
+beforeEach(() => {
   vi.stubGlobal("fetch", async () => Response.json({ url: "https://checkout.stripe.com/c/1" }));
 });
 afterEach(() => c.reset());
-afterAll(() => vi.unstubAllGlobals());
 
 const inAcme = (place: string) => (c: Cast) => `/organizations/${c.acme}/${place}`;
 const at = (path: string) => () => path;

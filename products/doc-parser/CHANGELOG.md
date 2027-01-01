@@ -1,3 +1,8 @@
+# Unreleased
+
+Agent Doc Parser is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/doc-parser`. New releases are there, under names such as `doc-parser-v1.2.3`. Older ones stay where they are. The service and the client are the same.
+
 # v0.4.0 · An entry for Effect
 
 For products that use the client:

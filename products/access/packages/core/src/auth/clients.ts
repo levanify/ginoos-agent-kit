@@ -102,9 +102,8 @@ const fetchDocument = Effect.fnUntraced(function* (outbound: Parts["outbound"], 
   const text = yield* readText(response, MAX_BYTES).pipe(
     Effect.catchTag("BodyBroken", ({ cause }) => no(String(cause))),
   );
-  const given = oauthClientMetadataSchema.safeParse(
-    yield* Effect.catchTag(decode(text), "SchemaError", () => no("it is no JSON")),
-  );
+  const found = yield* Effect.catchTag(decode(text), "SchemaError", () => no("it is no JSON"));
+  const given = oauthClientMetadataSchema.safeParse(found);
   if (!given.success) return yield* no(given.error.message);
   const document = given.data;
   if (document.client_id !== clientId) return yield* no("client_id does not match the URL");
@@ -112,7 +111,7 @@ const fetchDocument = Effect.fnUntraced(function* (outbound: Parts["outbound"], 
   if (forbidden) return yield* no(`must not contain ${forbidden}`);
   const { redirect_uris } = document;
   if (!redirect_uris) return yield* no("redirect_uris is missing");
-  // The schema types what is missing as undefined. What it parsed from JSON has no such field.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema types what is missing as undefined, and what it parsed from JSON has no such field
   return { ...document, redirect_uris } as ClientMetadata;
 });
 
@@ -137,6 +136,7 @@ export const metadataDocuments = ({ outbound, run }: Parts): ClientDiscovery => 
     return yield* fetchDocument(outbound, clientId).pipe(
       Effect.flatMap((metadata) =>
         tried(() => {
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `better.ts` gives this server the plugin, and better-auth does not know its type
           const options = ctx.context.getPlugin("oauth-provider")?.options as OAuthOptions<
             string[]
           >;

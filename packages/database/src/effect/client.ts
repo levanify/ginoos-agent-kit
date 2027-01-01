@@ -140,10 +140,15 @@ class Lease implements SqlConnection.Connection {
       text,
     );
     const rows = Effect.map(say, (answer) => answer.rows);
-    // If the part could not be opened or taken back, nothing closes it any more. Nobody may wait for that.
-    return what === "RELEASE SAVEPOINT"
-      ? rows
-      : Effect.tapError(rows, () => Effect.sync(() => this.turns.set(depth - 1)));
+    if (what === "SAVEPOINT")
+      // If the part could not be opened, nothing closes it any more. Nobody may wait for that.
+      return Effect.tapError(rows, () => Effect.sync(() => this.turns.set(depth - 1)));
+    return Effect.catch(rows, (error) => {
+      this.turns.set(depth - 1);
+      // The connection is lost, and with it all that the transaction did: whatever comes next fails too, also COMMIT.
+      // Effect makes a defect of an error in here, and then nobody hears "try again".
+      return error.reason._tag === "ConnectionError" ? Effect.succeed([]) : Effect.fail(error);
+    });
   };
   readonly executeValues = (text: string, values: ReadonlyArray<unknown>) =>
     Effect.map(this.executeRaw(text, values), ({ rows }) => rows.map((row) => Object.values(row)));

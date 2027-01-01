@@ -25,6 +25,7 @@ class CryptoFailed extends Schema.TaggedError<CryptoFailed, { readonly brand: un
 ) {}
 export const withCrypto = <A>(work: () => Promise<A>): Effect.Effect<A> =>
   Effect.tryPromise({ try: work, catch: (cause) => new CryptoFailed({ cause }) }).pipe(
+    // oxlint-disable-next-line kit/no-or-die -- WebCrypto takes what we give it, so this is a bug of ours
     Effect.catchTag("CryptoFailed", ({ cause }) => Effect.die(cause)),
   );
 

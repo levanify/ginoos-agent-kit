@@ -2,6 +2,8 @@
 import {
   above,
   at,
+  below,
+  callOf,
   type Context,
   isFunction,
   type Node,
@@ -10,9 +12,40 @@ import {
   type Rule,
 } from "./tree.ts";
 
-/** The tests of this file move the time by themselves, so nothing here waits for the computer or measures it. */
-const hasOwnClock = (context: Context) =>
-  /\bvi\.useFakeTimers\(/.test(context.sourceCode.getText());
+const VI = new Set(["vi"]);
+/**
+ * Where the tests move the time by themselves, so that nothing waits for the computer or measures it: the test that
+ * calls `vi.useFakeTimers`, or all that stand beside its `beforeEach`. `part` is what has to be moved there.
+ */
+const clockOf = (context: Context, part: "Date" | "setTimeout") => {
+  const { sourceCode } = context;
+  const around = (node: Node, word: RegExp) =>
+    [...above(node)].find(
+      (each) =>
+        each.type === "CallExpression" &&
+        word.test(sourceCode.getText(nodesAt(each, "callee")[0])) &&
+        nodesAt(each, "arguments").some(isFunction),
+    );
+  const moves = (call: Node) => {
+    const chosen = nodesAt(call, "arguments", "0", "properties").find(
+      (each) => at(each, "key", "name") === "toFake",
+    );
+    const names = nodesAt(chosen, "value", "elements").map((each) => at(each, "value"));
+    return !chosen || names.includes(part);
+  };
+  const places = /\bvi\.useFakeTimers\(/.test(sourceCode.getText())
+    ? [...below(sourceCode.ast)]
+        .filter((node) => callOf(node, VI) === "useFakeTimers" && moves(node))
+        .map(
+          (node) => around(node, /^(test|it)\b/) ?? around(node, /^describe\b/) ?? sourceCode.ast,
+        )
+    : [];
+  // A helper beside the tests belongs to those that have a clock, as long as any has.
+  return (node: Node) =>
+    places.length > 0 &&
+    (!around(node, /^(test|it|describe)\b/) ||
+      [...above(node)].some((each) => places.includes(each)));
+};
 
 const isLoop = (node: Node) => /^(While|DoWhile|For)Statement$/.test(node.type);
 /** Whether a loop around it looks again and again, and ends when it sees something. */
@@ -33,20 +66,31 @@ const pauses = (body: readonly Node[]) =>
       .filter((each) => at(each, "imported", "name") === "setTimeout")
       .map((each) => String(at(each, "local", "name"))),
   );
-/** `new Promise((done) => setTimeout(done, 200))` */
+/** The only call of a function that does nothing else. */
+const onlyCall = (node: Node | undefined) => {
+  const body = nodesAt(node, "body")[0];
+  const lines = nodesAt(body, "body");
+  return body?.type === "BlockStatement" && lines.length === 1
+    ? nodesAt(lines[0], "expression")[0]
+    : body;
+};
+/** `new Promise((done) => setTimeout(done, 200))`, also with `() => done("late")`. What only rejects is a deadline. */
 const isPause = (node: Node) => {
   const handler = nodesAt(node, "arguments")[0];
-  const body = nodesAt(handler, "body")[0];
-  const call = nodesAt(body, "body")[0] ? at(body, "body", "0", "expression") : body;
+  const done = at(handler, "params", "0", "name");
+  const call = onlyCall(handler);
+  const later = nodesAt(call, "arguments")[0];
   return (
     at(node, "callee", "name") === "Promise" &&
     at(call, "callee", "name") === "setTimeout" &&
-    at(call, "arguments", "0", "name") === at(handler, "params", "0", "name")
+    done !== undefined &&
+    (at(later, "name") === done || at(onlyCall(later), "callee", "name") === done)
   );
 };
 export const noRealWait: Rule = {
   create: (context) => {
     const names = pauses(nodesAt(context.sourceCode.ast, "body"));
+    const isMoved = clockOf(context, "setTimeout");
     const judge = (node: Node) => {
       if (!isLooking(node))
         context.report({
@@ -60,28 +104,42 @@ export const noRealWait: Rule = {
         if (names.has(String(at(node, "callee", "name")))) judge(node);
       },
       NewExpression: (node) => {
-        if (isPause(node) && !hasOwnClock(context)) judge(node);
+        if (isPause(node) && !isMoved(node)) judge(node);
       },
     };
   },
 };
 
+/** `while (Date.now() - began < 5000)` looks again until it is late. */
+const isInLoopTest = (node: Node) =>
+  [node, ...above(node)].some(
+    (each) => each.parent && isLoop(each.parent) && at(each.parent, "test") === each,
+  );
 const isNow = (node: unknown) =>
   at(node, "type") === "CallExpression" &&
   partOf(at(node, "callee"), new Set(["Date", "performance"])) === "now";
 export const noRealClock: Rule = {
-  create: (context) => ({
-    BinaryExpression: (node) => {
-      const isMeasured = isNow(at(node, "left")) || isNow(at(node, "right"));
-      const isEval = /(^|\/)evals\//.test(context.filename);
-      if (at(node, "operator") === "-" && isMeasured && !isEval && !hasOwnClock(context))
-        context.report({
-          node,
-          message:
-            "This measures the computer that the test runs on. Move the time with `TestClock`, and ask what was done, not how long it took. To end a test that hangs, give it a `timeout`.",
-        });
-    },
-  }),
+  create: (context) => {
+    const isMoved = clockOf(context, "Date");
+    return {
+      BinaryExpression: (node) => {
+        const isMeasured = isNow(at(node, "left")) || isNow(at(node, "right"));
+        const isEval = /(^|\/)evals\//.test(context.filename);
+        if (
+          at(node, "operator") === "-" &&
+          isMeasured &&
+          !isEval &&
+          !isInLoopTest(node) &&
+          !isMoved(node)
+        )
+          context.report({
+            node,
+            message:
+              "This measures the computer that the test runs on. Move the time with `TestClock`, and ask what was done, not how long it took. To end a test that hangs, give it a `timeout`.",
+          });
+      },
+    };
+  },
 };
 
 export const noReplacedModules: Rule = {

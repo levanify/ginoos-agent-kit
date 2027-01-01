@@ -77,8 +77,11 @@ export const makeHarnessClient = (options: ClientOptions) => {
 
 /** The client as a service. */
 export class Harness extends Context.Service<Harness, ReturnType<typeof makeHarnessClient>>()(
-  "@levanify/harness-client/Harness",
+  "@levanify/harness-client/calls/Harness",
 ) {
-  static readonly layer = (options: ClientOptions) =>
-    Layer.succeed(Harness, makeHarnessClient(options));
+  // oxlint-disable-next-line effecttsgo/no-static-layer-on-service -- 0.6.0 has this name. It goes with the next big version.
+  static readonly layer = (options: ClientOptions) => harnessLayer(options);
 }
+/** The service over one server. */
+export const harnessLayer = (options: ClientOptions) =>
+  Layer.succeed(Harness, makeHarnessClient(options));

@@ -1,6 +1,7 @@
 import { cp } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { until } from "@agent-kit/testing";
 import type {
   ClientConversation,
   LogEvent,
@@ -471,14 +472,26 @@ it("shows and changes nothing of an organization for another one of the same per
 });
 
 it("stops only when Agent Access was told everything", async () => {
-  let told = false;
   const other = await start(join(folder, "other"));
-  people.recorded = async () => {
-    await new Promise((done) => setTimeout(done, 50));
-    told = true;
+  let isAsked = false;
+  let tell = () => {};
+  const told = new Promise<void>((done) => {
+    tell = done;
+  });
+  people.recorded = () => {
+    isAsked = true;
+    return told;
   };
-  await other.stop();
-  expect(told).toBe(true);
+  let isStopped = false;
+  const stopping = other.stop().then(() => {
+    isStopped = true;
+  });
+  await until(() => isAsked);
+  // Another server has answered meanwhile, so this one had its time.
+  expect((await fetch(server.baseUrl)).status).toBeLessThan(500);
+  expect(isStopped).toBe(false);
+  tell();
+  await stopping;
 });
 
 it("creates one conversation for each request, with what it was given", async () => {

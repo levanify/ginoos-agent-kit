@@ -1,11 +1,10 @@
 /** Tells Agent Access what agents did. It never makes an agent wait, and never fails its call. */
 import { DateTime, Duration, Effect, Exit, Fiber, Scope } from "effect";
-import { SecureRandom } from "effect/crypto";
 import type { ActionRecord, AgentIdentity } from "../api.ts";
 import type { Done } from "../types.ts";
 import type { Keeping } from "./access.ts";
 import type { AccessFailure } from "./errors.ts";
-import { endOf } from "./together.ts";
+import { awaited, endOf } from "./together.ts";
 
 export interface Recorder {
   /** Call it for each tool that an agent used, however that ended. Goes on at once. */
@@ -33,6 +32,10 @@ const PAUSES = [500, 2_000, 8_000];
 const LONGEST_STOP = Duration.seconds(5);
 /** Of no use to say again. Any other reason can pass, as when the secret was just replaced. */
 const FINAL = new Set(["invalid", "limit", "not_found"]);
+
+// oxlint-disable-next-line effecttsgo/crypto-random-uuid -- `effect/crypto` can still change, and everybody who installs this would need the same one
+const newId = () => crypto.randomUUID();
+const codeOf = ({ code }: AccessFailure) => Effect.succeed({ code });
 
 export const makeRecorder = Effect.fnUntraced(function* (
   options: Keeping & {
@@ -63,8 +66,9 @@ export const makeRecorder = Effect.fnUntraced(function* (
           duration: LONGEST,
           orElse: () => Effect.succeed({ code: "upstream" }),
         }),
-        Effect.catch(({ code }) => Effect.succeed({ code })),
+        Effect.catchTags({ AccessRefused: codeOf, AccessUnreachable: codeOf }),
         // A program can give a `call` of its own. Whatever that throws may pass, such as `fetch failed`.
+        // oxlint-disable-next-line kit/no-catch-all -- the next try can work, and the actions must not be lost
         Effect.catchDefect(() => Effect.succeed({ code: "upstream" })),
       );
       // Only the server knows how much it takes.
@@ -78,10 +82,7 @@ export const makeRecorder = Effect.fnUntraced(function* (
         if (wait === undefined) break;
         const hurried = Promise.withResolvers<void>();
         hurry = hurried;
-        yield* Effect.raceFirst(
-          pause(wait),
-          Effect.promise(() => hurried.promise),
-        );
+        yield* Effect.raceFirst(pause(wait), awaited(hurried.promise));
         continue;
       }
       // What is refused for ever must not hold up the others.
@@ -104,7 +105,7 @@ export const makeRecorder = Effect.fnUntraced(function* (
     if (sending) return sending;
     const fiber = yield* Effect.forkIn(sendAll, scope);
     const ended = endOf(fiber, waitUntil);
-    const begun = { fiber, end: Effect.promise(() => ended) };
+    const begun = { fiber, end: awaited(ended) };
     // It is over already when there was nothing to wait for.
     if (!fiber.pollUnsafe()) sending = begun;
     return begun;
@@ -133,9 +134,10 @@ export const makeRecorder = Effect.fnUntraced(function* (
     record: Effect.fnUntraced(function* (agent, { trace = null, item = null, ms, ...done }) {
       const { organization, person } = agent;
       if (!organization || waiting.length >= MOST_WAITING) return;
-      const at = DateTime.formatIso(yield* DateTime.now);
+      const now = yield* DateTime.now;
+      const at = DateTime.formatIso(now);
       waiting.push({
-        ...{ id: SecureRandom.uuidV4Unsafe(), at },
+        ...{ id: newId(), at },
         ...{ organization, person: person.id, connection: agent.agent.id },
         ...{ trace, item, ms: ms === undefined ? null : Math.round(ms), ...done },
       });

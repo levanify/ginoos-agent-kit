@@ -2,9 +2,9 @@
 import { Effect, Layer } from "effect";
 import { SCOPES, type Scope } from "../api.ts";
 import type { People as PeopleOfPromises } from "../types.ts";
-import { Access, type Connection, type Keeping } from "./access.ts";
+import { Access, accessLayer, type Connection, type Keeping } from "./access.ts";
 import { Respond, type WrongSettings } from "./errors.ts";
-import { attempt } from "./given.ts";
+import { attempt, trusted } from "./given.ts";
 import { type HostApp, hostApp } from "./host-app.ts";
 import { type JustMe, justMe } from "./just-me.ts";
 import { agentAccess, People, type PeopleShape, type Project } from "./people.ts";
@@ -24,7 +24,7 @@ export const layerAccess = (options: Project & Connection & Keeping) =>
       yield* Effect.addFinalizer(() => recorder.close);
       return People.of(agentAccess(access, recorder, options));
     }),
-  ).pipe(Layer.provideMerge(Access.layer(options)));
+  ).pipe(Layer.provideMerge(accessLayer(options)));
 
 /** One person, who holds the owner key. */
 export const layerJustMe = (options: JustMe) => Layer.effect(People, justMe(options));
@@ -67,7 +67,7 @@ const fromPromises = (given: PeopleOfPromises, scopes: readonly Scope[]): People
   return {
     ...{ kind: given.kind, scopes, rules },
     // It draws its own pages for what is expected to go wrong.
-    handle: (request) => Effect.promise(() => given.handle(request)),
+    handle: (request) => trusted(() => given.handle(request)),
     who: (request) => attempt(() => given.who(request)),
     ask: (request) => given.ask(request),
     agent: Effect.fnUntraced(function* (request) {
@@ -79,7 +79,7 @@ const fromPromises = (given: PeopleOfPromises, scopes: readonly Scope[]): People
     call: (operation, input) => attempt(() => given.call(operation, input)),
     connecting: (by) => attempt(() => given.connecting(by)),
     record: (agent, done) => Effect.sync(() => given.record(agent, done)),
-    recorded: Effect.promise(() => given.recorded()),
+    recorded: trusted(() => given.recorded()),
     credits: credits && {
       reserve: (input) => attempt(() => credits.reserve(input)),
       settle: (input) => attempt(() => credits.settle(input)),

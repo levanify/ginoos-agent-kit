@@ -96,16 +96,19 @@ const served = (all: object): Record<string, unknown> =>
   );
 const agentMetadata = Effect.fnUntraced(function* () {
   const server = yield* (yield* Servers).agents;
-  return served(yield* asked(() => server.api.getOAuthServerConfig()));
+  const metadata = yield* asked(() => server.api.getOAuthServerConfig());
+  return served(metadata);
 });
 export const oauthMetadata = Effect.fn("auth.oauthMetadata")(function* () {
-  return Response.json(yield* agentMetadata(), cached);
+  const metadata = yield* agentMetadata();
+  return Response.json(metadata, cached);
 });
 /** Agents may look here too, so it says what both kinds of client need. */
 export const openIdMetadata = Effect.fn("auth.openIdMetadata")(function* () {
   const forAgents = yield* agentMetadata();
   const server = yield* (yield* Servers).people;
-  const forProjects = served(yield* asked(() => server.api.getOpenIdConfig()));
+  const metadata = yield* asked(() => server.api.getOpenIdConfig());
+  const forProjects = served(metadata);
   const both = (name: string) => [
     ...new Set([forProjects, forAgents].flatMap(({ [name]: list }) => list ?? [])),
   ];

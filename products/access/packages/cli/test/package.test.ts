@@ -40,7 +40,7 @@ beforeAll(async () => {
     }),
   );
   run("pnpm", "install", "--prefer-offline", "--ignore-workspace");
-}, 120_000);
+});
 afterAll(() => rm(product, { recursive: true, force: true }));
 
 const installed = (name: string) => join(product, "node_modules/@agent-access", name);
@@ -129,4 +129,4 @@ test("has types that a strict project accepts", async () => {
   const lib = ["--lib", "ES2023,DOM,DOM.Iterable", "--target", "ES2023"];
   const tsc = join(ROOT, "node_modules/.bin/tsc");
   run(tsc, "--noEmit", "--strict", "--module", "nodenext", ...lib, "main.ts");
-}, 60_000);
+});

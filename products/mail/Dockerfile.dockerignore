@@ -9,7 +9,6 @@
 !packages/database
 !products/access/package.json
 !products/access/tsconfig.json
-!products/access/effect.json
 !products/access/packages/client
 !products/mail/src
 !products/mail/web

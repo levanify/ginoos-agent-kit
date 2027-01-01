@@ -12,7 +12,8 @@ import {
   Files,
 } from "../src/effect/index.ts";
 import { bucketFrom, openFiles } from "../src/index.ts";
-import { newUrl, runtimeOf, until, use } from "./effect-support.ts";
+import { isServer, newUrl, runtimeOf, until, use } from "./effect-support.ts";
+import { whileRemoving } from "./while-removing.ts";
 
 async function opened(t: TestContext, bucket?: Bucket) {
   const url = await newUrl(t);
@@ -99,6 +100,38 @@ test("What nothing refers to for a day is removed from the bucket", async (t) =>
   assert.equal(await app.runPromise(sweep), 1);
   assert.equal(objects.size, 1);
   await assert.rejects(app.runPromise(upload.save("late")), /within a day/);
+});
+
+test("A file that is saved while old ones are removed stays", async (t) => {
+  const { env, objects } = await pretendStorage(t);
+  const app = await opened(t, bucketFrom(env));
+  const upload = (text: string) => app.runPromise(files((all) => all.upload(bytes(text))));
+  const old = use((db) => db.run("UPDATE files_unused SET since = since - interval '2 days'"));
+  const sweep = files((all) => all.sweep);
+  const [first, second] = [await upload("first"), await upload("second")];
+  await app.runPromise(old);
+  whileRemoving(t, async () => {
+    await assert.rejects(app.runPromise(first.save("first")), /within a day/);
+    await app.runPromise(second.save("second"));
+  });
+  assert.equal(await app.runPromise(sweep), 1);
+  assert.equal(await app.runPromise(read("second")), "second");
+  // And one whose transaction is open until they are gone.
+  const late = await upload("late");
+  await app.runPromise(old);
+  let swept: Promise<number> | undefined;
+  const saving = Effect.andThen(
+    late.save("late"),
+    Effect.promise(async () => {
+      swept = app.runPromise(sweep);
+      // The built-in database does one transaction after the other.
+      if (isServer) await swept;
+    }),
+  );
+  await app.runPromise(use((db) => db.transaction(saving)));
+  assert.equal(await swept, 0);
+  assert.equal(await app.runPromise(read("late")), "late");
+  assert.equal(objects.size, 2);
 });
 
 /** Files that were uploaded days ago and never saved, the oldest first. */

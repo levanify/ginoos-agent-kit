@@ -15,9 +15,11 @@ export class Database extends Context.Service<
       statements: Statement[],
     ) => Effect.Effect<SqlResult[], DatabaseFailed | GuardFailed>;
   }
->()("agent-access/Database") {}
+>()("@agent-access/core/host/Database") {}
 
-export class Settings extends Context.Service<Settings, Config>()("agent-access/Settings") {}
+export class Settings extends Context.Service<Settings, Config>()(
+  "@agent-access/core/host/Settings",
+) {}
 
 /** Without one, links are shown for people to pass on. */
 export class Mailer extends Context.Service<
@@ -27,7 +29,7 @@ export class Mailer extends Context.Service<
     readonly here: Effect.Effect<boolean>;
     readonly send: (mail: Mail) => Effect.Effect<void, MailFailed>;
   }
->()("agent-access/Mailer") {}
+>()("@agent-access/core/host/Mailer") {}
 
 /** Work that goes on when nobody waits for it. All of it begins right away. */
 export class Later extends Context.Service<
@@ -40,16 +42,16 @@ export class Later extends Context.Service<
       work: Effect.Effect<A, never, R>,
     ) => Effect.Effect<Effect.Effect<A>, never, R>;
   }
->()("agent-access/Later") {}
+>()("@agent-access/core/host/Later") {}
 
 export class Audit extends Context.Service<
   Audit,
   { readonly told: (entry: Parameters<NonNullable<Ports["audit"]>>[0]) => Effect.Effect<void> }
->()("agent-access/Audit") {}
+>()("@agent-access/core/host/Audit") {}
 
 /** The clock of this computer. better-auth reads it, so its rows are compared with this one. */
 export class RealClock extends Context.Service<RealClock, Clock.Clock>()(
-  "agent-access/RealClock",
+  "@agent-access/core/host/RealClock",
 ) {}
 
 /** All of them. */

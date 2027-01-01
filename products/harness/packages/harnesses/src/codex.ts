@@ -26,10 +26,11 @@ export type CodexOptions = {
   isolated?: boolean;
 };
 
-export const makeCodex = ({ isolated = false }: CodexOptions = {}): Harness => ({
+/** `program` is another one in the place of Codex's own, for tests. */
+export const makeCodex = ({ isolated = false }: CodexOptions = {}, program?: string): Harness => ({
   id: "codex",
   accepts: ["openai", "login"],
-  start: (options) => Effect.mapError(start(options, isolated), notStarted),
+  start: (options) => Effect.mapError(start(options, isolated, program), notStarted),
 });
 
 /** Same for every conversation, so safe on the command line. */
@@ -51,7 +52,11 @@ const processConfig = [
 ];
 
 /** Starts the program, and opens its thread. */
-const open = Effect.fnUntraced(function* (options: SessionOptions, isolated: boolean) {
+const open = Effect.fnUntraced(function* (
+  options: SessionOptions,
+  isolated: boolean,
+  other?: string,
+) {
   const { access, home, instructions, mcpServers, model, resume, tools, workspace } = options;
   const isLogin = access.type === "login";
   const env = {
@@ -62,7 +67,7 @@ const open = Effect.fnUntraced(function* (options: SessionOptions, isolated: boo
   if (!isLogin) args.push("-c", 'cli_auth_credentials_store="file"');
   if (tools === "mcp")
     args.push("-c", "features.shell_tool=false", "-c", "features.unified_exec=false");
-  const command = yield* codexBinary;
+  const command = other ?? (yield* codexBinary);
   const program = yield* startProgram({ command, args, cwd: workspace, env });
   const peer = yield* peerOf(program);
   const servers = connecting(mcpServers.map(({ name }) => name));
@@ -112,7 +117,11 @@ type Turn = {
   readonly ended: Deferred.Deferred<TurnOutcome>;
 };
 
-const start = Effect.fnUntraced(function* (options: SessionOptions, isolated: boolean) {
+const start = Effect.fnUntraced(function* (
+  options: SessionOptions,
+  isolated: boolean,
+  program?: string,
+) {
   const scope = yield* Effect.scope;
   let turn: Turn | undefined;
   const end = (outcome: TurnOutcome) => {
@@ -121,7 +130,7 @@ const start = Effect.fnUntraced(function* (options: SessionOptions, isolated: bo
   };
   // Once the program is gone. Nobody waits for the turn of a closed session for ever.
   yield* Effect.addFinalizer(() => Effect.sync(() => end(crashed("Codex"))));
-  const { id, peer, servers } = yield* open(options, isolated);
+  const { id, peer, servers } = yield* open(options, isolated, program);
   yield* Effect.forkScoped(
     Effect.andThen(
       peer.closed,

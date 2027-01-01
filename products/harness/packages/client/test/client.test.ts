@@ -103,10 +103,15 @@ it.each([
   expect(asked).toHaveLength(tries);
 });
 
-it("has an error to show when something other than our server answers", async () => {
-  const { client } = clientOf(() => new Response("<html>Bad gateway</html>", { status: 502 }));
-  await expect(client.models()).rejects.toMatchObject({ code: "internal", status: 502 });
-});
+it.each(["<html>Bad gateway</html>", "null", '"Bad gateway"', '{"error":null}', '{"error":"No."}'])(
+  "has an error to show when something other than our server answers %s",
+  async (body) => {
+    const { client } = clientOf(() => new Response(body, { status: 502 }));
+    await expect(client.models()).rejects.toMatchObject({
+      ...{ code: "internal", status: 502, message: "The server answered 502." },
+    });
+  },
+);
 
 /** What a server does that has taken a request and will never be done with it. */
 const faults = {

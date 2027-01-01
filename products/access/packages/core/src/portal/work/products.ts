@@ -39,7 +39,8 @@ export const addProduct = Effect.fn("portal.addProduct")(function* (
   id: string,
   form: URLSearchParams,
 ) {
-  yield* permitHere(person, id, form, yield* chosenScopes(form));
+  const scopes = yield* chosenScopes(form);
+  yield* permitHere(person, id, form, scopes);
 });
 export const endProduct = (person: Account, id: string, form: URLSearchParams) =>
   permitHere(person, id, form, []);
