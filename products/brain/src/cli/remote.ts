@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Connecting } from '@agent-access/client';
-import { Context, Effect, Schema } from 'effect';
+import { Context, type Duration, Effect, Result, Schema } from 'effect';
 import type { Settings } from '../config.js';
 import { readAs, sayIssues } from '../errors.js';
 import { SourceMetadata, type Brain, type Role } from '../types.js';
@@ -27,10 +27,25 @@ export const line = (b: Listed) => `${b.id}  ${b.name}, ${b.role}`;
 interface Session { readonly url: string; readonly headers: Record<string, string> }
 interface Refusing { error?: { message: string } | string }
 const Metadata = Schema.fromJsonString(Schema.Unknown);
+const readJson = Schema.decodeUnknownResult(Metadata);
+/** What came back, all of it. */
+export interface Answered { readonly ok: boolean; readonly status: number; readonly headers: Headers; readonly body: Uint8Array<ArrayBuffer> }
+const textOf = ({ body }: Answered) => new TextDecoder().decode(body);
+const LONGEST = '2 minutes';
+/** For a large file on a slow line, and for work that a model does. */
+export const LONG = '1 hour';
+/** What Node says of a server that has the question and is silent for five minutes. */
+const Silent = Schema.Struct({ cause: Schema.Struct({ code: Schema.Literals(['UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']) }) });
 
 const make = Effect.fnUntraced(function* (set: Settings, words: Typed) {
   const flags = words.values;
-  const reach = (url: string, path: string, init: RequestInit) => Effect.tryPromise({ try: (signal) => fetch(`${url}${path}`, { ...init, signal }), catch: () => failed(`No server answers at ${url}. Start it with \`agent-brain serve\`.`) });
+  const reach = (url: string, path: string, init: RequestInit, longest: Duration.Input = LONGEST): Effect.Effect<Answered, CommandFailed> => {
+    const late = () => failed(`The server at ${url} did not answer in time.${init.method === 'GET' ? '' : ' It may still do what you asked, so look before you ask again.'}`);
+    return Effect.tryPromise({
+      try: (signal) => fetch(`${url}${path}`, { ...init, signal }).then((res) => res.arrayBuffer().then((body) => ({ ok: res.ok, status: res.status, headers: res.headers, body: new Uint8Array(body) }))),
+      catch: (error) => (Schema.is(Silent)(error) ? late() : failed(`No server answers at ${url}. Start it with \`agent-brain serve\`.`)),
+    }).pipe(Effect.timeoutOrElse({ duration: longest, orElse: () => Effect.fail(late()) }));
+  };
   /** With a key, as an agent. Without one, as the owner of this computer's brains, who signs in with the owner key as in a browser. */
   const signIn = yield* Effect.cached(Effect.gen(function* (): Effect.fn.Return<Session, CommandFailed> {
     const url = set.url ?? localOf(hostOf(set, words), set.port), origin = originOf(set, words);
@@ -48,17 +63,17 @@ const make = Effect.fnUntraced(function* (set: Settings, words: Typed) {
     const given = yield* Schema.decodeUnknownEffect(Metadata)(flags.metadata).pipe(Effect.mapError(() => failed('--metadata has to be JSON, like {"site":"Port"}.')));
     return yield* Effect.fromResult(readAs(SourceMetadata)(given)).pipe(Effect.mapError(({ message, issues }) => failed(issues ? sayIssues(issues, '--metadata') : message)));
   });
-  const send = Effect.fnUntraced(function* (method: string, path: string, headers: Record<string, string>, body?: string | Uint8Array<ArrayBuffer>) {
+  const send = Effect.fnUntraced(function* (method: string, path: string, headers: Record<string, string>, body?: string | Uint8Array<ArrayBuffer>, longest?: Duration.Input) {
     const session = yield* signIn;
-    return yield* reach(session.url, `/v1${path}`, { method, headers: { ...session.headers, ...headers }, ...(body !== undefined && { body }) });
+    return yield* reach(session.url, `/v1${path}`, { method, headers: { ...session.headers, ...headers }, ...(body !== undefined && { body }) }, longest);
   });
-  const answer = Effect.fnUntraced(function* <T>(res: Response) {
-    const out = yield* attempt(() => res.json() as Promise<T & Refusing>).pipe(Effect.catchTag('CommandFailed', () => Effect.succeed({} as T & Refusing)));
+  const answer = Effect.fnUntraced(function* <T>(res: Answered) {
+    const out = Result.getOrElse(readJson(textOf(res)), () => ({})) as T & Refusing;
     if (!res.ok) return yield* failed(typeof out.error === 'object' ? out.error.message : res.status === 401 ? 'This key is not valid. Connect again for a new one.' : `The server answered ${res.status}.`);
     return out;
   });
-  const call = <T>(method: string, path: string, body?: object) =>
-    Effect.flatMap(send(method, path, body === undefined ? {} : { 'content-type': 'application/json' }, body && JSON.stringify(body)), (res) => answer<T>(res));
+  const call = <T>(method: string, path: string, body?: object, longest?: Duration.Input) =>
+    Effect.flatMap(send(method, path, body === undefined ? {} : { 'content-type': 'application/json' }, body && JSON.stringify(body), longest), (res) => answer<T>(res));
   const brains = Effect.map(call<{ brains: Listed[] }>('GET', '/brains'), (all) => all.brains);
   /** The brain that is meant. */
   const brain = yield* Effect.cached(Effect.gen(function* () {
@@ -73,13 +88,13 @@ const make = Effect.fnUntraced(function* (set: Settings, words: Typed) {
   return {
     signIn, call, brains, metadata, send, answer, inBrain: Effect.map(brain, (id) => `/brains/${id}`),
     /** Something in that brain. */
-    ask: <T>(method: string, path: string, body?: object) => Effect.flatMap(brain, (id) => call<T>(method, `/brains/${id}${path}`, body)),
+    ask: <T>(method: string, path: string, body?: object, longest?: Duration.Input) => Effect.flatMap(brain, (id) => call<T>(method, `/brains/${id}${path}`, body, longest)),
     /** Exactly what an agent would see. */
     tool: Effect.fn('Remote.tool')(function* (name: string, input: object) {
       const { url } = yield* signIn;
       const key = set.key ?? (yield* call<Connecting>('GET', '/connecting')).key;
       const res = yield* reach(url, `/mcp/${yield* brain}`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }) });
-      const raw = yield* attempt(() => res.text());
+      const raw = textOf(res);
       const reply = yield* Schema.decodeUnknownEffect(Reply)(raw.startsWith('{') ? raw : /^data: (.+)$/m.exec(raw)?.[1] ?? '{}').pipe(Effect.mapError(() => failed(`The server answered ${res.status}.`)));
       if (!reply.result) return yield* failed(typeof reply.error === 'object' ? reply.error.message : `The server answered ${res.status}.`);
       const text = reply.result.content.map((c) => c.text).join('\n').replace(/<\/?agent-brain>\n?/g, '');

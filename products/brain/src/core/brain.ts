@@ -76,6 +76,16 @@ export function brainFor(models: Models, caller: Caller) {
   const labellerNow = () => models.labeller ?? models.organiser;
   const within = <A, E, R>(work: Effect.Effect<A, E, R>) => inBrain(brainId, work);
 
+  const filesStay = (e: { readonly message: string }) => Effect.logWarning(`${brainId}: removed files stay until the next upkeep: ${e.message}`);
+  /** If the store does not answer now, the next upkeep removes them. */
+  const clearFiles = Effect.gen(function* () { if (models.files) yield* sweep(brainId, models.files).pipe(Effect.catchTag('StoreFailed', filesStay)); });
+  /** A store or a parser that is down keeps its files waiting, and nothing else. */
+  const readFiles = Effect.gen(function* () {
+    yield* clearFiles;
+    const { files, parser } = models;
+    return files && parser ? yield* readPending(brainId, files, parser, parserLastRead()) : { read: 0, notRead: null };
+  });
+
   // A link keeps only this much of an agent, which is all that a report reads.
   const tell = acting ? (done: Done) => models.record?.(acting, done) ?? Effect.void : undefined;
   /**
@@ -252,9 +262,7 @@ export function brainFor(models: Models, caller: Caller) {
         yield* note(me, 'erased', erased.sources);
         return erased;
       }));
-      // If the store does not answer now, the next upkeep removes the files.
-      const later = (e: { readonly message: string }) => Effect.logWarning(`${brainId}: removed files stay until the next upkeep: ${e.message}`);
-      if (models.files) yield* sweep(brainId, models.files).pipe(Effect.catchTag('StoreFailed', later), Effect.catchIf(isOfDatabase, later));
+      yield* clearFiles.pipe(Effect.catchIf(isOfDatabase, filesStay));
       return gone;
     })),
     /** What would go with a source, for someone about to remove it. */
@@ -369,8 +377,10 @@ export function brainFor(models: Models, caller: Caller) {
 
     // Learning
 
+    /** The part of `tend` that waits for the file store and the parser. For upkeep, which does both at the same time. */
+    readFiles: savingWhatCame(readFiles).pipe(Effect.withSpan('Brain.readFiles')),
     /** One round of upkeep: end what has ended, read files, apply filters, understand what is new, label it, embed it, and unless told not to, look for skills. Cheap when nothing changed. Interrupting it ends the waiting for models at once and frees the brain. What came back before is saved, and the rest keeps waiting. */
-    tend: as('tend', (options: { skills?: boolean | undefined; payer?: Payer | null | undefined } = {}) => savingWhatCame(Effect.gen(function* () {
+    tend: as('tend', (options: { skills?: boolean | undefined; /** False leaves the files to `readFiles`. */ files?: boolean | undefined; payer?: Payer | null | undefined } = {}) => savingWhatCame(Effect.gen(function* () {
       yield* need('editor');
       const suspended = yield* within(Effect.andThen(expire(), suspendStale()));
       const paid = (m: Organiser | null) => (m ? metered(brainId, m, models.monthlyTokenLimit ?? null, options.payer) : Effect.succeed(null));
@@ -386,10 +396,7 @@ export function brainFor(models: Models, caller: Caller) {
       // What a filter in someone's own words lets in needs a model, whichever there is and whatever is switched on.
       const reader = yield* paid(models.organiser ?? labellerNow());
       const screened = reader ? yield* goingOn(screenAll(brainId, reader), 0) : 0;
-      const { files, parser } = models;
-      if (files) yield* sweep(brainId, files);
-      // A parser that is down keeps its files waiting, and nothing else.
-      const { read, notRead } = files && parser ? (yield* readPending(brainId, files, parser, parserLastRead())) : { read: 0, notRead: null };
+      const { read, notRead } = options.files === false ? { read: 0, notRead: null } : yield* readFiles;
       const model = on.facts ? yield* paid(models.organiser) : null;
       const organised = model && (yield* organise(brainId, model, models.callsAtOnce));
       // Before the embeddings, which take the labels in.
