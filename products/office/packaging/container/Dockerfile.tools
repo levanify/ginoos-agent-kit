@@ -1,6 +1,6 @@
 ARG SERVER=office-server:0.6.0
 FROM ${SERVER} AS server
-FROM postgres:16
+FROM postgres:19
 COPY --from=server /usr/local/bin/node /usr/local/bin/node
 COPY --from=server /usr/lib/*-linux-gnu/libatomic.so.1 /usr/local/lib/
 COPY --from=server /app /app
