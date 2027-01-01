@@ -28,7 +28,7 @@ pnpm check                          # before you are done. CI runs the same
 | A page that moves | `MOVED` in `.vitepress/config.ts`, so that old links still work |
 | A setting, name or address that is gone | The list in `tests/words.test.ts`, with the reason |
 | Code that readers copy whole | `examples/app/` |
-| A check that needs other websites or repositories | `.github/workflows/nightly.yml` |
+| A check that needs other websites or repositories | `../../.github/workflows/nightly.yml` |
 
 ## After releases
 

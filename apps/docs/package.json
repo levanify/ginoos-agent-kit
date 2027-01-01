@@ -7,10 +7,9 @@
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@10.11.1",
   "scripts": {
     "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
-    "standard": "node scripts/standard.mjs",
+    "standard": "node ../../scripts/standard.mjs",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc -p .",
@@ -24,16 +23,11 @@
     "links": "node scripts/links.ts"
   },
   "devDependencies": {
-    "@agent-access/client": "file:vendor/agent-access-client-0.5.1.tgz",
+    "@agent-access/client": "workspace:*",
     "@biomejs/biome": "2.6.12",
     "@fontsource-variable/geist": "6.0.0",
     "@types/node": "^26.6.12",
     "typescript": "7.1.2",
     "vitepress": "1.6.4"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
   }
 }
