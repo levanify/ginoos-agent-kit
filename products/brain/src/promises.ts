@@ -224,7 +224,12 @@ interface Opened {
 const opened = new WeakMap<object, Opened>();
 const notHere = () =>
   Promise.reject(new Error("A brain does not ask this of a `Db` that a program made."));
-const partOf = (from: object, name: string): object => Object(Reflect.get(from, name)) as object;
+const isObject = (it: unknown): it is object =>
+  typeof it === "function" || (typeof it === "object" && it !== null);
+const partOf = (from: object, name: string): object => {
+  const part: unknown = Reflect.get(from, name);
+  return isObject(part) ? part : {};
+};
 const partsOf = (db: Db) => [
   partOf(db.admin, "query"),
   partOf(db, "adminTx"),
@@ -271,6 +276,7 @@ export function runOn<A, E>(
 type Statement = Parameters<Database["Service"]["promises"]["query"]>;
 const overOf = (sql: Pick<Database["Service"]["promises"], "query">): Sql => ({
   query: <T>(text: string, params: unknown[] = []) =>
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `Sql` takes anything, as the driver does, which says itself what it cannot send
     sql.query<T & object>(text, params as Statement[1]),
 });
 export function openDb(url: string, options: DbOptions = {}): Promise<Db> {
@@ -738,13 +744,12 @@ const hearing =
 export function mcpServer(brains: Brain[], origin: string, { report, log }: McpOptions = {}) {
   const all = brains.map((brain) => insideOf(brain).own);
   const [first] = brains;
-  // Without a brain nothing asks a database.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- without a brain nothing asks a database
+  const without = Context.empty() as Context.Context<Database>;
   const answered = <A>(work: Effect.Effect<A, never, Database>) =>
     first
       ? runOn(insideOf(first).db, work)
-      : Effect.runPromise(
-          Effect.provideContext(work, Context.empty() as Context.Context<Database>),
-        );
+      : Effect.runPromise(Effect.provideContext(work, without));
   const [heard, says] = [report && hearing(report), log && hearing(log)];
   const entered = enteredWith(
     all,
@@ -761,7 +766,10 @@ export function mcpServer(brains: Brain[], origin: string, { report, log }: McpO
         Effect.provide(linesTo(says)),
       ),
     ).then(
-      (line) => (line === undefined ? undefined : (JSON.parse(line) as object)),
+      (line) => {
+        const said: unknown = line === undefined ? undefined : JSON.parse(line);
+        return isObject(said) ? said : undefined;
+      },
       (error: unknown) => {
         says?.(`mcp: ${String(error)}`);
         // Whoever asked must not wait for ever.

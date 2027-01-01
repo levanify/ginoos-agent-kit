@@ -18,6 +18,7 @@ import {
   TermInput,
 } from "../types.js";
 import { Asker, Here, Site } from "./entering.js";
+import { sure } from "./files.js";
 
 const Ok = Schema.Struct({ ok: Schema.Literal(true) });
 const ok: typeof Ok.Type = { ok: true };
@@ -62,8 +63,9 @@ export const everywhere = [
     input: none,
     description: "The brains that they may open.",
     run: Effect.fnUntraced(function* () {
+      const who = yield* Asker;
       return {
-        brains: (yield* listBrains(yield* Asker)).map(({ brain, member }) => ({
+        brains: (yield* listBrains(who)).map(({ brain, member }) => ({
           ...brain,
           role: member.role,
         })),
@@ -77,7 +79,8 @@ export const everywhere = [
     input: BrainInput,
     description: "Make a brain.",
     run: Effect.fnUntraced(function* (input) {
-      return { brain: (yield* createBrain(yield* Asker, input)).brain };
+      const who = yield* Asker;
+      return { brain: (yield* createBrain(who, input)).brain };
     }),
   }),
 ] as const;
@@ -107,10 +110,7 @@ export const itself = [
     destructive: true,
     description: "Delete a brain with everything in it.",
     input: object(which),
-    run: () =>
-      done((brain) =>
-        Effect.catchTag(brain.delete(), "StoreFailed", (e) => Effect.die(new Error(e.message))),
-      ),
+    run: () => done((brain) => sure(brain.delete())),
   }),
 ] as const;
 

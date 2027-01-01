@@ -58,9 +58,10 @@ const entry = ({ uri, frontmatter, text, size }: Served) => ({
   resources: [{ uri, digest: `sha256:${sha(text)}`, size }],
 });
 const Named = Schema.Struct({ uri: Schema.String });
+const named = Schema.decodeUnknownOption(Named);
 const uriOf = (method: string, params: unknown) =>
-  Effect.mapError(
-    Schema.decodeUnknownEffect(Named)(params),
+  Effect.fromOption(
+    named(params),
     () =>
       new Invalid({ message: `Invalid params for ${method}: uri: Invalid input: expected string` }),
   );

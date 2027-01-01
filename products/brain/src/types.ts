@@ -20,7 +20,7 @@ import {
   urlOf,
   withDefault,
 } from "@agent-kit/product/effect/schema";
-import { Result, Schema, SchemaTransformation } from "effect";
+import { Result, Schema, SchemaTransformation, Struct } from "effect";
 import { atMost, date, flag, line, list, object, small, upTo, whole, yesNo } from "./fields.js";
 import type { ClaimId, EntityId, Id, SkillId, SourceId } from "./ids.js";
 
@@ -520,7 +520,7 @@ const scope = {
 const SearchScope = object(scope);
 export type SearchScope = typeof SearchScope.Type;
 export type SearchScopeInput = typeof SearchScope.Encoded;
-export const SCOPE = Object.keys(scope) as (keyof SearchScope)[];
+export const SCOPE = Struct.keys(scope);
 const NOTHING_ASKED = { path: ["query"], issue: "Give words to look for, or a condition." };
 export const SearchInput = object({
   ...scope,

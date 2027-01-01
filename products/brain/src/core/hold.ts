@@ -61,7 +61,8 @@ const exclusive = Effect.fnUntraced(function* (folder: string) {
               message: `The database in ${folder} is in use by another process. Stop that server first, or use a Postgres server to share it.`,
             }),
           )
-        : Effect.die(cause),
+        : // oxlint-disable-next-line kit/no-or-die -- it is not that somebody holds it: a file that was just made cannot be locked at all
+          Effect.die(cause),
     ),
   );
   return () => {

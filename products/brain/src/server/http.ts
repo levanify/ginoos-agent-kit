@@ -160,9 +160,8 @@ const all = ["read", "write"];
 /** Asked for anew each time, so whoever it is no longer shared with is out at once. */
 const opened = Effect.fn("http.opened")(function* ({ request, params }: Ask) {
   const who = yield* Asker;
-  return Context.make(Asker, who).pipe(
-    Context.add(Here, yield* enterBrain(request, who, params.brain ?? "")),
-  );
+  const here = yield* enterBrain(request, who, params.brain ?? "");
+  return Context.make(Asker, who).pipe(Context.add(Here, here));
 });
 const entered = (ask: Ask) => Effect.map(opened(ask), (services) => ({ scopes: all, services }));
 

@@ -2,7 +2,7 @@
 import { Effect } from "effect";
 import type { ClaimId, Look, LookInput, SourceId } from "../types.js";
 import { loadClaims } from "./claims.js";
-import { InBrain } from "./db.js";
+import { InBrain, always } from "./db.js";
 import { leftOut } from "./policy.js";
 import { COLUMNS, toSource, type SourceRow } from "./sources.js";
 
@@ -28,11 +28,9 @@ export const look = Effect.fn("look.look")(function* (
   }
   if (q.show === "facts") {
     const which = `from claims c where c.brain_id = $1 and ($2::text is null or exists (select 1 from evidence e where e.brain_id = $1 and e.claim_id = c.id and exists (select 1 from sources s where s.brain_id = $1 and s.id = e.source_id and s.fed_by = $2))) and ($3::text is null or c.text ilike $3)`;
-    const total = (yield* sql.one<{ n: number }>(`select count(*)::int as n ${which}`, [
-      sql.brainId,
-      mine,
-      words,
-    ]))!.n;
+    const { n: total } = yield* always(
+      sql.one<{ n: number }>(`select count(*)::int as n ${which}`, [sql.brainId, mine, words]),
+    );
     const ids = (yield* sql.all<{ id: ClaimId }>(
       `select c.id ${which} order by c.created_at desc, c.id limit $4 offset $5`,
       [sql.brainId, mine, words, q.limit, q.offset],
@@ -42,7 +40,9 @@ export const look = Effect.fn("look.look")(function* (
   const which = `from sources where brain_id = $1 and replaced_by is null and ($2::text is null or fed_by = $2) and ($3::text is null or title ilike $3 or author ilike $3 or file_name ilike $3)
     and (not to_screen or fed_by = $4 or $5) and ${{ all: "true", emails: `kind = 'email'`, files: `kind <> 'email'` }[q.show]}`;
   const given = [sql.brainId, mine, words, me.id, me.owner];
-  const total = (yield* sql.one<{ n: number }>(`select count(*)::int as n ${which}`, given))!.n;
+  const { n: total } = yield* always(
+    sql.one<{ n: number }>(`select count(*)::int as n ${which}`, given),
+  );
   const rows = yield* sql.all<SourceRow>(
     `select ${COLUMNS} ${which} order by fed_at desc, id limit $6 offset $7`,
     [...given, q.limit, q.offset],
@@ -58,11 +58,9 @@ export const look = Effect.fn("look.look")(function* (
   return {
     ...nothing,
     total,
-    sources: rows.map((r) => ({
-      ...toSource(r),
-      claims: more.get(r.id)!.claims,
-      inside: more.get(r.id)!.inside,
-      cameWith: more.get(r.id)!.came_with,
-    })),
+    sources: rows.map((r) => {
+      const { claims = 0, inside = 0, came_with: cameWith = null } = more.get(r.id) ?? {};
+      return { ...toSource(r), claims, inside, cameWith };
+    }),
   };
 });

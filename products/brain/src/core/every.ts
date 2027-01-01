@@ -14,7 +14,7 @@ import {
   type SourceKind,
   type Trust,
 } from "../types.js";
-import { InBrain } from "./db.js";
+import { InBrain, always } from "./db.js";
 import { mentioned } from "./entities.js";
 import { otherNames } from "./labels.js";
 import { behind, COMMON, holding, loadPassages, named, scopeOf, sourceScope } from "./search.js";
@@ -136,10 +136,12 @@ const matches = Effect.fn("every.matches")(function* (q: Request) {
       (r) => r.at !== null && (!after || r.at >= after) && (!before || r.at < before),
     );
   }
-  const state = (yield* sql.one<{ unread: number; unlabelled: number }>(
-    `select count(*) filter (where unread is not null or to_read)::int as unread, count(*) filter (where labelled_at is null and organised_at is null and unread is null)::int as unlabelled from sources where brain_id = $1 and replaced_by is null and not to_screen`,
-    [sql.brainId],
-  ))!;
+  const state = yield* always(
+    sql.one<{ unread: number; unlabelled: number }>(
+      `select count(*) filter (where unread is not null or to_read)::int as unread, count(*) filter (where labelled_at is null and organised_at is null and unread is null)::int as unlabelled from sources where brain_id = $1 and replaced_by is null and not to_screen`,
+      [sql.brainId],
+    ),
+  );
   const partial = rows.filter((r) => r.read_warning).length;
   if (partial) missing.push(`${partial} matching files have partial or uncertain text.`);
   const unread = rows.filter((r) => r.unread).length;

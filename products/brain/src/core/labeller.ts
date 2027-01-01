@@ -142,7 +142,7 @@ export const label = Effect.fn("labeller.label")(function* <E>(
     const one = Effect.fnUntraced(function* (pieces: Piece[]) {
       const found = yield* read(work, pieces);
       for (const [source, own] of Map.groupBy(pieces, (p) => p.source)) {
-        const answers = own.map((p) => found.get(p)!);
+        const answers = own.flatMap((p) => found.get(p) ?? []);
         const { labels, dropped } = yield* saving.withPermit(
           inBrain(
             brainId,
@@ -184,7 +184,7 @@ const free = Effect.fn("labeller.free")(function* (ids: SourceId[]) {
 const read = Effect.fn("labeller.read")(function* <E>(work: Labelling<E>, pieces: Piece[]) {
   // A long one takes several calls, one for each stretch.
   const calls =
-    pieces.length > 1 && pieces.every((p) => p.source === pieces[0]!.source)
+    pieces.length > 1 && new Set(pieces.map((p) => p.source)).size === 1
       ? pieces.map((p) => [p])
       : [pieces];
   return new Map((yield* untilOneFails(calls, (some) => ask(work, some), STRETCHES)).flat());
@@ -289,8 +289,9 @@ function grouped(sources: Piece[][]): Piece[][] {
   let size = Infinity;
   for (const pieces of sources) {
     const own = pieces.reduce((sum, p) => sum + p.size, 0);
-    if (pieces.length === 1 && size + own <= BATCH_CHARS && out.at(-1)!.length < BATCH_SOURCES) {
-      out.at(-1)!.push(pieces[0]!);
+    const last = out.at(-1);
+    if (last && pieces.length === 1 && size + own <= BATCH_CHARS && last.length < BATCH_SOURCES) {
+      last.push(...pieces);
       size += own;
     } else {
       out.push(pieces);
@@ -350,9 +351,10 @@ const save = Effect.fn("labeller.save")(function* (source: Row, terms: Vocabular
     const key = nameKey(value);
     const topic = l.type === "topic";
     // The name has to stand in the text. Or in what the type is said to be, as with "stage: one of draft, signed, ended".
+    const about = types.get(l.type);
     const real = topic
       ? terms.topics.includes(value.toLowerCase())
-      : types.has(l.type) && !isPart(key) && (has(all, value) || has(types.get(l.type)!, value));
+      : about && !isPart(key) && (has(all, value) || has(about, value));
     if (!key || !real) {
       dropped++;
       continue;
@@ -361,11 +363,12 @@ const save = Effect.fn("labeller.save")(function* (source: Row, terms: Vocabular
     // The model misses parts that say the name outright. Code does not.
     if (!topic) for (const p of parts) if (p.key.includes(` ${key} `)) at.add(p.n);
     if (!at.size) {
-      if (parts.length > 1 || topic) {
+      const [only, ...others] = parts;
+      if (!only || others.length || topic) {
         dropped++;
         continue;
       }
-      at.add(parts[0]!.n);
+      at.add(only.n);
     }
     const same = kept.get(`${l.type} ${key}`);
     if (same) for (const n of at) same.parts.add(n);
@@ -400,11 +403,12 @@ const save = Effect.fn("labeller.save")(function* (source: Row, terms: Vocabular
       !` ${nameKey(s.quote)} `.includes(` ${b} `)
     )
       continue;
-    const ids = [yield* known(a), yield* known(b)];
-    if (ids[0]!.length === 1 && ids[1]!.length === 1)
+    const [one, ...moreOfA] = yield* known(a);
+    const [two, ...moreOfB] = yield* known(b);
+    if (one && two && !moreOfA.length && !moreOfB.length)
       yield* suggestMerge(
-        ids[0]![0]!,
-        ids[1]![0]!,
+        one,
+        two,
         `"${oneLine(s.quote, 250)}" (${oneLine(source.title, 100)}, ${day(at ?? source.at)})`,
         source.id,
       );
@@ -477,9 +481,9 @@ const person = Effect.fn("labeller.person")(function* (
       where n.brain_id = $1 and n.key = $2`,
     [sql.brainId, nameKey(name)],
   );
-  const others = rows.filter((r) => r.id !== id);
-  if (others.length === 1 && !others[0]!.reached && rows.some((r) => r.id === id))
-    yield* merge(id, others[0]!.id);
+  const [other, ...more] = rows.filter((r) => r.id !== id);
+  if (other && !more.length && !other.reached && rows.some((r) => r.id === id))
+    yield* merge(id, other.id);
 });
 
 const proposeTopic = Effect.fn("labeller.proposeTopic")(function* (

@@ -145,14 +145,16 @@ That is every brain you can open. For one alone, add its id: ${address}/<id>${pa
             });
             const bytes = yield* attempt(() => readFile(f.path));
             const fields = yield* metadata;
+            const brain = yield* inBrain;
             const res = yield* send(
               "POST",
-              `${yield* inBrain}/files?${q.toString()}`,
+              `${brain}/files?${q.toString()}`,
               fields ? { "X-Brain-Metadata": inHeader(fields) } : {},
               new Uint8Array(bytes),
               LONG,
             );
-            for (const each of told(yield* answer<FileResult>(res))) yield* say(each);
+            const fed = yield* answer<FileResult>(res);
+            for (const each of told(fed)) yield* say(each);
           }).pipe(
             Effect.catchTag("CommandFailed", ({ message }) => {
               end = NOT_ALL;

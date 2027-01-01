@@ -11,8 +11,11 @@ import { Asker, enterByLink, Here, Site } from "./entering.js";
 
 /** Whoever asked can do nothing about it. */
 const isStoreFailed = Schema.is(StoreFailed);
-const sure = <A, E, R>(work: Effect.Effect<A, E, R>) =>
-  Effect.catchIf(work, isStoreFailed, (e) => Effect.die(new Error(`The file store: ${e.message}`)));
+export const sure = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.catchIf(work, isStoreFailed, (e) =>
+    // oxlint-disable-next-line kit/no-or-die -- no refusal tells of it: the server answers that it failed, and writes down why
+    Effect.die(new Error(`The file store: ${e.message}`, { cause: e })),
+  );
 const Upload = object({
   name: needed(500),
   key: Schema.optional(atMost(500)),

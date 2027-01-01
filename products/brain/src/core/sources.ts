@@ -71,7 +71,11 @@ export const toSource = (r: SourceRow): Source => ({
   organised: r.organised,
   file:
     r.stored && r.file_name
-      ? { name: r.file_name, type: r.media_type!, size: Number(r.file_size) }
+      ? {
+          name: r.file_name,
+          type: r.media_type ?? "application/octet-stream",
+          size: Number(r.file_size),
+        }
       : null,
   unread: r.unread,
   waiting: r.to_screen ? "screening" : r.to_read ? "reading" : null,
@@ -140,15 +144,14 @@ export const outlines = Effect.fn("sources.outlines")(function* (ids: SourceId[]
     [sql.brainId, ids],
   );
   return [...Map.groupBy(rows, (r) => r.id).values()]
-    .filter((all) => all.length >= least)
-    .map((all) => ({
-      id: all[0]!.id,
-      title: all[0]!.title,
-      parts: all.length,
-      sections: all
+    .flatMap((all) => {
+      const [first] = all;
+      if (!first || all.length < least) return [];
+      const sections = all
         .filter((r, i) => r.heading && r.heading !== all[i - 1]?.heading)
-        .map((r) => ({ n: r.n, name: r.heading.split(" > ").at(-1)! })),
-    }))
+        .map((r) => ({ n: r.n, name: r.heading.split(" > ").at(-1) ?? r.heading }));
+      return [{ id: first.id, title: first.title, parts: all.length, sections }];
+    })
     .filter((o) => o.sections.length > 1);
 });
 

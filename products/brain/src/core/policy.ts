@@ -15,7 +15,7 @@ import {
   type SourceId,
 } from "../types.js";
 import { nameOf } from "./audit.js";
-import { InBrain, inBrain, stored } from "./db.js";
+import { InBrain, always, inBrain, stored } from "./db.js";
 import { schemaFor, UnusableAnswer, type Organiser } from "./models.js";
 import { unlessEnding } from "./together.js";
 
@@ -68,7 +68,7 @@ const holds = (text: string, phrase: string) =>
     `(?<![\\p{L}\\p{N}])${escaped(phrase.trim()).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`,
     "iu",
   ).test(text) ||
-  (/[^\u0000-\u024f]/.test(phrase) && text.toLowerCase().includes(phrase.toLowerCase()));
+  (/[\u{250}-\u{10ffff}]/u.test(phrase) && text.toLowerCase().includes(phrase.toLowerCase()));
 function isBy(who: string, pattern: string): boolean {
   const p = pattern.trim().toLowerCase().replace(/^@/, "");
   const address = mailOf(who) ?? "";
@@ -106,7 +106,7 @@ function fits(f: Filter, { input: i, file, domains, now }: Incoming): boolean {
       (p) =>
         !!file &&
         new RegExp(`^${escaped(p)}$`, "i").test(
-          p.includes("*") || extname(p) ? file.name.split("/").at(-1)! : file.name,
+          p.includes("*") || extname(p) ? file.name.replace(/^.*\//s, "") : file.name,
         ),
     ) &&
     (!f.kind || f.kind.some((k) => k === i.kind)) &&
@@ -197,11 +197,9 @@ export const leftOut = Effect.fn("policy.leftOut")(function* (q: {
   const sql = yield* InBrain;
   const which =
     "from left_out where brain_id = $1 and ($2::text is null or member_id = $2) and ($3::text is null or title ilike $3 or author ilike $3 or reason ilike $3)";
-  const total = (yield* sql.one<{ n: number }>(`select count(*)::int as n ${which}`, [
-    sql.brainId,
-    q.member,
-    q.words,
-  ]))!.n;
+  const { n: total } = yield* always(
+    sql.one<{ n: number }>(`select count(*)::int as n ${which}`, [sql.brainId, q.member, q.words]),
+  );
   const rows = yield* sql.all<{
     key: string;
     title: string;

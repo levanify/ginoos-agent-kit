@@ -25,7 +25,7 @@ import {
 } from "../rules/names.js";
 import { words } from "../rules/text.js";
 import { type EntityId, type EntityRef, type SourceId } from "../types.js";
-import { InBrain } from "./db.js";
+import { InBrain, always } from "./db.js";
 import { newId } from "./random.js";
 
 export interface Groups {
@@ -43,7 +43,7 @@ export const groups = Effect.fn("entities.groups")(function* () {
   );
   const parent = new Map(rows.map((r) => [r.id, r.merged_into]));
   const root = (id: EntityId) => {
-    while (parent.has(id)) id = parent.get(id)!;
+    for (let up = parent.get(id); up; up = parent.get(up)) id = up;
     return id;
   };
   const under = new Map<EntityId, EntityId[]>();
@@ -62,7 +62,7 @@ export const mentioned = Effect.fn("entities.mentioned")(function* (
   const domains = [
     ...new Set(
       people
-        .flatMap((p) => mailOf(p)?.split("@")[1]!.split(".").slice(0, -1) ?? [])
+        .flatMap((p) => mailOf(p)?.split("@")[1]?.split(".").slice(0, -1) ?? [])
         .map((l) => l.replaceAll("-", ""))
         .filter((l) => l.length > 2),
     ),
@@ -166,15 +166,14 @@ export const resolve = Effect.fn("entities.resolve")(function* (
   const wholly = (k: Known) => !isPerson || [k.name, ...k.names].some(isWhole);
 
   // The number of a known one is easily mistaken for the next in the list. If the name is not its own but that of another, the name counts.
+  const told = seen.known;
   const known =
-    seen.known &&
-    !agree(seen.known) &&
+    told &&
+    !agree(told) &&
     !seen.renamed &&
-    (yield* byKeys([nameKey(seen.name)])).some(
-      (k) => k.type === seen.type && k.id !== seen.known!.id,
-    )
+    (yield* byKeys([nameKey(seen.name)])).some((k) => k.type === seen.type && k.id !== told.id)
       ? null
-      : seen.known;
+      : told;
 
   // An address and a name together identify. An address alone may be shared, by a couple or by someone's assistant.
   const at = mail ? yield* byKeys([mailNameKey(mail)]) : [];
@@ -274,8 +273,8 @@ export const resolve = Effect.fn("entities.resolve")(function* (
         (n) =>
           isWhole(n) && [k.name, ...k.names].some((m) => turned(nameKey(n)).includes(nameKey(m))),
       );
-    if (open.length === 1 && !doubts.length && !others.length && byWhole(open[0]!))
-      id = open[0]!.id;
+    const [one, ...more] = open;
+    if (one && !more.length && !doubts.length && !others.length && byWhole(one)) id = one.id;
     else if (open.length <= MOST_NAMESAKES + 1)
       for (const k of open)
         doubts.push({
@@ -393,7 +392,7 @@ export const alsoAt = Effect.fn("entities.alsoAt")(function* (
     if (
       other === mail ||
       DESK.test(other) ||
-      !namesAgree(name, other.split("@")[0]!.replace(/[._+-]+/g, " "))
+      !namesAgree(name, other.replace(/@.*/, "").replace(/[._+-]+/g, " "))
     )
       continue;
     const theirs = yield* byKeys([mailNameKey(other)]);
@@ -478,15 +477,18 @@ export const forgetNames = Effect.fn("entities.forgetNames")(function* (gone: So
       "delete from names where brain_id = $1 and entity_id = $2 and key = any($3::text[])",
       [sql.brainId, id, keys],
     );
-    const { name } = (yield* sql.one<{ name: string }>(
-      "select name from entities where brain_id = $1 and id = $2",
-      [sql.brainId, id],
-    ))!;
-    if (left.length && !left.some((n) => n.key === nameKey(name)))
+    const { name } = yield* always(
+      sql.one<{ name: string }>("select name from entities where brain_id = $1 and id = $2", [
+        sql.brainId,
+        id,
+      ]),
+    );
+    const [next] = left;
+    if (next && !left.some((n) => n.key === nameKey(name)))
       yield* sql.run("update entities set name = $3 where brain_id = $1 and id = $2", [
         sql.brainId,
         id,
-        left[0]!.name,
+        next.name,
       ]);
     lost.push(id);
   }
@@ -501,7 +503,7 @@ export const suggestMerge = Effect.fn("entities.suggestMerge")(function* (
   source: SourceId,
 ) {
   const sql = yield* InBrain;
-  const [a, b] = [x, y].sort() as [EntityId, EntityId];
+  const [a, b] = x < y ? [x, y] : [y, x];
   yield* sql.run(
     "insert into merges (brain_id, id, a, b, reason, source_id) values ($1, $2, $3, $4, $5, $6) on conflict (brain_id, a, b) do nothing",
     [sql.brainId, yield* newId("merge"), a, b, reason, source],

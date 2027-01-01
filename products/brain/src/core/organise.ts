@@ -183,7 +183,7 @@ const next = Effect.fn("organise.next")(function* (brainId: string, atOnce: numb
       const wanted = new Map<string | null, string>();
       for (const by of new Set(rows.map((r) => r.fed_by)))
         wanted.set(by, (yield* policyFor(by)).extract);
-      return rows.map((r): SourceRow => ({ ...r, extract: wanted.get(r.fed_by)! }));
+      return rows.map((r): SourceRow => ({ ...r, extract: wanted.get(r.fed_by) ?? "" }));
     }),
   );
 });
@@ -203,9 +203,10 @@ const round = Effect.fn("organise.round")(function* <E>(
     for (const p of pieces) unread.add(p.source.id);
   };
   const answers = yield* each(groups, (pieces) => read(turn, pieces));
-  answers.forEach((r, i) => {
-    if (Exit.isFailure(r)) skip(groups[i]!);
-  });
+  for (const [i, pieces] of groups.entries()) {
+    const answer = answers[i];
+    if (!answer || Exit.isFailure(answer)) skip(pieces);
+  }
   const readings = answers.flatMap((r) => (Exit.isSuccess(r) ? r.value : []));
   const compared = yield* each(readings, (r, i) => compare(turn, readings.slice(0, i), r));
 
@@ -215,8 +216,8 @@ const round = Effect.fn("organise.round")(function* <E>(
   const held = new Map<string, Held>();
   let oneByOne = false;
   for (const [i, first] of readings.entries()) {
-    const links = found[i]!;
-    const unusable = useless[i]!;
+    const links = found[i] ?? null;
+    const unusable = useless[i] ?? false;
     if ((!links && !unusable) || first.pieces.some((p) => unread.has(p.source.id))) {
       skip(first.pieces);
       continue;
@@ -271,7 +272,7 @@ const compare = Effect.fn("organise.compare")(function* <E>(
     near.map((c) => c.text),
   );
   const older = near
-    .map((c, i) => ({ ...c, alike: alike[i]! }))
+    .map((c, i) => ({ ...c, alike: alike[i] ?? 0 }))
     .sort((a, b) => b.alike - a.alike)
     .slice(0, KNOWN_CLAIMS);
   const lines = (kind: string, all: typeof near) =>
@@ -323,7 +324,7 @@ const ask = Effect.fn("organise.ask")(function* <E>(
   pieces: Piece[],
 ) {
   const c = yield* turn.model.complete({
-    system: withWishes(pieces[0]!.source.extract),
+    system: withWishes(pieces[0]?.source.extract ?? ""),
     user: prompt(context, pieces),
     schema: SCHEMA,
   });
@@ -341,9 +342,11 @@ const contextOf = Effect.fn("organise.contextOf")(function* (pieces: Piece[], do
   // A transaction has one client. Share the context across pieces of the same source.
   const context = new Map<SourceId, string>();
   for (const { source } of pieces) {
-    if (!context.has(source.id)) context.set(source.id, yield* around(source));
+    if (context.has(source.id)) continue;
+    const said = yield* around(source);
+    context.set(source.id, said);
   }
-  const before = pieces.map((p) => context.get(p.source.id)!);
+  const before = pieces.map((p) => context.get(p.source.id) ?? "");
   const text = pieces
     .map(
       (p, i) =>
@@ -374,7 +377,7 @@ const contextOf = Effect.fn("organise.contextOf")(function* (pieces: Piece[], do
     rows.map((r) => r.text),
   );
   const claims = rows
-    .map((r, i) => ({ ...r, alike: alike[i]! }))
+    .map((r, i) => ({ ...r, alike: alike[i] ?? 0 }))
     .sort((a, b) => Number(b.earlier) - Number(a.earlier) || b.alike - a.alike)
     .slice(0, KNOWN_CLAIMS);
   // Of seventy Davids, the one meant is likely the one linked to what else the source speaks of.
@@ -430,7 +433,7 @@ function likeness(read: string, texts: string[]): number[] {
   for (const s of shared) for (const w of s.words) holding.set(w, (holding.get(w) ?? 0) + 1);
   return shared.map(
     (s) =>
-      s.words.reduce((sum, w) => sum + Math.log(1 + texts.length / holding.get(w)!), 0) /
+      s.words.reduce((sum, w) => sum + Math.log(1 + texts.length / (holding.get(w) ?? 1)), 0) /
       Math.sqrt(s.size || 1),
   );
 }

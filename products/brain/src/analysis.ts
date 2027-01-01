@@ -184,15 +184,16 @@ function workspaceOf<E, R>(
         const fingerprint = sha(evidence);
         let observations = options.reuse ? cache.get(fingerprint) : undefined;
         if (observations) reused++;
-        else
-          observations = yield* taken(
-            list(Observation),
-            yield* read({ id: id, evidence: instructions + "\n" + evidence }),
-          );
+        else {
+          const answer = yield* read({ id: id, evidence: instructions + "\n" + evidence });
+          observations = yield* taken(list(Observation), answer);
+        }
         for (const o of observations) {
           const key = names.get(norm(o.key));
+          const row = key === undefined ? undefined : results.get(key);
           if (
             !key ||
+            !row ||
             !Object.hasOwn(plan.columns, o.column) ||
             typeof o.value !== plan.columns[o.column]
           )
@@ -201,7 +202,6 @@ function workspaceOf<E, R>(
             });
           if (!original.text.includes(o.quote))
             return yield* new Unsound({ message: "Quotation absent from " + id });
-          const row = results.get(key)!;
           const values = row.get(o.column) ?? [];
           if (!values.some((v) => v.sourceId === id && v.value === o.value && v.quote === o.quote))
             values.push({ ...o, key, sourceId: id, at, version, trust, metadata: { ...metadata } });
@@ -240,13 +240,10 @@ function workspaceOf<E, R>(
         cells: Object.fromEntries(
           fields.map((field) => {
             const evidence = record.get(field) ?? [];
-            const distinct = new Set(evidence.map((v) => v.value));
-            if (distinct.size !== 1)
-              gaps.add(key + "/" + field + (distinct.size ? " conflicts" : " missing"));
-            return [
-              field,
-              { value: distinct.size === 1 ? evidence[0]!.value : null, evidence },
-            ] as const;
+            const [value = null, ...others] = new Set(evidence.map((v) => v.value));
+            if (value === null || others.length)
+              gaps.add(key + "/" + field + (others.length ? " conflicts" : " missing"));
+            return [field, { value: others.length ? null : value, evidence }] as const;
           }),
         ),
       }));
@@ -257,7 +254,7 @@ function workspaceOf<E, R>(
       for (const field of fields)
         if (plan.columns[field] === "number") {
           const values = rows
-            .map((row) => row.cells[field]!.value)
+            .map((row) => row.cells[field]?.value)
             .filter((v): v is number => typeof v === "number");
           const subtotal = values.reduce((sum, v) => sum + v, 0);
           if (!Number.isFinite(subtotal) || Math.abs(subtotal) > Number.MAX_SAFE_INTEGER)
@@ -293,16 +290,13 @@ export const searchVariants = Effect.fn("analysis.searchVariants")(function* <E,
   aliases: string[],
   rerank?: (query: string, candidates: RecordInput[]) => Effect.Effect<unknown, E, R>,
 ) {
-  const queries = [
-    ...new Set(
-      yield* taken(
-        list(trimmed.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(2000))).check(
-          Schema.isMaxLength(8),
-        ),
-        [input.query, ...aliases],
-      ),
+  const asked = yield* taken(
+    list(trimmed.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(2000))).check(
+      Schema.isMaxLength(8),
     ),
-  ];
+    [input.query, ...aliases],
+  );
+  const queries = new Set(asked);
   const lists = [];
   for (const query of queries) {
     const results = yield* brain.search({ ...input, query });
@@ -320,17 +314,16 @@ export const searchVariants = Effect.fn("analysis.searchVariants")(function* <E,
         });
     }
   if (!rerank || !unique.size) return [...unique.values()];
-  const order = yield* taken(
-    list(Schema.String),
-    yield* rerank(queries[0]!, structuredClone([...unique.values()])),
-  );
+  const [direct = ""] = queries;
+  const ranked = yield* rerank(direct, structuredClone([...unique.values()]));
+  const order = yield* taken(list(Schema.String), ranked);
   if (
     order.length !== unique.size ||
     new Set(order).size !== unique.size ||
     order.some((id) => !unique.has(id))
   )
     return yield* new Unsound({ message: "Reranker must return each candidate exactly once" });
-  return order.map((id) => unique.get(id)!);
+  return order.flatMap((id) => unique.get(id) ?? []);
 });
 
 const Selection = Schema.NullOr(
@@ -385,7 +378,7 @@ export const searchLinked = Effect.fn("analysis.searchLinked")(function* <E, R>(
     if (!selection) break;
     const { reference } = selection;
     const origin = page.find((p) => p.record.id === selection.from);
-    if (!origin || !origin.lines.some((line) => line.includes(reference)))
+    if (!origin?.lines.some((line) => line.includes(reference)))
       return yield* new Invalid({ message: "A reference must occur in the cited candidate" });
     if (seen.has(norm(reference))) break;
     seen.add(norm(reference));

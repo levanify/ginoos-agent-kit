@@ -250,13 +250,16 @@ export const tools = [
       const scope = Object.fromEntries(
         Object.entries(given).filter(([, v]) => (Array.isArray(v) ? v.length : v)),
       ) as SearchScopeInput;
-      if (!query?.trim() && !Object.keys(scope).length && !(all && metadataOnly))
-        return overview(yield* brain.overview(), reply);
+      if (!query?.trim() && !Object.keys(scope).length && !(all && metadataOnly)) {
+        const held = yield* brain.overview();
+        return overview(held, reply);
+      }
       const docs = scope.within ? [scope.within].flat() : [];
-      const sections =
+      const outlines =
         !(all && metadataOnly) && docs.length && docs.length <= MOST_OUTLINES
-          ? sectionLines(yield* brain.outlines(docs))
+          ? yield* brain.outlines(docs)
           : [];
+      const sections = sectionLines(outlines);
       if (all) {
         // Agents ask for all where the best would do. So the best stands on top, as in any search.
         const [list, best] = yield* Effect.all(

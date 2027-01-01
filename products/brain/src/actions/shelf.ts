@@ -59,7 +59,8 @@ export const guides = {
   resources: {
     list: Effect.matchEffect(skills, {
       onSuccess: (all) => Effect.succeed(listed(all)),
-      onFailure: (e) => Effect.die(new Error(e.message)),
+      // oxlint-disable-next-line kit/no-or-die -- the protocol has no answer to this question that says no
+      onFailure: (e) => Effect.die(new Error(e.message, { cause: e })),
     }),
     templates,
     read: (uri: string) => Effect.flatMap(skills, (all) => read(all, uri)),

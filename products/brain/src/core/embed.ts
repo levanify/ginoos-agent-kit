@@ -43,7 +43,10 @@ export const embedPending = Effect.fn("embed.embedPending")(function* (
       const answers = yield* each(parts, (p) =>
         paidFor(model.embed(p.map((r) => r.text)), "1 second"),
       );
-      const came = parts.flatMap((p, i) => (Exit.isSuccess(answers[i]!) ? p : []));
+      const came = parts.flatMap((p, i) => {
+        const answer = answers[i];
+        return answer && Exit.isSuccess(answer) ? p : [];
+      });
       const vectors = answers.flatMap((a) => (Exit.isSuccess(a) ? a.value : []));
       yield* inBrain(
         brainId,

@@ -120,10 +120,10 @@ const walk = Effect.fn("graph.walk")(function* (
     for (let at = came.get(goal); at; at = came.get(at.from)) path.unshift(at.via);
     return (yield* loadClaims(path)).map((claim, i) => ({ claim, hop: i + 1 }));
   }
-  return (yield* loadClaims([...links.keys()])).map((claim) => ({
-    claim,
-    hop: links.get(claim.id)!,
-  }));
+  return (yield* loadClaims([...links.keys()])).flatMap((claim) => {
+    const hop = links.get(claim.id);
+    return hop === undefined ? [] : [{ claim, hop }];
+  });
 });
 
 /** An entity by id, or by any name it goes by. Several come back when a name is shared. */
@@ -162,10 +162,8 @@ export const listEntities = Effect.fn("graph.listEntities")(function* ({
       limit $4 offset $5`,
     [sql.brainId, type ?? null, nameKey(words).split(" ").filter(Boolean), limit, offset],
   );
-  return {
-    total: rows[0]?.total ?? 0,
-    entities: yield* toEntities(yield* describe(rows.map((r) => r.id))),
-  };
+  const known = yield* describe(rows.map((r) => r.id));
+  return { total: rows[0]?.total ?? 0, entities: yield* toEntities(known) };
 });
 
 export interface Drawing {
@@ -218,7 +216,7 @@ export const drawing = Effect.fn("graph.drawing")(function* (
           [from, to],
           [to, from],
         ] as const)
-          (near.get(a) ?? near.set(a, new Set()).get(a)!).add(b);
+          near.set(a, (near.get(a) ?? new Set()).add(b));
       }
   }
   const crowded = new Set(
@@ -248,7 +246,7 @@ export const drawing = Effect.fn("graph.drawing")(function* (
     all: { nodes: near.size, links: pairs.size },
     nodes: [...drawn]
       .flatMap((id) => known.get(id) ?? [])
-      .map((e) => ({ ...e, links: near.get(e.id)!.size })),
+      .map((e) => ({ ...e, links: near.get(e.id)?.size ?? 0 })),
     links: links
       .filter((l) => drawn.has(l.from) && drawn.has(l.to))
       .map((l) => ({ from: l.from, to: l.to, sources: l.by.size, claims: l.claims })),

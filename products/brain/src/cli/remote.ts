@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Connecting } from "@agent-access/client";
-import { Context, type Duration, Effect, Result, Schema } from "effect";
+import { Context, type Duration, Effect, Option, Result, Schema } from "effect";
 import type { Settings } from "../config.js";
 import { readAs, sayIssues } from "../errors.js";
 import { SourceMetadata, type Brain, type Role } from "../types.js";
@@ -34,9 +34,9 @@ interface Session {
   readonly url: string;
   readonly headers: Record<string, string>;
 }
-interface Refusing {
-  error?: { message: string } | string;
-}
+const refusing = Schema.decodeUnknownOption(
+  Schema.Struct({ error: Schema.Struct({ message: Schema.String }) }),
+);
 const Metadata = Schema.fromJsonString(Schema.Unknown);
 const readJson = Schema.decodeUnknownResult(Metadata);
 /** What came back, all of it. */
@@ -143,16 +143,19 @@ const make = Effect.fnUntraced(function* (set: Settings, words: Typed) {
     );
   });
   const answer = Effect.fnUntraced(function* <T>(res: Answered) {
-    const out = Result.getOrElse(readJson(textOf(res)), () => ({})) as T & Refusing;
+    const out = Result.getOrElse(readJson(textOf(res)), () => ({}));
     if (!res.ok)
       return yield* failed(
-        typeof out.error === "object"
-          ? out.error.message
-          : res.status === 401
-            ? "This key is not valid. Connect again for a new one."
-            : `The server answered ${res.status}.`,
+        Option.match(refusing(out), {
+          onSome: ({ error }) => error.message,
+          onNone: () =>
+            res.status === 401
+              ? "This key is not valid. Connect again for a new one."
+              : `The server answered ${res.status}.`,
+        }),
       );
-    return out;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server is this same program, and its actions have these types
+    return out as T;
   });
   const call = <T>(method: string, path: string, body?: object, longest?: Duration.Input) =>
     Effect.flatMap(

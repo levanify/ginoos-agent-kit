@@ -17,7 +17,7 @@ import {
   type Trust,
 } from "../types.js";
 import { dropUnsupported, retrust, reword } from "./claims.js";
-import { InBrain } from "./db.js";
+import { InBrain, always } from "./db.js";
 import { forgetNames } from "./entities.js";
 import { labelsOf, unlabel } from "./labels.js";
 import { now } from "./now.js";
@@ -287,9 +287,8 @@ export const feed = Effect.fn("feed.feed")(function* (ctx: Intake, raw: FeedInpu
   ];
   // A file is no better known than the mail it came with, whoever its own properties name.
   const own = trustOf({ ...input, author: author ?? undefined }, ctx.domains);
-  const trust = carrier
-    ? (Math.min(carrier.trust, external || input.kind === "email" ? own : carrier.trust) as Trust)
-    : own;
+  const trust =
+    carrier && (carrier.trust < own || !(external || input.kind === "email")) ? carrier.trust : own;
   const toScreen = Boolean(ctx.toScreen || carrier?.to_screen);
   let { key } = input;
   // Whoever writes a mail or an invitation chooses its id. An outsider who knows that of the team's cannot replace it.
@@ -333,15 +332,14 @@ export const feed = Effect.fn("feed.feed")(function* (ctx: Intake, raw: FeedInpu
       (yield* answered(title, people, at)) ??
       key;
     // Only where the original is kept: what is taken out of the text must still be there for whoever needs it.
-    if (ctx.file?.id && text)
-      text = withoutRepeats(
-        { kind: input.kind, text, author, people, trust, at },
-        yield* sql.all<Kept>(
-          "select id, author, at, text from sources where brain_id = $1 and thread = $2 and key <> $3 and replaced_by is null and not to_screen order by at desc limit 200",
-          [sql.brainId, thread, input.key],
-        ),
-        ctx.domains,
+    if (ctx.file?.id && text) {
+      const kept = yield* sql.all<Kept>(
+        "select id, author, at, text from sources where brain_id = $1 and thread = $2 and key <> $3 and replaced_by is null and not to_screen order by at desc limit 200",
+        [sql.brainId, thread, input.key],
       );
+      const mail = { kind: input.kind, text, author, people, trust, at };
+      text = withoutRepeats(mail, kept, ctx.domains);
+    }
   }
   yield* sql.run(
     `insert into sources (brain_id, id, key, version, kind, title, author, people, at, url, text, text_hash, trust, why, fed_by, sent_to, copied_to, thread, file_name, media_type, file_size, file_hash, stored, unread, to_read, to_screen, dated_by, organised_at, metadata)
@@ -410,16 +408,18 @@ const ROWS_AT_ONCE = 200;
 /** Make a source findable. */
 export const index = Effect.fn("feed.index")(function* (id: SourceId) {
   const sql = yield* InBrain;
-  const s = (yield* sql.one<{
-    title: string;
-    people: string[];
-    text: string;
-    file_name: string | null;
-    unread: string | null;
-  }>("select title, people, text, file_name, unread from sources where brain_id = $1 and id = $2", [
-    sql.brainId,
-    id,
-  ]))!;
+  const s = yield* always(
+    sql.one<{
+      title: string;
+      people: string[];
+      text: string;
+      file_name: string | null;
+      unread: string | null;
+    }>(
+      "select title, people, text, file_name, unread from sources where brain_id = $1 and id = $2",
+      [sql.brainId, id],
+    ),
+  );
   yield* unindex(id);
   const prefix = wordPrefix(sql.brainId);
   const about = yield* labelsOf(id);
@@ -440,12 +440,17 @@ export const index = Effect.fn("feed.index")(function* (id: SourceId) {
     const rows: { n: number; heading: string; text: string; terms: string; length: number }[] = [];
     for (const p of all.slice(from, from + PART)) {
       // Title, headings, people and labels are searched along with the words, so "Mei's email about cranes" finds it.
-      searched.push(
-        [s.title, name, p.heading, s.people.join(" "), ...(about.get(p.n) ?? []), p.text].join(
-          "\n",
-        ),
-      );
-      const { vector, length } = toVector(prefix, searched.at(-1)!);
+      const told = [
+        s.title,
+        name,
+        p.heading,
+        s.people.join(" "),
+        ...(about.get(p.n) ?? []),
+        p.text,
+      ];
+      const text = told.join("\n");
+      searched.push(text);
+      const { vector, length } = toVector(prefix, text);
       rows.push({ n: p.n, heading: p.heading, text: p.text, terms: vector, length });
     }
     for (let i = 0; i < rows.length; i += ROWS_AT_ONCE)
@@ -517,7 +522,8 @@ export const setText = Effect.fn("feed.setText")(function* (
     [sql.brainId, id, text, unread, !text, warning ? oneLine(warning, 500) : null],
   );
   if (text !== s.text) yield* unlabel([id]);
-  const shown = isSure(s.dated_by) ? null : dateAtTop(text, yield* now);
+  const today = yield* now;
+  const shown = isSure(s.dated_by) ? null : dateAtTop(text, today);
   if (shown) yield* redate(id, shown);
   if (!s.to_screen) yield* index(id);
 });

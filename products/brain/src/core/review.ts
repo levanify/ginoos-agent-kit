@@ -135,17 +135,22 @@ const skill = question({
   decide: (id, v) => decideSkill(id, v.approve, v.by, v.note),
 });
 
-const KINDS: Record<ReviewItem["kind"], Question> = { merge: sameThing, conflict, term, skill };
+/** In the order they are shown. */
+const KINDS = [
+  ["merge", sameThing],
+  ["conflict", conflict],
+  ["term", term],
+  ["skill", skill],
+] as const satisfies [ReviewItem["kind"], Question][];
 
 export const waiting = Effect.fn("review.waiting")(function* () {
   const items: ReviewItem[] = [];
-  for (const kind of Object.keys(KINDS) as ReviewItem["kind"][])
-    items.push(...(yield* KINDS[kind].open).map((o) => ({ ...o, kind })));
+  for (const [kind, { open }] of KINDS) items.push(...(yield* open).map((o) => ({ ...o, kind })));
   return items;
 });
 
 export const decide = Effect.fn("review.decide")(function* (id: string, verdict: Verdict) {
-  for (const q of Object.values(KINDS)) {
+  for (const [, q] of KINDS) {
     const decided = q.decide(id, verdict);
     if (decided) return yield* decided;
   }

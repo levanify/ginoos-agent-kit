@@ -230,22 +230,20 @@ export function brainFor(models: Models, caller: Caller) {
       const opened = (it: Opened): Opened => it;
       return yield* within(
         Effect.gen(function* () {
-          if (isId("source", id))
-            return opened(
-              yield* openSource(
-                id,
-                passage ? Number(passage) : null,
-                (s) => s.fedBy === me.id || may("owner"),
-              ),
+          if (isId("source", id)) {
+            const mayRead = (s: Source) => s.fedBy === me.id || may("owner");
+            return yield* Effect.map(
+              openSource(id, passage ? Number(passage) : null, mayRead),
+              opened,
             );
-          if (isId("claim", id)) return opened(yield* openClaim(id));
-          if (isId("skill", id))
-            return opened(
-              yield* openSkill(
-                id,
-                may("owner") ? ["approved", "proposed", "suspended"] : ["approved"],
-              ),
-            );
+          }
+          if (isId("claim", id)) return yield* Effect.map(openClaim(id), opened);
+          if (isId("skill", id)) {
+            const seen: Skill["status"][] = may("owner")
+              ? ["approved", "proposed", "suspended"]
+              : ["approved"];
+            return yield* Effect.map(openSkill(id, seen), opened);
+          }
           const entity = yield* openEntity(id);
           return opened(entity);
         }),
@@ -906,11 +904,10 @@ export function brainFor(models: Models, caller: Caller) {
           all.push(...entities);
           more = entities.length > 0 && all.length < total;
         }
-        for (const e of all)
-          files.push({
-            path: exportPath(e),
-            text: exportPage(e, yield* within(claimsAbout(e.id)), today),
-          });
+        for (const e of all) {
+          const claims = yield* within(claimsAbout(e.id));
+          files.push({ path: exportPath(e), text: exportPage(e, claims, today) });
+        }
         return files;
       }),
     ),
@@ -997,12 +994,13 @@ const openEntity = Effect.fn("brain.openEntity")(function* (idOrName: string) {
   const members = (yield* groups()).members(entity.id);
   const near = yield* together(members, 15);
   const names = new Map((yield* describe(near.map((n) => n.id))).map((e) => [e.id, e]));
+  const labelled = yield* naming(members, entity.name);
   return {
     kind: "entity" as const,
     entity,
     claims,
     page: entityPage(entity, claims),
-    named: yield* latestOf(yield* naming(members, entity.name), 15),
+    named: yield* latestOf(labelled, 15),
     together: near.flatMap((n) => {
       const e = names.get(n.id);
       return e ? [{ id: e.id, type: e.type, name: e.name, sources: n.sources }] : [];

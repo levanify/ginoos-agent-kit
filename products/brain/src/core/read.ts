@@ -199,10 +199,11 @@ const endingOf = Effect.fn("read.endingOf")(function* (name: string, bytes: Uint
   }
   // No ending, or one nobody knows. A mail says so in its first lines.
   const text = textOf(bytes.subarray(0, 4000));
+  const [head = ""] = text?.split(/\r?\n\r?\n/) ?? [];
   if (
     text !== null &&
     /^(?:From|To|Subject|Date|Received|Return-Path|MIME-Version|Message-ID|Delivered-To): /im.test(
-      text.split(/\r?\n\r?\n/)[0]!,
+      head,
     ) &&
     /^(?:From|Received): /im.test(text) &&
     /^(?:Subject|Date|Message-ID): /im.test(text)
@@ -242,15 +243,14 @@ export const readFileAs = Effect.fn("read.readFileAs")(function* (name: string, 
         }
       : { ...plain, title: basename(name), text };
   });
-  let read: Read = bytes.length
-    ? Result.match(yield* safely(reading), {
-        onSuccess: (r) => r,
-        onFailure: (why) => ({
-          ...plain,
-          unread: `It could not be read: ${why.slice(0, 300)}.`.replace(/\.\.$/, "."),
-        }),
-      })
-    : { ...plain, unread: "The file is empty." };
+  const tried = bytes.length ? yield* safely(reading) : Result.fail(null);
+  let read: Read = Result.getOrElse(tried, (why) => ({
+    ...plain,
+    unread:
+      why === null
+        ? "The file is empty."
+        : `It could not be read: ${why.slice(0, 300)}.`.replace(/\.\.$/, "."),
+  }));
   if (!read.text.trim()) {
     const why = read.unread ?? (ending === ".pdf" ? NEEDS_PARSER : "It holds no text.");
     read = {
@@ -337,13 +337,13 @@ const drawnIn = (page: string | undefined): Inside[] =>
       /<img\b[^>]*?\bsrc=["']data:image\/([a-z]+)[^,"']*;base64,([^"']+)["']/gi,
     ),
   ]
-    .map((m, i) => ({
-      name: `picture ${i + 1}.${m[1]!.toLowerCase().replace("jpeg", "jpg")}`,
-      bytes: new Uint8Array(Buffer.from(m[2]!, "base64")),
+    .map(([, type = "", content = ""], i) => ({
+      name: `picture ${i + 1}.${type.toLowerCase().replace("jpeg", "jpg")}`,
+      bytes: new Uint8Array(Buffer.from(content, "base64")),
     }))
     .filter((f) => !isLogo(f.bytes));
 const ids = (line: string | undefined): string[] =>
-  [...(line ?? "").matchAll(/<([^<>\s]+)>/g)].map((m) => m[1]!);
+  [...(line ?? "").matchAll(/<([^<>\s]+)>/g)].flatMap(([, id]) => id ?? []);
 /** A message without an id is told from others the way an agent does it: by who wrote it, when, and about what. */
 const mailKeyOf = (
   id: string | undefined,
@@ -366,15 +366,13 @@ const dated = (s: string | undefined): Date | undefined => {
 const email: Reader = Effect.fn("read.email")(function* (bytes, name) {
   const { default: PostalMime } = yield* library(() => import("postal-mime"));
   const m = yield* library(() => PostalMime.parse(bytes, { attachmentEncoding: "arraybuffer" }));
-  const [to, cc] = [m.to, m.cc].map((l) => everyone(l).map(person).filter(Boolean)) as [
-    string[],
-    string[],
-  ];
+  const named = (line: Address[] | undefined) => everyone(line).map(person).filter(Boolean);
+  const [to, cc] = [named(m.to), named(m.cc)];
   const at = dated(m.date);
   const title = m.subject?.trim() || stem(name);
   let text = m.text?.trim() || (m.html ? yield* toMarkdown(m.html) : "");
   const inside = m.attachments.flatMap((a, i): Inside[] => {
-    const file = new Uint8Array(a.content as ArrayBuffer);
+    const file = typeof a.content === "string" ? Buffer.from(a.content) : new Uint8Array(a.content);
     const picture = a.mimeType.startsWith("image/");
     if (
       TRIFLE.test(a.filename ?? "") ||
@@ -505,12 +503,13 @@ const fields = (text: string) =>
     .split(/\r?\n/)
     .flatMap((l) => {
       const m = /^(?:[\w-]+\.)?([\w-]+)((?:;(?:"[^"]*"|[^:"])*)?):(.*)$/.exec(l);
-      return m
+      const [, name, given = "", value = ""] = m ?? [];
+      return name
         ? [
             {
-              name: m[1]!.toUpperCase(),
-              with: m[2]!,
-              value: m[3]!
+              name: name.toUpperCase(),
+              with: given,
+              value: value
                 .replace(/\\n/gi, "\n")
                 .replace(/\\([,;\\])/g, "$1")
                 .trim(),
@@ -524,7 +523,9 @@ const invitation: Reader = Effect.fn("read.invitation")(function* (bytes, name) 
     .split(/^BEGIN:VEVENT\s*$/m)
     .slice(1)
     .map((e) =>
-      fields(e.split(/^END:VEVENT/m)[0]!.replace(/^BEGIN:VALARM[\s\S]*?^END:VALARM\s*$/gm, "")),
+      fields(
+        e.replace(/^END:VEVENT[\s\S]*/m, "").replace(/^BEGIN:VALARM[\s\S]*?^END:VALARM\s*$/gm, ""),
+      ),
     );
   const who = (f: { with: string; value: string }) =>
     person({
@@ -557,15 +558,16 @@ const invitation: Reader = Effect.fn("read.invitation")(function* (bytes, name) 
   ]
     .filter((d) => d !== undefined)
     .sort((a, b) => a.getTime() - b.getTime())[0];
-  const uid = only && events.length === 1 ? one(only, "UID") : undefined;
+  const alone = events.length === 1 ? only : undefined;
+  const uid = alone && one(alone, "UID");
   return {
     kind: "meeting",
-    title: (events.length === 1 && one(events[0]!, "SUMMARY")) || stem(name),
+    title: (alone && one(alone, "SUMMARY")) || stem(name),
     people,
     ...(written && written < today ? { at: written } : {}),
     // The same meeting, moved or called off, is a new version of it and not a second meeting.
-    ...(uid
-      ? { key: `event:${sha([uid, one(only!, "RECURRENCE-ID") ?? ""].join("|")).slice(0, 32)}` }
+    ...(alone && uid
+      ? { key: `event:${sha([uid, one(alone, "RECURRENCE-ID") ?? ""].join("|")).slice(0, 32)}` }
       : {}),
     text: events
       .map((e) =>
@@ -582,7 +584,7 @@ const invitation: Reader = Effect.fn("read.invitation")(function* (bytes, name) 
                   .join("; ")}`,
               ]
             : []),
-          ...(one(e, "DESCRIPTION") ? ["", one(e, "DESCRIPTION")!] : []),
+          ...[one(e, "DESCRIPTION")].flatMap((said) => (said ? ["", said] : [])),
         ].join("\n"),
       )
       .join("\n\n"),
@@ -630,8 +632,10 @@ const transcript: Reader = Effect.fn("read.transcript")((bytes, name) =>
       .replace(/\r\n?/g, "\n")
       .split(/\n{2,}/)) {
       if (/^NOTE\b/.test(cue.trim())) {
-        for (const [, label, value] of cue.matchAll(/^(?:NOTE\s+)?(title|date):\s*(.+)$/gim))
-          notes[label!.toLowerCase()] = value!.trim();
+        for (const [, label = "", value = ""] of cue.matchAll(
+          /^(?:NOTE\s+)?(title|date):\s*(.+)$/gim,
+        ))
+          notes[label.toLowerCase()] = value.trim();
         continue;
       }
       const lines = cue.split("\n");
@@ -651,7 +655,7 @@ const transcript: Reader = Effect.fn("read.transcript")((bytes, name) =>
         .trim();
       if (!said) continue;
       const last = turns.at(-1);
-      if (last && last.who === who) last.said += ` ${said}`;
+      if (last?.who === who) last.said += ` ${said}`;
       else turns.push({ who, said });
     }
     return {
@@ -680,6 +684,10 @@ const markdown: Reader = Effect.fn("read.markdown")((bytes, name) =>
   }),
 );
 
+/** What is asked of an element. Its own type is that of a browser, which a server does not have. */
+interface Picture {
+  getAttribute(name: string): string | null;
+}
 const toMarkdown = Effect.fn("read.toMarkdown")(function* (source: string) {
   const { default: Turndown } = yield* library(() => import("turndown"));
   const t = new Turndown({ headingStyle: "atx", bulletListMarker: "-" });
@@ -687,10 +695,8 @@ const toMarkdown = Effect.fn("read.toMarkdown")(function* (source: string) {
   // Where a picture stood is worth a word. Its bytes, or an address that tells the sender it was opened, are not.
   t.addRule("picture", {
     filter: "img",
-    replacement: (_, node) => {
-      const alt = (node as unknown as { getAttribute(n: string): string | null })
-        .getAttribute("alt")
-        ?.trim();
+    replacement: (_: string, node: Picture) => {
+      const alt = node.getAttribute("alt")?.trim();
       return alt ? `[Picture: ${alt}]` : "";
     },
   });
@@ -811,9 +817,10 @@ const MOST_INSIDE = 5_000;
 const archive: Reader = Effect.fn("read.archive")(function* (bytes, name) {
   const kind = kindByBytes(bytes);
   let inside: Inside[];
-  if (kind === "zip")
-    inside = Object.entries(yield* unpacked(bytes)).map(([n, b]) => ({ name: n, bytes: b }));
-  else if (kind === ".gz") {
+  if (kind === "zip") {
+    const files = yield* unpacked(bytes);
+    inside = Object.entries(files).map(([n, b]) => ({ name: n, bytes: b }));
+  } else if (kind === ".gz") {
     const one = yield* attempt(() => gunzipSync(bytes));
     inside =
       kindByBytes(one) === ".tar"

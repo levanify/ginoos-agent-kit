@@ -24,6 +24,7 @@ import {
   type SourceId,
   type Switches,
 } from "../types.js";
+import { always } from "./db.js";
 import { newSecret, newUuid } from "./random.js";
 import type { Acting } from "./report.js";
 
@@ -118,18 +119,20 @@ export const createBrain = Effect.fn("access.createBrain")(function* (who: Who, 
   };
   return yield* db.transaction(
     Effect.gen(function* () {
-      const row = (yield* db.one<BrainRow>(
-        `insert into brains as b (id, organization, name, purpose, domains, facts, labels) values ($1, $2, $3, $4, $5, $6, $7) returning ${BRAIN}`,
-        [
-          yield* newUuid,
-          organization,
-          input.name,
-          input.purpose,
-          input.domains,
-          input.facts,
-          input.labels ?? null,
-        ],
-      ))!;
+      const row = yield* always(
+        db.one<BrainRow>(
+          `insert into brains as b (id, organization, name, purpose, domains, facts, labels) values ($1, $2, $3, $4, $5, $6, $7) returning ${BRAIN}`,
+          [
+            yield* newUuid,
+            organization,
+            input.name,
+            input.purpose,
+            input.domains,
+            input.facts,
+            input.labels ?? null,
+          ],
+        ),
+      );
       yield* db.run("insert into shares (brain_id, principal, role) values ($1, $2, $3)", [
         row.id,
         owner.principal,
@@ -144,7 +147,8 @@ export const createBrain = Effect.fn("access.createBrain")(function* (who: Who, 
           SEED_TERMS.map((t) => t.about),
         ],
       );
-      return callerOf({ ...row, shares: [owner] }, who)!;
+      const caller = callerOf({ ...row, shares: [owner] }, who);
+      return caller ?? (yield* Effect.die(new Error("Whoever makes a brain is its owner.")));
     }),
   );
 });

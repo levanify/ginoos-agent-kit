@@ -92,9 +92,9 @@ export const save = Effect.fn("record.save")(function* (
       .flatMap((l) => round.get(l.earlier) ?? []);
 
   // Only claims whose quote is really there count, and that did no sums of their own, and only entities those claims speak of.
-  const claims = answer.claims.filter((c) => {
+  const claims = answer.claims.flatMap((c) => {
     const p = sourceOf(c.source);
-    return (
+    const isReal =
       p &&
       c.text.trim() &&
       c.text.length <= MAX_CLAIM_CHARS &&
@@ -108,12 +108,12 @@ export const save = Effect.fn("record.save")(function* (
           p.source.at.toISOString(),
           ...context.claims.map((o) => o.text),
         ].join("\n"),
-      )
-    );
+      );
+    return isReal ? [{ ...c, piece: p }] : [];
   });
-  const parts = new Map(pieces.map((p) => [p.source.id, partsOf(p.source, context.domains)]));
-  const saidOf = (c: Answer["claims"][number]): Part =>
-    saidIn(parts.get(sourceOf(c.source)!.source.id)!, c.quote);
+  const cut = new Map(pieces.map((p) => [p.source.id, partsOf(p.source, context.domains)]));
+  const parts = (s: SourceRow) => cut.get(s.id) ?? partsOf(s, context.domains);
+  const saidOf = (c: (typeof claims)[number]): Part => saidIn(parts(c.piece.source), c.quote);
   const entityOf = resolver(context, pieces, parts, answer, (ref) =>
     claims.filter((c) => [c.subject, c.object, ...c.also_about].includes(ref)).map(saidOf),
   );
@@ -132,7 +132,7 @@ export const save = Effect.fn("record.save")(function* (
       (t) => t.key === nameKey(text) && t.claim.things.some((e) => things.includes(root(e))),
     )?.claim;
   for (const c of claims) {
-    const piece = sourceOf(c.source)!;
+    const { piece } = c;
     const { source } = piece;
     const refs = [c.subject, c.object, ...c.also_about.slice(0, MOST_THINGS)];
     const found: (EntityId | null)[] = [];
@@ -225,7 +225,8 @@ const onTwoSides = Effect.fn("record.onTwoSides")(function* (a: ClaimId, b: Clai
       where c.brain_id = $1 and c.id in ($2, $3) group by e.id`,
     [sql.brainId, a, b],
   );
-  return rows.length === 2 && !rows[0]!.at.some((d) => rows[1]!.at.includes(d));
+  const [one, two] = rows;
+  return one !== undefined && two !== undefined && !one.at.some((d) => two.at.includes(d));
 });
 
 const only = <T>(all: T[]): T | undefined => (all.length === 1 ? all[0] : undefined);
@@ -234,7 +235,7 @@ const only = <T>(all: T[]): T | undefined => (all.length === 1 ? all[0] : undefi
 const resolver = (
   context: Context,
   pieces: Piece[],
-  parts: Map<SourceId, Part[]>,
+  parts: (s: SourceRow) => Part[],
   answer: Answer,
   saidAbout: (ref: string) => Part[],
 ) => {
@@ -285,10 +286,7 @@ const resolver = (
     );
   };
   /** Everyone the headers of this one name, also those of mails it quotes. */
-  const inHeaders = (s: SourceRow) => [
-    ...s.people,
-    ...parts.get(s.id)!.flatMap((p) => p.author ?? []),
-  ];
+  const inHeaders = (s: SourceRow) => [...s.people, ...parts(s).flatMap((p) => p.author ?? [])];
   /**
    * The headers say who is who, mail by mail. The organiser may take two who write under one name for one person, and
    * one of them may only pretend. Where a mail does not say which, it is the one the most trusted mails were from.
@@ -296,11 +294,12 @@ const resolver = (
   const addressIn = (names: string[], said: string | null, source: SourceRow): string | null => {
     const here = addressOf(names, inHeaders(source), said);
     if (here) return here;
-    const elsewhere = pieces
-      .map((p) => ({ mail: addressOf(names, inHeaders(p.source), said), trust: p.source.trust }))
-      .filter((x) => x.mail);
+    const elsewhere = pieces.flatMap((p) => {
+      const mail = addressOf(names, inHeaders(p.source), said);
+      return mail ? [{ mail, trust: p.source.trust }] : [];
+    });
     const best = Math.max(...elsewhere.map((x) => x.trust));
-    const likely = [...new Set(elsewhere.filter((x) => x.trust === best).map((x) => x.mail!))];
+    const likely = [...new Set(elsewhere.filter((x) => x.trust === best).map((x) => x.mail))];
     return !likely.length || (said && likely.includes(said)) ? said : (only(likely) ?? null);
   };
   const entityOf: (
@@ -310,7 +309,8 @@ const resolver = (
     ref: string,
     source: SourceRow,
   ) {
-    if (made.has(ref)) return made.get(ref)!;
+    const before = made.get(ref);
+    if (before !== undefined) return before;
     // Not in its own list, but perhaps named by the number or the exact name of one it was shown.
     const e = byRef.get(ref) ?? byName(ref) ?? shownAs(ref);
     if (e && e.ref !== ref) return yield* entityOf(e.ref, source);
@@ -330,7 +330,8 @@ const resolver = (
     const mail = type === "person" ? addressIn(names, real(e.email), source) : real(e.email);
     // One entry of the organiser's list can turn out to be several people, one for each address.
     const who = `${ref} ${mail ?? ""}`;
-    if (made.has(who)) return made.get(who)!;
+    const same = made.get(who);
+    if (same !== undefined) return same;
     const known = context.entities[numbered("K", e.known)] ?? null;
     const from = saidAbout(ref);
     const id = yield* resolve(
@@ -355,14 +356,18 @@ const resolver = (
       }),
     );
     made.set(who, id);
+    const [name] = names;
+    const own = parts(source).find((p) => p.own);
     if (
+      name &&
+      own &&
       type === "person" &&
       mail &&
       source.trust > TRUST.external &&
       source.author &&
       mailOf(source.author) === mail
     )
-      yield* alsoAt(id, names[0]!, mail, parts.get(source.id)!.find((p) => p.own)!.text, source.id);
+      yield* alsoAt(id, name, mail, own.text, source.id);
     return id;
   });
   return entityOf;

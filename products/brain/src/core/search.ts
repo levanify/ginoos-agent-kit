@@ -38,7 +38,7 @@ import {
   type Trust,
 } from "../types.js";
 import { changes, claimTime, loadClaims } from "./claims.js";
-import { InBrain } from "./db.js";
+import { InBrain, always } from "./db.js";
 import { describe, groups, mentioned } from "./entities.js";
 import { PART } from "./feed.js";
 import { lookup, toEntities } from "./graph.js";
@@ -153,10 +153,10 @@ export const search = Effect.fn("search.search")(function* (
   const shown = new Map<SourceId, [number, number][]>();
   const seen = (id: SourceId, n: number) =>
     (shown.get(id) ?? []).some(([from, to]) => n >= from && n <= to);
-  const place = new Map(passages.map((h, i) => [h.id, i]));
+  const place = new Map(passages.map((h, i) => [h.id, { at: i, score: h.score }]));
   const ranks: number[] = [];
   const show = (p: Loaded, first: number, last: number, text: string) => {
-    const at = place.get(p.id)!;
+    const { at, score } = place.get(p.id) ?? { at: passages.length, score: 0 };
     const before = ranks.filter((r) => r < at).length;
     ranks.push(at);
     found.splice(before, 0, {
@@ -164,7 +164,7 @@ export const search = Effect.fn("search.search")(function* (
       n: first,
       last,
       text,
-      score: Math.round(passages[at]!.score * 1e4) / 1e4,
+      score: Math.round(score * 1e4) / 1e4,
     });
     shown.set(p.sourceId, [...(shown.get(p.sourceId) ?? []), [first, last]]);
   };
@@ -189,7 +189,8 @@ export const search = Effect.fn("search.search")(function* (
         .slice(0, full)
         .map((h) => h.id);
   const seconds: Section[] = [];
-  for (const s of yield* sections(yield* loadPassages([...firsts, ...further]), weight)) {
+  const loaded = yield* loadPassages([...firsts, ...further]);
+  for (const s of yield* sections(loaded, weight)) {
     const { sourceId, n, title, kind, author, file, at, trust } = s.p;
     if (seen(sourceId, n)) continue;
     if (!q.within && shown.has(sourceId)) {
@@ -250,8 +251,9 @@ export const search = Effect.fn("search.search")(function* (
       thingsOf(c).some((e) => subjects.has(e.id)) &&
       words(c.text).some((w) => asked.includes(w) && !names.has(w)),
   );
+  const known = yield* describe(linked.map(root));
   return {
-    entities: yield* toEntities(yield* describe(linked.map(root))),
+    entities: yield* toEntities(known),
     claims: chosen,
     passages: found,
     more,
@@ -283,20 +285,26 @@ const spellings = Effect.fn("search.spellings")(function* (who: string | undefin
   // "Ian Tan" is not in "Brian Tan". Only a script without spaces has no edges to go by.
   const letter = (c: string | undefined) =>
     c !== undefined && /[\p{L}\p{N}]/u.test(c) && !CJK.test(c);
-  const whole = (n: string) =>
-    `${letter([...n][0]) ? "(^|[^[:alnum:]])" : ""}${n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}${letter([...n].at(-1)) ? "([^[:alnum:]]|$)" : ""}`;
+  const whole = (n: string) => {
+    const [first, last] = [/^./su.exec(n)?.[0], /.$/su.exec(n)?.[0]];
+    return `${letter(first) ? "(^|[^[:alnum:]])" : ""}${n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}${letter(last) ? "([^[:alnum:]]|$)" : ""}`;
+  };
   return [...new Set([...names.map(whole), ...names.flatMap((n) => spelling(n) ?? [])])];
 });
 const FULL_NAME = /^\p{Lu}[\p{L}.'’-]*(\s+\p{Lu}[\p{L}.'’-]*){1,3}$/u;
 /** "When did I last speak to Rumi Tan?" is answered by who a mail is from and to. The words of it seldom say so. */
 const contact = Effect.fn("search.contact")(function* (q: Query) {
   const sql = yield* InBrain;
-  const name = q.about?.length === 1 ? bare(q.about[0]!) : q.about ? "" : q.query.trim();
+  const [only = "", ...others] = q.about ?? [];
+  const name = !q.about ? q.query.trim() : others.length ? "" : bare(only);
   if (q.person !== undefined || q.from !== undefined || !FULL_NAME.test(name)) return null;
-  const r = (yield* sql.one<{ sources: number; last: Date | null }>(
-    `select count(*)::int as sources, max(${written("s")}) as last from sources s where s.brain_id = $1 and s.replaced_by is null and not s.to_screen and exists (select 1 from unnest(s.people) p where lower(p) ~ any($2::text[]))`,
-    [sql.brainId, yield* spellings(name)],
-  ))!;
+  const spelled = yield* spellings(name);
+  const r = yield* always(
+    sql.one<{ sources: number; last: Date | null }>(
+      `select count(*)::int as sources, max(${written("s")}) as last from sources s where s.brain_id = $1 and s.replaced_by is null and not s.to_screen and exists (select 1 from unnest(s.people) p where lower(p) ~ any($2::text[]))`,
+      [sql.brainId, spelled],
+    ),
+  );
   return r.sources ? { name, sources: r.sources, last: r.last?.toISOString() ?? null } : null;
 });
 /** One predicate for ranked search and paged inventories. Keep date bounds separate
@@ -377,23 +385,24 @@ export const scopeOf = Effect.fn("search.scopeOf")(function* (q: SearchScope, st
       (yield* sql.all<{ id: SourceId }>(`select s.id ${from} ${dates}`, args)).map((r) => r.id),
     );
   }
-  const evidence = Effect.fnUntraced(function* (
-    column: "claim_id" | "source_id",
-    of: "claim_id" | "source_id",
-    ids: string[],
-  ) {
-    const sql = yield* InBrain;
-    return (yield* sql.all<{ id: string }>(
-      `select distinct ${column} as id from evidence where brain_id = $1 and ${of} = any($2::text[])`,
-      [sql.brainId, ids],
-    )).map((r) => r.id);
+  const claimsIn = Effect.fnUntraced(function* (of: ReadonlySet<SourceId>) {
+    const rows = yield* sql.all<{ id: ClaimId }>(
+      "select distinct claim_id as id from evidence where brain_id = $1 and source_id = any($2::text[])",
+      [sql.brainId, [...of]],
+    );
+    return new Set(rows.map((r) => r.id));
+  });
+  const sourcesOf = Effect.fnUntraced(function* (of: ClaimId[]) {
+    const rows = yield* sql.all<{ id: SourceId }>(
+      "select distinct source_id as id from evidence where brain_id = $1 and claim_id = any($2::text[])",
+      [sql.brainId, of],
+    );
+    return rows.map((r) => r.id);
   });
   if (q.about === undefined && q.relation === undefined)
     return {
       sources,
-      claims: strict
-        ? null
-        : new Set((yield* evidence("claim_id", "source_id", [...sources!])) as ClaimId[]),
+      claims: strict || !sources ? null : yield* claimsIn(sources),
       maybe: [],
       unknown: [],
     };
@@ -409,21 +418,21 @@ export const scopeOf = Effect.fn("search.scopeOf")(function* (q: SearchScope, st
       [sql.brainId, q.relation ?? null, ...(things ? [things.flatMap(members)] : [])],
     )).map((r) => r.id);
     // A relation is something only claims have. A name also stands on the labels.
-    let labelled =
-      things && q.relation === undefined ? yield* naming(things.flatMap(members), bare(name!)) : [];
-    if (things && !things.length && !labelled.length && q.relation === undefined) {
-      labelled = yield* wording(bare(name!));
-      if (labelled.length) unknown.push(name!);
-      if (labelled.length && !strict) continue;
+    let labelled: SourceId[] = [];
+    if (name !== null && things) {
+      if (q.relation === undefined) labelled = yield* naming(things.flatMap(members), bare(name));
+      if (!things.length && !labelled.length && q.relation === undefined) {
+        labelled = yield* wording(bare(name));
+        if (labelled.length) unknown.push(name);
+        if (labelled.length && !strict) continue;
+      }
+      if (!things.length && !labelled.length)
+        return yield* new NotFound({
+          message: `Nothing here is called "${oneLine(name, 100)}". Search without \`about\`.`,
+        });
     }
-    if (things && !things.length && !labelled.length)
-      return yield* new NotFound({
-        message: `Nothing here is called "${oneLine(name!, 100)}". Search without \`about\`.`,
-      });
-    const speaking = new Set([
-      ...labelled,
-      ...((yield* evidence("source_id", "claim_id", spoken)) as SourceId[]),
-    ]);
+    const evidence = yield* sourcesOf(spoken);
+    const speaking = new Set([...labelled, ...evidence]);
     sources = sources ? new Set([...sources].filter((s) => speaking.has(s))) : speaking;
     claims = new Set(spoken.filter((c) => !claims || claims.has(c)));
     if (things?.length)
@@ -434,9 +443,9 @@ export const scopeOf = Effect.fn("search.scopeOf")(function* (q: SearchScope, st
         )).map((r) => r.id),
       );
   }
-  if (limited) {
-    const theirs = (yield* evidence("claim_id", "source_id", [...sources!])) as ClaimId[];
-    claims = new Set(theirs.filter((c) => !claims || claims.has(c)));
+  if (limited && sources) {
+    const theirs = yield* claimsIn(sources);
+    claims = new Set([...theirs].filter((c) => !claims || claims.has(c)));
   }
   return {
     claims,
@@ -528,24 +537,29 @@ export const behind = Effect.fn("search.behind")(function* (ids: EntityId[]) {
  */
 export function named(query: string, things: Known[]): Known[] {
   const asked = words(query);
-  const names = things.map((e) =>
-    [e.name, ...e.names].map((name) => ({ name, own: words(name) })).filter((n) => n.own.length),
-  );
-  const whole = names.map((all) => all.filter((n) => n.own.every((w) => asked.includes(w))));
+  const called = things.map((thing) => {
+    const names = [thing.name, ...thing.names]
+      .map((name) => ({ name, own: words(name) }))
+      .filter((n) => n.own.length);
+    return { thing, names, whole: names.filter((n) => n.own.every((w) => asked.includes(w))) };
+  });
   const taken = new Set(
-    whole
-      .flat()
+    called
+      .flatMap((c) => c.whole)
       .filter((n) => n.own.length > 1)
       .flatMap((n) => n.own),
   );
-  return things.filter(
-    (_, i) =>
-      whole[i]!.length ||
-      names[i]!.some(
-        ({ name, own }) =>
-          asked.includes(own[0]!) && !taken.has(own[0]!) && namesAgree(name.split(/\s+/)[0]!, name),
-      ),
-  );
+  const isMeant = (first: string) => asked.includes(first) && !taken.has(first);
+  return called
+    .filter(
+      ({ names, whole }) =>
+        whole.length ||
+        names.some(
+          ({ name, own }) =>
+            own.slice(0, 1).some(isMeant) && namesAgree(name.replace(/\s.*$/s, ""), name),
+        ),
+    )
+    .map((c) => c.thing);
 }
 
 function pick<H extends Hit<string>>(
@@ -581,14 +595,15 @@ interface Weights {
 /** BM25. `covered` is how much of what was typed the row holds, by how telling each word is. */
 function score(r: Row<string>, w: Weights, average: number): { score: number; covered: number } {
   let [score, covered] = [0, 0];
-  r.words.forEach((key, i) => {
+  for (const [i, key] of r.words.entries()) {
     const typed = w.asked.includes(key);
-    const idf = w.idf.get(key)!;
+    const idf = w.idf.get(key) ?? 0;
+    const count = r.counts[i] ?? 0;
     if (typed) covered += idf;
     score +=
-      ((typed ? 1 : 0.5) * idf * (r.counts[i]! * (K1 + 1))) /
-      (r.counts[i]! + K1 * (1 - B + B * (r.length / average)));
-  });
+      ((typed ? 1 : 0.5) * idf * (count * (K1 + 1))) /
+      (count + K1 * (1 - B + B * (r.length / average)));
+  }
   return { score, covered: w.wanted ? covered / w.wanted : 0 };
 }
 /** The asked words a row holds, and how often. Looked up by key, never joined: embedded Postgres gathers no statistics, and a join planned blind compares every hit with every row. */
@@ -613,7 +628,7 @@ type Ranked = keyof typeof LISTS;
  * every further part, and they are ranked as one list. `T` is what `columns` adds to a row.
  */
 const rank = Effect.fn("search.rank")(function* <I extends string, T extends object>(
-  tables: { [K in Ranked]?: string },
+  tables: readonly (readonly [Ranked, string])[],
   asked: string[],
   extra: string[],
   within: ReadonlySet<string> | null,
@@ -632,7 +647,7 @@ const rank = Effect.fn("search.rank")(function* <I extends string, T extends obj
     len: number;
     rows: { id: string; counts: number[] }[];
   }[] = [];
-  for (const [table, columns] of Object.entries(tables) as [Ranked, string][]) {
+  for (const [table, columns] of tables) {
     const [size] = yield* sql.all<{ n: number; len: number }>(
       `select count(*)::int as n, coalesce(sum(length), 0)::float as len from ${table} where brain_id = $1 and terms is not null`,
       [sql.brainId],
@@ -662,12 +677,14 @@ const rank = Effect.fn("search.rank")(function* <I extends string, T extends obj
     asked: typed,
     keys,
     idf,
-    wanted: typed.reduce((sum, k) => sum + idf.get(k)!, 0),
+    wanted: typed.reduce((sum, k) => sum + (idf.get(k) ?? 0), 0),
   };
   const hits: (Row<I> & T & Hit<I>)[] = [];
   for (const { table, columns, rows } of found) {
     // The id of a part begins with that of its document.
-    const ids = rows.map((r) => r.id).filter((id) => !within || within.has(id.split("/")[0]!));
+    const ids = rows
+      .map((r) => r.id)
+      .filter((id) => !within || within.has(id.replace(/\/.*$/s, "")));
     if (!ids.length) continue;
     const held = yield* sql.all<Row<I> & T & { trust: Trust }>(
       `select ${columns}, t.length, hit.words, hit.counts from ${table} t ${LISTS[table]} where t.brain_id = $1 and t.id = any($3::text[]) and hit.words is not null`,
@@ -702,7 +719,7 @@ const rankClaims = Effect.fn("search.rankClaims")(function* (
   const columns =
     "t.id, t.trust, array(select l.entity_id from claim_entities l where l.brain_id = t.brain_id and l.claim_id = t.id) as things, t.status";
   const { hits } = yield* rank<ClaimId, { status: ClaimStatus; things: EntityId[] }>(
-    { claims: columns },
+    [["claims", columns]],
     asked,
     extra,
     within,
@@ -732,10 +749,10 @@ export const holding = Effect.fn("search.holding")(function* (
 ) {
   const sql = yield* InBrain;
   const { hits, weights, cut } = yield* rank<string, { source: SourceId; part: number }>(
-    {
-      sources: "t.id, t.trust, t.id as source, 0 as part",
-      source_parts: "t.id, 0 as trust, t.source_id as source, t.n as part",
-    },
+    [
+      ["sources", "t.id, t.trust, t.id as source, 0 as part"],
+      ["source_parts", "t.id, 0 as trust, t.source_id as source, t.n as part"],
+    ],
     asked,
     [],
     within,
@@ -748,7 +765,7 @@ export const holding = Effect.fn("search.holding")(function* (
     held.set(h.source, all);
     for (const k of h.words) all.add(word(k));
   }
-  const weight = new Map(weights.keys.map((k) => [word(k), weights.idf.get(k)!]));
+  const weight = new Map(weights.keys.map((k) => [word(k), weights.idf.get(k) ?? 0]));
   const parts = new Map<SourceId, number>();
   if (where && hits.length) {
     const rows = yield* sql.all<{ source: SourceId; n: number; words: string[] }>(
@@ -758,7 +775,7 @@ export const holding = Effect.fn("search.holding")(function* (
     );
     const best = new Map<SourceId, number>();
     for (const r of rows) {
-      const worth = r.words.reduce((sum, k) => sum + weights.idf.get(k)!, 0);
+      const worth = r.words.reduce((sum, k) => sum + (weights.idf.get(k) ?? 0), 0);
       if (worth > (best.get(r.source) ?? -1)) {
         best.set(r.source, worth);
         parts.set(r.source, r.n);
@@ -783,18 +800,20 @@ const rankPassages = Effect.fn("search.rankPassages")(function* (
     part: number;
   }
   const { hits, weights } = yield* rank<string, Unit>(
-    {
-      sources: "t.id, t.trust, t.id as source, 0 as part",
-      source_parts:
+    [
+      ["sources", "t.id, t.trust, t.id as source, 0 as part"],
+      [
+        "source_parts",
         "t.id, (select s.trust from sources s where s.brain_id = t.brain_id and s.id = t.source_id) as trust, t.source_id as source, t.n as part",
-    },
+      ],
+    ],
     asked,
     extra,
     within,
     (r) => r.source,
   );
   const weight = new Map(
-    weights.keys.map((k) => [k.slice(k.indexOf(":") + 1), weights.idf.get(k)!]),
+    weights.keys.map((k) => [k.slice(k.indexOf(":") + 1), weights.idf.get(k) ?? 0]),
   );
   const units = [
     ...hits.slice(0, CLOSER),
@@ -825,16 +844,19 @@ const rankPassages = Effect.fn("search.rankPassages")(function* (
   };
   const lexical = best(
     rows
-      .map((r): PassageHit => {
+      .flatMap((r): PassageHit[] => {
+        const unit = unitOf.get(`${r.source}/${r.part}`);
+        if (!unit) return [];
         const s = score(r, weights, average);
-        const unit = unitOf.get(`${r.source}/${r.part}`)!;
-        return {
-          id: r.id,
-          source: r.source,
-          trust: unit.trust,
-          covered: s.covered,
-          score: Math.max(unit.score, PASSAGE_ALONE * s.score) + PASSAGE_SHARE * s.score,
-        };
+        return [
+          {
+            id: r.id,
+            source: r.source,
+            trust: unit.trust,
+            covered: s.covered,
+            score: Math.max(unit.score, PASSAGE_ALONE * s.score) + PASSAGE_SHARE * s.score,
+          },
+        ];
       })
       .sort((a, b) => b.score - a.score),
   );
@@ -919,7 +941,7 @@ export const loadPassages = Effect.fn("search.loadPassages")(function* (ids: Pas
         trust: trustName(r.trust),
         heading: r.heading,
         text: r.text,
-        labels: (r.labels ?? []).map((l) => (also.has(l) ? `${l} (${also.get(l)!})` : l)),
+        labels: (r.labels ?? []).map((l) => (also.has(l) ? `${l} (${also.get(l)})` : l)),
         ...split(
           changed.filter(
             (c) => c.source_id === r.source_id && squash(r.text).includes(squash(c.quote)),

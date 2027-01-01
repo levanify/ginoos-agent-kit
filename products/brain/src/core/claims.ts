@@ -188,7 +188,8 @@ export const loadClaims = Effect.fn("claims.loadClaims")(function* (ids: ClaimId
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids.flatMap((id) => {
     const r = byId.get(id);
-    if (!r) return [];
+    const subject = r && refs.get(root(r.subject));
+    if (!r || !subject) return [];
     const said = evidence
       .filter((e) => e.claim_id === id)
       .map((e) => ({
@@ -208,7 +209,7 @@ export const loadClaims = Effect.fn("claims.loadClaims")(function* (ids: ClaimId
             .flatMap((e) => e.at ?? [])
             .sort()
             .at(-1) ?? null,
-        subject: refs.get(root(r.subject))!,
+        subject,
         relation: r.relation,
         object: r.object ? (refs.get(root(r.object)) ?? null) : null,
         text: r.text,
@@ -279,7 +280,8 @@ export const contradict = Effect.fn("claims.contradict")(function* (a: Dated, b:
   const sql = yield* InBrain;
   const dated = a.from !== null && b.from !== null;
   if (!dated && a.trust === b.trust) return;
-  const [newer, older] = (dated ? a.from! >= b.from! : a.trust < b.trust) ? [a, b] : [b, a];
+  const isNewer = a.from && b.from ? a.from >= b.from : a.trust < b.trust;
+  const [newer, older] = isNewer ? [a, b] : [b, a];
   if (dated && newer.trust >= older.trust) {
     // What starts next month has not replaced anything yet: the old claim holds until that day.
     yield* sql.run(
@@ -330,9 +332,10 @@ export const dropUnsupported = Effect.fn("claims.dropUnsupported")(function* () 
   if (gone.length) {
     // What had replaced a claim that is gone, however many went, and since when.
     const after = (c: Link, id: ClaimId): { by: ClaimId | null; until: Date | null } => {
-      let last = lost.get(id)!;
-      while (last.replaced_by && lost.has(last.replaced_by)) last = lost.get(last.replaced_by)!;
-      return last.replaced_by && last.replaced_by !== c.id
+      let last = lost.get(id);
+      for (let next = last; next; next = next.replaced_by ? lost.get(next.replaced_by) : undefined)
+        last = next;
+      return last?.replaced_by && last.replaced_by !== c.id
         ? { by: last.replaced_by, until: last.valid_until }
         : { by: null, until: null };
     };

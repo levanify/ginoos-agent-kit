@@ -7,9 +7,9 @@ import { createHash } from "node:crypto";
 import type { DocParserFailure } from "@agent-doc-parser/client/effect";
 import { FileUnreadable, ParserRefused, ParserUnavailable } from "@agent-doc-parser/client/effect";
 import type { Database, DatabaseError } from "@agent-kit/database/effect";
-import { Cause, Effect, Exit, Schema } from "effect";
+import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { NotFound, readAs, type BrainRefusal } from "../errors.js";
-import { momentOf } from "../rules/dates.js";
+import { date } from "../fields.js";
 import { oneLine } from "../rules/text.js";
 import {
   METADATA,
@@ -39,6 +39,7 @@ export interface Door {
   fed: (id: SourceId) => Effect.Effect<void, DatabaseError, InBrain>;
 }
 const DEEPEST = 6;
+const readDate = Schema.decodeUnknownOption(date);
 const blob = (brainId: string, id: string) => `${brainId}/${id}`;
 
 /** The rules, by code. A mail that passes them may still have to wait for a model to apply someone's instructions. */
@@ -64,7 +65,7 @@ const admission = Effect.fn("intake.admission")(function* (
     : policy.filters.filter((f) => f.file || f.largerThanMb !== undefined || f.kind);
   // What an editor let in after all still has to pass the fixed rules.
   const rules = wanted ? own.filter((f) => f.fixed) : own;
-  const at = input.at === undefined ? undefined : momentOf(input.at as string | Date);
+  const at = Option.getOrUndefined(readDate(input.at));
   const out = keptOut(rules, {
     file,
     domains: door.domains,
@@ -169,7 +170,7 @@ export const takeFile: (
     people: lines(read.people),
     thread: (read.thread ?? []).filter((t) => t.length <= 480).slice(0, 5000),
   };
-  const file = { name: name.split(/[\\/]/).at(-1)!, type: read.type, size: bytes.length };
+  const file = { name: name.replace(/^.*[\\/]/s, ""), type: read.type, size: bytes.length };
   const better = bytes.length > 0 && betterRead(door.parser, read, file.name);
   const plan = yield* inBrain(
     door.brainId,

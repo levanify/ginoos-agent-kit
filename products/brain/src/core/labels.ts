@@ -100,8 +100,8 @@ export const otherNames = Effect.fn("labels.otherNames")(function* (ids: SourceI
   // A name that two go by says nothing of which.
   return new Map(
     [...Map.groupBy(rows, (r) => `${r.type}: ${r.value}`)].flatMap(([label, of]) => {
-      const [one, ...more] = new Set(of.map((r) => names.get(root(r.id))!));
-      return more.length || !one || nameKey(one) === nameKey(of[0]!.value)
+      const [one, ...more] = new Set(of.map((r) => names.get(root(r.id))));
+      return more.length || !one || of.some((r) => nameKey(one) === nameKey(r.value))
         ? []
         : [[label, one] as const];
     }),

@@ -291,7 +291,7 @@ export function databaseFrom(db: Db, runs: Runs): Omit<DatabaseService, "promise
     one: <T extends object>(text: string, values?: readonly Value[]) =>
       Effect.map(query<T>(text, values), ({ rows }) => rows[0]),
     run: (text, values) => Effect.map(query(text, values), ({ count }) => count),
-    // Nothing here fails as the client of Effect does, which is all that the type leaves out.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- nothing here fails as the client of Effect does, which is all that the type leaves out
     transaction: (<A, E, R>(work: Effect.Effect<A, E, R>, { as }: TransactionOptions = {}) =>
       Effect.flatMap(Within, (inside) => {
         const brainId = as?.settings["app.brain_id"];

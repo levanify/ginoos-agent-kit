@@ -241,7 +241,7 @@ const relationshipHistory = (
     const permission = latest(["consent", "revoked"]);
     const clearance = latest(["conflict", "cleared"], (e) => e.actor === owner.actor);
     const tasks = [
-      ...new Set(timeline.filter((e) => e.kind === "accepted").map((e) => e.task!)),
+      ...new Set(timeline.flatMap((e) => (e.kind === "accepted" && e.task ? [e.task] : []))),
     ].map((task) => {
       const accepted = latest(["accepted"], (e) => e.task === task);
       const last = latest(["accepted", "fulfilled", "cancelled"], (e) => e.task === task);
@@ -252,7 +252,7 @@ const relationshipHistory = (
       const status = unresolved
         ? "check"
         : last.state === "accepted"
-          ? asOf > last.due!
+          ? last.due && asOf > last.due
             ? "overdue"
             : "open"
           : last.state;
@@ -266,14 +266,14 @@ const relationshipHistory = (
       permission.state !== "consent" ||
       permission.actor !== owner.actor ||
       !owner.at ||
-      permission.at! < owner.at
+      (permission.at ?? "") < owner.at
     )
       blockers.push("no current scoped consent for this owner");
     if (
       clearance.state !== "cleared" ||
       !owner.at ||
-      clearance.at! < owner.at ||
-      (permission.at && clearance.at! < permission.at)
+      (clearance.at ?? "") < owner.at ||
+      (permission.at && (clearance.at ?? "") < permission.at)
     )
       blockers.push("confirm current conflict check");
     return {

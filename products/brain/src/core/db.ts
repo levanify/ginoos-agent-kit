@@ -49,6 +49,13 @@ export const stored = <T, E>(schema: Schema.Codec<T, E>, value: unknown): Effect
     onFailure: ({ message }) =>
       Effect.die(new Error(`What is stored is not as it should be: ${message}`)),
   });
+/** The row of a statement that always gives one, such as a count, or what it has just written. Without one, that is a fault of ours. */
+export const always = <T extends object, E, R>(row: Effect.Effect<T | undefined, E, R>) =>
+  Effect.filterOrElse(
+    row,
+    (found) => found !== undefined,
+    () => Effect.die(new Error("A statement gave no row, and it always has one.")),
+  );
 /** Whether the server can do anything at all. */
 export const isUp = Effect.fn("db.isUp")(function* () {
   yield* (yield* Database).one("select 1");
@@ -73,6 +80,7 @@ const isBroken = Schema.is(Schema.Union([ConstraintViolation, UniqueViolation]))
 export const watched = (db: DatabaseService, atWork = { transactions: 0 }): DatabaseService => {
   const watch = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     work.pipe(
+      // oxlint-disable-next-line kit/no-or-die -- it asks before it writes, so a broken rule of the database is a bug of ours
       Effect.catchIf(isBroken, (e) => Effect.die(e)),
       Effect.tapError((e) =>
         isOfDatabase(e)

@@ -89,7 +89,7 @@ const material = Effect.gen(function* () {
     [sql.brainId, TRUST.internal],
   );
   return rows.length >= LEAST.sources
-    ? rows.reverse().map((r) => ({ ...r, text: partsOf(r, [])[0]!.text }))
+    ? rows.reverse().map((r) => ({ ...r, text: partsOf(r, [])[0].text }))
     : null;
 });
 

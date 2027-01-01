@@ -85,8 +85,9 @@ interface Ole {
   find(file: { FullPaths: string[] }, name: string): { content?: ArrayLike<number> } | null;
 }
 const opened = Effect.fnUntraced(function* (bytes: Uint8Array) {
-  // Its own types say nothing about this part.
-  const CFB = (yield* library).CFB as Ole;
+  const loaded = yield* library;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- its own types say nothing about this part
+  const CFB = loaded.CFB as Ole;
   const file = yield* attempt(() => CFB.read(bytes, { type: "buffer" }));
   return { names: file.FullPaths, stream: (name: string) => CFB.find(file, name)?.content };
 });
