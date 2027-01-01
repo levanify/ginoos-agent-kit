@@ -1,15 +1,34 @@
-# Unreleased
+# v0.5.0 · Built with Effect · 1 January 2027
 
-Kanban is built with Effect now. The tools, the addresses, the board and the database are the same, and there is nothing to do for an upgrade. To go back, start v0.4.0 with the same database.
+Kanban is built with Effect now. The tools, the addresses, the board and the database stay as they were.
 
-- SDK: `agent-kanban-sdk/effect` is new, for programs with Effect. Everything in `agent-kanban-sdk` keeps its name and gives the same promises.
-- SDK: `change`, `edit`, `filters`, `id` and `key` are no longer Zod schemas. They are objects with only `parse` and `safeParse`, so `extend`, `optional` and `z.infer` do not work with them. What does not fit gives a `KanbanError` with the code `invalid`, as every other refusal. It was a `ZodError`.
-- SDK: Zod, Hono and the MCP SDK are no longer installed with this package.
+**What breaks, for programs that use the SDK:**
+
+- `change`, `edit`, `filters`, `id` and `key` are no longer Zod schemas. They are objects with only `parse` and `safeParse`, so `extend`, `optional` and `z.infer` do not work with them. Use the types `Change`, `Edit` and `Filter` in place of `z.infer`.
+- What does not fit gives a `KanbanError` with the code `invalid`, as every other refusal. It was a `ZodError`, so look at `error.code` in place of `error.issues`. `safeParse` lists the `problems`.
+- Zod, Hono and the MCP SDK are no longer installed with this package. If your program uses one of them, install it yourself.
+
+**What is answered in another way, all of it to requests that are wrong:**
+
 - HTTP: a request that is too large is answered in JSON, as every other refusal. The status is still 413.
 - MCP: arguments that are no object are refused by the tool, with a text that an agent can read. They were a protocol error. A resource without a name, and a body that is no message, have the code that the protocol gives for it.
-- A wrong setting is named in one line, all of them at once, in place of a stack trace.
+
+**To upgrade:** update Agent Access to 0.5.1 first, because it repairs a security fault, then Agent Kit, then this. Stop the server, copy the database, install the package and start it again. The database does not change. To go back, start v0.4.0 with the same database. It has the older client of Agent Access, without the repair.
+
+**What is better:**
+
+- The client of Agent Access is 0.5.1. When somebody proves that an address is theirs, a session here that another person had opened for it ends at once.
 - The page loads faster: its program is 45 KB. It was 495 KB.
 - A second click on a button that moves or archives something waits for the first one.
+- A wrong setting is named in one line, all of them at once, in place of a stack trace.
+- SDK: `agent-kanban-sdk/effect` is new, for programs with Effect. Everything in `agent-kanban-sdk` keeps its name and gives the same promises.
+
+**Known limits:**
+
+- An installation is larger: 143 MB with everything that it needs. It was 57 MB.
+- The server takes a little longer for each request. On a busy computer a read took about 6 ms and a change about 11 ms. In v0.4.0 it was 4 and 7 ms.
+- A server that stops, or `close()`, waits about ten seconds at most for what is under way. What is not done by then is given up, and it may have been saved. If the change had a `requestId`, send it again with the same one: it is done only once. If not, look first.
+- A folder is for one process, as before. Several need `DATABASE_URL`.
 
 # v0.4.0 · Postgres, built in or on your server
 

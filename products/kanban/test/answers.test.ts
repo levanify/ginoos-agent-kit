@@ -3,6 +3,7 @@
  * version 0.4.0 and stays as it is. A change that is meant is in `CHANGED`, with its reason.
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { isDeepStrictEqual } from "node:util";
@@ -424,7 +425,19 @@ test("every door says the same as in version 0.4.0", async (t) => {
     ),
   );
 
-  const released = JSON.parse(readFileSync(file, "utf8"));
+  // Each release has another version. It is in the panel too, and the address of the panel is made from what is in it.
+  const { version } = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const panel = createHash("sha256")
+    .update(readFileSync(new URL("../dist/web/panel.html", import.meta.url)))
+    .digest("hex")
+    .slice(0, 16);
+  const released = JSON.parse(
+    readFileSync(file, "utf8")
+      .replaceAll('"version": "0.4.0"', `"version": "${version}"`)
+      .replaceAll(/(?<=project-)[0-9a-f]{16}(?=\.html)/g, panel),
+  );
   assert.deepEqual(Object.keys(said), Object.keys(released));
   const wrong = Object.keys(said).filter((name) => {
     const [before, now] = [asData(released[name]), asData(said[name])];
