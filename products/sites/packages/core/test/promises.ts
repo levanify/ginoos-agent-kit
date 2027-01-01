@@ -8,6 +8,7 @@ import {
   Layer,
   ManagedRuntime,
   Redacted,
+  Schema,
   Scope,
   type Context as Services_,
   Stream,
@@ -38,12 +39,12 @@ import {
   type Statement,
 } from "../src/ports.ts";
 import { sessionsLayer } from "../src/sessions.ts";
-import { SiteAccess } from "../src/sites/access.ts";
+import { SiteAccess, siteAccessLayer } from "../src/sites/access.ts";
 import { makeActivity } from "../src/sites/activity.ts";
 import { openArchive as openTar } from "../src/sites/archive.ts";
 import { transferLayer } from "../src/sites/transfer.ts";
-import { Trash } from "../src/sites/trash.ts";
-import { Versions } from "../src/sites/versions.ts";
+import { Trash, trashLayer } from "../src/sites/trash.ts";
+import { versionsLayer } from "../src/sites/versions.ts";
 import { sourcesLayer } from "../src/sources/index.ts";
 import { mapRows as mapToRows } from "../src/sources/map.ts";
 
@@ -182,7 +183,7 @@ const lateSql = (find: () => Sql): SqlService => ({
   batch: (statements) =>
     Effect.tryPromise({ try: () => find().batch(statements), catch: (error) => error }).pipe(
       Effect.catch((error) =>
-        error instanceof GuardFailed ? Effect.fail(error) : Effect.die(error),
+        Schema.is(GuardFailed)(error) ? Effect.fail(error) : Effect.die(error),
       ),
     ),
 });
@@ -292,9 +293,9 @@ function one<Id, S extends object>(
 function doors(context: Context) {
   const run: Runs = (effect) => runtime.runPromise(effect);
   const runtime = ManagedRuntime.make(
-    Trash.layer.pipe(
-      Layer.provideMerge(Versions.layer),
-      Layer.provideMerge(SiteAccess.layer),
+    trashLayer.pipe(
+      Layer.provideMerge(versionsLayer),
+      Layer.provideMerge(siteAccessLayer),
       Layer.provideMerge(Layer.merge(others(context, run), supplied(context))),
     ),
   );
@@ -316,9 +317,9 @@ export const createTransfer = (context: Context) =>
   one(
     contracts.Transfer,
     transferLayer.pipe(
-      Layer.provide(Trash.layer),
-      Layer.provide(Versions.layer),
-      Layer.provide(SiteAccess.layer),
+      Layer.provide(trashLayer),
+      Layer.provide(versionsLayer),
+      Layer.provide(siteAccessLayer),
     ) as never,
     context,
   );
@@ -360,7 +361,7 @@ export const purgeTrash = (context: Context): Promise<number> =>
 export const createActivity = (context: Context) =>
   promised(
     Effect.runSync(
-      makeActivity.pipe(Effect.provide(Layer.provideMerge(SiteAccess.layer, supplied(context)))),
+      makeActivity.pipe(Effect.provide(Layer.provideMerge(siteAccessLayer, supplied(context)))),
     ),
     (effect) => Effect.runPromise(Effect.provide(effect, supplied(context))),
   );
@@ -417,7 +418,7 @@ export const moveToTrash = (context: Context, actor: contracts.Actor, siteId: st
 /** Who may open the pages of a site, as the services decide it. */
 export const createAccess = (context: Omit<Context, "services">) =>
   promised(
-    Effect.runSync(Effect.provide(SiteAccess, Layer.provide(SiteAccess.layer, supplied(context)))),
+    Effect.runSync(Effect.provide(SiteAccess, Layer.provide(siteAccessLayer, supplied(context)))),
     (effect) => Effect.runPromise(Effect.provide(effect, supplied(context))),
   );
 

@@ -2,7 +2,7 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { parseArgs } from "node:util";
-import { Cause, Effect, Result } from "effect";
+import { Cause, Effect, Result, Schema } from "effect";
 import packageJson from "../package.json" with { type: "json" };
 import * as commands from "./commands.ts";
 import { CliError, EXIT, failed, usage } from "./errors.ts";
@@ -177,7 +177,7 @@ const args = process.argv.slice(2);
 
 const showFailure = Effect.fn("showFailure")(function* (cause: Cause.Cause<CliError>) {
   const error = Cause.squash(cause);
-  const { code, message, details } = error instanceof CliError ? error : failed(String(error));
+  const { code, message, details } = Schema.is(CliError)(error) ? error : failed(String(error));
   const plain = !process.stderr.isTTY || (yield* Effect.orDie(noColour));
   process.exitCode = EXIT[code];
   if (args.includes("--json"))

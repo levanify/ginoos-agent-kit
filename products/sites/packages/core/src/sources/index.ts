@@ -118,7 +118,8 @@ const make = Effect.gen(function* () {
     const target = { siteId: row.site_id, name: row.name, manifest, source, leaseUntil };
     const db = siteData.of(row.site_id);
     if (source.mode === "snapshot") {
-      const documents = yield* Effect.fromResult(mapSnapshot(response, yield* now));
+      const at = yield* now;
+      const documents = yield* Effect.fromResult(mapSnapshot(response, at));
       const { changed } = yield* store(db, data, { ...target, documents });
       return changed ? "Fetched and stored." : "Fetched. Nothing changed.";
     }
@@ -229,7 +230,8 @@ const make = Effect.gen(function* () {
         sql`INSERT INTO sources (site_id, name, state, message)
             VALUES (${site.id}, ${name}, 'never_run', '') ON CONFLICT (site_id, name) DO NOTHING`,
       ]);
-      const before = later(yield* now, -MANUAL_INTERVAL_MS).toISOString();
+      const at = yield* now;
+      const before = later(at, -MANUAL_INTERVAL_MS).toISOString();
       // A waiting source sent nothing, so it can be tried as soon as the secret is there.
       const claimed = yield* claim(
         site.id,
@@ -248,7 +250,8 @@ const make = Effect.gen(function* () {
         source: name,
         state: outcome.state,
       });
-      return toStatus(name, source, yield* readRow(site.id, name));
+      const row = yield* readRow(site.id, name);
+      return toStatus(name, source, row);
     }),
 
     status: Effect.fn("Sources.status")(function* (actor, siteId) {

@@ -79,8 +79,10 @@ export const readData = Effect.fnUntraced(function* (ctx: DataContext, url: URL)
   if (id !== undefined) return forPage(ctx.membership, yield* service.get(ctx, collection, id));
   if (url.searchParams.has("revision"))
     return { revision: yield* service.revision(ctx, collection) };
-  const query = parse(QueryInput, url.searchParams.get("q") ?? "{}", "The query");
-  const result = yield* service.query(ctx, collection, yield* Effect.fromResult(query));
+  const query = yield* Effect.fromResult(
+    parse(QueryInput, url.searchParams.get("q") ?? "{}", "The query"),
+  );
+  const result = yield* service.query(ctx, collection, query);
   return { ...result, documents: result.documents.map((found) => forPage(ctx.membership, found)) };
 });
 

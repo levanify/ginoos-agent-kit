@@ -97,4 +97,4 @@ export const refuse = <Code extends ErrorCode>(
 export const isErrorCode = (code: string): code is ErrorCode => Object.hasOwn(KINDS, code);
 
 export const isSiteError = (error: unknown): error is SiteError =>
-  Object.values(KINDS).some((Kind) => error instanceof Kind);
+  Object.values(KINDS).some((Kind) => Schema.is(Kind)(error));

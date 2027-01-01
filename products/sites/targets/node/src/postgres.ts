@@ -8,7 +8,7 @@ import {
   UniqueViolation,
 } from "@agent-kit/database/effect";
 import { GuardFailed, type Sql, type SqlResult } from "@agent-sites/core";
-import { Cause, Context, Effect, Exit, Layer, Random, type Redacted } from "effect";
+import { Cause, Context, Effect, Exit, Layer, Random, type Redacted, Schema } from "effect";
 import { type Query, toPostgres } from "./postgres-query.ts";
 
 interface Limits {
@@ -43,7 +43,7 @@ function postgresSql(db: Database["Service"]): Sql {
     const done = yield* Effect.exit(Effect.uninterruptible(all(queries)));
     if (Exit.isSuccess(done)) return done.value;
     const error = Cause.squash(done.cause);
-    if (error instanceof ConstraintViolation && error.table === "guards")
+    if (Schema.is(ConstraintViolation)(error) && error.table === "guards")
       return yield* new GuardFailed();
     if (attempt >= attemptsFor(error)) return yield* Effect.die(error);
     yield* Effect.sleep((yield* Random.next) * Math.min(10 * 2 ** attempt, 500));
@@ -75,10 +75,10 @@ const MADE_MEANWHILE = ["42P07", "42710"];
 /** How often a batch may run when it fails like this. Each run sees what others have committed. */
 function attemptsFor(error: unknown): number {
   // Also a deadlock.
-  if (error instanceof SerializationFailure) return 20;
+  if (Schema.is(SerializationFailure)(error)) return 20;
   // Two batches passed their guards and inserted the same key, or both found no table and created
   // it. Next time the loser sees the winner's work, as if they had run in turn. A real duplicate
   // fails the same way again.
-  if (error instanceof UniqueViolation) return 3;
-  return error instanceof QueryFailed && MADE_MEANWHILE.includes(error.code) ? 3 : 1;
+  if (Schema.is(UniqueViolation)(error)) return 3;
+  return Schema.is(QueryFailed)(error) && MADE_MEANWHILE.includes(error.code) ? 3 : 1;
 }

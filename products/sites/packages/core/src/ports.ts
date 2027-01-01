@@ -44,11 +44,11 @@ export interface Sql {
 }
 
 /** Sites, shares, versions, jobs, activity. */
-export class Control extends Context.Service<Control, Sql>()("@agent-sites/core/Control") {}
+export class Control extends Context.Service<Control, Sql>()("@agent-sites/core/ports/Control") {}
 
 /** Documents of one site. A Durable Object per site on Cloudflare, the same database elsewhere. */
 export class SiteData extends Context.Service<SiteData, { of(siteId: string): Sql }>()(
-  "@agent-sites/core/SiteData",
+  "@agent-sites/core/ports/SiteData",
 ) {}
 
 export class Blobs extends Context.Service<
@@ -58,7 +58,7 @@ export class Blobs extends Context.Service<
     get(key: string): Effect.Effect<Uint8Array | null>;
     delete(keys: string[]): Effect.Effect<void>;
   }
->()("@agent-sites/core/Blobs") {}
+>()("@agent-sites/core/ports/Blobs") {}
 
 /** What stopped a request before there was an answer. `code` is the system's name for it. */
 export class NoAnswer extends Schema.TaggedError<NoAnswer, { readonly brand: unique symbol }>()(
@@ -77,7 +77,7 @@ export function noAnswer(error: unknown): NoAnswer {
 export class Outbound extends Context.Service<
   Outbound,
   { send(request: Request): Effect.Effect<Response, SiteError | NoAnswer> }
->()("@agent-sites/core/Outbound") {}
+>()("@agent-sites/core/ports/Outbound") {}
 
 export interface Config {
   /** Origin of the console, API and MCP endpoint, for example `https://sites.example.com`. */
@@ -92,7 +92,9 @@ export interface Config {
 export const consoleUrl = (config: Pick<Config, "appOrigin">, siteId: string) =>
   `${config.appOrigin}/sites/${siteId}`;
 
-export class Settings extends Context.Service<Settings, Config>()("@agent-sites/core/Settings") {}
+export class Settings extends Context.Service<Settings, Config>()(
+  "@agent-sites/core/ports/Settings",
+) {}
 
 /** What a cloud has to supply. */
 export type Ports = Control | SiteData | Blobs | Outbound;

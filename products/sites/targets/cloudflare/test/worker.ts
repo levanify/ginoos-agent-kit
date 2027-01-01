@@ -9,7 +9,7 @@ import {
 } from "@agent-sites/core";
 import type { D1Database } from "@cloudflare/workers-types";
 import { env } from "cloudflare:workers";
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Schema } from "effect";
 import { d1Sql } from "../src/d1.ts";
 import { type Bindings, portsLayer } from "../src/ports.ts";
 
@@ -47,7 +47,7 @@ export default {
     if (Exit.isSuccess(exit)) return exit.value;
     const error = Cause.squash(exit.cause);
     return new Response((error as Error).message, {
-      status: error instanceof GuardFailed ? 409 : 500,
+      status: Schema.is(GuardFailed)(error) ? 409 : 500,
     });
   },
 };

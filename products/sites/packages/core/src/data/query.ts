@@ -163,11 +163,9 @@ const fieldValue = (siteId: string, collection: string, field: string): Statemen
 const isField = (field: unknown): field is string =>
   typeof field === "string" && field.length <= FIELD_NAME_LENGTH && isStorableText(field);
 
-const badField = Effect.suspend(() =>
-  Effect.fail(
-    invalid(
-      `Fields in "where" and "orderBy" are names of top-level fields, at most ${FIELD_NAME_LENGTH} characters long, or "createdAt" or "updatedAt".`,
-    ),
+const badField = Effect.failSync(() =>
+  invalid(
+    `Fields in "where" and "orderBy" are names of top-level fields, at most ${FIELD_NAME_LENGTH} characters long, or "createdAt" or "updatedAt".`,
   ),
 );
 

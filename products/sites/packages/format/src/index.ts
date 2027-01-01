@@ -230,7 +230,7 @@ export function parseManifest(text: string): ManifestResult {
 
 const EMPTY = { description: "", hosts: [] };
 const EMPTY_SOURCE = Result.getOrThrow(
-  Schema.decodeUnknownResult(Source)({ url: "https://example.com", into: "x" }),
+  Schema.decodeResult(Source)({ url: "https://example.com", into: "x" }),
 );
 
 const mapValues = <T, U>(values: Record<string, T>, change: (value: T) => U): Record<string, U> =>

@@ -234,7 +234,8 @@ export const dataTools = {
     }),
     run: Effect.fnUntraced(function* ({ site: ref, writes }) {
       const requested = yield* Effect.fromResult(Result.all(writes.map(toWrite)));
-      const context = yield* dataContext(yield* openSite(ref));
+      const site = yield* openSite(ref);
+      const context = yield* dataContext(site);
       const results = yield* (yield* Data).write(context, requested);
       // Ids only: an updated document can still hold a visitor's text in its other fields.
       const written = requested.map(({ op, collection, id }, index) => ({

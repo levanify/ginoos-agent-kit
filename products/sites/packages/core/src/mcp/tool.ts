@@ -27,7 +27,9 @@ import { newId } from "../ids.ts";
 import { type Config, Settings } from "../ports.ts";
 
 /** The agent that calls. */
-export class Agent extends Context.Service<Agent, AgentActor>()("@agent-sites/core/Agent") {}
+export class Agent extends Context.Service<Agent, AgentActor>()(
+  "@agent-sites/core/mcp/tool/Agent",
+) {}
 
 type Fields = Schema.Struct.Fields;
 
@@ -191,7 +193,8 @@ export function siteKey(
 
 /** The site, if the agent may open it. From here on the report of the call names it. */
 export const openSite = Effect.fnUntraced(function* (key: string, minimum?: Role) {
-  const id = yield* Effect.fromResult(siteKey(yield* Settings, key));
+  const config = yield* Settings;
+  const id = yield* Effect.fromResult(siteKey(config, key));
   const site = yield* (yield* Sites).get(yield* Agent, id, minimum);
   yield* isAbout(site.id);
   return site;

@@ -160,7 +160,6 @@ const make = Effect.gen(function* () {
 });
 
 export class SiteAccess extends Context.Service<SiteAccess, Effect.Success<typeof make>>()(
-  "@agent-sites/core/SiteAccess",
-) {
-  static readonly layer = Layer.effect(SiteAccess, make);
-}
+  "@agent-sites/core/sites/access/SiteAccess",
+) {}
+export const siteAccessLayer = Layer.effect(SiteAccess, make);

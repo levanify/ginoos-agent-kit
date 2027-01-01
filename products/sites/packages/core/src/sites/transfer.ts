@@ -139,7 +139,8 @@ const make = Effect.gen(function* () {
     person,
     agent,
   }: Pick<LinkRow, "person"> & { agent: Agent | null }) {
-    const identity = yield* recall(people, person, yield* now);
+    const at = yield* now;
+    const identity = yield* recall(people, person, at);
     if (!identity)
       return yield* refuse(
         "forbidden",
@@ -310,7 +311,8 @@ const make = Effect.gen(function* () {
         Effect.fnUntraced(function* ({ place, bytes: read }) {
           if (place.kind !== "file") return;
           const bytes = yield* read;
-          files.set(place.path, yield* entryOf(bytes));
+          const entry = yield* entryOf(bytes);
+          files.set(place.path, entry);
           if (isManifest(place))
             manifest = yield* Effect.fromResult(readManifest(new TextDecoder().decode(bytes)));
         }),
@@ -327,7 +329,8 @@ const make = Effect.gen(function* () {
     }),
 
     sendDownload: Effect.fn("Transfer.sendDownload")(function* (token) {
-      const link = yield* findLink("download", yield* hashToken(token), isDownload);
+      const hash = yield* hashToken(token);
+      const link = yield* findLink("download", hash, isDownload);
       const { siteId, input } = link;
       const actor = yield* whoMade(link);
       const { site, version } = yield* downloadable(actor, siteId, input);
@@ -425,7 +428,8 @@ const make = Effect.gen(function* () {
           Effect.fnUntraced(function* ({ place, bytes }) {
             if (place.kind !== "data" || inParts.includes(place.collection)) return;
             const path = dataPath(place.collection, place.part);
-            yield* data.importAll(ctx, place.collection, readDocuments(path, yield* bytes));
+            const read = yield* bytes;
+            yield* data.importAll(ctx, place.collection, readDocuments(path, read));
           }),
         );
         for (const collection of inParts)

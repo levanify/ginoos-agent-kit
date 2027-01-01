@@ -73,7 +73,8 @@ export function serverAt({ origin, key }: { origin: string; key: string }) {
         `${origin} did not accept the API key. Make a new one at ${origin}/connect, then run: agent-sites login ${origin}`,
       );
     if (response.ok) return response;
-    const body = parseObject(yield* textOf(response)) as {
+    const text = yield* textOf(response);
+    const body = parseObject(text) as {
       error?: { code?: string; message?: string; currentVersion?: number };
     } | null;
     return yield* failure(

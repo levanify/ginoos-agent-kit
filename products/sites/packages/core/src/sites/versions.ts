@@ -426,7 +426,6 @@ const make = Effect.gen(function* () {
 
 /** Versions and their files, for the services that make, read and move them. Checks no permission. */
 export class Versions extends Context.Service<Versions, Effect.Success<typeof make>>()(
-  "@agent-sites/core/Versions",
-) {
-  static readonly layer = Layer.effect(Versions, make);
-}
+  "@agent-sites/core/sites/versions",
+) {}
+export const versionsLayer = Layer.effect(Versions, make);

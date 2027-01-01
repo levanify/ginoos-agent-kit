@@ -20,7 +20,8 @@ export const readBundle = Effect.fn("readBundle")(function* (path: string) {
 
   if (kind === "file") {
     if (/\.(tar\.gz|tgz)$/i.test(path)) {
-      const bundle = yield* unpack(yield* onDisk(() => readFile(path)));
+      const packed = yield* onDisk(() => readFile(path));
+      const bundle = yield* unpack(packed);
       if (bundle.info) return found(bundle, []);
       return yield* Effect.fromResult(describeFolder(path, bundle.files, []));
     }

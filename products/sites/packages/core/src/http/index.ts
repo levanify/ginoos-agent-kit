@@ -142,5 +142,6 @@ const importSite = Effect.fn("http.import")(function* (request: Request, name: s
     item: Exit.isSuccess(exit) ? exit.value.id : undefined,
     ms: Number((yield* Clock.currentTimeNanos) - start) / 1e6,
   });
-  return json(yield* exit, 201);
+  const site = yield* exit;
+  return json(site, 201);
 });

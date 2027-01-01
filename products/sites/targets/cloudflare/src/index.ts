@@ -12,7 +12,7 @@ import {
   tick,
 } from "@agent-sites/core";
 import { env, waitUntil } from "cloudflare:workers";
-import { Cause, ConfigProvider, Console, type Context, Effect, Layer, Scope } from "effect";
+import { Cause, ConfigProvider, Console, type Context, Effect, Layer, Schema, Scope } from "effect";
 import { type Bindings, portsLayer } from "./ports.ts";
 
 export { SiteData } from "./site-data.ts";
@@ -43,7 +43,8 @@ let services: Context.Context<Layer.Success<typeof layer>> | undefined;
 const ready = Effect.gen(function* () {
   if (services) return services;
   const made = yield* Layer.buildWithScope(layer, scope);
-  yield* migrate(yield* Effect.provide(Control, made), "control");
+  const control = yield* Effect.provide(Control, made);
+  yield* migrate(control, "control");
   services ??= made;
   return services;
 });
@@ -61,8 +62,9 @@ export default {
 };
 
 const notReady = (error: unknown) => {
-  const text =
-    error instanceof ConfigError ? `Not set up yet. ${error.message}` : "Something went wrong";
+  const text = Schema.is(ConfigError)(error)
+    ? `Not set up yet. ${error.message}`
+    : "Something went wrong";
   return Effect.as(Console.error(error), new Response(`${text}\n`, { status: 500 }));
 };
 

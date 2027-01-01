@@ -449,15 +449,19 @@ export interface SiteSessions {
 // ---------------------------------------------------------------------------------------------
 
 export class Sessions extends Context.Service<Sessions, SiteSessions>()(
-  "@agent-sites/core/Sessions",
+  "@agent-sites/core/contracts/Sessions",
 ) {}
-export class Sites extends Context.Service<Sites, SitesService>()("@agent-sites/core/Sites") {}
-export class Data extends Context.Service<Data, DataService>()("@agent-sites/core/Data") {}
+export class Sites extends Context.Service<Sites, SitesService>()(
+  "@agent-sites/core/contracts/Sites",
+) {}
+export class Data extends Context.Service<Data, DataService>()(
+  "@agent-sites/core/contracts/Data",
+) {}
 export class Sources extends Context.Service<Sources, SourcesService>()(
-  "@agent-sites/core/Sources",
+  "@agent-sites/core/contracts/Sources",
 ) {}
 export class Transfer extends Context.Service<Transfer, TransferService>()(
-  "@agent-sites/core/Transfer",
+  "@agent-sites/core/contracts/Transfer",
 ) {}
 
 export type Services = Sessions | Sites | Data | Sources | Transfer;

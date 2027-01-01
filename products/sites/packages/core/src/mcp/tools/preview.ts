@@ -106,7 +106,8 @@ const answerPage = Effect.fnUntraced(function* (
     return { signedIn: true, name: (yield* Agent).name, role: site.role };
   if (!url.pathname.startsWith("/_sites/data/"))
     return yield* refuse("not_found", "A preview has only the site's data.");
-  return yield* readData(yield* dataContext(site, version), url);
+  const context = yield* dataContext(site, version);
+  return yield* readData(context, url);
 });
 
 export const previewTools = {
