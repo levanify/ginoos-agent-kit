@@ -79,9 +79,7 @@ CREATE INDEX records_of_kind ON records(organization,kind);
 /** Upgrades a copy of the file, and the file stays as it was. */
 export const SQLITE: SqliteSource = {
   upgrade(db) {
-    const version = Number(
-      db.prepare("PRAGMA user_version").get()?.user_version,
-    );
+    const version = Number(db.prepare("PRAGMA user_version").get()?.user_version);
     if (version > STEPS.length)
       throw Error("A newer version of CRM made this database. Update CRM.");
     for (const step of STEPS.slice(version)) db.exec(step);

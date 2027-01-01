@@ -3,7 +3,7 @@
  * rest on any of them. UPDATE_ANSWERS=1 writes the files again, only for what callers should see from now on.
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { local, membersOf, organizations } from "./crew.ts";
 import { listener, NEVER, same, WRONG } from "./listener.ts";
 
@@ -20,12 +20,10 @@ test("HTTP says the same as ever, of a CRM on its own", async (t) => {
     JSON.parse(JSON.stringify(value).replaceAll("$company", company));
 
   for (const [kind, wrong] of Object.entries(WRONG))
-    for (const body of wrong)
-      await ask(`POST /v1/${kind}`, { as, body: fill(body) });
+    for (const body of wrong) await ask(`POST /v1/${kind}`, { as, body: fill(body) });
 
   // The body and its headers.
-  for (const body of ["{", "null", ""])
-    await ask("POST /v1/people", { as, body });
+  for (const body of ["{", "null", ""]) await ask("POST /v1/people", { as, body });
   await ask("POST /v1/people", { as });
   await ask("POST /v1/people", {
     ...{ as, body: { name: "Noor" } },
@@ -127,12 +125,9 @@ test("HTTP says the same as ever, of a CRM on its own", async (t) => {
     "?q=lumen&q=other",
     "?limit=0&offset=-1&related=x&ownerId=y&dueThrough=z",
   ])
-    await ask(
-      `GET /v1/${query.includes("due") ? "tasks" : "companies"}${query}`,
-      {
-        as,
-      },
-    );
+    await ask(`GET /v1/${query.includes("due") ? "tasks" : "companies"}${query}`, {
+      as,
+    });
 
   // One record.
   for (const [kind, id] of [
@@ -300,8 +295,7 @@ test("HTTP says the same as ever, with Agent Access", async (t) => {
   await ask("GET /v1/me", { as: usual.token });
   assert.equal((await browser(alex)("/v1/me")).status, 200);
   // Cookies say nothing about CRM.
-  for (const said of plain)
-    said.ask = said.ask.replace(/cookie: [^|]+/, "cookie");
+  for (const said of plain) said.ask = said.ask.replace(/cookie: [^|]+/, "cookie");
   same("http-access", heard);
 });
 

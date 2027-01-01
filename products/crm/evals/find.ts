@@ -28,10 +28,9 @@ const firms =
   "Lumen Harbor Cedar Atlas Quartz Meridian Juniper Falcon Orchid Granite Solstice Beacon Willow Summit Delta Aurora Copper Maple Vertex Pioneer".split(
     " ",
   );
-const trades =
-  "Labs Capital Partners Health Foods Logistics Energy Studio Robotics Bank".split(
-    " ",
-  );
+const trades = "Labs Capital Partners Health Foods Logistics Energy Studio Robotics Bank".split(
+  " ",
+);
 const nicknames: Record<string, string> = {
   William: "Bill",
   Robert: "Bob",
@@ -58,10 +57,7 @@ const pick = <T>(list: readonly T[]): T => {
 /** Letters without a decomposed form are spelled as people type them. */
 const plain = (text: string) =>
   text
-    .replace(
-      /[øłØŁ]/g,
-      (letter) => ({ ø: "o", ł: "l", Ø: "O", Ł: "L" })[letter] ?? letter,
-    )
+    .replace(/[øłØŁ]/g, (letter) => ({ ø: "o", ł: "l", Ø: "O", Ł: "L" })[letter] ?? letter)
     .normalize("NFD")
     .replace(/\p{M}/gu, "");
 
@@ -84,8 +80,7 @@ const people = Array.from({ length: PEOPLE }, (_, i): Person => {
     first,
     last,
     firm: `${firm} ${pick(trades)}`,
-    email:
-      `${pick(addresses)(plain(first), plain(last))}${i}@${firm}.example`.toLowerCase(),
+    email: `${pick(addresses)(plain(first), plain(last))}${i}@${firm}.example`.toLowerCase(),
   };
 });
 /** One mistake of the kind that fingers make: two letters change places, one is missing or one comes twice. */
@@ -98,15 +93,12 @@ const typo = (word: string) => {
     word.slice(at + 2),
   ];
   return pick(
-    [
-      before + b + a + after,
-      before + b + after,
-      before + a + a + b + after,
-    ].filter((other) => other !== word),
+    [before + b + a + after, before + b + after, before + a + a + b + after].filter(
+      (other) => other !== word,
+    ),
   );
 };
-const accented = ({ first, last }: Person) =>
-  plain(first + last) !== first + last;
+const accented = ({ first, last }: Person) => plain(first + last) !== first + last;
 type Way = {
   of?: (person: Person) => boolean;
   types: (person: Person) => string;
@@ -157,9 +149,7 @@ const server = spawn(process.execPath, ["dist/src/server.js"], {
 try {
   await new Promise<void>((resolve, reject) => {
     server.stdout.once("data", () => resolve());
-    server.once("exit", (code) =>
-      reject(Error(`The server ended with ${code}`)),
-    );
+    server.once("exit", (code) => reject(Error(`The server ended with ${code}`)));
   });
   const ask = async (path: string, data?: object): Promise<unknown> => {
     const answer = await fetch(`http://127.0.0.1:${port}/v1/${path}`, {
@@ -173,23 +163,18 @@ try {
       ...(data && { method: "POST", body: JSON.stringify(data) }),
     });
     if (!answer.ok)
-      throw Error(
-        `${path.split("?")[0]} answered ${answer.status}: ${await answer.text()}`,
-      );
+      throw Error(`${path.split("?")[0]} answered ${answer.status}: ${await answer.text()}`);
     return answer.json();
   };
   for (let at = 0; at < PEOPLE; at += 1000) {
     const rows = people
       .slice(at, at + 1000)
-      .map(
-        ({ first, last, email, firm }) => `${first} ${last},${email},${firm}`,
-      );
+      .map(({ first, last, email, firm }) => `${first} ${last},${email},${firm}`);
     const { added } = (await ask("import", {
       csv: ["name,email,company", ...rows].join("\n"),
       commit: true,
     })) as { added: number };
-    if (added !== rows.length)
-      throw Error(`Only ${added} of ${rows.length} people were added`);
+    if (added !== rows.length) throw Error(`Only ${added} of ${rows.length} people were added`);
   }
   const cases = [];
   for (const [group, { of, types }] of Object.entries(ways)) {

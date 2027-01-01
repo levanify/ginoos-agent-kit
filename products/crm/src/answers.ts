@@ -4,16 +4,7 @@
  * who may see a record, and which one it is.
  */
 import { Schema } from "effect";
-import type {
-  Change,
-  Context,
-  Kind,
-  Me,
-  Preview,
-  Row,
-  Settings,
-  Workspace,
-} from "./model.ts";
+import type { Change, Context, Kind, Me, Preview, Row, Settings, Workspace } from "./model.ts";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -46,23 +37,18 @@ export const ContextOf = <K extends Kind = Kind>(kind?: K) =>
     (value): value is Context<K> =>
       isObject(value) &&
       isRow<K>(value.record) &&
-      [value.deals, value.tasks, value.interactions].every((records) =>
-        isListOf(records, isRow),
-      ),
+      [value.deals, value.tasks, value.interactions].every((records) => isListOf(records, isRow)),
     { expected: `a record of ${kind ?? "any kind"} and what belongs to it` },
   );
 export const ListOf = <K extends Kind = Kind>(kind?: K) =>
   Schema.declare(
     (value): value is { total: number; items: Row<K>[] } =>
-      isObject(value) &&
-      typeof value.total === "number" &&
-      isListOf(value.items, isRow),
+      isObject(value) && typeof value.total === "number" && isListOf(value.items, isRow),
     { expected: `a list of ${kind ?? "records"}` },
   );
-export const History = Schema.declare(
-  (value): value is Change[] => isListOf(value, isChange),
-  { expected: "the versions of a record" },
-);
+export const History = Schema.declare((value): value is Change[] => isListOf(value, isChange), {
+  expected: "the versions of a record",
+});
 export const Imported = Schema.declare(
   (value): value is Preview => isObject(value) && Array.isArray(value.rows),
   { expected: "what an import does" },
@@ -75,15 +61,13 @@ export const SettingsNow = Schema.declare(isSettings, {
 export const Everything = Schema.declare(
   (value): value is Workspace =>
     isSettings(value) &&
-    [...["companies", "people", "deals", "interactions", "tasks"]].every(
-      (kind) => isListOf(Reflect.get(value, kind), isRow),
+    [...["companies", "people", "deals", "interactions", "tasks"]].every((kind) =>
+      isListOf(Reflect.get(value, kind), isRow),
     ),
   { expected: "everything that a member sees" },
 );
 export const Myself = Schema.declare(
   (value): value is Me =>
-    isObject(value) &&
-    isText(value.organization) &&
-    Array.isArray(value.organizations),
+    isObject(value) && isText(value.organization) && Array.isArray(value.organizations),
   { expected: "who asks" },
 );

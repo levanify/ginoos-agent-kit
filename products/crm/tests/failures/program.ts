@@ -17,11 +17,7 @@ const other = people.organization("Other");
 const alice = people.person("Alice", studio);
 const bob = people.person("Bob", studio);
 const olga = people.person("Olga", other);
-const agent = (
-  { id }: { id: string },
-  organization: string,
-  ...scopes: ("read" | "write")[]
-) => ({
+const agent = ({ id }: { id: string }, organization: string, ...scopes: ("read" | "write")[]) => ({
   authorization: `Bearer ${people.allow(id, { organization, scopes })}`,
 });
 

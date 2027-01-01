@@ -1,6 +1,5 @@
 /** What goes wrong with every server one day. `tried` says how CRM is tried, and what is left out and why. */
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
 import { Database } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import {
@@ -11,6 +10,7 @@ import {
   type World,
 } from "@agent-kit/testing/failures";
 import { Effect, Layer } from "effect";
+import { describe, test } from "vitest";
 import { MIGRATIONS } from "../../src/migrations.ts";
 import type { Change, Kind, Row } from "../../src/model.ts";
 
@@ -98,8 +98,7 @@ const tests = failureTests({
   firstUse: {
     why: "A person becomes a member with their first request.",
     async by({ call, callers: { able, elsewhere, losing } }) {
-      for (const who of [able, elsewhere, losing])
-        await call("crm_settings", {}, who);
+      for (const who of [able, elsewhere, losing]) await call("crm_settings", {}, who);
     },
   },
   losing: {
@@ -133,6 +132,6 @@ const tests = failureTests({
     ),
 });
 // Each has a server and a database of its own, and mostly waits.
-describe("what goes wrong one day", { concurrency: 4 }, () => {
+describe("what goes wrong one day", { concurrent: true }, () => {
   for (const { name, options, run } of tests) test(name, options, run);
 });

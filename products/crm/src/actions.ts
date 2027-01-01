@@ -7,15 +7,7 @@
 import { action, reply } from "@agent-kit/product/effect";
 import { int, isoDate, nothing, uuid } from "@agent-kit/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
-import {
-  ContextOf,
-  Everything,
-  History,
-  Imported,
-  ListOf,
-  RowOf,
-  SettingsNow,
-} from "./answers.ts";
+import { ContextOf, Everything, History, Imported, ListOf, RowOf, SettingsNow } from "./answers.ts";
 import { Crm } from "./crm.ts";
 import {
   AccessAway,
@@ -61,10 +53,7 @@ const nouns = {
 } as const satisfies Record<Kind, string>;
 
 const kind = Schema.Literals(kinds);
-const key = Schema.String.check(
-  Schema.isMinCodePoints(1),
-  Schema.isMaxCodePoints(160),
-).annotate({
+const key = Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(160)).annotate({
   description: "Unique intent key. Reuse only for an identical retry.",
 });
 const reads = {
@@ -138,12 +127,7 @@ export const tools = [
       kind,
       q: optional(Schema.String),
       related: optional(uuid),
-      limit: optional(
-        int.check(
-          Schema.isGreaterThanOrEqualTo(1),
-          Schema.isLessThanOrEqualTo(100),
-        ),
-      ),
+      limit: optional(int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(100))),
       offset: optional(int.check(Schema.isGreaterThanOrEqualTo(0))),
       ownerId: optional(uuid),
     },
@@ -193,8 +177,7 @@ export const tools = [
   action({
     ...reads,
     name: "follow_ups",
-    description:
-      "List actionable, unsnoozed tasks by due date. Defaults to your tasks.",
+    description: "List actionable, unsnoozed tasks by due date. Defaults to your tasks.",
     input: {
       ownerId: optional(uuid),
       dueThrough: optional(isoDate),
@@ -234,7 +217,8 @@ const routesOf = <K extends Kind>(kind: K) =>
       errors: saved,
       run: Effect.fn("create")(function* ({ key, data }) {
         const crm = yield* Crm;
-        return yield* crm.create(kind, yield* Effect.fromResult(data), key);
+        const sent = yield* Effect.fromResult(data);
+        return yield* crm.create(kind, sent, key);
       }),
     }),
     action({
@@ -249,7 +233,8 @@ const routesOf = <K extends Kind>(kind: K) =>
       errors: [...saved, Stale],
       run: Effect.fn("update")(function* ({ id, key, data }) {
         const crm = yield* Crm;
-        return yield* crm.update(kind, id, yield* Effect.fromResult(data), key);
+        const sent = yield* Effect.fromResult(data);
+        return yield* crm.update(kind, id, sent, key);
       }),
     }),
   ] as const;
@@ -276,7 +261,8 @@ export const routes = [
     errors: saved,
     run: Effect.fn("import_people")(function* ({ key, data }) {
       const crm = yield* Crm;
-      return yield* crm.importPeople(yield* Effect.fromResult(data), key);
+      const sent = yield* Effect.fromResult(data);
+      return yield* crm.importPeople(sent, key);
     }),
   }),
   action({
@@ -331,8 +317,7 @@ export const bodyOf = (name: string): Schema.Constraint | undefined => {
   if (name === "import_people") return Sheet;
   for (const kind of kinds) {
     if (name === creates[kind]) return Creates[kind];
-    if (name === updates[kind])
-      return Schema.Struct({ version: positive, changes: Edits[kind] });
+    if (name === updates[kind]) return Schema.Struct({ version: positive, changes: Edits[kind] });
   }
   return undefined;
 };

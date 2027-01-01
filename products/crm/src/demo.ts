@@ -133,19 +133,8 @@ export const seed = Effect.fn("demo.seed")(function* (member: MemberId) {
   const fill = Effect.fnUntraced(function* (i: number) {
     const example = examples[i];
     if (!example) return;
-    const [
-      name,
-      company,
-      sector,
-      title,
-      pipeline,
-      stage,
-      amount,
-      channel,
-      notes,
-      next,
-      due,
-    ] = example;
+    const [name, company, sector, title, pipeline, stage, amount, channel, notes, next, due] =
+      example;
     const domain = `${company.toLowerCase().replaceAll(" ", "")}.example`;
     const employer = yield* crm.create("companies", {
       name: company,
@@ -170,9 +159,7 @@ export const seed = Effect.fn("demo.seed")(function* (member: MemberId) {
       name: `${channel} with ${name}`,
       notes,
       channel,
-      occurredAt: DateTime.formatIso(
-        DateTime.subtract(at, { hours: i * 7 + 1 }),
-      ),
+      occurredAt: DateTime.formatIso(DateTime.subtract(at, { hours: i * 7 + 1 })),
       personIds: [person.id],
       companyIds: [employer.id],
       dealIds: [deal.id],

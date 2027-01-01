@@ -82,7 +82,7 @@ export const forKit = product({
   },
   result: (made, { data, extras }) => ({
     ...made,
-    structuredContent: { value: data, ...(extras.structured || {}) },
+    structuredContent: { value: data, ...extras.structured },
   }),
 });
 /** The same over HTTP, for programs and the page. */

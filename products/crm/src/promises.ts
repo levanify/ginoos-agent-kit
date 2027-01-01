@@ -1,10 +1,6 @@
 /** What this package gives to programs and pages of others: functions with promises, and an error that they can catch. */
 import { newId } from "@agent-kit/product/effect";
-import {
-  explain,
-  type Problem,
-  reading,
-} from "@agent-kit/product/effect/schema";
+import { explain, type Problem, reading } from "@agent-kit/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import { call } from "./calls.ts";
 import { REFUSALS, type RefusalCode } from "./codes.ts";
@@ -29,11 +25,7 @@ import { wrong } from "./reading.ts";
 export class CrmError extends Error {
   readonly code: RefusalCode;
   readonly status: number;
-  constructor(
-    code: RefusalCode,
-    message: string,
-    status: number = REFUSALS[code],
-  ) {
+  constructor(code: RefusalCode, message: string, status: number = REFUSALS[code]) {
     super(message);
     this.code = code;
     this.status = status;
@@ -60,9 +52,7 @@ interface Checks<T> {
   readonly parse: (input: unknown) => T;
   readonly safeParse: (input: unknown) => Parsed<T>;
 }
-function checks<S extends Schema.ConstraintDecoder<unknown>>(
-  schema: S,
-): Checks<S["Type"]> {
+function checks<S extends Schema.ConstraintDecoder<unknown>>(schema: S): Checks<S["Type"]> {
   const decode = Schema.decodeUnknownResult(schema, reading);
   const safeParse = (input: unknown): Parsed<S["Type"]> => {
     const read = decode(input);
@@ -111,23 +101,18 @@ export class CrmClient {
     this.#token = token;
   }
   /** `T` is what you say that comes back. */
-  request<T>(
-    method: string,
-    path: string,
-    data?: unknown,
-    key?: string,
-  ): Promise<T> {
+  request<T>(method: string, path: string, data?: unknown, key?: string): Promise<T> {
     const { url, organization, member } = this;
     const connection = { url, token: this.#token, organization, member };
     const asked = Effect.flatMap(newId, (fresh) =>
-      call(connection, { method, path, data, key: key ?? fresh }, Schema.Any),
+      call(connection, { method, path, data, key: key ?? fresh }, Schema.Unknown),
     );
     return Effect.runPromise(Effect.result(asked)).then((answer) => {
-      if (Result.isSuccess(answer)) return answer.success;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the caller says what comes back
+      if (Result.isSuccess(answer)) return answer.success as T;
       const { failure } = answer;
       const { message, status } = failure;
-      if (failure._tag === "Refused")
-        throw new CrmError(failure.code, message, status);
+      if (failure._tag === "Refused") throw new CrmError(failure.code, message, status);
       // What the network says is not ours, so it stays as it was thrown.
       if (status === undefined) throw failure.cause;
       // Something that is no CRM can say 200 too, and that is no status of an error.
@@ -141,13 +126,8 @@ export class CrmClient {
     return this.request<Workspace>("GET", "workspace");
   }
   list<K extends Kind>(kind: K, filter: Filter = {}) {
-    const query = new URLSearchParams(
-      Object.entries(filter).map(([k, v]) => [k, String(v)]),
-    );
-    return this.request<{ items: Row<K>[]; total: number }>(
-      "GET",
-      `${kind}?${query}`,
-    );
+    const query = new URLSearchParams(Object.entries(filter).map(([k, v]) => [k, String(v)]));
+    return this.request<{ items: Row<K>[]; total: number }>("GET", `${kind}?${query}`);
   }
   get<K extends Kind>(kind: K, id: string) {
     return this.request<Row<K>>("GET", `${kind}/${encodeURIComponent(id)}`);
@@ -155,13 +135,7 @@ export class CrmClient {
   create<K extends Kind>(kind: K, data: Input<K>, key?: string) {
     return this.request<Row<K>>("POST", kind, data, key);
   }
-  update<K extends Kind>(
-    kind: K,
-    id: string,
-    version: number,
-    changes: Changes<K>,
-    key?: string,
-  ) {
+  update<K extends Kind>(kind: K, id: string, version: number, changes: Changes<K>, key?: string) {
     return this.request<Row<K>>(
       "PATCH",
       `${kind}/${encodeURIComponent(id)}`,
@@ -170,16 +144,10 @@ export class CrmClient {
     );
   }
   context<K extends Kind>(kind: K, id: string) {
-    return this.request<Context<K>>(
-      "GET",
-      `${kind}/${encodeURIComponent(id)}/context`,
-    );
+    return this.request<Context<K>>("GET", `${kind}/${encodeURIComponent(id)}/context`);
   }
   history(kind: Kind, id: string) {
-    return this.request<Change[]>(
-      "GET",
-      `${kind}/${encodeURIComponent(id)}/history`,
-    );
+    return this.request<Change[]>("GET", `${kind}/${encodeURIComponent(id)}/history`);
   }
   importPeople(csv: string, commit = false, key?: string) {
     return this.request<Preview>("POST", "import", { csv, commit }, key);
