@@ -164,12 +164,18 @@ const CASES: Readonly<Record<string, Cases>> = {
       "const took = Date.now() - began;",
       "assert.ok(end - Date.now() > 5);",
     ],
-    good: ["const at = Date.now();", "const due = Date.now() + 60_000;"],
+    good: [
+      "const at = Date.now();",
+      "const due = Date.now() + 60_000;",
+      "vi.useFakeTimers();\nconst took = Date.now() - began;",
+    ],
   },
   "no-real-wait": {
     bad: [
       'import { setTimeout } from "node:timers/promises";\nawait setTimeout(50);',
       'import { setTimeout as pause } from "node:timers/promises";\nawait pause(50);',
+      // The clock of Vitest does not move this one.
+      'import { setTimeout as pause } from "node:timers/promises";\nvi.useFakeTimers();\nawait pause(50);',
       "await new Promise((done) => setTimeout(done, 50));",
       "await new Promise<void>((done) => { setTimeout(done, 50); });",
     ],
@@ -177,6 +183,7 @@ const CASES: Readonly<Record<string, Cases>> = {
       'import { setTimeout as pause } from "node:timers/promises";\nwhile (!seen()) await pause(5);',
       "for (;;) { if (seen()) break; await new Promise((done) => setTimeout(done, 5)); }",
       'await TestClock.adjust("5 minutes");',
+      "vi.useFakeTimers();\nawait new Promise((done) => setTimeout(done, 50));",
       "const stop = setTimeout(() => controller.abort(), 5000);",
     ],
   },
@@ -261,6 +268,8 @@ const files = new Map<string, string>([
     ...bad.map((code, index): [string, string] => [`${rule}/bad-${index}.ts`, code]),
     ...good.map((code, index): [string, string] => [`${rule}/good-${index}.ts`, code]),
   ]),
+  // An eval may say how long an answer takes.
+  ["no-real-clock/evals/speed.ts", "const took = performance.now() - began;"],
   ...IMPORTS.map(([, code], index): [string, string] => [`imports/${index}.ts`, code]),
 ]);
 before(() => {

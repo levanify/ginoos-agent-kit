@@ -14,21 +14,27 @@ With Node:
 node --import @agent-kit/testing/node --test "tests/*.test.ts"
 ```
 
-With Vitest, a file that `setupFiles` names:
+With Vitest, the whole `vitest.config.ts` of a product. Each group is one `vitest run --project unit`:
 
 ```ts
-import { guard } from "@agent-kit/testing";
-import { afterAll, afterEach } from "vitest";
+import { tests } from "@agent-kit/testing/vitest";
 
-guard({ afterEach, afterAll });
+export default tests({
+  unit: ["tests/*.test.ts"],
+  browser: { include: ["tests/browser/*.test.ts"], keep: ["PRODUCT_TESTS"] },
+});
 ```
+
+After each test the real clock, the spies and the settings are back. A test may take three minutes, which only ends what hangs.
+A test with `.only` fails. A group can have a `globalSetup`, more `setup` files, and more `minutes`.
 
 - Sockets, names and datagrams only reach this computer and the host of `TEST_DATABASE_URL`. Whoever tries another one
   gets `ENETUNREACH`, and the test fails, even if the code hides the error. This also holds in workers and in Node
   programs that a test starts. Programs that are not Node are not blocked.
 - Keys, proxies, `GIT_*` and the settings of the product are gone from `process.env`. What a computer needs to work
   stays, and everything that begins with `TEST_`.
-- `guard(hooks, { keep: ["PRODUCT_TESTS"], allow: ["postgres"] })` keeps a setting, and reaches another host.
+- `keep: ["PRODUCT_TESTS"]` keeps a setting, and `allow: ["postgres"]` reaches another host. Without the shared setup,
+  both are for `guard({ afterEach, afterAll }, { keep, allow })`.
 - A test that is about the attempt itself asks `attempted()`, which gives what was tried and lets the test pass.
 
 ## What goes wrong outside
@@ -51,7 +57,8 @@ in, and 400 to 504. With `cut` and `half` it has done its work before the connec
 | | `listening`, `misbehaving`, `FAULTS` | a server of the test, and one that does everything wrong |
 | | `pretendStorage` | S3 |
 | | `pooled` | a pooler in transaction mode in front of Postgres |
-| | `freePort`, `until`, `atEnd` | ports, waiting for something, cleaning up in the right order |
+| | `freePort`, `until`, `atEnd`, `must` | ports, waiting for something, cleaning up in the right order, a value that has to be there |
+| `./vitest` | `tests` | the setup of Vitest |
 | `./effect` | `heard` | a log that fails the test when a job failed in the background and the test did not expect it |
 | | `sweep` | stops an action at each of its steps, does it again, and checks what is there |
 | `./browser` | `openBrowser`, `openTab` | a page that fails the test when its script fails or it asks for the internet |

@@ -322,6 +322,15 @@ describe("a product with the new tools", () => {
     assert.deepEqual(kept.overrides.at(-2), added);
     assert.ok(JSON.stringify(kept.overrides).includes("src/words.ts"));
   });
+  test('asks for a "key" only from pages of React, and not from those with the JSX of the Kit', () => {
+    using product = copy();
+    const settings = () => readFileSync(join(product.folder, ".oxlintrc.json"), "utf8");
+    for (const _ of [1, 2]) product.standard("--write");
+    assert.equal(settings().match(/"react\/jsx-key": "off"/g)?.length, 1);
+    product.edit("tsconfig.json", (text) => text.replace("@agent-kit/product/html", "react"));
+    product.standard("--write");
+    assert.doesNotMatch(settings(), /jsx-key/);
+  });
   test("judges each file by the closest line of the map, whatever is around it", () => {
     using product = copy();
     const inside = {

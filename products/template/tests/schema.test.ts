@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { test } from "node:test";
 import { Database } from "@agent-kit/database/effect";
 import { testLayer, testUrl } from "@agent-kit/database/effect/testing";
 import { Effect, Exit, Schema, type Scope } from "effect";
+import { test } from "vitest";
 import { rowsIn } from "../src/database.ts";
 import { STEPS } from "../src/schema.ts";
 

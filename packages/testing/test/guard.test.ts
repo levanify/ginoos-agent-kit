@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 
 const here = join(import.meta.dirname, "fixtures");
 const env = {
@@ -14,11 +14,34 @@ const env = {
 };
 // A run in a run would report to this one.
 const { NODE_TEST_CONTEXT: _, ...alone }: NodeJS.ProcessEnv = env;
-const run = (...words: string[]) =>
+const runIn = (folder: string, ...words: string[]) =>
   new Promise<string>((done) => {
-    const options = { cwd: here, env: alone, maxBuffer: 1e8 };
+    const options = { cwd: folder, env: alone, maxBuffer: 1e8 };
     execFile(process.execPath, words, options, (_error, out, errors) => done(out + errors));
   });
+
+const run = (...words: string[]) => runIn(here, ...words);
+/** What each test of Vitest came to. */
+async function resultsOf(t: TestContext, folder: string): Promise<Result[]> {
+  const into = await mkdtemp(join(tmpdir(), "agent-kit-testing-"));
+  t.after(() => rm(into, { recursive: true, force: true }));
+  const file = join(into, "out.json");
+  const said = await runIn(
+    folder,
+    join(here, "../../node_modules/vitest/vitest.mjs"),
+    ...["run", "--config=vitest.config.ts", "--reporter=json", `--outputFile=${file}`],
+  );
+  const text = await readFile(file, "utf8").catch(() => assert.fail(said));
+  const { testResults } = JSON.parse(text) as {
+    testResults: { assertionResults: { title: string; failureMessages: string[] }[] }[];
+  };
+  return testResults.flatMap(({ assertionResults }) =>
+    assertionResults.map(({ title, failureMessages }) => ({
+      name: title,
+      why: failureMessages.join("\n"),
+    })),
+  );
+}
 
 interface Result {
   readonly name: string;
@@ -45,24 +68,17 @@ test("with Node, whoever reaches out fails, also if it hides the error", async (
 });
 
 test("with Vitest, whoever reaches out fails, also if it hides the error", async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), "agent-kit-testing-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
-  const into = join(folder, "out.json");
-  const said = await run(
-    join(here, "../../node_modules/vitest/vitest.mjs"),
-    ...["run", "--config=vitest.config.ts", "--reporter=json", `--outputFile=${into}`],
-  );
-  const text = await readFile(into, "utf8").catch(() => assert.fail(said));
-  const { testResults } = JSON.parse(text) as {
-    testResults: { assertionResults: { title: string; failureMessages: string[] }[] }[];
-  };
-  judge(
-    testResults.flatMap(({ assertionResults }) =>
-      assertionResults.map(({ title, failureMessages }) => ({
-        name: title,
-        why: failureMessages.join("\n"),
-      })),
-    ),
-    text,
-  );
+  const results = await resultsOf(t, here);
+  judge(results, JSON.stringify(results));
+});
+
+test("the setup that products extend has the guard, and leaves nothing for the next test", async (t) => {
+  const results = await resultsOf(t, join(here, "shared"));
+  const why = Object.fromEntries(results.map((each) => [each.name, each.why]));
+  const names = Object.keys(why);
+  assert.equal(names.length, 6, names.join("\n"));
+  for (const name of names.filter((each) => each.startsWith("good: ")))
+    assert.equal(why[name], "", name);
+  assert.match(why["bad: reaches out and hides it"] ?? "", /This tried to reach service\.example/);
+  assert.match(why["bad: would switch off all others"] ?? "", /Unexpected \.only/);
 });

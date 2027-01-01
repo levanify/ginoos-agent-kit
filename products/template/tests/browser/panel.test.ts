@@ -4,10 +4,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
 import type { ToolCall } from "@agent-kit/product/testing";
+import { atEnd } from "@agent-kit/testing";
+import { openTab } from "@agent-kit/testing/browser";
+import { type TestContext, test } from "vitest";
 import { must, setup } from "../support.ts";
-import { openTab, showTool } from "./support.ts";
+import { showTool } from "./support.ts";
 
 /** `before` can answer a call in place of the server. "lost" is an answer that did not arrive. */
 async function open(
@@ -73,7 +75,7 @@ test("the panel is empty after access ended", async (t) => {
 
 test("pnpm try takes a picture of a panel and of the page", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "try-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  atEnd(t, () => rmSync(folder, { recursive: true, force: true }));
   for (const args of [["read_note"], []]) {
     const picture = join(folder, `${args.length}.png`);
     execFileSync("node", ["scripts/try.ts", ...args, "--as", "viewer", "--picture", picture], {
