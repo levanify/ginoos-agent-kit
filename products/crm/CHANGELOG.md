@@ -2,6 +2,7 @@
 
 - `compose.yaml` has a fixed name, `agent-crm-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 - Of two answers of Agent Access about the members, the newer one counts, also when the older one comes later.
+- When the connection to the database is lost for a moment, CRM answers 503 `unavailable`, and when somebody else is changing the same, 503 `busy`. Until now it was 500 `internal`, as for a mistake in CRM. Send a change again with the same key, and it is saved once. `conflict` with 409 is new as well.
 
 # v0.5.2 · The client does not wait without end
 

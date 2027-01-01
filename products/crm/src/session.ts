@@ -1,4 +1,5 @@
 /** Who asks, in which organization, and through what. Only src/people.ts makes one from a request. */
+import type { DatabaseError } from "@agent-kit/database/effect";
 import type { Entered as Let, Respond } from "@agent-kit/product/effect";
 import { Context, type Effect, Schema } from "effect";
 import type { AccessAway, Forbidden, SignedOut, Unauthorized } from "./errors.ts";
@@ -23,8 +24,8 @@ export interface Session {
 /** The one organization of a CRM that runs without Agent Access. */
 export const LOCAL = OrganizationId.make("local");
 
-/** Why somebody may not come in, or not any more. */
-export type Shut = Unauthorized | SignedOut | Forbidden | AccessAway;
+/** Why somebody may not come in, or not any more. Or nobody can tell, because the database does not answer. */
+export type Shut = Unauthorized | SignedOut | Forbidden | AccessAway | DatabaseError;
 /** Whoever sent a request. It is asked at each use, because access can end while a program runs. */
 export class Caller extends Context.Service<
   Caller,
@@ -33,7 +34,7 @@ export class Caller extends Context.Service<
     /** Who they are now, with what this connection lets them do. */
     readonly member: Effect.Effect<Member, Shut>;
   }
->()("crm/Caller") {}
+>()("agent-crm-sdk/session/Caller") {}
 
 export interface Entered extends Let<Caller> {
   readonly me: Me;
@@ -49,4 +50,4 @@ export class Door extends Context.Service<
     /** The member who asks. `Respond` tells an agent how to sign in. */
     readonly enter: (request: Request) => Effect.Effect<Entered, Shut | Respond>;
   }
->()("crm/Door") {}
+>()("agent-crm-sdk/session/Door") {}

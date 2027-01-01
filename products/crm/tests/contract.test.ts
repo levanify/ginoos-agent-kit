@@ -35,12 +35,14 @@ test("refusals keep their codes and statuses", () => {
     not_found: 404,
     unsupported: 405,
     stale: 409,
+    conflict: 409,
     key_reused: 409,
     key_withdrawn: 409,
     too_large: 413,
     not_json: 415,
     internal: 500,
     unavailable: 502,
+    busy: 503,
   });
 });
 
@@ -55,7 +57,10 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
   const { url, a, viewer } = await local(t);
   const ask = async (
     path: string,
-    { token = a.token, ...init }: RequestInit & { token?: string } = {},
+    {
+      token = a.token,
+      ...init
+    }: Omit<RequestInit, "headers"> & { token?: string; headers?: Record<string, string> } = {},
   ) => {
     const response = await fetch(url + path, {
       ...init,

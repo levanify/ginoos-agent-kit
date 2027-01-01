@@ -2,10 +2,44 @@
 import assert from "node:assert/strict";
 import { get } from "node:http";
 import { test } from "node:test";
+import { failOnce } from "@agent-kit/database/testing";
 import { type Filter, kinds } from "../src/client.ts";
 import { application } from "../src/http.ts";
 import { version } from "../src/version.ts";
 import { local } from "./crew.ts";
+
+test("when the database is away for a moment, the answer says so, and the same key saves it once", async (t) => {
+  const { url, a, api } = await local(t);
+  const write = async () => {
+    const answer = await fetch(`${url}/v1/companies`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${a.token}`,
+        "content-type": "application/json",
+        "idempotency-key": "once",
+      },
+      body: '{"name":"Lumen"}',
+    });
+    return { status: answer.status, ...(await answer.json()) };
+  };
+  failOnce(t, /INSERT INTO records/);
+  const first = await write();
+  assert.deepEqual([first.status, first.code], [503, "unavailable"]);
+  assert.match(first.error, /The database does not answer/);
+  // This time everything was saved, and only the answer was lost.
+  failOnce(t, /^COMMIT$/, { when: "after", nth: 2 });
+  assert.equal((await write()).status, 503);
+  const { status, id } = await write();
+  assert.equal(status, 200);
+  const { items } = await api.list("companies");
+  assert.deepEqual(
+    items.map((company) => company.id),
+    [id],
+  );
+  // The client has the code too, and not only that something is wrong.
+  failOnce(t, /FROM records/);
+  await assert.rejects(api.list("companies"), { code: "unavailable", status: 503 });
+});
 
 test("a list is narrowed by each filter, and says how many there are", async (t) => {
   const { api, a, b } = await local(t);
