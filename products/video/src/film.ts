@@ -68,41 +68,50 @@ export const projectFiles = Effect.fn("projectFiles")(function* <E>(
 /** For Chromium and FFmpeg to end. Without it, one that hangs would keep every later film waiting. */
 const longestEnd = "1 minute";
 /**
+ * HyperFrames with Chromium and FFmpeg. It films a folder, hears when nobody wants the film any more, and gives what
+ * went wrong, or null.
+ */
+export const HyperFrames = Context.Reference<
+  (project: string, out: string, stop: AbortSignal) => Promise<string | null>
+>("@agent-video/sdk/film/HyperFrames", {
+  defaultValue: () => (project, out, stop) =>
+    // Loaded only when somebody wants a film.
+    import("@hyperframes/producer").then(
+      ({ createConsoleLogger, createRenderJob, executeRenderJob }) => {
+        const job = createRenderJob({
+          ...{ fps: 24, quality: "standard", format: "mp4", workers: 1 },
+          logger: createConsoleLogger("warn"),
+        });
+        return executeRenderJob(job, project, out, undefined, stop).then(() =>
+          job.status === "complete" ? null : (job.error ?? "Incomplete render"),
+        );
+      },
+    ),
+});
+/**
  * Films a folder. Who does not want it any more waits until Chromium and FFmpeg are gone, because the renderer still
  * uses the folder until then.
  */
-const produce = (project: string, out: string) =>
-  Effect.gen(function* () {
-    const { createConsoleLogger, createRenderJob, executeRenderJob } = yield* using(
-      "HyperFrames",
-      () => import("@hyperframes/producer"),
+const produce = Effect.fnUntraced(function* (project: string, out: string) {
+  const film = yield* HyperFrames;
+  yield* Effect.callback<void, ToolFailed>((resume) => {
+    const stop = new AbortController();
+    const failed = (cause: unknown) => Effect.fail(new ToolFailed({ tool: "HyperFrames", cause }));
+    const ended = film(project, out, stop.signal).then(
+      (wrong) => resume(wrong === null ? Effect.void : failed(wrong)),
+      (cause: unknown) => resume(failed(cause)),
     );
-    const job = createRenderJob({
-      ...{ fps: 24, quality: "standard", format: "mp4", workers: 1 },
-      logger: createConsoleLogger("warn"),
+    const gone = Effect.callback<void>((resume) => {
+      stop.abort();
+      void ended.then(() => resume(Effect.void));
     });
-    yield* Effect.callback<void, ToolFailed>((resume) => {
-      const stop = new AbortController();
-      const failed = (cause: unknown) =>
-        Effect.fail(new ToolFailed({ tool: "HyperFrames", cause }));
-      const ended = executeRenderJob(job, project, out, undefined, stop.signal).then(
-        () =>
-          resume(
-            job.status === "complete" ? Effect.void : failed(job.error ?? "Incomplete render"),
-          ),
-        (cause) => resume(failed(cause)),
-      );
-      const gone = Effect.callback<void>((resume) => {
-        stop.abort();
-        void ended.then(() => resume(Effect.void));
-      });
-      return Effect.timeoutOrElse(Effect.interruptible(gone), {
-        duration: longestEnd,
-        orElse: () =>
-          Effect.logWarning("HyperFrames goes on, although nobody wants the film any more"),
-      });
+    return Effect.timeoutOrElse(Effect.interruptible(gone), {
+      duration: longestEnd,
+      orElse: () =>
+        Effect.logWarning("HyperFrames goes on, although nobody wants the film any more"),
     });
   });
+});
 
 export const renderVideo = Effect.fn("renderVideo")(function* <E>(
   v: Video,
