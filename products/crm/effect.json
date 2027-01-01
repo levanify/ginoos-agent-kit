@@ -197,6 +197,7 @@
             "options": {
               "diagnosticSeverity": {
                 "asyncFunction": "off",
+                "extendsNativeError": "off",
                 "newPromise": "off",
                 "cryptoRandomUUID": "off",
                 "globalConsole": "off",
@@ -213,10 +214,111 @@
             }
           },
           {
+            "include": ["evals/**/*", "scripts/**/*"],
+            "options": {
+              "diagnosticSeverity": {
+                "anyUnknownInErrorContext": "off",
+                "schemaClassMissingBrand": "off",
+                "unsafeEffectTypeAssertion": "off",
+                "effectTryWithoutCatch": "off",
+                "globalErrorInEffectCatch": "off",
+                "globalErrorInEffectFailure": "off",
+                "leakingRequirements": "off",
+                "preferUnsafeConstructor": "off",
+                "runEffectInsideEffect": "off",
+                "schemaSyncInEffect": "off",
+                "tryCatchInEffectGen": "off",
+                "unknownInEffectCatch": "off",
+                "abortControllerInEffect": "off",
+                "promiseAllInEffect": "off",
+                "promiseRaceInEffect": "off",
+                "missingConcurrencyOption": "off",
+                "effectFnOpportunity": "off",
+                "preferSchemaTaggedError": "off",
+                "processEnvInEffect": "off",
+                "globalConsoleInEffect": "off",
+                "globalFetchInEffect": "off",
+                "globalTimersInEffect": "off",
+                "globalRandomInEffect": "off",
+                "globalDateInEffect": "off",
+                "cryptoRandomUUIDInEffect": "off",
+                "strictEffectProvide": "off",
+                "extendsNativeError": "off",
+                "asyncFunction": "off",
+                "newPromise": "off",
+                "cryptoRandomUUID": "off",
+                "globalConsole": "off",
+                "globalDate": "off",
+                "globalFetch": "off",
+                "globalRandom": "off",
+                "globalTimers": "off",
+                "processEnv": "off",
+                "schemaSync": "off"
+              },
+              "allowedUnstableApis": [
+                "effect/testing",
+                "@effect/vitest",
+                "@effect/platform-node",
+                "@effect/platform-bun",
+                "effect/reactivity",
+                "@effect/atom-react"
+              ]
+            }
+          },
+          {
+            "include": ["tests/**/*"],
+            "options": {
+              "diagnosticSeverity": {
+                "anyUnknownInErrorContext": "off",
+                "schemaClassMissingBrand": "off",
+                "unsafeEffectTypeAssertion": "off",
+                "effectTryWithoutCatch": "off",
+                "globalErrorInEffectCatch": "off",
+                "globalErrorInEffectFailure": "off",
+                "leakingRequirements": "off",
+                "preferUnsafeConstructor": "off",
+                "runEffectInsideEffect": "off",
+                "schemaSyncInEffect": "off",
+                "tryCatchInEffectGen": "off",
+                "unknownInEffectCatch": "off",
+                "abortControllerInEffect": "off",
+                "promiseAllInEffect": "off",
+                "promiseRaceInEffect": "off",
+                "missingConcurrencyOption": "off",
+                "effectFnOpportunity": "off",
+                "preferSchemaTaggedError": "off",
+                "processEnvInEffect": "off",
+                "globalConsoleInEffect": "off",
+                "globalFetchInEffect": "off",
+                "globalTimersInEffect": "off",
+                "globalRandomInEffect": "off",
+                "globalDateInEffect": "off",
+                "cryptoRandomUUIDInEffect": "off",
+                "strictEffectProvide": "off",
+                "extendsNativeError": "off",
+                "asyncFunction": "off",
+                "newPromise": "off",
+                "cryptoRandomUUID": "off",
+                "globalConsole": "off",
+                "globalDate": "off",
+                "globalFetch": "off",
+                "globalRandom": "off",
+                "globalTimers": "off",
+                "processEnv": "off",
+                "schemaSync": "off"
+              },
+              "allowedUnstableApis": [
+                "effect/testing",
+                "@effect/vitest",
+                "@effect/platform-node",
+                "@effect/platform-bun",
+                "effect/reactivity",
+                "@effect/atom-react"
+              ]
+            }
+          },
+          {
             "include": [
-              "tests/**/*",
-              "evals/**/*",
-              "scripts/**/*",
               "**/test/**/*",
               "**/tests/**/*",
               "**/e2e/**/*",
@@ -274,7 +376,9 @@
                 "effect/testing",
                 "@effect/vitest",
                 "@effect/platform-node",
-                "@effect/platform-bun"
+                "@effect/platform-bun",
+                "effect/reactivity",
+                "@effect/atom-react"
               ]
             }
           }

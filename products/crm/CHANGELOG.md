@@ -1,18 +1,38 @@
-# Unreleased · Written with Effect
+# v0.5.0 · Written with Effect
 
-- Tools, endpoints, commands, pages and stored data are the same. Update and start, nothing else has to be done.
-- When the server is told to stop, a write that is running is saved, answered and reported to Agent Access first.
-- An import shows and saves the file that was chosen last, also when an earlier and larger one is read later.
-- **The log no longer holds what an unexpected error says, because that can be what people wrote.** It holds the kind of error and its place in the code.
-- Commands say what is wrong in one line, without the place in the code. Their words and exit codes are the same.
-- Wrong settings are named in one sentence. `CRM_ORIGIN`, `CRM_NAME` or `CRM_TOKEN` without a value count as not set.
-- A group of more than 100 MCP messages in one request is refused.
-- The page loads 210 kB instead of 107 kB, compressed.
+1 January 2027
+
+**Upgrade:** make a backup, stop CRM and start the new version. Nothing has to be set and the database does not change, so you can go back to v0.4.0 in the same way. With Agent Access, update that first: [v0.5.1](https://github.com/levanify/agent-access-sdk/releases/tag/v0.5.1) repairs a security fault. Then Agent Kit, then CRM.
+
+## What breaks, and what to do
+
+For people and agents, tools, endpoints, commands, pages and stored data are the same. These differ:
+
+- **The log no longer holds what an unexpected error says, because that can be what people wrote.** It holds the kind of error and its place in the code. If something of yours searches the log for such texts, search for the kind.
+- `CRM_ORIGIN`, `CRM_NAME` or `CRM_TOKEN` without a value count as not set. Wrong settings are named in one sentence.
+- A group of more than 100 MCP messages in one request is refused. Send smaller groups.
+- Some MCP calls that were wrong before get another refusal: a resource that does not exist has the code -32602 and not -32603, an empty group of messages gets 400 and not 202, and a tool call without a name gets a sentence.
 
 For programs that import the package:
 
-- `schemas`, `changes` and `filters` throw a `CrmError` with the code `invalid` and the list `issues`, and no longer a `ZodError`. `parse` and `safeParse` are what is left of Zod.
+- `schemas`, `changes` and `filters` throw a `CrmError` with the code `invalid` and the list `issues`, and no longer a `ZodError`. Catch `CrmError` instead. They are objects with only `parse` and `safeParse` now, so `extend`, `shape` and the rest of Zod are gone. Write a schema of your own where you used those.
+- An answer that is none of CRM, such as the 502 page of a proxy, is a `CrmError` with the code `internal`, its status and a sentence that people can read. Before, it was a `SyntaxError`. A refusal without a text says so.
+- A program that serves CRM itself and has closed the database gets the answer 503 with the code `closed`, and no longer 500 `internal`. The log has one line for each such request.
+
+## What is better
+
+- **With Agent Access:** a session in CRM that somebody kept from before the owner of an address proved that it is theirs ends at once, and not within two minutes. This comes with the client 0.5.1 of Agent Access.
+- When the server is told to stop, a write that is running is saved, answered and reported to Agent Access first.
+- An import shows and saves the file that was chosen last, also when an earlier and larger one is read later.
+- Commands say what is wrong in one line, without the place in the code. Their words and exit codes are the same.
 - New: `agent-crm-sdk/effect`, one call with typed refusals for programs on Effect. They need exactly `effect` 4.2.3.
+
+## Known limits
+
+- The page loads 210 kB instead of 107 kB, compressed.
+- Reading everything of an organization with 1,000 people took 21 ms in our measurement, and 13 ms before. Small answers take about as long as before.
+- Stopping waits eight seconds at most. A write that takes longer is cut off, and its answer does not say whether it was saved. Send it again with the same key.
+- The built-in database is still for one process at a time.
 
 # v0.4.0 · Postgres
 

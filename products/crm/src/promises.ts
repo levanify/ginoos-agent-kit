@@ -125,9 +125,13 @@ export class CrmClient {
     return Effect.runPromise(Effect.result(asked)).then((answer) => {
       if (Result.isSuccess(answer)) return answer.success;
       const { failure } = answer;
+      const { message, status } = failure;
+      if (failure._tag === "Refused")
+        throw new CrmError(failure.code, message, status);
       // What the network says is not ours, so it stays as it was thrown.
-      if (failure._tag === "NoAnswer") throw failure.cause;
-      throw new CrmError(failure.code, failure.message, failure.status);
+      if (status === undefined) throw failure.cause;
+      // Something that is no CRM can say 200 too, and that is no status of an error.
+      throw new CrmError("internal", message, status < 400 ? 500 : status);
     });
   }
   me() {

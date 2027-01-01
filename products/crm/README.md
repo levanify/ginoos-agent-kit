@@ -2,7 +2,7 @@
 
 Self-hosted CRM for investment and sales teams. Track people, companies, interactions, deals and follow-ups in the browser, from TypeScript, over HTTP or through MCP.
 
-**v0.4.0** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
+**v0.5.0** · [API and MCP guide](docs/integrations.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/plan.md) · [Market research](docs/research.md)
 
 ![Agent CRM daily workspace with sample data](docs/dashboard.png)
 
@@ -107,9 +107,11 @@ Verify records and permissions before switching. Restoring also restores earlier
 
 ## Upgrading
 
-**From v0.3.** Usually there is nothing to do. Stop every process that uses the database, copy the file `data/crm.sqlite`, and start v0.4. The first start moves everything into the folder `data/crm.sqlite.postgres` and compares each row. The old file stays as it was, and changes that are made from now on are not in it. If anything fails, nothing has moved, and the next start tries again.
+**From v0.4.** Make a backup, stop CRM and start the new version. The database does not change, so v0.4 can open it again. The [release notes](CHANGELOG.md) say what programs that import the package have to change.
 
-- To move to a Postgres server instead, set `DATABASE_URL` to an empty database and `SQLITE_FILE` to the old file for the first start. This works only before v0.4 has its own work in the folder, because the old file does not have it.
+**From v0.3.** Usually there is nothing to do. Stop every process that uses the database, copy the file `data/crm.sqlite`, and start the new version. The first start moves everything into the folder `data/crm.sqlite.postgres` and compares each row. The old file stays as it was, and changes that are made from now on are not in it. If anything fails, nothing has moved, and the next start tries again.
+
+- To move to a Postgres server instead, set `DATABASE_URL` to an empty database and `SQLITE_FILE` to the old file for the first start. This works only before the new version has its own work in the folder, because the old file does not have it.
 - With the built-in database, only one process can use it. An agent that used MCP over stdio beside the server connects to `/mcp` over HTTP instead.
 - To go back, start v0.3 with the old file. It has nothing that was written since.
 
