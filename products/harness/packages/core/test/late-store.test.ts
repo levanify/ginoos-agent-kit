@@ -30,16 +30,24 @@ function losingAnswerOf(matches: (body: LogEventBody) => boolean): Store {
 
 it.each([
   ["the end of the turn", "turn.ended", "completed"],
-  ["something else", "item.completed", "failed"],
+  ["the message", "user", "failed"],
+  ["something else", "assistant", "failed"],
 ] as const)(
   "misses and doubles nothing when %s was saved and the answer got lost",
-  async (_, type, status) => {
+  async (_, what, status) => {
     const { harness } = echo();
-    const store = losingAnswerOf((body) => body.type === type);
+    const store = losingAnswerOf((body) =>
+      body.type === "item.completed" && body.item.type === "message"
+        ? body.item.role === what
+        : body.type === what,
+    );
     const { engine } = engineWith([harness], {}, { store });
     const { id } = await engine.createConversation(me);
     const following = until(engine, id, "turn.ended");
-    await engine.send(id, { ...claude, text: "hi" });
+    const sent = engine.send(id, { ...claude, text: "hi" });
+    // Nobody can say that the message is saved, so it is not accepted.
+    if (what === "user") await expect(sent).rejects.toThrow(/terminated/);
+    else await sent;
     const seen = await following;
     await engine.idle(id);
     const log = await store.readLog(id, 0);

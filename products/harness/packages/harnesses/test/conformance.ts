@@ -151,6 +151,22 @@ export function conformance(harness: Harness, { workspace }: { workspace?: strin
       expect(await readdir(join(world.root, without, "workspace"))).toEqual([]);
     });
 
+    // With a sandbox nothing outlives its container.
+    it.runIf(!workspace)("leaves no command behind that goes on by itself", async () => {
+      const on = await conversation({ tools: "workspace" });
+      // A number that nobody else on this computer sleeps for.
+      const command = `sleep ${300 + Math.random()}`;
+      const text = `shell nohup ${command} > /dev/null 2>&1 & echo started`;
+      const events = await world.turn(on, id, text, { request: allow });
+      expect(toolsIn(events)).toMatchObject([{ status: "completed" }]);
+      await world.engine.deleteConversation(on);
+      const running = () =>
+        spawnSync("ps", ["-A", "-o", "args="], { encoding: "utf8" })
+          .stdout.split("\n")
+          .filter((line) => line.trim() === command);
+      await expect.poll(running).toEqual([]);
+    });
+
     it("asks before it writes a file, and says that it was a file", async () => {
       const on = await conversation({ tools: "workspace" });
       const path = join(workspace ?? join(world.root, on, "workspace"), "note.txt");
