@@ -65,9 +65,13 @@ export function inspect({ tools, resources, personal = false }: Offered): Invent
       wrong.push(`${tool.name} changes something, so no link can open it`);
     if (personal && (home || reference))
       wrong.push(`${tool.name} would show what is personal in shared work`);
-    const view = (tool._meta.ui as { resourceUri?: string } | undefined)?.resourceUri;
-    if (view !== undefined && !views.has(view))
-      wrong.push(`${tool.name} opens ${view}, which is not listed`);
+    const { ui } = tool._meta;
+    const view =
+      typeof ui === "object" && ui !== null && "resourceUri" in ui ? ui.resourceUri : undefined;
+    if (view !== undefined && !(typeof view === "string" && views.has(view)))
+      wrong.push(
+        `${tool.name} opens ${typeof view === "string" ? view : JSON.stringify(view)}, which is not listed`,
+      );
     if (Object.hasOwn(inventory, tool.name)) wrong.push(`${tool.name} is there twice`);
     inventory[tool.name] = {
       version: contract.actionVersion,
@@ -81,8 +85,8 @@ export function inspect({ tools, resources, personal = false }: Offered): Invent
   if (wrong.length) throw new Error(`Agent Kit cannot work with this:\n- ${wrong.join("\n- ")}`);
   return inventory;
 }
-const isHome = (tool: ToolLike) =>
-  (tool._meta?.kit as { home?: unknown } | undefined)?.home !== undefined;
+const isHome = ({ _meta: { kit } = {} }: ToolLike) =>
+  typeof kit === "object" && kit !== null && "home" in kit && kit.home !== undefined;
 
 /** What would break somebody who knows the earlier tools. */
 export function differences(before: Inventory, now: Inventory): string[] {
@@ -99,6 +103,7 @@ export function differences(before: Inventory, now: Inventory): string[] {
 /** For a test. `file` is committed. Throws with what to do. */
 export function checkContract(file: string, offered: Offered): void {
   const now = inspect(offered);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this function wrote the file
   const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Inventory) : {};
   const breaks = differences(before, now);
   if (breaks.length) throw new Error(`This breaks those who use it:\n- ${breaks.join("\n- ")}`);
@@ -140,6 +145,8 @@ export function checkTools(file: string, tools: readonly ToolLike[]): void {
     writeFileSync(file, `${JSON.stringify(tools, null, 2)}\n`);
     return;
   }
-  const found = toolDifferences(JSON.parse(readFileSync(file, "utf8")) as ToolLike[], tools);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this function wrote the file
+  const before = JSON.parse(readFileSync(file, "utf8")) as ToolLike[];
+  const found = toolDifferences(before, tools);
   if (found.length) throw new Error(`The tools are not as they were:\n- ${found.join("\n- ")}`);
 }

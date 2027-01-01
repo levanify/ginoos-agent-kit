@@ -10,17 +10,15 @@ await withSuite(19770, async (suite) => {
   const { world, owner, bob, org, person, products, add, connect, actions } = suite;
   const elsewhere = await organization(owner, "Elsewhere");
   await add("tables", async ({ origin, people }) => {
-    const { createTables, openStore } = await import(
-      "../products/tables/packages/server/src/index.ts"
-    );
+    const { createTables, openStore } =
+      await import("../products/tables/packages/server/src/index.ts");
     const database = await openStore({ url: "memory:" });
     const { app, close } = createTables({ people, database, origin });
     return { app, stop: close };
   });
   await add("whiteboard", async ({ origin, people }) => {
-    const { createWhiteboard } = await import(
-      "../products/whiteboard/packages/server/src/index.ts"
-    );
+    const { createWhiteboard } =
+      await import("../products/whiteboard/packages/server/src/index.ts");
     const { app, close } = await createWhiteboard({ people, database: "memory:", origin });
     return { app, stop: close };
   });

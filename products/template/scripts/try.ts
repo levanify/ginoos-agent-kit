@@ -17,7 +17,10 @@ import { listen, openTab, showTool } from "../tests/browser/support.ts";
 import { must } from "../tests/support.ts";
 
 const text = { type: "string" } as const;
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { as: text, picture: text } });
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { as: text, picture: text },
+});
 const [name, given = "{}"] = positionals;
 const { as = "owner", picture } = values;
 
@@ -40,8 +43,14 @@ const who = {
 const agents = Object.entries(who).map(([role, { id }]) => {
   return [role, people.allow(id, { organization: role === "stranger" ? other : studio })] as const;
 });
-const token = must(new Map<string, string>(agents).get(as), "--as owner, editor, viewer or stranger");
-const content = { title: "Plan for the launch", body: "Ask three customers\nWrite the announcement" };
+const token = must(
+  new Map<string, string>(agents).get(as),
+  "--as owner, editor, viewer or stranger",
+);
+const content = {
+  title: "Plan for the launch",
+  body: "Ask three customers\nWrite the announcement",
+};
 const { id: note } = await (await send(must(agents[0])[1], "POST", "/v1/notes", content)).json();
 for (const role of ["editor", "viewer"] as const) await share(note, who[role].in(studio), role);
 const page = pageOf(origin, studio, note);
@@ -51,7 +60,10 @@ if (name) {
   const { tools } = await client.listTools();
   const tool = tools.find((each) => each.name === name);
   if (!tool) throw Error(`Choose one of ${tools.map((each) => each.name).join(", ")}`);
-  const args = { ...(tool.inputSchema.required?.includes("note") && { note }), ...JSON.parse(given) };
+  const args = {
+    ...(tool.inputSchema.required?.includes("note") && { note }),
+    ...JSON.parse(given),
+  };
   if (picture) {
     const panel = await showTool(await openTab(t), client, name, args);
     await panel.locator("button, h1, h2").first().waitFor();
@@ -65,7 +77,8 @@ if (name) {
   await tab.goto(page, { waitUntil: "networkidle" });
   await tab.screenshot({ path: picture });
 } else {
-  for (const [role, key] of agents) console.log(`${role.padEnd(9)} ${origin}/as/${role}   agent key ${key}`);
+  for (const [role, key] of agents)
+    console.log(`${role.padEnd(9)} ${origin}/as/${role}   agent key ${key}`);
   console.log(`MCP       ${origin}/mcp\nStop it with Ctrl+C. Nothing is kept.`);
 }
 if (name || picture) for (const end of ends) await end();

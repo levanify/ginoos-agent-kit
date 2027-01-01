@@ -99,7 +99,7 @@ class Lease implements SqlConnection.Connection {
   readonly executeRaw = (text: string, values: ReadonlyArray<unknown>): Raw =>
     Effect.withFiber((fiber) => {
       const level = Context.getOrUndefined(fiber.context, this.shared.level);
-      // The only place where values without a type arrive: from the statements of Effect itself.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the only place where values without a type arrive: from the statements of Effect itself
       let given = values as readonly Value[];
       const ask = this.shared.asked<Answer | undefined>(
         (wait) => {
@@ -116,8 +116,10 @@ class Lease implements SqlConnection.Connection {
       const check = Effect.suspend(() =>
         level ? Effect.asVoid(SqlClient.activeTransactionConnection(level)) : Effect.void,
       );
-      const all: Raw = Effect.flatMap(ask, (answer) =>
-        answer ? Effect.succeed(answer) : Effect.andThen(check, all),
+      const all: Raw = Effect.filterOrElse(
+        ask,
+        (answer) => answer !== undefined,
+        () => Effect.andThen(check, all),
       );
       return all;
     });
@@ -260,6 +262,7 @@ export const clientOf = Effect.fnUntraced(function* (handle: Handle) {
     Effect.withFiber((fiber) => {
       const outside = fiber.getRef(Outside);
       if (outside?.handle !== handle) return afterCommit(work);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fiber has all that its work needs, and its type does not say so
       const context = Context.omit(level)(fiber.context) as Context.Context<
         Effect.Services<typeof work>
       >;

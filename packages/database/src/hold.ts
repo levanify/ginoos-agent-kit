@@ -20,7 +20,7 @@ export async function hold(folder: string): Promise<() => void> {
     lock.exec("BEGIN EXCLUSIVE");
   } catch (error) {
     lock.close();
-    if ((error as { errcode?: number }).errcode !== BUSY) throw error;
+    if (!(error instanceof Error && "errcode" in error && error.errcode === BUSY)) throw error;
     throw new Error(
       `The database in ${path} is in use by another process. Stop that one first, or use a Postgres server to share it.`,
       { cause: error },

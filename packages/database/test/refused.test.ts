@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { connect, createServer, type Socket } from "node:net";
 import { type TestContext, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { Cause, Exit } from "effect";
+import { Cause, Exit, Schema } from "effect";
 import pg from "pg";
 import { DatabaseUnavailable } from "../src/effect/index.ts";
 import { openDatabase } from "../src/index.ts";
@@ -23,7 +23,8 @@ async function gate(t: TestContext) {
     open.add(server);
     server.on("error", () => socket.destroy()).on("close", () => socket.destroy());
     socket.on("close", () => server.destroy());
-    socket.pipe(server).pipe(socket);
+    socket.pipe(server);
+    server.pipe(socket);
   };
   const at = { pass, door: pass, cutAll: () => {} };
   const front = createServer((socket) => {
@@ -48,6 +49,7 @@ async function gate(t: TestContext) {
 /** All connections are gone, as after ten quiet seconds. The first new one is cut, the others take a moment. */
 async function cutFirst(at: Awaited<ReturnType<typeof gate>>["at"]) {
   at.cutAll();
+  // oxlint-disable-next-line kit/no-real-wait -- the driver does not tell when it has noticed that its connections are gone
   await pause(200);
   let isFirst = true;
   at.door = (socket) => {
@@ -59,7 +61,7 @@ async function cutFirst(at: Awaited<ReturnType<typeof gate>>["at"]) {
 function assertNotSent(exit: Exit.Exit<unknown, unknown>) {
   assert(Exit.isFailure(exit));
   const error = Cause.squash(exit.cause);
-  assert(error instanceof DatabaseUnavailable);
+  assert(Schema.is(DatabaseUnavailable)(error));
   assert.equal(error.maybeSaved, false);
 }
 const failedOf = (all: PromiseSettledResult<unknown>[]) =>
@@ -106,12 +108,15 @@ test(
     const { at, url } = await gate(t);
     const app = await opened(t, { url, pool: 2, patience: "Infinity" });
     at.cutAll();
+    // oxlint-disable-next-line kit/no-real-wait -- the driver does not tell when it has noticed that its connections are gone
     await pause(200);
     at.door = () => {};
     const add = (title: string) => app.runPromiseExit(use((db) => db.run(ADD, [title])));
     const early = Promise.all(Array.from({ length: 8 }, () => add("early")));
+    // oxlint-disable-next-line kit/no-real-wait -- the driver counts its ten seconds on the real clock
     await pause(5000);
     const late = add("late");
+    // oxlint-disable-next-line kit/no-real-wait -- the driver counts its ten seconds on the real clock
     await pause(3000);
     // It answers again, but not to the attempts that are under way.
     at.door = at.pass;

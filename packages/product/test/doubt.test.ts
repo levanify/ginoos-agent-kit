@@ -1,7 +1,7 @@
 /** What the outside hears when nobody knows whether a change was saved. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Context, Effect, Logger, References } from "effect";
+import { Context, Effect, Logger, References, Schema } from "effect";
 import {
   action,
   actionRoutes,
@@ -23,7 +23,9 @@ test("after a mistake of ours nobody is told that nothing was changed", async ()
   const about = { description: "x", input: {}, answer: undescribed, errors: [] };
   const run = () =>
     Effect.andThen(
-      Effect.sync(() => void saved++),
+      Effect.sync(() => {
+        saved++;
+      }),
       Effect.die("a bug after it was saved"),
     );
   const outcomes: unknown[] = [];
@@ -140,7 +142,7 @@ test("a product with words of its own says them as they are, and with the refere
     const [status, body, reference] = await ask(quoted, path);
     const said = { code: "internal", said: `It broke. Quote ${reference}.` };
     assert.deepEqual([status, body], [500, said]);
-    assert.ok(seen.at(-1) instanceof Broken);
+    assert.ok(Schema.is(Broken)(seen.at(-1)));
   }
   assert.equal(quoted.message, "It broke. Quote {reference}.");
 });

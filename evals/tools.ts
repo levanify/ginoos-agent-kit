@@ -111,9 +111,9 @@ const scopes = ["read", "write", "publish"] as const;
 const open: object[] = [];
 const versions: string[] = [];
 for (const [handle, start] of Object.entries(products)) {
-  let app: App | undefined;
+  const running: { app?: App } = {};
   const origin = await listen(
-    (request) => app?.fetch(request) ?? new Response(null, { status: 503 }),
+    (request) => running.app?.fetch(request) ?? new Response(null, { status: 503 }),
   );
   const resource = `${origin}/mcp`;
   const pretend = pretendPeople({ origin, resource, scopes });
@@ -128,7 +128,7 @@ for (const [handle, start] of Object.entries(products)) {
   };
   const organization = people.organization("Team");
   const { id: person } = people.person("Ann", organization);
-  app = await start({ origin, people, person, organization });
+  running.app = await start({ origin, people, person, organization });
   const token = people.allow(person, { organization, scopes });
   const pass = { token, expiresAt: new Date(Date.now() + 600_000).toISOString() };
   open.push({ handle, name: handle, resource, personal, scopes, pass });

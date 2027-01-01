@@ -107,7 +107,7 @@ export const listTools = Effect.gen(function* () {
     .sort(([a], [b]) => a.localeCompare(b));
   const capabilities = createHash("sha256")
     .update(
-      JSON.stringify([visit.organization, visit.who.agent.id, policy], (key, value) =>
+      JSON.stringify([visit.organization, visit.who.agent.id, policy], (key, value: unknown) =>
         (key === "description" || key === "title") && typeof value === "string" ? undefined : value,
       ),
     )
@@ -117,7 +117,8 @@ export const listTools = Effect.gen(function* () {
 }).pipe((work) => observed("tools/list", work, ({ _meta }) => _meta.partial));
 
 export const listResources = Effect.gen(function* () {
-  const session = (yield* Sessions).of(yield* Visit);
+  const visit = yield* Visit;
+  const session = (yield* Sessions).of(visit);
   const { items, absent } = yield* session.collect((service) => service.resources);
   return { resources: [home, ...items], _meta: { partial: absent.length > 0 } };
 }).pipe((work) => observed("resources/list", work, ({ _meta }) => _meta.partial));
@@ -127,7 +128,8 @@ export const readResource = Effect.fn("readResource")(function* (given: unknown)
   const work = Effect.gen(function* () {
     if (uri === home.uri) return { contents: [homeView] };
     const target = routeView(uri);
-    const session = (yield* Sessions).of(yield* Visit);
+    const visit = yield* Visit;
+    const session = (yield* Sessions).of(visit);
     const service = target && (yield* session.connect(target.handle));
     const contents = service && (yield* service.read(uri, target.uri));
     if (!contents) return yield* notShared();
@@ -201,10 +203,8 @@ export const callTool = Effect.fn("callTool")(function* (given: unknown) {
     ? followLink(name, args, progress, noted)
     : forward(name, args, progress, noted);
   // Whoever asked went away. A write may have happened all the same.
-  return yield* Effect.onExit(work, (exit) =>
-    Exit.isSuccess(exit)
-      ? Effect.void
-      : noted(outcomeOf("unconfirmed", progress), brokenOff(exit.cause)),
+  return yield* Effect.onError(work, (cause) =>
+    noted(outcomeOf("unconfirmed", progress), brokenOff(cause)),
   );
 });
 
@@ -226,7 +226,7 @@ const followLink = Effect.fnUntraced(function* (
   }).pipe(
     Effect.catchTag("Unanswered", ({ outcome }) => {
       isDown = outcome === "unconfirmed";
-      return Effect.succeed(undefined);
+      return Effect.undefined;
     }),
   );
   yield* noted(result ? "ok" : isDown ? "failed" : "denied", name);

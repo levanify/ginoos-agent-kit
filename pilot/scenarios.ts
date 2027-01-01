@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Schema } from "effect";
-import type { Browser } from "../products/access/packages/core/test/support.ts";
 import { editText, panelEdit, picker, sitePreview } from "./editor.ts";
 
 interface Scenario {
@@ -10,7 +9,8 @@ interface Scenario {
   b: string;
   c: string;
   endpoint: string;
-  alice: Browser;
+  /** Somebody in a browser who is signed in. */
+  alice: { send(address: string): Promise<Response> };
   bobId: string;
   org: string;
   office: string;

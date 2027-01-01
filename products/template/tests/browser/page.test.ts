@@ -144,7 +144,8 @@ test("the note that was chosen last is shown, whichever answer comes last", asyn
   const late = tab.waitForResponse(`**/notes/${plan}/view`);
   go();
   await (await late).finished();
-  await tab.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  // The page handles what comes next after it.
+  await tab.evaluate(async () => (await fetch("/healthz")).text());
   assert.equal(await text.inputValue(), "In Other");
 });
 

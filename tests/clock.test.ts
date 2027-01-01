@@ -39,9 +39,10 @@ async function still(t: TestContext, services: Record<string, Handler>) {
   const pass = async (seconds: number, isReady: () => boolean) => {
     for (let i = 0; i < 400 && !isReady(); i++) await pause(25);
     assert.ok(isReady(), "It did not come to that");
-    // Between the request that a product got and the timer for it there is no waiting for anything else.
+    // oxlint-disable-next-line kit/no-real-wait -- between the request that a product got and the timer for it there is nothing to see
     await pause(250);
     await clock.runPromise(TestClock.adjust(`${seconds} seconds`));
+    // oxlint-disable-next-line kit/no-real-wait -- that nothing came of it can only be seen after a while
     await pause(100);
   };
   return { ask, send, pass, logs, recorded, reported };

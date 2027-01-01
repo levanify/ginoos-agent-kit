@@ -151,8 +151,10 @@ export function action<
       ? nothing
       : Schema.Struct(given.input as Fields);
   type Decoder = Schema.ConstraintDecoder<unknown>;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- inputs need no services, which `Definition` cannot say
   const decode = Schema.decodeUnknownEffect(input as Decoder, reading);
   type Encoder = Schema.ConstraintEncoder<unknown>;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- answers need no services, which `Definition` cannot say
   const encode = Schema.encodeUnknownEffect(given.answer as unknown as Encoder, reading);
   let schema: Readonly<Record<string, unknown>> | undefined;
   return {
@@ -168,6 +170,7 @@ export function action<
       const asked = yield* decode(raw).pipe(
         Effect.mapError((error): WrongInput => ({ _tag: "WrongInput", problems: explain(error) })),
       );
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the decoder of this very input made it
       const said = yield* given.run(asked as InputOf<I>);
       const { data, extras } = said instanceof Reply ? said : new Reply(said, {});
       const sent = yield* encode(data).pipe(

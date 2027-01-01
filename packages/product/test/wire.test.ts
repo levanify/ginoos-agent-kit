@@ -95,50 +95,44 @@ const say = (port: number, lines: string[]) =>
     socket.write(Buffer.from(lines.join("\r\n") + end, "latin1"));
   });
 
-test("what cannot be a request is refused, is not logged, and leaves the connection in order", async () => {
-  const log: unknown[] = [];
-  let stopping = 0;
-  const logger = Logger.layer([Logger.make(({ message }) => log.push(message))]);
-  const yes = () => Effect.succeed(Response.json("yes"));
-  const app = httpApp({
-    open: [route("GET", "/healthz", yes)],
-    routes: [
-      route(["GET", "POST"], "/a", yes),
-      route("GET", "/b/a", yes),
-      route("DELETE", "/b", yes),
-    ],
-    headers: { "x-content-type-options": "nosniff" },
-    refusals: { ...usualRefusals, json: ({ code }) => ({ refused: code }) },
-  });
-  const all = Effect.gen(function* () {
-    const { port } = yield* serve(app, { port: 0 });
-    for (const [status, requests] of Object.entries(asked))
-      for (const lines of requests) {
-        const got = yield* Effect.promise(() => say(port, lines));
-        const [first = "", second] = got.split(/(?=HTTP\/1\.1 )/);
-        assert.equal(first.slice(9, 12), status, `${lines.join(" | ")} got ${first}`);
-        assert.equal(first.split("\r\n", 1)[0], `HTTP/1.1 ${status} ${STATUS_CODES[status]}`);
-        const isOpen = !/^connection: close/im.test(first);
-        assert.equal(second?.slice(9, 12), isOpen ? "200" : undefined, lines.join(" | "));
-        if (status === "405") assert.match(first, /^allow: GET, POST, DELETE\r$/im);
-        // Node itself answers what it cannot read, and closes.
-        if (isOpen && (status === "400" || status === "405")) {
-          assert.match(first, /^x-content-type-options: nosniff\r$/m);
-          const code = status === "400" ? "invalid" : "wrong_method";
-          assert.ok(first.endsWith(`\r\n\r\n{"refused":"${code}"}`), first);
+test(
+  "what cannot be a request is refused, is not logged, and leaves the connection in order",
+  { timeout: 40_000 },
+  async () => {
+    const log: unknown[] = [];
+    const logger = Logger.layer([Logger.make(({ message }) => log.push(message))]);
+    const yes = () => Effect.succeed(Response.json("yes"));
+    const app = httpApp({
+      open: [route("GET", "/healthz", yes)],
+      routes: [
+        route(["GET", "POST"], "/a", yes),
+        route("GET", "/b/a", yes),
+        route("DELETE", "/b", yes),
+      ],
+      headers: { "x-content-type-options": "nosniff" },
+      refusals: { ...usualRefusals, json: ({ code }) => ({ refused: code }) },
+    });
+    const all = Effect.gen(function* () {
+      const { port } = yield* serve(app, { port: 0, lastAnswers: "1 minute" });
+      for (const [status, requests] of Object.entries(asked))
+        for (const lines of requests) {
+          const got = yield* Effect.promise(() => say(port, lines));
+          const [first = "", second] = got.split(/(?=HTTP\/1\.1 )/);
+          assert.equal(first.slice(9, 12), status, `${lines.join(" | ")} got ${first}`);
+          assert.equal(first.split("\r\n", 1)[0], `HTTP/1.1 ${status} ${STATUS_CODES[status]}`);
+          const isOpen = !/^connection: close/im.test(first);
+          assert.equal(second?.slice(9, 12), isOpen ? "200" : undefined, lines.join(" | "));
+          if (status === "405") assert.match(first, /^allow: GET, POST, DELETE\r$/im);
+          // Node itself answers what it cannot read, and closes.
+          if (isOpen && (status === "400" || status === "405")) {
+            assert.match(first, /^x-content-type-options: nosniff\r$/m);
+            const code = status === "400" ? "invalid" : "wrong_method";
+            assert.ok(first.endsWith(`\r\n\r\n{"refused":"${code}"}`), first);
+          }
         }
-      }
-  });
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      yield* all;
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          stopping = performance.now();
-        }),
-      );
-    }).pipe(Effect.scoped, Effect.provide(logger)),
-  );
-  assert.ok(performance.now() - stopping < 2_000, "A connection was left open");
-  assert.deepEqual(log, []);
-});
+    });
+    // With a connection left open it would wait for that one, for a minute.
+    await Effect.runPromise(all.pipe(Effect.scoped, Effect.provide(logger)));
+    assert.deepEqual(log, []);
+  },
+);

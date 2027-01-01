@@ -40,18 +40,29 @@ function tell(message: Message) {
   for (const wanted of allWanted) void perform(wanted);
 }
 
+/** What every refusal says. */
+interface Refusal {
+  readonly error: { readonly message: string; readonly code: string };
+}
 async function call<Answer>(path: string, input?: object): Promise<Answer> {
   const response = await fetch(`/api/${path}`, {
     method: input ? "POST" : "GET",
     ...(input && { body: JSON.stringify(input) }),
   });
-  const answer = await response.json();
-  if (!response.ok) throw Error(answer.error.message, { cause: answer.error.code });
-  return answer;
+  const answer: unknown = await response.json();
+  if (!response.ok) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server writes every refusal like this
+    const { error } = answer as Refusal;
+    throw Error(error.message, { cause: error.code });
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the server made it with the schema of the action
+  return answer as Answer;
 }
 const within = (path: string) => `${encodeURIComponent(model.organization)}/${path}`;
 const problemOf = (error: unknown): Problem =>
-  error instanceof Error ? { message: error.message, code: error.cause } : { message: String(error) };
+  error instanceof Error
+    ? { message: error.message, code: error.cause }
+    : { message: String(error) };
 
 async function perform(wanted: Wanted) {
   try {
@@ -64,7 +75,9 @@ async function done(wanted: Wanted) {
   switch (wanted.do) {
     case "list": {
       const { text, after } = wanted;
-      const found = await call<Model["found"]>(within(`notes?${new URLSearchParams({ text, after })}`));
+      const found = await call<Model["found"]>(
+        within(`notes?${new URLSearchParams({ text, after })}`),
+      );
       return tell({ is: "listed", wanted, found });
     }
     case "view": {
@@ -77,11 +90,19 @@ async function done(wanted: Wanted) {
     }
     case "write": {
       const { id, what, input } = wanted;
-      return tell({ is: "written", wanted, saved: await call<Note>(within(`notes/${id}/${what}`), input) });
+      return tell({
+        is: "written",
+        wanted,
+        saved: await call<Note>(within(`notes/${id}/${what}`), input),
+      });
     }
     case "address": {
       const { organization } = model;
-      return history.replaceState(null, "", `?${new URLSearchParams({ organization, note: wanted.id })}`);
+      return history.replaceState(
+        null,
+        "",
+        `?${new URLSearchParams({ organization, note: wanted.id })}`,
+      );
     }
     case "select title":
       return title.select();
@@ -104,7 +125,11 @@ function item(...parts: (Node | string)[]) {
 function draw(now: Model, before: Model) {
   if (now.status !== before.status) drawStatus(now.status);
   if (now.me && now.me !== before.me) drawMe(now.me, now.organization);
-  if (now.found !== before.found || now.drafts.size !== before.drafts.size || now.open !== before.open)
+  if (
+    now.found !== before.found ||
+    now.drafts.size !== before.drafts.size ||
+    now.open !== before.open
+  )
     drawList(now);
   if (now.open && now.open !== before.open) drawOpen(now.open, now.organization);
   save.disabled = now.saving;
@@ -125,7 +150,10 @@ function drawList({ found: { notes, next }, after, drafts, open }: Model) {
   newest.hidden = !after;
   older.hidden = next === null;
   const items = notes.map(({ id, title }) => {
-    const choose = button(drafts.has(id) ? `${title} · not saved` : title, () => ({ is: "chosen", id }));
+    const choose = button(drafts.has(id) ? `${title} · not saved` : title, () => ({
+      is: "chosen",
+      id,
+    }));
     choose.setAttribute("aria-current", String(id === open?.id));
     return item(choose);
   });
@@ -167,7 +195,9 @@ element("new", HTMLButtonElement).addEventListener("click", () =>
   tell({ is: "create", changeId: crypto.randomUUID() }),
 );
 for (const field of [title, body])
-  field.addEventListener("input", () => tell({ is: "typed", title: title.value, body: body.value }));
+  field.addEventListener("input", () =>
+    tell({ is: "typed", title: title.value, body: body.value }),
+  );
 editor.addEventListener("submit", (event) => {
   event.preventDefault();
   tell({ is: "save" });

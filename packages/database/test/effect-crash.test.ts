@@ -29,6 +29,7 @@ async function killed(args: string[], isEnough: (said: string[]) => boolean, aft
     });
     child.once("exit", () => fail(new Error("It ended by itself")));
   });
+  // oxlint-disable-next-line kit/no-real-wait -- it has to be killed at any moment, also where no line tells of it
   await pause(after);
   child.kill("SIGKILL");
   assert.deepEqual(await ended, [null, "SIGKILL"]);

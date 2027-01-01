@@ -155,14 +155,16 @@ test("Operators see the code of a refusal, and not its words", async (t) => {
 test("A stopping server finishes the edit it has started", async (t) => {
   let arrived = () => {};
   const started = new Promise<void>((done) => (arrived = done));
+  let save = () => {};
+  const mayEnd = new Promise<void>((done) => (save = done));
   const { env } = await kit(t, {
     tables: product([editBase], async () => {
       arrived();
-      await new Promise((done) => setTimeout(done, 700));
+      await mayEnd;
       return reply(text("saved"));
     }),
   });
-  const { child, origin } = await program(t, env);
+  const { child, origin, isShut } = await program(t, env);
   const exited = once(child, "exit");
   const edit = fetch(`${origin}/mcp`, {
     method: "POST",
@@ -180,6 +182,8 @@ test("A stopping server finishes the edit it has started", async (t) => {
   });
   await started;
   child.kill("SIGTERM");
+  await isShut();
+  save();
   assert.match(await (await edit).text(), /saved/);
   assert.deepEqual(await exited, [0, null]);
 });

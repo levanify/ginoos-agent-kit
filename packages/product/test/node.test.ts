@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import {
   Context,
   Deferred,
@@ -33,29 +34,32 @@ import { app, Notes, stored } from "./notes.ts";
 const context = Context.make(Notes, stored);
 const signedIn = { authorization: "Bearer write", "content-type": "application/json" };
 
-test("a server on Node answers, streams until it stops, and then ends", async () => {
-  const scope = Scope.makeUnsafe();
-  const { port } = await Effect.runPromiseWith(context)(
-    Scope.provide(serve(app, { port: 0 }), scope),
-  );
-  const url = `http://127.0.0.1:${port}`;
-  assert.deepEqual(await (await fetch(`${url}/healthz`)).json(), { ok: true });
-  const echo = await fetch(`${url}/echo`, { method: "POST", headers: signedIn, body: "héé" });
-  assert.equal(await echo.text(), "héé");
-  const live = await fetch(`${url}/live`);
-  assert.equal(live.headers.get("content-type"), "text/event-stream");
-  let text = "";
-  const began = performance.now();
-  const reading = (async () => {
-    for await (const part of live.body ?? []) text += new TextDecoder().decode(part);
-  })();
-  while (!text) await new Promise((resolve) => setTimeout(resolve, 5));
-  await Effect.runPromise(Scope.close(scope, Exit.void));
-  await reading;
-  assert.match(text, /^:\n\ndata: a\ndata: b\n\n/);
-  assert.ok(performance.now() - began < 2_000);
-  await assert.rejects(fetch(`${url}/healthz`));
-});
+test(
+  "a server on Node answers, streams until it stops, and then ends",
+  { timeout: 30_000 },
+  async () => {
+    const scope = Scope.makeUnsafe();
+    const { port } = await Effect.runPromiseWith(context)(
+      // It ends because all is done, and not because its time is over.
+      Scope.provide(serve(app, { port: 0, lastAnswers: "1 minute" }), scope),
+    );
+    const url = `http://127.0.0.1:${port}`;
+    assert.deepEqual(await (await fetch(`${url}/healthz`)).json(), { ok: true });
+    const echo = await fetch(`${url}/echo`, { method: "POST", headers: signedIn, body: "héé" });
+    assert.equal(await echo.text(), "héé");
+    const live = await fetch(`${url}/live`);
+    assert.equal(live.headers.get("content-type"), "text/event-stream");
+    let text = "";
+    const reading = (async () => {
+      for await (const part of live.body ?? []) text += new TextDecoder().decode(part);
+    })();
+    while (!text) await new Promise((resolve) => setTimeout(resolve, 5));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    await reading;
+    assert.match(text, /^:\n\ndata: a\ndata: b\n\n/);
+    await assert.rejects(fetch(`${url}/healthz`));
+  },
+);
 
 /** What the `EventSource` of Node hears, until it heard `end`. */
 const listener = `
@@ -141,7 +145,7 @@ for (const isBeating of [false, true])
       });
       assert.equal(heard, "open\n");
       Queue.offerAllUnsafe(queue, [{ data: "1" }, { event: "named", id: "7", data: "2\n3" }]);
-      // So that some beats come between them.
+      // oxlint-disable-next-line kit/no-real-wait -- some beats come between them, and an `EventSource` does not tell of those
       await new Promise((resolve) => setTimeout(resolve, 150));
       Queue.offerAllUnsafe(queue, [{ event: "end", data: "4" }]);
       await once(own, "close");
@@ -201,7 +205,7 @@ test("an answer says how long it is, and a stream goes out as it comes", async (
     let at = 0;
     const pull = async (to: ReadableStreamDefaultController<Uint8Array>) => {
       at += 1;
-      if (at > 1) await new Promise((resolve) => setTimeout(resolve, 30));
+      if (at > 1) await nextTurn();
       if (at < 5) to.enqueue(new Uint8Array(3).fill(at));
       else await last(to);
     };

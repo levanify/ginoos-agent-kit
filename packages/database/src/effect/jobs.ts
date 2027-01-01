@@ -159,7 +159,7 @@ const isTryFailed = Schema.is(TryFailed);
 const Dead = Schema.Struct({
   job: Schema.String,
   id: Schema.String,
-  tries: Schema.Number,
+  tries: Schema.Finite,
   at: Schema.Date,
   why: Schema.String,
   call: Schema.NullOr(Schema.String),
@@ -182,7 +182,7 @@ const CALL = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const callNow = Effect.map(References.CurrentLogAnnotations, ({ trace }) =>
   typeof trace === "string" && CALL.test(trace) ? trace : undefined,
 );
-const Untold = Schema.Struct({ ...Dead.fields, sequence: Schema.Number, element: Schema.String });
+const Untold = Schema.Struct({ ...Dead.fields, sequence: Schema.Finite, element: Schema.String });
 
 /** A failure of the queue is always one of the database under it. */
 const ofDatabase = (error: PersistedQueue.PersistedQueueError | Schema.SchemaError) => {
@@ -202,12 +202,9 @@ const queueOf = <Payload>({ name, payload, tries, wait }: Job<Payload>) =>
     ...(wait && { retrySchedule: wait }),
   });
 
-export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/database/Jobs") {
+export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/database/effect/jobs") {
   /** Needs `JOBS_STEP` among the steps of the product. */
-  static readonly layer = ({
-    keepDone,
-    keepDead,
-  }: JobsOptions = {}): Layer.Layer<
+  static readonly layer = ({ keepDone, keepDead }: JobsOptions = {}): Layer.Layer<
     Jobs | PersistedQueue.PersistedQueueFactory,
     never,
     Database | SqlClient.SqlClient
@@ -367,7 +364,7 @@ export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/datab
         // One that cannot be noted stays for the next round, and does not hold up those after it.
         const tellAll = Effect.gen(function* () {
           let place = 0;
-          for (let before = -1; before !== place; ) {
+          for (let before = -1; before !== place;) {
             before = place;
             const about: Record<string, string> = { job: job.name };
             yield* tell(place, (found, id) => {

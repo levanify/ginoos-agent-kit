@@ -2,7 +2,7 @@ window.attachPanel = ({ html, args, result }) => {
   const frame = document.querySelector("iframe");
   window.messages = [];
   const post = (data) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...data }, "*");
-  window.addEventListener("message", async (e) => {
+  window.addEventListener("message", (e) => {
     if (e.source !== frame.contentWindow || e.data?.jsonrpc !== "2.0") return;
     const { method, id, params } = e.data;
     if (method === "ui/initialize")
@@ -26,12 +26,10 @@ window.attachPanel = ({ html, args, result }) => {
       });
       post({ method: "ui/notifications/tool-result", params: result });
     } else if (method === "tools/call") {
-      const result = await window.runTool(params);
-      post(
-        result === "lost"
-          ? { id, error: { code: -32000, message: "Not delivered" } }
-          : { id, result },
-      );
+      void window.runTool(params).then((answer) => {
+        if (answer === "lost") post({ id, error: { code: -32000, message: "Not delivered" } });
+        else post({ id, result: answer });
+      });
     } else if (method === "ui/notifications/size-changed") {
       // As a chat that shows the panel between two messages.
       if (frame.dataset.fits) frame.style.height = `${params.height}px`;

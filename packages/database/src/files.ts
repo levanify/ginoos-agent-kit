@@ -135,12 +135,17 @@ export function openFiles(db: Database, bucket?: Bucket): Files {
   };
 }
 
+/** What `fetch` takes. It refuses memory that threads share. */
+const sendable = (bytes: Uint8Array) => (isOfOneThread(bytes) ? bytes : new Uint8Array(bytes));
+const isOfOneThread = (bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer;
+
 export type Method = "PUT" | "GET" | "DELETE";
 /** Asks once. The caller says what happens when the storage is busy. */
 export function asker({ url, ...keys }: Bucket) {
   const client = new AwsClient({ ...keys, service: "s3" });
   return async (method: Method, object: string, signal: AbortSignal, bytes?: Uint8Array) => {
-    const body = bytes && { body: bytes as Uint8Array<ArrayBuffer> };
+    const body = bytes && { body: sendable(bytes) };
     const response = await fetch(await client.sign(`${url}/${object}`, { method, ...body }), {
       signal,
     });
@@ -159,7 +164,7 @@ function sender({ url, ...keys }: Bucket) {
   return async (method: Method, object: string, bytes?: Uint8Array) => {
     const response = await client.fetch(`${url}/${object}`, {
       method,
-      ...(bytes && { body: bytes as Uint8Array<ArrayBuffer> }),
+      ...(bytes && { body: sendable(bytes) }),
       signal: AbortSignal.timeout(60_000),
     });
     if (response.ok || (method === "DELETE" && response.status === 404)) {

@@ -25,7 +25,11 @@
       "kind": "actions",
       "holds": "something that people or agents can do. MCP, HTTP and OpenAPI are made from it"
     },
-    { "path": "src/sharing.ts", "kind": "actions", "holds": "what only a person can do, on the page" },
+    {
+      "path": "src/sharing.ts",
+      "kind": "actions",
+      "holds": "what only a person can do, on the page"
+    },
     {
       "path": "src/mcp.ts",
       "kind": "edge",

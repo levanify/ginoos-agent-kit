@@ -247,7 +247,7 @@ function watch(read, show) {
   const next = (time) => {
     pause = time;
     clearTimeout(timer);
-    if (active) timer = setTimeout(check, time + Math.floor(Math.random() * 300));
+    if (active) timer = setTimeout(() => void check(), time + Math.floor(Math.random() * 300));
   };
   async function check() {
     if (document.hidden || !seen) return;

@@ -186,9 +186,9 @@ export interface VisitShape {
   readonly until: number;
   readonly note: (entry: Entry) => Effect.Effect<void>;
 }
-export class Visit extends Context.Service<Visit, VisitShape>()("kit/Visit") {}
+export class Visit extends Context.Service<Visit, VisitShape>()("@agent-kit/server/model/Visit") {}
 /** Where the operator reads what happened. */
 export class Journal extends Context.Service<
   Journal,
   { readonly write: (entry: Entry) => Effect.Effect<void> }
->()("kit/Journal") {}
+>()("@agent-kit/server/model/Journal") {}
