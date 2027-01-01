@@ -1,6 +1,6 @@
 /** Runs one turn: starts or finds the process, tells it the message, and saves how it ended. */
 import { isRefusal, newId } from "@agent-kit/product/effect";
-import { Cause, DateTime, Effect, Exit, FiberSet, Schedule, type Scope } from "effect";
+import { Cause, DateTime, Deferred, Effect, Exit, FiberSet, Schedule, type Scope } from "effect";
 import type {
   Credential,
   Effort,
@@ -42,6 +42,8 @@ export type Plan = {
   model: string;
   effort: Effort | undefined;
   settle: Settle | undefined;
+  /** Told once whether the message is saved, which is what whoever sent it waits for. */
+  accepted: Deferred.Deferred<void, PartFailed>;
 };
 
 export const nothing: Usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
@@ -109,13 +111,12 @@ export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image
       : Effect.raceFirst(session.run(prompt, turn.context), abandoned);
   };
 
-  /** What the native session made of the message, and what it has seen by then. */
-  const talk = Effect.fnUntraced(function* (plan: Plan) {
-    const { turn, harness, credential, message, model, effort } = plan;
-    const { conversation, servers } = turn;
+  /** From here on the message is in the log, whatever happens to its turn. */
+  const accept = Effect.fnUntraced(function* ({ turn, harness, message, model, effort }: Plan) {
+    const { conversation } = turn;
     const { text, images = [], context } = message;
-    const binding = yield* store.getBinding(conversation.id, harness.id);
     turn.log({ type: "turn.started", harness: harness.id, model, ...(effort && { effort }) });
+    yield* turn.saved;
     const refs = yield* Effect.forEach(
       images,
       (one) =>
@@ -132,11 +133,20 @@ export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image
       ...(context && { context }),
     };
     turn.complete(said, "completed");
+    yield* turn.saved;
+  });
+
+  /** What the native session made of the message, and what it has seen by then. */
+  const talk = Effect.fnUntraced(function* (plan: Plan) {
+    const { turn, harness, credential, message, model, effort } = plan;
+    const { conversation, servers } = turn;
+    const { text, images = [], context } = message;
     yield* store.updateConversation(conversation.id, {
       updatedAt: yield* now,
       ...(!conversation.title && { title: titleFrom(text) || "Image" }),
     });
 
+    const binding = yield* store.getBinding(conversation.id, harness.id);
     const fingerprint = yield* hash([
       credential,
       conversation.instructions,
@@ -176,21 +186,26 @@ export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image
   });
 
   const run = Effect.fnUntraced(function* (plan: Plan) {
-    const { turn, harness, settle } = plan;
+    const { turn, harness, settle, accepted } = plan;
     const { conversation } = turn;
     // At once too, so that `mayGoOn` hears of the owner while they are there.
     const watch = Effect.repeat(ownerLeft(turn), Schedule.fixed(OWNER_CHECK_MS));
-    const told = yield* Effect.exit(
-      Effect.scoped(Effect.andThen(Effect.forkScoped(watch), talk(plan))),
-    );
+    let isAccepted = false;
+    const accepting = Effect.onExit(accept(plan), (saved) => {
+      isAccepted = Exit.isSuccess(saved);
+      if (!isAccepted) turn.stop("unsaved");
+      return Deferred.done(accepted, saved);
+    });
+    const talking = Effect.scoped(Effect.andThen(Effect.forkScoped(watch), talk(plan)));
+    const told = yield* Effect.exit(Effect.andThen(accepting, talking));
     const stopped = () => stopResult(turn.stopReason());
     const talked = Exit.isSuccess(told) ? told.value : undefined;
     const outcome: TurnOutcome = Exit.isSuccess(told)
       ? (told.value?.outcome ?? { result: { status: "interrupted" }, usage: null })
       : { result: stopped() ?? (yield* failureOf(conversation.id, told.cause)), usage: null };
     const result = stopped() ?? outcome.result;
-    // A process that failed, or that did not even stop, is not used again.
-    if (result.status === "failed" || (Exit.isSuccess(told) && !talked))
+    // A process that failed, or that did not even stop, is not used again. One that heard nothing did not fail.
+    if (isAccepted && (result.status === "failed" || (Exit.isSuccess(told) && !talked)))
       yield* sessions.close(conversation.id);
     yield* Effect.gen(function* () {
       const { seq } = yield* turn.end(result, outcome.usage);

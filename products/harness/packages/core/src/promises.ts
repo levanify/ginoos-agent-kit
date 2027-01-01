@@ -368,7 +368,7 @@ export class Engine {
   deleteConversation(id: string): Promise<void> {
     return this.#run(this.#engine.deleteConversation(id));
   }
-  /** Starts a turn and returns at once. Follow it with `events`. */
+  /** Starts a turn and returns as soon as the message is saved. Follow it with `events`. */
   send(conversationId: string, message: contracts.Message): Promise<{ turnId: string }> {
     return this.#run(this.#engine.send(conversationId, message));
   }

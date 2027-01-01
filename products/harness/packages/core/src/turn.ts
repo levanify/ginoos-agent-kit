@@ -3,7 +3,7 @@
  * every item completed, every request resolved and exactly one `turn.ended`.
  */
 import { newId } from "@agent-kit/product/effect";
-import { Clock, Deferred, Effect, Exit, Queue, Schedule, Semaphore } from "effect";
+import { Cause, Clock, Deferred, Effect, Exit, Queue, Schedule, Semaphore } from "effect";
 import type {
   Answer,
   Conversation,
@@ -20,17 +20,22 @@ import type {
   TurnResult,
   Usage,
 } from "./contracts.ts";
-import { Conflict, Invalid, type PartFailed, TurnStopped } from "./errors.ts";
+import { Conflict, Invalid, PartFailed, TurnStopped } from "./errors.ts";
 import { withDelta } from "./events.ts";
 import { type ApprovalRecord, Host, type McpServer, Store, type TurnContext } from "./parts.ts";
 import { isAllowed, scopeOf, titleOf } from "./policy.ts";
-import { type StopReason, unsaved } from "./results.ts";
+import { kindOf, type StopReason, unsaved } from "./results.ts";
 
-/** Between tries to save the end of a turn. Without that event the turn runs for ever in every client. */
+/**
+ * Between tries to save the end of a turn. Without that event the turn runs for ever in every client, so they go on
+ * until it is saved.
+ */
 const AGAIN = Schedule.min([
   Schedule.exponential("100 millis", 4.5),
   Schedule.spaced("10 seconds"),
-]).pipe(Schedule.upTo({ times: 4 }));
+]);
+/** How long a server that stops still tries. The next one ends what is left open. */
+const LAST_TRIES = "10 seconds";
 
 const isSame = (one: ToolCall, other: ToolCall) =>
   one.server === other.server &&
@@ -53,11 +58,13 @@ type Given = {
   servers: readonly McpServer[];
   publish: (event: HarnessEvent) => void;
   limits: { silentTurnMs: number; turnMs: number };
+  /** Done when the server begins to stop. */
+  closing: Effect.Effect<void>;
 };
 
 /** It runs for as long as the scope, which its owner closes after `end`. */
 export const makeTurn = Effect.fnUntraced(function* (given: Given) {
-  const { id, harness, conversation, servers, publish, limits } = given;
+  const { id, harness, conversation, servers, publish, limits, closing } = given;
   const store = yield* Store;
   const host = yield* Host;
   const clock = yield* Clock.Clock;
@@ -75,7 +82,8 @@ export const makeTurn = Effect.fnUntraced(function* (given: Given) {
   const allowing = Semaphore.makeUnsafe(1);
   const stopped = Deferred.makeUnsafe<void>();
   let stopReason: StopReason | undefined;
-  let isUnsaved = false;
+  /** Why an event of it could not be saved. */
+  let unsavedBy: Cause.Cause<PartFailed> | undefined;
   let isEnded = false;
   /** The harness has done something, so a model was used. */
   let hasBegun = false;
@@ -253,7 +261,7 @@ export const makeTurn = Effect.fnUntraced(function* (given: Given) {
     Effect.flatMap(Effect.exit),
     Effect.flatMap((exit) => {
       if (Exit.isSuccess(exit)) return Effect.void;
-      isUnsaved = true;
+      unsavedBy ??= exit.cause;
       stop("unsaved");
       return Effect.logError("An event could not be saved.", exit.cause);
     }),
@@ -277,11 +285,26 @@ export const makeTurn = Effect.fnUntraced(function* (given: Given) {
   });
   yield* Effect.forkScoped(listen);
 
+  /** Over when it is saved, or when the conversation is gone. Nobody waits for an end there. */
+  const isDone = Effect.fnUntraced(function* (tried: Exit.Exit<LogEvent, PartFailed>) {
+    if (Exit.isSuccess(tried)) return true;
+    yield* Effect.logError(
+      `The end of a turn in conversation ${conversation.id} is not saved yet: ${kindOf(Cause.squash(tried.cause))}`,
+    );
+    const found = yield* Effect.exit(store.getConversation(conversation.id));
+    return Exit.isSuccess(found) && !found.value;
+  });
+
   return {
     ...{ id, harness, conversation, servers, context, unsettled, log, complete, stop },
     /** Done when the turn is to end early. */
     stopped: Deferred.await(stopped),
     stopReason: () => stopReason,
+    /** Done when all until now is saved. Fails when something of the turn was not. */
+    saved: Effect.andThen(
+      settled,
+      Effect.suspend(() => (unsavedBy ? Effect.failCause(unsavedBy) : Effect.void)),
+    ),
     hasBegun: () => hasBegun,
     /** Nothing can happen in it any more. Its last events may still be on their way to the database. */
     isEnded: () => isEnded,
@@ -339,13 +362,25 @@ export const makeTurn = Effect.fnUntraced(function* (given: Given) {
       );
       // From here on, whatever a harness still says comes too late.
       isEnded = true;
-      yield* settled;
-      // Whoever changes the settings next must find it saved.
-      yield* allowing.withPermit(Effect.void);
       const last: Effect.Effect<LogEvent, PartFailed> = Effect.suspend(() =>
-        save({ type: "turn.ended", result: isUnsaved ? unsaved : result, usage }),
+        save({ type: "turn.ended", result: unsavedBy ? unsaved : result, usage }),
       );
-      return yield* Effect.retry(last, AGAIN);
+      const saving = Effect.gen(function* () {
+        yield* settled;
+        // Whoever changes the settings next must find it saved.
+        yield* allowing.withPermit(Effect.void);
+        // Also after what is unexpected: it may be over by the next try.
+        return yield* yield* Effect.repeat(Effect.exit(last), { schedule: AGAIN, until: isDone });
+      });
+      const gaveUp = Effect.gen(function* () {
+        yield* closing;
+        yield* Effect.sleep(LAST_TRIES);
+        return yield* new PartFailed({
+          part: "store",
+          cause: "The server stopped before the end of a turn was saved.",
+        });
+      });
+      return yield* Effect.raceFirst(saving, gaveUp);
     }),
   };
 });
