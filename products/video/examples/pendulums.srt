@@ -1,0 +1,23 @@
+1
+00:00:00,350 --> 00:00:03,400
+Watch these twelve pendulums start together.
+
+2
+00:00:03,720 --> 00:00:06,430
+Each one is a little shorter than its neighbor.
+
+3
+00:00:06,700 --> 00:00:09,450
+So each one swings a little faster.
+
+4
+00:00:09,820 --> 00:00:13,500
+Halfway through, they split into two rows.
+
+5
+00:00:14,030 --> 00:00:16,500
+Keep your eye on the blue one.
+
+6
+00:00:17,230 --> 00:00:20,950
+After eighteen seconds, they all line up again.

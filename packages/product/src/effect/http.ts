@@ -328,7 +328,7 @@ export function handlerOf<R>(
   const others = finder(app.routes);
   const missing: Handler<R> =
     app.missing ?? (() => Effect.succeed(new Response("404 Not Found", { status: 404 })));
-  return Effect.fnUntraced(function* (given, peer) {
+  const answer = Effect.fnUntraced(function* (given: Request, peer?: string) {
     const url = new URL(given.url);
     const free = open(given.method, url);
     const found = free ?? others(given.method, url);
@@ -359,6 +359,11 @@ export function handlerOf<R>(
     if (!free && headers) response = withHeaders(response, headers);
     return after ? after(response, ask) : response;
   });
+  return (given, peer) => {
+    const trace = traceOf(given);
+    // With it in the log, one number leads to all that belongs to a call. `Jobs.offer` keeps it with the job.
+    return trace ? Effect.annotateLogs(answer(given, peer), { trace }) : answer(given, peer);
+  };
 }
 /** For what was never let in, so nothing of it was done. */
 const CLOSED = {

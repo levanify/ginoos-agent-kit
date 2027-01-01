@@ -1,0 +1,186 @@
+{
+  "map": [
+    {
+      "path": "src/types.ts",
+      "kind": "data",
+      "holds": "what Agent Mail takes and gives, as published types"
+    },
+    {
+      "path": "src/calls.ts",
+      "kind": "rules",
+      "holds": "the addresses of the server, once for both SDKs"
+    },
+    {
+      "path": "src/sdk.ts",
+      "kind": "runtime",
+      "holds": "the published SDK with promises"
+    },
+    {
+      "path": "src/client.ts",
+      "kind": "client",
+      "holds": "the published SDK for Effect"
+    },
+    {
+      "path": "src/failures.ts",
+      "kind": "data",
+      "holds": "what can go wrong, with every sentence that people read"
+    },
+    {
+      "path": "src/inputs.ts",
+      "kind": "data",
+      "holds": "what the server takes from others, and the IDs"
+    },
+    {
+      "path": "src/stored.ts",
+      "kind": "data",
+      "holds": "the shapes that are sealed and stored"
+    },
+    {
+      "path": "src/accounts.ts",
+      "kind": "rules",
+      "holds": "what is true of an account"
+    },
+    {
+      "path": "src/search.ts",
+      "kind": "rules",
+      "holds": "which messages a search finds, and in which order"
+    },
+    {
+      "path": "src/content.ts",
+      "kind": "rules",
+      "holds": "what a mail may contain, with the cleaning of HTML"
+    },
+    {
+      "path": "src/facts.ts",
+      "kind": "data",
+      "holds": "what the settings say of this server"
+    },
+    {
+      "path": "src/settings.ts",
+      "kind": "settings",
+      "holds": "everything that is read from the environment"
+    },
+    {
+      "path": "src/setup.ts",
+      "kind": "services",
+      "holds": "those facts, for whoever works with them"
+    },
+    {
+      "path": "src/seal.ts",
+      "kind": "services",
+      "holds": "the encryption of what is stored"
+    },
+    {
+      "path": "src/store.ts",
+      "kind": "services",
+      "holds": "the database, with the claim on a mailbox"
+    },
+    {
+      "path": "src/outside.ts",
+      "kind": "services",
+      "holds": "every request that leaves the server"
+    },
+    {
+      "path": "src/oauth.ts",
+      "kind": "services",
+      "holds": "how people let Agent Mail in, and the renewal of access"
+    },
+    {
+      "path": "src/remote.ts",
+      "kind": "services",
+      "holds": "the signed requests that Gmail and Graph share"
+    },
+    {
+      "path": "src/gmail.ts",
+      "kind": "services",
+      "holds": "Gmail behind the interface of a mailbox"
+    },
+    {
+      "path": "src/graph.ts",
+      "kind": "services",
+      "holds": "Outlook behind the interface of a mailbox"
+    },
+    {
+      "path": "src/mime.ts",
+      "kind": "services",
+      "holds": "a mail as the text that travels"
+    },
+    {
+      "path": "src/notifications.ts",
+      "kind": "services",
+      "holds": "how the providers say that there is new mail"
+    },
+    {
+      "path": "src/demo.ts",
+      "kind": "services",
+      "holds": "sample mail for a look around"
+    },
+    {
+      "path": "src/mailbox.ts",
+      "kind": "services",
+      "holds": "what can be done with a mailbox, one at a time"
+    },
+    {
+      "path": "src/background.ts",
+      "kind": "services",
+      "holds": "the syncs that no request asked for"
+    },
+    {
+      "path": "src/actions.ts",
+      "kind": "actions",
+      "holds": "what the page, the SDK and the providers can ask for"
+    },
+    {
+      "path": "src/server.ts",
+      "kind": "edge",
+      "holds": "the routes, cookies and answers of the web"
+    },
+    {
+      "path": "src/http.ts",
+      "kind": "edge",
+      "holds": "the server of Node, and nothing else"
+    },
+    {
+      "path": "src/layers.ts",
+      "kind": "start",
+      "holds": "what the parts of the server are made of"
+    },
+    {
+      "path": "src/main.ts",
+      "kind": "start",
+      "holds": "the program that people run"
+    },
+    {
+      "path": "web/",
+      "kind": "pages",
+      "holds": "the page and its state"
+    },
+    {
+      "path": "build.mjs",
+      "kind": "script",
+      "holds": "makes the page and the SDK"
+    },
+    {
+      "path": "pack.mjs",
+      "kind": "script",
+      "holds": "makes the package of the SDK"
+    },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "packs a release, and tries the package and the image"
+    },
+    {
+      "path": "evals/",
+      "kind": "script",
+      "holds": "runs that measure, apart from the tests"
+    },
+    {
+      "path": "lint/",
+      "kind": "script",
+      "holds": "rules for the linter"
+    }
+  ],
+  "ownEdge": "src/http.ts",
+  "old": []
+}
