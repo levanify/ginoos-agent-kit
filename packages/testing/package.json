@@ -24,6 +24,14 @@
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./failures": {
+      "types": "./dist/failures/index.d.ts",
+      "default": "./dist/failures/index.js"
+    },
+    "./program": {
+      "types": "./dist/program.d.ts",
+      "default": "./dist/program.js"
     }
   },
   "files": [
