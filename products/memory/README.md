@@ -19,7 +19,7 @@ It works and is tested, but it is new. See [what is proven and what is not](#wha
 You need Node 26 or later.
 
 ```bash
-npm install -g https://github.com/levanify/agent-memory-sdk/releases/latest/download/agent-memory-sdk.tgz
+npm install -g https://github.com/levanify/agent-memory-sdk/releases/download/v0.11.1/agent-memory-sdk.tgz
 ```
 
 ```bash
@@ -192,6 +192,6 @@ Look at the alternatives first. [Hindsight](https://github.com/hindsightai/hinds
 pnpm install && pnpm test
 ```
 
-Tests run on an embedded Postgres; set `TEST_DATABASE_URL` to use a server. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+Tests run on an embedded Postgres; set `TEST_DATABASE_URL` to use a server. See [CONTRIBUTING.md](CONTRIBUTING.md) and [what it promises about security](docs/security.md).
 
 [Apache-2.0](LICENSE). Not affiliated with any of the companies named here.

@@ -7,7 +7,7 @@ You run one container and one Postgres 16 or later with the [`vector`](https://g
 ## With Docker
 
 ```bash
-git clone https://github.com/levanify/agent-memory-sdk && cd agent-memory-sdk
+git clone https://github.com/levanify/ginoos-agent-kit.git && cd ginoos-agent-kit/products/memory
 ```
 
 Write a password for the database into `.env`, and who may use the server, which the next part explains. For yourself alone:

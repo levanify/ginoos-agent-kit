@@ -14,7 +14,7 @@ What an agent does, through a tool, `/v1` or a link to a file, is reported to Ag
 
 **If your app has its own people**, set `HOST_APP_URL` and `HOST_APP_SECRET`, and they need no second account. The [Agent Access documentation](https://github.com/levanify/agent-access-sdk) says what your app has to answer.
 
-**With [agent-memory-sdk](https://github.com/levanify/agent-memory-sdk):** mount both. Memory is what one person's agents picked up by themselves. The brain is what the team chose to keep. Nothing moves between them by itself.
+**With [agent-memory-sdk](../../memory):** mount both. Memory is what one person's agents picked up by themselves. The brain is what the team chose to keep. Nothing moves between them by itself.
 
 ## Claude Agent SDK
 

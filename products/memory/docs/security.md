@@ -1,6 +1,6 @@
 # Security
 
-Report problems privately through GitHub's "Report a vulnerability" on this repository, please, and not in a public issue.
+How to report a problem is on [the page for all products](../../../SECURITY.md).
 
 ## What the design promises
 

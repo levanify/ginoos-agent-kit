@@ -1,4 +1,4 @@
-/** What SECURITY.md and docs/architecture.md promise, each checked from the outside. */
+/** What docs/security.md and docs/architecture.md promise, each checked from the outside. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Memory } from '../src/runtime.js';
 import type { SavedRecord } from '../src/types.js';

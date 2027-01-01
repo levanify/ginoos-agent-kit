@@ -188,7 +188,7 @@
     {
       "path": "scripts/",
       "kind": "script",
-      "holds": "the shared standard and the benchmark"
+      "holds": "makes the files of the pages, packs a release, and tries the package and the image"
     },
     {
       "path": "tests/",

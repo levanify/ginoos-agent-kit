@@ -5,11 +5,11 @@ pnpm install
 pnpm run check        # standard, lint, types and all tests: run this before you finish. CI runs the same
 pnpm vitest run tests/http.test.ts   # one file
 UPDATE_CONTRACT=1 pnpm vitest run tests/mcp.test.ts   # after a tool changed and its `actionVersion` rose
-pnpm bench --against v0.8.0   # is all the evidence in what one recall returns? No model. `--save` keeps the result
+pnpm bench --against memory-v0.8.0   # is all the evidence in what one recall returns? No model. `--save` keeps the result
 RANDOM_TIMES=30 pnpm vitest run tests/random.test.ts --test-timeout=500000   # more random cases, as CI does at night
 ```
 
-You need the Node version in `.node-version`, and Chrome for `tests/panel.test.ts` and `tests/dashboard.test.ts`, or another browser named in `CHROMIUM`. Tests
+You need the Node version in `../../.node-version`, and Chrome for `tests/panel.test.ts` and `tests/dashboard.test.ts`, or another browser named in `CHROMIUM`. Tests
 use an embedded Postgres. `TEST_DATABASE_URL=postgres://...` runs them on a server, with a login that only owns its database and
 behind a pooler in transaction mode (`tests/pooler.ts`), as the hosted service does. No test calls a real model.
 
@@ -18,7 +18,7 @@ or option without a present need.
 
 ## Where things go
 
-<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
 | Path | Kind | Holds |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ or option without a present need.
 | `web/dev/` | script | a server that pretends, for working on the page |
 | `evals/` | script | how well memory finds what matters |
 | `models/` | script | makes the table of words that came with the package |
-| `scripts/` | script | the shared standard and the benchmark |
+| `scripts/` | script | makes the files of the pages, packs a release, and tries the package and the image |
 | `tests/` | tests | the tests |
 
 | Stays without Effect | Why |
@@ -115,7 +115,7 @@ or option without a present need.
 | --- | --- |
 | `types.ts` imports nothing of ours, `core` knows no HTTP, hooks and importers never load the engine | lint |
 | Every method of the client library and every address has an example. It runs for the person, for agents with each right, for strangers, and twice | types, `tests/actions.test.ts` |
-| Everything that others use is in `catalogue.json` with a test that fails when it breaks | `tests/catalogue.test.ts`, `scripts/standard.mjs` |
+| Everything that others use is in `catalogue.json` with a test that fails when it breaks | `tests/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Nothing of a memory gets into the log, an error or a report | `tests/private.test.ts`, `tests/mcp.test.ts`, `tests/architecture.test.ts` |
 | What an agent does is reported once, by every door, also when it was refused or failed, and never on which record | `tests/mcp.test.ts`, `tests/architecture.test.ts` |
 | A released tool stays as it is, or raises its `actionVersion` | `tests/mcp.test.ts` |
@@ -127,7 +127,8 @@ or option without a present need.
 | A hook prints nothing, never fails and ends in time | `tests/adapters/hook.test.ts` |
 | Disconnecting gives back every settings file as it was | `tests/random.test.ts`, `tests/adapters/connect.test.ts` |
 | Every setting is documented | `tests/settings.test.ts` |
-| No lost promises, import cycles or `any`, and at most 500 lines in a file | lint, `scripts/standard.mjs` |
+| The README installs the package of this version, at the address of its own release | `tests/catalogue.test.ts` |
+| No lost promises, import cycles or `any`, and at most 500 lines in a file | lint, `../../scripts/standard.mjs` |
 
 These need judgment:
 
@@ -144,5 +145,6 @@ These need judgment:
   check.
 - A bug fix starts with a test that fails without it. Commits read `type(scope): subject`.
 - Releases are plain numbers. Raise the version in `package.json`, `src/version.ts` and both `plugins/agent-memory/.*-plugin/plugin.json`,
-  write what changed for users in `CHANGELOG.md`, merge, and push the tag `v0.11.1`.
-- `scripts/standard.mjs` and `.github/workflows/guard.yml` are copies from agent-kit. Change them there.
+  the address of the package in `README.md`, write what changed for users in `CHANGELOG.md`, and merge. Publishing a GitHub
+  release with the tag `memory-v<version>` releases Memory alone and attaches its package.
+- `../../scripts/standard.mjs` judges every product.

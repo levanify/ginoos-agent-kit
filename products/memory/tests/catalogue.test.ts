@@ -41,3 +41,11 @@ it('lists every command', () => {
   const commands = [...source.slice(source.indexOf('switch (command)')).matchAll(/^ {4}case '([^']+)'/gm)].map((m) => m[1]!);
   expect(listed('commands')).toEqual([...commands, 'hook'].sort());
 });
+
+it('the README installs the package of this version', () => {
+  // `releases/latest` is the newest release of any product. Version 0.11.1 came out in the repository that Memory had before.
+  const { version } = JSON.parse(read('package.json')) as { version: string };
+  const release = version === '0.11.1' ? 'agent-memory-sdk/releases/download/v0.11.1' : `ginoos-agent-kit/releases/download/memory-v${version}`;
+  const addresses = [...read('README.md').matchAll(/https:\S+\.tgz/g)].map(([address]) => address);
+  expect(addresses).toEqual([`https://github.com/levanify/${release}/agent-memory-sdk.tgz`]);
+});

@@ -99,7 +99,7 @@ The server assigns this from the channel, never from the text. A distilled fact 
 
 A fact can replace only facts of equal or lower trust. Otherwise it is marked disputed, shown to no agent, and waits for the user. The agent that saved it is told so.
 
-This limits poisoning. It does not end it. See [SECURITY.md](../SECURITY.md).
+This limits poisoning. It does not end it. See [what the design promises and what not](security.md).
 
 ## Keeping people apart
 

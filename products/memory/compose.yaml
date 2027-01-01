@@ -2,7 +2,9 @@
 # It starts once .env says who may use it: see docs/self-hosting.md.
 services:
   server:
-    build: .
+    build:
+      context: ../..
+      dockerfile: products/memory/Dockerfile
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
