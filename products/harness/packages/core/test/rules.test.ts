@@ -1,3 +1,4 @@
+import { until as eventually } from "@agent-kit/testing";
 import { expect, it, vi } from "vitest";
 import {
   applyEvent,
@@ -6,12 +7,11 @@ import {
   type McpServer,
   memoryStore,
 } from "../src/index.ts";
-import { completed, engineWith, fakeHarness, me, say, until } from "./fake.ts";
+import { completed, engineWith, fakeHarness, me, passing, say, until } from "./fake.ts";
 
 /** What the engine promises, one promise at a time. Each test fails when its rule is taken out. */
 
 const claude = { model: "claude-opus-5-6", text: "hi" };
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const quick = () => fakeHarness("claude", async () => completed);
 /** Runs until it is stopped. */
 const endless = () =>
@@ -78,7 +78,7 @@ it("asks nobody about the tools of a trusted server, and about others all the sa
 
 it("starts no turn for a message that was still on its way when the server closed", async () => {
   const { harness, log } = quick();
-  let release = () => {};
+  let release: (() => void) | undefined;
   const { engine, store } = engineWith(
     [harness],
     {},
@@ -93,9 +93,9 @@ it("starts no turn for a message that was still on its way when the server close
   );
   const { id } = await engine.createConversation(me);
   const sent = engine.send(id, claude);
-  await pause(1);
+  const goOn = await eventually(() => release);
   const closed = engine.close();
-  release();
+  goOn();
   await expect(sent).rejects.toMatchObject({ code: "upstream" });
   await closed;
   expect([log.starts, await store.readLog(id, 0)]).toEqual([[], []]);
@@ -196,9 +196,10 @@ it("closes a process that nobody has used for a while, and keeps its session", a
 });
 
 it("lets a harness finish its thought when it is silent only for a moment", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   const { harness } = fakeHarness("claude", async (_, turn) => {
     for (let count = 0; count < 5; count++) {
-      await pause(150);
+      await new Promise((resolve) => setTimeout(resolve, 150));
       turn.notice("still here");
     }
     return completed;
@@ -206,7 +207,7 @@ it("lets a harness finish its thought when it is silent only for a moment", asyn
   const { engine } = engineWith([harness], { silentTurnMs: 500 });
   const { id } = await engine.createConversation(me);
   await engine.send(id, claude);
-  expect((await until(engine, id, "turn.ended")).at(-1)).toMatchObject({
+  expect((await passing(until(engine, id, "turn.ended"))).at(-1)).toMatchObject({
     result: { status: "completed" },
   });
 });

@@ -223,7 +223,8 @@ export const makeRunner = Effect.fnUntraced(function* ({ limits, sessions, image
           ? FiberSet.run(
               settling,
               Effect.ignore(settle(outcome.usage ?? (turn.hasBegun() ? null : nothing)), {
-                ...{ log: "Error", message: "The cost of a turn was not settled." },
+                log: "Error",
+                message: "The cost of a turn was not settled.",
               }),
             )
           : Effect.void,

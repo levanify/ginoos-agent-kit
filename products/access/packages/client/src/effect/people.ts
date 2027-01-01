@@ -89,7 +89,9 @@ export interface PeopleShape extends Directory, Recorder {
 }
 
 /** Its layers are in `layers.ts`, one for each kind. */
-export class People extends Context.Service<People, PeopleShape>()("@agent-access/client/People") {}
+export class People extends Context.Service<People, PeopleShape>()(
+  "@agent-access/client/effect/people",
+) {}
 
 /** What every kind needs to know about the project. */
 export interface Project {
@@ -147,12 +149,12 @@ export function agentAccess(
 export const explained = (
   answer: Effect.Effect<Response | null, AccessFailure>,
 ): Effect.Effect<Response | null> =>
-  Effect.catch(answer, (error) =>
-    Effect.succeed(
-      page(
-        error.status,
-        "That did not work",
-        `<p role="alert">${escaped(error.message)}</p><p><a href="/">Go to the start page</a></p>`,
-      ),
+  Effect.catchTags(answer, { AccessRefused: problemPage, AccessUnreachable: problemPage });
+const problemPage = ({ status, message }: AccessFailure) =>
+  Effect.succeed(
+    page(
+      status,
+      "That did not work",
+      `<p role="alert">${escaped(message)}</p><p><a href="/">Go to the start page</a></p>`,
     ),
   );

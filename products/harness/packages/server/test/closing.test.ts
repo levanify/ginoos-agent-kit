@@ -39,7 +39,7 @@ it("tells whoever is cut off by the end of the server that it may have been save
     error: { code: "stopped", message: expect.stringContaining("may have been saved") },
   });
   await closing;
-}, 30_000);
+});
 
 it("gives a client that connects again after a restart each event once and in order", async () => {
   const ann = server.as("ann");

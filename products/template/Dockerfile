@@ -7,7 +7,7 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY scripts/deploy.mjs scripts/
 COPY packages/ packages/
 # The client of Agent Access, with the settings that its build uses.
-COPY products/access/package.json products/access/tsconfig.json products/access/effect.json products/access/
+COPY products/access/package.json products/access/tsconfig.json products/access/
 COPY products/access/packages/client/ products/access/packages/client/
 COPY products/template/ products/template/
 RUN pnpm install --frozen-lockfile --filter "agent-notes..." && pnpm --filter "agent-notes^..." run build && \

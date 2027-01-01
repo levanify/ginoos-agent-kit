@@ -1,3 +1,15 @@
+# Unreleased
+
+Agent Kanban is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
+`products/kanban`. New releases are there, under names such as `kanban-v1.2.3`. Older ones stay where they are.
+
+- The page says after a minute that the server did not answer. Before, it waited for ever.
+- An open page looks for changes of others with one request at a time. Before, it sent one more every 15 seconds to a
+  server that said nothing.
+- A change without an answer is shown as unsure. Saving it again does it once.
+- A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
+  steps. It was a 500 before.
+
 # v0.5.1 · Empty settings are not set · 1 January 2027
 
 Kanban starts for one person with a temporary key when `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` are there and empty, as in a `.env` file that nobody filled in. It refused to start until now. One of them that is filled in alone is still a mistake that ends the start.

@@ -298,6 +298,40 @@ describe.each(Object.entries(kinds))("%s", (kind, start) => {
   });
 });
 
+test.each([
+  ["just me", "/access/signin", () => justMe({ ...options, project: "boards", ownerKey: SECRET })],
+  [
+    "a host app",
+    "/access/enter",
+    () =>
+      hostApp({
+        ...{ ...options, project: "boards", secret: SECRET },
+        signInUrl: "https://app.example.com/open-boards",
+      }),
+  ],
+])("%s answers a form that breaks off with a page", async (_, path, made) => {
+  const body = new ReadableStream({
+    pull: (sending) => sending.error(new Error("connection lost")),
+  });
+  const request = new Request(ORIGIN + path, {
+    ...{ method: "POST", headers: { origin: ORIGIN }, body, duplex: "half" },
+  });
+  const answer = await made().handle(request);
+  expect(answer?.status).toBe(400);
+  expect(answer?.headers.getSetCookie()).toEqual([]);
+  expect(await answer?.text()).toContain("Send it again");
+});
+
+test("the error with which a program ends a form that is too large comes back as it was", async () => {
+  const tooLarge = Object.assign(new Error("Send less at a time."), { status: 413 });
+  const people = justMe({ ...options, project: "boards", ownerKey: SECRET });
+  const request = new Request(`${ORIGIN}/access/signin`, {
+    ...{ method: "POST", headers: { origin: ORIGIN }, duplex: "half" },
+    body: new ReadableStream({ pull: (sending) => sending.error(tooLarge) }),
+  });
+  await expect(people.handle(request)).rejects.toBe(tooLarge);
+});
+
 describe("just me", () => {
   const people = justMe({ ...options, project: "boards", ownerKey: SECRET });
   const enter = (key: string, to: string, origin = ORIGIN) =>

@@ -3,6 +3,7 @@
  * in. Every function that a project calls without Effect is here.
  */
 import { Clock, Context, Effect, Redacted, Result, Scheduler } from "effect";
+// oxlint-disable-next-line kit/imports -- this is the shared package that wraps it for the products
 import { FetchHttpClient } from "effect/http";
 import {
   type ActionRecord,
@@ -63,7 +64,7 @@ export function edge(
   /** As a request always went out: to an address in full, with plain headers. */
   const fetching: typeof fetch = (input, init) =>
     Promise.resolve(
-      (given.fetch ?? fetch)(String(input), {
+      (given.fetch ?? fetch)(input instanceof Request ? input.url : String(input), {
         ...init,
         headers: Object.fromEntries(new Headers(init?.headers)),
       }),

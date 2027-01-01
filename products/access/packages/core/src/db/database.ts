@@ -16,8 +16,11 @@ export const batch = (statements: Statement[]) =>
   );
 
 export const all = <Row>(statement: Statement) =>
-  // What a row has is what the statement asks for.
-  Effect.map(batch([statement]), ([result]) => (result as SqlResult<Row>).rows);
+  Effect.map(
+    batch([statement]),
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what a row has is what the statement asks for
+    ([result]) => (result as SqlResult<Row>).rows,
+  );
 
 export const first = <Row>(statement: Statement) =>
   Effect.map(all<Row>(statement), ([row]) => row ?? null);

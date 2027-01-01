@@ -123,7 +123,8 @@ export const showSignIn = Effect.fn("auth.showSignIn")(function* (request: Reque
 const guessing = Effect.fnUntraced(function* (request: Request, email?: string) {
   if (yield* tooMany("sign-in", request, GUESSES)) return true;
   if (email === undefined) return false;
-  return yield* tooMany("sign-in-to", yield* hashToken(email), { each: 1000, minutes: 60 });
+  const address = yield* hashToken(email);
+  return yield* tooMany("sign-in-to", address, { each: 1000, minutes: 60 });
 });
 const WAIT = { text: "Too many tries. Wait 15 minutes, then try again.", status: 429 };
 
@@ -167,7 +168,8 @@ export const askForLink = Effect.fn("auth.askForLink")(function* (request: Reque
   // After the answer, which is the same either way: neither it nor its delay says who has an account.
   yield* (yield* Later).after(
     Effect.gen(function* () {
-      if (yield* tooMany("forgot-of", yield* hashToken(email), { each: 5, minutes: 60 })) return;
+      const address = yield* hashToken(email);
+      if (yield* tooMany("forgot-of", address, { each: 5, minutes: 60 })) return;
       const token = yield* signInLinkFor(email);
       if (token) yield* mailSignInLink(email, `${appOrigin}/signin/link/${token}`);
     }),
@@ -204,7 +206,8 @@ export const comeBack = Effect.fn("auth.comeBack")(function* (
 });
 
 const personBehind = Effect.fnUntraced(function* (url: URL) {
-  return hasPasswords(yield* Settings) ? yield* personOfLink(lastPart(url)) : null;
+  const settings = yield* Settings;
+  return hasPasswords(settings) ? yield* personOfLink(lastPart(url)) : null;
 });
 export const showLink = Effect.fn("auth.showLink")(function* (_: Request, url: URL) {
   const person = yield* personBehind(url);

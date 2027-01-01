@@ -1,7 +1,7 @@
 /** Writes down what the server answers, without what is new each time, so that two runs can be compared. */
 import { createHash } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { World } from "./support.ts";
 
 const ID = /\b(org|usr|project|grp|inv|con|use|crd|manual)_[0-9a-z]{20}\b/g;
@@ -73,11 +73,11 @@ export const same = (name: string, text: string) =>
 /** For a file of tests that hold answers. Its log is held too, under this name. */
 export function held(log: string) {
   const said: unknown[][] = [];
-  beforeAll(() => {
+  const random = crypto.getRandomValues.bind(crypto);
+  let made = 0;
+  const pretend = () => {
     vi.useFakeTimers({ toFake: ["Date"], now: START });
     // Lists are in the order of ids. These begin with a number that grows, so it is the same each time.
-    const random = crypto.getRandomValues.bind(crypto);
-    let made = 0;
     vi.spyOn(crypto, "getRandomValues").mockImplementation((into) => {
       random(into);
       if (into instanceof Uint8Array && into.length === 20)
@@ -87,12 +87,10 @@ export function held(log: string) {
     });
     vi.stubGlobal("fetch", async () => Response.json({ url: "https://checkout.stripe.com/c/1" }));
     vi.spyOn(console, "error").mockImplementation((...given) => void said.push(given));
-  });
-  afterAll(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
+  };
+  beforeAll(pretend);
+  // After each test all of it is taken back.
+  beforeEach(pretend);
   return () =>
     test("what the server wrote into its log meanwhile", async () => {
       const { plain } = transcript();

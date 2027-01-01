@@ -64,6 +64,7 @@ export function peoplePage(
                   <When at={member.joinedAt} />
                 </td>
                 {admin && (
+                  // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- a cell of a table is no control, and the buttons in it have names
                   <td class="do">
                     <div class="row middle">
                       <Act

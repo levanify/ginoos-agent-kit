@@ -25,7 +25,8 @@ import {
 
 /** Whoever holds an invitation can make an account for its address, unless it has one. */
 const mayCreate = Effect.fnUntraced(function* (invitation: Invitation) {
-  if (!hasPasswords(yield* Settings)) return false;
+  const settings = yield* Settings;
+  if (!hasPasswords(settings)) return false;
   const existing = yield* personByEmail(invitation.email);
   return !existing || (invitation.byOperator && !existing.confirmed);
 });
@@ -39,10 +40,11 @@ export const showInvitation = Effect.fn("auth.showInvitation")(function* (
 const invitationPage = Effect.fnUntraced(function* (request: Request, url: URL, problem?: string) {
   const invitation = yield* invitationOf(lastPart(url));
   if (!invitation) return deadLink();
+  const settings = yield* Settings;
   return page("invitation", {
     invitation,
     person: yield* currentPerson(request),
-    providers: buttons(yield* Settings, url.pathname),
+    providers: buttons(settings, url.pathname),
     create: yield* mayCreate(invitation),
     signIn: `/signin?return=${encodeURIComponent(url.pathname)}`,
     problem,

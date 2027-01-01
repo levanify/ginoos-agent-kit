@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Stream } from "effect";
-import { Harness } from "../src/effect.ts";
+import { vi } from "vitest";
+import { Harness, harnessLayer } from "../src/effect.ts";
 
 const line = (seq: number) => `data: ${JSON.stringify({ seq, type: "notice" })}\n\n`;
 
@@ -11,13 +12,15 @@ function serverOf(...answers: ((signal: AbortSignal | undefined) => Promise<Resp
   const heard = Deferred.makeUnsafe<void>();
   const fetch = async (url: string | URL | Request, init?: RequestInit) => {
     asked.push(String(url));
-    init?.signal?.addEventListener("abort", () => void ended++);
+    init?.signal?.addEventListener("abort", () => {
+      ended++;
+    });
     Deferred.doneUnsafe(heard, Effect.void);
     const answer = answers.length > 1 ? answers.shift() : answers[0];
     if (!answer) throw new Error("There is no answer.");
     return answer(init?.signal ?? undefined);
   };
-  const layer = Harness.layer({ baseUrl: "http://server", fetch });
+  const layer = harnessLayer({ baseUrl: "http://server", fetch });
   return { layer, asked, ended: () => ended, heard: Deferred.await(heard) };
 }
 /** Sends these events, and then stays open or ends. */
@@ -60,21 +63,20 @@ it.live("gives each event once and in order, also over a lost connection", () =>
 });
 
 it.live.each([
-  ["while nothing happens", () => serverOf(stream([1], false))],
-  ["before the next try", () => serverOf(async () => new Response(null, { status: 503 }))],
-  ["before the server has answered", () => serverOf(never)],
-] as const)("stops listening at once, %s", ([, serve]) => {
+  ["while nothing happens", 1, () => serverOf(stream([1], false))],
+  ["before the next try", 3, () => serverOf(async () => new Response(null, { status: 503 }))],
+  ["before the server has answered", 1, () => serverOf(never)],
+] as const)("stops listening at once, %s", ([, times, serve]) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { layer, heard, asked, ended } = serve();
   return Effect.gen(function* () {
     const listening = yield* (yield* Harness)
       .events("c")
       .pipe(Stream.runDrain, Effect.forkChild({ startImmediately: true }));
     yield* heard;
-    // Long enough to be in the middle of a longer wait for the next try.
-    yield* Effect.sleep(900);
-    const before = Date.now();
+    while (asked.length < times) yield* Effect.promise(() => vi.advanceTimersByTimeAsync(50));
+    // Here time stands still, so this would not end if it waited for any.
     yield* Fiber.interrupt(listening);
-    expect(Date.now() - before).toBeLessThan(150);
     expect(ended()).toBe(asked.length);
   }).pipe(Effect.provide(layer));
 });

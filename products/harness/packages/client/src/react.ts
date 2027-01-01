@@ -17,16 +17,21 @@ export function useConversation(client: HarnessClient, id: string | undefined) {
   useEffect(() => {
     if (!id) return;
     const stop = new AbortController();
-    setState({ id, view: emptyView });
+    let view = emptyView;
     (async () => {
       for await (const event of client.events(id, { signal: stop.signal })) {
         if (stop.signal.aborted) return;
-        setState((state) => ({ ...state, view: applyEvent(state.view, event) }));
+        view = applyEvent(view, event);
+        setState({ id, view });
       }
     })().catch((error: Error) => {
-      if (!stop.signal.aborted) setState((state) => ({ ...state, error }));
+      if (!stop.signal.aborted) setState({ id, view, error });
     });
-    return () => stop.abort();
+    return () => {
+      stop.abort();
+      // Whoever comes back to it begins with nothing, as the stream does.
+      setState({ view: emptyView });
+    };
   }, [client, id]);
 
   const current = state.id === id ? state : { view: emptyView, error: undefined };

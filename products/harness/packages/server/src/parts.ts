@@ -10,14 +10,14 @@ import { Context, type Effect, type Result } from "effect";
 
 /** The conversations and their turns. */
 export class Engine extends Context.Service<Engine, EngineService>()(
-  "@levanify/harness-server/Engine",
+  "@levanify/harness-server/parts/Engine",
 ) {}
 
 /** Refuses an address that the gateway would not call, before it is saved. */
 export class Outside extends Context.Service<
   Outside,
   { readonly check: (url: string) => Result.Result<void, Invalid> }
->()("@levanify/harness-server/Outside") {}
+>()("@levanify/harness-server/parts/Outside") {}
 
 /**
  * Each person's model keys and MCP connections, encrypted at rest. What is put in is used, and never
@@ -36,4 +36,4 @@ export class Vault extends Context.Service<
     readonly connections: (owner: string) => Effect.Effect<ServerAddress[], PartFailed>;
     readonly removeConnection: (owner: string, name: string) => Effect.Effect<void, PartFailed>;
   }
->()("@levanify/harness-server/Vault") {}
+>()("@levanify/harness-server/parts/Vault") {}

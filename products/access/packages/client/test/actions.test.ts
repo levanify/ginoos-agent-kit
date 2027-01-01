@@ -19,6 +19,7 @@ function access(...answers: unknown[]) {
   const call = async (_: string, input: unknown) => {
     asked++;
     const refusal = answers.shift();
+    // oxlint-disable-next-line typescript/only-throw-error -- programs give a `call` of their own, and it can fail with anything
     if (refusal !== undefined) throw refusal;
     got.push((input as { actions: ActionRecord[] }).actions);
     return {};
@@ -112,7 +113,6 @@ test.each(["refuses", "hangs"])(
     expect(back).toBeLessThan(6_000);
     expect(ended - back).toBeLessThan(500);
   },
-  120_000,
 );
 
 test("a server that stops is not held up by a request that cannot be ended", async () => {

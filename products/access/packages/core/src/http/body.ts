@@ -37,4 +37,7 @@ export const readText = Effect.fn("body.readText")(function* (
 
 /** The same for a request that needs no answer when it breaks off, because its sender has left. */
 export const readSent = (request: Request, limit?: number) =>
-  readText(request, limit).pipe(Effect.catchTag("BodyBroken", ({ cause }) => Effect.die(cause)));
+  readText(request, limit).pipe(
+    // oxlint-disable-next-line kit/no-or-die -- nobody is there to read an answer, and only the log hears of it
+    Effect.catchTag("BodyBroken", ({ cause }) => Effect.die(cause)),
+  );

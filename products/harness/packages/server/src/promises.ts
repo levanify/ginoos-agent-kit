@@ -35,7 +35,7 @@ import {
   Store as Stores,
   settledBy,
 } from "@levanify/harness-core/effect";
-import { Context, Effect, Exit, Layer, Redacted, Result, Scope } from "effect";
+import { Context, Effect, Exit, Layer, Redacted, Result, Schema, Scope } from "effect";
 import { firstAnswer, harnessApp } from "./app.ts";
 import { type DatabaseSettings, openingOf } from "./database.ts";
 import { live, mayListen, ownDatabase, SetupWrong } from "./live.ts";
@@ -197,11 +197,11 @@ export type AppOptions = {
 };
 /** The endpoints over an engine that runs already. Whoever made that closes it. */
 export function createApp(options: AppOptions): App {
-  const { engine, vault, people, checkUrl } = options;
+  const { engine, vault, people } = options;
   const service = engineFrom(engine).service;
   const check = (url: string) =>
     Result.try({
-      try: () => checkUrl(url),
+      try: () => options.checkUrl(url),
       catch: (error) => {
         if (error instanceof HarnessError) return new Invalid({ message: error.message });
         throw error;
@@ -254,7 +254,7 @@ export type ServerOptions = {
 };
 
 const rejects = (error: unknown) =>
-  error instanceof SetupWrong ? new Error(error.message) : errorOf(error);
+  Schema.is(SetupWrong)(error) ? new Error(error.message) : errorOf(error);
 
 /** What agents did is told before this has ended, by people whom somebody else closes. */
 const peopleFrom = (people: PeopleOfPromises) =>

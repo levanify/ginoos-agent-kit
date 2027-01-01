@@ -14,7 +14,7 @@ const isAnswer = <A>(answer: A): answer is Exclude<A, symbol> => typeof answer !
 /** Fails with `Left` when somebody presses Escape or Ctrl+C. */
 const answered = <A>(question: () => Promise<A>) =>
   Effect.tryPromise({ try: question, catch: failed }).pipe(
-    Effect.flatMap((answer) => (isAnswer(answer) ? Effect.succeed(answer) : new Left())),
+    Effect.filterOrFail(isAnswer, () => new Left()),
   );
 
 export const word = (message: string) => answered(() => ask.text({ message, validate: needed }));
