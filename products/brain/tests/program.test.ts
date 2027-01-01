@@ -92,7 +92,7 @@ describe('a `Db` that a program has wrapped', () => {
     const models: Models = { ...none, organiser: model };
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const stop = startWorker(noting(all), models, () => { throw new Error('A log that is broken.'); });
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     vi.useRealTimers();
     await expect.poll(() => model.asked.length, { timeout: 10_000 }).toBeGreaterThan(0);
     await stop();
@@ -201,7 +201,7 @@ describe('closing a `Db`', () => {
     let asked = 0;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startWorker(own, { ...none, organiser: { name: 'silent', complete: () => { asked++; return new Promise(() => {}); } } }, (line) => log.push(line));
-    vi.advanceTimersByTime(30_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     vi.useRealTimers();
     await expect.poll(() => asked, { timeout: 10_000 }).toBeGreaterThan(0);
     const began = Date.now();

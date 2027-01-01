@@ -1,7 +1,13 @@
-/** Where the originals are kept, byte for byte: a folder, or any S3-compatible store. The database holds what they say. */
+/**
+ * Where the originals are kept, byte for byte: a folder, or any S3-compatible store. The database holds what they say.
+ *
+ * Not with `Files` of @agent-kit/database. That has no folder and no role of a machine in place of a key, and it finds an
+ * object only by a table of its own. Every file that is stored now would have to be moved first.
+ */
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { Effect, Schema } from 'effect';
+import { atMost } from './together.js';
 
 /** The store does not answer, is full, or refuses. `reason` is what it said. */
 export class StoreFailed extends Schema.TaggedError<StoreFailed, { readonly brand: unique symbol }>()('StoreFailed', { message: Schema.String, reason: Schema.optionalKey(Schema.Unknown) }) {}
@@ -19,7 +25,7 @@ export interface FileStore {
   readonly removeAll: (prefix: string) => Effect.Effect<void, StoreFailed>;
 }
 
-export interface S3Settings { endpoint?: string | undefined; region?: string | undefined; pathStyle?: boolean | undefined }
+export interface S3Settings { endpoint?: string | undefined; region?: string | undefined; pathStyle?: boolean | undefined; /** How long the store may be silent before the connection is given up, and made again twice. In milliseconds, 30,000 if not set. */ silentMs?: number | undefined }
 
 /** `s3://<bucket>/<folder>`, or a folder on this computer. */
 export const filesFrom = Effect.fn('files.filesFrom')(function* (spec: string, s3: S3Settings = {}) {
@@ -30,7 +36,11 @@ export const filesFrom = Effect.fn('files.filesFrom')(function* (spec: string, s
 });
 
 export const storeFailed = (reason: unknown): StoreFailed => new StoreFailed({ message: reason instanceof Error ? reason.message : String(reason), reason });
-const attempt = <T>(work: (signal: AbortSignal) => Promise<T>): Effect.Effect<T, StoreFailed> => Effect.tryPromise({ try: work, catch: storeFailed });
+/** For one request, or one file on a disk. Enough for a large file on a slow line. */
+const LONGEST = '10 minutes';
+/** A store may never answer, and then nobody waits for it any longer. */
+export const attempt = <T>(work: (signal: AbortSignal) => Promise<T>): Effect.Effect<T, StoreFailed> =>
+  atMost(LONGEST, Effect.tryPromise({ try: work, catch: storeFailed }), () => Effect.fail(new StoreFailed({ message: `It did not answer in ${LONGEST}.` })));
 /** Keys are made of ids by this code. Checked all the same: a key must never lead out of the store. */
 const safe = (key: string): Effect.Effect<string> => (/^[\w-]+(?:\/[\w-]+)*$/.test(key) ? Effect.succeed(key) : Effect.die(new Error('Not a key of this store.')));
 const isMissing = (e: StoreFailed): boolean => e.reason instanceof Error && 'code' in e.reason && e.reason.code === 'ENOENT';
@@ -56,9 +66,9 @@ function folderStore(root: string): FileStore {
 }
 
 /** Who may use the bucket is found the way every AWS tool finds it: from the environment, a profile or the role of the machine. */
-const s3Store = Effect.fn('files.s3Store')(function* (Bucket: string, folder: string, { endpoint, region, pathStyle }: S3Settings) {
+const s3Store = Effect.fn('files.s3Store')(function* (Bucket: string, folder: string, { endpoint, region, pathStyle, silentMs = 30_000 }: S3Settings) {
   // Loaded once, when it is first needed.
-  const connected = yield* Effect.cached(attempt(() => import('@aws-sdk/client-s3')).pipe(Effect.map((s3) => ({ s3, client: new s3.S3Client({ region: region ?? 'us-east-1', ...(endpoint ? { endpoint, forcePathStyle: pathStyle ?? true } : {}) }) }))));
+  const connected = yield* Effect.cached(attempt(() => import('@aws-sdk/client-s3')).pipe(Effect.map((s3) => ({ s3, client: new s3.S3Client({ region: region ?? 'us-east-1', requestHandler: { connectionTimeout: silentMs, socketTimeout: silentMs }, ...(endpoint ? { endpoint, forcePathStyle: pathStyle ?? true } : {}) }) }))));
   const at = (key: string) => Effect.map(safe(key), (name) => (folder ? `${folder}/${name}` : name));
   const store: FileStore = {
     name: `s3://${Bucket}${folder && `/${folder}`}`,

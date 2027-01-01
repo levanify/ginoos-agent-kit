@@ -42,3 +42,5 @@ export const savingWhatCame = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Ef
   return yield* restore(Fiber.join(running)).pipe(Effect.onInterrupt(() => Deferred.succeed(ending, undefined).pipe(
     Effect.andThen(Effect.timeoutOption(Fiber.await(running), LAST)), Effect.andThen(Fiber.interrupt(running)))));
 }));
+/** For what nobody pays for, or what saves what came: a store, or one round. It is interrupted after this time, and something else is done. */
+export const atMost = <A, E, R, B, E2, R2>(longest: Duration.Input, work: Effect.Effect<A, E, R>, instead: () => Effect.Effect<B, E2, R2>): Effect.Effect<A | B, E | E2, R | R2> => Effect.timeoutOrElse(work, { duration: longest, orElse: instead });
