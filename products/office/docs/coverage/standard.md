@@ -85,7 +85,7 @@ XLSX-SPILL-ERROR follows the [Microsoft spill error definition](https://learn.mi
 
 ## SDK distribution
 
-For WORK-H4, each SDK archive must identify its MIT license, include the repository LICENSE verbatim and preserve the separate third-party notices. Include the project license alongside the notices in the offline bundle. Building an archive does not authorize a registry publication or qualify a release.
+For WORK-H4, each SDK archive must identify its Apache 2.0 license, include the LICENSE and NOTICE of Office verbatim and preserve the separate third-party notices. NOTICE keeps the MIT license of the versions up to 0.6.0 unchanged. Include all three in the offline bundle and the images. Building an archive does not authorize a registry publication or qualify a release.
 
 ### Investment calculations in a workbook
 
