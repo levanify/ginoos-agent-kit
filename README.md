@@ -37,3 +37,5 @@ its own CI checks that it stays compatible, so products are released on their ow
 ## Work on it
 
 Read [AGENTS.md](AGENTS.md). Every repository of Agent Kit follows [the same standard](docs/repository-standard.md).
+
+The licence is [Apache-2.0](LICENSE). Office is [MIT](products/office/LICENSE).

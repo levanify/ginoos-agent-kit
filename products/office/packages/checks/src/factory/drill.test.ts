@@ -73,7 +73,7 @@ describe('what a person thinks of a drill', () => {
 
 describe('the planted faults', () => {
   it('M01 plants twenty in seven packages, five of them serious, each in finished code', async () => {
-    const texts = await Promise.all(faults.map(async (fault) => withFault(await must('git', ['show', `${plantedIn}:${fault.file}`], { in: ourRepository }), fault)))
+    const texts = await Promise.all(faults.map(async (fault) => withFault(await must('git', ['show', `${plantedIn}:./${fault.file}`], { in: ourRepository }), fault)))
     expect(texts).toHaveLength(20)
     expect(new Set(faults.map((fault) => fault.file.split('/')[1]))).toEqual(new Set(['core', 'ooxml', 'draw', 'sheet', 'deck', 'doc', 'server']))
     expect(faults.filter((fault) => fault.serious !== null)).toHaveLength(5)

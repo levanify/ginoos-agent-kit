@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { readFileSync, realpathSync, rmSync } from 'node:fs'
 import { access, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -79,12 +79,19 @@ async function keepWhatIsReached(folder, entries) {
   }
   for (const file of await inside(join(folder, 'dist'))) if (!reached.has(file)) await rm(file)
 }
-const vendored = new Map()
-function pinOf(wants) {
-  if (wants === 'workspace:*') return version
-  const [, file, name, its] = /^file:..\/..\/(vendor\/([a-z-]+-(\d+\.\d+\.\d+))(?:-[0-9a-f]+)?\.tgz)$/.exec(wants) ?? []
+const vendored = new Map(),
+  shared = new Map()
+function pinOf(name, dependency, wants) {
+  if (wants === 'workspace:*') {
+    if (dependency.startsWith('@office/')) return version
+    const folder = realpathSync(join(root, 'packages', name, 'node_modules', dependency)),
+      its = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).version
+    shared.set(dependency, folder)
+    return its
+  }
+  const [, file, archive, its] = /^file:..\/..\/(vendor\/([a-z-]+-(\d+\.\d+\.\d+))(?:-[0-9a-f]+)?\.tgz)$/.exec(wants) ?? []
   if (file === undefined) return wants
-  vendored.set(`${name}.tgz`, file)
+  vendored.set(`${archive}.tgz`, file)
   return its
 }
 const inDist = (path) => path.replace(/^\.\/src\//, './dist/')
@@ -107,7 +114,7 @@ function card(name, { exports, dependencies }) {
       ...Object.fromEntries(Object.entries(exports).map(([entry, path]) => [entry, entryOf(path)])),
       './package.json': './package.json',
     },
-    dependencies: Object.fromEntries(Object.entries(others).map(([dependency, wants]) => [dependency, pinOf(wants)])),
+    dependencies: Object.fromEntries(Object.entries(others).map(([dependency, wants]) => [dependency, pinOf(name, dependency, wants)])),
     ...(react === undefined ? {} : { peerDependencies: { react: '^19.2.0' } }),
     ...(isEngine ? { peerDependenciesMeta: { react: { optional: true } } } : {}),
   }
@@ -202,5 +209,23 @@ for (const name of names) {
   )
 }
 for (const [name, file] of vendored) await cp(join(root, file), join(out, 'archives', name))
+for (const [name, folder] of shared) {
+  const its = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')),
+    parts = [...new Set([...(its.files ?? []), 'LICENSE'])]
+  if (Object.values({ ...its.dependencies }).some((wants) => wants.startsWith('workspace:')))
+    throw new Error(`${name} needs a package that nobody can install. Say here how it gets into the archives`)
+  for (const part of parts)
+    if (!(await exists(join(folder, part)))) throw new Error(`${join(folder, part)} is missing. Run pnpm build:packages`)
+  await create(
+    {
+      file: join(out, 'archives', `${name.slice(1).replace('/', '-')}-${its.version}.tgz`),
+      cwd: folder,
+      prefix: 'package',
+      gzip: true,
+      portable: true,
+    },
+    ['package.json', ...parts],
+  )
+}
 await rm(types, { recursive: true })
 process.stdout.write(`Packed ${names.length} packages into ${relative(process.cwd(), join(out, 'archives'))}\n`)

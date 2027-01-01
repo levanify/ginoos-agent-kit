@@ -377,11 +377,6 @@
       "path": "experiments/",
       "kind": "script",
       "holds": "small programs from before the building began"
-    },
-    {
-      "path": "scripts/",
-      "kind": "script",
-      "holds": "the shared standard"
     }
   ],
   "old": [],

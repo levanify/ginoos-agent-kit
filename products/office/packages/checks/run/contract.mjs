@@ -30,7 +30,7 @@ const release = (on) => {
 const committed = () => {
   try {
     return read(
-      execFileSync('git', ['show', `HEAD:${inGit}`], {
+      execFileSync('git', ['show', `HEAD:./${inGit}`], {
         cwd: new URL('../../../', import.meta.url),
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],

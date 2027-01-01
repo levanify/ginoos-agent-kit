@@ -81,9 +81,11 @@ it('M06 catches type-aware, React and cycle errors in the same run', async () =>
 }, 60_000)
 
 it('M04 checks untracked and staged sources without writing and formats changes idempotently', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'office-format-'))
+  const clone = await mkdtemp(join(tmpdir(), 'office-format-')),
+    from = async (what: string) => (await must('git', ['rev-parse', what], { in: ourRepository })).trim()
   try {
-    await must('git', ['clone', '--quiet', '--shared', '--no-checkout', ourRepository, folder])
+    await must('git', ['clone', '--quiet', '--shared', '--no-checkout', await from('--show-toplevel'), clone])
+    const folder = join(clone, await from('--show-prefix'))
     const location = 'packages/checks/run/format.mjs'
     const path = join(folder, 'app/example.ts')
     const outside = join(folder, 'reference/example.ts')
@@ -105,6 +107,6 @@ it('M04 checks untracked and staged sources without writing and formats changes 
     expect(await readFile(outside, 'utf8')).toBe(code)
     expect((await invoke('--write', '../')).code).toBe(1)
   } finally {
-    await rm(folder, { recursive: true, force: true })
+    await rm(clone, { recursive: true, force: true })
   }
 })

@@ -5,7 +5,7 @@ import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 const cwd = fileURLToPath(new URL('../../../', import.meta.url))
-const baseline = '76d305320669273486e800357a6eca37853297ea'
+const baseline = '571a0931a2cf488653086c0fe0ab1a39c2fefa8b'
 const roots = ['packages', 'app', 'plugin', 'packaging']
 const write = process.argv[2] === '--write'
 const targets = process.argv.slice(write ? 3 : 2).map((name) => name.replace(/^\.\//, '').replace(/\/$/, ''))
@@ -14,7 +14,7 @@ function git(...args) {
     .split('\0')
     .filter(Boolean)
 }
-const changed = git('diff', '--name-only', '--no-renames', '--diff-filter=ACMT', '-z', baseline)
+const changed = git('diff', '--relative', '--name-only', '--no-renames', '--diff-filter=ACMT', '-z', baseline)
 const added = git('ls-files', '--others', '--exclude-standard', '-z')
 const files = [...new Set([...changed, ...added])].filter((path) => /\.[cm]?[jt]sx?$/.test(path))
 for (const target of targets) {

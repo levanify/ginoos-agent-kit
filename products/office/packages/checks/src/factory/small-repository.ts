@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { vi } from 'vitest'
+import { nearestAbove } from '../../factory/closed/fresh-copy.ts'
 import { must } from '../../factory/closed/programs.ts'
 
 vi.setConfig({ hookTimeout: 300_000, testTimeout: 300_000 })
@@ -66,7 +67,7 @@ export class SmallRepository {
   }
   static async make(): Promise<SmallRepository> {
     const made = new SmallRepository(await realpath(await mkdtemp(join(tmpdir(), 'small-repository-'))))
-    await cp(join(ourRepository, 'pnpm-lock.yaml'), join(made.folder, 'pnpm-lock.yaml'))
+    await cp(await nearestAbove(ourRepository, 'pnpm-lock.yaml'), join(made.folder, 'pnpm-lock.yaml'))
     await symlink(join(ourRepository, 'node_modules'), join(made.folder, 'node_modules'))
     await writeFile(join(made.folder, '.git-exclude'), 'node_modules\n.git-exclude\n')
     await put(made.folder, smallFiles)

@@ -146,7 +146,7 @@
             }
           },
           {
-            "include": ["packaging/**/*", "plugin/**/*", "experiments/**/*", "scripts/**/*"],
+            "include": ["packaging/**/*", "plugin/**/*", "experiments/**/*"],
             "options": {
               "diagnosticSeverity": {
                 "anyUnknownInErrorContext": "off",

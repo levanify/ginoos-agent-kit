@@ -3,84 +3,88 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
-import { taking } from '@office/core'
 import { run } from '../../factory/closed/programs.ts'
 import { ourRepository } from './small-repository.ts'
 
-const step = Schema.Struct({
-  uses: Schema.optional(Schema.String),
-  with: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-  run: Schema.optional(Schema.String),
-})
-const job = Schema.Struct({
-  needs: Schema.optional(Schema.Array(Schema.String)),
-  if: Schema.optional(Schema.String),
-  strategy: Schema.optional(Schema.Struct({ matrix: Schema.Struct({ share: Schema.Array(Schema.Int) }) })),
-  steps: Schema.Array(step),
-})
-const workflow = Schema.Struct({
-  permissions: taking({ contents: Schema.Literal('read') }),
-  jobs: Schema.Struct({ static: job, tests: job, build: job, check: job }),
-})
+const jobs = Schema.Array(
+  Schema.Struct({
+    folder: Schema.String,
+    script: Schema.String,
+    shard: Schema.String,
+    needs: Schema.String,
+    minutes: Schema.Number,
+  }),
+)
+const top = join(ourRepository, '../..')
+const jobsOnGitHub = async (when: '--all' | '--nightly') => {
+  const planned = await run(process.execPath, ['scripts/changed.ts', '--jobs', when], { in: top })
+  return Schema.decodeUnknownSync(jobs)(JSON.parse(planned.out)).filter(({ folder }) => folder === 'products/office')
+}
 const reachable = `${dirname(process.execPath)}:${process.env['PATH'] ?? ''}`
-const jobs = async () =>
-  Schema.decodeUnknownSync(workflow)(parse(await readFile(join(ourRepository, '.github/workflows/ci.yml'), 'utf8')))
-    .jobs
-const commandsOf = ({ steps }: typeof job.Type): readonly string[] => steps.flatMap((item) => item.run ?? [])
 const manifest = async () =>
   Schema.decodeUnknownSync(Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }))(
     JSON.parse(await readFile(join(ourRepository, 'package.json'), 'utf8')),
   ).scripts
 
 it('M04 pins every action and the Node version in every workflow', async () => {
-  const folder = join(ourRepository, '.github')
   for (const file of [
-    'workflows/ci.yml',
-    'workflows/nightly.yml',
-    'workflows/release.yml',
-    'actions/engine/action.yml',
+    '.github/workflows/ci.yml',
+    '.github/workflows/parts.yml',
+    '.github/workflows/nightly.yml',
+    '.github/workflows/office-release.yml',
+    '.github/actions/prepare/action.yml',
+    'products/office/.github/actions/engine/action.yml',
+    'products/office/.github/actions/samples/action.yml',
   ]) {
-    const text = await readFile(join(folder, file), 'utf8')
+    const text = await readFile(join(top, file), 'utf8')
     for (const [, action = ''] of text.matchAll(/uses: (\S+)/g))
-      expect(action).toMatch(/^\.\/\.github\/|^[\w/-]+@[a-f0-9]{40}$/)
+      expect(action).toMatch(/^\.\/(products\/office\/)?\.github\/|^[\w/-]+@[a-f0-9]{40}$/)
     for (const [, version] of text.matchAll(/node-version(.*)/g)) expect(version).toBe('-file: .node-version')
-    for (const [, version] of text.matchAll(/bun-version: '(.+)'/g)) expect(version).toBe('1.5.0')
     expect(text).not.toMatch(/^\s*(?:- )?run:.*\bbunx?\b/m)
   }
 })
 
 it('M04 runs in CI both halves of the check that an agent runs, and lets nothing pass without every job', async () => {
-  const its = await jobs(),
+  const its = await jobsOnGitHub('--all'),
     scripts = await manifest(),
-    { check, ...others } = its
+    tests = its.filter(({ script }) => script === 'check:tests')
   expect(scripts['check']).toBe('pnpm check:static && pnpm check:tests')
-  expect(commandsOf(its.static)).toContain('pnpm check:static')
-  const shares = its.tests.strategy?.matrix.share ?? [],
-    tests = commandsOf(its.tests).find((command) => command.startsWith('pnpm check:tests '))
-  expect(shares).toEqual(shares.map((_, i) => i + 1))
-  expect(tests).toContain(`--share=\${{ matrix.share }}/${shares.length}`)
-  for (const one of Object.values(others)) {
-    expect(commandsOf(one)[0]).toBe('pnpm install --frozen-lockfile')
-    expect(commandsOf(one).join('\n')).not.toMatch(/\b(?:bun|bunx|npx|vitest)\s/)
-  }
-  for (const required of ['@office/app', 'packaging/packages.mjs', 'app/src/server/start.ts', '/v1/description'])
-    expect(commandsOf(its.build).some((command) => command.includes(required))).toBe(true)
-  expect(check.needs?.toSorted()).toEqual(Object.keys(others).sort())
-  expect(check.if).toBe('always()')
-  const gate = commandsOf(check)[0] ?? ''
-  const judged = (...results: readonly string[]) =>
-    run('bash', ['-c', gate], {
-      env: {
-        PATH: process.env['PATH'],
-        JOBS: JSON.stringify(Object.fromEntries(results.map((result, i) => [i, { result }]))),
-      },
-    })
+  expect(its.filter(({ script }) => script === 'check:static')).toHaveLength(1)
+  expect(tests.map(({ shard }) => shard)).toEqual(tests.map((_, i) => `${i + 1}/${tests.length}`))
+  expect(scripts['check:tests']).toContain('${SHARD:+--on=github --workers=4 --share=$SHARD}')
+  for (const script of ['test:package', 'test:image', 'test:service'])
+    expect(its.filter((job) => job.script === script)).toHaveLength(1)
+  for (const { minutes } of its) expect(minutes).toBe(10)
+  const read = (file: string) => readFile(join(ourRepository, 'packaging', file), 'utf8')
+  expect(await read('try-packages.sh')).toContain('packaging/packages.mjs')
+  for (const required of ['@office/app', 'app/src/server/start.ts', '/v1/description'])
+    expect(await read('try-server.sh')).toContain(required)
+  const { check } = Schema.decodeUnknownSync(
+    Schema.Struct({
+      jobs: Schema.Struct({
+        check: Schema.Struct({
+          needs: Schema.Array(Schema.String),
+          if: Schema.Literal('always()'),
+          steps: Schema.Tuple([Schema.Struct({ run: Schema.String })]),
+        }),
+      }),
+    }),
+  )(parse(await readFile(join(top, '.github/workflows/ci.yml'), 'utf8'))).jobs
+  expect(check.needs).toEqual(['plan', 'part'])
+  const judged = (PLAN: string, PART: string, JOBS = '[{}]') =>
+    run('bash', ['-c', check.steps[0].run], { env: { PATH: process.env['PATH'], PLAN, PART, JOBS } })
   expect((await judged('success', 'success')).code).toBe(0)
-  for (const bad of ['failure', 'cancelled', 'skipped']) expect((await judged('success', bad)).code).not.toBe(0)
+  for (const bad of ['failure', 'cancelled', 'skipped']) {
+    expect((await judged('success', bad)).code).not.toBe(0)
+    expect((await judged(bad, 'success')).code).not.toBe(0)
+  }
 })
 
 it('M04 selects for a pull request tests of every package, the app, the server and the browser', async () => {
-  const listed = await run('pnpm', ['check:tests', '--on=github', '--changed=HEAD', '--list'], { in: ourRepository })
+  const listed = await run('pnpm', ['check:tests', '--on=github', '--changed=HEAD', '--list'], {
+    in: ourRepository,
+    env: { ...process.env, SHARD: '' },
+  })
   expect(listed.code).toBe(0)
   for (const module of ['core', 'ooxml', 'draw', 'sheet', 'deck', 'doc', 'server', 'react', 'office-addins', 'pdf'])
     expect(listed.out).toContain('packages/' + module + '/src/')
@@ -89,7 +93,8 @@ it('M04 selects for a pull request tests of every package, the app, the server a
 })
 
 it('M04 reaches the app build from CI and chat with the pinned pnpm command alone', async () => {
-  const ci = commandsOf((await jobs()).build).find((command) => command.includes('@office/app'))
+  const script = await readFile(join(ourRepository, 'packaging/try-packages.sh'), 'utf8')
+  const ci = script.split('\n').find((command) => command.includes('@office/app'))
   const local = (await manifest())['chat']?.split(' && ')[0]?.replace(/^OFFICE_PAGE=chat /, '')
   for (const command of [ci, local]) {
     const args = command?.split(' ') ?? []

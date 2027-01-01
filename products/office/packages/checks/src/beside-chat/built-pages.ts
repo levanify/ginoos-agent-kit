@@ -10,9 +10,11 @@ import { promisify } from 'node:util'
 
 export type Built = 'app' | 'chat' | 'chat-while-developing'
 const root = fileURLToPath(new URL('../../../../', import.meta.url)),
+  top = join(root, '../..'),
   packages = ['core', 'ooxml', 'draw', 'sheet', 'deck', 'doc', 'pdf', 'react'].map((name) => `packages/${name}`)
-const parts = [
-    'pnpm-lock.yaml',
+const inOffice = (path: string): string => join('products/office', path),
+  shared = 'packages/product'
+const own = [
     'app/package.json',
     'app/vite.config.mjs',
     'app/index.html',
@@ -21,8 +23,9 @@ const parts = [
     'app/src/web',
     'packages/draw/fonts',
     ...packages.flatMap((path) => [`${path}/package.json`, `${path}/src`]),
-  ] as const,
-  installed = ['app', ...packages].map((path) => `${path}/node_modules`)
+  ],
+  parts = ['pnpm-lock.yaml', `${shared}/package.json`, `${shared}/dist`, ...own.map(inOffice)],
+  installed = [shared, ...['app', ...packages].map(inOffice)].map((path) => `${path}/node_modules`)
 const isTest = (path: string): boolean => /\.(test|cases)\.tsx?$/.test(path),
   aDay = 86_400_000,
   longestBuild = 1_800_000
@@ -36,7 +39,7 @@ async function unless<T>(code: string, does: () => Promise<T>): Promise<T | unde
   }
 }
 
-const hostPath = 'app/src/web/our-app.tsx'
+const hostPath = inOffice('app/src/web/our-app.tsx')
 async function contentsIn(from: string, guest?: string): Promise<string> {
   const print = createHash('sha256')
   for (const part of parts) {
@@ -57,13 +60,14 @@ async function contentsIn(from: string, guest?: string): Promise<string> {
 }
 async function copyTo(folder: string): Promise<void> {
   for (const part of [...parts, ...installed])
-    await cp(join(root, part), join(folder, part), {
+    await cp(join(top, part), join(folder, part), {
       recursive: true,
       verbatimSymlinks: true,
       mode: constants.COPYFILE_FICLONE,
       filter: (path) => !isTest(path) && !/node_modules[\\/]\.(?:vite|contract)/.test(path),
     })
-  await symlink(join(root, 'node_modules'), join(folder, 'node_modules'))
+  for (const path of ['.', inOffice('.')])
+    await symlink(join(top, path, 'node_modules'), join(folder, path, 'node_modules'))
 }
 const isInUse = async (folder: string): Promise<boolean> =>
   (await unless('ENOENT', async () => {
@@ -118,7 +122,7 @@ async function make(which: Built, home: string, guest?: string): Promise<string>
       process.execPath,
       [join(root, 'app/node_modules/vite/bin/vite.js'), 'build', '--outDir', out, '--logLevel', 'error'],
       {
-        cwd: join(sources, 'app'),
+        cwd: join(sources, inOffice('app')),
         env: {
           ...process.env,
           OFFICE_PAGE: which === 'app' ? 'app' : 'chat',
@@ -137,7 +141,7 @@ async function make(which: Built, home: string, guest?: string): Promise<string>
 export async function builtPage(which: Built, guest?: string): Promise<string> {
   const home = join(await realpath(tmpdir()), 'agent-office-pages')
   await mkdir(home, { recursive: true })
-  const folder = join(home, `${which}-${await contentsIn(root, guest)}`)
+  const folder = join(home, `${which}-${await contentsIn(top, guest)}`)
   if (await isInUse(folder)) return folder
   return alone(`${folder}.lock`, async () => {
     if (await isInUse(folder)) return folder

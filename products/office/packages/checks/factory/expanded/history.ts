@@ -3,6 +3,7 @@ import { Schema } from 'effect'
 import { must } from '../closed/programs.ts'
 import { fingerprint } from './catalog.ts'
 import { MeasurementError } from './measured.ts'
+import { movedCommits } from './moved-commits.data.ts'
 
 const specs = 'docs/coverage/specifications.json'
 const identities = Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isMinLength(1)) }))
@@ -67,6 +68,8 @@ async function blobs(git: Git, paths: ReadonlySet<string>): Promise<ReadonlyMap<
   return result
 }
 
+export const commitNow = (id: string): string => movedCommits.get(id) ?? id
+const blobAt = (commit: string, path: string): string => commit + ':./' + path
 const commandPath = (id: string): string => 'docs/coverage/commands/' + id + '.json'
 export class ProofHistory {
   readonly #pins: ReadonlyMap<string, string>
@@ -77,15 +80,16 @@ export class ProofHistory {
   readonly #failures = new Map<string, Failure[]>()
   readonly #snapshots = new Array<Snapshot>()
   build(id: string): void {
-    this.#builds.add(id)
+    this.#builds.add(commitNow(id))
   }
-  red(build: string, failure: Failure): void {
+  red(id: string, failure: Failure): void {
+    const build = commitNow(id)
     const checks = this.#failures.get(build) ?? []
     checks.push(failure)
     this.#failures.set(build, checks)
   }
   snapshot(item: Snapshot): void {
-    this.#snapshots.push(item)
+    this.#snapshots.push({ ...item, build: commitNow(item.build) })
   }
   async verify(repository: string, implementation: (path: string) => boolean): Promise<void> {
     if (this.#builds.size === 0) return
@@ -103,26 +107,26 @@ export class ProofHistory {
     const head = parents.keys().next().value
     for (const build of this.#builds) if (!parents.has(build)) throw new Error(build + ' is not an ancestor of HEAD')
     if (head === undefined) throw new Error('Missing verification revision')
-    const paths = new Set(this.#snapshots.map(({ build, path }) => build + ':' + path)),
+    const paths = new Set(this.#snapshots.map(({ build, path }) => blobAt(build, path))),
       pairs: string[] = []
     for (const [build, failures] of this.#failures) {
       const parent = parents.get(build)
       if (parent === undefined) throw new Error(build + ' has no prior specification revision')
       pairs.push(build + ' ' + parent)
-      paths.add(parent + ':' + specs)
+      paths.add(blobAt(parent, specs))
       for (const { id, file, paths: sources } of failures) {
-        if (this.#pins.has(id)) paths.add(parent + ':' + commandPath(id))
-        paths.add(build + ':' + file)
-        paths.add(parent + ':' + file)
+        if (this.#pins.has(id)) paths.add(blobAt(parent, commandPath(id)))
+        paths.add(blobAt(build, file))
+        paths.add(blobAt(parent, file))
         for (const source of sources) {
-          paths.add(head + ':' + source)
-          paths.add(build + ':' + source)
+          paths.add(blobAt(head, source))
+          paths.add(blobAt(build, source))
         }
       }
     }
     if (pairs.length > 0) {
       const diff = await git(
-        ['diff-tree', '--stdin', '--always', '--format=%x00%H', '-r', '-z', '--name-only', '--no-renames'],
+        ['diff-tree', '--stdin', '--always', '--format=%x00%H', '-r', '-z', '--name-only', '--no-renames', '--relative'],
         pairs,
       )
       const entries = diff.slice(1, -1).split('\0\0')
@@ -150,31 +154,31 @@ export class ProofHistory {
       return oid
     }
     for (const [build, failures] of this.#failures) {
-      const before = parents.get(build) + ':',
-        catalogue = requireId(before + specs)
+      const before = parents.get(build) ?? '',
+        catalogue = requireId(blobAt(before, specs))
       const required = requested.get(catalogue) ?? new Set<string>()
       requested.set(catalogue, required)
       for (const { id, digest, title, file, paths: sources, report } of failures) {
         const pin = this.#pins.get(id)
         if (pin === undefined) required.add(id)
         else {
-          const prior = ids.get(before + commandPath(id))
+          const prior = ids.get(blobAt(before, commandPath(id)))
           if (prior === undefined) throw new MissingSpecification(id)
           expectBlob(prior, (text) => {
             if (fingerprint(text) !== pin) throw new MissingSpecification(id)
           })
         }
-        expectBlob(requireId(build + ':' + file), (text) => {
+        expectBlob(requireId(blobAt(build, file)), (text) => {
           if (fingerprint(text) !== digest) throw new Error(file + ' changed after the failure')
         })
-        const old = ids.get(before + file)
+        const old = ids.get(blobAt(before, file))
         if (old !== undefined)
           expectBlob(old, (text) => {
             if (text.includes(title)) throw new Error(report + ' test already present before red commit')
           })
         if (
           !sources.some(
-            (path) => ids.has(head + ':' + path) && ids.get(build + ':' + path) !== ids.get(head + ':' + path),
+            (path) => ids.has(blobAt(head, path)) && ids.get(blobAt(build, path)) !== ids.get(blobAt(head, path)),
           )
         )
           throw new Error(report + ' missing subsequent implementation')
@@ -186,7 +190,7 @@ export class ProofHistory {
         for (const id of required) if (!known.has(id)) throw new MissingSpecification(id)
       })
     for (const { build, path, digest, measured } of this.#snapshots)
-      expectBlob(requireId(build + ':' + path), (text) => {
+      expectBlob(requireId(blobAt(build, path)), (text) => {
         if (fingerprint(text) === digest) return
         if (measured) throw new MeasurementError('revision', path + ' changed after measured run')
         throw new Error(path + ' changed after evidence build')

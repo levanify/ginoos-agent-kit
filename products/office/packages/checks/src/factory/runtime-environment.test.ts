@@ -6,17 +6,18 @@ import { run } from '../../factory/closed/programs.ts'
 import { ourRepository } from './small-repository.ts'
 
 it('M04 keeps workspace environment files out of every check stage and removes temporary reports', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'office-variables-'))
+  const top = await mkdtemp(join(tmpdir(), 'office-variables-')),
+    root = join(top, 'products/office')
   const env = {
     PATH: `${dirname(process.execPath)}:${process.env['PATH'] ?? ''}`,
     HOME: process.env['HOME'],
-    TMPDIR: root,
+    TMPDIR: top,
     OFFICE_CHECK_SERIAL: '1',
     OFFICE_EXPLICIT: 'set',
   }
   try {
     const stages = [
-      'scripts/standard.mjs',
+      '../../scripts/standard.mjs',
       ...[
         'run/rules.mjs',
         'run/types.mjs',
@@ -40,7 +41,7 @@ it('M04 keeps workspace environment files out of every check stage and removes t
         ].join('\n'),
       )
     }
-    for (const path of ['package.json', 'pnpm-workspace.yaml', 'packages/checks/run/check.mjs'])
+    for (const path of ['package.json', '../../pnpm-workspace.yaml', 'packages/checks/run/check.mjs'])
       await copyFile(join(ourRepository, path), join(root, path))
     await writeFile(join(root, '.env'), 'OFFICE_IMPLICIT=marker\n')
     const checked = await run('pnpm', ['check'], { in: root, env })
@@ -57,8 +58,8 @@ it('M04 keeps workspace environment files out of every check stage and removes t
     expect(direct.code).toBe(1)
     expect(direct.out).toContain('lint: FAILED')
     expect(direct.out.match(/isolated|read file/g)).toEqual(stages.slice(1).map(() => 'isolated'))
-    expect((await readdir(root)).filter((name) => name.startsWith('office-check-'))).toEqual([])
+    expect((await readdir(top)).filter((name) => name.startsWith('office-check-'))).toEqual([])
   } finally {
-    await rm(root, { recursive: true, force: true })
+    await rm(top, { recursive: true, force: true })
   }
 })

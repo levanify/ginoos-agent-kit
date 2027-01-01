@@ -3,7 +3,9 @@
   "version": "0.6.0",
   "private": true,
   "type": "module",
-  "sideEffects": ["**/*.css"],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": "./src/public.ts",
     "./editor": "./src/editor/public.ts",

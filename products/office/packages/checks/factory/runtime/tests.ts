@@ -3,6 +3,7 @@ import { appendFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
+import { run } from '../closed/programs.ts'
 import { compileWorkers } from './compiled.ts'
 import { databaseOfTests, testContainer } from './database.ts'
 import { execute } from './execute.ts'
@@ -68,6 +69,8 @@ else {
       process.env['OFFICE_TEST_CONTAINER'] = testContainer
     }
   }
+  const { code, out } = await run('git', ['rev-parse', '--show-prefix'], { in: root }),
+    place = code === 0 ? out.trim() : ''
   const problems: Problem[] = [],
     summary = process.env['GITHUB_STEP_SUMMARY'],
     { xml, inventory, failed } = await execute(
@@ -78,7 +81,7 @@ else {
       (found) => problems.push(...found),
       values.share === undefined ? {} : knownSeconds(root),
     ).finally(async () => {
-      for (const problem of problems) process.stdout.write(asAnnotation(problem))
+      for (const problem of problems) process.stdout.write(asAnnotation(problem, place))
       if (problems.length > 0 && summary !== undefined) await appendFile(summary, asSummary(problems))
     })
   if (failed) throw new Error('Test process failed')

@@ -1,6 +1,6 @@
 # Releases
 
-A release has a plain number, `X.Y.Z`, and the tag `vX.Y.Z`. Packages, archives, images and the changelog carry the same number. A number is never used twice. The releases up to `v0.1.0-beta.11` had tags with `beta`, and their files said `0.1.0` to `0.1.10`. So the first plain release is `v0.2.0`.
+A release has a plain number, `X.Y.Z`, and the tag `office-vX.Y.Z`. Packages, archives, images and the changelog carry the same number. A number is never used twice. The releases up to `0.1.0-beta.11` had tags with `beta`, and their files said `0.1.0` to `0.1.10`. So the first plain release is `0.2.0`.
 
 ## Compatibility
 
@@ -8,7 +8,7 @@ Follow [Semantic Versioning](https://semver.org/). While the first number is 0, 
 
 ## Steps
 
-The [release checklist](docs/release-checklist.md) has the commands. The owner approves every release before the tag is pushed, because the push publishes. `.github/workflows/release.yml` compares the tag with the version and the changelog, builds everything on the tagged commit, installs it, makes and restores a backup, updates from the version before and goes back. Then it uploads a draft, downloads it again, compares it with `SHA256SUMS` and makes it public.
+The [release checklist](docs/release-checklist.md) has the commands. The owner approves every release before the tag is pushed, because the push publishes. [office-release.yml](../../.github/workflows/office-release.yml) compares the tag with the version and the changelog, builds everything on the tagged commit, installs it, makes and restores a backup, updates from the version before and goes back. Then it uploads a draft, downloads it again, compares it with `SHA256SUMS` and makes it public.
 
 ## What a release does without
 

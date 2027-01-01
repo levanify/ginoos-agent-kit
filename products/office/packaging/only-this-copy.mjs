@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
@@ -44,7 +44,10 @@ export async function stopAtStrangers(root, config) {
         .split('\n')
         .map((file) => realpath(join(file))),
     ),
-    isLibrary = (file) => /\.d\.[cm]?ts$/.test(file) && file.includes(`${sep}node_modules${sep}`)
+    shared = `${resolve(here, '../../packages')}${sep}`,
+    isLibrary = (file) =>
+      /\.d\.[cm]?ts$/.test(file) &&
+      (file.includes(`${sep}node_modules${sep}`) || (file.startsWith(shared) && file.includes(`${sep}dist${sep}`)))
   const strangers = files.filter((file) => !file.startsWith(here) && !isLibrary(file))
   if (strangers.length > 0)
     throw new Error(

@@ -18,8 +18,8 @@ function* failuresIn(node: Element): Generator<Problem> {
 }
 export const problemsIn = (raw: string): readonly Problem[] => (raw === '' ? [] : [...failuresIn(readXml(raw))])
 const inOneLine = (text: string): string => text.replaceAll(/\s+/g, ' ').slice(0, 300)
-export const asAnnotation = ({ file, title = '', why }: Problem): string =>
-  `::error file=${file}::${inOneLine(`${title}: ${why}`).replaceAll('%', '%25')}\n`
+export const asAnnotation = ({ file, title = '', why }: Problem, folder = ''): string =>
+  `::error file=${folder}${file}::${inOneLine(`${title}: ${why}`).replaceAll('%', '%25')}\n`
 export const asSummary = (problems: readonly Problem[]): string =>
   ['| Failing test file | Test | Reason |', '| --- | --- | --- |']
     .concat(

@@ -6,8 +6,8 @@ runs:
     - id: kept
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: packages/server/engine/sheet_engine.wasm
-        key: engine-${{ hashFiles('packages/sheet/engine/**', 'packaging/engine.mjs') }}
+        path: products/office/packages/server/engine/sheet_engine.wasm
+        key: office-engine-${{ hashFiles('products/office/packages/sheet/engine/**', 'products/office/packaging/engine.mjs') }}
     - if: steps.kept.outputs.cache-hit != 'true'
       shell: bash
-      run: node packaging/engine.mjs
+      run: node products/office/packaging/engine.mjs

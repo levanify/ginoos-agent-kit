@@ -1,25 +1,30 @@
-import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { readdir, readFile } from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
-import { parse } from 'yaml'
 import { run } from '../../factory/closed/programs.ts'
 import { ourRepository } from './small-repository.ts'
 
 const reachable = `${dirname(process.execPath)}:${process.env['PATH'] ?? ''}`
 it('M07 runs the workspace test command with the pinned Node and pnpm and nothing else', async () => {
-  const read = (file: string) => readFile(join(ourRepository, file), 'utf8'),
-    manifest = Schema.decodeUnknownSync(
-      Schema.Struct({ packageManager: Schema.String, engines: Schema.Record(Schema.String, Schema.String) }),
-    )(JSON.parse(await read('package.json'))),
+  const read = (file: string) => readFile(join(ourRepository, '../..', file), 'utf8'),
+    { packageManager } = Schema.decodeUnknownSync(Schema.Struct({ packageManager: Schema.String }))(
+      JSON.parse(await read('package.json')),
+    ),
+    { engines } = Schema.decodeUnknownSync(Schema.Struct({ engines: Schema.Record(Schema.String, Schema.String) }))(
+      JSON.parse(await readFile(join(ourRepository, 'package.json'), 'utf8')),
+    ),
     pinned = (await read('.node-version')).trim()
-  expect(manifest.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/)
-  expect(manifest.engines).toEqual({ node: '>=' + (pinned.split('.')[0] ?? '') })
+  expect(packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/)
+  expect(engines).toEqual({ node: '>=' + (pinned.split('.')[0] ?? '') })
   expect(process.versions.node).toBe(pinned)
-  expect(parse(await read('pnpm-workspace.yaml'))).toEqual({
-    packages: ['packages/*', 'app', 'plugin'],
-    onlyBuiltDependencies: ['esbuild'],
+  const linked = await run('pnpm', ['list', '--recursive', '--depth=-1', '--parseable', '--filter={.}', '--filter={./**}'], {
+    in: ourRepository,
   })
+  expect(linked.code).toBe(0)
+  const its = linked.out.split('\n').flatMap((path) => (path === '' ? [] : [relative(ourRepository, path)]))
+  const names = await readdir(join(ourRepository, 'packages'))
+  expect(its.toSorted()).toEqual(['', 'app', 'plugin', ...names.map((name) => `packages/${name}`)].sort())
   const result = await run('pnpm', ['test', '--list', 'packages/checks/src/factory/runtime-workspace.test.ts'], {
     in: ourRepository,
     env: { PATH: reachable, TMPDIR: process.env['TMPDIR'], HOME: process.env['HOME'] },

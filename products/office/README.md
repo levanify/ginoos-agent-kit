@@ -1,6 +1,6 @@
 # Agent Office SDK
 
-[![CI](https://github.com/levanify/agent-office-sdk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/levanify/agent-office-sdk/actions/workflows/ci.yml)
+[![CI](https://github.com/levanify/ginoos-agent-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/levanify/ginoos-agent-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Agent Office SDK is a TypeScript toolkit for adding spreadsheets, slide decks and documents to a React app. People and AI agents can work on the same files, review changes and undo edits. Run the included app locally, embed the workspace beside a chat, or connect an agent over MCP or HTTP.
@@ -21,8 +21,8 @@ Boards and tables are not part of this project any more. They are two projects o
 Install Node 26 or newer, pnpm 10.11.1 and Docker with Compose v2. Start Docker first. The editor works without a model API key.
 
 ```sh
-git clone https://github.com/levanify/agent-office-sdk.git
-cd agent-office-sdk
+git clone https://github.com/levanify/ginoos-agent-kit.git
+cd ginoos-agent-kit/products/office
 pnpm install --frozen-lockfile
 pnpm --filter @office/app build
 pnpm start

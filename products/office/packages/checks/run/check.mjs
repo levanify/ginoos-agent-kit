@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../../../', import.meta.url)),
   isAll = process.argv.includes('--all'),
   isSerial = process.env.OFFICE_CHECK_SERIAL === '1',
+  // A laptop runs other work as well. A machine of GitHub has 16 GB for this alone.
+  limit = process.env.GITHUB_ACTIONS === 'true' ? '4GiB' : '1536MiB',
   lanes = isSerial ? 1 : Math.max(2, Math.floor(availableParallelism() / 2))
 // The scripts `lint` and `typecheck` come in as words, so that package.json says what `check` runs.
 const { scripts } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
@@ -27,7 +29,7 @@ const started = performance.now(),
 const run = ([name, ...args]) =>
   new Promise((done) => {
     const from = performance.now(),
-      env = name === 'lint' ? { ...process.env, GOMEMLIMIT: process.env.GOMEMLIMIT ?? '1536MiB' } : process.env
+      env = name === 'lint' ? { ...process.env, GOMEMLIMIT: process.env.GOMEMLIMIT ?? limit } : process.env
     const child = spawn(process.execPath, args, { cwd: root, env })
     let out = ''
     const keep = (part) => {

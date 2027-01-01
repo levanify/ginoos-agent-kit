@@ -1,6 +1,5 @@
 import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,16 +23,22 @@ const { good, agent, changes, file } = talkTo(address)
 const before = {
     name: `the version before (${(await run('git', ['-C', root, 'rev-parse', '--short', ref])).stdout.trim()})`,
     at: join(folder, 'before'),
+    program: process.execPath,
   },
   next = { name: 'the next version', at: root, program: process.execPath }
 
 async function unpack() {
-  await run('sh', ['-c', 'mkdir "$2" && git -C "$0" archive "$1" | tar -x -C "$2"', root, ref, before.at])
-  before.program = existsSync(join(before.at, 'bun.lock')) ? 'bun' : process.execPath
-  await run(before.program === 'bun' ? 'bun' : 'pnpm', ['install', '--frozen-lockfile'], {
-    cwd: before.at,
-    maxBuffer: 1e8,
-  })
+  const git = async (...args) => (await run('git', ['-C', root, ...args])).stdout.trim(),
+    standsAlone = (await git('ls-tree', '--name-only', ref, 'pnpm-lock.yaml')) !== '',
+    from = standsAlone ? root : await git('rev-parse', '--show-toplevel'),
+    inside = standsAlone ? '' : await git('rev-parse', '--show-prefix'),
+    whole = before.at
+  await run('sh', ['-c', 'mkdir "$2" && git -C "$0" archive "$1" | tar -x -C "$2"', from, ref, whole])
+  before.at = join(whole, inside)
+  const [command, ...args] = standsAlone
+    ? ['pnpm', 'install', '--frozen-lockfile']
+    : ['scripts/install.sh', inside.replace(/\/$/, '')]
+  await run(standsAlone ? command : join(whole, command), args, { cwd: whole, maxBuffer: 1e8 })
 }
 async function database() {
   ours.container = (

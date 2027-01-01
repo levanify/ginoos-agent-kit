@@ -10,7 +10,7 @@ const asked = (...files: readonly ChangedFile[]): string => judgePaths(files).fi
 
 describe('the protected list', () => {
   it.each([
-    ['.github/workflows/ci.yml', 'the factory itself'], ['docs/specs.md', 'a spec'], ['docs/capabilities.md', 'a spec'], ['packages/sheet/src/calculator/maths-cases.data.ts', 'an expected answer'], ['packages/checks/run/models.mjs', 'an expected answer'], ['packages/checks/src/server/test-office.ts', 'an expected answer'], ['vitest.config.ts', 'an expected answer'],
+    ['.github/actions/engine/action.yml', 'the factory itself'], ['docs/specs.md', 'a spec'], ['docs/capabilities.md', 'a spec'], ['packages/sheet/src/calculator/maths-cases.data.ts', 'an expected answer'], ['packages/checks/run/models.mjs', 'an expected answer'], ['packages/checks/src/server/test-office.ts', 'an expected answer'], ['vitest.config.ts', 'an expected answer'],
     ['packages/checks/lint/rules.mjs', 'a lint rule'], ['exceptions.json', 'a lint rule'], ['tsconfig.base.json', 'a lint rule'], ['.gitignore', 'a lint rule'], ['package.json', 'a library'], ['packages/sheet/package.json', 'a library'], ['pnpm-lock.yaml', 'a library'], ['bun.lock', 'a library'], ['bunfig.toml', 'a library'], ['packages/doc/bunfig.toml', 'a library'], ['app/bun.lockb', 'a library'],
     ['packages/checks/factory/gate/protected.data.ts', 'the factory itself'], ['packages/checks/factory/mistakes/kinds.data.ts', 'the factory itself'], ['packages/checks/src/contracts/compare.ts', 'an expected answer'],
   ])('M04 runs nothing and asks a person when %s changes', (path, what) => {
@@ -37,6 +37,6 @@ describe('the protected list', () => {
   it('M04 protects only places that exist, so that a file that moved is not forgotten', async () => {
     const files = (await must('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { in: ourRepository })).split('\n')
     const idle = protectedPlaces.flatMap((place) => place.paths.filter((pattern) => !files.some((file) => pattern.test(file))).map(String))
-    expect(idle).toEqual([String(/(^|\/)(node_modules|\.npmrc|\.pnpmfile\.cjs)(\/|$)/)])
+    expect(idle).toEqual([String(/(^|\/)(bun\.lockb?|bunfig\.toml|pnpm-(lock|workspace)\.yaml|\.node-version)$/), String(/(^|\/)(node_modules|\.npmrc|\.pnpmfile\.cjs)(\/|$)/)])
   })
 })

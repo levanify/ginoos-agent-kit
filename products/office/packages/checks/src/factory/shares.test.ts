@@ -1,9 +1,7 @@
-import { parse } from 'yaml'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
-import { taking } from '@office/core'
 import { run } from '../../factory/closed/programs.ts'
 import { discover } from '../../factory/runtime/discovery.ts'
 import { missingCases, verifiedIn } from '../../factory/runtime/inventory.ts'
@@ -39,33 +37,22 @@ it('M07 accepts the shares together only when every file and every verified case
     putTogether([report(one), report(two, '<failure type="Error" message="no" />')], [one, two], cases),
   ).toThrow(InvalidRun)
 })
-it('M07 runs every test each night on GitHub without write access, and asks at the end whether every file ran', async () => {
-  const workflow = Schema.decodeUnknownSync(
-      Schema.Struct({
-        on: Schema.Struct({
-          schedule: Schema.Array(Schema.Struct({ cron: Schema.String })).check(Schema.isMinLength(1)),
-        }),
-        permissions: taking({ contents: Schema.Literal('read') }),
-        jobs: Schema.Struct({
-          share: Schema.Struct({
-            strategy: Schema.Struct({ matrix: Schema.Struct({ share: Schema.Array(Schema.Int) }) }),
-            steps: Schema.Array(
-              Schema.Struct({ uses: Schema.optional(Schema.String), run: Schema.optional(Schema.String) }),
-            ),
-          }),
-          together: Schema.Struct({
-            needs: Schema.Literal('share'),
-            steps: Schema.Array(Schema.Struct({ run: Schema.optional(Schema.String) })),
-          }),
-        }),
-      }),
-    )(parse(await readFile(join(ourRepository, '.github/workflows/nightly.yml'), 'utf8'))),
-    { share, together } = workflow.jobs
-  expect(share.strategy.matrix.share).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-  const commands = share.steps.flatMap((step) => step.run ?? []).join('\n')
-  expect(commands).toContain('pnpm test --on=github --share=${{ matrix.share }}/12')
-  expect(commands).not.toContain('--quick')
-  expect(together.steps.flatMap((step) => step.run ?? []).join('\n')).toContain('factory/shares.ts --on=github')
+it('M07 runs every test each night on GitHub, each in one of 12 shares, and keeps the reports', async () => {
+  const planned = await run(process.execPath, ['../../scripts/changed.ts', '--jobs', '--nightly'], {
+      in: ourRepository,
+    }),
+    jobs = Schema.decodeUnknownSync(
+      Schema.Array(Schema.Struct({ part: Schema.String, script: Schema.String, shard: Schema.String })),
+    )(JSON.parse(planned.out)),
+    { scripts } = Schema.decodeUnknownSync(
+      Schema.Struct({ scripts: Schema.Struct({ 'nightly:tests': Schema.String }) }),
+    )(JSON.parse(await readFile(join(ourRepository, 'package.json'), 'utf8'))),
+    command = scripts['nightly:tests'],
+    shares = jobs.filter(({ part, script }) => part === 'office' && script === 'nightly:tests')
+  expect(shares.map(({ shard }) => shard)).toEqual(Array.from({ length: 12 }, (_, i) => `${i + 1}/12`))
+  expect(command).toContain('factory/runtime/tests.ts ${SHARD:+--on=github --share=$SHARD}')
+  expect(command).toContain('${REPORTS:+--report=$REPORTS/tests.xml}')
+  expect(command).not.toContain('--quick')
 })
 it('M07 leaves only long test files for the night, and none that the catalogue names or the change touches', () => {
   const files = ['a', 'b', 'c', 'd'].map((name) => `packages/doc/src/${name}.test.ts`),

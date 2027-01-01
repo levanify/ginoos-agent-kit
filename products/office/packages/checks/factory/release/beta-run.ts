@@ -59,7 +59,7 @@ export async function runBehind(repository: string, code: Code, kind: Kind): Pro
     .trim()
     .split('\n')
   for (const commit of commits) {
-    const changed = await must('git', ['diff', '--name-only', commit, code.commit], { in: repository })
+    const changed = await must('git', ['diff', '--relative', '--name-only', commit, code.commit], { in: repository })
     if (changed.split('\n').some((path) => path !== '' && !evidence.test(path))) return undefined
     const text = await readIfThere(join(keepsFolder(repository), kind, commit + '.json'))
     if (text === undefined) continue

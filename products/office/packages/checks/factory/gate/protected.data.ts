@@ -38,7 +38,7 @@ export const protectedPlaces: readonly Protected[] = [
     what: 'the factory itself, or this list',
     why: 'It must not loosen its own limits',
     judges: true,
-    paths: [/^packages\/checks\/factory\//, /^\.github\/workflows\//],
+    paths: [/^packages\/checks\/factory\//, /^\.github\//],
   },
   {
     what: 'a library or a command',

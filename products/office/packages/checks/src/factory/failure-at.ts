@@ -4,6 +4,7 @@ import { Schema } from 'effect'
 import { must } from '../../factory/closed/programs.ts'
 import { record } from '../../factory/expanded/assess.ts'
 import { fingerprint } from '../../factory/expanded/catalog.ts'
+import { commitNow } from '../../factory/expanded/history.ts'
 import { verifyProof } from '../../factory/expanded/proof.ts'
 import { ourRepository } from './small-repository.ts'
 
@@ -21,7 +22,7 @@ export async function proofWith(id: string, name: string, testAt: 'the failure' 
   const digest = fingerprint(
     await (testAt === 'today'
       ? readFile(join(ourRepository, file), 'utf8')
-      : must('git', ['show', build + ':' + file], { in: ourRepository })),
+      : must('git', ['show', commitNow(build) + ':./' + file], { in: ourRepository })),
   )
   const tests = claim.tests.map((test) => (test.file === file ? { ...test, digest } : test))
   await verifyProof(ourRepository, {
