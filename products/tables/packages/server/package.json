@@ -1,0 +1,25 @@
+{
+  "name": "@agent-tables/server",
+  "version": "0.11.0",
+  "description": "Keeps bases, people and agents in Postgres, and tells everybody about changes.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./effect": "./src/effect.ts"
+  },
+  "dependencies": {
+    "@agent-access/client": "file:../../vendor/agent-access-client-0.5.1.tgz",
+    "@agent-kit/database": "file:../../vendor/agent-kit-database-0.2.0.tgz",
+    "@agent-kit/product": "file:../../vendor/agent-kit-product-0.2.0.tgz",
+    "@agent-tables/engine": "workspace:*",
+    "@anthropic-ai/sdk": "1.25.0",
+    "effect": "4.2.3",
+    "nodemailer": "11.1.0",
+    "quickjs-emscripten": "0.32.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0"
+  }
+}

@@ -1,0 +1,9 @@
+.git
+.github
+.local
+.env
+**/node_modules
+**/dist
+**/*.log
+docs
+release
