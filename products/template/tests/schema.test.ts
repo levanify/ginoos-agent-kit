@@ -10,13 +10,17 @@ import { rowsIn } from "../src/database.ts";
 import { STEPS } from "../src/schema.ts";
 
 /** Does something in the database at an address, once it has gone through these steps. */
-const after = <T, E>(url: string, migrations: readonly string[], work: Effect.Effect<T, E, Database>) =>
-  Effect.provide(work, Database.layer({ url, name: "notes", migrations }));
+const after = <T, E>(
+  url: string,
+  migrations: readonly string[],
+  work: Effect.Effect<T, E, Database>,
+) => Effect.provide(work, Database.layer({ url, name: "notes", migrations }));
 const all = (sql: string) => Effect.flatMap(Database, (db) => db.all(sql));
 const layout = all(
   "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema='public' ORDER BY 1, 2",
 );
-const run = <T, E>(work: Effect.Effect<T, E, Scope.Scope>) => Effect.runPromise(Effect.scoped(work));
+const run = <T, E>(work: Effect.Effect<T, E, Scope.Scope>) =>
+  Effect.runPromise(Effect.scoped(work));
 
 test("no released step was changed", () => {
   const file = new URL("released/steps.json", import.meta.url);

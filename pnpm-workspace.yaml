@@ -22,3 +22,5 @@ blockExoticSubdeps: true
 overrides:
   # Brain reads PDFs without it, and would get these 38 MB only because Whiteboard has them.
   unpdf>pdfjs-dist: "-"
+  # Sign-in can do without it. Otherwise pnpm gives it the one of the documentation, also in images.
+  better-auth>vue: "-"

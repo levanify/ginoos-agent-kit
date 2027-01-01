@@ -46,7 +46,7 @@ export interface Package {
 export type Packages = Map<string, Package>;
 
 /** Folders with a package.json that pnpm does not link, because each is installed alone. Nothing may use them. */
-export const APART = ["products/harness/examples/workbench", "products/office/experiments"];
+export const APART = ["products/office/experiments"];
 
 export const git = (...args: string[]) =>
   execFileSync("git", args, {
@@ -123,7 +123,7 @@ export function linked(manifests: [folder: string, manifest: Manifest][]): Packa
 /** These packages with all that use them, directly or through another. */
 export function usersOf(all: Packages, start: Iterable<string>): Set<string> {
   const found = new Set(start);
-  for (let before = -1; before !== found.size; ) {
+  for (let before = -1; before !== found.size;) {
     before = found.size;
     for (const [folder, { uses }] of all)
       if (uses.some((used) => found.has(used))) found.add(folder);

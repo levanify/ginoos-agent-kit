@@ -28,58 +28,57 @@ export class Memory extends Context.Service<
     ) => Effect.Effect<Refresh>;
     readonly revoke: (connection: string, handle: string) => Effect.Effect<void>;
   }
->()("kit/Memory") {
-  static readonly layer = Layer.sync(Memory, () => {
-    // As text, which takes far less room than what it says.
-    const lists = new Map<string, { data: string; expires: number; size: number }>();
-    const pending = new Map<string, symbol>();
-    let bytes = 0;
-    const keyOf = (connection: string, handle: string) => JSON.stringify([connection, handle]);
-    const remove = (key: string) => {
-      bytes -= lists.get(key)?.size ?? 0;
-      lists.delete(key);
-    };
-    const keep = (key: string, data: string, now: number) => {
-      remove(key);
-      const size = Buffer.byteLength(data);
-      if (size > MOST_EACH) return;
-      lists.set(key, { data, size, expires: now + KEPT_MS });
-      bytes += size;
-      for (const oldest of lists.keys()) {
-        if (lists.size <= MOST_LISTS && bytes <= MOST_TOGETHER) break;
-        remove(oldest);
-      }
-    };
-    return {
-      refresh: (connection, handle, scopes) =>
-        Effect.sync(() => {
-          const key = keyOf(connection, handle);
-          const token = Symbol();
-          const scope = scopes.toSorted().join(",");
-          pending.set(key, token);
-          return {
-            finish: (tools) =>
-              Effect.map(Clock.currentTimeMillis, (now) => {
-                if (pending.get(key) !== token) return;
-                pending.delete(key);
-                if (tools) keep(key, JSON.stringify({ scope, tools }), now);
-              }),
-            fallback: Effect.map(Clock.currentTimeMillis, (now) => {
-              const entry = lists.get(key);
-              if (!entry || entry.expires <= now) return Option.none();
-              return keptIn(entry.data).pipe(
-                Option.filter((saved) => saved.scope === scope),
-                Option.map(({ tools }) => tools),
-              );
+>()("@agent-kit/server/memory") {}
+export const memoryLayer = Layer.sync(Memory, () => {
+  // As text, which takes far less room than what it says.
+  const lists = new Map<string, { data: string; expires: number; size: number }>();
+  const pending = new Map<string, symbol>();
+  let bytes = 0;
+  const keyOf = (connection: string, handle: string) => JSON.stringify([connection, handle]);
+  const remove = (key: string) => {
+    bytes -= lists.get(key)?.size ?? 0;
+    lists.delete(key);
+  };
+  const keep = (key: string, data: string, now: number) => {
+    remove(key);
+    const size = Buffer.byteLength(data);
+    if (size > MOST_EACH) return;
+    lists.set(key, { data, size, expires: now + KEPT_MS });
+    bytes += size;
+    for (const oldest of lists.keys()) {
+      if (lists.size <= MOST_LISTS && bytes <= MOST_TOGETHER) break;
+      remove(oldest);
+    }
+  };
+  return {
+    refresh: (connection, handle, scopes) =>
+      Effect.sync(() => {
+        const key = keyOf(connection, handle);
+        const token = Symbol();
+        const scope = scopes.toSorted().join(",");
+        pending.set(key, token);
+        return {
+          finish: (tools) =>
+            Effect.map(Clock.currentTimeMillis, (now) => {
+              if (pending.get(key) !== token) return;
+              pending.delete(key);
+              if (tools) keep(key, JSON.stringify({ scope, tools }), now);
             }),
-          };
-        }),
-      revoke: (connection, handle) =>
-        Effect.sync(() => {
-          const key = keyOf(connection, handle);
-          pending.delete(key);
-          remove(key);
-        }),
-    };
-  });
-}
+          fallback: Effect.map(Clock.currentTimeMillis, (now) => {
+            const entry = lists.get(key);
+            if (!entry || entry.expires <= now) return Option.none();
+            return keptIn(entry.data).pipe(
+              Option.filter((saved) => saved.scope === scope),
+              Option.map(({ tools }) => tools),
+            );
+          }),
+        };
+      }),
+    revoke: (connection, handle) =>
+      Effect.sync(() => {
+        const key = keyOf(connection, handle);
+        pending.delete(key);
+        remove(key);
+      }),
+  };
+});

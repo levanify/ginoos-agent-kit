@@ -56,7 +56,7 @@ Every product of Agent Kit is connected in the same way:
 | Agent Office | `http://localhost:4100` | `/mcp` | read, write | [Steps](../office/README.md#set-up-agent-access) |
 | Agent Whiteboard | `http://localhost:4400` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-whiteboard-sdk#set-up-agent-access) |
 | Agent Tables | `http://localhost:4500` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-tables-sdk#set-up-agent-access) |
-| Agent Sites | `http://localhost:8787` | `/mcp` | read, write, publish | [Steps](https://github.com/levanify/agent-sites-sdk#set-up-agent-access) |
+| Agent Sites | `http://localhost:8787` | `/mcp` | read, write, publish | [Steps](../sites/README.md#set-up-agent-access) |
 | Agent Brain | `http://127.0.0.1:4747` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-brain-sdk#set-up-agent-access) |
 | Agent Memory | `http://127.0.0.1:7490` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-memory-sdk#set-up-agent-access) |
 | Agent Harness | `http://localhost:4710` | `/v1` | read, write | [Steps](https://github.com/levanify/agent-harness-sdk#set-up-agent-access) |
@@ -64,7 +64,7 @@ Every product of Agent Kit is connected in the same way:
 The command knows these. On a server, give it the `https://` address of the product. `pnpm agent-access` alone shows
 what else it can do: list, change and disconnect projects, and replace a lost secret.
 
-For a whole kit at once, the [setup of Agent Kit](https://github.com/levanify/agent-kit-demo-app/tree/main/kit) asks a
+For a whole kit at once, the [setup of Agent Kit](../../apps/demo/kit) asks a
 few questions, then sets up Agent Access and the products you choose.
 
 ## The same server for a company or for the public

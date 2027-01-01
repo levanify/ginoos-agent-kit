@@ -1,0 +1,5 @@
+node_modules/
+.vitepress/dist
+.vitepress/cache
+.samples/
+public/film.mp4

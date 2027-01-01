@@ -1,11 +1,10 @@
-/** What agents, Kit and programs were promised, and that nothing is offered without a test. */
+/** What agents, Kit and programs were promised, and that all of it is listed. */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { itemsOf } from "@agent-kit/product";
 import { checkContract } from "@agent-kit/product/check";
 import { Schema } from "effect";
-import catalogue from "../catalogue.json" with { type: "json" };
 import { must, setup } from "./support.ts";
 
 const root = new URL("../", import.meta.url);
@@ -20,6 +19,7 @@ test("Kit can use every tool, and released ones stay as they are", async (t) => 
   checkContract("tests/released/contract.json", { tools, resources });
 });
 
+/** `pnpm test:update` writes it. What is gone then shows in the change. */
 test("everything that others can call is in the catalogue", async (t) => {
   const { routes, connect, key } = await setup(t);
   const { tools } = await (await connect(key)).listTools();
@@ -28,14 +28,15 @@ test("everything that others can call is in the catalogue", async (t) => {
   );
   const opensPanel = tools.filter(({ _meta }) => hasPanel(_meta?.ui));
   const names = (found: string[]) => [...new Set(found)].sort();
-  const listed = Object.fromEntries(
-    Object.entries(catalogue).map(([kind, all]) => [kind, Object.keys(all).sort()]),
-  );
-  assert.deepEqual(listed, {
+  const offered = {
     tools: names(tools.map(({ name }) => name)),
     endpoints: names(all),
     panels: names(opensPanel.map(({ name }) => name)),
-  });
+  };
+  const file = new URL("catalogue.json", root);
+  if (process.env.UPDATE_CONTRACT === "1")
+    writeFileSync(file, `${JSON.stringify(offered, null, 2)}\n`);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), offered);
 });
 
 test("Kit can start, find and open a note, and only the panel sees what is meant for it", async (t) => {
@@ -50,8 +51,12 @@ test("Kit can start, find and open a note, and only the panel sees what is meant
   const opened = await client.callTool({ name: tool, arguments: given });
   assert.deepEqual(opened._meta?.kit, { writable: true });
   const reader = await connect(read);
-  assert.deepEqual((await reader.callTool({ name: tool, arguments: given }))._meta?.kit, { writable: false });
-  const hidden = tools.filter(({ _meta }) => JSON.stringify(_meta?.ui)?.includes('"visibility":["app"]'));
+  assert.deepEqual((await reader.callTool({ name: tool, arguments: given }))._meta?.kit, {
+    writable: false,
+  });
+  const hidden = tools.filter(({ _meta }) =>
+    JSON.stringify(_meta?.ui)?.includes('"visibility":["app"]'),
+  );
   assert.deepEqual(
     hidden.map(({ name }) => name),
     ["view_note"],
@@ -62,9 +67,15 @@ test("an unknown tool or panel, and a call that makes no sense, are refused", as
   const { connect, key, people } = await setup(t);
   const client = await connect(key);
   await assert.rejects(client.callTool({ name: "delete_note", arguments: {} }), /no such tool/);
-  await assert.rejects(client.readResource({ uri: "ui://agent-notes/old.html" }), /no such resource/);
+  await assert.rejects(
+    client.readResource({ uri: "ui://agent-notes/old.html" }),
+    /no such resource/,
+  );
   assert.deepEqual(people.actions, []);
-  const answer = await client.callTool({ name: "read_note", arguments: { note: "my secret title" } });
+  const answer = await client.callTool({
+    name: "read_note",
+    arguments: { note: "my secret title" },
+  });
   assert.match(JSON.stringify(answer.content), /Refused \(invalid\)/);
   assert.partialDeepStrictEqual(people.actions, [
     { action: "read_note", outcome: "refused", item: undefined },

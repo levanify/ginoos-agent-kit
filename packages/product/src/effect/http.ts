@@ -3,6 +3,7 @@ import { Context, Deferred, type Duration, Effect, Exit, Stream } from "effect";
 import * as FindMyWay from "effect/http/FindMyWay";
 import type { Action } from "./action.ts";
 import { type Refusal, Respond } from "./errors.ts";
+import { isRecord } from "./fields.ts";
 import { untilRead } from "./length.ts";
 import { answerMcp } from "./mcp.ts";
 import { describe } from "./openapi.ts";
@@ -70,9 +71,10 @@ export const within = <S, RBy, const Routes extends readonly Route<unknown>[]>(
   by: (ask: Ask) => Effect.Effect<Context.Context<S>, No, RBy>,
   routes: Routes,
 ): Route<RBy | Exclude<NeedOf<Routes[number]>, S>>[] =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a route needs what `NeedOf` reads from its type
   (routes as readonly Route<unknown>[] as readonly Route<NeedOf<Routes[number]>>[]).map((each) => ({
     ...each,
-    path: (each.path === "/" && path ? path : `${path}${each.path}`) as `/${string}`,
+    path: path === "" ? each.path : each.path === "/" ? path : `${path}${each.path}`,
     handler: (ask) =>
       Effect.flatMap(by(ask), (services) => Effect.provideContext(each.handler(ask), services)),
   }));
@@ -146,9 +148,10 @@ export function typedQuery(
   texts: Readonly<Record<string, string>>,
   { inputSchema }: Pick<Action<unknown>, "inputSchema">,
 ): object {
-  const fields = (inputSchema.properties ?? {}) as Record<string, { type?: unknown }>;
+  const fields = isRecord(inputSchema.properties) ? inputSchema.properties : {};
   const read = (name: string, text: string): unknown => {
-    if ([fields[name]?.type].flat().includes("string") || !Object.hasOwn(fields, name)) return text;
+    const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    if (!isRecord(field) || [field.type].flat().includes("string")) return text;
     try {
       return JSON.parse(text);
     } catch {
@@ -200,7 +203,9 @@ export const httpApp = <
     readonly before?: (ask: Ask) => Effect.Effect<Response | null, No, RBefore>;
     readonly missing?: Handler<RMissing>;
   },
-): App<NeedOf<Routes[number]> | NeedOf<Open[number]> | RBefore | RMissing> => about as never;
+): App<NeedOf<Routes[number]> | NeedOf<Open[number]> | RBefore | RMissing> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an app needs what its parts need, which the type of `about` leaves out
+  about as never;
 
 type Found<R> = { readonly route: Route<R>; readonly params: Record<string, string> };
 function finder<R>(routes: readonly Route<R>[]) {
@@ -258,8 +263,7 @@ function askOf(
     json: Effect.flatMap(text, (said) => {
       try {
         const given: unknown = JSON.parse(said || "{}");
-        if (typeof given === "object" && given !== null && !Array.isArray(given))
-          return Effect.succeed(given as Readonly<Record<string, unknown>>);
+        if (isRecord(given)) return Effect.succeed(given);
       } catch {
         // Says the same as for anything else that is no object.
       }
@@ -474,7 +478,8 @@ export const events = <R>(
       Stream.interruptWhen(Deferred.await(stopping)),
     );
     const usual = { "content-type": "text/event-stream", "cache-control": "no-cache" };
-    return withHeaders(yield* streamed(parts, headers ? { headers } : {}), usual);
+    const answer = yield* streamed(parts, headers ? { headers } : {});
+    return withHeaders(answer, usual);
   });
 
 export interface CookieOptions {

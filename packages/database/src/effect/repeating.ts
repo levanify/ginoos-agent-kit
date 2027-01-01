@@ -20,7 +20,8 @@ export const repeating = <E, R>(
   work: Effect.Effect<unknown, E, R>,
 ): Effect.Effect<void, never, R | Scope.Scope> =>
   Effect.gen(function* () {
-    const wait = Effect.provideService(Effect.sleep(every), Clock.Clock, yield* quietClock);
+    const clock = yield* quietClock;
+    const wait = Effect.provideService(Effect.sleep(every), Clock.Clock, clock);
     const round = Effect.timeout(work, longest).pipe(
       // Also work that interrupts itself. When the scope closes, nothing here runs any more.
       Effect.catchCause((cause) => Effect.logError(`${name} failed`, whyOf(cause))),

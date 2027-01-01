@@ -22,12 +22,15 @@ const [name = ""] = positionals;
 const { item = name.replace(/ies$/, "y").replace(/s$/, ""), port = "4700" } = values;
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const { title = capital(name) } = values;
-const run = (command: string, ...args: string[]) => execFileSync(command, args, { encoding: "utf8" });
+const run = (command: string, ...args: string[]) =>
+  execFileSync(command, args, { encoding: "utf8" });
 
 // Agent Kit puts the name in front of every tool, so it takes only this.
 for (const word of [name, item])
   if (!/^[a-z][a-z0-9]{1,19}$/.test(word))
-    throw Error(`Use one word of lowercase letters instead of "${word}": pnpm new invoices --item invoice`);
+    throw Error(
+      `Use one word of lowercase letters instead of "${word}": pnpm new invoices --item invoice`,
+    );
 if (!/^\d{4,5}$/.test(port)) throw Error("The port is a number, such as 4630.");
 const database = await openDatabase({ url: "memory:", name: "words", migrations: [] });
 for (const word of [name, item]) {
@@ -61,14 +64,12 @@ function clashes(was: string, word: string) {
 function ownWords(path: string) {
   const all = readFileSync(path, "utf8");
   if (!path.endsWith("s") || path.endsWith(".css")) return all;
-  return (
-    all
-      .replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, "")
-      .replace(/ from "[^"]*"/g, "")
-      // Options of the shared packages. They stand where no name of ours does.
-      .replace(/\b(errors|lock|print)\b/g, "")
-      .replace(/(?<!\.)\.\w+|static readonly \w+/g, "")
-  );
+  return all
+    .replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, "")
+    .replace(/ from "[^"]*"/g, "")
+    // Options of the shared packages. They stand where no name of ours does.
+    .replace(/\b(errors|lock|print)\b/g, "")
+    .replace(/(?<!\.)\.\w+|static readonly \w+/g, "");
 }
 
 const folder = `../${name}`;
@@ -93,7 +94,10 @@ for (const path of files) {
     .replaceAll("products/template", `products/${name}`)
     .replaceAll('title: "Notes"', () => `title: ${JSON.stringify(title)}`)
     .replace(/^# Notes$/m, () => `# ${title}`)
-    .replace(/\b([Aa]) note\b/g, (_, article) => `${article}${/^[aeiou]/.test(item) ? "n" : ""} ${item}`)
+    .replace(
+      /\b([Aa]) note\b/g,
+      (_, article) => `${article}${/^[aeiou]/.test(item) ? "n" : ""} ${item}`,
+    )
     .replace(/(?<![a-z])notes(?![a-z])/g, name)
     .replace(/(?<![a-z])note(?![a-z])/g, item)
     .replace(/Notes(?![a-z])/g, capital(name))

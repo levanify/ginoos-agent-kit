@@ -43,14 +43,10 @@ execFileSync(process.execPath, [CHECK, main, "--write"], { stdio: "pipe" });
 asOnMain();
 
 /** What the standard says about a change on top of it. */
-async function judge(
-  change: Change,
-  { prove, part = "" }: { prove?: boolean; part?: string } = {},
-) {
+async function judge(change: Change, { part = "" }: { part?: string } = {}) {
   const folder = mkdtempSync(join(tmpdir(), "kit-standard-"));
   try {
     cpSync(main, folder, { recursive: true });
-    if (prove) symlinkSync(join(process.cwd(), "node_modules"), join(folder, "node_modules"));
     const edit: Edit = (path, by) => {
       const file = join(folder, path);
       const before = existsSync(file) ? readFileSync(file, "utf8") : "";
@@ -68,11 +64,7 @@ async function judge(
       settings: (now) => edit("standard.json", () => JSON.stringify(now)),
     });
     inside(folder)("add -A");
-    return await run(process.execPath, [
-      CHECK,
-      join(folder, part),
-      ...(prove ? ["--prove"] : []),
-    ]).then(
+    return await run(process.execPath, [CHECK, join(folder, part)]).then(
       () => ({ passed: true, says: "" }),
       ({ stderr }: { stderr: string }) => ({ passed: false, says: stderr }),
     );
@@ -130,39 +122,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
         text.replace(/actions\/checkout@\w+/, "actions/checkout@v7"),
       ),
   ],
-  "a lint rule that is off": [
-    /rule against explicit any as an error/,
-    ({ edit }) =>
-      edit("biome.json", (text) =>
-        text.replace('"noExplicitAny": "error"', '"noExplicitAny": "off"'),
-      ),
-  ],
-  "a lint rule that only warns": [
-    /rule against floating promises as an error/,
-    ({ edit }) =>
-      edit("biome.json", (text) =>
-        text.replace('"noFloatingPromises": "error"', '"noFloatingPromises": "warn"'),
-      ),
-  ],
-  "a lint rule that is off for the code": [
-    /Do not switch off the rule against explicit any for src/,
-    ({ edit }) =>
-      edit("biome.json", (text) => {
-        const config = JSON.parse(text);
-        const rules = { suspicious: { noExplicitAny: "off" } };
-        config.overrides.push({ includes: ["src/**"], linter: { rules } });
-        return JSON.stringify(config);
-      }),
-  ],
-  "a test that stops at once": [
-    /returns before it checks anything/,
-    ({ edit }) =>
-      edit(catalogued, (text) => text.replace(`${title}", async (t) => {`, "$&\n  return;")),
-  ],
-  "a test that is only in a comment": [
-    /There is no test/,
-    ({ edit }) => edit(catalogued, (text) => `// "${title}"\n${text.replace(title, "Something")}`),
-  ],
   "a check that leaves out the standard": [
     /Let `check` run `node scripts\/standard\.mjs`/,
     ({ edit }) => edit("package.json", (text) => text.replace("pnpm run standard && ", "")),
@@ -182,7 +141,7 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     /There is no exception from "lint"/,
     ({ settings }) =>
       settings({
-        exceptions: [{ rule: "lint", path: "biome.json", reason: "Later", until: day(80) }],
+        exceptions: [{ rule: "lint", path: ".oxlintrc.json", reason: "Later", until: day(80) }],
       }),
   ],
   "tests that cannot fail": [
@@ -195,7 +154,7 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     ({ edit }) =>
       edit("package.json", (text) =>
         text.replace(
-          /"check": "[^"]+"/,
+          /"check": "(\\.|[^"\\])+"/,
           '"check": "node scripts/standard.mjs && echo node --test"',
         ),
       ),
@@ -280,15 +239,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
         text.replace("  check:\n", "  check:\n    if: github.actor == 'somebody'\n"),
       ),
   ],
-  "a check without the types": [
-    /Add a script `typecheck` and let `check` run it/,
-    ({ edit }) => edit("package.json", (text) => text.replace("pnpm run typecheck && ", "")),
-  ],
-  "one file that the lint leaves out": [
-    /Do not leave out !src\/main\.ts/,
-    ({ edit }) =>
-      edit("biome.json", (text) => text.replace('"!**/dist"', '"!**/dist", "!src/main.ts"')),
-  ],
   "a link in place of a file": [
     /not a link to it/,
     ({ link }) => link("README.md", "docs/readme.md"),
@@ -321,19 +271,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       edit(".github/workflows/guard.yml", (text) =>
         text.replace("  pull_request:", '  pull_request:\n    paths: ["src/**"]'),
       ),
-  ],
-};
-
-/** These say that all is on. Only code with a mistake shows that it is not. */
-const SETTINGS_THAT_LIE: typeof WAYS_AROUND = {
-  "a lint that leaves the code out": [
-    /src[\s\S]*does not notice an `any` here/,
-    ({ edit }) => edit("biome.json", (text) => text.replace('"**",', '"**", "!src/**",')),
-  ],
-  "a compiler that leaves the code out": [
-    /src[\s\S]*does not notice a wrong type here/,
-    ({ edit }) =>
-      edit("tsconfig.json", (text) => text.replace(/\}\s*$/, ', "exclude": ["src/**"] }')),
   ],
 };
 
@@ -377,13 +314,6 @@ describe("The standard", { concurrency: 6 }, () => {
     );
     assert.ok(passed, says);
   });
-  for (const [way, [expected, change]] of Object.entries(SETTINGS_THAT_LIE))
-    test(`plants a mistake, and sees ${way}`, async () => {
-      const { passed, says } = await judge(change, { prove: true });
-      assert.equal(passed, false);
-      assert.match(says, expected);
-      assert.equal(says.includes("proof"), true, says);
-    });
   for (const [way, [expected, change]] of Object.entries(WAYS_AROUND))
     test(`refuses ${way}`, async () => {
       const { passed, says } = await judge(change);

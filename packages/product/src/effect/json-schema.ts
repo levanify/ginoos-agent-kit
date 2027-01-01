@@ -1,6 +1,6 @@
 /** Prints a schema as JSON Schema, in the same words as `z.toJSONSchema`, so that released tools stay as they are. */
 import { Schema, SchemaAST } from "effect";
-import { shapeIn } from "./fields.ts";
+import { isRecord, shapeIn } from "./fields.ts";
 
 type Json = Record<string, unknown>;
 export interface Printing {
@@ -14,6 +14,11 @@ export interface Printing {
 type Notes = Readonly<Record<string, unknown>>;
 type Checks = readonly SchemaAST.Check<never>[];
 
+/** The numbers and texts of a check, such as `minimum`. */
+export const payloadOf = (annotations: SchemaAST.Check<never>["annotations"]): Notes => {
+  const payload = annotations?.representation?.payload;
+  return isRecord(payload) ? payload : {};
+};
 /** Everything that was said about a schema. What was said after a check stands with that check. */
 export const notesOf = (ast: SchemaAST.AST): Notes => {
   const all: Record<string, unknown> = { ...ast.annotations };
@@ -254,7 +259,7 @@ function limitsOf(checks: Checks, type: unknown, names: (ast: SchemaAST.AST) => 
   const isList = type === "array";
   for (const { annotations } of checks) {
     const id = String(annotations?.representation?.id).replace("effect/schema/", ""),
-      payload = (annotations?.representation?.payload ?? {}) as Json,
+      payload = payloadOf(annotations),
       format = shapeIn(annotations, "format");
     if (format !== undefined) {
       json.format = format.name;
@@ -363,8 +368,9 @@ function shared(json: Json): Json {
     }
     return { $ref: `#/$defs/${name}` };
   };
-  const { $defs, ...rest } = turn(json, false, true) as Json;
-  const all = { ...($defs as Json | undefined), ...defs };
+  const turned = turn(json, false, true);
+  const { $defs, ...rest } = isRecord(turned) ? turned : {};
+  const all = { ...(isRecord($defs) && $defs), ...defs };
   return Object.keys(all).length === 0 ? rest : { ...rest, $defs: all };
 }
 const shortest = 80;

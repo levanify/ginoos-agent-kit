@@ -13,5 +13,7 @@ export function append(now: Content, text: string): Result.Result<Content, Inval
   const body = now.body ? `${now.body}\n${text}` : text;
   return fits(body)
     ? Result.succeed({ ...now, body })
-    : Result.fail(new Invalid({ message: "The note would be too long.", next: "Start another one." }));
+    : Result.fail(
+        new Invalid({ message: "The note would be too long.", next: "Start another one." }),
+      );
 }

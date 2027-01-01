@@ -23,8 +23,10 @@ const folder = Effect.acquireRelease(
  * The address of a new database for a test that opens it more than once, or in another process: on the server in
  * TEST_DATABASE_URL, or else a folder. Close it before you open a folder again.
  */
-export const testUrl = Effect.flatMap(made, (url) =>
-  url === "memory:" ? Effect.map(folder, (path) => join(path, "data")) : Effect.succeed(url),
+export const testUrl = Effect.filterOrElse(
+  made,
+  (url) => url !== "memory:",
+  () => Effect.map(folder, (path) => join(path, "data")),
 );
 
 /**

@@ -26,6 +26,8 @@ export interface Shape {
   /** What a text has to be, such as "email address". */
   readonly format: { readonly name: string; readonly says: string; readonly pattern?: string };
 }
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 const place = "~agent-kit/";
 // Each part has a key of its own, because annotations replace each other by key.
 const shape = (about: Partial<Shape>) =>
@@ -33,7 +35,9 @@ const shape = (about: Partial<Shape>) =>
 export const shapeIn = <Part extends keyof Shape>(
   annotations: Readonly<Record<string, unknown>> | undefined,
   part: Part,
-): Shape[Part] | undefined => annotations?.[place + part] as Shape[Part] | undefined;
+): Shape[Part] | undefined =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `shape` writes under these keys
+  annotations?.[place + part] as Shape[Part] | undefined;
 
 /** A whole number that JavaScript can hold exactly. */
 export const int = Schema.Number.check(
@@ -143,8 +147,9 @@ export function dropping<const F extends Fields>(fields: F) {
     );
   return keeping(fields).pipe(
     Schema.decodeTo(Schema.toType(inside), {
-      // The compiler cannot follow the fields of a struct that it does not know yet.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the compiler cannot follow the fields of a struct that it does not know yet
       decode: SchemaGetter.transform(pick) as never,
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above
       encode: SchemaGetter.passthrough({ strict: false }) as never,
     }),
     Schema.annotate(shape({ input: inside, drops: true })),

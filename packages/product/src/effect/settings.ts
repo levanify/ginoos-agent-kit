@@ -34,6 +34,7 @@ export const settings =
           message: `Correct these settings:\n${wrong.map(({ name, why }) => `- ${name}: ${why}`).join("\n")}`,
           names: wrong.map(({ name }) => name),
         });
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each field of `F` was read above, or it ended there
       return values as Values<F>;
     }).pipe(
       env ? Effect.provideService(ConfigProvider.ConfigProvider, envOf(env)) : (same) => same,
@@ -51,7 +52,7 @@ function whyOf(exit: Exit.Failure<unknown, Config.ConfigError>, field: string) {
   const cause = error._tag === "Some" ? error.value.cause : undefined;
   if (!Schema.isSchemaError(cause)) return [{ name: field, why: "It cannot be read" }];
   return says(cause.issue).issues.map(({ path = [], message }) => ({
-    name: path.join("_") || field,
+    name: path.map((part) => String(typeof part === "object" ? part.key : part)).join("_") || field,
     why: message === "Expected string" ? "It is missing" : message,
   }));
 }

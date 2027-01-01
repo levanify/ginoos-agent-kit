@@ -2,11 +2,11 @@
 
 ## Try it locally
 
-You need Docker, Office (`pnpm --filter @office/app build`), and the other products next to this repository: `pnpm siblings`
-puts them there. Then use two terminals.
+You need Docker. Use two terminals.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm --filter @office/app build
 pnpm demo
 ```
 

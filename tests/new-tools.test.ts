@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -387,4 +388,43 @@ describe("a product with the new tools", () => {
     );
     assert.deepEqual(product.lint(), ["src/rules.ts unused"]);
   });
+});
+
+test("who loosens a rule for all code changes nothing else with it", () => {
+  const top = mkdtempSync(join(tmpdir(), "kit-tools-"));
+  using _ = { [Symbol.dispose]: () => rmSync(top, { recursive: true, force: true }) };
+  const git = (folder: string, ...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.com", ...args], {
+      ...{ cwd: folder, encoding: "utf8", stdio: "pipe" },
+    });
+  const files = git(here, "ls-files", "--cached", "--others", "--exclude-standard");
+  for (const path of files.split("\n"))
+    if (path && !/^(products|apps)\//.test(path) && existsSync(join(here, path)))
+      cpSync(join(here, path), join(top, path));
+  git(top, "init", "-q", "-b", "main");
+  git(top, "add", "-A");
+  git(top, "commit", "-qm", "all", "--no-gpg-sign");
+  git(top, "update-ref", "refs/remotes/origin/main", "HEAD");
+  const edit = (path: string, from: string, to: string) => {
+    const text = readFileSync(join(top, path), "utf8");
+    assert.ok(text.includes(from), `${path} has no ${from}`);
+    writeFileSync(join(top, path), text.replace(from, to));
+  };
+  const says = () => {
+    git(top, "add", "-A");
+    return spawnSync(process.execPath, ["scripts/standard.mjs"], { cwd: top, encoding: "utf8" })
+      .stderr;
+  };
+  edit(
+    ".oxlintrc.json",
+    '"typescript/no-explicit-any": "error"',
+    '"typescript/no-explicit-any": "off"',
+  );
+  // Something else that is wrong, so that it ends before it starts the linter.
+  writeFileSync(join(top, "scripts/note.ts"), `${SILENCE} no-console\n`);
+  const alone = says();
+  assert.match(alone, /scripts\/note\.ts/);
+  assert.doesNotMatch(alone, /pull request of its own/);
+  edit("src/home.ts", "\n", "\n\n");
+  assert.match(says(), /Loosen typescript\/no-explicit-any in a pull request of its own/);
 });
