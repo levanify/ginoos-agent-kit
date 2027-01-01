@@ -512,56 +512,6 @@
       }
     },
     {
-      "files": ["src/adapters/hook.ts", "src/cli/local.ts"],
-      "rules": {
-        "effecttsgo/abort-controller-in-effect": "error",
-        "effecttsgo/any-unknown-in-error-context": "error",
-        "effecttsgo/async-function": "error",
-        "effecttsgo/crypto-random-uuid": "error",
-        "effecttsgo/crypto-random-uuid-in-effect": "error",
-        "effecttsgo/effect-fn-opportunity": "error",
-        "effecttsgo/effect-try-without-catch": "error",
-        "effecttsgo/extends-native-error": "error",
-        "effecttsgo/global-console": "error",
-        "effecttsgo/global-console-in-effect": "error",
-        "effecttsgo/global-date": "error",
-        "effecttsgo/global-date-in-effect": "error",
-        "effecttsgo/global-error-in-effect-catch": "error",
-        "effecttsgo/global-error-in-effect-failure": "error",
-        "effecttsgo/global-fetch": "error",
-        "effecttsgo/global-fetch-in-effect": "error",
-        "effecttsgo/global-random": "error",
-        "effecttsgo/global-random-in-effect": "error",
-        "effecttsgo/global-timers": "error",
-        "effecttsgo/global-timers-in-effect": "error",
-        "effecttsgo/leaking-requirements": "error",
-        "effecttsgo/missing-concurrency-option": "error",
-        "effecttsgo/new-promise": "error",
-        "effecttsgo/no-static-layer-on-service": "error",
-        "effecttsgo/prefer-schema-tagged-error": "error",
-        "effecttsgo/prefer-unsafe-constructor": "error",
-        "effecttsgo/process-env": "error",
-        "effecttsgo/process-env-in-effect": "error",
-        "effecttsgo/promise-all-in-effect": "error",
-        "effecttsgo/promise-race-in-effect": "error",
-        "effecttsgo/run-effect-inside-effect": "error",
-        "effecttsgo/schema-class-missing-brand": "error",
-        "effecttsgo/schema-sync-in-effect": "error",
-        "effecttsgo/try-catch-in-effect-gen": "error",
-        "effecttsgo/unknown-in-effect-catch": "error",
-        "effecttsgo/unsafe-effect-type-assertion": "error",
-        "effecttsgo/yield-in-call-argument": "error",
-        "kit/imports": [
-          "error",
-          {
-            "kind": "start"
-          }
-        ],
-        "kit/keep-cause": "error",
-        "kit/no-dying-loop": "error"
-      }
-    },
-    {
       "files": ["src/server/api.ts", "src/server/tools.ts"],
       "rules": {
         "kit/imports": [
