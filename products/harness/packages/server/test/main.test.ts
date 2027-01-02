@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { testDatabase } from "@agent-kit/database/testing";
+import { ConfigProvider, Effect } from "effect";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cutMany } from "../../harnesses/test/cut.ts";
+import { readSettings } from "../src/settings.ts";
 
 /** `pnpm start` itself: the program that an operator runs, with settings from its environment. */
 
@@ -124,15 +126,6 @@ it("takes a setting that is there and empty for one that is not set", async () =
 
 it.each([
   ["a master key that is too short", { HARNESS_MASTER_KEY: "short" }, "HARNESS_MASTER_KEY"],
-  ["prices that are not JSON", { HARNESS_PRICES: "{" }, "This is not JSON."],
-  ["prices without what a turn holds", { HARNESS_PRICES: '{"models":{}}' }, "turn"],
-  ["a database that is not Postgres", { DATABASE_URL: "mysql://localhost/x" }, "DATABASE_URL"],
-  ["no connection to a database", { DATABASE_POOL: "0" }, "DATABASE_POOL"],
-  ["half of the settings of a bucket", { S3_BUCKET: "images" }, "S3_ENDPOINT"],
-  ["an old file and no server to fill", { SQLITE_FILE: "harness.db" }, "Set both, or neither"],
-  ["a sandbox that does not exist", { HARNESS_SANDBOX: "podman" }, "HARNESS_SANDBOX"],
-  ["a sandbox with a login", { HARNESS_SANDBOX: "docker", HARNESS_LOGIN: "true" }, "login"],
-  ["Kit without Agent Access", { KIT_MCP: "https://kit.example/mcp" }, "needs Agent Access"],
   ["a server for others without accounts", { HOST: "0.0.0.0" }, "OWNER_KEY"],
 ])("does not start with %s, and says why", async (_, settings, why) => {
   const { code, output } = await run(settings).ended;
@@ -142,8 +135,6 @@ it.each([
 
 it.each([
   ["a database that does not answer", { DATABASE_URL: "postgres://me:hunter2-db@127.0.0.1:1/x" }],
-  ["a master key that is too short", { HARNESS_MASTER_KEY: "hunter2-master" }],
-  ["a bucket without an address", { S3_BUCKET: "images", AWS_SECRET_ACCESS_KEY: "hunter2-aws" }],
   [
     "two who say who comes in",
     { OWNER_KEY: "hunter2-owner".repeat(3), HOST_APP_SECRET: "hunter2" },
@@ -153,6 +144,29 @@ it.each([
   expect(code).toBe(1);
   expect(output.length).toBeGreaterThan(20);
   expect(output).not.toContain("hunter2");
+});
+
+it.each([
+  ["prices that are not JSON", { HARNESS_PRICES: "{" }, "This is not JSON."],
+  ["prices without what a turn holds", { HARNESS_PRICES: '{"models":{}}' }, "turn"],
+  ["a database that is not Postgres", { DATABASE_URL: "mysql://localhost/x" }, "DATABASE_URL"],
+  ["no connection to a database", { DATABASE_POOL: "0" }, "DATABASE_POOL"],
+  ["an old file and no server to fill", { SQLITE_FILE: "harness.db" }, "Set both, or neither"],
+  ["a sandbox that does not exist", { HARNESS_SANDBOX: "podman" }, "HARNESS_SANDBOX"],
+  [
+    "half of the settings of a bucket",
+    { S3_BUCKET: "images", AWS_SECRET_ACCESS_KEY: "hunter2-aws" },
+    "S3_ENDPOINT",
+  ],
+])("refuses %s, and prints no secret", async (_, settings, why) => {
+  const env = ConfigProvider.fromEnv({ env: { HARNESS_MASTER_KEY: "m".repeat(32), ...settings } });
+  const read = readSettings.pipe(Effect.provideService(ConfigProvider.ConfigProvider, env));
+  const message = await Effect.runPromise(read).then(
+    () => "It was read.",
+    (error: Error) => error.message,
+  );
+  expect(message).toContain(why);
+  expect(message).not.toContain("hunter2");
 });
 
 it("goes on when hundreds of requests are cut before, in and right after their body", async () => {

@@ -1,7 +1,13 @@
 /** The engine for programs on Effect. */
 export type * from "./api.ts";
 export * from "./contracts.ts";
-export { type EngineService, type EngineSetup, makeEngine, RunningEngine } from "./engine.ts";
+export {
+  type EngineService,
+  type EngineSetup,
+  makeEngine,
+  OWNER_CHECK_MS,
+  RunningEngine,
+} from "./engine.ts";
 export * from "./errors.ts";
 export { isLogEvent } from "./events.ts";
 export { makeMemoryStore } from "./memory.ts";

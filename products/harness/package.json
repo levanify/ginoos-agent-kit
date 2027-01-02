@@ -18,7 +18,7 @@
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "format": "oxfmt",
     "test": "vitest run --project unit",
-    "test:postgres": "TEST_DATABASE_URL=\"${TEST_DATABASE_URL:?}\" vitest run --project unit packages/server",
+    "test:postgres": "TEST_DATABASE_URL=\"${TEST_DATABASE_URL:?}\" vitest run --project unit server/test/store server/test/server server/test/closing server/test/main",
     "test:failures": "vitest run --project failures",
     "test:package": "scripts/pack.sh ../../dist/files && pnpm --filter @levanify/harness-example-chat build",
     "test:image": "docker build --file Dockerfile --tag agent-harness ../.. && scripts/image.sh agent-harness",
@@ -28,9 +28,6 @@
     "check": "pnpm standard && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm install-antigravity && pnpm test"
   },
   "ci": {
-    "test:failures": {
-      "shards": 3
-    },
     "check": {
       "needs": [
         "namespaces"

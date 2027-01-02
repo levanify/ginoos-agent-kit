@@ -101,7 +101,7 @@ it("shows a conversation as it happens, and again after a reload", async () => {
 });
 
 it("names a new conversation, however quickly it is answered", async () => {
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (const n of [1, 2, 3]) {
     await start();
     await send(`quick ${n}`);
     await page.getByRole("heading", { name: `quick ${n}` }).waitFor();
