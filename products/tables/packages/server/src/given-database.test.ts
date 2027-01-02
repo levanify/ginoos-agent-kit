@@ -2,16 +2,16 @@
 import { testDatabase } from "@agent-kit/database/testing";
 import { expect, test } from "vitest";
 import { crew } from "./crew.ts";
-import { createTables, openStore, type Settings } from "./index.ts";
-import { closing } from "./test-server.ts";
+import { createTables, type Settings } from "./index.ts";
+import { closing, opened } from "./test-server.ts";
 
 const origin = "http://localhost:4500";
 type Given = Settings["database"];
-type Opened = Awaited<ReturnType<typeof openStore>>;
+type Opened = Awaited<ReturnType<typeof opened>>;
 async function store(): Promise<Opened> {
   const { url, remove } = await testDatabase();
   closing.push(remove);
-  return await openStore({ url });
+  return await opened(url);
 }
 async function setUp(database: Given) {
   const team = crew(origin),

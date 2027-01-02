@@ -1,9 +1,10 @@
 /** For tests: servers with a database of their own, time that stands still, and what is closed when a test is over. */
 
+import { readFile } from "node:fs/promises";
 import { Database as DatabaseService } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import { Effect, Layer } from "effect";
-import { afterEach } from "vitest";
+import { afterAll, afterEach, inject } from "vitest";
 import type { Clock } from "./server.ts";
 import { type Settings, tablesOn } from "./server.ts";
 import { type GivenDatabase, layerOfGiven } from "./services/given-database.ts";
@@ -57,13 +58,46 @@ export async function quiet(): Promise<void> {
     await new Promise((done) => setImmediate(done));
 }
 
+let template: Promise<Blob> | undefined;
+/** A copy of what template.testing.ts made, or an empty one on the server. */
+export async function opened(url: string): Promise<Database> {
+  const file = inject("template");
+  if (file === "") return openStore({ url });
+  template ??= readFile(file).then((bytes) => new Blob([new Uint8Array(bytes)]));
+  return openStore({ url, start: await template });
+}
+const ends = new Map<Database, () => Promise<void>>(),
+  /** Databases that no test of this file needs now. Emptying one is much faster than making another. */
+  unused: Database[] = [];
+afterAll(async () => {
+  for (const end of ends.values()) await end();
+});
+async function made(): Promise<Database> {
+  const { url, remove } = await testDatabase(),
+    db = await opened(url);
+  ends.set(db, async () => {
+    ends.delete(db);
+    await db.close();
+    await remove();
+  });
+  return db;
+}
+async function empty(db: Database): Promise<void> {
+  const found = await db.all<{ name: string }>(
+    "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '%version'",
+  );
+  await db.run(`TRUNCATE ${found.map(({ name }) => name).join()} RESTART IDENTITY CASCADE`);
+}
 /** An empty database, for who ends it by themselves. */
 export async function emptyStore(): Promise<{
   readonly database: Database;
   readonly end: () => Promise<void>;
+  /** For a test where the database has gone away. */
+  readonly lose: () => Promise<void>;
 }> {
-  const { url, remove } = await testDatabase(),
-    db = await openStore({ url });
+  const used = unused.pop(),
+    db = used ?? (await made());
+  if (used !== undefined) await empty(used);
   const database: Database = {
     all: (text, values) => counted(db.all(text, values)),
     one: (text, values) => counted(db.one(text, values)),
@@ -76,10 +110,8 @@ export async function emptyStore(): Promise<{
   counts.set(database, db);
   return {
     database,
-    end: async () => {
-      await db.close();
-      await remove();
-    },
+    end: async () => void unused.push(db),
+    lose: async () => ends.get(db)?.(),
   };
 }
 /** An empty database for one test. It stays when a server closes it, so that the next one can go on with it. */
@@ -111,7 +143,7 @@ export class TestClock implements Clock {
     return this.#waiting.size;
   }
   /** Days pass in a test, and looking each minute would take it long. */
-  readonly lookEvery = 10 * 60_000;
+  readonly lookEvery = 60 * 60_000;
   readonly after = (milliseconds: number, wake: () => Promise<void>) => {
     const one = { at: this.#now + milliseconds, wake };
     this.#waiting.add(one);

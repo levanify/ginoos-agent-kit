@@ -91,7 +91,7 @@ test("a call that breaks is reported as failed, and its cause stays here", async
     said = vi.spyOn(console, "error").mockImplementation(() => undefined),
     heard = team.people.actions.length;
   // Nothing can be read any more.
-  await here.close();
+  await here.lose();
   const answer = await here.tool(here.agent, "read_base", { base: stock.base });
   expect(answer).toMatchObject({
     isError: true,

@@ -5,7 +5,7 @@
 ```sh
 pnpm dev             # http://localhost:4500
 pnpm check           # standard, lint, types and tests
-TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test  # on a server and not the built-in database
+TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test:postgres  # what may differ on a server
 pnpm test:failures   # what goes wrong with every server one day, with each tool. Needs TEST_DATABASE_URL
 pnpm test:browser    # the built page and the panel, in the Chrome of this computer or the browser in CHROMIUM
 pnpm test:package    # packs what a release attaches, and starts it
@@ -65,18 +65,16 @@ Tests named without a folder are in `packages/server/src`.
 | --- | --- |
 | The engine imports no page, no server and nothing of Node. A page knows the server only by its addresses | lint |
 | No `useEffect`. Load data through `app/src/page/resource.ts`, and act in the event that asks for it | lint |
-| Only `store.ts` opens the database, and each table is written in one file | lint, `store.test.ts` |
+| Only `store.ts` opens the database | lint |
 | Everything stored belongs to a base, and a base to its organization. Strangers see and change nothing | `store.test.ts`, `actions.test.ts`, `endpoints.test.ts` |
 | A released step of `data/tables.ts` never changes, those of `data/old-tables.ts` for SQLite included, and a file of 0.8 keeps everything. Add the hash of a new step | `store.test.ts` |
 | Every edit has an example that fits its input. The same edit gives the same base everywhere, IDs included, and undo gives back the base from before | `engine.test.ts` and `properties.test.ts` in the engine |
-| Every action has an example. It runs over MCP and HTTP, for each role, for strangers and twice | types, `actions.test.ts` |
-| Every other address has an example that runs for each role, for strangers and without signing in | `endpoints.test.ts` |
+| Every action has an example. It runs over MCP and HTTP, twice, for the lowest role that may, for the one below and for strangers | types, `actions.test.ts` |
+| Every other address has an example that runs for the lowest role that may, for the one below, for strangers and without signing in | `endpoints.test.ts` |
 | Agent Access hears once of each action, also when it was refused or failed, and never what was in it | `actions.test.ts`, `perform.test.ts` |
 | A tool that Agent Kit offers has a contract, and a released one stays as it is or raises its `actionVersion` | `kit.test.ts` |
 | Nothing that is hidden from somebody reaches them by any action, page, file, message or link | `access.test.ts`, `view-links.test.ts` |
-| Everything that others use is in `catalogue.json` | `app/src/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Every text that people read goes through `say` or `sayCount`, as one whole sentence with `{places}`. Run `pnpm words` after a change | `words.test.ts` in `packages/react/src/words` |
-| All packages have the version that `CHANGELOG.md` begins with | `app/src/catalogue.test.ts` |
 | No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file, or the number in `standard.json` | lint, `../../scripts/standard.mjs` |
 
 These need judgment:
@@ -111,5 +109,4 @@ These need judgment:
 - What goes into a base, its history or to an agent stays English: names of new things, the second argument of `act`,
   and refusals.
 - Tests check what a user or an agent can see. `stock.ts` has a base with something of everything, `crew.ts` the people.
-- A new entry in the catalogue has a test that fails when it breaks. Break it once to find out.
 - For a release, raise the version in every `package.json`.

@@ -5,8 +5,7 @@ import { Deferred, Effect, Fiber, Layer, ManagedRuntime } from "effect";
 import { expect, test } from "vitest";
 import { crew } from "../crew.ts";
 import { tablesApp, tablesLayer } from "../effect.ts";
-import { openStore } from "../store.ts";
-import { TestClock, testDatabase } from "../test-server.ts";
+import { opened, TestClock, testDatabase } from "../test-server.ts";
 import { addPerson, closing, type Fetch, newBase, origin, replyOf, sent } from "./support.ts";
 
 const log = (Text: string) => ({ kind: "add", table: "Log", values: { Text } });
@@ -33,7 +32,7 @@ const flows = [
  */
 async function setUp() {
   const { url, remove } = await testDatabase(),
-    store = await openStore({ url }),
+    store = await opened(url),
     team = crew(origin),
     ann = team.join("ann"),
     clock = new TestClock();

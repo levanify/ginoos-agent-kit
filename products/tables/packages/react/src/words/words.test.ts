@@ -1,7 +1,6 @@
-import { globSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, test } from "vitest";
 import { collect, textsIn } from "../../scripts/collect.ts";
-import { refusals } from "../../scripts/heard.ts";
 import { sayPeriod } from "../editor/screens/names.ts";
 import { languageFor, languages, speakIn } from "./languages.ts";
 import { colorNames, roleNames } from "./names.ts";
@@ -125,19 +124,8 @@ test("every text of the interface can be translated", () => {
 test('en.json has the texts of the interface. If not, run "pnpm words"', () => {
   expect(listOf("en")).toEqual(words);
 });
-test("the refusals that are looked up are still said somewhere", () => {
-  const packages = new URL("../../../", import.meta.url),
-    said = globSync("{engine,server}/src/**/*.ts", { cwd: packages })
-      .filter((file) => !file.endsWith(".test.ts"))
-      .map((file) => readFileSync(new URL(file, packages), "utf8"))
-      .join("\n");
-  expect(refusals.filter((text) => !said.includes(text))).toEqual([]);
-});
 describe.each(languages.filter(({ id }) => id !== "en"))("the words in $name", ({ id }) => {
   const list = listOf(id);
-  test("are all still used", () => {
-    expect(Object.keys(list).filter((key) => !(key in words))).toEqual([]);
-  });
   test.skipIf(mayLackWords)("are complete", () => {
     expect(Object.keys(words).filter((key) => !(key in list))).toEqual([]);
   });

@@ -45,10 +45,12 @@ export interface StoreSettings {
   readonly pool?: number | undefined;
   /** Fills a new, empty database on a server from the file of an earlier version. */
   readonly sqliteFile?: string | undefined;
+  /** Starts a built-in database from what `copy` of another one gave. */
+  readonly start?: Blob | undefined;
 }
 /** Opens the database, and brings it up to date first. */
-export const openStore = ({ url, pool, sqliteFile }: StoreSettings): Promise<Database> =>
+export const openStore = ({ url, pool, sqliteFile, start }: StoreSettings): Promise<Database> =>
   openDatabase({
-    ...{ url, pool, name: "tables", migrations: steps },
+    ...{ url, pool, start, name: "tables", migrations: steps },
     sqlite: { upgrade, tables, file: sqliteFile },
   }).then(remember);
