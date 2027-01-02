@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.10.0 (2 January 2027)
 
 Agent Whiteboard is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/whiteboard`. The app, the image and the database are the same.

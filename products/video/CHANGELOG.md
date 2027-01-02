@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.6.0 (2 January 2027)
 
 Agent Video is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/video`. New releases are there, under names such as `video-v1.2.3`. Older ones stay where they are.

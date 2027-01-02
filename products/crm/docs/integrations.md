@@ -1,4 +1,4 @@
-# Agent integrations · v0.5.2
+# Agent integrations · v0.5.3
 
 Build and start the service as described in the [README](../README.md). Every way in uses the same access checks, validation, history and transactions.
 

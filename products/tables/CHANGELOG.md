@@ -1,4 +1,4 @@
-# Unreleased
+# 0.12.0
 
 Agent Tables is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/tables`. The app and the image are the same. The database gets one new column by itself, so 0.11.0 does not

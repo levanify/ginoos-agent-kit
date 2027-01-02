@@ -19,7 +19,7 @@ It works and is tested, but it is new. See [what is proven and what is not](#wha
 You need Node 26 or later.
 
 ```bash
-npm install -g https://github.com/levanify/agent-memory-sdk/releases/download/v0.11.1/agent-memory-sdk.tgz
+npm install -g https://github.com/levanify/ginoos-agent-kit/releases/download/memory-v0.12.0/agent-memory-sdk.tgz
 ```
 
 ```bash

@@ -1,4 +1,4 @@
-# Unreleased
+# v0.6.0 · An unsure change says so · 2 January 2027
 
 Agent Kanban is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/kanban`. New releases are there, under names such as `kanban-v1.2.3`. Older ones stay where they are.
