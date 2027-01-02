@@ -1,4 +1,6 @@
-<h1><img alt="" src=".github/images/miso-agent-stack.svg" width="34"> Miso Agent Stack</h1>
+<img alt="" src=".github/images/miso-agent-stack.svg" width="72">
+
+# Miso Agent Stack
 
 Miso Agent Stack is one MCP address for the work people do with their agents: Office, Sites, Tables, Whiteboard, Video,
 Brain, Memory, Kanban, CRM, and products of your own.
