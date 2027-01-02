@@ -30,6 +30,8 @@ export interface Places {
   readonly ownEdge?: string | undefined;
   /** Its pages are made with the JSX of the Kit, which writes text once. */
   readonly isText?: boolean;
+  /** Its files of data are written by hand, and the linter reads them too. */
+  readonly lintsData?: boolean;
 }
 
 const SETS = ["rules", "data", "services", "actions", "settings", "client"];
@@ -229,7 +231,7 @@ export const settingsFor = (
       ...LEFT_OUT,
       "**/generated.*",
       "**/*.generated.*",
-      "**/*.data.*",
+      ...(places.lintsData === true ? [] : ["**/*.data.*"]),
       ...places.skip.map(glob),
     ],
     ...(now.jsPlugins !== undefined && { jsPlugins: now.jsPlugins }),
