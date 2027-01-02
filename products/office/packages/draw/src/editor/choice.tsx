@@ -35,7 +35,10 @@ export function Choice<Value extends string>({
         choose(event.currentTarget.value)
       }}
     >
-      {value === undefined ? <option value="" aria-label="More than one" /> : null}
+      {value === undefined ? (
+        // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- it is empty on purpose, for objects that do not agree
+        <option value="" />
+      ) : null}
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.says}

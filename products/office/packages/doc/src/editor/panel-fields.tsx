@@ -83,9 +83,8 @@ export function Written({ says, value, off, hint, unit, suggestions, onDone }: W
       {suggestions === undefined ? null : (
         <datalist id={list}>
           {suggestions.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
+            // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- a browser shows the value of a suggestion without words
+            <option key={s} value={s} />
           ))}
         </datalist>
       )}

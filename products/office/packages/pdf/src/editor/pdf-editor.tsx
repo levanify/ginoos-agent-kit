@@ -222,11 +222,10 @@ function Reader({
       )}
       <div className="pdf-middle">
         {hasSide ? <SideBar desk={desk} page={page} /> : null}
+        {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the pages scroll here, and the keys of the whole editor arrive here */}
         <div
           className="pdf-pages"
           ref={view.attach}
-          role="group"
-          aria-label="Pages"
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- what scrolls has to take the keyboard, or only a mouse could scroll it
           tabIndex={0}
           onKeyDown={(event) => {
