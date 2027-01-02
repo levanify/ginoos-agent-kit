@@ -24,6 +24,7 @@ import {
   foundBy,
   rootOf,
   isView,
+  isSilencedLine,
   licence,
 } from './nodes.mjs'
 import { importRules } from './import-rules.mjs'
@@ -64,7 +65,7 @@ export const rules = [
                       : undefined,
     each: (source) =>
       comments(source)
-        .filter((c) => /@ts-(ignore|expect-error|nocheck)|(eslint|oxlint)-disable/.test(c.text))
+        .filter((c) => /@ts-(ignore|expect-error|nocheck)|(eslint|oxlint)-disable/.test(c.text) && !isSilencedLine(c))
         .map((c) => ({ at: c.at, message: 'Do not silence the checker. Ask for an exception in exceptions.json' })),
     wrong: [
       'export const f = (x: unknown) => (x as string).length',
@@ -72,6 +73,9 @@ export const rules = [
       'export const f = (x: any) => x',
       'export const f = (x: unknown): x is string => true',
       '// @ts-expect-error\nexport const a: number = "x"',
+      '// oxlint-disable-next-line oxc/approx-constant\nexport const a = 3.14',
+      '// oxlint-disable-next-line -- it is fine\nexport const a = 3.14',
+      '/* oxlint-disable oxc/approx-constant -- it is fine */\nexport const a = 3.14',
       'export const f = (s: string): number => JSON.parse(s)',
       'const read = (x: number) => x\nexport const f = (s: string) => read(JSON.parse(s))',
       "export const Smuggled = Address.brand<'lasting'>()",
@@ -87,6 +91,7 @@ export const rules = [
       "import { Schema } from 'effect'\nconst read = Schema.decodeUnknownSync(Schema.Finite)\nexport const f = (all: readonly string[]) => all.map((s) => read(JSON.parse(s)))",
       'export const Handle = Schema.declare((x): x is Held => x instanceof Held)',
       "export const help = 'We never write @ts-expect-error'",
+      '// oxlint-disable-next-line oxc/approx-constant -- a price, and not pi\nexport const a = 3.14',
     ],
   },
   {
@@ -226,7 +231,7 @@ export const rules = [
     stops: 'Excuses and instructions that nothing enforces',
     each: (source, { file }) =>
       comments(source)
-        .filter((c) => !(c.at === 0 && licence.test(c.text)))
+        .filter((c) => !(c.at === 0 && licence.test(c.text)) && !isSilencedLine(c))
         .map((c) => ({
           at: c.at,
           message:
@@ -254,6 +259,7 @@ export const rules = [
         "export const docs = { Tabs: 'Shows the open files beside your chat.' } as const",
       ],
       '/*! The Inter typeface. SPDX-License-Identifier: OFL-1.1 */\nexport const a = 1',
+      '// oxlint-disable-next-line oxc/approx-constant -- a price, and not pi\nexport const a = 3.14',
     ],
   },
   {

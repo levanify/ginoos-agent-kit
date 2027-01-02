@@ -5,15 +5,11 @@ import { Schema } from 'effect'
 import type { Seconds } from './shares.ts'
 
 const longestInQuick = 5,
-  Catalogue = Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Array(Schema.String)))
+  Files = Schema.Array(Schema.String)
 
 export function provenIn(repository: string): ReadonlySet<string> {
-  const file = join(repository, 'catalogue.json')
-  if (!existsSync(file)) return new Set()
-  const kinds = Object.values(Schema.decodeUnknownSync(Catalogue)(JSON.parse(readFileSync(file, 'utf8'))))
-  return new Set(
-    kinds.flatMap((kind) => Object.values(kind).flatMap((tests) => tests.map((one) => one.split(': ')[0] ?? ''))),
-  )
+  const file = join(repository, 'packages/checks/factory/runtime/always.json')
+  return new Set(existsSync(file) ? Schema.decodeUnknownSync(Files)(JSON.parse(readFileSync(file, 'utf8'))) : [])
 }
 export function changedSince(repository: string, base: string): ReadonlySet<string> {
   const git = (...args: readonly string[]): string => execFileSync('git', args, { cwd: repository, encoding: 'utf8' }),

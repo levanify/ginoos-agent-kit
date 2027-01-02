@@ -28,7 +28,8 @@ function inkIn({
   width,
   height,
 }: ImageData):
-  { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number } | undefined {
+  | { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
+  | undefined {
   let left = width,
     top = height,
     right = -1,

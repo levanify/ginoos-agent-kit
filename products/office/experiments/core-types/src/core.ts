@@ -255,7 +255,7 @@ export const defineType = <Reader, Writer extends Reader>() =>
   <const Name extends string, const Edits extends readonly Listed<Reader, Writer>[]>(
     t: TypeDefinition<Name, Reader, Writer, Edits> & MustBeReadonly<Reader>): ArtifactType<Name, Reader, Edits> => t
 
-// eslint-disable-next-line -- the one place that must accept every artifact type
+// oxlint-disable-next-line typescript/no-explicit-any -- the one place that must accept every artifact type
 export type AnyType = ArtifactType<string, any, readonly any[]>
 export type EditRequest<T extends AnyType> = T['edits'][number] extends infer E
   ? E extends { readonly name: infer N } ? { readonly edit: N } & InputOf<E> : never : never

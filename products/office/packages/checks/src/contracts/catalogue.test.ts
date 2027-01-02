@@ -89,8 +89,8 @@ async function commands(): Promise<readonly string[]> {
 
 it('T13 lists every tool, address, function, command and panel that others use in catalogue.json, and nothing that is gone [cap:WORK-K2]', async () => {
   const listed = Schema.decodeUnknownSync(
-    turnedInto(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Array(Schema.String))), (kinds) =>
-      Object.fromEntries(Object.entries(kinds).map(([kind, its]) => [kind, Object.keys(its).sort()])),
+    turnedInto(Schema.Record(Schema.String, Schema.Array(Schema.String)), (kinds) =>
+      Object.fromEntries(Object.entries(kinds).map(([kind, its]) => [kind, its.toSorted()])),
     ),
   )(JSON.parse(await read('catalogue.json')))
   expect(Object.keys(modules).sort()).toEqual((await entries()).toSorted())

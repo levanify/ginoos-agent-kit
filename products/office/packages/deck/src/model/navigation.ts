@@ -7,7 +7,9 @@ import { aboutShape } from './shape-tree.ts'
 import type { SlideEntry } from './slides.ts'
 
 export type NavigationAction =
-  { readonly slide: string } | { readonly return: true } | { readonly sequence: readonly string[] }
+  | { readonly slide: string }
+  | { readonly return: true }
+  | { readonly sequence: readonly string[] }
 export interface Navigation {
   readonly click?: NavigationAction
   readonly hover?: NavigationAction

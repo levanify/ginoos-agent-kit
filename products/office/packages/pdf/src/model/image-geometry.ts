@@ -6,7 +6,8 @@ export type ImagePosition = {
   readonly id: string
   readonly angle: number
   readonly clip?:
-    { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | undefined
+    | { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+    | undefined
   readonly matrix: readonly number[]
 }
 

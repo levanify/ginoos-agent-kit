@@ -37,7 +37,17 @@ export interface Words {
 export type Run = (frame: Frame) => Value
 export interface Slot {
   readonly kind:
-    'number' | 'strict' | 'text' | 'truth' | 'value' | 'values' | 'array' | 'arrays' | 'range' | 'lambda' | 'later'
+    | 'number'
+    | 'strict'
+    | 'text'
+    | 'truth'
+    | 'value'
+    | 'values'
+    | 'array'
+    | 'arrays'
+    | 'range'
+    | 'lambda'
+    | 'later'
   readonly skipped: boolean
 }
 

@@ -1,5 +1,5 @@
 {
-  "extends": "./effect.json",
+  "extends": "../../effect.json",
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,

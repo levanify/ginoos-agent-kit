@@ -19,6 +19,7 @@ const wrong: Readonly<Record<string, string>> = {
   'packages/sheet/src/model/most.ts': long('most'),
   'packages/sheet/src/model/largest.ts': long('largest'),
 }
+const ownRules = ['packages/checks/run/lint.mjs', '--own'] as const
 describe('the rules of the codebase', () => {
   let folder: string
   const node = async (...args: readonly string[]): Promise<readonly [number, string]> => {
@@ -35,7 +36,6 @@ describe('the rules of the codebase', () => {
     for (const path of [
       'packages/checks/lint',
       'packages/checks/run/lint.mjs',
-      '.oxlintrc.json',
       'package.json',
       'tsconfig.json',
       'tsconfig.server.json',
@@ -54,7 +54,7 @@ describe('the rules of the codebase', () => {
   })
 
   it('M06 refuses an import by absolute path in code and in every script, also in those that other rules leave out', async () => {
-    const [code, out] = await node('packages/checks/run/lint.mjs')
+    const [code, out] = await node(...ownRules)
     expect(code).toBe(1)
     expect([...out.matchAll(/^(\S+trial\.\w+:\d+) \[import-map\]/gm)].map((found) => found[1])).toEqual([
       'packages/sheet/src/changing/trial.ts:1',
@@ -69,7 +69,7 @@ describe('the rules of the codebase', () => {
     for (const name of ['vite.config.mjs', 'src/vite.config.mjs'])
       await writeFile(join(folder, dir, name), 'export default {}\n')
     try {
-      const [code, out] = await node('packages/checks/run/lint.mjs', dir)
+      const [code, out] = await node(...ownRules, dir)
       expect(code).toBe(1)
       expect(out).toContain(dir + '/src/vite.config.mjs:1 [known-place]')
       expect(out).not.toContain(dir + '/vite.config.mjs:1 [known-place]')
@@ -78,7 +78,7 @@ describe('the rules of the codebase', () => {
     }
   })
   it('M06 refuses a stray note and a file with no place', async () => {
-    const [code, out] = await node('packages/checks/run/lint.mjs', 'packages/sheet/src')
+    const [code, out] = await node(...ownRules, 'packages/sheet/src')
     expect(code).toBe(1)
     expect(out).toMatch(/NOTES\.md:1 \[known-place\]/)
     expect(out).toMatch(/helpers\/thing\.ts:1 \[known-place\]/)
@@ -86,7 +86,7 @@ describe('the rules of the codebase', () => {
   })
   it('M06 refuses a comment when its exception has ended, and says that it ended', async () => {
     await exceptions('2026-01-01')
-    const [code, out] = await node('packages/checks/run/lint.mjs', 'packages/sheet/src/model/said.ts')
+    const [code, out] = await node(...ownRules, 'packages/sheet/src/model/said.ts')
     expect([code, out.includes('ended on 2026-01-01')]).toEqual([1, true])
   })
   it('M06 allows only the listed internal import in a check', async () => {
@@ -108,7 +108,7 @@ describe('the rules of the codebase', () => {
         },
       ]),
     )
-    const [code, out] = await node('packages/checks/run/lint.mjs', file)
+    const [code, out] = await node(...ownRules, file)
     expect(code).toBe(1)
     expect(out).not.toContain('try.ts:1 [import-map]')
     expect(out).toContain('try.ts:2 [import-map]')
@@ -141,7 +141,7 @@ describe('the rules of the codebase', () => {
         await mkdir(dirname(join(folder, file)), { recursive: true })
         await writeFile(join(folder, file), lines.join('\n') + '\n')
       }
-      const [code, out] = await node('packages/checks/run/lint.mjs', ...Object.keys(samples))
+      const [code, out] = await node(...ownRules, ...Object.keys(samples))
       expect(code).toBe(1)
       const stopped = out
         .split('\n')
@@ -170,7 +170,7 @@ describe('the rules of the codebase', () => {
     const [code, out] = await node('packages/checks/lint/twins.mjs', 'packages/sheet/src', '--list')
     expect(code).toBe(0)
     expect(out).toMatch(/1 functions written more than once[\s\S]*most|largest/)
-    expect((await node('packages/checks/run/lint.mjs', 'packages/sheet/src/model/most.ts'))[1]).not.toContain('largest')
+    expect((await node(...ownRules, 'packages/sheet/src/model/most.ts'))[1]).not.toContain('largest')
   })
 })
 

@@ -3,16 +3,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { must, run } from '../../factory/closed/programs.ts'
+import { bringSharedSettings } from '../../factory/closed/shared-settings.ts'
 import { ourRepository, SmallRepository } from './small-repository.ts'
 
-const types = 'packages/checks/run/types.mjs'
+const types = 'packages/checks/run/types.mjs',
+  ours = { repository: ourRepository, commit: 'HEAD' }
 const diagnostic = (text: string) => [...text.matchAll(/wrong\.ts\(\d+,\d+\): error TS\d+/g)].map((m) => m[0]).sort()
 
 it('M07 rejects a misspelled compiler project and matches strict TypeScript diagnostics on every invalid line', async () => {
   const repo = await SmallRepository.make()
   try {
-    for (const file of [types, 'package.json', 'tsconfig.base.json', 'effect.json'])
+    for (const file of [types, 'package.json', 'tsconfig.base.json'])
       await cp(join(ourRepository, file), join(repo.folder, file))
+    await bringSharedSettings(ours, repo.folder)
     await repo.put({
       'tsconfig.engine.json': JSON.stringify({ extends: './tsconfig.base.json', files: ['wrong.ts'] }),
       'wrong.ts': [
@@ -47,10 +50,10 @@ it('M06 catches type-aware, React and cycle errors in the same run', async () =>
       'packages/checks/run/lint.mjs',
       '.oxlintrc.json',
       'tsconfig.base.json',
-      'effect.json',
       'tsconfig.json',
     ])
       await cp(join(ourRepository, path), join(repo.folder, path), { recursive: true })
+    await bringSharedSettings(ours, repo.folder)
     const path = 'packages/react/src/workspace'
     await repo.put({
       'app/readme.md': '',
@@ -91,8 +94,8 @@ it('M04 checks untracked and staged sources without writing and formats changes 
     const outside = join(folder, 'reference/example.ts')
     const code = 'export const x=1;\n'
     for (const name of ['packages/checks/run', 'app', 'reference']) await mkdir(join(folder, name), { recursive: true })
-    await cp(join(ourRepository, location), join(folder, location))
-    await symlink(join(ourRepository, 'node_modules'), join(folder, 'node_modules'))
+    for (const path of [location, '.oxfmtrc.json']) await cp(join(ourRepository, path), join(folder, path))
+    await symlink(join(ourRepository, '../../node_modules'), join(clone, 'node_modules'))
     await writeFile(path, code)
     await writeFile(outside, code)
     const invoke = (...args: readonly string[]) => run(process.execPath, [location, ...args], { in: folder })

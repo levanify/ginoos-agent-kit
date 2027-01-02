@@ -68,7 +68,8 @@ export class CellTyping {
   #writing = false
   #composing = false
   #suggested:
-    { readonly field: Typing | undefined; readonly by: object; readonly found: Suggested | undefined } | undefined
+    | { readonly field: Typing | undefined; readonly by: object; readonly found: Suggested | undefined }
+    | undefined
   #suggest: { readonly text: string; readonly index: number; readonly closed: boolean } = {
     text: '',
     index: 0,

@@ -1,6 +1,6 @@
 # Functions of the catalogue that no test caught when they were broken
 
-[catalogue.json](../../catalogue.json) lists 743 functions, each with a test. On 31 December 2026 each function was broken on purpose. For the 82 here, none of the tests that we tried failed, so their test reaches them and does not yet guard them.
+[catalogue.json](../../catalogue.json) lists 743 functions. On 31 December 2026, when it still named a test for each, every function was broken on purpose. For the 82 here, none of the tests that we tried failed, so their test reaches them and does not yet guard them.
 
 | Package | Functions |
 | --- | --- |

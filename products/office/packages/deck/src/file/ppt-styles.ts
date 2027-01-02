@@ -1,7 +1,8 @@
 import { Cursor, type OldRecord } from './ppt-records.ts'
 
 export type OldColour =
-  { readonly kind: 'rgb'; readonly hex: string } | { readonly kind: 'scheme'; readonly index: number }
+  | { readonly kind: 'rgb'; readonly hex: string }
+  | { readonly kind: 'scheme'; readonly index: number }
 export interface OldParagraphLook {
   readonly bullet?: boolean | undefined
   readonly bulletSign?: string | undefined

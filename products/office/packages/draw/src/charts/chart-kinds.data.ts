@@ -28,7 +28,13 @@ export const chartKinds = [
 ] as const
 export type ChartKind = (typeof chartKinds)[number]
 export type KindData =
-  'series' | 'one_series' | 'bounds' | 'dial' | 'points' | 'sized_points' | (typeof stockKinds)[number]
+  | 'series'
+  | 'one_series'
+  | 'bounds'
+  | 'dial'
+  | 'points'
+  | 'sized_points'
+  | (typeof stockKinds)[number]
 export const kindData: Readonly<Record<ChartKind, KindData>> = {
   column: 'series',
   stacked_column: 'series',

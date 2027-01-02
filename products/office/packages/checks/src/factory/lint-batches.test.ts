@@ -11,7 +11,6 @@ it('M06 bounds the source batch and still reports cross-file mutability and earl
     for (const part of [
       'packages/checks/lint',
       'packages/checks/run/lint.mjs',
-      '.oxlintrc.json',
       'package.json',
       'tsconfig.base.json',
       'tsconfig.json',
@@ -27,7 +26,7 @@ it('M06 bounds the source batch and still reports cross-file mutability and earl
     for (let n = 0; n < 127; n++)
       await writeFile(join(model, 'middle-' + String(n) + '.ts'), 'export const value = 1\n')
     await writeFile(join(model, 'tail.ts'), "import { make } from './first.ts'\nexport const cache = make()\n")
-    const result = await run(process.execPath, ['packages/checks/run/lint.mjs'], {
+    const result = await run(process.execPath, ['packages/checks/run/lint.mjs', '--own'], {
       in: folder,
       env: { ...process.env, OFFICE_CHECK_PROFILE: '1' },
     })

@@ -12,7 +12,8 @@ import { themeShade } from './theme-colours.ts'
 
 export interface Mark {
   readonly region?:
-    Frame | { readonly x: number; readonly y: number; readonly radius: number; readonly sector?: Sector }
+    | Frame
+    | { readonly x: number; readonly y: number; readonly radius: number; readonly sector?: Sector }
   readonly series: number
   readonly row: number
   readonly place: (place: string) => Asked

@@ -23,7 +23,7 @@ The local session map, database assignments and latest detailed logs stay in ign
 
 ## Shared workstation
 
-Install the pinned Node 26 runtime and use `pnpm install --frozen-lockfile`. Preview a focused selection with `pnpm test --workers=1 --list packages/core`. Remove `--list` to run it. Substitute an exact suite path or directory for `packages/core`. Check the relevant project with `pnpm typecheck engine` (or browser or server), then run `pnpm lint packages/core` and `pnpm check:format`. Use `pnpm format` to write changed sources.
+Install the pinned Node 26 runtime and use `pnpm install --frozen-lockfile`. Preview a focused selection with `pnpm test --workers=1 --list packages/core`. Remove `--list` to run it. Substitute an exact suite path or directory for `packages/core`. Check the relevant project with `pnpm typecheck engine` (or browser or server), then run `pnpm lint:files packages/core` and `pnpm check:format`. Use `pnpm format` to write changed sources.
 
 On a shared machine, acquire the coordinator's local worker slot first. Jobs that need a database require the assigned private wrapper and a unique temporary directory, cache and database. Run `node .local/run.mjs run test --workers=1 <suite>` inside that slot only after verifying its assignment. Keep credentials and logs outside Git. Queue full checks, real Office operations and benchmarks with the coordinator.
 

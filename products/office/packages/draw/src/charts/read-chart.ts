@@ -19,7 +19,8 @@ import { asTable } from './table-place.ts'
 import { noLabels } from './write-labels.ts'
 
 export type OpenedChart =
-  { readonly kind: 'editable'; readonly chart: Chart } | { readonly kind: 'kept'; readonly why: string }
+  | { readonly kind: 'editable'; readonly chart: Chart }
+  | { readonly kind: 'kept'; readonly why: string }
 
 const notEdited: ReadonlyMap<string, string> = new Map([
   ['c:area3DChart', 'a 3-D area chart'],

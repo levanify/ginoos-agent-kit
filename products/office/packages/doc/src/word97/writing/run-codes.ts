@@ -46,8 +46,9 @@ const inFormat: ReadonlyMap<string, keyof PartialRun> = new Map<string, keyof Pa
 const languageNumber = (tag: string | undefined): number | undefined =>
   tag === undefined
     ? undefined
-    : (languages.find(([, name]) => name === tag) ??
-        languages.find(([, name]) => name.slice(0, 2) === tag.slice(0, 2)))?.[0]
+    : (
+        languages.find(([, name]) => name === tag) ?? languages.find(([, name]) => name.slice(0, 2) === tag.slice(0, 2))
+      )?.[0]
 export function formatCodes(look: PartialRun, { fonts }: Naming): Codes {
   const out: number[] = [],
     say = (codes: Codes): void => {

@@ -4,7 +4,15 @@ import { oneBy, taking } from '@office/core'
 import type { Claim } from './assess.ts'
 
 type Reason =
-  'duplicate' | 'mismatch' | 'reference' | 'missing' | 'samples' | 'budget' | 'unlinked' | 'wrong' | 'revision'
+  | 'duplicate'
+  | 'mismatch'
+  | 'reference'
+  | 'missing'
+  | 'samples'
+  | 'budget'
+  | 'unlinked'
+  | 'wrong'
+  | 'revision'
 export class MeasurementError extends Error {
   readonly reason: Reason
   constructor(reason: Reason, message: string) {

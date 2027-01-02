@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { isThere, namesIn } from './if-there.ts'
 import { must } from './programs.ts'
+import { bringSharedSettings } from './shared-settings.ts'
 
 export interface Place {
   readonly folder: string
@@ -129,6 +130,7 @@ export async function freshCopy({ repository, commit }: Wanted): Promise<Place> 
   await must('git', ['archive', '--format=tar', `--output=${archive}`, commit], { in: repository })
   await must('tar', ['-xf', archive, '-C', folder])
   await rm(archive)
+  await bringSharedSettings({ repository, commit }, folder)
   for (const path of keptFromAgents) await rm(join(folder, path), { recursive: true, force: true })
   await git(folder, 'init', '--quiet', '--initial-branch=main')
   await writeFile(join(folder, '.git/info/exclude'), `${notForTheCheck}\n`)

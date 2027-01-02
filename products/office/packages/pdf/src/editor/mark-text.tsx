@@ -5,7 +5,8 @@ import type { PdfDocument } from '../model/pdf-document.ts'
 interface Props {
   readonly host: FileHost<PdfDocument>
   readonly selection:
-    { readonly page: number; readonly match: { readonly quads: readonly (readonly number[])[] } } | undefined
+    | { readonly page: number; readonly match: { readonly quads: readonly (readonly number[])[] } }
+    | undefined
   readonly revision: number
   readonly disabled: boolean
 }

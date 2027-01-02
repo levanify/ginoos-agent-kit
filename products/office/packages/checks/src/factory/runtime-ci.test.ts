@@ -48,8 +48,8 @@ it('M04 runs in CI both halves of the check that an agent runs, and lets nothing
   const its = await jobsOnGitHub('--all'),
     scripts = await manifest(),
     tests = its.filter(({ script }) => script === 'check:tests')
-  expect(scripts['check']).toBe('pnpm check:static && pnpm check:tests')
-  expect(its.filter(({ script }) => script === 'check:static')).toHaveLength(1)
+  expect(scripts['check']).toBe('pnpm check:static && pnpm lint && pnpm check:tests')
+  for (const script of ['check:static', 'lint']) expect(its.filter((job) => job.script === script)).toHaveLength(1)
   expect(tests.map(({ shard }) => shard)).toEqual(tests.map((_, i) => `${i + 1}/${tests.length}`))
   expect(scripts['check:tests']).toContain('${SHARD:+--on=github --share=$SHARD}')
   for (const script of ['test:package', 'test:image', 'test:service'])

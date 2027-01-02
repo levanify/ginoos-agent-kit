@@ -237,7 +237,16 @@ const moved = [
   { until: 1, names: ['outdent', 'indent', 'paragraph'] },
 ] as const
 export type InsertDialog =
-  'code' | 'equation' | 'bookmark' | 'subject' | 'control' | 'form' | 'fields' | 'fragments' | 'slots' | 'merge'
+  | 'code'
+  | 'equation'
+  | 'bookmark'
+  | 'subject'
+  | 'control'
+  | 'form'
+  | 'fields'
+  | 'fragments'
+  | 'slots'
+  | 'merge'
 export function Toolbar({ view, onInsert }: Open & { readonly onInsert: (name: InsertDialog) => void }): ReactNode {
   const look = usePart(view.followers, 'state', () => view.lookShown),
     outsideParagraph =

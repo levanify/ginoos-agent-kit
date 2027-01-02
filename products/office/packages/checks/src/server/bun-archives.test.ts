@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
+import { bringSharedSettings } from '../../factory/closed/shared-settings.ts'
 import { version } from './release-version.ts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -17,8 +18,8 @@ async function workspace(folder: string): Promise<void> {
     recursive: true,
     filter: (path) => !path.endsWith('/dist'),
   })
-  for (const path of ['tsconfig.base.json', 'effect.json', 'LICENSE', 'NOTICE'])
-    await cp(join(root, path), join(folder, path))
+  for (const path of ['tsconfig.base.json', 'LICENSE', 'NOTICE']) await cp(join(root, path), join(folder, path))
+  await bringSharedSettings({ repository: root, commit: 'HEAD' }, folder)
   await symlink(join(root, 'node_modules'), join(folder, 'node_modules'))
   for (const path of [
     'app/dist/assets',

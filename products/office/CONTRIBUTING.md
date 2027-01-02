@@ -17,12 +17,12 @@ Use Node 26, pnpm 10.34.11 and the versions in [package.json](package.json). Eve
 | Command | Scope |
 | --- | --- |
 | `pnpm test packages/core` | Example focused suite. Substitute the affected package or test path. The script applies repository discovery and per-file isolation. |
-| `pnpm typecheck` and `pnpm lint` | TypeScript checks the four strict projects. Type-aware Oxlint and the repository rules run side by side. |
-| `pnpm check:format` and `pnpm format` | Check or write changed JavaScript and TypeScript under packages, app, plugin and packaging. Full history is required. Files untouched since `571a0931` retain their original formatting and evidence hashes. |
+| `pnpm typecheck` and `pnpm lint` | TypeScript checks the four strict projects. The [shared linter](../../docs/repository-standard.md#one-linter-one-formatter) runs in the parts that `standard.json` names, because one run over everything needs too much memory. `pnpm lint:own` runs the rules of Office, and `pnpm lint:files PATH` runs both on a file or folder. |
+| `pnpm check:format` and `pnpm format` | Check or write changed JavaScript and TypeScript under packages, app, plugin and packaging with oxfmt and the style in `.oxfmtrc.json`. Full history is required. Files untouched since `571a0931` retain their original formatting and evidence hashes. |
 | `pnpm evidence:renew` | Renew the digests of changed files in the coverage records, then run the check below. It stops where somebody has to judge whether an older measurement still holds. After a merge with conflicts in these records, take `claims.json`, `moved-out.json`, `exempt-from-proof.json` and `catalog-digests.data.ts` from main, add your own links in `claims.json` again, and run it. |
 | `node packages/checks/factory/expanded.ts` | Validate coverage records and commit references. Requires full Git history. |
 | `pnpm --filter @office/app build` then `node packaging/packages.mjs` | Browser build and all twelve SDK archives |
-| `pnpm check` | What a pull request has to pass: the standard, rules, types, lint, formats, evidence, and every test file that takes at most five seconds, that [catalogue.json](catalogue.json) names or that your branch changes. |
+| `pnpm check` | What a pull request has to pass: the standard, rules, types, lint, formats, evidence, and every test file that takes at most five seconds, that [always.json](packages/checks/factory/runtime/always.json) names or that your branch changes. |
 | `pnpm check:all` | The same with every test. GitHub does it each night. Set `OFFICE_CHECK_SERIAL=1` to run one stage and one test worker at a time. |
 
 Six test files need the public Office files in `reference/`, which Git ignores. Without that folder the runner leaves them out and says so. They and the tests that only a Mac can run are listed in `packages/checks/factory/runtime/needs-more.ts`. GitHub runs neither, so run `pnpm check:all` on a Mac with `reference/` before a release.

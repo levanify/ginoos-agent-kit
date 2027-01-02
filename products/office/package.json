@@ -8,14 +8,16 @@
     "node": ">=26"
   },
   "scripts": {
-    "check": "pnpm check:static && pnpm check:tests",
-    "check:static": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint' 'pnpm typecheck'",
+    "check": "pnpm check:static && pnpm lint && pnpm check:tests",
+    "check:static": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint:own' 'pnpm typecheck' 'pnpm check:format'",
     "check:tests": "node packages/checks/factory/runtime/tests.ts --quick ${SHARD:+--on=github --share=$SHARD}",
-    "check:all": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint' 'pnpm typecheck' --all",
+    "check:all": "node ../../scripts/standard.mjs && node packages/checks/run/check.mjs 'pnpm lint:own' 'pnpm typecheck' 'pnpm check:format' --all && pnpm lint",
     "typecheck": "node packages/checks/run/types.mjs",
-    "lint": "node packages/checks/run/lint.mjs",
-    "check:format": "node packages/checks/run/format.mjs",
-    "format": "node packages/checks/run/format.mjs --write",
+    "lint": "node ../../scripts/lint/parts.ts",
+    "lint:files": "node packages/checks/run/lint.mjs",
+    "lint:own": "node packages/checks/run/lint.mjs --own",
+    "check:format": "node packages/checks/run/format.mjs oxfmt --check",
+    "format": "node packages/checks/run/format.mjs oxfmt --write",
     "check:files": "node packages/checks/run/files.mjs",
     "test": "node packages/checks/factory/runtime/tests.ts",
     "test:package": "packaging/try-packages.sh",
@@ -55,6 +57,7 @@
     "check": {
       "split": [
         "check:static",
+        "lint",
         "check:tests"
       ]
     },
@@ -158,7 +161,6 @@
     "@types/react-dom": "19.3.0",
     "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
-    "prettier": "3.10.3",
     "rolldown": "1.6.0",
     "tar": "8.2.3",
     "typescript": "7.1.2",

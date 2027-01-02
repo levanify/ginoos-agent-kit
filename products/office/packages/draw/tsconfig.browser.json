@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.browser.json",
+  "include": [
+    "src/editor"
+  ],
+  "exclude": [
+    "**/*.cases.ts",
+    "**/*.cases.tsx",
+    "**/*.test.ts",
+    "**/*.test.tsx"
+  ]
+}
