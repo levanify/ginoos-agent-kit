@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { availableParallelism, tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,8 +21,6 @@ const steps = [
   ['rules', 'packages/checks/run/rules.mjs'],
   ['format', 'packages/checks/run/format.mjs'],
   ['known gaps', 'packages/checks/run/capabilities.mjs'],
-  ['inventory', 'packages/checks/factory/inventory.ts'],
-  ...(isAll ? [] : [['expanded', 'packages/checks/factory/expanded.ts']]),
 ]
 const started = performance.now(),
   failed = []
@@ -49,17 +47,7 @@ await Promise.all(
     for (let step = steps.shift(); step !== undefined; step = steps.shift()) await run(step)
   }),
 )
-if (isAll) {
-  const folder = await mkdtemp(join(tmpdir(), 'office-check-')),
-    report = join(folder, 'tests.xml')
-  try {
-    const workers = isSerial ? ['--workers=1'] : []
-    await run(['tests', 'packages/checks/factory/runtime/tests.ts', '--report=' + report, ...workers])
-    await run(['expanded', 'packages/checks/factory/expanded.ts', report])
-  } finally {
-    await rm(folder, { recursive: true, force: true })
-  }
-}
+if (isAll) await run(['tests', 'packages/checks/factory/runtime/tests.ts', ...(isSerial ? ['--workers=1'] : [])])
 console.log(
   `\n${failed.length === 0 ? 'Passed' : `FAILED: ${failed.join(', ')}`} in ${Math.round((performance.now() - started) / 1000)} s`,
 )

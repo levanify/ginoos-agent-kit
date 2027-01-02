@@ -16,7 +16,7 @@ const signs: Readonly<Record<string, string>> = {
   '\r': '&#13;',
   '\t': '&#9;',
 }
-const notInXml = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
+const notInXml = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
 const escaped = (text: string): string =>
   text.replaceAll(notInXml, '\uFFFD').replaceAll(/[&<>"\n\r\t]/g, (sign) => signs[sign] ?? sign)
 const withAttributes = (values: Readonly<Record<string, string | number>>): string =>
@@ -27,7 +27,7 @@ function entry(
   file: string,
   name: string,
   state: string,
-  error?: Readonly<{ name?: string; message: string; stack?: string }>,
+  error?: Readonly<{ readonly name?: string; readonly message: string; readonly stack?: string }>,
 ): Counted {
   const failed = state === 'failed',
     { name: type = 'Error', message = 'It failed', stack = '' } = error ?? {},

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { join } from 'node:path'
-import { run } from '../../factory/closed/programs.ts'
+import { run } from '../../factory/runtime/programs.ts'
 import { ourRepository, SmallRepository } from './small-repository.ts'
 
 const runner = join(ourRepository, 'packages/checks/factory/runtime/tests.ts')

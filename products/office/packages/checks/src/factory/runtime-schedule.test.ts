@@ -2,7 +2,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
-import { run } from '../../factory/closed/programs.ts'
+import { run } from '../../factory/runtime/programs.ts'
 import { successfulRun } from '../../factory/runtime/junit.ts'
 import { ourRepository, SmallRepository } from './small-repository.ts'
 
@@ -20,12 +20,7 @@ await new Promise((go) => setTimeout(go, 300))
 appendFileSync('steps', 'end ' + step + '\\n')
 `
     const parts = ['types.mjs', 'rules.mjs', 'lint.mjs', 'format.mjs', 'capabilities.mjs'].map((part) => scripts + part)
-    for (const file of [
-      ...parts,
-      tests,
-      'packages/checks/factory/expanded.ts',
-      'packages/checks/factory/inventory.ts',
-    ]) {
+    for (const file of [...parts, tests]) {
       await mkdir(dirname(join(root, file)), { recursive: true })
       await writeFile(join(root, file), probe)
     }
@@ -44,12 +39,12 @@ appendFileSync('steps', 'end ' + step + '\\n')
       return (await readFile(join(root, 'steps'), 'utf8')).trim().split('\n')
     }
     const quick = await steps(),
-      once = ['capabilities.mjs', 'expanded.ts', 'format.mjs', 'inventory.ts', 'lint.mjs', 'rules.mjs', 'types.mjs']
+      once = ['capabilities.mjs', 'format.mjs', 'lint.mjs', 'rules.mjs', 'types.mjs']
     expect(quick.slice(0, 2).every((line) => line.startsWith('start '))).toBe(true)
     expect(quick.filter((line) => line.startsWith('end ')).sort()).toEqual(once.map((name) => 'end ' + name))
     expect(await readFile(join(root, 'budget'), 'utf8')).toBe('1536MiB')
     const all = await steps('--all')
-    expect(all.slice(-4)).toEqual(['start tests.ts', 'end tests.ts', 'start expanded.ts', 'end expanded.ts'])
+    expect(all.slice(-2)).toEqual(['start tests.ts', 'end tests.ts'])
     expect(all).toHaveLength(2 * (once.length + 1))
   } finally {
     await rm(root, { recursive: true, force: true })
