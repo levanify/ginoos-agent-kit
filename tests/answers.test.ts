@@ -11,6 +11,11 @@ const FILE = new URL("./released/answers.json", import.meta.url);
 const KEPT = ["allow", "content-type", "retry-after", "www-authenticate"];
 const released: Record<string, unknown> = JSON.parse(readFileSync(FILE, "utf8"));
 const found: Record<string, unknown> = {};
+// A new version is no new answer.
+const manifest: { version: string } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+);
+const OURS = `"name":"agent-kit","version":`;
 
 const about = { type: "object" as const };
 const odd = [
@@ -138,7 +143,9 @@ const notes: Handler = async (request) => {
 };
 
 const isSame = (name: string, now: unknown) => {
-  found[name] = JSON.parse(JSON.stringify(now));
+  found[name] = JSON.parse(
+    JSON.stringify(now).replaceAll(`${OURS}"${manifest.version}"`, `${OURS}"as in package.json"`),
+  );
   if (!process.env.UPDATE_ANSWERS) assert.deepEqual(found[name], released[name], name);
 };
 const shown = async (response: Response) => {

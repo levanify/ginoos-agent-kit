@@ -1,6 +1,6 @@
 {
   "name": "@agent-kit/database",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "license": "Apache-2.0",
   "description": "The database of a product: Postgres on a server or built in, its migrations, its large files, and the move from SQLite.",
