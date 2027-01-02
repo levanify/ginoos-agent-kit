@@ -10,6 +10,13 @@
     "**/generated.*",
     "**/*.generated.*"
   ],
+  "settings": {
+    "jsx-a11y": {
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
   "rules": {
     "typescript/strict-boolean-expressions": [
       "error",
@@ -908,12 +915,7 @@
       }
     },
     {
-      "files": [
-        "**/lint/**",
-        "**/run/**",
-        "experiments/**/*.mjs",
-        "packaging/**/*.mjs"
-      ],
+      "files": ["**/lint/**", "**/run/**", "experiments/**/*.mjs", "packaging/**/*.mjs"],
       "rules": {
         "typescript/strict-boolean-expressions": "off",
         "typescript/prefer-nullish-coalescing": "off",

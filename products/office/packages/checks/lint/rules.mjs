@@ -34,6 +34,8 @@ import { honestTests } from './honest-tests.mjs'
 
 export { comments } from './nodes.mjs'
 
+/** In two parts, or the examples below would silence this file. */
+const silence = ['oxlint', 'disable'].join('-')
 /** Files that grew past the limit only because the formatter broke their long lines. They may not grow further. */
 const formatted = new Map([
   ['packages/deck/src/editor/deck-view.ts', 870],
@@ -82,9 +84,9 @@ export const rules = [
       'export const f = (x: any) => x',
       'export const f = (x: unknown): x is string => true',
       '// @ts-expect-error\nexport const a: number = "x"',
-      '// oxlint-disable-next-line oxc/approx-constant\nexport const a = 3.14',
-      '// oxlint-disable-next-line -- it is fine\nexport const a = 3.14',
-      '/* oxlint-disable oxc/approx-constant -- it is fine */\nexport const a = 3.14',
+      `// ${silence}-next-line oxc/approx-constant\nexport const a = 3.14`,
+      `// ${silence}-next-line -- it is fine\nexport const a = 3.14`,
+      `/* ${silence} oxc/approx-constant -- it is fine */\nexport const a = 3.14`,
       'export const f = (s: string): number => JSON.parse(s)',
       'const read = (x: number) => x\nexport const f = (s: string) => read(JSON.parse(s))',
       "export const Smuggled = Address.brand<'lasting'>()",
