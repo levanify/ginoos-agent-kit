@@ -28,13 +28,15 @@ export const no = (refusal: Refusal, headers?: Readonly<Record<string, string>>)
   json(bodyOf(refusal), refusal.status, headers);
 
 export const notJson = new Invalid({ message: "Send JSON" });
+/** Whoever sent it went away, or the line broke. */
+const cutOff = new Invalid({ message: "The request ended too early. Send it again" });
 export const tooLarge = new TooLarge({ message: "Send less at a time" });
 
 /** Reads the body, and stops where it is larger than `most` bytes. */
 export const held = Effect.fnUntraced(function* (
   { request }: Question,
   most: number,
-): Effect.fn.Return<Sent["Service"], TooLarge> {
+): Effect.fn.Return<Sent["Service"], TooLarge | Invalid> {
   const { body, headers } = request;
   if (body === null) return nothingSent;
   if (
@@ -44,8 +46,7 @@ export const held = Effect.fnUntraced(function* (
     return yield* tooLarge;
   const parts: Uint8Array[] = [];
   let size = 0;
-  yield* Stream.fromReadableStream({ evaluate: () => body, onError: (error) => error }).pipe(
-    Stream.orDie,
+  yield* Stream.fromReadableStream({ evaluate: () => body, onError: () => cutOff }).pipe(
     Stream.runForEach((part: Uint8Array) => {
       size += part.byteLength;
       if (size > most) return Effect.fail(tooLarge);

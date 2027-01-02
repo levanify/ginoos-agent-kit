@@ -108,6 +108,26 @@ test("a request goes through the same checks behind another server, which hands 
   expect((await server.app.fetch(form("a".repeat(65 * 1024)))).status).toBe(413);
   await server.close();
 });
+test("a request that breaks off in the middle is refused, and is no fault of the server", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  for (const [path, headers] of [
+    ["/api/boards", page],
+    ["/v1/boards", program],
+  ] as const) {
+    const body = new ReadableStream({
+      start: (stream) => stream.enqueue(new TextEncoder().encode('{"title":')),
+      pull: (stream) => stream.error(new Error("The other side went away")),
+    });
+    const sent = { method: "POST", headers, body, duplex: "half" };
+    const reply = await app.request(new Request(`${origin}${path}`, sent));
+    expect([path, reply.status, await reply.json()]).toEqual([
+      path,
+      400,
+      { refused: "invalid", message: "The request ended too early. Send it again" },
+    ]);
+  }
+  expect(logged).not.toHaveBeenCalled();
+});
 test("what somebody wrote is neither in the log nor in the answer when the database fails", async () => {
   const said = vi.spyOn(console, "error").mockImplementation(() => undefined),
     server = await openedOnDatabase({ origin, people: staff.people });
