@@ -61,7 +61,12 @@ async function shown(
       result: await callTool({ name: "recall", arguments: {} }),
       callTool,
     });
-    await look(tab.frameLocator("iframe"));
+    const frame = tab.frameLocator("iframe");
+    await look(frame).catch(async (cause: unknown) => {
+      // Whether the press never arrived or the answer never came. `inert` while it waits for an answer.
+      const seen = await frame.locator("body").evaluate((body) => body.outerHTML.slice(0, 4000));
+      throw new Error(`${String(cause)}\nThe panel showed: ${seen}`, { cause });
+    });
     expect(errors).toEqual([]);
   } finally {
     await tab.close();
