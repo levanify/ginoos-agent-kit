@@ -14,7 +14,7 @@ Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/leva
 - The server can be stopped from its first moment on. Before, a stop while it started ended it with nothing closed.
 - The dashboard gives up after a minute, or after ten for a change. Then it says that the change may have been made.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
-  steps. It was a 500 before.
+  steps. It was a 500 before, and a 409 when turns were distilled by hand.
 - When the database does not answer a program over HTTP, Agent Access is told that Memory failed. Before, it was told that the
   agent was refused.
 - For programs on Effect: the layer is `memoriesLayer`. `Memories.layer` still works. What asks the database can fail with its

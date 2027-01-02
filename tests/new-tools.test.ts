@@ -275,6 +275,16 @@ describe("a product with the new tools", () => {
       assert.match(product.standard(), expected);
     });
 
+  test("demands the settings of the top in the file of a product", () => {
+    using product = copy();
+    product.edit(".oxlintrc.json", (text) => {
+      const { settings: _, ...now } = JSON.parse(text);
+      return json(now);
+    });
+    assert.match(product.standard(), /It differs from what the map/);
+    product.standard("--write");
+    assert.equal(product.standard(), "");
+  });
   test("refuses versions that do not belong together", () => {
     using product = copy();
     product.edit("../../package.json", (text) => text.replace('"oxlint": "1', '"oxlint": "^1'));
@@ -390,10 +400,40 @@ describe("a product with the new tools", () => {
     product.merge();
     product.write("standard.json", json(now));
     product.standard("--write");
-    assert.deepEqual(product.lint(), [
+    assert.deepEqual(product.lint().toSorted(), [
       "src/hook.ts typescript(no-unsafe-type-assertion)",
       "src/words.ts typescript(no-unsafe-type-assertion)",
     ]);
+  });
+  test("finds a file in `plain` also after the folder that it is in", () => {
+    using product = copy();
+    const hook = 'export const hook = async () => JSON.parse("1") as number;\n';
+    product.write("src/hooks/all.ts", hook);
+    product.write("src/hooks/start.ts", hook);
+    const why = "starts at every prompt, and Effect takes too long to load";
+    const lines = [
+      { path: "src/hooks/", kind: "client", holds: "what hooks use" },
+      { path: "src/hooks/start.ts", kind: "start", holds: "runs at every prompt" },
+    ];
+    const paths = lines.map(({ path }) => path);
+    const { map, ...rest } = JSON.parse(
+      readFileSync(join(product.folder, "standard.json"), "utf8"),
+    );
+    const now = { ...rest, map: [...map, ...lines] };
+    product.write("standard.json", json({ ...now, old: paths }));
+    product.merge();
+    const inOrder = (order: readonly string[]) => {
+      const plain = Object.fromEntries(order.map((path) => [path, why]));
+      product.write("standard.json", json({ ...now, plain }));
+      product.standard("--write");
+      return product.lint();
+    };
+    const expected = [
+      "src/hooks/all.ts typescript(no-unsafe-type-assertion)",
+      "src/hooks/start.ts typescript(no-unsafe-type-assertion)",
+    ];
+    assert.deepEqual(inOrder(paths).toSorted(), expected);
+    assert.deepEqual(inOrder(paths.toReversed()).toSorted(), expected);
   });
   test("a silenced line where nothing is wrong is refused", () => {
     using product = copy();

@@ -402,7 +402,7 @@ test("a package of a product that wraps `effect/http` may import it, and keeps a
   const settings = { "jsx-a11y": { attributes: { for: ["for", "htmlFor"] } } };
   const places = {
     map: ["packages/client/src/", "packages/core/src/"].map((path) => ({ path, kind: "services" })),
-    ...{ old: [], plain: [], skip: [], shared: [] },
+    ...{ old: [], plain: [], isPlain: () => false, skip: [], shared: [] },
   };
   const made = (wrapping: readonly string[]) =>
     settingsFor({ rules, settings }, { ...places, wrapping }, {}, false);
