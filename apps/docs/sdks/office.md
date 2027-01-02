@@ -2,7 +2,7 @@
 
 Spreadsheets, documents, and slide decks that people and agents edit together—with native support for opening and saving Excel, Word, and PowerPoint files.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office) · [v%office%](%office-release%) · Node 26 and Docker · port 4100 · [Full reference](/reference/sdks/office)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office) · [v%office%](%office-release%) · Node 26 and Docker · port 4100
 
 **Use Office when** your deliverable needs to be a real file: a financial model with formulas, a formatted report, or a presentation deck.
 

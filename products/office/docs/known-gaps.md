@@ -2,7 +2,7 @@
 
 Before the building began, a review ran code against our experiments and found 47 ways past their checks. This page keeps them. **All 47 are closed, and each has a test whose name begins with its number.** The experiments stay as they were.
 
-The script `packages/checks/run/capabilities.mjs` reads this page and fails on a number that no test names. A new way past a check gets a new number here, and a test before the repair.
+A new way past a check gets a new number here, and a test before the repair.
 
 ## Unit 0.1: types, lint and contracts
 

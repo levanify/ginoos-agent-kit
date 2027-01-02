@@ -19,7 +19,7 @@ appendFileSync('steps', 'start ' + step + '\\n')
 await new Promise((go) => setTimeout(go, 300))
 appendFileSync('steps', 'end ' + step + '\\n')
 `
-    const parts = ['types.mjs', 'rules.mjs', 'lint.mjs', 'format.mjs', 'capabilities.mjs'].map((part) => scripts + part)
+    const parts = ['types.mjs', 'rules.mjs', 'lint.mjs', 'format.mjs'].map((part) => scripts + part)
     for (const file of [...parts, tests]) {
       await mkdir(dirname(join(root, file)), { recursive: true })
       await writeFile(join(root, file), probe)
@@ -43,7 +43,7 @@ appendFileSync('steps', 'end ' + step + '\\n')
       return (await readFile(join(root, 'steps'), 'utf8')).trim().split('\n')
     }
     const quick = await steps(),
-      once = ['capabilities.mjs', 'format.mjs', 'lint.mjs', 'rules.mjs', 'types.mjs']
+      once = ['format.mjs', 'lint.mjs', 'rules.mjs', 'types.mjs']
     expect(quick.slice(0, 2).every((line) => line.startsWith('start '))).toBe(true)
     expect(quick.filter((line) => line.startsWith('end ')).sort()).toEqual(once.map((name) => 'end ' + name))
     expect(await readFile(join(root, 'budget'), 'utf8')).toBe('1536MiB')

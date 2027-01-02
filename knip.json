@@ -7,7 +7,11 @@
   // JSX wants one function under three names.
   "exclude": ["duplicates"],
   // Office has many that only its own folder uses. They are taken out when a file changes anyway.
-  "ignoreIssues": { "products/office/**": ["exports", "types"] },
+  "ignoreIssues": {
+    "products/office/**": ["exports", "types"],
+    // The pages that its tests build import @office/react, and they are texts here.
+    "products/office/packages/checks/package.json": ["dependencies"]
+  },
   // Trials from before Office was built, which nothing runs.
   "ignore": ["products/office/experiments/**"],
   "ignoreDependencies": [

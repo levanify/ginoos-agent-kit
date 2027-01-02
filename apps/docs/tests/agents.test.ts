@@ -6,7 +6,7 @@ import { llmsTxt, pageAsText } from "../.vitepress/for-agents.ts";
 import { releaseOf, versionOf } from "../.vitepress/sdks.ts";
 import { SITE } from "../.vitepress/site.ts";
 import { benchmarkTable, summary } from "../scripts/benchmark-table.ts";
-import { root } from "../scripts/catalogue.ts";
+import { root } from "../scripts/places.ts";
 import { sources } from "./site.ts";
 
 const site = SITE.href;

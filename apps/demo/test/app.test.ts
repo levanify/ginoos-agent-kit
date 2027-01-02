@@ -3,8 +3,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, test } from "vitest";
-import catalogue from "../catalogue.json" with { type: "json" };
-import { app } from "../server/app.ts";
 import type { Result, Step } from "../server/story/types.ts";
 import { nordvik } from "./nordvik.ts";
 import { serveDemo } from "./served.ts";
@@ -159,13 +157,4 @@ test("somebody of another organization cannot take the tour in this one", async 
   const before = kit.calls.length;
   assert.equal((await ask("/api/story/access", eve, { method: "POST" })).status, 403);
   assert.equal(kit.calls.length, before);
-});
-
-test("the catalogue has every endpoint of this app", () => {
-  // Those of Harness are in the catalogue of its own repository.
-  const theirs = ["/health", "/healthz", "/v1", "/v1/*"];
-  const ours = app.routes
-    .filter(({ path }) => !theirs.includes(path) && !/^\/api(\/\*)?$/.test(path))
-    .flatMap(({ methods, path }) => methods.map((method) => `${method} ${path}`));
-  assert.deepEqual(ours.sort(), catalogue.endpoints.toSorted());
 });

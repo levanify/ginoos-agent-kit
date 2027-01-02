@@ -2,7 +2,7 @@
 
 Contacts, companies, deals, conversations, and follow-ups built for investment and sales teams.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm) · [v%crm%](%crm-release%) · Node 26 · port 4620 · [Full reference](/reference/sdks/crm)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm) · [v%crm%](%crm-release%) · Node 26 · port 4620
 
 **Use CRM when** your team tracks relationships and needs to stay on top of every follow-up and commitment.
 

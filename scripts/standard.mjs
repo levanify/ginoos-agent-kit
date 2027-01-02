@@ -27,7 +27,7 @@ const files = tracked
   .filter((path) => path && existsSync(at(path)));
 
 /**
- * @type {{ catalogue?: string, skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[],
+ * @type {{ skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[],
  *   map?: { path: string, kind: string, holds: string }[], old?: string[], plain?: Record<string, string>, wrongImports?: string[], places?: string, ownEdge?: string,
  *   ownStyle?: string, lintsData?: string, lintParts?: { reason: string, parts: string[][] } }}
  */

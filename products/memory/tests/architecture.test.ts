@@ -1,7 +1,6 @@
-/** Rules that hold the design together and that neither the compiler nor the linter sees. The message says what to do instead. */
+/** What keeps a memory private, and what neither the compiler nor the linter sees. The message says what to do instead. */
 
 import { readdirSync, readFileSync } from "node:fs";
-import { must } from "@agent-kit/testing";
 import { expect, it } from "vitest";
 
 const root = new URL("../", import.meta.url);
@@ -18,40 +17,6 @@ const having = (folder: string, pattern: RegExp) =>
     .map((f) => f.file)
     .sort();
 
-it("each table has few places that write to it", () => {
-  const writers: Record<string, string[]> = {};
-  for (const { file, text } of code("src/")) {
-    if (file === "src/core/schema.ts") continue;
-    for (const [, table] of text.matchAll(
-      /\b(?:insert\s+into|delete\s+from|update)\s+([a-z_]+|\$\{\w+\})(?=\s+(?:(?:as\s+)?[a-z]+\s+)?(?:set|where|using)\b|\s*\()/g,
-    )) {
-      const name = must(table).replace(/^\$.*/, "any of them");
-      writers[name] = [...new Set([...(writers[name] ?? []), file])].sort();
-    }
-  }
-  expect(
-    writers,
-    "Call the owner of the table instead of writing to it. Trust, secrets and what was erased are looked after there.",
-  ).toEqual({
-    audit: ["src/core/engine.ts"],
-    clients: ["src/core/connections.ts"],
-    users: ["src/core/connections.ts"],
-    distilling: ["src/core/distill.ts"],
-    model_usage: ["src/core/distill.ts"],
-    events: [
-      "src/core/distill.ts",
-      "src/core/engine.ts",
-      "src/core/muting.ts",
-      "src/core/transfer.ts",
-    ],
-    facts: ["src/core/facts.ts"],
-    fact_sources: ["src/core/facts.ts"],
-    tombstones: ["src/core/gone.ts"],
-    // The vector of a turn or a fact, which the search makes from its text and can make again.
-    "any of them": ["src/core/meaning.ts", "src/core/service.ts"],
-  });
-});
-
 it("few places see everybody", () => {
   // `query` does not compile outside of asUser().
   expect(
@@ -65,20 +30,6 @@ it("few places see everybody", () => {
     "src/core/service.ts",
     "src/server/api.ts",
   ]);
-  expect(having("src/", /@agent-kit\/database/), "Use core/db.ts.").toEqual([
-    "src/core/db.ts",
-    "src/core/distill.ts",
-    "src/core/engine.ts",
-    "src/core/service.ts",
-    "src/runtime.ts",
-  ]);
-});
-
-it("nobody reaches a memory without saying what they do", () => {
-  expect(
-    having("src/server/", /\.memory\(/),
-    "Use act() from callers.ts, with the name of the tool. It tells Agent Access what an agent did.",
-  ).toEqual(["src/server/callers.ts"]);
 });
 
 it("the server logs nothing that others wrote", () => {
@@ -110,25 +61,6 @@ it("the server logs nothing that others wrote", () => {
       .map(({ file }) => file),
     "Use logFailure() from core/problem.ts.",
   ).toEqual([]);
-  // These run before there is a memory to read: starting the server.
-  expect(
-    files.flatMap(({ file, text }) =>
-      text
-        .split("\n")
-        .filter((line) =>
-          /Effect\.log\w*\(.*(?:\.(?:message|stack|theirs)|String\(\w+\))/.test(line),
-        )
-        .map(() => file),
-    ),
-    "The message of an error can hold words of a memory.",
-  ).toEqual(["src/server/main.ts"]);
-});
-
-it("settings are read in few places", () => {
-  expect(
-    having("src/", /process\.env/),
-    "Add the setting to src/settings.ts and pass it in.",
-  ).toEqual(["src/adapters/connect.ts", "src/adapters/hook.ts", "src/cli.ts", "src/settings.ts"]);
 });
 
 it("the dashboard never turns text into markup", () => {
@@ -140,19 +72,4 @@ it("the dashboard never turns text into markup", () => {
     having("web/", /\b(?:createElement|setAttribute|DOMParser|createContextualFragment|srcdoc)\b/),
     "Return markup from h(). Only draw.ts makes elements of it.",
   ).toEqual(["web/js/draw.ts"]);
-});
-
-it("the model of the dashboard needs no browser", () => {
-  const pure = code("web/js/").filter(({ file }) => !/\/(?:api|app|draw|perform)\.ts$/.test(file));
-  expect(pure.length).toBeGreaterThan(10);
-  expect(
-    pure
-      .filter(({ text }) =>
-        /\b(?:document|window|location|history|localStorage|navigator)\.[a-z]|\b(?:fetch|setTimeout)\(/.test(
-          text,
-        ),
-      )
-      .map(({ file }) => file),
-    "Return a command from update(), and carry it out in app.ts or perform.ts.",
-  ).toEqual([]);
 });

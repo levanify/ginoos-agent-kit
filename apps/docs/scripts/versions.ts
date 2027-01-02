@@ -1,6 +1,6 @@
 /**
  * Writes the latest release of everything into versions.json, the one place that has them.
- *   pnpm versions           `--released` of `pnpm reference` runs after it
+ *   pnpm versions
  *   pnpm versions --check   writes nothing, and fails if there is something newer
  * It asks git for the tags of this repository, and of the old one that each product had.
  */
@@ -9,8 +9,8 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { IDS, oldRepositoryOf, tagged, type Version, versionOf } from "../.vitepress/sdks.ts";
 import { REPOSITORY } from "../.vitepress/site.ts";
-import { root } from "./catalogue.ts";
 import { latest } from "./newest.ts";
+import { root } from "./places.ts";
 
 function tagsOf(repository: string): string[] {
   const address = `https://github.com/levanify/${repository}.git`;

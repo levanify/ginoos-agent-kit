@@ -7,7 +7,19 @@ import { fileURLToPath } from 'node:url'
 import { scheduler } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Office, Plan } from '@office/server'
-import { company, makePlace, openOffice, toldOf, type Company, type Place } from './test-office.ts'
+import { Browser } from './browser.ts'
+import { askMcp } from './over-mcp.ts'
+import {
+  agentOf,
+  company,
+  headersOf,
+  makePlace,
+  openOffice,
+  originOf,
+  toldOf,
+  type Company,
+  type Place,
+} from './test-office.ts'
 import { passedSince } from '../speed/since.ts'
 
 const plan: Plan = { name: 'small', files: null, agentWork: null, requests: null }
@@ -130,6 +142,27 @@ describe('a database that says nothing', () => {
     expect(await allDone()).toBe(true)
     await place.database.ask('drop trigger fails_once on job')
     expect(reported.some((line) => line.includes('broken'))).toBe(true)
+  }, 60_000)
+  it('E06 tells a page and an agent that a change may have been saved when the database fails [cap:WORK-H4]', async () => {
+    const { key } = await agentOf(acme.boss),
+      { port, close } = await office.listen({ port: 0 }),
+      at = `http://127.0.0.1:${port}`
+    await place.database.ask(
+      `create function never_writes() returns trigger language plpgsql as $$ begin raise exception 'no room'; end $$`,
+    )
+    await place.database.ask(
+      'create trigger never_writes before insert on sent for each row execute function never_writes()',
+    )
+    const asked = { type: 'document', title: 'Plan', changeId: 'g1-unsure' },
+      page = await new Browser(at).post('/v1/create', asked, {
+        origin: originOf(office),
+        ...headersOf(acme.boss.key),
+      }),
+      agent = await askMcp(at, key, 'tools/call', { name: 'create', arguments: asked })
+    await place.database.ask('drop trigger never_writes on sent')
+    await close()
+    expect(JSON.stringify(page.json)).toContain('may have been saved')
+    expect(agent.json).toMatchObject({ result: { isError: true, _meta: { kit: { unconfirmed: true } } } })
   }, 60_000)
   it('E06 goes on with the work behind the scenes after an unexpected error [cap:WORK-H4]', async () => {
     planOf = () =>

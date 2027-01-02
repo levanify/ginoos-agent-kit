@@ -2,7 +2,7 @@
 
 Cut, caption, and review short videos in the browser alongside agents, then export them as MP4.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/video) · [v%video%](%video-release%) · Node 26, FFmpeg, and Chromium · port 4800 · [Full reference](/reference/sdks/video)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/video) · [v%video%](%video-release%) · Node 26, FFmpeg, and Chromium · port 4800
 
 **Use Video when** people and agents are collaborating on a short clip with titles, voiceover, and subtitles.
 

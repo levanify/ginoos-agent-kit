@@ -2,7 +2,7 @@
 
 Single sign-in, user management, and admin controls for every product—plus fine-grained control over what each user's agents can do.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) · [v%access%](%access-release%) · Node 26 · port 8788 · [Full reference](/reference/sdks/access)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) · [v%access%](%access-release%) · Node 26 · port 8788
 
 **Use Access when** you have multiple users, run multiple products, or want [Agent Kit](/integrate/kit). If it's just you using a single product, an owner key is enough.
 

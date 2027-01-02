@@ -279,9 +279,9 @@ export function createServer(options: ServerOptions): Office {
   const close = Effect.gen(function* () {
     for (const stop of stops) stop()
     rooms.close()
-    yield* Effect.forEach(listening, (its) => its.close, { concurrency: 'unbounded', discard: true })
+    const answered = [...listening].map((its) => its.close)
     yield* inTime(
-      Effect.andThen(reporting(report)(toTheEnd([care.run(), lane.run()])), keeper.close),
+      Effect.andThen(reporting(report)(toTheEnd([...answered, care.run(), lane.run()])), keeper.close),
       limits.seconds.toFinish,
       tooLate('finish its work. What was not done goes on after the next start'),
     )

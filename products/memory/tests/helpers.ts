@@ -11,7 +11,7 @@ import type { Distiller, Embedder } from "../src/core/models.js";
 import type { Memories } from "../src/core/service.js";
 import { createApp, Service, type ServiceOptions } from "../src/runtime.js";
 import { enterAgent, enterPerson, SCOPES } from "../src/server/callers.js";
-import type { Scope } from "../src/types.js";
+import type { SavedRecord, Scope } from "../src/types.js";
 import { hostedDatabase } from "./pooler.js";
 import { TEMPLATE } from "./template.js";
 
@@ -207,6 +207,25 @@ export const fact = (text: string, turns: number[], more: object = {}) => ({
   replaces: [],
   ...more,
 });
+
+type SavedFact = Extract<SavedRecord, { type: "fact" }>;
+/** So many facts at once, as an import has them. One after the other takes seconds. */
+export async function rememberMany(
+  owner: { restore: (records: SavedRecord[]) => Promise<unknown> },
+  count: number,
+  text: (i: number) => string,
+  kind: SavedFact["kind"] = "note",
+): Promise<void> {
+  const since = "2025-06-01T00:00:00.000Z";
+  await owner.restore(
+    Array.from({ length: count }, (_, i) => ({
+      ...{ type: "fact", id: `f_${String(i).padStart(16, "0")}`, text: text(i), kind },
+      ...{ status: "active", space: "personal", project: null, trust: "confirmed" },
+      ...{ platform: "dashboard", since, until: null, replacedBy: null, disputes: null },
+      ...{ createdAt: since, sources: [], model: null, reviewed: true },
+    })),
+  );
+}
 
 /** A model that answers from a script and keeps what it was asked. */
 export function scripted(

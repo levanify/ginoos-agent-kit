@@ -6,7 +6,7 @@ Start with the [local setup](README.md#run-the-app-locally). For a small fix, in
 
 1. Fork this repository, clone your fork and branch from the latest `main`. Use a GitHub no-reply address if you want your email kept private.
 2. Read [AGENTS.md](AGENTS.md) for where things go and the rules. What others may use stands in `public.ts` of each package.
-3. Reproduce a bug with a test before you fix it, and commit the test first. Use a small made-up file. The name of a test starts with a line of [capabilities.md](docs/capabilities.md).
+3. Reproduce a bug with a test before you fix it, and commit the test first. Use a small made-up file.
 4. Run `pnpm check`. It takes the tests of the area that you changed. [docs/factory.md](docs/factory.md) says how they are chosen.
 5. Open a pull request against `main`. Say how to reproduce the problem, what changes, what you checked and what you could not check. Put what users notice into [the changelog](CHANGELOG.md).
 

@@ -146,14 +146,18 @@ export async function start(
   };
   const other = 'Already running with other settings. Run "agent-memory stop" first.';
   if (pid && !same()) throw new Error(other);
-  const ours = { ended: 0 };
-  if (!pid) {
+  const ours = { ended: false, triedUntil: 0 };
+  const launchOurs = () => {
     const child = launch(env, wanted);
-    pid = child.pid;
+    ours.ended = false;
     child.once("exit", () => {
-      ours.ended = Date.now();
+      ours.ended = true;
+      // Once it has ended, another one gets this long to take its place.
+      ours.triedUntil ||= Date.now() + 20_000;
     });
-  }
+    return child.pid;
+  };
+  pid ??= launchOurs();
   // The first start creates the database, which can take a while on a busy computer.
   const until = Date.now() + 120_000;
   while (!(holderOf(file) === pid && (await healthy(url, 2000)))) {
@@ -162,9 +166,10 @@ export async function start(
       const holder = holderOf(file);
       if (holder !== undefined && readConfig(env).local && !same()) throw new Error(other);
       const problem = lastLine(logFile(env));
-      const beaten = /in use|already open/.test(problem) && Date.now() < ours.ended + 20_000;
+      const beaten = /in use|already open/.test(problem) && Date.now() < ours.triedUntil;
       if (!beaten && holder === undefined) throw new Error(`The server did not start: ${problem}`);
-      pid = holder ?? pid;
+      // Nobody has it, so it was one that is only now leaving: a killed server keeps its port until its last thread is gone.
+      pid = holder ?? launchOurs();
     }
     if (Date.now() > until) throw new Error(`The server did not start: ${lastLine(logFile(env))}`);
     await new Promise((r) => setTimeout(r, 200));

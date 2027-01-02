@@ -23,13 +23,10 @@ pnpm check                          # the same as in CI
 | The address of this site | `.vitepress/site.ts`. A test finds every place that links to another one |
 | The film on the first page | `.vitepress/theme/film.ts`. Git does not keep the film: `pnpm film` fetches it |
 | Publishing | `../../.github/workflows/docs.yml`, the one workflow of a single part, because it needs rights that no script has |
-| What an SDK offers | `catalogue.json` in its folder. `pnpm reference` writes `reference/sdks/` from it |
-| What a tool does, in one sentence | `pnpm texts` asks the products, and writes `reference/sdks/texts.json` |
 | A new SDK | `versions.json`, its name in `.vitepress/sdks.ts`, `sdks/<id>.md`, a line in `sdks/index.md`, `start/choose.md`, `reference/settings.md` and `project/releases.md`, a sign in `Home.vue` |
 | The numbers on the page of benchmarks | `pnpm versions` writes `project/benchmarks.table.md` from the releases. The words around it are in `project/benchmarks.md` |
 | What agents get: `llms.txt`, and every page as Markdown | `.vitepress/for-agents.ts`. It follows the menu in `.vitepress/config.ts` |
 | A page that moves | `MOVED` in `.vitepress/config.ts`, so that old links still work |
-| A setting, name or address that is gone | The list in `tests/words.test.ts`, with the reason |
 | Code that readers copy whole | `examples/app/` |
 | A check that needs other websites or releases | `tests/nightly/`. It runs at night as `test:nightly` |
 
@@ -48,10 +45,8 @@ What each file holds stands in `map` of `standard.json`.
 
 ## After releases
 
-1. `pnpm versions` reads the latest release of everything, here and in the old repositories, and writes the reference for them.
-2. `pnpm texts`, with the products built, if tools are new or work in another way.
-   Then `pnpm reference --released`.
-3. `pnpm check`, and `pnpm links` to ask every other website.
+1. `pnpm versions` reads the latest release of everything, here and in the old repositories, and writes `versions.json`.
+2. `pnpm check`, and `pnpm links` to ask every other website.
 
 ## Rules
 
@@ -61,15 +56,11 @@ What each file holds stands in `map` of `standard.json`.
 | A link to a file or heading of a product is right | `tests/links.test.ts`. A pull request that changes a Markdown file anywhere runs it |
 | Everybody links to the address where this site is | `tests/links.test.ts` |
 | A link to another website works | `pnpm links`, at night |
-| Nothing names a setting, version or product that is gone | `tests/words.test.ts` |
-| No version is written into a page | `tests/words.test.ts`. An unknown name between `%` stops the build |
 | Samples in TypeScript compile, in JSON can be read, and for a terminal have right syntax | `tests/samples.test.ts` |
-| Nobody edits `reference/sdks/*.md` by hand, and they fit `versions.json` | `tests/reference.test.ts` |
 | The reference, the versions and the benchmarks are those of the latest releases | At night |
 | Every page of the menu is there as Markdown for agents, with whole addresses | `tests/agents.test.ts` |
 | A setting on the page of settings is one that the product reads | `tests/settings.test.ts` |
 | The example app does what its page says | `tests/example.test.ts`, types |
-| The pages from before 30 December 2026 in `public/plan` are only linked from the page that says so. Do not change them | `tests/words.test.ts` for the links. The rest is judgment |
 
 These need judgment:
 

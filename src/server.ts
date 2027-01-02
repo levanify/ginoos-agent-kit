@@ -16,12 +16,6 @@ import { callTool, listResources, listTools, readResource } from "./calls.ts";
 import { type Entry, Journal, MOST_BYTES, reasonOf, Visit } from "./model.ts";
 import type { Settings } from "./settings.ts";
 
-/** Everything that Kit answers. The rest is 404. */
-export const ENDPOINTS = [
-  "GET /healthz",
-  "GET /.well-known/oauth-protected-resource/mcp",
-  "POST /mcp",
-] as const;
 const [HEALTH, METADATA, MCP] = [
   "/healthz",
   "/.well-known/oauth-protected-resource/mcp",

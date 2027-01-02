@@ -1,7 +1,7 @@
 import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RejectedInput, UnusableAnswer } from "../src/core/problem.js";
-import { fact, openTest, scripted } from "./helpers.js";
+import { fact, openTest, rememberMany, scripted } from "./helpers.js";
 
 // One database for the file; each test has its own person and its own scripted model.
 let model = scripted();
@@ -76,12 +76,9 @@ describe("distilling", () => {
       kind: "preference",
       since: new Date("2025-01-01"),
     });
-    for (let i = 0; i < 60; i++)
-      await p.owner.remember({
-        text: `Newer preference number ${i} is described in a sentence of ordinary length`,
-        kind: "preference",
-        since: new Date("2025-06-01"),
-      });
+    const newer = (i: number) =>
+      `Newer preference number ${i} is described in a sentence of ordinary length`;
+    await rememberMany(p.owner, 60, newer, "preference");
     expect((await p.owner.brief()).text).not.toContain("Always answer in British English");
     await agent.memory.ingest([turn(1, "British English please, as always")]);
     expect(await t.service.distil(p.userId)).toEqual({ events: 1, facts: 0 });

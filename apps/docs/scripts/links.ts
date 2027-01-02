@@ -4,14 +4,14 @@
  */
 import { fillVersions } from "../.vitepress/sdks.ts";
 import { SITE } from "../.vitepress/site.ts";
-import { read, written } from "../tests/site.ts";
+import { read, sources } from "../tests/site.ts";
 
 /** Addresses of examples, and of the reader's own computer. */
 const MADE_UP =
   /^https?:\/\/(localhost|127\.0\.0\.1|[^/]*example\.com|[^/]*example-sites\.com)([:/]|$)/;
 
 const found = new Map<string, string>();
-for (const page of written)
+for (const page of sources)
   for (const [link] of fillVersions(read(page)).matchAll(/https?:\/\/[^\s)"'`<>\]\\|]+/g)) {
     const url = (link.split("#")[0] ?? link).replace(/[.,:]$/, "");
     // With `$` or `…` it is a pattern. What is on this site is looked at before it is published.

@@ -66,6 +66,12 @@ describe('people, groups, organisations and agents of Agent Access', () => {
     return live
   }
 
+  it('P02 shares a file once when the same is asked twice at the same moment', async () => {
+    const ids = [await make('First'), await make('Second'), await make('Third')],
+      asked = { principal: whomOf(acme, 'ben'), role: 'viewer' },
+      given = await Promise.all([...ids, ...ids].map((id) => asks(acme.boss, 'POST', id, asked)))
+    expect(given.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200, 200])
+  })
   it('P02 shares a file with a person, a group and the whole organisation, and each takes only that way in back', async () => {
     const id = await make('Three ways'),
       group = peopleOf(office).group('Deal team', acme.id, personIn(acme, 'mia'))

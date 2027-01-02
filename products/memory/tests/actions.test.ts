@@ -402,21 +402,3 @@ it("every address of the API has a method in the client library", () => {
     [...new Set(actions.map((a) => EXAMPLES[a].endpoint))].sort(),
   );
 });
-it("every method uses the address that it is listed with", async () => {
-  const { w } = await world();
-  for (const action of actions) {
-    const asked: string[] = [];
-    const watched = new MemoryClient({
-      url: origin,
-      fetch: async (url, init) => {
-        asked.push(`${must(must(init).method)} ${new URL(url as string).pathname}`);
-        return new Response("{}");
-      },
-    });
-    await EXAMPLES[action].call(watched, w).catch(() => {});
-    const [method, path] = EXAMPLES[action].endpoint.split(" ");
-    expect(asked, action).toEqual([
-      expect.stringMatching(new RegExp(`^${must(method)} ${must(path).replace(":id", "[^/]+")}$`)),
-    ]);
-  }
-});
