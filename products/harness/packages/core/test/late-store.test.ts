@@ -57,6 +57,151 @@ it.each([
   },
 );
 
+describe("a conversation with an ID that its owner chose", () => {
+  const id = "0b7f9a52-3c1e-4d55-9f0a-6a1d2c3b4e5f";
+  const ben = { ...me, owner: "ben", person: "ben" };
+
+  it("is there once when it was saved and the answer got lost", async () => {
+    const store = memoryStore();
+    const createConversation = vi.fn<Store["createConversation"]>(async (conversation) => {
+      await store.createConversation(conversation);
+      throw new Error("Connection terminated unexpectedly");
+    });
+    const { engine } = engineWith([], {}, { store: { ...store, createConversation } });
+    await expect(engine.createConversation(me, { title: "Plans" }, id)).resolves.toMatchObject({
+      ...{ id, title: "Plans" },
+    });
+    // Whoever did not hear that asks again.
+    await expect(engine.createConversation(me, { title: "Plans" }, id)).resolves.toMatchObject({
+      id,
+    });
+    expect(createConversation).toHaveBeenCalledTimes(1);
+    expect(await engine.listConversations(["me"])).toHaveLength(1);
+  });
+
+  it("is for nobody else, and fails when nothing was saved", async () => {
+    const store = memoryStore();
+    const { engine } = engineWith([], {}, { store });
+    await engine.createConversation(me, {}, id);
+    await expect(engine.createConversation(ben, {}, id)).rejects.toMatchObject({
+      code: "conflict",
+    });
+    const lost = async () => Promise.reject(new Error("Connection terminated unexpectedly"));
+    const other = engineWith([], {}, { store: { ...memoryStore(), createConversation: lost } });
+    await expect(other.engine.createConversation(me, {}, id)).rejects.toThrow(/terminated/);
+  });
+});
+
+describe("a message with an ID that its sender chose", () => {
+  const message = { id: "0b7f9a52-3c1e-4d55-9f0a-6a1d2c3b4e5f", ...claude, text: "pay Ada" };
+
+  it("is said once when it was saved and the answer got lost", async () => {
+    const { harness, log } = echo();
+    const store = losingAnswerOf((body) => body.type === "item.completed");
+    const { engine } = engineWith([harness], {}, { store });
+    const { id } = await engine.createConversation(me);
+    await expect(engine.send(id, message)).rejects.toThrow(/terminated/);
+    await engine.idle(id);
+    const saved = (await store.readLog(id, 0)).find(({ type }) => type === "item.completed");
+    expect(saved).toMatchObject({ item: { id: message.id, text: "pay Ada" } });
+    await expect(engine.send(id, message)).resolves.toEqual({ turnId: saved?.turnId });
+    await engine.idle(id);
+    expect(log.prompts).toEqual([]);
+    expect((await store.readLog(id, 0)).filter(({ type }) => type === "turn.started")).toHaveLength(
+      1,
+    );
+  });
+
+  it("is said once when it is sent three times while its turn is prepared and runs", async () => {
+    let end = () => {};
+    const isOver = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const { harness, log } = fakeHarness("claude", async () => {
+      await isOver;
+      return completed;
+    });
+    const { engine } = engineWith([harness]);
+    const { id } = await engine.createConversation(me);
+    const [first, second] = await Promise.all([engine.send(id, message), engine.send(id, message)]);
+    expect(second).toEqual(first);
+    await vi.waitFor(() => expect(log.prompts).toHaveLength(1));
+    await expect(engine.send(id, message)).resolves.toEqual(first);
+    const other = { ...message, id: "1c8f9a52-3c1e-4d55-9f0a-6a1d2c3b4e5f" };
+    await expect(engine.send(id, other)).rejects.toMatchObject({ code: "conflict" });
+    end();
+    await engine.idle(id);
+    // Also later, when another one runs.
+    await engine.send(id, other);
+    await expect(engine.send(id, message)).resolves.toEqual(first);
+    await engine.idle(id);
+    expect(log.prompts).toHaveLength(2);
+  });
+});
+
+it.each([
+  ["was not saved", false],
+  ["was saved and nobody heard", true],
+] as const)(
+  "tells whoever answers a request that this %s, and resolves it once",
+  async (_, isSaved) => {
+    const store = memoryStore();
+    let isLost = false;
+    const append: Store["append"] = async (conversationId, turnId, body) => {
+      if (body.type !== "request.resolved" || isLost)
+        return store.append(conversationId, turnId, body);
+      isLost = true;
+      if (isSaved) await store.append(conversationId, turnId, body);
+      throw new Error("Connection terminated unexpectedly");
+    };
+    const ran: boolean[] = [];
+    const { harness } = fakeHarness("claude", async (_, turn) => {
+      ran.push(await turn.approve({ kind: "mcp", name: "add", server: "office" }));
+      return completed;
+    });
+    const { engine } = engineWith([harness], {}, { store: { ...store, append } });
+    const { id } = await engine.createConversation(me);
+    await engine.send(id, { ...claude, text: "hi" });
+    const asked = (await until(engine, id, "request.opened")).at(-1);
+    const request = asked?.type === "request.opened" ? asked.request.id : "";
+    const answered = engine.answer(id, request, { type: "approval", decision: "allow" });
+    await expect(answered).rejects.toMatchObject({
+      ...{ code: "upstream", message: expect.stringContaining("may have been saved") },
+    });
+    await engine.idle(id);
+    expect(ran).toEqual([]);
+    const log = await store.readLog(id, 0);
+    expect(log.filter(({ type }) => type === "request.resolved")).toMatchObject([
+      { requestId: request, outcome: isSaved ? "allowed" : "cancelled" },
+    ]);
+    expect(log.at(-1)).toMatchObject({ type: "turn.ended", result: { status: "failed" } });
+  },
+);
+
+it("does one change of a conversation after the other, and then a message", async () => {
+  const store = memoryStore();
+  let goOn = () => {};
+  const isLate = new Promise<void>((resolve) => {
+    goOn = resolve;
+  });
+  const updateConversation: Store["updateConversation"] = async (...change) => {
+    await isLate;
+    return store.updateConversation(...change);
+  };
+  const { engine } = engineWith([echo().harness], {}, { store: { ...store, updateConversation } });
+  const { id } = await engine.createConversation(me);
+  const all = Promise.all([
+    engine.updateConversation(id, { title: "Plans" }),
+    engine.updateConversation(id, { instructions: "Be brief." }),
+    engine.send(id, { ...claude, text: "hi" }),
+  ]);
+  goOn();
+  expect(await all).toHaveLength(3);
+  const both = { title: "Plans", instructions: "Be brief." };
+  expect(await engine.getConversation(id)).toMatchObject(both);
+  await engine.idle(id);
+});
+
 /** Asks for as many commands at once as it is told. */
 const asking = (count: number) =>
   fakeHarness("claude", async (_, turn) => {

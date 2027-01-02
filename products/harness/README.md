@@ -81,7 +81,7 @@ Messages can have images: `images: [await imageFrom(file)]`. The next model sees
 
 `context` is for the model only: what the user has selected in your app, or what a memory service found. It stays apart from the user's words, in the stream and in what the next model is told.
 
-The stream picks up where it was after a lost connection or a reload. Every other call fails when its whole answer has not come after 2 minutes, or 5 for a message with images. What it asked for may have been done all the same. The [example chat](examples/chat/src) is a complete client in about 700 lines.
+The stream picks up where it was after a lost connection or a reload. Every other call fails when its whole answer has not come after 2 minutes, or 5 for a message with images. What it asked for may have been done all the same. So give a new conversation or a message an `id`, a UUID that you make. Ask again with the same one: there is still one conversation, and the message is said once. The [example chat](examples/chat/src) is a complete client in about 700 lines.
 
 To run it inside your own Node server, use `createHarnessServer` from `@levanify/harness-server`, or `Engine` from `@levanify/harness-core` with your own storage. It keeps its data in `dataDir`, or in the `database` that you give it: `await openDatabase({ url: "postgres://..." })` from the same package. That one is yours to close. The packages are not on npm yet. Each [release](https://github.com/levanify/ginoos-agent-kit/releases) has them as files. They need each other, so tell pnpm where all of them are:
 
@@ -246,7 +246,7 @@ docker run --publish 4700:4700 --volume harness:/data --env-file .env agent-harn
 
 Set `ORIGIN` and who comes in: inside a container there is no owner key made for you. `GET /healthz` answers when it is ready.
 
-- **Run one copy on a database.** Turns that are under way are in its memory, and a copy that starts ends the turns that another one left open, in the log only: the other one goes on with them. So in an update stop the old one before you start the new one, also with a Postgres server, and use no rolling update. Give it 30 seconds to stop.
+- **Run one copy on a database.** Turns that are under way are in its memory, and a copy that starts ends the turns that another one left open, in the log only: the other one goes on with them. So in an update stop the old one before you start the new one, also with a Postgres server, and use no rolling update. It stops within ten seconds, so the usual patience of Docker is enough.
 - `/data` has the built-in database, unless `DATABASE_URL` is set, and the folders in which harnesses work. When those folders are lost, conversations go on: the harness is told the conversation again. Files that a harness made in its workspace are gone.
 - Without a bucket, saving an image in the built-in database takes much memory for a moment. For many people use a Postgres server.
 - The image cannot start containers, so `HARNESS_SANDBOX=docker` does not work in it. Conversations there have the tools of products and connections, and no shell.

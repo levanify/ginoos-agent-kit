@@ -27,6 +27,7 @@ const ours = [
   "bench",
   "test",
   "test:postgres",
+  "test:failures",
   "test:package",
   "test:image",
   "test:sandbox",

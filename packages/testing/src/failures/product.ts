@@ -33,6 +33,8 @@ export interface Reads {
   readonly at?: string;
   /** Why nobody can lose the right to it while it waits. */
   readonly keeps?: Reason;
+  /** Why somebody of another organization is not refused with our IDs, such as that it only looks at their own things. */
+  readonly apart?: Reason;
   /** Why a fresh server asks the database for more the first time, such as for a list that it keeps for a minute. */
   readonly remembers?: Reason;
 }

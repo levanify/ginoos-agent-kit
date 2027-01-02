@@ -1,6 +1,12 @@
 /** The tables, and where they come from. */
-import { type Bucket, Database, FILES_STEP, Files } from "@agent-kit/database/effect";
-import type { Redacted } from "effect";
+import {
+  type Bucket,
+  Database,
+  DatabaseUnavailable,
+  FILES_STEP,
+  Files,
+} from "@agent-kit/database/effect";
+import { type Redacted, Schema } from "effect";
 import { upgradeSqlite } from "./old-sqlite.ts";
 
 /**
@@ -75,5 +81,7 @@ export const openingOf = <Url>({ url, pool, sqliteFile }: DatabaseSettings<Url>)
 /** Where this server keeps everything but the files of harnesses. */
 export const databaseLayer = (settings: DatabaseSettings<string | Redacted.Redacted>) =>
   Database.layer(openingOf(settings));
+/** The connection was lost, or there was none. It says itself whether a change may have been saved. */
+export const isUnavailable = Schema.is(DatabaseUnavailable);
 /** For the images in conversations. Without a bucket they are in the database. */
 export const filesLayer = (bucket?: Bucket) => Files.layer(bucket);

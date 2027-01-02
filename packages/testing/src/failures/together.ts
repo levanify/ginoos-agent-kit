@@ -150,7 +150,8 @@ export async function refuse(t: Ending, tried: Tried) {
     );
     needs.set(name, needed);
     const stranger = await as(callers.elsewhere);
-    if (action.on) isRefused(name, "somebody of another organization, with our IDs", stranger);
+    if (action.on && !action.apart)
+      isRefused(name, "somebody of another organization, with our IDs", stranger);
     else assert(!stranger.isBroken, `${name}, in another organization. ${said(stranger)}`);
     worked(name, await stage.send(name, stage.input(action, await stage.thing(action), newText())));
   }

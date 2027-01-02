@@ -282,7 +282,7 @@ export function createHarnessServer(options: ServerOptions): Promise<{
     Layer.provideMerge(peopleFrom(people)),
     Layer.provideMerge(logs),
   );
-  // A turn that is stopped gets ten seconds to end, and its program some more.
+  // More than a turn and its program need. Whoever runs this around it decides when it is cut off.
   const { run, close } = bridge(services, { rejects, longestClose: "25 seconds" });
   const { app, ready } = appOf(setup, run);
   const listening = new Set<Scope.Closeable>();
