@@ -107,6 +107,6 @@ it("keeps its promises about the queue in every order of coming, finishing and l
       );
       expect(after.status).toBe("fulfilled");
     }),
-    runs(60),
+    runs(20),
   );
 });

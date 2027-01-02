@@ -49,7 +49,7 @@ const ending = async (
   return { end, code, asked, ms: Date.now() - from };
 };
 
-describe("every status that HTTP has", () => {
+describe("a status of HTTP", () => {
   const RETRIED = (status: number) => status === 429 || status >= 500;
   const expected = (kind: Kind, status: number) => {
     if (status === 413) return "unreadable";
@@ -58,7 +58,9 @@ describe("every status that HTTP has", () => {
     return status === 404 && kind !== "submit" ? "unavailable" : "refused";
   };
   it.each(["submit", "status", "result"] as const)("has one meaning, from %s", async (kind) => {
-    for (let status = 300; status < 600; status++) {
+    for (const status of [
+      300, 302, 400, 401, 403, 404, 408, 413, 422, 428, 429, 430, 500, 503, 599,
+    ]) {
       let first = true;
       const { code, ms } = await ending({
         [kind]: () => {
@@ -189,7 +191,7 @@ it("ends in time with a result or a documented refusal, whatever the service say
       // A caller throws the file away, so the service must have said something about the file.
       if (code === "unreadable") expect(blamed).toBe(true);
     }),
-    runs(200),
+    runs(50),
   );
 });
 

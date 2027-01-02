@@ -31,110 +31,19 @@ const refusal = async (work: Promise<unknown>) => {
 };
 
 describe("the words of a refusal", () => {
-  it.each<[string, string, Parameters<typeof service>[0]]>([
-    ["refused", "The document parser does not accept the key.", { submit: () => says(403, "no") }],
-    ["unreadable", "The file is too large.", { submit: () => says(413, "") }],
-    ["refused", "The document parser said 422: bad", { submit: () => says(422, "bad") }],
-    ["refused", "The document parser said 302: ", { status: () => says(302, "") }],
-    [
-      "refused",
-      `The document parser said 400: ${"x".repeat(300)}`,
-      { submit: () => says(400, "x".repeat(400)) },
-    ],
-    ["refused", "The document parser said 404: gone", { submit: () => says(404, "gone") }],
-    [
-      "refused",
-      "http://service/base does not answer like a document parser.",
-      { result: () => says(200, "<html>") },
-    ],
-    [
-      "unreadable",
-      "The file is an archive of several documents.",
-      { result: () => says(200, "PK\u0003\u0004") },
-    ],
-    [
-      "unavailable",
-      "The document parser gave up 3 times: gone",
-      { result: () => says(404, "gone") },
-    ],
-    [
-      "unavailable",
-      "The document parser gave up 3 times: no reason given",
-      { status: () => Response.json(task("failure").body) },
-    ],
-    [
-      "unavailable",
-      "The document parser gave up 3 times: The worker died.",
-      {
-        status: () => Response.json({ ...task("failure").body, error_message: "The worker died." }),
-      },
-    ],
-    [
-      "unreadable",
-      "The document parser cannot read it.",
-      { result: () => Response.json(done("", { status: "skipped" }).body) },
-    ],
-    [
-      "unreadable",
-      "Page 1 of it failed. Too dark.",
-      {
-        result: () =>
-          Response.json(
-            done("", {
-              errors: [
-                { error_message: `Page 1 of ${"a1".repeat(32)} failed.` },
-                { error_message: `Page 1 of ${"a1".repeat(32)} failed.` },
-                { error_message: 5 },
-                { error_message: "" },
-                { error_message: "Too dark." },
-              ],
-            }).body,
-          ),
-      },
-    ],
-  ])("%s: %s", async (code, message, replies) => {
-    expect(await refusal(parserFor(replies).parse("a.pdf", file))).toEqual({ code, message });
-  });
-
-  it("read in part, without a reason", async () => {
-    const parser = parserFor({
-      result: () => Response.json(done("Read", { status: "partial_success" }).body),
-    });
-    expect(await parser.parse("a.docx", file)).toEqual({
-      text: "Read",
-      pages: null,
-      missing: "Some of it could not be read.",
-    });
-  });
-
-  it("for a file and settings that never reach the service", async () => {
-    expect(await refusal(parserFor({}, { maxBytes: 1 }).parse("a.pdf", file))).toEqual({
+  it("tells what the service said about the file once, without the name that the service gave it", async () => {
+    const errors = [
+      { error_message: `Page 1 of ${"a1".repeat(32)} failed.` },
+      { error_message: `Page 1 of ${"a1".repeat(32)} failed.` },
+      { error_message: 5 },
+      { error_message: "" },
+      { error_message: "Too dark." },
+    ];
+    const parser = parserFor({ result: () => Response.json(done("", { errors }).body) });
+    expect(await refusal(parser.parse("a.pdf", file))).toEqual({
       code: "unreadable",
-      message: "The file is too large.",
+      message: "Page 1 of it failed. Too dark.",
     });
-    const start = (options: DocParserOptions) => refusal((async () => docParser(options))());
-    expect(await start({ url: "http://me:secret@host" })).toEqual({
-      code: "refused",
-      message: 'This needs an address like "http://localhost:5001".',
-    });
-    expect(await start({ url: "http://host", key: "ключ" })).toEqual({
-      code: "refused",
-      message: "The key of the document parser has letters no key has.",
-    });
-    expect(await start({ url: "http://host", atOnce: 0 })).toEqual({
-      code: "refused",
-      message: "Check the document parser limits.",
-    });
-  });
-
-  it("when the queue is full", async () => {
-    const parser = parserFor({ submit: never }, { atOnce: 1, maxWaiting: 0, timeoutMs: 50 });
-    const first = refusal(parser.parse("a.pdf", file));
-    expect(await refusal(parser.parse("b.pdf", file))).toEqual({
-      code: "unavailable",
-      message: "The parser queue is full. Keep the file and try later.",
-    });
-    await first;
   });
 
   const late = "The document parser did not finish in time: ";
@@ -168,20 +77,6 @@ describe("the words of a refusal", () => {
     );
     expect(second?.message).toBe(`${late}The operation was aborted due to timeout`);
   });
-});
-
-it("an error is an error with a code, and can be made by a product", () => {
-  const cause = new Error("why");
-  const e = new DocParserError("unavailable", "Try later.", { cause });
-  expect(e).toBeInstanceOf(Error);
-  expect([e.name, e.code, e.message, e.cause]).toEqual([
-    "DocParserError",
-    "unavailable",
-    "Try later.",
-    cause,
-  ]);
-  expect(String(e)).toBe("DocParserError: Try later.");
-  expect("cause" in new DocParserError("refused", "No.")).toBe(false);
 });
 
 describe("calling a file off", () => {

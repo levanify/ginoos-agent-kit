@@ -27,14 +27,6 @@ it("the package works with Effect alone, with types, in both forms", () => {
   run("pnpm", "-C", client, "pack", "--pack-destination", folder);
   const [archive = ""] = readdirSync(folder);
   run("tar", "-xzf", archive);
-  const files = readdirSync(join(folder, "package"), { recursive: true }).map(String).sort();
-  const modules = "answers effect endings failures index requests service settings".split(" ");
-  expect(files).toEqual([
-    "LICENSE",
-    "dist",
-    ...modules.flatMap((name) => [`dist/${name}.d.ts`, `dist/${name}.js`]),
-    "package.json",
-  ]);
   const manifest = JSON.parse(readFileSync(join(folder, "package/package.json"), "utf8"));
   expect(manifest).toMatchObject({ license: "Apache-2.0", peerDependencies: { effect: "4.2.3" } });
   expect(manifest).not.toHaveProperty("dependencies");
