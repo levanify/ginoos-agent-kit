@@ -156,7 +156,7 @@ test("a change that was sent at that moment is there with all that it sets off, 
   expect(await base.texts("t_log")).toHaveLength(greeting.workflows * greeting.people);
 });
 
-test("it does not wait for a far server, and for mail no longer than ten seconds", async () => {
+test("it does not wait for a far server, and for mail no longer than five seconds", async () => {
   const base = await newBase(page);
   await base.edit(
     posts("Slow", `http://${far.host}/slow`),
@@ -180,8 +180,9 @@ test("it does not wait for a far server, and for mail no longer than ten seconds
   await expect.poll(mail.calls).toBe(1);
   const slow = await program.stop();
   expect(slow.code).toBe(0);
-  expect(slow.took).toBeGreaterThan(8 * second);
-  expect(slow.took).toBeLessThan(20 * second);
+  expect(slow.took).toBeGreaterThan(4 * second);
+  // Hosts kill a program after ten.
+  expect(slow.took).toBeLessThan(10 * second);
   // Neither of them is lost.
   expect(await program.rows("SELECT tries FROM sends WHERE base = $1", [base.id])).toEqual([
     { tries: 0 },
