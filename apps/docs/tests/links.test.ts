@@ -29,7 +29,7 @@ test("every link inside the site leads somewhere", () => {
   const dead: string[] = [];
   for (const page of pages) {
     const html = readFileSync(join(dist, page), "utf8");
-    // Older pages say `../integrate/managed`, others `/ginoos-agent-kit/integrate/kit`.
+    // Older pages say `../integrate/managed`, others `/miso-agent-stack/integrate/kit`.
     const here = new URL(page.replace(/(^|\/)index\.html$/, "$1"), SITE);
     const links = html.matchAll(/\s(?:href|src|poster)="([^"]*)"|content="0; url=([^"]*)"/g);
     for (const [, link = "", moved = link] of links) {

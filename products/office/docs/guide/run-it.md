@@ -168,7 +168,7 @@ With the container, write the setting in the file `.env` beside `compose.yaml` a
 
 Workbooks with 1,000 formulas or more are calculated on the server by an engine written in Rust. It is part of the package and the image, and needs no setting. Smaller workbooks, and the page in the browser, use our usual engine. Both give the same numbers. In loops the last digits can differ.
 
-If a workbook gives you trouble, write `OFFICE_RUST_ENGINE=off` in `.env` and start the server again. Then the usual engine calculates everything. Your files stay as they are. Please [tell us](https://github.com/levanify/ginoos-agent-kit/issues) what happened. When the server starts, it says which engine it uses.
+If a workbook gives you trouble, write `OFFICE_RUST_ENGINE=off` in `.env` and start the server again. Then the usual engine calculates everything. Your files stay as they are. Please [tell us](https://github.com/levanify/miso-agent-stack/issues) what happened. When the server starts, it says which engine it uses.
 
 If you start the server from this repository, build the engine once with `node packaging/engine.mjs`. It needs [Rust](https://rustup.rs). Without it, the server uses the usual engine.
 

@@ -1,62 +1,62 @@
 {
   "kit": {
     "version": "0.3.2",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "access": {
     "version": "0.6.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "harness": {
     "version": "0.7.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "brain": {
     "version": "0.8.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "memory": {
     "version": "0.12.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "tables": {
     "version": "0.12.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "office": {
     "version": "0.7.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "whiteboard": {
     "version": "0.10.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "sites": {
     "version": "0.8.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "kanban": {
     "version": "0.6.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "crm": {
     "version": "0.5.3",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "video": {
     "version": "0.6.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "doc-parser": {
     "version": "0.4.1",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "mail": {
     "version": "0.3.1",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "demo": {
     "version": "0.8.0",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   }
 }

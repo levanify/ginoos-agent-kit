@@ -12,9 +12,9 @@ A chat app that shows MCP Apps gets a panel with `search`, `open` and `related`.
 
 What an agent does, through a tool, `/v1` or a link to a file, is reported to Agent Access, so that administrators can see it. In your own code, pass `record: (agent, done) => people.record(agent, done)` beside the models of `new Brain` for the same.
 
-**If your app has its own people**, set `HOST_APP_URL` and `HOST_APP_SECRET`, and they need no second account. The [Agent Access documentation](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) says what your app has to answer.
+**If your app has its own people**, set `HOST_APP_URL` and `HOST_APP_SECRET`, and they need no second account. The [Agent Access documentation](https://github.com/levanify/miso-agent-stack/tree/main/products/access) says what your app has to answer.
 
-**With [agent-memory-sdk](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory):** mount both. Memory is what one person's agents picked up by themselves. The brain is what the team chose to keep. Nothing moves between them by itself.
+**With [agent-memory-sdk](https://github.com/levanify/miso-agent-stack/tree/main/products/memory):** mount both. Memory is what one person's agents picked up by themselves. The brain is what the team chose to keep. Nothing moves between them by itself.
 
 ## Claude Agent SDK
 

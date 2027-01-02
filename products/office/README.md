@@ -1,6 +1,6 @@
 # Agent Office SDK
 
-[![CI](https://github.com/levanify/ginoos-agent-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/levanify/ginoos-agent-kit/actions/workflows/ci.yml)
+[![CI](https://github.com/levanify/miso-agent-stack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/levanify/miso-agent-stack/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
 Agent Office SDK is a TypeScript toolkit for adding spreadsheets, slide decks and documents to a React app. People and AI agents can work on the same files, review changes and undo edits. Run the included app locally, embed the workspace beside a chat, or connect an agent over MCP or HTTP.
@@ -21,8 +21,8 @@ Boards and tables are products of their own: [Agent Whiteboard](../whiteboard) a
 Install Node 26 or newer, pnpm 10.34.11 and Docker with Compose v2. Start Docker first. The editor works without a model API key.
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/office
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/office
 pnpm install --frozen-lockfile
 pnpm --filter @office/app build
 pnpm start
@@ -46,8 +46,8 @@ Press Ctrl+C to stop the server. Run `docker compose stop` to stop PostgreSQL wh
 **1. Start Agent Access**
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/access
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/access
 pnpm install
 pnpm dev
 ```

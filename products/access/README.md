@@ -21,8 +21,8 @@ When somebody is removed, everything that was shared with them closes in every p
 ## Try it
 
 ```bash
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/access
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/access
 pnpm install
 ```
 

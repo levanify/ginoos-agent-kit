@@ -15,7 +15,7 @@ Read [what is tested and what is not](#what-is-tested-and-what-is-not) before yo
 You need Node 26 and pnpm (`npm install --global pnpm@10.34.11`).
 
 ```bash
-git clone https://github.com/levanify/ginoos-agent-kit.git && cd ginoos-agent-kit/products/harness
+git clone https://github.com/levanify/miso-agent-stack.git && cd miso-agent-stack/products/harness
 ```
 
 ```bash
@@ -83,7 +83,7 @@ Messages can have images: `images: [await imageFrom(file)]`. The next model sees
 
 The stream picks up where it was after a lost connection or a reload. Every other call fails when its whole answer has not come after 2 minutes, or 5 for a message with images. What it asked for may have been done all the same. So give a new conversation or a message an `id`, a UUID that you make. Ask again with the same one: there is still one conversation, and the message is said once. The [example chat](examples/chat/src) is a complete client in about 700 lines.
 
-To run it inside your own Node server, use `createHarnessServer` from `@levanify/harness-server`, or `Engine` from `@levanify/harness-core` with your own storage. It keeps its data in `dataDir`, or in the `database` that you give it: `await openDatabase({ url: "postgres://..." })` from the same package. That one is yours to close. The packages are not on npm yet. Each [release](https://github.com/levanify/ginoos-agent-kit/releases) has them as files. They need each other, so tell pnpm where all of them are:
+To run it inside your own Node server, use `createHarnessServer` from `@levanify/harness-server`, or `Engine` from `@levanify/harness-core` with your own storage. It keeps its data in `dataDir`, or in the `database` that you give it: `await openDatabase({ url: "postgres://..." })` from the same package. That one is yours to close. The packages are not on npm yet. Each [release](https://github.com/levanify/miso-agent-stack/releases) has them as files. They need each other, so tell pnpm where all of them are:
 
 ```json
 {
@@ -136,8 +136,8 @@ With [Agent Access](../access), people sign in there, once for all its products.
 **1. Start Agent Access**
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/access
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/access
 pnpm install
 pnpm dev
 ```

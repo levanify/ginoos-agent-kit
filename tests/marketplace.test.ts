@@ -11,7 +11,7 @@ interface List<Source> {
 const claude: List<string> = read(".claude-plugin/marketplace.json");
 const codex: List<{ path: string }> = read(".agents/plugins/marketplace.json");
 test("the marketplaces keep the name that people add plugins from", () => {
-  assert.deepEqual([claude.name, codex.name], ["ginoos", "ginoos"]);
+  assert.deepEqual([claude.name, codex.name], ["miso-agent-stack", "miso-agent-stack"]);
   assert.ok(claude.plugins.length > 0);
 });
 test("Codex gets the same plugins as Claude", () => {

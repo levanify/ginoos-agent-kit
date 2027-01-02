@@ -64,4 +64,4 @@ Check **Agent actions** in Access to verify whether a call reached a product and
 
 ## Still stuck?
 
-Check [Known issues](/project/issues-and-ideas), or [open an issue](https://github.com/levanify/ginoos-agent-kit/issues) with the relevant lines from its log.
+Check [Known issues](/project/issues-and-ideas), or [open an issue](https://github.com/levanify/miso-agent-stack/issues) with the relevant lines from its log.

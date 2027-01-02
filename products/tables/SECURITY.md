@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please do not open a public issue. Use
-[GitHub's private report form](https://github.com/levanify/ginoos-agent-kit/security/advisories/new).
+[GitHub's private report form](https://github.com/levanify/miso-agent-stack/security/advisories/new).
 Say what an attacker could do and the steps to show it.
 
 Test against a server of your own, never someone else's.
@@ -25,7 +25,7 @@ Only the newest release, and `main`.
 - A script of a workflow reaching the network, files or memory of the server, or holding it up
 - Setting off a webhook without its secret, or reading that secret, a secret header or a connection back
 - Getting round sharing or same-origin checks. Signing in, invitations and accounts are in
-  [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access)
+  [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access)
 - A record, name, address or file that runs script in someone's browser
 - Reading a file without access to the base it belongs to
 - A small request that exhausts the server

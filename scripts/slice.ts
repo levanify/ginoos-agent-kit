@@ -77,6 +77,6 @@ pnpm start
 \`\`\`
 
 [${part}/README.md](${part}/README.md) has the guide and the settings. Its commands belong in the folder \`${part}\`.
-To build the image or to change the code, take the whole repository: https://github.com/levanify/ginoos-agent-kit
+To build the image or to change the code, take the whole repository: https://github.com/levanify/miso-agent-stack
 `,
 );

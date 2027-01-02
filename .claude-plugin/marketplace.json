@@ -1,8 +1,8 @@
 {
-  "name": "ginoos",
+  "name": "miso-agent-stack",
   "description": "Plugins of the products in this repository.",
   "owner": {
-    "name": "Agent Kit"
+    "name": "Miso Agent Stack"
   },
   "plugins": [
     {

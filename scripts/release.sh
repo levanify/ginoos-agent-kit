@@ -6,7 +6,7 @@ if [ "$1" = agent-kit ]; then folder=.; elif [ -d "products/$1" ]; then folder="
 version=$(jq --exit-status --raw-output .version "$folder/package.json")
 tag="$1-v$version"
 # Links in a changelog start at its folder, and a release has none.
-here="https://github.com/levanify/ginoos-agent-kit/blob/$tag/${folder#.}"
+here="https://github.com/levanify/miso-agent-stack/blob/$tag/${folder#.}"
 if [ -f "$folder/CHANGELOG.md" ]; then
   # From the heading with this version to the next heading with a version.
   awk -v version="$version" '
@@ -14,7 +14,7 @@ if [ -f "$folder/CHANGELOG.md" ]; then
     is_ours' "$folder/CHANGELOG.md" | here="${here%/}" perl -pe 's{\]\((?![a-z]+:|#)}{]($ENV{here}/}g' > "$2"
   grep --quiet '[^[:space:]]' "$2" || { echo "$folder/CHANGELOG.md does not say what changed in $version" >&2; exit 1; }
 else
-  echo "[The code of this version](https://github.com/levanify/ginoos-agent-kit/tree/$tag/${folder#.})" > "$2"
+  echo "[The code of this version](https://github.com/levanify/miso-agent-stack/tree/$tag/${folder#.})" > "$2"
 fi
 echo "folder=$folder"
 echo "tag=$tag"

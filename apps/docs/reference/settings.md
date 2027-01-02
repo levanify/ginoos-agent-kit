@@ -10,7 +10,7 @@ Every product uses the same sign-in configuration. Set **exactly one** of these:
 | `HOST_APP_URL`, `HOST_APP_SECRET` | Reuse your existing app's authentication ([setup guide](/sdks/access#use-the-sign-in-you-have)) |
 | `OWNER_KEY` | Single-user mode |
 
-When running locally, you can omit all three—the product generates an owner key automatically and prints it in your terminal. CRM and Mail don't support host-app sign-in; without Access, CRM issues [its own workspace tokens](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm#keep-a-workspace-on-your-own-computer).
+When running locally, you can omit all three—the product generates an owner key automatically and prints it in your terminal. CRM and Mail don't support host-app sign-in; without Access, CRM issues [its own workspace tokens](https://github.com/levanify/miso-agent-stack/tree/main/products/crm#keep-a-workspace-on-your-own-computer).
 
 ## Each product
 

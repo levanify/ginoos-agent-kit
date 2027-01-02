@@ -13,8 +13,8 @@ your product ──► @agent-doc-parser/client ──► API ──► queue �
 You need Docker, and about 8 GB of free memory.
 
 ```bash
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/doc-parser
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/doc-parser
 echo "DOC_PARSER_KEY=$(openssl rand -hex 24)" > .env
 docker compose up -d
 docker compose up -d --scale worker=4     # reads four files at a time

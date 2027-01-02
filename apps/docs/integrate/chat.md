@@ -6,8 +6,8 @@
 
 Run Harness either as a standalone service or mounted inside your existing Node server:
 
-- **Standalone server:** configure the three `AGENT_ACCESS_…` environment variables along with `KIT_MCP=https://kit.example.com/mcp`. Follow the [Harness README](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#start) for full instructions.
-- **Inside your Node server:** pass the same options to `createHarnessServer` from `@levanify/harness-server`, and hand requests to `harness.app.fetch(request)`. It takes a web `Request` and gives a `Response`, so it works in every framework. The packages are files of each release, and your `package.json` has to [name all of them](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#put-it-in-your-app). See [`server/harness.ts`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/demo/server/harness.ts) in the demo for a working example.
+- **Standalone server:** configure the three `AGENT_ACCESS_…` environment variables along with `KIT_MCP=https://kit.example.com/mcp`. Follow the [Harness README](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#start) for full instructions.
+- **Inside your Node server:** pass the same options to `createHarnessServer` from `@levanify/harness-server`, and hand requests to `harness.app.fetch(request)`. It takes a web `Request` and gives a `Response`, so it works in every framework. The packages are files of each release, and your `package.json` has to [name all of them](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#put-it-in-your-app). See [`server/harness.ts`](https://github.com/levanify/miso-agent-stack/blob/main/apps/demo/server/harness.ts) in the demo for a working example.
 
 Run only one copy of it on a database. When you update, stop the old one before you start the new one.
 
@@ -19,7 +19,7 @@ As a security precaution, Harness blocks calls to `localhost` and private networ
 
 ## Build the UI
 
-Use `createHarnessClient` to start conversations and send messages, and `useConversation` to keep a React UI synced with the event stream. See [Put it in your app](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#put-it-in-your-app) for usage, or inspect [`web/Chat.tsx`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/demo/web/Chat.tsx) in the demo for a complete implementation.
+Use `createHarnessClient` to start conversations and send messages, and `useConversation` to keep a React UI synced with the event stream. See [Put it in your app](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#put-it-in-your-app) for usage, or inspect [`web/Chat.tsx`](https://github.com/levanify/miso-agent-stack/blob/main/apps/demo/web/Chat.tsx) in the demo for a complete implementation.
 
 Your chat UI needs to render three things:
 
@@ -45,6 +45,6 @@ If you run both Brain and Memory, clarify when to use each in your system instru
 - Use provider API keys. Model labs prohibit backing a multi-user product with personal subscriptions.
 - An agent or script that is connected to Harness with `write` may also answer approvals, and may set a conversation to `approval: "auto"`. After that nobody is asked. Give it only `read` if you don't want that.
 - Set `HARNESS_PRICES` to deduct credits from an organization when using your shared API keys.
-- Review [what is tested and what is not](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#what-is-tested-and-what-is-not) in Harness.
+- Review [what is tested and what is not](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#what-is-tested-and-what-is-not) in Harness.
 
 Next: [embed products in your app](./embed).

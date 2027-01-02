@@ -4,7 +4,7 @@ import pinned from "../pins.json" with { type: "json" };
 import type { SdkId } from "./folders.ts";
 
 /** Has all products, each in a folder of its own, and Kit at the top. */
-export const SHARED = "ginoos-agent-kit";
+export const SHARED = "miso-agent-stack";
 export interface Pin {
   version: string;
   commit: string;

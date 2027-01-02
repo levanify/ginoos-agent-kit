@@ -179,7 +179,7 @@ if (!isInside) {
   if (!files.includes(GUARD)) report("guard", GUARD, "Put it back. It lets the standard of `main` judge a pull request.");
   // Git keeps a link as a line of its own. Read through it, any file could look right.
   else if (tracked.some((line) => line.startsWith("120000") && line.endsWith(`\t${GUARD}`))) report("guard", GUARD, "Put the file itself here, and not a link to it.");
-  else if (!/^on:\s*\n {2}pull_request:\s*$/m.test(read(GUARD)) || !/^ {4}uses: levanify\/(ginoos-agent-kit|miso-agent-stack)\/\.github\/workflows\/judge\.yml@main\s*$/m.test(read(GUARD)) || /^\s*(if|paths|paths-ignore|branches|types|continue-on-error):/m.test(read(GUARD)))
+  else if (!/^on:\s*\n {2}pull_request:\s*$/m.test(read(GUARD)) || !/^ {4}uses: levanify\/miso-agent-stack\/\.github\/workflows\/judge\.yml@main\s*$/m.test(read(GUARD)) || /^\s*(if|paths|paths-ignore|branches|types|continue-on-error):/m.test(read(GUARD)))
     report("guard", GUARD, "Let it call `judge.yml@main` for every pull request, without a condition.");
 }
 
@@ -450,12 +450,14 @@ if (hasOwnChecker) {
 
 // 9. What was given up. The linter has the rules about the code itself.
 /** They wrap unstable parts of Effect for the products. */
-const isShared = (path) => ["@agent-kit/product", "@agent-kit/database", "@agent-access/client"].includes(packageOf(path)?.name);
+/** Until the packages have their new name, both count. */
+const PRODUCT = ["@agent-kit/product", "@miso-agent-stack/product"];
+const isShared = (path) => [...PRODUCT, "@agent-kit/database", "@miso-agent-stack/database", "@agent-access/client"].includes(packageOf(path)?.name);
 /** A product that may not take @agent-kit/product names one edge file in `ownEdge`, and only that file has `effect/http`. */
 const ownEdge = typeof settings.ownEdge === "string" ? settings.ownEdge : undefined;
 if (settings.ownEdge !== undefined) {
   if (!ownEdge || !known.has(ownEdge) || kindOf(ownEdge) !== "edge") report("map", "standard.json", "`ownEdge` is the path of one file of kind `edge`. A second file is not allowed: let the first one serve all routes.");
-  if (manifests.some(([, manifest]) => Object.hasOwn(usesOf(manifest), "@agent-kit/product"))) report("map", "standard.json", "Remove `ownEdge`. This repository has @agent-kit/product, which has the edges for MCP and HTTP.");
+  if (manifests.some(([, manifest]) => PRODUCT.some((name) => Object.hasOwn(usesOf(manifest), name)))) report("map", "standard.json", "Remove `ownEdge`. This repository has @agent-kit/product, which has the edges for MCP and HTTP.");
 }
 const OUTSIDE = /^(node:)?(fs|child_process|cluster|dgram|dns|http|http2|https|net|readline|sqlite|timers|tls|worker_threads)(\/|$)|^(pg|postgres|@electric-sql\/pglite)(\/|$)|^bun:sqlite$/;
 const OLD_LIBRARIES = /^(zod|hono|@hono\/[\w-]+|@modelcontextprotocol\/(sdk|server|node|hono|express))(\/|$)/;
@@ -493,7 +495,7 @@ const places = {
   shared: isInside ? [] : linter.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))),
   wrapping: isInside ? linter.wrappingIn(relative(top, root).replaceAll("\\", "/")) : [],
   lintsData: isInside && hasReason(settings.lintsData),
-  isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))),
+  isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@(agent-kit|miso-agent-stack)\/product\/html"/.test(read(path))),
 };
 const made = topRules.rules ? [[lintSettings, linter.settingsFor(topRules, places, lintNow, !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", linter.EFFECT]])] : [];
 if (lintParts && made.length) {

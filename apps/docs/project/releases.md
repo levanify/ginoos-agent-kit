@@ -23,12 +23,12 @@ Each SDK is versioned and released independently. Here are the versions covered 
 Each SDK's README covers installation. To check out a specific release, clone its tag:
 
 ```sh
-git clone --branch %crm-tag% --depth 1 https://github.com/levanify/ginoos-agent-kit.git   # CRM is in products/crm
+git clone --branch %crm-tag% --depth 1 https://github.com/levanify/miso-agent-stack.git   # CRM is in products/crm
 ```
 
 ## The demo {#the-demo}
 
-The [demo](/start/quick-start) and its [setup program](/start/set-up) have a version of their own. Each installs a fixed set of versions, which can be a step behind the table above. [`kit/pins.json`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/demo/kit/pins.json) names them.
+The [demo](/start/quick-start) and its [setup program](/start/set-up) have a version of their own. Each installs a fixed set of versions, which can be a step behind the table above. [`kit/pins.json`](https://github.com/levanify/miso-agent-stack/blob/main/apps/demo/kit/pins.json) names them.
 
 To update a setup, stop it with `--stop`, get the new setup program, and start it again in the same folder. It copies all data to `.agent-kit/backups/` before the new versions open it.
 
@@ -63,7 +63,7 @@ If your own code uses the packages:
 | `@agent-access/client`, `@agent-access/cli`, `@agent-doc-parser/client` | Install `effect` beside them, in exactly the version 4.2.3. The functions that you call are the same |
 | Tables, Whiteboard, Video, Brain, Memory | The `app` that you get is no longer a Hono app. It has `fetch` and `request`. Put your own routes in an app of yours, and pass it the rest |
 | Office | `morePages` is a list of `{ method, path, answer }` and no longer a function that gets a Hono app. `office.http` has `fetch`, `request`, and `routes`. Call `readAs(schema, value)` instead of `parse` or `safeParse`. The classes of the server are in `@office/server/effect` |
-| Harness | `harness.app` is no longer a Hono app. Call `harness.app.fetch(request)`, from any framework. Name one more file of the release in your `package.json`, `agent-kit-product`, as its [README](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#put-it-in-your-app) shows. Shapes such as `Message` are no longer from Zod, and keep `parse` and `safeParse` |
+| Harness | `harness.app` is no longer a Hono app. Call `harness.app.fetch(request)`, from any framework. Name one more file of the release in your `package.json`, `agent-kit-product`, as its [README](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#put-it-in-your-app) shows. Shapes such as `Message` are no longer from Zod, and keep `parse` and `safeParse` |
 | Tables, Whiteboard, Kanban, CRM, Video, Brain, Memory | Input that doesn't fit no longer gives a `ZodError`, and schemas are no longer from Zod |
 | `@agent-sites/core` | It is used with Effect now. `createPlatform`, `connectPeople`, and `expected` are gone |
 | `@agent-kit/database` | A stand-in of your own for the database, as in a test, needs the method `query` |
@@ -108,11 +108,11 @@ Access now stores all product registrations and permits centrally, replacing the
 3. Mark Memory as a personal product (`pnpm agent-access update memory --kind personal`), otherwise it will be exposed to every agent granted access to work products.
 4. Recreate [permits](/integrate/kit#start-it) for each product and organization.
 
-Existing user app connections stay intact. Follow the full upgrade guides for [Access](https://github.com/levanify/ginoos-agent-kit/blob/main/products/access/docs/self-hosting.md#from-02-to-03) and [Kit](https://github.com/levanify/ginoos-agent-kit/blob/main/docs/installation.md#upgrade).
+Existing user app connections stay intact. Follow the full upgrade guides for [Access](https://github.com/levanify/miso-agent-stack/blob/main/products/access/docs/self-hosting.md#from-02-to-03) and [Kit](https://github.com/levanify/miso-agent-stack/blob/main/docs/installation.md#upgrade).
 
 ### Upgrading to CRM 0.3
 
-CRM now reads organizations and users directly from Access and exposes its MCP endpoint at `/mcp` on port 4620. Link every existing user who needs to keep their records **before** upgrading—the new version can't perform that migration. See the [CRM upgrade steps](https://github.com/levanify/ginoos-agent-kit/tree/main/products/crm#upgrading).
+CRM now reads organizations and users directly from Access and exposes its MCP endpoint at `/mcp` on port 4620. Link every existing user who needs to keep their records **before** upgrading—the new version can't perform that migration. See the [CRM upgrade steps](https://github.com/levanify/miso-agent-stack/tree/main/products/crm#upgrading).
 
 ### Upgrading from older versions
 

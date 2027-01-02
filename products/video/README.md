@@ -9,8 +9,8 @@ Open a shared video timeline in a browser, edit it with a coding agent, and resu
 Use Node 26, pnpm 10.34.11 (`npm install --global pnpm@10.34.11`), FFmpeg with FFprobe, Chromium and DejaVu Sans. On Debian the system packages are `ffmpeg chromium fonts-dejavu-core`. If Chromium is elsewhere, set `PRODUCER_HEADLESS_SHELL_PATH` to its executable.
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/video
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/video
 pnpm install --frozen-lockfile
 export OWNER_KEY="$(openssl rand -hex 32)"
 pnpm start

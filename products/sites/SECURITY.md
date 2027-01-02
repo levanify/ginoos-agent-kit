@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please do not open a public issue. Use
-[GitHub's private report form](https://github.com/levanify/ginoos-agent-kit/security/advisories/new). Say
+[GitHub's private report form](https://github.com/levanify/miso-agent-stack/security/advisories/new). Say
 what an attacker could do and the steps to show it. We aim to answer within five working days, and
 will tell you when a fix is out. We credit reporters who want it.
 

@@ -2,11 +2,11 @@
 
 Extracts clean, structured text from PDFs (preserving layout and tables), scanned pages, photos of documents, and Office files—ready for models and search indexes. Powered by [Docling](https://docling.ai) running locally on your own hardware.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser) · [v%doc-parser%](%doc-parser-release%) · Docker (~8 GB RAM) · port 5001
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/doc-parser) · [v%doc-parser%](%doc-parser-release%) · Docker (~8 GB RAM) · port 5001
 
 **Use Doc Parser when** you need reliable text extraction from uploaded files. It is completely stateless and stores nothing.
 
-[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser#start-it) · [Call from code](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser#use-it) · [Sizing, workers, and error handling](https://github.com/levanify/ginoos-agent-kit/blob/main/products/doc-parser/docs/self-hosting.md)
+[Get started](https://github.com/levanify/miso-agent-stack/tree/main/products/doc-parser#start-it) · [Call from code](https://github.com/levanify/miso-agent-stack/tree/main/products/doc-parser#use-it) · [Sizing, workers, and error handling](https://github.com/levanify/miso-agent-stack/blob/main/products/doc-parser/docs/self-hosting.md)
 
 The client for your code needs `effect` beside it, in exactly the version 4.2.3.
 

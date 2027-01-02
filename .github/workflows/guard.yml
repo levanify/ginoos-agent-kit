@@ -9,4 +9,4 @@ concurrency:
   cancel-in-progress: true
 jobs:
   guard:
-    uses: levanify/ginoos-agent-kit/.github/workflows/judge.yml@main
+    uses: levanify/miso-agent-stack/.github/workflows/judge.yml@main

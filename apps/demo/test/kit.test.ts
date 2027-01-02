@@ -223,7 +223,7 @@ test("the guide downloads this version, and both programs of it have one number"
   const guide = readFileSync(join(root, "SETUP.md"), "utf8");
   const file = `${name.slice(1).replace("/", "-")}-${version}.tgz`;
   assert.ok(
-    guide.includes(`/levanify/ginoos-agent-kit/releases/download/demo-v${version}/${file} `),
+    guide.includes(`/levanify/miso-agent-stack/releases/download/demo-v${version}/${file} `),
   );
 });
 

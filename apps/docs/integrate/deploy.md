@@ -27,7 +27,7 @@ TRUST_PROXY=1     # only behind a proxy that sets X-Forwarded-For
 docker compose up --detach
 ```
 
-See [Self-hosting Access](https://github.com/levanify/ginoos-agent-kit/blob/main/products/access/docs/self-hosting.md) for Google login, corporate SSO, and email configuration. Access keeps its data in a SQLite file. To run several copies, set `DATABASE_URL` from the start.
+See [Self-hosting Access](https://github.com/levanify/miso-agent-stack/blob/main/products/access/docs/self-hosting.md) for Google login, corporate SSO, and email configuration. Access keeps its data in a SQLite file. To run several copies, set `DATABASE_URL` from the start.
 
 ## 2. Connect each product
 
@@ -40,7 +40,7 @@ Start each product with its generated `.env` file and its [public origin setting
 
 ## 3. Connect Kit
 
-Register Kit the same way and [grant product permits](./kit). See the [Kit installation guide](https://github.com/levanify/ginoos-agent-kit/blob/main/docs/installation.md) for the remaining steps.
+Register Kit the same way and [grant product permits](./kit). See the [Kit installation guide](https://github.com/levanify/miso-agent-stack/blob/main/docs/installation.md) for the remaining steps.
 
 ## 4. Configure the reverse proxy
 
@@ -52,7 +52,7 @@ kit.example.com    { reverse_proxy localhost:4600 }
 tables.example.com { reverse_proxy localhost:4500 }
 ```
 
-Add one line per product using [its port](/reference/settings#each-product). Sites requires a wildcard certificate for its separate domain—see the [Sites self-hosting guide](https://github.com/levanify/ginoos-agent-kit/blob/main/products/sites/docs/self-hosting.md) for the exact config.
+Add one line per product using [its port](/reference/settings#each-product). Sites requires a wildcard certificate for its separate domain—see the [Sites self-hosting guide](https://github.com/levanify/miso-agent-stack/blob/main/products/sites/docs/self-hosting.md) for the exact config.
 
 If you want all agent traffic to flow exclusively through Kit, keep each product's `/mcp` path private at the proxy.
 

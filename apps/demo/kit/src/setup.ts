@@ -67,7 +67,7 @@ export const setUp = Effect.fn("setUp")(function* <Key extends string, E>(
     return yield* new Stop({
       reason: "access",
       message: `The Agent Access at ${operator.address} is older than 0.3, which this needs.`,
-      next: "Upgrade it first, and remove KIT_POLICY from its settings: https://github.com/levanify/ginoos-agent-kit/blob/main/docs/installation.md#upgrade",
+      next: "Upgrade it first, and remove KIT_POLICY from its settings: https://github.com/levanify/miso-agent-stack/blob/main/docs/installation.md#upgrade",
     });
   const { id, name } = wanted.organization;
   const organization = yield* operator.ensureOrganization({ name, ...(id && { id }) });

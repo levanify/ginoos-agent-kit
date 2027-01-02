@@ -1,6 +1,6 @@
 # Contribute with an agent
 
-All of Agent Kit is in [one repository](https://github.com/levanify/ginoos-agent-kit), with a folder for each product. A coding agent can work on one product without the others. You describe what you want changed, and the [automated checks](./checks) verify the result.
+All of Agent Kit is in [one repository](https://github.com/levanify/miso-agent-stack), with a folder for each product. A coding agent can work on one product without the others. You describe what you want changed, and the [automated checks](./checks) verify the result.
 
 ## Modify a product
 
@@ -25,11 +25,11 @@ If an agent gets stuck, it stops and explains the blocker in the pull request. I
 
 ## Create a new product
 
-Start from [the template](https://github.com/levanify/ginoos-agent-kit/tree/main/products/template), which already includes a web UI, MCP and HTTP endpoints, sign-in, sharing, tests, CI checks, and automated releases:
+Start from [the template](https://github.com/levanify/miso-agent-stack/tree/main/products/template), which already includes a web UI, MCP and HTTP endpoints, sign-in, sharing, tests, CI checks, and automated releases:
 
 ```sh
-git clone --depth 1 https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/template
+git clone --depth 1 https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/template
 pnpm install
 pnpm new invoices --title "Invoices" --port 4630
 pnpm -C ../invoices check
@@ -42,11 +42,11 @@ Then follow [Build your own product](/integrate/your-product) to customize and c
 | Area | Folder |
 | --- | --- |
 | A specific product | `products/<name>`, linked from its [SDK page](/sdks/) |
-| Identity, sign-in, and permits | [`products/access`](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) |
-| The MCP gateway, shared code, and the rules for all | [The top](https://github.com/levanify/ginoos-agent-kit) |
-| Local orchestration, setup script, and demo app | [`apps/demo`](https://github.com/levanify/ginoos-agent-kit/tree/main/apps/demo) |
-| This documentation site | [`apps/docs`](https://github.com/levanify/ginoos-agent-kit/tree/main/apps/docs) |
+| Identity, sign-in, and permits | [`products/access`](https://github.com/levanify/miso-agent-stack/tree/main/products/access) |
+| The MCP gateway, shared code, and the rules for all | [The top](https://github.com/levanify/miso-agent-stack) |
+| Local orchestration, setup script, and demo app | [`apps/demo`](https://github.com/levanify/miso-agent-stack/tree/main/apps/demo) |
+| This documentation site | [`apps/docs`](https://github.com/levanify/miso-agent-stack/tree/main/apps/docs) |
 
 ## Releasing a version
 
-Releases use plain version numbers like `0.4.1`. Each product has its own. Bump the version, document what changed for users, and merge (`AGENTS.md` shows where). Then start the [Release workflow](https://github.com/levanify/ginoos-agent-kit/actions/workflows/release.yml) and choose the product. It builds and checks the files first, and only then publishes the release with its tag, such as `tables-v0.4.1`—nothing is tagged or uploaded by hand.
+Releases use plain version numbers like `0.4.1`. Each product has its own. Bump the version, document what changed for users, and merge (`AGENTS.md` shows where). Then start the [Release workflow](https://github.com/levanify/miso-agent-stack/actions/workflows/release.yml) and choose the product. It builds and checks the files first, and only then publishes the release with its tag, such as `tables-v0.4.1`—nothing is tagged or uploaded by hand.

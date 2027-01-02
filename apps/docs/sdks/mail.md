@@ -2,7 +2,7 @@
 
 A self-hosted email client for Gmail and Outlook that brings multiple accounts into one unified inbox.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/mail) · [v%mail%](%mail-release%) · Node 26 · port 3000
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/mail) · [v%mail%](%mail-release%) · Node 26 · port 3000
 
 **Use Mail when** you want a self-hosted web client across multiple mailboxes. Drafts sync with Gmail and Outlook so you can pick them up in their native apps anytime.
 
@@ -11,10 +11,10 @@ Mail is intentionally excluded from Agent Kit. Google imposes strict restriction
 :::
 
 ::: warning Not yet tested with live mailboxes
-Mail has only been tested with synthetic messages and mocked Gmail and Outlook responses. Use it for personal testing, and [read the release notes](https://github.com/levanify/ginoos-agent-kit/blob/main/products/mail/docs/release.md) for what's still open.
+Mail has only been tested with synthetic messages and mocked Gmail and Outlook responses. Use it for personal testing, and [read the release notes](https://github.com/levanify/miso-agent-stack/blob/main/products/mail/docs/release.md) for what's still open.
 :::
 
-[Try the demo](https://github.com/levanify/ginoos-agent-kit/tree/main/products/mail#try-it-locally) · [Connect Gmail and Outlook](https://github.com/levanify/ginoos-agent-kit/blob/main/products/mail/docs/setup.md) · [Use from code](https://github.com/levanify/ginoos-agent-kit/blob/main/products/mail/docs/sdk.md)
+[Try the demo](https://github.com/levanify/miso-agent-stack/tree/main/products/mail#try-it-locally) · [Connect Gmail and Outlook](https://github.com/levanify/miso-agent-stack/blob/main/products/mail/docs/setup.md) · [Use from code](https://github.com/levanify/miso-agent-stack/blob/main/products/mail/docs/sdk.md)
 
 ## Good to know
 

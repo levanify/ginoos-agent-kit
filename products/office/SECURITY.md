@@ -2,7 +2,7 @@
 
 ## Report a vulnerability privately
 
-Use [GitHub private vulnerability reporting](https://github.com/levanify/ginoos-agent-kit/security/advisories/new). Include the affected revision, component, expected boundary, observed impact and minimal steps using synthetic data. Keep the report private while maintainers investigate.
+Use [GitHub private vulnerability reporting](https://github.com/levanify/miso-agent-stack/security/advisories/new). Include the affected revision, component, expected boundary, observed impact and minimal steps using synthetic data. Keep the report private while maintainers investigate.
 
 Do not include real passwords, access tokens, owner keys, customer files, personal details or full logs. If a credential has been exposed, revoke or rotate it immediately. Removing a post or commit alone leaves existing copies usable.
 

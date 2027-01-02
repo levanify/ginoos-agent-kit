@@ -2,32 +2,32 @@
   "access": {
     "version": "0.6.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "brain": {
     "version": "0.8.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "crm": {
     "version": "0.5.3",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "doc-parser": {
     "version": "0.4.1",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "harness": {
     "version": "0.7.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "kanban": {
     "version": "0.6.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "kit": {
     "version": "0.3.1",
@@ -36,35 +36,35 @@
   "memory": {
     "version": "0.12.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "office": {
     "version": "0.7.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit",
+    "repository": "miso-agent-stack",
     "engine": {
-      "url": "https://github.com/levanify/ginoos-agent-kit/releases/download/office-v0.7.0/office-server-0.7.0.tgz",
+      "url": "https://github.com/levanify/miso-agent-stack/releases/download/office-v0.7.0/office-server-0.7.0.tgz",
       "sha256": "93189029d0e69bbde1ef5b888c2ed388d4a958a4080b9d6835327f49c4396df1"
     }
   },
   "sites": {
     "version": "0.8.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "tables": {
     "version": "0.12.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "video": {
     "version": "0.6.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   },
   "whiteboard": {
     "version": "0.10.0",
     "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
-    "repository": "ginoos-agent-kit"
+    "repository": "miso-agent-stack"
   }
 }
