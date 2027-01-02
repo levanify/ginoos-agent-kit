@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { sharedFolder } from '../runtime/shared-folder.ts'
 import { isThere, namesIn } from './if-there.ts'
 import { must } from './programs.ts'
 import { bringSharedSettings } from './shared-settings.ts'
@@ -24,7 +24,7 @@ export const keptFromAgents = [
 const mayNotBeInside = /(^|\/)(\.env(\.(?!example$).*)?|\.local|test-files|reference|\.git)(\/|$)/
 const notForTheCheck = ['node_modules', '/.closed/', '/given/', '/test-files'].join('\n')
 export const placesFolder = async (): Promise<string> => {
-  const folder = process.env['FACTORY_PLACES'] ?? join(tmpdir(), 'agent-office-factory')
+  const folder = process.env['FACTORY_PLACES'] ?? join(sharedFolder(), 'agent-office-factory')
   await mkdir(folder, { recursive: true })
   return realpath(folder)
 }
