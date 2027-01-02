@@ -32,7 +32,6 @@ const goneWith = (response: ServerResponse): AbortSignal => {
   })
   return gone.signal
 }
-const readJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
 const rulesFor = (office: string): string =>
   `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${office} ${office.replace(/^http/, 'ws')}; worker-src 'self' blob:; frame-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`
 
@@ -64,12 +63,7 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
     })
   const chat = (request: IncomingMessage, response: ServerResponse) =>
     Effect.gen(function* () {
-      const asked = readAs(
-        Asked,
-        yield* readJson(yield* outside(() => text(request))).pipe(
-          Effect.catchTag('SchemaError', (error) => Effect.die(error)),
-        ),
-      )
+      const asked = readAs(Schema.fromJsonString(Asked), yield* outside(() => text(request)))
       if (Result.isFailure(asked) || asked.success.text.trim() === '') {
         response.writeHead(400).end()
         return

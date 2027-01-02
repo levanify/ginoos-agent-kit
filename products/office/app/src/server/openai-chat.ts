@@ -215,20 +215,23 @@ export const planFrom = Effect.fn('planFrom')(function* (response: Response) {
   }
   return plan
 })
+const unusable = (cause: Schema.SchemaError): ChatFailure =>
+  new ChatFailure({
+    message: 'The model did not return a usable response. Try again with a shorter request.',
+    cause,
+  })
 export const outputOf = Effect.fn('outputOf')(function* <T>(response: Response, schema: Schema.Codec<T, unknown>) {
   if (!response.ok)
     return yield* new ChatFailure({
       message: `OpenAI returned HTTP ${response.status}. ${response.status === 429 ? 'Check the API usage limit or try again later.' : response.status === 401 ? 'Check the server API key and project region.' : 'Please try again.'}`,
     })
   const answer = yield* Schema.decodeUnknownEffect(Answer)(yield* outside(() => response.json())).pipe(
-    Effect.catchTag('SchemaError', (error) => Effect.die(error)),
+    Effect.mapError(unusable),
   )
   const output = answer.output
     .find((item) => item.type === 'message')
     ?.content?.find((part) => part.type === 'output_text')?.text
   if (answer.status !== 'completed' || output === undefined)
     return yield* new ChatFailure({ message: 'OpenAI could not finish this response. Try a smaller request.' })
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(output).pipe(
-    Effect.catchTag('SchemaError', (error) => Effect.die(error)),
-  )
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(output).pipe(Effect.mapError(unusable))
 })

@@ -343,9 +343,7 @@ export class ExampleAgent {
       }
       if (!answer.ok)
         return yield* Effect.die(new Error(`${action} was refused: ${yield* outside(() => answer.text())}`))
-      const reply = yield* Schema.decodeUnknownEffect(Reply)(yield* outside(() => answer.json())).pipe(
-        Effect.catchTag('SchemaError', (error) => Effect.die(error)),
-      )
+      const reply = yield* Schema.decodeUnknownEffect(Reply)(yield* outside(() => answer.json()))
       if (this.#request === undefined && reply.request !== undefined) {
         this.#request = reply.request
         this.#say({ kind: 'request', request: reply.request })
