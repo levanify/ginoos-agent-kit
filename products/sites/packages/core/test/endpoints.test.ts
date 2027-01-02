@@ -2,10 +2,7 @@
  * Every address that answers over HTTP, tried by everybody who could ask, on the real services.
  * Who is refused changes nothing. MCP has its own table in `tools.test.ts`.
  */
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
-import catalogue from "../../../catalogue.json" with { type: "json" };
 import { Browser } from "./http-support.ts";
 import { createPlatform } from "./promises.ts";
 import { acme, agentOf, ann, bob, eve, gus, manifest, member, setup } from "./sites-support.ts";
@@ -122,9 +119,6 @@ const button = (
 });
 const editors: Example["answers"] = [303, 404, 404, 303, 303];
 const owners: Example["answers"] = [303, 404, 404, 404, 303];
-
-/** Answered by the client of Agent Access. `targets/node` tests them with the real one. */
-const BY_AGENT_ACCESS = ["GET /.well-known/oauth-protected-resource/mcp", "/access/*"];
 
 const examples: Record<string, Example> = {
   "GET /healthz": { at: () => `${APP}/healthz`, answers: all(200), shows: /^ok/ },
@@ -383,57 +377,3 @@ test.each(Object.entries(examples))(
     });
   },
 );
-
-test("no address answers a method that is not in the catalogue", async () => {
-  const methods = new Map<string, string[]>();
-  for (const name of Object.keys(examples)) {
-    const [method = "", ...path] = name.replace(/ do=.*/, "").split(" ");
-    methods.set(path.join(" "), [...(methods.get(path.join(" ")) ?? []), method]);
-  }
-  // These two are the same for everybody and whatever is asked.
-  methods.delete("/healthz");
-  methods.delete("/share.js");
-  const here = await untouched();
-  const before = await here.rows();
-  for (const [name, { at }] of Object.entries(examples)) {
-    const offered = methods.get(name.replace(/^\w+ | do=.*/g, ""));
-    for (const method of offered ? ["GET", "POST", "PUT", "PATCH", "DELETE"] : [])
-      if (!offered?.includes(method)) {
-        const url = at(here);
-        const init = { method, headers: { origin: new URL(url).origin } };
-        const browser = await here.as("owner", url);
-        const { status } = await browser.once(url, {
-          ...init,
-          ...(method !== "GET" && { body: "" }),
-        });
-        expect({ name, method, refused: status >= 400 }).toEqual({ name, method, refused: true });
-      }
-  }
-  expect(await here.rows()).toEqual(before);
-});
-
-test("the catalogue has every address that the code answers", () => {
-  expect([...catalogue.endpoints].sort()).toEqual(
-    [...BY_AGENT_ACCESS, ...Object.keys(examples)].sort(),
-  );
-  const code = (path: string) =>
-    readFileSync(fileURLToPath(new URL(`../src/${path}`, import.meta.url)), "utf8");
-  const routers = ["http/index.ts", "http/site.ts", "http/site-data.ts", "console/index.tsx"];
-  const found = routers.flatMap((path) => {
-    const text = code(path).replace(/^\s*(\/\/|\*|\/\*).*$/gm, "");
-    const quoted = [...text.matchAll(/["`](\/[\w./-]*)["`]/g)].map(([, at = ""]) => at);
-    const patterns = [...text.matchAll(/\/\^((?:\\\/|\\\.|[\w-])+)/g)].map(([, at = ""]) =>
-      at.replaceAll("\\", ""),
-    );
-    return [...quoted, ...patterns].filter((at) => at.startsWith("/"));
-  });
-  const known = [...BY_AGENT_ACCESS, ...Object.keys(examples)].map((name) =>
-    name.replace(/^\w+ (site |draft )?/, ""),
-  );
-  expect(found.length).toBeGreaterThan(20);
-  expect(found.filter((at) => !known.some((path) => path.startsWith(at)))).toEqual([]);
-
-  const buttons = [...code("console/pages/site-actions.ts").matchAll(/case "([\w-]+)"/g)];
-  const listed = Object.keys(examples).flatMap((name) => / do=(.*)/.exec(name)?.[1] ?? []);
-  expect(buttons.map(([, action = ""]) => action).sort()).toEqual(listed.sort());
-});

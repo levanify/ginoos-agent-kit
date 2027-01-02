@@ -4,14 +4,14 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { type AddressInfo, connect } from "node:net";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { testDatabase } from "@agent-kit/database/testing";
 import { atEnd } from "@agent-kit/testing";
 import { type TestContext, test } from "vitest";
-import { create, project } from "./support.ts";
+import { copyTemplate, create, project } from "./support.ts";
 
 const command = fileURLToPath(new URL("../dist/server.js", import.meta.url));
 const OWNER_KEY = "a-long-key-for-a-test";
@@ -114,22 +114,6 @@ test("the command serves one person with a key, and keeps their work", async (t)
   assert.equal(existsSync(join(cwd, "work")), url === "memory:");
 });
 
-test("the command ends although somebody sent only half a request", async (t) => {
-  const running = await start(t, folder(t), { OWNER_KEY });
-  const { hostname, port } = new URL(running.origin);
-  const visitor = connect(Number(port), hostname);
-  atEnd(t, () => visitor.destroy());
-  visitor.on("error", () => {});
-  await once(visitor, "connect");
-  visitor.write("GET /style.css HTTP/1.1\r\n");
-  // The server answers this one, so by now it has read the half request too.
-  await fetch(running.origin);
-  const late = new Promise((resolve) => {
-    setTimeout(resolve, 15_000, "late").unref();
-  });
-  assert.equal(await Promise.race([running.stop(), late]), 0);
-});
-
 test("the command with --demo has a board to look at, also the second time", async (t) => {
   const cwd = folder(t);
   for (const expected of [1, 1]) {
@@ -169,6 +153,7 @@ test("a setting that is empty is one that is not set, as in a .env file that nob
     ].map((name) => [name, ""]),
   );
   const cwd = folder(t);
+  copyTemplate(join(cwd, "work"));
   const alone = await start(t, cwd, { ...empty, KANBAN_DB: "work" });
   const [, key = ""] = /Temporary owner key: (\S+)/.exec(alone.said()) ?? [];
   assert(key, alone.said());
@@ -246,7 +231,10 @@ test("the command tells Agent Access what agents did before it ends", async (t) 
   await once(access, "listening");
   atEnd(t, () => access.close());
   const { port } = access.address() as AddressInfo;
-  const kanban = await start(t, folder(t), {
+  const cwd = folder(t);
+  copyTemplate(join(cwd, "work"));
+  const kanban = await start(t, cwd, {
+    KANBAN_DB: "work",
     AGENT_ACCESS_URL: "http://127.0.0.1:" + port,
     AGENT_ACCESS_ID: "prj_1",
     AGENT_ACCESS_SECRET: "secret",

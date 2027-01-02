@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync } from "node:fs";
-import { rename, rm } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, openAsBlob } from "node:fs";
+import { link, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   allowed,
   BUSY,
@@ -125,16 +127,33 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
 
 /** Making a new built-in database takes five times as long as copying one, and tests open many. */
 const made = new Map<string, Promise<Blob>>();
+/** Where one run of tests keeps the copies for all of its files. `guard` of `@agent-kit/testing` says it. */
+const COPIES = Symbol.for("agent-kit.test-copies");
+async function sharedCopy(key: string, make: () => Promise<Blob>): Promise<Blob> {
+  const folder: unknown = Reflect.get(globalThis, COPIES);
+  if (typeof folder !== "string") return make();
+  const file = join(folder, createHash("sha256").update(key).digest("hex"));
+  if (!existsSync(file)) {
+    const mine = `${file}.${randomUUID()}`;
+    await writeFile(mine, (await make()).stream());
+    // Several may make one at the same moment. The first stays, because whoever has opened it goes on reading it.
+    await link(mine, file).catch((error: unknown) => {
+      if (!existsSync(file)) throw error;
+    });
+    await rm(mine);
+  }
+  return openAsBlob(file);
+}
 async function inMemory(options: DatabaseOptions): Promise<Database> {
   const { start, extensions, longest, name, migrations } = options;
   if (start) return open(await builtIn(undefined, { start, extensions, longest }), options);
   const key = JSON.stringify([name, migrations, Object.keys(extensions ?? {})]);
   let copy = made.get(key);
   if (!copy) {
-    copy = (async () => {
+    copy = sharedCopy(key, async () => {
       const first = await open(await builtIn(undefined, { extensions, longest }), options);
       return first.copy().finally(() => first.close());
-    })();
+    });
     made.set(key, copy);
     copy.catch(() => made.delete(key));
   }

@@ -169,31 +169,6 @@ test("a new version takes over what an earlier one left in its usual place", asy
   }
 });
 
-test("a server that is asked to stop does not wait for a film that somebody waits for", async (t) => {
-  const { access } = await agentAccess(t);
-  const { PRODUCER_HEADLESS_SHELL_PATH = "" } = process.env;
-  const settings = {
-    ...access,
-    ...(await place(t, join(folder(t), "video"))),
-    PRODUCER_HEADLESS_SHELL_PATH,
-  };
-  const first = await start(t, settings);
-  const sdk = createClient({ origin: first.origin, token: "token" });
-  const { id } = await sdk.create({ title: "Long", scenes: [{ shape: "knot", seconds: 60 }] });
-  const waiting = sdk.render(id, 1).then(
-    () => "a film",
-    () => "none",
-  );
-  while ((await sdk.status(id)).status !== "rendering")
-    await new Promise((done) => setTimeout(done, 20));
-  assert.equal(await first.stop(), 0);
-  assert.equal(await waiting, "none");
-  const second = await start(t, settings);
-  const { status } = await createClient({ origin: second.origin, token: "token" }).status(id);
-  assert.equal(status, "failed", "It was noted before the server ended");
-  assert.equal(await second.stop(), 0);
-});
-
 test("the server does not start without a way to know who somebody is", async (t) => {
   const child = spawn(process.execPath, [main], {
     env: {

@@ -93,6 +93,7 @@ async function setUp({
     key = agent("ann");
   const runs = async () => (await send("GET", `${path}/runs`)).body.runs as readonly Said[];
   return {
+    database,
     id,
     path,
     v1,
@@ -230,12 +231,13 @@ test("a base sends only so many emails a day", async () => {
   const server = await setUp({ mail: async ({ to }) => void sent.push(to) });
   const to = Array.from({ length: 50 }, (_, at) => `p${at}@example.com`).join(",");
   await server.edit(base([{ ...email, to }]));
-  for (let count = 0; count < 10; count++)
-    expect(await server.press()).toMatchObject({ problem: null });
+  expect(await server.press()).toMatchObject({ problem: null });
+  await server.database.run("UPDATE mail_days SET count = count + 400");
+  expect(await server.press()).toMatchObject({ problem: null });
   expect(await server.press()).toMatchObject({
     problem: "A base sends at most 500 emails a day, and today there were 500. Nothing was done",
   });
-  await expect.poll(() => sent.length, { timeout: 45_000 }).toBe(500);
+  await expect.poll(() => sent.length, { timeout: 45_000 }).toBe(100);
   await server.clock.pass(24 * hour);
   expect(await server.press()).toMatchObject({ problem: null });
 });

@@ -7,6 +7,10 @@ import type { SentJob } from "../rules/looks.ts";
 export const DrawingProgram = Context.Reference<URL>("whiteboard/DrawingProgram", {
   defaultValue: () => new URL("../process/main.ts", import.meta.url),
 });
+/** Megabytes that one job can have. */
+export const MostMemory = Context.Reference<number>("whiteboard/MostMemory", {
+  defaultValue: () => 1024,
+});
 /** It ended while it had a job, or the job could not be handed over. */
 export class Broken extends Schema.TaggedError<Broken, { readonly brand: unique symbol }>()(
   "Broken",
@@ -27,7 +31,8 @@ export interface DrawingProcess {
  */
 export const drawingProcess: Effect.Effect<DrawingProcess, never, Scope.Scope> = Effect.gen(
   function* () {
-    const program = yield* DrawingProgram;
+    const program = yield* DrawingProgram,
+      memory = yield* MostMemory;
     type Hears = (said: Effect.Effect<unknown, Broken>) => void;
     let isWell = true,
       asked: Hears | undefined;
@@ -41,7 +46,7 @@ export const drawingProcess: Effect.Effect<DrawingProcess, never, Scope.Scope> =
     const start = (): ChildProcess => {
       const worker = fork(fileURLToPath(program), {
         env: {},
-        execArgv: ["--max-old-space-size=1024"],
+        execArgv: [`--max-old-space-size=${memory}`],
         serialization: "advanced",
         stdio: ["ignore", "ignore", "inherit", "ipc"],
       });

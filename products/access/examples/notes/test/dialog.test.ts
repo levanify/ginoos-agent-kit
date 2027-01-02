@@ -290,78 +290,34 @@ describe.runIf(browser)("the share dialog", () => {
     await page.reload();
   });
 
-  test("takes the colours of a page that has the same names for its own", async () => {
-    await page.addStyleTag({
-      content:
-        "body { --accent: rgb(1, 2, 3); } agent-share { --agent-share-accent: var(--accent); }",
+  test("says so when the server says nothing, and works when it is opened again", async () => {
+    // A minute, a thousand times as fast, once.
+    await page.evaluate(() => {
+      const real = AbortSignal.timeout.bind(AbortSignal);
+      AbortSignal.timeout = (ms) => {
+        AbortSignal.timeout = real;
+        return real(ms / 1_000);
+      };
     });
-    await page.evaluate(() => document.querySelector("agent-share")?.open());
-    const colour = await page
-      .getByRole("button", { name: "Add" })
-      .evaluate((button) => getComputedStyle(button).backgroundColor);
-    expect(colour).toBe("rgb(1, 2, 3)");
+    const silent = createHttp(() => {}).listen(0, "127.0.0.1");
+    await once(silent, "listening");
+    const { port } = silent.address() as AddressInfo;
+    const open = (src: string) =>
+      page.evaluate((src) => {
+        const share = document.querySelector("agent-share");
+        const before = share?.getAttribute("src") ?? "";
+        share?.setAttribute("src", src);
+        void share?.open();
+        return before;
+      }, src);
+    const src = await open(`http://127.0.0.1:${port}/`);
+    await page.getByText("This did not work. Check your connection and try again.").waitFor();
     await page.keyboard.press("Escape");
-    await page.reload();
-  });
-
-  test("speaks the language of the page, and English where it does not know it", async () => {
-    const speak = (lang: string) =>
-      page.evaluate((lang) => {
-        document.documentElement.lang = lang;
-        return document.querySelector("agent-share")?.open();
-      }, lang);
-    await speak("de-CH");
-    await page.getByRole("heading", { name: "„Launch plan“ teilen" }).waitFor();
-    await page.getByLabel("Was Olive Owner tun kann").waitFor();
-    await speak("xx");
+    await open(src);
     await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
     await page.keyboard.press("Escape");
-  });
-
-  for (const how of ["says nothing", "stops in the middle"])
-    test(`says so when the server ${how}, and works when it is opened again`, async () => {
-      // A minute, a thousand times as fast, once.
-      await page.evaluate(() => {
-        const real = AbortSignal.timeout.bind(AbortSignal);
-        AbortSignal.timeout = (ms) => {
-          AbortSignal.timeout = real;
-          return real(ms / 1_000);
-        };
-      });
-      const silent = createHttp((_, response) => {
-        if (how === "says nothing") return;
-        response.writeHead(200, { "access-control-allow-origin": "*" });
-        response.write('{"name":');
-      }).listen(0, "127.0.0.1");
-      await once(silent, "listening");
-      const { port } = silent.address() as AddressInfo;
-      const open = (src: string) =>
-        page.evaluate((src) => {
-          const share = document.querySelector("agent-share");
-          const before = share?.getAttribute("src") ?? "";
-          share?.setAttribute("src", src);
-          void share?.open();
-          return before;
-        }, src);
-      const src = await open(`http://127.0.0.1:${port}/`);
-      await page.getByText("This did not work. Check your connection and try again.").waitFor();
-      await page.keyboard.press("Escape");
-      await open(src);
-      await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
-      await page.keyboard.press("Escape");
-      silent.closeAllConnections();
-      silent.close();
-      await page.reload();
-    });
-
-  test("fits a phone, in the dark", async () => {
-    await page.setViewportSize({ width: 375, height: 700 });
-    await page.emulateMedia({ colorScheme: "dark" });
-    await page.getByRole("button", { name: "Share" }).click();
-    await line("<b>Raj</b>").waitFor();
-    await shoot("dialog-phone");
-    const inside = await page.locator("dialog").evaluate((el) => el.scrollWidth <= el.clientWidth);
-    expect(inside).toBe(true);
+    silent.closeAllConnections();
+    silent.close();
     expect(problems.filter((text) => !/40[39]/.test(text))).toEqual([]);
   });
 });

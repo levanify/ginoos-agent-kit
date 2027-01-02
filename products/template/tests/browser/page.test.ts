@@ -1,12 +1,16 @@
 /** The page as a person uses it. */
 import assert from "node:assert/strict";
-import { openTab } from "@agent-kit/testing/browser";
-import { type TestContext, test } from "vitest";
+import { openBrowser, openTab } from "@agent-kit/testing/browser";
+import { afterAll, type TestContext, test } from "vitest";
+import { setup } from "../support.ts";
 import { listen } from "./support.ts";
 
+const server = listen({ after: afterAll });
+const opened = openBrowser({ after: afterAll });
+
 async function signedIn(t: TestContext) {
-  const world = await listen(t);
-  const tab = await openTab(t);
+  const world = await setup(t, server);
+  const tab = await openTab(t, { browser: await opened });
   /** Opens the page as somebody. */
   async function openAs({ cookie }: { cookie: string }, address = "/") {
     const [name = "", value = ""] = cookie.split("=");
@@ -170,22 +174,6 @@ test("the note that was chosen last is shown, whichever answer comes last", asyn
   // The page handles what comes next after it.
   await tab.evaluate(async () => (await fetch("/healthz")).text());
   assert.equal(await text.inputValue(), "In Other");
-});
-
-test("older notes are found by title, and reached one part after the other", async (t) => {
-  const { tab, choose, send, key, shows } = await typing(t);
-  for (let at = 0; at < 35; at++) await send(key, "POST", "/v1/notes", { title: `More ${at}` });
-  const listed = tab.getByRole("navigation").getByRole("listitem");
-  await tab.getByLabel("Search").fill("OTHER");
-  await tab.waitForFunction(() => document.querySelectorAll("#notes li").length === 1);
-  await choose("Other");
-  await shows("In Other");
-  await tab.getByLabel("Search").fill("");
-  await tab.getByRole("button", { name: "Older" }).click();
-  await tab.getByRole("button", { name: "Plan" }).waitFor();
-  assert.equal(await listed.count(), 7);
-  await tab.getByRole("button", { name: "Newest" }).click();
-  await tab.getByRole("button", { name: "More 34" }).waitFor();
 });
 
 test("the owner shares it, and somebody who may only read cannot change it", async (t) => {

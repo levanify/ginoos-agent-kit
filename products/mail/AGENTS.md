@@ -38,7 +38,6 @@ What each file holds stands in `map` of `standard.json`.
 | To change | Start in |
 | --- | --- |
 | Something a person can do with an account | `operations` in `src/actions.ts`, its input in `src/inputs.ts`, the work in `src/mailbox.ts`, a call in `src/calls.ts` for both SDKs, a row in `docs/sdk.md`. The compiler then asks for an example in `tests/operations.test.ts`, the requests in `tests/requests.test.ts` and an input in `tests/helpers.ts` |
-| An endpoint, a function or a command that others use | The code, a test, and its line in `catalogue.json` |
 | What Gmail or Outlook is asked, and what may come back | `src/gmail.ts`, `src/graph.ts`: one schema for each answer |
 | What a mailbox can do, whoever has it | `Mailbox` in `src/remote.ts`. Gmail, Outlook and the sample mail each have a version of it, and one story in `tests/mailboxes.test.ts` holds for all three |
 | Sign-in to a provider and tokens | `src/oauth.ts` |
@@ -69,7 +68,6 @@ What each file holds stands in `map` of `standard.json`.
 | Whoever changes an account writes only the fields it owns, with `Store.change`. A sync holds an old copy for a long time | There is no way to write a whole account. `tests/endpoints.test.ts` |
 | A sync takes a message from the list only when the provider says that it is gone. One that cannot be read holds up no other: use `takeWith` | `tests/syncing.test.ts` |
 | The provider is asked for exactly what an operation means | Request tables in `tests/requests.test.ts` |
-| Everything that others can call is in `catalogue.json`, and has a test | `tests/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | What a person asks of an account goes through `run` in `src/actions.ts`, which reads it as its owner | `tests/operations.test.ts`: every function as owner, stranger, agent, removed person and nobody |
 | HTML of a message goes on the page only in `web/letter.tsx`, after `safe` | `react/no-danger`, `mail/html-sinks`, hostile mail in both test files |
 | The browser gets the account fields that `publicAccount` names, and nothing else | Its return type, key list in `tests/promises.test.ts` |

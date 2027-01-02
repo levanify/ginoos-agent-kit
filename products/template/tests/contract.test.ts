@@ -1,46 +1,24 @@
-/** What agents, Kit and programs were promised, and that all of it is listed. */
+/** What agents and Kit were promised. */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { itemsOf } from "@agent-kit/product";
 import { checkContract } from "@agent-kit/product/check";
 import { Schema } from "effect";
-import { test } from "vitest";
-import { must, setup } from "./support.ts";
+import { afterAll, test } from "vitest";
+import { must, setup, start } from "./support.ts";
 
-const root = new URL("../", import.meta.url);
-const hasPanel = Schema.is(Schema.Struct({ resourceUri: Schema.String }));
+const server = start({ after: afterAll });
 const hasStart = Schema.is(Schema.Struct({ start: Schema.String }));
 
 test("Kit can use every tool, and released ones stay as they are", async (t) => {
-  const { connect, key } = await setup(t);
+  const { connect, key } = await setup(t, server);
   const client = await connect(key);
   const { tools } = await client.listTools();
   const { resources } = await client.listResources();
   checkContract("tests/released/contract.json", { tools, resources });
 });
 
-/** `pnpm test:update` writes it. What is gone then shows in the change. */
-test("everything that others can call is in the catalogue", async (t) => {
-  const { routes, connect, key } = await setup(t);
-  const { tools } = await (await connect(key)).listTools();
-  const all = [...(routes.open ?? []), ...routes.routes].flatMap(({ methods, path }) =>
-    (methods.length > 5 ? ["ALL"] : methods).map((method) => `${method} ${path}`),
-  );
-  const opensPanel = tools.filter(({ _meta }) => hasPanel(_meta?.ui));
-  const names = (found: string[]) => [...new Set(found)].sort();
-  const offered = {
-    tools: names(tools.map(({ name }) => name)),
-    endpoints: names(all),
-    panels: names(opensPanel.map(({ name }) => name)),
-  };
-  const file = new URL("catalogue.json", root);
-  if (process.env.UPDATE_CONTRACT === "1")
-    writeFileSync(file, `${JSON.stringify(offered, null, 2)}\n`);
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), offered);
-});
-
 test("Kit can start, find and open a note, and only the panel sees what is meant for it", async (t) => {
-  const { connect, key, read } = await setup(t);
+  const { connect, key, read } = await setup(t, server);
   const client = await connect(key);
   const { tools } = await client.listTools();
   const start = tools.find(({ _meta }) => hasStart(_meta?.kit));
@@ -64,7 +42,7 @@ test("Kit can start, find and open a note, and only the panel sees what is meant
 });
 
 test("an unknown tool or panel, and a call that makes no sense, are refused", async (t) => {
-  const { connect, key, people } = await setup(t);
+  const { connect, key, people } = await setup(t, server);
   const client = await connect(key);
   await assert.rejects(client.callTool({ name: "delete_note", arguments: {} }), /no such tool/);
   await assert.rejects(
@@ -81,16 +59,4 @@ test("an unknown tool or panel, and a call that makes no sense, are refused", as
     { action: "read_note", outcome: "refused", item: undefined },
   ]);
   assert.doesNotMatch(JSON.stringify(people.actions), /secret/);
-});
-
-test("the guides name only files that exist", () => {
-  for (const guide of ["AGENTS.md", "docs/new-product.md"]) {
-    if (!existsSync(new URL(guide, root))) continue; // The second one goes with the first release.
-    const text = readFileSync(new URL(guide, root), "utf8");
-    const paths = [...text.matchAll(/`((?:src|public|tests|docs|pilot|scripts)\/[\w./-]+)`/g)];
-    assert.deepEqual(
-      paths.map(([, path = ""]) => path).filter((path) => !existsSync(new URL(path, root))),
-      [],
-    );
-  }
 });

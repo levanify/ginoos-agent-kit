@@ -54,7 +54,7 @@ async function overBoards(many: number, look: Look): Promise<readonly string[]> 
 }
 
 test("each board can be looked at and described, and comes back from its own file", async () => {
-  const problems = await overBoards(oneOf(3), async (file, wrong) => {
+  const problems = await overBoards(oneOf(12), async (file, wrong) => {
     const sheets = await sheetsOf(file.reader, {}, "one");
     if (isRefusal(sheets)) return wrong(sheets.message);
     for (const { state, area } of sheets.sheets) {
@@ -72,7 +72,7 @@ test("each board can be looked at and described, and comes back from its own fil
   expect(problems).toEqual([]);
 }, 200_000);
 test("each board becomes a PDF and slides", async () => {
-  const problems = await overBoards(oneOf(16, 8), async (file, wrong) => {
+  const problems = await overBoards(oneOf(48, 8), async (file, wrong) => {
     for (const each of ["one", "frames"] as const) {
       const sheets = await sheetsOf(file.reader, {}, each);
       // A board that an edit emptied has no frames to give pages of their own.
@@ -91,7 +91,7 @@ test("each board becomes a PDF and slides", async () => {
   expect(problems).toEqual([]);
 }, 200_000);
 test("what check_board offers to put right can be done, and after a few times nothing is left", async () => {
-  const problems = await overBoards(oneOf(3), (file, wrong) => {
+  const problems = await overBoards(oneOf(12), (file, wrong) => {
     for (let round = 0; round < 5; round++) {
       const fixes = checkBoard(file.reader, fonts).flatMap(({ fix = [] }) => fix);
       if (fixes.length === 0) return;

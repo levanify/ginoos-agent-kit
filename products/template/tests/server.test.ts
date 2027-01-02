@@ -7,12 +7,14 @@ import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { setTimeout } from "node:timers/promises";
 import { atEnd, freePort } from "@agent-kit/testing";
-import { test, vi } from "vitest";
+import { afterAll, test, vi } from "vitest";
 import { product } from "../src/product.ts";
-import { actor, must, setup } from "./support.ts";
+import { actor, must, setup, start } from "./support.ts";
+
+const server = start({ after: afterAll });
 
 test("whoever is not signed in gets no further than signing in", async (t) => {
-  const { app, alice } = await setup(t);
+  const { app, alice } = await setup(t, server);
   const page = await app.request("/?note=1");
   assert.equal(page.headers.get("location"), "/access/signin?return=%2F%3Fnote%3D1");
   for (const path of ["/api/me", "/api/org_0001/notes", "/v1/notes", "/mcp"])
@@ -23,7 +25,7 @@ test("whoever is not signed in gets no further than signing in", async (t) => {
 });
 
 test("the page gets its scripts and styles", async (t) => {
-  const { app } = await setup(t);
+  const { app } = await setup(t, server);
   for (const [path, type] of [
     ["/page.js", "text/javascript"],
     ["/state.js", "text/javascript"],
@@ -36,17 +38,8 @@ test("the page gets its scripts and styles", async (t) => {
   }
 });
 
-test("a person learns who they are and how to connect an agent", async (t) => {
-  const { browse, alice, studio, other } = await setup(t);
-  const me = await (await browse(alice.cookie, "GET", "/api/me")).json();
-  assert.deepEqual(
-    [me.name, me.organizations.map(({ id }: { id: string }) => id), me.connecting.address],
-    ["Alice", [studio, other], "http://localhost:4700/mcp"],
-  );
-});
-
 test("a person and their agent work on the same notes, and only the agent is reported", async (t) => {
-  const { browse, send, alice, bob, key, studio, other, people } = await setup(t);
+  const { browse, send, alice, bob, key, studio, other, people } = await setup(t, server);
   const made = await (
     await browse(alice.cookie, "POST", `/api/${studio}/notes`, { title: "Mine" })
   ).json();
@@ -60,7 +53,7 @@ test("a person and their agent work on the same notes, and only the agent is rep
 });
 
 test("the owner shares on the page, an agent cannot, and others cannot either", async (t) => {
-  const { app, browse, send, share, alice, bob, key, studio } = await setup(t);
+  const { app, browse, send, share, alice, bob, key, studio } = await setup(t, server);
   const { id } = await (await send(key, "POST", "/v1/notes", {})).json();
   const path = `/api/${studio}/notes/${id}/sharing`;
   assert.equal((await share(id, bob.in(studio), "editor")).status, 200);
@@ -82,7 +75,7 @@ test("the owner shares on the page, an agent cannot, and others cannot either", 
 });
 
 test("another site cannot use somebody's session or agent", async (t) => {
-  const { app, browse, alice, key, studio } = await setup(t);
+  const { app, browse, alice, key, studio } = await setup(t, server);
   const path = `/api/${studio}/notes`;
   assert.equal(
     (await browse(alice.cookie, "POST", path, {}, "https://elsewhere.example")).status,
@@ -98,7 +91,7 @@ test("another site cannot use somebody's session or agent", async (t) => {
 });
 
 test("what is no JSON object or too long is refused, and nothing is made", async (t) => {
-  const { app, send, key } = await setup(t);
+  const { app, send, key } = await setup(t, server);
   const headers = { authorization: `Bearer ${key}` };
   for (const body of ["{", "[]", '"text"', "null", "x".repeat(300_000)])
     assert.equal(
@@ -110,14 +103,17 @@ test("what is no JSON object or too long is refused, and nothing is made", async
 });
 
 test("nothing is shown while Agent Access is away", async (t) => {
-  const { send, key, people } = await setup(t);
+  const { send, key, people } = await setup(t, server);
+  atEnd(t, () => {
+    people.away = false;
+  });
   people.away = true;
   assert.equal((await send(key, "GET", "/v1/notes")).status, 502);
 });
 
 test("it is healthy only while it can read", async (t) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  const { app } = await setup(t);
+  const { app } = await start(t);
   assert.equal((await app.request("/healthz")).status, 200);
   await app.close();
   assert.equal((await app.request("/healthz")).status, 500);

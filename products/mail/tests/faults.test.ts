@@ -9,7 +9,7 @@ import { backgroundLayer, clock } from "../src/background.ts";
 import { AccountId } from "../src/inputs.ts";
 import { mail } from "../src/layers.ts";
 import { Mailboxes } from "../src/mailbox.ts";
-import { Database, type DatabaseError, Store } from "../src/store.ts";
+import { Database, Store } from "../src/store.ts";
 import {
   client,
   fake,
@@ -25,12 +25,9 @@ import {
 } from "./helpers.ts";
 import { mime, newAccount, Store as Promised } from "./promised.ts";
 
-/** What the server of a database says while it goes away. */
-const goesAway = "DO $$ BEGIN RAISE EXCEPTION 'gone' USING ERRCODE = '08006'; END $$";
-type Fault = (db: Database["Service"]) => Effect.Effect<never, DatabaseError>;
+type Fault = () => Effect.Effect<never>;
 const faults = {
   "an unexpected error": () => Effect.die(new TypeError("Not expected")),
-  "a database that fails once": (db) => Effect.andThen(db.run(goesAway), Effect.never),
   "a service that never answers": () => Effect.never,
 } satisfies Record<string, Fault>;
 /** Lets time go by. The clock is pretended and the database is real, so the work goes on after each step. */
@@ -46,7 +43,7 @@ const never = () => new Promise<never>(() => undefined);
 type Office = {
   /** What Gmail answers about the mailbox of this name. */
   readonly answer?: (name: string) => Response | Promise<Response>;
-  readonly storeOf?: (real: Store["Service"], db: Database["Service"]) => Store["Service"];
+  readonly storeOf?: (real: Store["Service"]) => Store["Service"];
   readonly identity?: (real: People["Service"]["identity"]) => People["Service"]["identity"];
 };
 /** A server with the mailboxes of Ann and Ben, whose clock the test moves. Nothing is closed, as some work never ends. */
@@ -64,10 +61,7 @@ async function office({ answer = () => Response.json({ historyId: "1" }), ...giv
   const fetched: typeof fetch = async (_, init) =>
     answer(must(new Headers(init?.headers).get("Authorization")).slice("Bearer ".length));
   const gmail = { id: client.id, secret: Redacted.make(client.secret) };
-  const kept = Layer.succeed(
-      Store,
-      given.storeOf?.(db.real, Context.get(db.context, Database)) ?? db.real,
-    ),
+  const kept = Layer.succeed(Store, given.storeOf?.(db.real) ?? db.real),
     known = people.people;
   const parts = backgroundLayer.pipe(
     Layer.provideMerge(mail({ setup: { origin, push: {}, clients: { gmail } }, fetch: fetched })),
@@ -99,9 +93,9 @@ for (const [name, fault] of Object.entries(faults))
   test("the mail of everybody comes after " + name + " in the round before", async () => {
     let asked = 0;
     const o = await office({
-      storeOf: (real, db) => ({
+      storeOf: (real) => ({
         ...real,
-        everyAccount: Effect.suspend(() => (++asked === 1 ? fault(db) : real.everyAccount)),
+        everyAccount: Effect.suspend(() => (++asked === 1 ? fault() : real.everyAccount)),
       }),
     });
     await o.begin();
@@ -139,22 +133,13 @@ test("a provider that does not answer for one mailbox keeps nobody else from the
   await o.pass(120);
   assert.deepEqual(await o.synced(), ["ann", "ben"]);
 });
-for (const [name, fault] of Object.entries({
-  ...{
-    "fails unexpectedly": Effect.die(new TypeError("Not expected")),
-    "never answers": Effect.never,
-  },
-}))
-  test(
-    "a directory that " + name + " for one person keeps nobody else from their mail",
-    async () => {
-      let asked = 0;
-      const o = await office({ identity: (real) => (id) => (++asked === 1 ? fault : real(id)) });
-      await o.begin();
-      await o.pass(200);
-      assert.deepEqual(await o.synced(), ["ann", "ben"]);
-    },
-  );
+test("a directory that never answers for one person keeps nobody else from their mail", async () => {
+  let asked = 0;
+  const o = await office({ identity: (real) => (id) => (++asked === 1 ? Effect.never : real(id)) });
+  await o.begin();
+  await o.pass(200);
+  assert.deepEqual(await o.synced(), ["ann", "ben"]);
+});
 
 /** A store whose first renewal of a claim goes wrong. */
 const renewing = async (fault: Fault) => {
@@ -166,7 +151,7 @@ const renewing = async (fault: Fault) => {
   const run: typeof real.run = (statement, values) =>
     Effect.suspend(() =>
       statement.includes("AND busy_by = $1") && ++seen.renewals === 1
-        ? fault(real)
+        ? fault()
         : real.run(statement, values),
     );
   const kept = Store.make(Redacted.make(key)).pipe(
@@ -227,31 +212,24 @@ test("work that takes longer than a minute is not broken off", async () => {
 });
 
 const raw = await mime(input);
-for (const [name, fault] of Object.entries(faults).slice(0, 2))
-  test(
-    "a send whose end could not be noted because of " + name + " is not asked for again",
-    async () => {
-      const db = await store();
-      let sends = 0,
-        noted = 0;
-      const record: Store["Service"]["record"] = (a, s) =>
-        Effect.suspend(() =>
-          ++noted === 1 ? fault(Context.get(db.context, Database)) : db.real.record(a, s),
-        );
-      const shaky = new Promised(
-        db.runtime,
-        Context.add(db.context, Store, { ...db.real, record }),
-      );
-      const headers = [{ name: "From", value: input.from }];
-      const message = { id: "v1", threadId: "t", labelIds: ["DRAFT"], raw, payload: { headers } };
-      const answer = (path: string) => {
-        if (path !== "/drafts/send") return Response.json({ message });
-        sends++;
-        return Response.json({ id: "sent" });
-      };
-      const { box } = await fake("gmail", answer, {}, shaky);
-      await assert.rejects(box.send("d", "v1", "key"));
-      assert.equal((await box.send("d", "v1", "key")).state, "checking");
-      assert.equal(sends, 1);
-    },
-  );
+test("a send whose end could not be noted is not asked for again", async () => {
+  const db = await store();
+  let sends = 0,
+    noted = 0;
+  const record: Store["Service"]["record"] = (a, s) =>
+    Effect.suspend(() =>
+      ++noted === 1 ? Effect.die(new TypeError("Not expected")) : db.real.record(a, s),
+    );
+  const shaky = new Promised(db.runtime, Context.add(db.context, Store, { ...db.real, record }));
+  const headers = [{ name: "From", value: input.from }];
+  const message = { id: "v1", threadId: "t", labelIds: ["DRAFT"], raw, payload: { headers } };
+  const answer = (path: string) => {
+    if (path !== "/drafts/send") return Response.json({ message });
+    sends++;
+    return Response.json({ id: "sent" });
+  };
+  const { box } = await fake("gmail", answer, {}, shaky);
+  await assert.rejects(box.send("d", "v1", "key"));
+  assert.equal((await box.send("d", "v1", "key")).state, "checking");
+  assert.equal(sends, 1);
+});

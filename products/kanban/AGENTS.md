@@ -13,7 +13,8 @@ One test file: `pnpm unit test/core.test.ts`. The tests run the source. Those of
 build once before.
 
 The tests use Postgres in memory. After a change to `src/index.ts` or `src/schema.ts` run them on a server too, as CI does. Only
-there do requests really run at the same moment: `RUNS=0.3 TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test`.
+there do requests really run at the same moment: `TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test:postgres`
+runs the tests for which that matters.
 
 What goes wrong with every server one day, such as a crash after each save, is tried with each tool by `pnpm test:failures`. It
 needs a real Postgres in `TEST_DATABASE_URL`. A new tool needs an example in `test/failures/failures.test.ts`.
@@ -49,7 +50,7 @@ What each file holds stands in `map` of `standard.json`.
 | A filter or a number in Insights | `select` or `report` in `src/select.ts` |
 | Who is told of a change | `told` in `src/engine.ts`, and `concerned` next to it, which must name them before the change |
 | What is stored | A step at the end of `MIGRATIONS` in `src/schema.ts`. The queries are in `src/boards.ts` |
-| Something an agent can do | Its input and answer in `src/calls.ts`, then `tools` in `src/tools.ts`. MCP, HTTP and the page are made from it. Then an example in `test/tools.test.ts`, a row in `docs/api.md` and its tests in `catalogue.json` |
+| Something an agent can do | Its input and answer in `src/calls.ts`, then `tools` in `src/tools.ts`. MCP, HTTP and the page are made from it. Then an example in `test/tools.test.ts` and a row in `docs/api.md` |
 | What Agent Access is told of a call | `log` of the tool in `src/tools.ts`. The shared edge tells it for every call |
 | What the directory is asked | `src/visit.ts` |
 | An address, header or cookie, and who may come in | `src/edge.ts` |
@@ -72,12 +73,11 @@ What each file holds stands in `map` of `standard.json`.
 | Only `web/html.ts` writes markup, so the text of people is escaped | Lint: `lint/plugin.ts`; the type `Html` |
 | `select.ts` also runs in the browser: nothing of Node in it, and only types from `model.ts`, which would bring Effect along | `pnpm build` |
 | The package installs with npm, also as a program, and its types have no error for a user without `skipLibCheck` | `scripts/pack.sh`, on GitHub and for a release |
-| The shared packages are not published. `build.mjs` puts their code and their types into `dist/` | `test/package.test.ts` |
+| The shared packages are not published. `build.mjs` puts their code and their types into `dist/` | `scripts/pack.sh`, on GitHub and for a release |
 | Only `web/update.ts` changes what the page knows. It calculates, and leaves the rest to `web/perform.ts` | Its kind in the map: rules import nothing else |
 | Another spelling of an address, such as `/MCP`, is not that address | `test/http.test.ts` |
 | Every tool says if it reads or writes, and who may only read cannot write | The type `Contract`; `test/tools.test.ts` |
 | Released tools keep their names, inputs and contracts | `test/released/contract.json`. If a change is meant, raise its `actionVersion` and run `UPDATE_CONTRACT=1 pnpm test` |
-| Every tool, address, export, edit, filter, command, panel and button is in `catalogue.json` with its tests | `test/catalogue.test.ts`, and the standard looks for the titles |
 | Every tool gives the same over MCP and HTTP, is refused to whoever may not use it, and can be sent twice | The table in `test/tools.test.ts`, which does not compile without a new tool |
 | Every edit says who may do it, what it changes and whom it tells; every filter what it finds | The tables in `test/edits.test.ts` |
 | Any changes by anybody leave each project sound, and a refused one leaves nothing | `test/properties.test.ts` |

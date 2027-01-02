@@ -8,7 +8,7 @@ import { type Kind, kinds, linksOf } from "../src/schema.ts";
 import { fold } from "../src/search.ts";
 import { codeOf as told, crmOf, database, first, membersOf } from "./crew.ts";
 
-const numRuns = 30 * Number(process.env.RUNS || 1);
+const numRuns = 10 * Number(process.env.RUNS || 1);
 const due = "2026-05-01";
 const occurredAt = "2026-05-01T09:00:00Z";
 

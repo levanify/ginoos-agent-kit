@@ -58,7 +58,9 @@ for (const failure of [408, 500, 503]) outcome(false, "stays", failure, "checkin
 for (const refusal of [400, 401, 403, 404, 409, 413, 422, 429])
   outcome(false, "stays", refusal, "rejected");
 
-const kinds = new Set<Outcome["answer"]>([202, "no answer", 401]);
+const kinds = [202, "no answer", 401].map((answer) =>
+  must(outcomes.findLast((o) => o.answer === answer && o.delivers === (answer !== 401))),
+);
 
 const reconnected = "the mailbox is disconnected and connected again";
 /** Where a state may go. What was sent or refused stays that way. */
@@ -227,10 +229,11 @@ for (const provider of ["gmail", "outlook"] as const)
     async () => {
       const stories: (() => Promise<unknown>)[] = [];
       for (const { state, ...first } of outcomes)
-        for (const one of names)
-          stories.push(() => follow(provider, first, [one], state[provider]));
+        stories.push(() =>
+          follow(provider, first, ["the same draft under another key"], state[provider]),
+        );
       // One answer of each kind is enough for the pairs, because the server keeps only the kind.
-      for (const { state, ...first } of outcomes.filter((o) => kinds.has(o.answer)))
+      for (const { state, ...first } of kinds)
         for (const one of names)
           for (const two of names)
             stories.push(() => follow(provider, first, [one, two], state[provider]));

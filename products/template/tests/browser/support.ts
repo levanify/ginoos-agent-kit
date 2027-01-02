@@ -6,19 +6,20 @@ import { atEnd, type Ending, freePort } from "@agent-kit/testing";
 import type { Client } from "@modelcontextprotocol/client";
 import { Effect, Exit, Scope } from "effect";
 import type { Page } from "playwright";
-import { must, setup } from "../support.ts";
+import { must, start } from "../support.ts";
 
-/** The world of `setup` at an address of its own. `more` are routes that only this needs. */
+/** The server of `start` at an address of its own. `more` are routes that only this needs. */
 export async function listen(t: Ending, more: readonly Route[] = []) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
-  const { routes, app, ...world } = await setup(t, origin);
+  const server = await start(t, origin);
+  const { routes, app } = server;
   const scope = Scope.makeUnsafe();
   atEnd(t, () => Effect.runPromise(Scope.close(scope, Exit.void)));
   const open = [...more, ...(routes.open ?? [])];
   const served = serve({ ...routes, open }, { port, host: "127.0.0.1" });
   await app.runtime.runPromise(Scope.provide(served, scope));
-  return { ...world, origin };
+  return server;
 }
 
 /** Calls a tool and shows its panel, as a chat does. `before` can answer a call of the panel in place of the server. */

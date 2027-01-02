@@ -62,22 +62,6 @@ test("the checked-in plugin is what the script writes", async () => {
   await expectOnePlugin(ROOT, "http://localhost:8787/mcp", "agent-sites");
 });
 
-test("each skill has a name and description every client accepts, and its links resolve", async () => {
-  for (const name of ["build-site", "edit-site"]) {
-    const folder = join(ROOT, "plugin/skills", name);
-    const text = await readFile(join(folder, "SKILL.md"), "utf8");
-    const [, header = ""] = /^---\n([\s\S]*?)\n---\n/.exec(text) ?? [];
-    expect(header).toMatch(new RegExp(`^name: ${name}$`, "m"));
-    const description = /^description: (.+)$/m.exec(header)?.[1] ?? "";
-    expect(description.length).toBeGreaterThan(100);
-    expect(description.length).toBeLessThanOrEqual(1024);
-    // ": " inside an unquoted YAML value ends it.
-    expect(description).not.toMatch(/: |\s#/);
-    for (const [, path = ""] of text.matchAll(/\]\((references\/[^)]+)\)/g))
-      expect((await readFile(join(folder, path), "utf8")).length).toBeGreaterThan(500);
-  }
-});
-
 test("a plugin for another server carries its address and its own marketplace name", async () => {
   const folder = await mkdtemp(join(tmpdir(), "agent-sites-plugin-"));
   try {

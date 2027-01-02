@@ -1,7 +1,8 @@
 /** What a host that embeds the SDK builds on, beyond the edits and filters of edits.test.ts. */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
-import { type TestContext, test } from "vitest";
+import { test } from "vitest";
 import * as effects from "../src/effect.ts";
 import {
   change,
@@ -16,15 +17,15 @@ import {
   report,
   requireThat,
 } from "../src/index.ts";
-import { openKanban } from "./support.ts";
+import { sharedKanban } from "./support.ts";
 
 const ana = { id: "a", name: "Ana" },
   ben = { id: "b", name: "Ben" };
 const project = "WEB";
-async function open(t: TestContext) {
-  const db = await openKanban(t);
+async function open() {
+  const db = await sharedKanban();
   const session = {
-    organization: "red",
+    organization: randomUUID(),
     members: [ana, ben],
     admin: false,
     write: true,
@@ -51,8 +52,8 @@ test("a refusal has a code and a message", () => {
   }
 });
 
-test("a new project starts with the default columns", async (t) => {
-  const { w, edit } = await open(t);
+test("a new project starts with the default columns", async () => {
+  const { w, edit } = await open();
   assert.deepEqual((await w.get(project)).columns, defaults);
   assert.deepEqual(
     defaults.map(({ id, stage }) => [id, stage]),
@@ -139,8 +140,8 @@ test("the schemas take what the guide shows and nothing else", () => {
   );
 });
 
-test("a report counts what the filter selects", async (t) => {
-  const { w, edit } = await open(t);
+test("a report counts what the filter selects", async () => {
+  const { w, edit } = await open();
   const task = (title: string, column: string, fields = {}): Edit => ({
     type: "create",
     column,
@@ -182,8 +183,8 @@ test("a report counts what the filter selects", async (t) => {
   assert.equal(report(p).averageCycleHours, 1.5);
 });
 
-test("notices are read up to a number and history in parts", async (t) => {
-  const { w, ben, edit } = await open(t);
+test("notices are read up to a number and history in parts", async () => {
+  const { w, ben, edit } = await open();
   await edit({ type: "create", fields: { title: "One", assignee: "b" } });
   for (let i = 0; i < 101; i++) await edit({ type: "comment", task: "WEB-1", body: "Look" });
   const first = await ben.inbox();

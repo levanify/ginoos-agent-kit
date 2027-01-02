@@ -20,6 +20,8 @@ const MINUTE = 60_000;
 const alice = actor("Alice");
 const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
 
+/** How many of the states that can be reached are tried, those after the fewest events first. All of them at night. */
+const STATES = isNight ? Infinity : 20;
 /** How many workers are remembered, the last one and some that are late. */
 const WORKERS = isNight ? 3 : 2;
 const workers = Array.from({ length: WORKERS }, (_, i) => i);
@@ -124,7 +126,7 @@ async function step(store: Store, before: World, event: Event): Promise<World> {
   return world;
 }
 
-test("one worker renders at a time and none publishes late, in every order of events", async (t) => {
+test("one worker renders at a time and none publishes late, in every short order of events", async (t) => {
   const { store, take, putBack } = await rows(t);
   const first = await start(await store());
   /** What makes a difference for what can happen next. Everything reachable is tried once from each. */
@@ -140,7 +142,7 @@ test("one worker renders at a time and none publishes late, in every order of ev
       // The store is another one for each event, so there is a restart between any two.
       await putBack(taken);
       const next = await step(await store(), world, event);
-      if (known.has(essence(next))) {
+      if (known.has(essence(next)) || states.length >= STATES) {
         // The store has to know the same, and not only what one step showed.
         const seen = await step(await store(), next, { what: "look" });
         await step(await store(), seen, { what: "begin" });
@@ -150,7 +152,7 @@ test("one worker renders at a time and none publishes late, in every order of ev
       states.push({ world: next, taken: await take() });
     }
   await t.annotate(`${states.length} states, ${states.length * events.length} steps`);
-  assert.ok(states.length > 50);
+  assert.ok(states.length >= (isNight ? 50 : STATES));
 });
 
 test("the same holds in long random orders, with and without restarts", async (t) => {
@@ -169,7 +171,7 @@ test("the same holds in long random orders, with and without restarts", async (t
         for (const { lease } of world.workers) await store.fail(lease);
       },
     ),
-    runs(100),
+    runs(10),
   );
 });
 

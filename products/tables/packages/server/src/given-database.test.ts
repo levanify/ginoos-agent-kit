@@ -2,7 +2,8 @@
 import { testDatabase } from "@agent-kit/database/testing";
 import { expect, test } from "vitest";
 import { crew } from "./crew.ts";
-import { createTables, openStore, type Settings } from "./index.ts";
+import { createTables, type Settings } from "./index.ts";
+import { openStore } from "./store.ts";
 import { closing } from "./test-server.ts";
 
 const origin = "http://localhost:4500";

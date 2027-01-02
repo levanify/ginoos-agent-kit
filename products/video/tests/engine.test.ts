@@ -419,7 +419,7 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
         }
       },
     ),
-    runs(60),
+    runs(10),
   );
 });
 

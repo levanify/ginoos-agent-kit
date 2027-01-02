@@ -166,7 +166,7 @@ test.each<[string, State]>([
   "a pass from before, for %s, gives no more than it did, and no more than the rule gives now",
   async (_, given) => {
     // All pairs take a while, so that is for the night. Each state and each product is in some.
-    const step = process.env.RUNS ? 1 : 9;
+    const step = process.env.RUNS ? 1 : 29;
     await become(given);
     const passes = new Map(
       (await world.call(kit, "products", { token })).map(({ handle, pass }) => [

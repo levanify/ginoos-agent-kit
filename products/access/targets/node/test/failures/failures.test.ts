@@ -228,6 +228,10 @@ const both = {
     env: { CALLERS: "operator" },
     actions: at("/v1/operator/", OPERATOR),
     losing: "The owner key stands in the settings, and another one needs a new start.",
+    leaveOut: {
+      stop: "It is the same server, and the API for projects tries it.",
+      manyServers: "It is the same server, and the API for projects tries it.",
+    },
   },
 } satisfies Record<string, Partial<Tried>>;
 

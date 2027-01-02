@@ -55,7 +55,7 @@
     "test:failures": "vitest run --project failures",
     "test:browser": "vitest run --project browser",
     "test:nightly": "RUNS=50 vitest run --project unit --project night",
-    "test:postgres": "pnpm test",
+    "test:postgres": "vitest run --project unit tests/access tests/bucket tests/lease tests/schema tests/start tests/store tests/together tests/worker",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-video ../.. && scripts/image.sh agent-video",
     "test:codex": "vitest run --project clients",

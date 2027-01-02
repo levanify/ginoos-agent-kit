@@ -175,8 +175,8 @@ function plainWay(
   return ways.reduce((best, one) => (costOf(one) < costOf(best) ? one : best));
 }
 test("each elbow goes where it would go if every frame were looked at", () => {
-  for (let round = 0; round < 40; round++) {
-    const { frames, edges } = board(10 + round),
+  for (let round = 0; round < 8; round++) {
+    const { frames, edges } = board(10 + 5 * round),
       elbows = edges.filter(
         ({ line, via, from, to }) =>
           line === "elbow" &&

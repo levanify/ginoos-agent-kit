@@ -1,14 +1,19 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { pretendPeople } from "@agent-access/client/testing";
 import { Keep, LiveBoard } from "@agent-whiteboard/react";
 import { peopleOf } from "@agent-whiteboard/server";
-import { afterEach, beforeEach, expect, onTestFinished, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, onTestFinished, vi } from "vitest";
 import { lastingDatabase, opened } from "../../../packages/server/src/opened.testing.ts";
+import { quickPauses } from "./quick-pauses.testing.ts";
 import { turns } from "./turns.testing.ts";
 
 export const origin = "http://localhost:4400";
-export let whiteboard: Awaited<ReturnType<typeof opened>>;
-export const people = pretendPeople(peopleOf(origin)),
-  studio = people.organization("Studio");
+const people = pretendPeople(peopleOf(origin));
+export const studio = people.organization("Studio");
+/** One server for all tests of a file. Each test makes boards of its own. */
+const common = await opened({ origin, people });
+let whiteboard = common;
+afterAll(() => common.close());
 /** How things are in this browser and on the way to the server. Each test sets what it needs. */
 export const now = {
   cookie: "",
@@ -19,10 +24,12 @@ export const now = {
   fromServer: (text: string) => text,
 };
 
+/** Whoever sits at another browser. What their pages do later is theirs too. */
+const elsewhere = new AsyncLocalStorage<string>();
 export const request = async (path: string, init: RequestInit = {}): Promise<Response> => {
   if (!now.isOnline) throw new TypeError("Failed to fetch");
   const headers = new Headers(init.headers);
-  headers.set("Cookie", now.cookie);
+  headers.set("Cookie", elsewhere.getStore() ?? now.cookie);
   headers.set("Origin", origin);
   const answer = await whiteboard.app.request(path, { ...init, headers });
   if (now.losesAnswers && init.method === "POST") throw new TypeError("Failed to fetch");
@@ -30,10 +37,13 @@ export const request = async (path: string, init: RequestInit = {}): Promise<Res
 };
 /** A server that can stop and start again on the same data. What it was still asked for is done, and nobody hears it. */
 export async function lasting() {
-  await whiteboard.close();
   const { url: database, remove } = await lastingDatabase();
-  onTestFinished(remove);
   whiteboard = await opened({ database, origin, people });
+  onTestFinished(async () => {
+    await whiteboard.close();
+    whiteboard = common;
+    await remove();
+  });
   return {
     stop: async () => {
       now.losesAnswers = true;
@@ -59,6 +69,7 @@ export class Line {
   onmessage: ((event: { readonly data: string }) => void) | undefined;
   onerror: (() => void) | undefined;
   readonly #address: string;
+  readonly #here = AsyncLocalStorage.snapshot();
   /** Of the last event that had one. A browser says it when it connects again. */
   #last: string | undefined;
   #reader: ReadableStreamDefaultReader<string> | undefined;
@@ -69,7 +80,8 @@ export class Line {
   }
   connect(): void {
     if (this.readyState !== 0) return;
-    void request(
+    void this.#here(
+      request,
       this.#address,
       this.#last === undefined ? {} : { headers: { "Last-Event-ID": this.#last } },
     ).then(
@@ -186,7 +198,7 @@ beforeEach(async () => {
   now.isOnline = true;
   now.losesAnswers = false;
   now.fromServer = (text) => text;
-  whiteboard = await opened({ origin, people });
+  quickPauses();
   vi.stubGlobal("fetch", request);
   vi.stubGlobal("EventSource", Line);
   signIn("ann");
@@ -194,7 +206,6 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const live of open.splice(0)) live.close();
   Line.all.length = 0;
-  await whiteboard.close();
   vi.unstubAllGlobals();
 });
 
@@ -217,15 +228,8 @@ export async function shared() {
   const { cookie: bob, id: bobId } = await withBob(id);
   return { id, ann, bob, bobId };
 }
-export async function as<T>(who: string, work: () => Promise<T>): Promise<T> {
-  const before = now.cookie;
-  now.cookie = who;
-  try {
-    return await work();
-  } finally {
-    now.cookie = before;
-  }
-}
+/** What somebody does in a browser of their own, while the person here goes on. */
+export const as = <T>(who: string, work: () => Promise<T>): Promise<T> => elsewhere.run(who, work);
 
 export const notesOf = (live: LiveBoard) =>
   live.together

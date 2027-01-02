@@ -47,16 +47,16 @@ What each file holds stands in `map` of `standard.json`.
 | Types, and what each service promises | `packages/core/src/contracts.ts`; what a server must supply is in `ports.ts` |
 | Who may do what | `actors.ts` and `sites/access.ts` for sites, `data/access.ts` for documents |
 | Versions, approvals and publishing | `sites/versions.ts`. Then the tables in `publish.test.ts` and the model in `properties.test.ts` |
-| Something an agent can do | `mcp/tools/`, with `tool()`. Then an example in `tools.test.ts` and an entry in `catalogue.json` |
+| Something an agent can do | `mcp/tools/`, with `tool()`. Then an example in `tools.test.ts` |
 | What Agent Access is told of a call | `tool()` in `mcp/tool.ts`, through which every call passes, and `importSite` in `packages/core/src/http/index.ts` |
 | The preview in a chat | `mcp/preview/view.ts` and `mcp/tools/preview.ts` |
-| An address of the server | `http/` and `packages/core/src/http/index.ts`. Then an example in `endpoints.test.ts` and an entry in `catalogue.json` |
+| An address of the server | `http/` and `packages/core/src/http/index.ts`. Then an example in `endpoints.test.ts` |
 | A page or button of the console | `console/pages/`; what a button does is in `site-actions.ts` |
 | A field of `site.json` | `packages/format/src/index.ts`, with a default, for every version stored before it existed |
 | A table or column | A new step at the end of its list in `db/schema.ts` |
 | A kind of activity, or an error code | `ActivityDetails` in `contracts.ts`, a class in `errors.ts` |
 | How a store or a library is called | `attempt` and `certain` in `library.ts`, which turn its promise into an Effect |
-| A command | `COMMANDS` in `packages/cli/src/cli.ts`, and an entry in `catalogue.json` |
+| A command | `COMMANDS` in `packages/cli/src/cli.ts` |
 | A cloud or a database | A folder in `targets/` that supplies `ports.ts` and runs `packages/core/test/conformance.ts` |
 | A release | The version in every `package.json`, the plugin (see above), and what changed for users in `CHANGELOG.md`. The tag `sites-v<version>` releases Sites alone and attaches the command |
 
@@ -64,8 +64,7 @@ What each file holds stands in `map` of `standard.json`.
 
 | Rule | Enforced by |
 | --- | --- |
-| A package imports only what it may, and never the files of another package | `architecture.test.ts` |
-| Each table is written by its owner, and only there | `architecture.test.ts` |
+| A file imports only what the map above allows | `../../scripts/standard.mjs` |
 | `core`, `format` and `client` run in Workers and browsers: no `node:`, `Buffer` or `process` | Lint, on those folders |
 | SQL gives the same on SQLite, Postgres, D1 and Durable Objects | `conformance.ts`, on every target. Postgres runs in the CI job `test:containers` |
 | A shipped step of the database never changes, and an upgrade keeps every row | `migrations.test.ts` |
@@ -73,9 +72,8 @@ What each file holds stands in `map` of `standard.json`.
 | After any steps by anybody, only what was allowed has happened | `properties.test.ts` |
 | A change is saved only if whoever makes it still may: `stillAllowed` in the batch | `sites-rights.test.ts`: every change, and the right gone before every step |
 | Every tool needs its scope and role, stays in its organization, can be sent twice, and is reported once | The table in `tools.test.ts`, which does not compile without a new tool |
-| Every address answers a stranger, an outsider and each role as it should | The table in `endpoints.test.ts`, which has every address of the catalogue |
+| Every address answers a stranger, an outsider and each role as it should | The table in `endpoints.test.ts` |
 | Released tools keep their names, inputs and contracts | `contract.test.ts`. If a change is meant, raise its `actionVersion` and run it with `UPDATE_CONTRACT=1` |
-| Tools, addresses, exported functions, commands and panels are in `catalogue.json` | `catalogue.test.ts` and `endpoints.test.ts` |
 | An address that a preview ever had still opens it | `preview.test.ts` |
 | A purge leaves nothing of a site in any table | `sites-trash.test.ts` |
 | The plugin is what the script writes, with the version of the command | `plugin.test.ts` |
@@ -85,6 +83,8 @@ What each file holds stands in `map` of `standard.json`.
 These need judgment:
 
 - If a fix is needed on one cloud only, the contract in `ports.ts` is leaking. Fix it there.
+- Each table is written by the service that owns it. Everybody else asks that service. Only a purge in `sites/trash.ts` deletes
+  what others own. `tool()` makes every tool, and a role comes from `roleIn` or `sites.get`.
 - Services check who is asking. `sites.unchecked` asks nobody: use it only for a site that the caller has already opened.
 - Who people are is Agent Access's. Never store an email address or decide by one, and never take a principal apart.
 - What changes a table and its entry in the activity (`logged`) go in one batch, with `guard()` for what must still be true.

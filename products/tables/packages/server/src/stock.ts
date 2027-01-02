@@ -239,7 +239,7 @@ export async function stockroom() {
 
   /** A copy, where Ben is an owner until `as` gives him another role. */
   async function copy() {
-    const { database, end } = await emptyStore();
+    const { database, end, lose } = await emptyStore();
     await database.transaction(async (sql) => {
       for (const [at, table] of tables.entries())
         await sql.run(
@@ -270,6 +270,10 @@ export async function stockroom() {
       close: async () => {
         await here.close();
         await end();
+      },
+      lose: async () => {
+        await here.close();
+        await lose();
       },
       /** Everything that is stored, but for what is only worked out from the rest. */
       contents: () => contentsOf(database),

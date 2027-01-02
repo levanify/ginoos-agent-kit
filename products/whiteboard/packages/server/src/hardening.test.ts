@@ -8,7 +8,7 @@ import {
   type StoredEdit,
 } from "@agent-whiteboard/engine";
 import { Effect, Exit, Option, type SchemaAST, Scope, Stream } from "effect";
-import { afterEach, expect, test } from "vitest";
+import { afterAll, afterEach, expect, test } from "vitest";
 import { agentFor, crew, said } from "./crew.ts";
 import { Looks } from "./looks.testing.ts";
 import { opened, openedBoards } from "./opened.testing.ts";
@@ -151,9 +151,10 @@ class Page {
     };
   }
 }
+/** One server for all tests. Each has people and boards of its own. */
+const { app, close } = await opened({ origin, people: staff.people });
+afterAll(close);
 async function team() {
-  const { app, close } = await opened({ origin, people: staff.people });
-  closing.push(close);
   const owner = new Page(app, "ann");
   const board = async () =>
     (await owner.send("POST", "/api/boards", { title: "Plan" })).body.id as string;

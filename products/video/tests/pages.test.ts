@@ -5,7 +5,8 @@ import { strFromU8, unzipSync } from "fflate";
 import { test } from "vitest";
 import { z } from "zod";
 import manifest from "../package.json" with { type: "json" };
-import { bearer, blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
+import { film, setup } from "./shared.ts";
+import { bearer, has, origin, sameFile, tone } from "./support.ts";
 
 test("the health check and the API description name the version of the package", async (t) => {
   const { app } = await setup(t);
@@ -112,10 +113,7 @@ test("the preview is the saved cut with its media, for those who may see it", as
 
 for (const prefix of ["/v1", "/api"])
   test(`files go in and come out below ${prefix}, for those whose role allows it`, async (t) => {
-    const film = blackThenWhite();
-    const { app, alice, bob, org, people, sdk, share } = await setup(t, {
-      render: async () => film,
-    });
+    const { app, alice, bob, org, people, sdk, share } = await setup(t);
     const { id } = await sdk.create({ title: "Prepared", scenes: [{ text: "One", seconds: 3 }] });
     await sdk.render(id, 1);
     const sound = tone(1);

@@ -11,14 +11,23 @@ export { must };
 export const runs = (usual: number) => ({ numRuns: usual * Number(process.env.RUNS || 1) });
 
 /**
- * A server and two organizations. Alice is in both and Bob is in Studio. `key` is an agent
- * of Alice in Studio, and `read` is one that may only read.
+ * A server with an empty database. That takes long to start, so all tests of a file share one:
+ * `const server = start({ after: afterAll })`.
  */
-export async function setup(t: Ending, origin = `http://localhost:${product.port}`) {
-  const project = projectAt(origin);
-  const people = pretendPeople(project);
+export async function start(t: Ending, origin = `http://localhost:${product.port}`) {
+  const people = pretendPeople(projectAt(origin));
   const { app: routes, ...app } = await openProduct(origin, people.layer);
   atEnd(t, app.close);
+  return { origin, people, routes, app };
+}
+
+/**
+ * Two new organizations on that server, so that a test finds nothing of the others. Alice is in both and Bob is in
+ * Studio. `key` is an agent of Alice in Studio, and `read` is one that may only read.
+ */
+export async function setup(t: Ending, server: ReturnType<typeof start>) {
+  const { origin, people, app } = await server;
+  people.actions.length = 0;
   const studio = people.organization("Studio");
   const other = people.organization("Other");
   const alice = people.person("Alice", studio, other);
@@ -52,7 +61,7 @@ export async function setup(t: Ending, origin = `http://localhost:${product.port
   async function connect(token: string, headers: Record<string, string> = {}) {
     const client = new Client({ name: "test", version: "1" });
     await client.connect(
-      new StreamableHTTPClientTransport(new URL(project.resource), {
+      new StreamableHTTPClientTransport(new URL(projectAt(origin).resource), {
         fetch: async (url, init) => app.request(url.toString(), init),
         requestInit: { headers: { authorization: `Bearer ${token}`, ...headers } },
       }),
@@ -61,8 +70,8 @@ export async function setup(t: Ending, origin = `http://localhost:${product.port
     return client;
   }
   return {
+    origin,
     app,
-    routes,
     people,
     studio,
     other,

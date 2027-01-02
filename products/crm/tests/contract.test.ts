@@ -6,8 +6,6 @@ import { REFUSALS } from "../src/client.ts";
 import { version } from "../src/version.ts";
 import { local, organizations } from "./crew.ts";
 
-const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
-
 /** kit-contract.json is what v0.2.0 offered. UPDATE_CONTRACT=1 adds a tool or a new version of one. */
 test("every tool keeps its name, input and contract, through Kit and directly", async (t) => {
   const { access, agent } = await organizations(t);
@@ -46,11 +44,9 @@ test("refusals keep their codes and statuses", () => {
   });
 });
 
-test("the version is the one of the package", async (t) => {
-  const { url } = await local(t);
-  assert.equal(version, read("../package.json").version);
-  const health = await (await fetch(`${url}/health`)).json();
-  assert.equal(health.version, version);
+test("the version is the one of the package", () => {
+  const text = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  assert.equal(version, JSON.parse(text).version);
 });
 
 test("every refusal over HTTP has a code beside its message", async (t) => {
@@ -113,12 +109,4 @@ test("every refusal over HTTP has a code beside its message", async (t) => {
   assert.deepEqual(await ask(`/v1/people/${id}`, edit), [409, "stale"]);
   // Last, because the server closes the connection of whoever sends too much.
   assert.deepEqual(await ask("/v1/people", post(`"${"x".repeat(1_500_000)}"`)), [413, "too_large"]);
-});
-
-test("the package can be installed anywhere, because it brings the packages that are only in this repository", () => {
-  const { dependencies, bundleDependencies = [] } = read("../package.json");
-  const vendored = Object.entries<string>(dependencies)
-    .filter(([, from]) => /^(file|workspace):/.test(from))
-    .map(([name]) => name);
-  assert.deepEqual(bundleDependencies, vendored);
 });
