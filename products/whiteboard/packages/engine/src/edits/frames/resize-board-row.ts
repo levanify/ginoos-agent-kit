@@ -24,7 +24,7 @@ export const resizeBoardRow = defineEdit<BoardReader, Board>()({
       state,
       id,
       (table) => {
-        if (table === undefined || !table.rows.some((r) => r.id === row)) return undefined;
+        if (!table?.rows.some((r) => r.id === row)) return undefined;
         return { ...table, rows: table.rows.map((r) => (r.id === row ? { ...r, height } : r)) };
       },
       { grows: true },

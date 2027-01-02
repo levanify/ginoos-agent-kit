@@ -1,7 +1,7 @@
 /** Half the cosine of k sixteenths of a half turn. */
-const [c1, c2, c3, c4, c5, c6, c7] = [1, 2, 3, 4, 5, 6, 7].map(
-  (k) => Math.cos((k * Math.PI) / 16) / 2,
-) as [number, number, number, number, number, number, number];
+const wave = (k: number): number => Math.cos((k * Math.PI) / 16) / 2;
+const [c1, c2, c3, c4] = [wave(1), wave(2), wave(3), wave(4)],
+  [c5, c6, c7] = [wave(5), wave(6), wave(7)];
 type Turn = (block: Float32Array, at: number, step: number) => void;
 
 /** Eight waves back to eight dots. */

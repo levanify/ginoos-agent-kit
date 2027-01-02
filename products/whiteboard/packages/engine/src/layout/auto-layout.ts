@@ -252,8 +252,8 @@ function tidied(
   }
   const stay = new Set<string>(input.hold);
   let items: Item[] = [];
-  for (const id of stay)
-    if (!state.frames.has(id as FrameId)) return refuse("deleted", `There is no frame ${id}`);
+  const frames: ReadonlyMap<string, unknown> = state.frames;
+  for (const id of stay) if (!frames.has(id)) return refuse("deleted", `There is no frame ${id}`);
   let crowd = 0;
   for (const frame of chosen.values()) {
     if (frame.entity === "sequence")

@@ -40,7 +40,11 @@ interface Looked {
 }
 
 const lengthOf = (value: unknown): number | undefined =>
-  typeof value === "string" ? [...value].length : Array.isArray(value) ? value.length : undefined;
+  typeof value === "string"
+    ? Array.from(value).length
+    : Array.isArray(value)
+      ? value.length
+      : undefined;
 const kindOf = (value: unknown): string => {
   if (Number.isNaN(value)) return "NaN";
   if (value === null) return "null";
@@ -147,7 +151,7 @@ function broken(rule: Rule, value: unknown): Issue {
   return { kind: "own", text: own ?? "Invalid input", path, goesOn: true };
 }
 function afterRules(ast: SchemaAST.AST, read: Looked): Looked {
-  let { issues } = read;
+  const issues = [...read.issues];
   for (const rule of rulesOf(ast)) {
     if (rule.id === "isFinite") continue;
     const isAsked = lengths.has(rule.id)
@@ -155,7 +159,7 @@ function afterRules(ast: SchemaAST.AST, read: Looked): Looked {
         read.hasStopped !== true &&
         issues.every(({ goesOn }) => goesOn !== false)
       : read.hasStopped !== true && !isOver(issues);
-    if (isAsked && !rule.holds(read.value)) issues = [...issues, broken(rule, read.value)];
+    if (isAsked && !rule.holds(read.value)) issues.push(broken(rule, read.value));
   }
   return { ...read, issues };
 }
@@ -329,12 +333,12 @@ function turned(
 function lookAt(ast: SchemaAST.AST, given: unknown): Looked {
   const read = Schema.decodeUnknownResult(schemaOf(ast))(given);
   if (Result.isSuccess(read)) return { value: read.success, issues: [] };
-  let value = given,
-    issues: readonly Issue[] = [];
+  const issues: Issue[] = [];
+  let value = given;
   for (const link of (ast.encoding ?? []).toReversed()) {
     const before = lookAt(link.to, value),
       rewrites = link === ast.encoding?.[0] && isRewritten(ast);
-    issues = [...issues, ...before.issues];
+    issues.push(...before.issues);
     if (rewrites && (before.hasStopped === true || isOver(issues)))
       return afterRules(ast, { ...before, issues });
     if (!rewrites && (before.hasStopped === true || issues.some(({ kind }) => kind !== "unknown")))

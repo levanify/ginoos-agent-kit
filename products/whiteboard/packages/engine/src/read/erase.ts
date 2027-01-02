@@ -40,7 +40,7 @@ export function eraser(state: BoardReader) {
         )
           return false;
         const { degrees: turned = 0, flipX, flipY } = item.style ?? {},
-          degrees = -turned,
+          degrees = 0 - turned,
           half = { x: item.width / 2, y: item.height / 2 };
         const inside = (p: Point): Point => {
           const x = p.x - item.x - half.x,

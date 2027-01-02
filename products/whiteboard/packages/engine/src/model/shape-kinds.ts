@@ -1,3 +1,4 @@
+import { keysOf } from "../kernel/define/keys.ts";
 export const shapeGroups = [
   "Basic",
   "Arrows",
@@ -910,4 +911,4 @@ export const shapeKinds = {
   },
 } as const satisfies Readonly<Record<string, ShapeKind>>;
 export type Preset = keyof typeof shapeKinds;
-export const presets = Object.keys(shapeKinds) as [Preset, ...Preset[]];
+export const presets = keysOf(shapeKinds);

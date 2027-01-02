@@ -33,13 +33,7 @@ const letters: Readonly<Record<string, string>> = {
   "a:quadBezTo": "Q",
   "a:close": "Z",
 };
-const shades = new Set<string>([
-  "none",
-  "lighten",
-  "lightenLess",
-  "darken",
-  "darkenLess",
-] satisfies PathShade[]);
+const shades: readonly PathShade[] = ["none", "lighten", "lightenLess", "darken", "darkenLess"];
 function pathIn(path: Element): PathDefinition {
   const side = (name: string) => Number(attribute(path, name) ?? 0) || 0;
   const steps = elementsOf(path).flatMap((step) => {
@@ -51,12 +45,12 @@ function pathIn(path: Element): PathDefinition {
       );
     return letter === undefined ? [] : [letter, ...points].join(" ");
   });
-  const fill = attribute(path, "fill") ?? "norm";
+  const fill = attribute(path, "fill");
   return {
     steps: steps.join(";"),
     width: side("w"),
     height: side("h"),
-    fill: shades.has(fill) ? (fill as PathShade) : "norm",
+    fill: shades.find((one) => one === fill) ?? "norm",
     stroke: flagAt(path, "stroke") !== false,
   };
 }

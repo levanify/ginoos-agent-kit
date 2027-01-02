@@ -253,9 +253,8 @@ function drawAxes(
   const isDrawn = (at: number) =>
     !isScatter || (across[at] !== undefined && (!bubbles || (bubbles.sizes[at] ?? 0) > 0));
   const valuesOf = (some: readonly Series[]) =>
-      some.flatMap(
-        ({ values }) =>
-          values.filter((value, at) => value !== undefined && isDrawn(at)) as number[],
+      some.flatMap(({ values }) =>
+        values.filter((value, at): value is number => value !== undefined && isDrawn(at)),
       ),
     all = valuesOf(onLeft);
   const isShares = plot.stack === "percent",
@@ -315,12 +314,12 @@ function drawAxes(
   const ends = kind === "line" || kind === "area" ? endLabels(series) : 0;
   const wide = (bubbles === undefined ? scaleAround : roomAround)(
       isScatter
-        ? (across.filter(
-            (value, at) =>
+        ? across.filter(
+            (value, at): value is number =>
               value !== undefined &&
               isDrawn(at) &&
               series.some(({ values }) => values[at] !== undefined),
-          ) as number[])
+          )
         : [],
     ),
     wideSteps = stepsOf(wide),

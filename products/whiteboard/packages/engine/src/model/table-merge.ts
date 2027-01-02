@@ -6,7 +6,7 @@ interface Named {
 }
 const named = <T extends Named>(list: readonly T[]) =>
   new Map<string, T>(list.map((one) => [one.id, one]));
-const clash = Symbol("clash");
+const clash = new Error("Both changed the same");
 
 /** What is there now, unless this change set it. It cannot be set if somebody else did so meanwhile. */
 function pick<T>(now: T, before: T, after: T): T {
@@ -69,12 +69,12 @@ export function mergeTable(now: Matrix, before: Matrix, after: Matrix): Matrix |
         read: (table: Matrix, row: Row, column: string) => T,
         column: string,
       ): T | undefined => {
-        const mine = will === undefined ? undefined : read(after, will, column);
-        if (is === undefined) return mine;
+        if (is === undefined) return will && read(after, will, column);
         const there = read(now, is, column);
         if (was === undefined || will === undefined) return there;
+        const mine = read(after, will, column);
         return before.columns.some((one) => one.id === column)
-          ? pick(there, read(before, was, column), mine as T)
+          ? pick(there, read(before, was, column), mine)
           : mine;
       };
       const lost = before.columns.filter((one) => !columns.some((column) => column.id === one.id));

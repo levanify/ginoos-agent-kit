@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { type NonEmpty, record } from "../kernel/define/ids.ts";
+import { keysOf } from "../kernel/define/keys.ts";
 import { mustBe } from "../kernel/define/must-be.ts";
 import { placeFrom, type Touch } from "../kernel/define/place.ts";
 import { ifReads } from "../kernel/define/read-as.ts";
@@ -30,14 +31,14 @@ const contents = {
 /** What a frame shows in place of a label, if it does. */
 export const contentName = (
   item: Partial<Record<keyof typeof contents, unknown>>,
-): string | undefined =>
-  Object.entries(contents).find(([key]) => item[key as keyof typeof contents] !== undefined)?.[1];
+): string | undefined => {
+  const name = keysOf(contents).find((one) => item[one] !== undefined);
+  return name && contents[name];
+};
 const artworks = { picture: "picture", ink: "drawing", link: "link card" } as const;
 /** All that fills a frame, by name. A plain note, shape or text has nothing of the kind. */
 export const fillings = (item: Frame): readonly string[] => [
-  ...Object.entries(contents).flatMap(([key, name]) =>
-    item[key as keyof typeof contents] === undefined ? [] : name,
-  ),
+  ...keysOf(contents).flatMap((name) => (item[name] === undefined ? [] : contents[name])),
   ...(item.lane === undefined ? [] : ["swimlane"]),
   ...(item.branches === undefined ? [] : ["mind map"]),
   ...(item.entity === undefined ? [] : ["part of a diagram"]),
@@ -127,7 +128,7 @@ export const restyleParts = record({
 type RestyleParts = typeof restyleParts.Type;
 type Parts = typeof styleParts.Type;
 export const partNames = (parts: Parts) =>
-  (Object.keys(parts) as (keyof Parts)[]).filter((name) => parts[name] !== undefined);
+  keysOf(parts).filter((name) => parts[name] !== undefined);
 
 /** The style with these parts in place of its own. Null if nothing of it is left. */
 function withParts(item: Frame, parts: Parts): Style | null | undefined {

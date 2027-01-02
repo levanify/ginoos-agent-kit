@@ -15,7 +15,10 @@ export function columnLetters(index: number): string {
   return letters;
 }
 const columnIndex = (letters: string): number =>
-  [...letters.toUpperCase()].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+  Array.from(letters.toUpperCase()).reduce(
+    (sum, letter) => sum * 26 + letter.charCodeAt(0) - 64,
+    0,
+  ) - 1;
 /** B2 is the second cell of the second row below the column names. */
 export const cellName = (column: number, row: number): string =>
   `${columnLetters(column)}${row + 1}`;

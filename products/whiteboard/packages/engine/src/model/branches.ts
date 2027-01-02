@@ -76,20 +76,26 @@ export function opened<
     return { ...frame, branches };
   });
 }
+/** A branch before a schema has read it. */
+export interface Unchecked {
+  readonly id: string;
+  readonly parent: string | null;
+  readonly collapsed?: boolean | undefined;
+}
 /** Without folds that hide nothing: the next branch that is put there would not be seen. */
-export function settled<T extends Pick<Branch, "id" | "parent" | "collapsed">>(
+export function settled<T extends Unchecked>(
   items: readonly T[],
-): readonly T[] {
+): readonly (T | Omit<T, "collapsed">)[] {
   const parents = new Set<string | null>(items.map(({ parent }) => parent));
   return items.map((item) => {
     if (item.collapsed === undefined || parents.has(item.id)) return item;
     const { collapsed: _, ...rest } = item;
-    return rest as T;
+    return rest;
   });
 }
 
 /** The list with this branch at a place among its siblings. */
-export function withBranch<T extends Pick<Branch, "parent">>(
+export function withBranch<T extends Pick<Unchecked, "parent">>(
   list: readonly T[],
   node: T,
   position: number,

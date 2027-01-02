@@ -30,7 +30,10 @@ export interface Along {
 }
 const named = /^(\$?)([A-Z]{1,3})(\$?)(\d+)$/i;
 const columnOf = (letters: string): number =>
-  [...letters.toUpperCase()].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0);
+  Array.from(letters.toUpperCase()).reduce(
+    (sum, letter) => sum * 26 + letter.charCodeAt(0) - 64,
+    0,
+  );
 const cellIn = (text: string) => {
   const [, fixed = "", letters = "", still = "", digits = ""] = named.exec(text) ?? [];
   return { fixed, still, column: columnOf(letters), row: Number(digits) };

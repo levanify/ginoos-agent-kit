@@ -57,7 +57,7 @@ function point<T extends PixelPoint | WorldPoint>(p: T): T | Refusal {
 const prefix = "board.viewport:";
 
 export function viewportAt(place: string | undefined): Viewport | Refusal | undefined {
-  if (place === undefined || !place.startsWith(prefix)) return undefined;
+  if (!place?.startsWith(prefix)) return undefined;
   if (place.length > 2000) return invalid();
   return fromCamera(readAs(camera, jsonIn(place.slice(prefix.length))));
 }

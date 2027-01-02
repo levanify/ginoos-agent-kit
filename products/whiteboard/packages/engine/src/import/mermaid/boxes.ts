@@ -2,6 +2,7 @@ import { Result } from "effect";
 import { readAs } from "../../kernel/define/read-as.ts";
 import { refuse } from "../../kernel/define/refusal.ts";
 import { diagram, type Plain, type Relation } from "../../model/diagram.ts";
+import { type cardinality } from "../../model/semantic.ts";
 import type { Notes } from "../notes.ts";
 import type { Aside, ReadDiagram } from "./sequence.ts";
 import { called, type No, type Opened, strange as strangeLine, wrong } from "./source.ts";
@@ -12,8 +13,13 @@ const known = {
     'A class diagram takes classes such as class A and class A { +name }, members such as A : +name, and relations such as A <|-- B, A *-- B, A o-- B, A --> B : text, A ..> B and A -- B, and notes such as note for A "text"',
   er: "An entity diagram takes relations such as A ||--o{ B : text, and attributes such as A { string name PK } with each on its own line",
 };
-const starts = { "||": "one", "|o": "zeroOrOne", "}|": "oneOrMany", "}o": "zeroOrMany" } as const,
-  ends = { "||": "one", "o|": "zeroOrOne", "|{": "oneOrMany", "o{": "zeroOrMany" } as const;
+type Count = typeof cardinality.Type;
+const starts: Readonly<Record<string, Count>> = {
+    ...{ "||": "one", "|o": "zeroOrOne", "}|": "oneOrMany", "}o": "zeroOrMany" },
+  },
+  ends: Readonly<Record<string, Count>> = {
+    ...{ "||": "one", "o|": "zeroOrOne", "|{": "oneOrMany", "o{": "zeroOrMany" },
+  };
 /** How each arrow of a class diagram reads, from its first class on or from its second one back. */
 const arrows: Readonly<
   Record<
@@ -67,12 +73,13 @@ function entityRelation(line: string): Relation | undefined {
     /^([\w-]+)\s+(\|\||\|o|\}\||\}o)(--|\.\.)(\|\||o\||\|\{|o\{)\s+([\w-]+)(?:\s*:\s*(\S.*))?$/.exec(
       line,
     );
-  const [, from, start, middle, end, to, said = ""] = parts ?? [];
-  if (from === undefined || to === undefined) return undefined;
+  const [, from, first = "", middle, last = "", to, said = ""] = parts ?? [],
+    [start, end] = [starts[first], ends[last]];
+  if (from === undefined || to === undefined || start === undefined || end === undefined)
+    return undefined;
   return {
     ...{ from, to, label: bare(said), kind: "er" },
-    start: starts[start as keyof typeof starts],
-    end: ends[end as keyof typeof ends],
+    ...{ start, end },
     ...(middle === ".." && { dash: "dashed" }),
   };
 }

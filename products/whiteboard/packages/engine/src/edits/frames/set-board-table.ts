@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { defineEdit } from "../../kernel/define/edit.ts";
 import { record } from "../../kernel/define/ids.ts";
+import { picked } from "../../kernel/define/keys.ts";
 import { refuse } from "../../kernel/define/refusal.ts";
 import { written } from "../../model/formula/formulas.ts";
 import { replaceTable, tableChange } from "../../model/frame-change.ts";
@@ -129,9 +130,7 @@ export const setBoardTable = defineEdit<BoardReader, Board>()({
         };
         return {
           ...{ columns: table.columns, rows: table.rows },
-          ...(Object.fromEntries(
-            Object.entries(next).filter(([, part]) => part !== undefined),
-          ) as typeof next),
+          ...picked(next, (part) => part !== undefined),
         };
       },
       { grows: columns === undefined },

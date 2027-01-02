@@ -359,7 +359,10 @@ function locations(
       return known.shown;
     }
     const item =
-        change === undefined ? saved : ({ ...saved, ...change, x: saved.x, y: saved.y } as Frame),
+        change === undefined
+          ? saved
+          : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it is only shown like this, while somebody moves it
+            ({ ...saved, ...change, x: saved.x, y: saved.y } as Frame),
       x = change?.x ?? item.x + (parent?.x ?? 0),
       y = change?.y ?? item.y + (parent?.y ?? 0),
       box = { left: x, top: y, right: x + item.width, bottom: y + item.height },

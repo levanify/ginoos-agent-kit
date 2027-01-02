@@ -3,8 +3,11 @@ import { Schema } from "effect";
 export const isObject = (value: unknown): value is Readonly<Record<PropertyKey, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 /** Not of a class. */
-export const isPlain = (value: unknown): boolean =>
-  isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+export const isPlain = (value: unknown): value is Readonly<Record<PropertyKey, unknown>> => {
+  if (!isObject(value)) return false;
+  const made: unknown = Object.getPrototypeOf(value);
+  return made === Object.prototype || made === null;
+};
 
 /** A rule about what was given, and not about what was read from it: only there are the keys that nobody knows. */
 const given = <S extends Schema.Top>(
@@ -60,8 +63,7 @@ export function named(key: Schema.Codec<string, string>, value: Schema.Top) {
   return given(
     Schema.Record(Schema.make<Schema.Record.Key>(key.check(isSafe).ast), value),
     (names) =>
-      isPlain(names) &&
-      Object.keys(Object(names)).every((name) => name === "__proto__" || fits(name)),
+      isPlain(names) && Object.keys(names).every((name) => name === "__proto__" || fits(name)),
     { expected: "names that fit" },
   );
 }

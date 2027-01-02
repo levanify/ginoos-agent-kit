@@ -1,6 +1,7 @@
 import { Result } from "effect";
 import { defineInverse, type Inverse, undoWith } from "../../kernel/define/edit.ts";
 import { listOf, type NonEmpty, record } from "../../kernel/define/ids.ts";
+import { keysOf } from "../../kernel/define/keys.ts";
 import { mustBe } from "../../kernel/define/must-be.ts";
 import { placeFrom, type Touch } from "../../kernel/define/place.ts";
 import { readAs } from "../../kernel/define/read-as.ts";
@@ -23,7 +24,7 @@ export const patches = record({
   changes: listOf(record({ id: edgeId, before: patch, after: patch })),
 });
 type Patches = typeof patches.Type;
-const names = Object.keys(patch.fields) as readonly (keyof Patch)[];
+const names = keysOf(patch.fields);
 const said = (change: Patch) => names.filter((name) => change[name] !== undefined);
 /** What a connector has of the properties, and of the labels after its first one, that a change names. */
 const pick = (edge: Connector, keys: readonly (keyof Patch)[], labels: readonly string[]) =>

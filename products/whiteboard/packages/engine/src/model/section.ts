@@ -1,5 +1,6 @@
 import { Result, Schema } from "effect";
 import { listOf, record } from "../kernel/define/ids.ts";
+import { keysOf } from "../kernel/define/keys.ts";
 import { mustBe } from "../kernel/define/must-be.ts";
 import { ifReads, readAs } from "../kernel/define/read-as.ts";
 import { type Refusal, refuse } from "../kernel/define/refusal.ts";
@@ -32,10 +33,7 @@ export const sectionProportions = {
   "A4 landscape": Math.SQRT2,
 };
 export type SectionProportions = keyof typeof sectionProportions;
-export const proportionNames = Object.keys(sectionProportions) as [
-  SectionProportions,
-  ...SectionProportions[],
-];
+export const proportionNames = keysOf(sectionProportions);
 
 const box = record({ x: distance, y: distance, width: extent, height: extent });
 type Box = typeof box.Type;
@@ -283,10 +281,11 @@ export function applyFit(state: Board, item: Frame, edit: Fit): Fit {
 /** The frames around these that grow by themselves, the innermost first. */
 export function growingAround(state: BoardReader, ids: Iterable<string>): readonly FrameId[] {
   const depths = new Map<FrameId, number>(),
+    frames: ReadonlyMap<string, Frame> = state.frames,
     known = new Set<FrameId>();
   for (const key of ids) {
     const above: Frame[] = [];
-    for (let up = state.frames.get(key as FrameId); up !== undefined && !known.has(up.id);) {
+    for (let up = frames.get(key); up !== undefined && !known.has(up.id);) {
       known.add(up.id);
       above.push(up);
       up = up.parent === null ? undefined : state.frames.get(up.parent);

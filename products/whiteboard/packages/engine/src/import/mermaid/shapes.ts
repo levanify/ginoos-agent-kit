@@ -1,3 +1,4 @@
+import { keysOf } from "../../kernel/define/keys.ts";
 import type { Preset } from "../../model/shape.ts";
 
 export interface Drawn {
@@ -26,7 +27,7 @@ export const brackets: readonly (readonly [open: string, close: string, drawn: D
   [">", "]", { preset: "step" }],
 ];
 /** The names in A@{ shape: … }. */
-const names: Readonly<Record<string, string>> = {
+const names = {
   rect: "rect rectangle proc process div-rect div-proc divided-process divided-rectangle tag-rect tag-proc tagged-process tagged-rectangle st-rect procs processes stacked-rectangle",
   rounded: "rounded event",
   terminator: "stadium pill terminal",
@@ -58,10 +59,10 @@ const names: Readonly<Record<string, string>> = {
   cloud: "cloud",
   text: "text",
   note: "brace comment brace-l brace-r braces",
-};
-const byName = new Map(
-  Object.entries(names).flatMap(([preset, all]) =>
-    all.split(" ").map((name) => [name, preset as Preset]),
+} as const satisfies Partial<Record<Preset, string>>;
+const byName = new Map<string, Preset>(
+  keysOf(names).flatMap((preset) =>
+    names[preset].split(" ").map((name) => [name, preset] as const),
   ),
 );
 const isFlipped = new Set(["lean-l", "lean-left", "out-in"]),

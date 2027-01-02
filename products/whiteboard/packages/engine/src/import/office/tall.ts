@@ -1,7 +1,6 @@
 import type { FontBook } from "../../drawing/fonts/font-book.ts";
 import { mustBe } from "../../kernel/define/must-be.ts";
 import { labelLayout } from "../../layout/label.ts";
-import type { Frame } from "../../model/frame.ts";
 import { type Style, style } from "../../model/style.ts";
 import type { Draft } from "./pictures.ts";
 
@@ -16,7 +15,8 @@ export const tallWith =
         style: known,
         width,
         height: 100,
-        ...(runs === undefined ? {} : { runs: runs as Frame["runs"] }),
+        ...(runs === undefined ? {} : { runs }),
       };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this is only measured, and the board reads it before it keeps it
     return Math.ceil(labelLayout(item as Parameters<typeof labelLayout>[0], fonts).layout.height);
   };

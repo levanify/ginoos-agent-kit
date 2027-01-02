@@ -83,7 +83,9 @@ export interface Palette {
   readonly scale: number;
 }
 /** Without an accent all is as it was before frames had one. */
-export function paletteOf(style: Partial<Style> = {}): Palette {
+export function paletteOf(
+  style: Omit<Partial<Style>, "accent"> & { readonly accent?: string | undefined } = {},
+): Palette {
   const { colour: ink = dark, accent, font, fill = "none" } = style,
     base = fill !== "none" ? fill : contrastOf(ink, light) > contrastOf(ink, dark) ? light : dark,
     quiet = mixed(ink, 0.74, base),

@@ -1,6 +1,7 @@
+export const markTags = ["rect", "line", "circle", "polyline", "path", "text"] as const;
 /** One SVG element, so the editor and the SVG export draw the same thing. */
 export interface Mark {
-  readonly tag: "rect" | "line" | "circle" | "polyline" | "path" | "text";
+  readonly tag: (typeof markTags)[number];
   readonly at: Readonly<Record<string, string | number>>;
   readonly text?: string;
   /** It stands beside the shape, on whatever is under that. */

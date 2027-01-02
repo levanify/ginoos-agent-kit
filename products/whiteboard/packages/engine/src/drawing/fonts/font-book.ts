@@ -199,7 +199,7 @@ export class FontBook {
   };
   /** The letters that no font has. */
   readonly lacks = (text: string, key: FontKey): readonly string[] =>
-    this.shape(text, key).flatMap(({ missing }) => [...missing]);
+    this.shape(text, key).flatMap(({ missing }) => Array.from(missing));
   readonly width = (text: string, key: FontKey): number => {
     const face = this.face(key);
     let sum = 0;

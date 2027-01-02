@@ -1,8 +1,11 @@
 import { refuse } from "../kernel/define/refusal.ts";
 import { changeCells } from "./formula/references.ts";
-import type { Cell, Matrix } from "./matrix.ts";
+import type { Matrix, MatrixInput } from "./matrix.ts";
 import { type Block, mergedBlocks } from "./merges.ts";
 
+/** As somebody may have written it: the edit reads the table before it is stored. */
+type Row = MatrixInput["rows"][number];
+type Cell = Row["cells"][number];
 type Ends = readonly [string, string];
 type Places = ReadonlyMap<string, number>;
 interface Named {
@@ -39,23 +42,22 @@ function endsAfter(
 }
 /** The formulas with ranges that still cover the same cells. */
 function withRanges(
-  rows: Matrix["rows"],
+  rows: readonly Row[],
   columnEnds: (ends: Ends) => Ends,
   rowEnds: (ends: Ends) => Ends,
 ) {
   const change = (cell: Cell): Cell => {
-    if (typeof cell !== "object" || cell === null || !cell.formula.includes(":")) return cell;
+    if (typeof cell !== "object" || !cell?.formula.includes(":")) return cell;
     const formula = changeCells(cell.formula, {
       columns: (...ends) => columnEnds(ends),
       rows: (...ends) => rowEnds(ends),
     });
-    return formula === cell.formula ? cell : { formula: formula as typeof cell.formula };
+    return formula === cell.formula ? cell : { formula };
   };
   return rows.map((row) => ({ ...row, cells: row.cells.map(change) }));
 }
 const same = (ends: Ends): Ends => ends;
 
-type Row = Matrix["rows"][number];
 const lookOf = (row: Row | undefined, column: string | undefined) =>
   row?.looks?.find((one) => one.column === column);
 /** Writes what stood in one cell, and how it looked, into another. */
@@ -68,8 +70,7 @@ function carried(
 ): Row {
   const { looks: before = [], ...rest } = row,
     looks = before.filter((one) => one.column !== column);
-  if (look !== undefined && column !== undefined)
-    looks.push({ ...look, column: column as typeof look.column });
+  if (look !== undefined && column !== undefined) looks.push({ ...look, column });
   return { ...rest, cells: row.cells.with(at, cell), ...(looks.length === 0 ? {} : { looks }) };
 }
 
@@ -78,10 +79,10 @@ export function without(
   table: Matrix,
   way: "rows" | "columns",
   id: string,
-): Pick<Matrix, "columns" | "rows" | "merges"> {
+): Pick<MatrixInput, "columns" | "rows" | "merges"> {
   const isRow = way === "rows",
     gone = table[way].findIndex((one) => one.id === id);
-  let rows = table.rows;
+  let rows: readonly Row[] = table.rows;
   // What a merged cell says stands in its first cell. If that one goes, the next one takes it over.
   for (const { top, bottom, left, right } of mergedBlocks(table)) {
     const isFirst = isRow ? gone === top && bottom > top : gone === left && right > left;
@@ -107,12 +108,12 @@ export function without(
   const after = placesOf(isRow ? rows : columns),
     ends = (given: Ends) => endsAfter(table[way], after, given);
   const merges = (table.merges ?? []).flatMap((merge) => {
-    const next = ends(isRow ? [merge.row, merge.toRow] : [merge.column, merge.toColumn]);
-    if (next === undefined) return [];
-    const [first, last] = next,
-      one = (
-        isRow ? { ...merge, row: first, toRow: last } : { ...merge, column: first, toColumn: last }
-      ) as typeof merge;
+    const row: Ends | undefined = isRow ? ends([merge.row, merge.toRow]) : [merge.row, merge.toRow],
+      column: Ends | undefined = isRow
+        ? [merge.column, merge.toColumn]
+        : ends([merge.column, merge.toColumn]);
+    if (row === undefined || column === undefined) return [];
+    const one = { ...merge, row: row[0], toRow: row[1], column: column[0], toColumn: column[1] };
     return one.row === one.toRow && one.column === one.toColumn ? [] : [one];
   });
   const kept = (given: Ends) => ends(given) ?? given;
@@ -168,7 +169,7 @@ export function moved(table: Matrix, way: "rows" | "columns", from: number, to: 
  * A table with its rows in another order. A range over several rows keeps its place, so that a sum of a column
  * stays one. A range within one row goes where that row goes.
  */
-export function reordered(table: Matrix, rows: Matrix["rows"]): Matrix {
+export function reordered(table: Matrix, rows: Matrix["rows"]): MatrixInput {
   const before = placesOf(table.rows),
     place = (id: string) => rows[before.get(id) ?? -1]?.id ?? id;
   return {

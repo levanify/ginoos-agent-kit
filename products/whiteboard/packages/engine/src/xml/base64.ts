@@ -21,10 +21,10 @@ interface NodeBuffer {
   };
 }
 function find(): Native | undefined {
-  const array = Uint8Array as {
+  const array: {
       readonly fromBase64?: Native["from"];
-      readonly prototype: { toBase64?: () => string };
-    },
+      readonly prototype: { readonly length: number; toBase64?: () => string };
+    } = Uint8Array,
     { fromBase64 } = array,
     { toBase64 } = array.prototype;
   if (fromBase64 !== undefined && toBase64 !== undefined)

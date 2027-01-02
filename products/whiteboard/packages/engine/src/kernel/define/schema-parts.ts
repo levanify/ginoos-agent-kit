@@ -22,10 +22,11 @@ const ruleOf = (ast: SchemaAST.AST, filter: SchemaAST.Filter<unknown>): Rule => 
     holds: (value) => filter.run(value, ast, {}) === undefined,
   };
 };
-export const saidOf = (ast: SchemaAST.AST): Said => ({
-  ...ast.annotations,
-  ...Object.assign({}, ...(ast.checks ?? []).map((check) => plain(check.annotations))),
-});
+export const saidOf = (ast: SchemaAST.AST): Said => {
+  const said = { ...ast.annotations };
+  for (const check of ast.checks ?? []) Object.assign(said, plain(check.annotations));
+  return said;
+};
 export const rulesOf = (ast: SchemaAST.AST): readonly Rule[] =>
   (ast.checks ?? []).flatMap(flat).map((filter) => ruleOf(ast, filter));
 export type Literal = string | number | boolean | bigint;

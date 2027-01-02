@@ -33,13 +33,15 @@ export function shownTable(table: Matrix): Shown {
 /** How much is read and worked out for this table. A table without formulas is no work. */
 export const workIn = (table: Matrix): number => tableAndWork(table).work;
 
+/** Without formulas. */
+const isWorkedOut = (table: Matrix): table is Matrix & Pick<Shown, "rows"> =>
+  !table.rows.some(({ cells }) => cells.some((cell) => typeof cell === "object" && cell !== null));
 function tableAndWork(table: Matrix) {
   const before = known.get(table);
   if (before !== undefined) return before;
-  const hasFormula = table.rows.some(({ cells }) =>
-      cells.some((cell) => typeof cell === "object" && cell !== null),
-    ),
-    made = hasFormula ? workedOut(table) : { shown: { ...table, faults: none } as Shown, work: 0 };
+  const made = isWorkedOut(table)
+    ? { shown: { ...table, faults: none }, work: 0 }
+    : workedOut(table);
   known.set(table, made);
   return made;
 }

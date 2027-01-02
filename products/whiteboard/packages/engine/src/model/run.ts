@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { lastingText, record } from "../kernel/define/ids.ts";
+import { keysOf } from "../kernel/define/keys.ts";
 import { rewritten } from "../kernel/define/rewriting.ts";
 import { webLink } from "./link.ts";
 import { colour } from "./style.ts";
@@ -24,7 +25,7 @@ export interface WrittenRun {
   readonly colour?: string | undefined;
   readonly link?: string | undefined;
 }
-const names = Object.keys(look) as (keyof typeof look)[];
+const names = keysOf(look);
 const isAlike = (a: WrittenRun, b: WrittenRun): boolean =>
   names.every((name) => a[name] === b[name]);
 export const wordsOf = (runs: readonly WrittenRun[]): string =>

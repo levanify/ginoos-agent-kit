@@ -218,9 +218,7 @@ export function mapDiagram(frame: MapFrame, region: Region) {
       most = node.bold === true ? 19 : 20;
     const preview = label.length > most ? label.slice(0, most - 1).join("") + "…" : label.join("");
     const { branch, ink, family } = paletteOf(
-      colour === undefined
-        ? frame.style
-        : { ...frame.style, accent: colour as NonNullable<Style["accent"]> },
+      colour === undefined ? frame.style : { ...frame.style, accent: colour },
     );
     const look = { ...branch, ink, family, onStroke: lettersOn(branch.stroke, "#ffffff") };
     const path = drawsLine ? pathOf(node, points, line) : undefined;

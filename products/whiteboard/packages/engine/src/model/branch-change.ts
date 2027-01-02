@@ -13,6 +13,7 @@ import {
   mapLines,
   mapStyle,
   settled,
+  type Unchecked,
   withBranch,
   withoutBranch,
 } from "./branches.ts";
@@ -95,30 +96,28 @@ export function insertBranch(
   if (item.branches === undefined && (!("label" in input) || parent.success !== null))
     return refuse("invalid", `${called(item)} has no mind map. addBranch starts one`);
   const before = item.branches ?? [];
-  const moving = "label" in input ? undefined : before.find((branch) => branch.id === input.branch);
-  if (
-    (!("label" in input) && moving === undefined) ||
-    (parent.success !== null && !before.some((branch) => branch.id === parent.success))
-  ) {
-    return refuse("deleted", "This map has no such branch. Read it again for the IDs");
-  }
-  const remaining = before.filter((branch) => branch !== moving);
-  const siblings = remaining.filter((branch) => branch.parent === parent.success);
-  if (input.position > siblings.length || remaining.length >= 1000)
-    return refuse("invalid", "Choose a sibling position within a map of at most 1000 branches");
   const node =
     "label" in input
       ? {
           id: input.branch ?? "n_" + context.ids.next().replace(/[^a-zA-Z0-9]/g, ""),
           label: input.label,
         }
-      : moving;
-  const list = withBranch<Pick<Branch, "parent">>(
+      : before.find((branch) => branch.id === input.branch);
+  if (
+    node === undefined ||
+    (parent.success !== null && !before.some((branch) => branch.id === parent.success))
+  )
+    return refuse("deleted", "This map has no such branch. Read it again for the IDs");
+  const remaining = before.filter((branch) => branch !== node);
+  const siblings = remaining.filter((branch) => branch.parent === parent.success);
+  if (input.position > siblings.length || remaining.length >= 1000)
+    return refuse("invalid", "Choose a sibling position within a map of at most 1000 branches");
+  const list = withBranch<Unchecked>(
       remaining,
       { ...node, parent: parent.success },
       input.position,
     ),
-    after = settled(list as Branch[]);
+    after = settled(list);
   const result = readAs(replaceBranches, {
     kind: "branches",
     id: item.id,
@@ -133,7 +132,7 @@ export function insertBranch(
 /** What becomes of the branches when one of them is changed. */
 const changing =
   <Input extends { readonly id: string; readonly branch: string }>(
-    change: (list: readonly Branch[], input: Input) => readonly Branch[],
+    change: (list: readonly Branch[], input: Input) => readonly Unchecked[],
   ) =>
   (state: BoardReader, input: Input) => {
     const root = readAs(objectId, input.id),
@@ -151,7 +150,7 @@ const changing =
     return Result.isSuccess(result) ? result.success : refuse("invalid", "Use a valid label");
   };
 export const renamed = changing<typeof naming.Type>((list, { branch, label }) =>
-  list.map((one) => (one.id === branch ? { ...one, label: label as Branch["label"] } : one)),
+  list.map((one) => (one.id === branch ? { ...one, label } : one)),
 );
 export const pruned = changing<typeof removal.Type>((list, { branch }) =>
   withoutBranch(list, branch),

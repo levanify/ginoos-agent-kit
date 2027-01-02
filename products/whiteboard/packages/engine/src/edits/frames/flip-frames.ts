@@ -64,12 +64,8 @@ function flippedLook(item: Frame, axis: Axis) {
   if (Object.keys(after).length === 0) return undefined;
   const all: Readonly<Record<string, unknown>> =
       style === undefined ? { ...firstStyle("rect"), ...after } : after,
-    before = Object.fromEntries(
-      Object.keys(all).map((name) => [
-        name,
-        style?.[name as keyof NonNullable<typeof style>] ?? null,
-      ]),
-    );
+    was: Readonly<Record<string, unknown>> = style ?? {},
+    before = Object.fromEntries(Object.keys(all).map((name) => [name, was[name] ?? null]));
   return { id: item.id, before, after: all };
 }
 
@@ -163,6 +159,7 @@ export const flipFrames = defineEdit<BoardReader, Board>()({
         return across.has(at.side) === (axis === "x") ? { ...at, side: others[at.side] } : at;
       };
     const flipped = (edge: Connector): Connector =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `groupParts` reads it below, and refuses what is too far away
       ({
         ...edge,
         from: end(edge.from),

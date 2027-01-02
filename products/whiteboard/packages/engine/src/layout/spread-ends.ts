@@ -51,6 +51,11 @@ const isBare = (
   semantic === undefined &&
   (which === "from" ? fromHead : toHead) === "none";
 
+/** The way out of a frame at each side. */
+const outward: Readonly<Record<Side, readonly [x: number, y: number]>> = {
+  ...{ left: [-1, 0], right: [1, 0] },
+  ...{ top: [0, -1], bottom: [0, 1] },
+};
 const isLevel = (side: Side): boolean => side === "left" || side === "right";
 const lengthOut = ({ frame, side }: Pick<Standing, "frame" | "side">): number =>
   isLevel(side) ? frame.width : frame.height;
@@ -146,12 +151,9 @@ function deepAt(frame: Placed, side: Side, along: number): number {
   // From well outside straight in, as the frame sees it before it is turned.
   const out = width + height,
     edge = lengthOut({ frame, side }) / 2 + out,
-    [x, y] = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] }[side] as [
-      number,
-      number,
-    ],
-    c = cosine(-degrees),
-    s = sine(-degrees);
+    [x, y] = outward[side],
+    c = cosine(0 - degrees),
+    s = sine(0 - degrees);
   const turned = (a: number, b: number) => [a * c - b * s, a * s + b * c] as const,
     [startX, startY] = turned(x * edge + (x === 0 ? along : 0), y * edge + (y === 0 ? along : 0)),
     far = farTo(path, [startX + width / 2, startY + height / 2], turned(-x, -y)),
@@ -276,8 +278,8 @@ function touchOf(end: Standing | undefined, along = 0): Touch | undefined {
   const deep = deepAt(end.frame, end.side, along);
   return along === 0 && deep === 0 ? undefined : { along, deep };
 }
-function standings(edge: Connector, frames: ReadonlyMap<FrameId, Placed>): Line {
-  const boxOf = (id: string) => frames.get(id as FrameId),
+function standings(edge: Connector, frames: ReadonlyMap<string, Placed>): Line {
+  const boxOf = (id: string) => frames.get(id),
     ends = framesOf(edge),
     source = boxAt(edge.from, boxOf),
     target = boxAt(edge.to, boxOf);

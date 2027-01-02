@@ -126,7 +126,7 @@ export const linkSize = (address: string) =>
 /** The frame that shows this address live, for the few services that are allowed. */
 export function liveEmbed(address: string): LiveEmbed | undefined {
   const url = webAddress(address);
-  if (url === undefined || url.port !== "") return undefined;
+  if (url?.port !== "") return undefined;
   const service = services.find(({ hosts }) => hosts.includes(url.hostname)),
     source = service?.source(url);
   return service === undefined || source === undefined

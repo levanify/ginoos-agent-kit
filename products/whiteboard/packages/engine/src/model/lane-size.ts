@@ -25,10 +25,9 @@ export function lanesSized(state: BoardReader, id: FrameId, size: Partial<Size>,
     [side, long] =
       way === "across" ? (["height", "width"] as const) : (["width", "height"] as const),
     others = isAll ? board[side] - target[side] : 0,
-    wanted = {
-      [side]: (size[side] ?? item[side]) - others,
-      [long]: size[long] ?? item[long],
-    } as unknown as Size;
+    sized = (own: number, length: number): Size =>
+      way === "across" ? { height: own, width: length } : { width: own, height: length },
+    wanted = sized((size[side] ?? item[side]) - others, size[long] ?? item[long]);
   // A step that sticks out of a lane already is no reason to keep other lanes as they are.
   const least = columns.map(({ frame }) => {
       const room = leastIn(state, frame);
@@ -48,7 +47,7 @@ export function lanesSized(state: BoardReader, id: FrameId, size: Partial<Size>,
             ? Math.max(wanted[side], floor[side])
             : wanted[side]
           : frame[side],
-      to = { [side]: own, [long]: length } as unknown as Size;
+      to = sized(own, length);
     if (sides.some((one) => to[one] < floor[one]))
       return refuse(
         "invalid",

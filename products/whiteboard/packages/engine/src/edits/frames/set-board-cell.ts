@@ -24,7 +24,7 @@ export const setBoardCell = defineEdit<BoardReader, Board>()({
   example: { id: "b_1", row: "r_1", column: "c_1", value: "West" },
   resolve: (state, { id, row, column, value }) =>
     tableChange(state, id, (table) => {
-      if (table === undefined || !table.rows.some((r) => r.id === row)) return undefined;
+      if (!table?.rows.some((r) => r.id === row)) return undefined;
       const index = table.columns.findIndex((c) => c.id === column);
       if (index < 0) return undefined;
       return {

@@ -1,3 +1,4 @@
+import { keysOf, picked } from "../kernel/define/keys.ts";
 import { mustBe } from "../kernel/define/must-be.ts";
 import type { Connector, Patch } from "./connector.ts";
 import type { GraphChange } from "./flow.ts";
@@ -94,10 +95,8 @@ export function relined(
       ? { labelColour: to?.text ?? null }
       : {}),
   };
-  const changed = Object.entries(parts).filter(
-    ([name, value]) => (edge[name as "colour" | "labelColour"] ?? null) !== value,
-  );
-  return changed.length === 0 ? undefined : (Object.fromEntries(changed) as Patch);
+  const changed = picked(parts, (value, name) => (edge[name] ?? null) !== value);
+  return keysOf(changed).length === 0 ? undefined : changed;
 }
 
 /** New frames and lines in the theme of the board that they come to. */

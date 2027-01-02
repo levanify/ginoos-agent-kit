@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { lastingText, record } from "../kernel/define/ids.ts";
+import { byName, keysOf } from "../kernel/define/keys.ts";
 import { mustBe } from "../kernel/define/must-be.ts";
 import { contrastOf } from "./contrast.ts";
 import { colour, fontNames } from "./style.ts";
@@ -32,9 +33,7 @@ export function themeProblem({ text, line, ...fills }: Colours): string | undefi
 }
 
 const made = <const Key extends string>(all: Readonly<Record<Key, typeof theme.Encoded>>) =>
-  Object.fromEntries(
-    Object.entries<typeof theme.Encoded>(all).map(([key, one]) => [key, mustBe(theme, one)]),
-  ) as unknown as Readonly<Record<Key, Theme>>;
+  byName(keysOf(all), (key) => mustBe(theme, all[key]));
 export const themes = made({
   ocean: {
     name: "Ocean",
@@ -65,4 +64,4 @@ export const themes = made({
   },
 });
 export type ThemeName = keyof typeof themes;
-export const themeNames = Object.keys(themes) as [ThemeName, ...ThemeName[]];
+export const themeNames = keysOf(themes);

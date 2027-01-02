@@ -226,8 +226,7 @@ export class ParagraphCache {
   ): LaidParagraph => {
     const known = this.#laid.get(paragraph);
     if (
-      known !== undefined &&
-      known.width === width &&
+      known?.width === width &&
       known.scale.font === scale.font &&
       known.scale.spacing === scale.spacing
     )

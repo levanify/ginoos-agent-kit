@@ -74,6 +74,14 @@ function badSource(source: string): string | undefined {
   }
   return undefined;
 }
+/** The errors of the typesetter are of a class of its own, and only have a message as others do. */
+const messageOf = (error: unknown): string =>
+  typeof error === "object" &&
+  error !== null &&
+  "message" in error &&
+  typeof error.message === "string"
+    ? error.message
+    : String(error);
 /** In words for somebody who does not know the typesetter. */
 function said(message: string): string {
   const command = /^Undefined control sequence (\\.+)$/.exec(message)?.[1],
@@ -106,19 +114,18 @@ function set(source: string): Typeset | Fault {
   let svg: LiteElement | undefined;
   try {
     // The typesetter has accents and letters, but no letters with accents.
-    svg = elements(
-      typesetter.convert(
-        inLines(source).replace(/\p{Script=Latin}/gu, (letter) => letter.normalize("NFD")),
-        { display: true },
-      ) as LiteElement,
-    )[0];
+    const made: unknown = typesetter.convert(
+      inLines(source).replace(/\p{Script=Latin}/gu, (letter) => letter.normalize("NFD")),
+      { display: true },
+    );
+    svg = isElement(made) ? elements(made)[0] : undefined;
   } catch (error) {
     // The typesetter throws both what is wrong in the source and, for one that is too deep, that the stack is full.
     return {
       problem:
         error instanceof RangeError
           ? "This formula has too many parts inside each other. Split it into several"
-          : said(String((error as { readonly message?: unknown } | null)?.message ?? error)),
+          : said(messageOf(error)),
     };
   }
   const [left = 0, top = 0, width = 0, height = 0] = numbers(svg?.attributes["viewBox"]);
@@ -141,10 +148,11 @@ interface Cut {
   readonly bottom: number;
 }
 type Point = readonly [x: number, y: number];
-const elements = (one: LiteElement): readonly LiteElement[] =>
-  one.children.filter((child): child is LiteElement => "children" in child);
+const isElement = (child: unknown): child is LiteElement =>
+  typeof child === "object" && child !== null && "children" in child;
+const elements = (one: LiteElement): readonly LiteElement[] => one.children.filter(isElement);
 const numbers = (value: unknown): readonly number[] =>
-  (String(value ?? "").match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+  ((typeof value === "string" ? value : "").match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
 const put = ([a, b, c, d, e, f]: Six, x: number, y: number): Point => [
   a * x + c * y + e,
   b * x + d * y + f,
@@ -153,7 +161,8 @@ const put = ([a, b, c, d, e, f]: Six, x: number, y: number): Point => [
 function draw(one: LiteElement, from: Six, pieces: Piece[], cut: Cut | undefined): void {
   const { kind, attributes } = one,
     n = (name: string): number => Number(attributes[name] ?? 0),
-    own = transformIn(attributes["transform"] as string | undefined),
+    transform: unknown = attributes["transform"],
+    own = typeof transform === "string" ? transformIn(transform) : undefined,
     at = own === undefined ? from : times(from, own);
   const fill = (corners: readonly Point[]): void => {
     const [first, ...others] = corners.map(([x, y]) => put(at, x, y));
@@ -234,6 +243,8 @@ function draw(one: LiteElement, from: Six, pieces: Piece[], cut: Cut | undefined
   } else for (const child of elements(one)) draw(child, at, pieces, cut);
 }
 
+/** The letters that are no short form of another. */
+const plain = ["M", "L", "Q", "C"] as const;
 const sizes: Readonly<Record<string, number>> = { M: 2, L: 2, H: 1, V: 1, Q: 4, T: 2, C: 6 };
 /** The outline of a letter without short forms. */
 function stepsOf(d: string): readonly Step[] {
@@ -258,10 +269,11 @@ function stepsOf(d: string): readonly Step[] {
             ? ["L", x, a]
             : letter === "T"
               ? ["Q", ...turn, a, b]
-              : [letter as "M" | "L" | "Q" | "C", ...at];
+              : [plain.find((one) => one === letter) ?? "L", ...at];
       bend = step[0] === "Q" ? [step[1] ?? 0, step[2] ?? 0] : undefined;
-      x = step.at(-2) as number;
-      y = step.at(-1) as number;
+      const [, ...to] = step;
+      x = to.at(-2) ?? x;
+      y = to.at(-1) ?? y;
       steps.push(step);
     }
   }

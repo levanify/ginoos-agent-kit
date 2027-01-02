@@ -559,8 +559,7 @@ export class SlideShapes {
     const about = child(shape, "p:spPr"),
       form = child(about, "a:prstGeom"),
       border = borderFrom([child(about, "a:ln")], child(shape, "p:style"), palette, silent);
-    if (border === undefined || border.fromHead !== "none" || border.toHead !== "none")
-      return false;
+    if (border?.fromHead !== "none" || border.toHead !== "none") return false;
     const outline = libraryOutlines(form, attribute(form, "prst") ?? "line", place)?.[0]?.outline;
     if (outline === undefined || (place.width < 1 && place.height < 1)) return false;
     const style = { ...firstStyle("rect"), fill: "none", ...borderLook(border), outline };

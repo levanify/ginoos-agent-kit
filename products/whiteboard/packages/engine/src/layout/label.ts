@@ -128,7 +128,7 @@ const keptSpaces = (text: string): string => text.replace(/^ | $|(?<= ) /g, "\u0
 const turnedEnds = (text: string): string => {
   const [, start = "", words = "", end = ""] =
     /^([\s.,:;!?–—-]*)(.*?)([\s.,:;!?–—-]*)$/su.exec(text) ?? [];
-  return [...end].reverse().join("") + words + [...start].reverse().join("");
+  return Array.from(end).reverse().join("") + words + Array.from(start).reverse().join("");
 };
 
 /** A part of a label that leads somewhere, in the measures of its frame. */
@@ -168,6 +168,7 @@ export function labelPlace(item: Labelled, fonts: FontBook) {
     },
     (text, bold) => fonts.width(text, { family, bold, italic: asked.italic }),
   );
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it is worked out for drawing, and never kept
   const look = size === asked.size ? asked : { ...asked, size: size as Style["size"] };
   return {
     look,

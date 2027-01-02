@@ -551,7 +551,8 @@ export class Router {
     obstacles: Obstacles,
     known: readonly FrameId[] | undefined,
   ): Known {
-    const boxOf = (id: string) => this.#frames.get(id as FrameId),
+    const frames: ReadonlyMap<string, Placed> = this.#frames,
+      boxOf = (id: string) => frames.get(id),
       source = boxAt(edge.from, boxOf),
       target = boxAt(edge.to, boxOf),
       containers = known ?? this.#containersOf(edge);

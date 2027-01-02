@@ -1,6 +1,7 @@
 import { Result, Schema } from "effect";
 import { defineEdit } from "../../kernel/define/edit.ts";
 import { exactly } from "../../kernel/define/exactly.ts";
+import { byName, keysOf } from "../../kernel/define/keys.ts";
 import { mustBe } from "../../kernel/define/must-be.ts";
 import { readAs } from "../../kernel/define/read-as.ts";
 import { refuse } from "../../kernel/define/refusal.ts";
@@ -97,16 +98,12 @@ export const convertFrames = defineEdit<BoardReader, Board>()({
     if (items.some((item) => item.card !== undefined)) return withoutCards(state, items, to);
     const frames = items.map((item) => {
       const look = converted(item, to, state.theme),
-        after = Object.fromEntries(
-          Object.entries(look).map(([name, value]) => [name, value ?? null]),
-        );
-      const before = Object.fromEntries(
-        Object.keys(after).map((name) => [
-          name,
-          item.style?.[name as keyof typeof item.style] ?? null,
-        ]),
-      );
-      return { id: item.id, before, after };
+        names = keysOf(look);
+      return {
+        id: item.id,
+        before: byName(names, (name) => item.style?.[name] ?? null),
+        after: byName(names, (name) => look[name] ?? null),
+      };
     });
     return mustBe(restyleParts, { kind: "restyle", frames });
   },

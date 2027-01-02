@@ -20,7 +20,7 @@ export const deleteBoardRow = defineEdit<BoardReader, Board>()({
       state,
       id,
       (table) => {
-        if (table === undefined || !table.rows.some((one) => one.id === row)) return undefined;
+        if (!table?.rows.some((one) => one.id === row)) return undefined;
         if (table.rows.length === 1) return refuse("invalid", "A table keeps at least one row");
         const { merges: _merges, ...rest } = table;
         return { ...rest, ...without(table, "rows", row) };

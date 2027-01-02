@@ -22,7 +22,11 @@ const known =
 /** Never more signs than a hand writes, so that no text takes long to read. */
 const whole = /\s*([xo<]?)(-{2,40}[-xo>]|={2,40}[=xo>]|-?\.{1,40}-[xo>]?|~{3,40})/y,
   half = /\s*([xo<]?)(--|==|-\.)/y,
-  otherHalf = { "--": /-{2,40}[-xo>]/g, "==": /={2,40}[=xo>]/g, "-.": /\.{1,40}-[xo>]?/g };
+  otherHalf = new Map([
+    ["--", /-{2,40}[-xo>]/g],
+    ["==", /={2,40}[=xo>]/g],
+    ["-.", /\.{1,40}-[xo>]?/g],
+  ]);
 const name =
     /\s*((?:[\p{L}\p{M}\p{N}_$#!?*+%\\/]|-(?=[\p{L}\p{N}_])|[.:'](?=[\p{L}\p{N}_])|\.(?=\/))+)/uy,
   lineName = /\s*([\w-]{1,200})@(?=[xo<]?[-=~.])/y,
@@ -145,8 +149,8 @@ function arrowAt(line: string, at: number) {
   rest.exec(line);
   const quoteEnd =
       line[rest.lastIndex] === '"' ? line.indexOf('"', rest.lastIndex + 1) : half.lastIndex,
-    end = otherHalf[open as keyof typeof otherHalf];
-  if (quoteEnd < 0) return undefined;
+    end = otherHalf.get(open);
+  if (quoteEnd < 0 || end === undefined) return undefined;
   end.lastIndex = quoteEnd;
   const found = end.exec(line);
   if (found === null) return undefined;
@@ -418,14 +422,12 @@ export function readFlowchart({ header, body }: Opened, notes: Notes): Graph | N
   if (steps.size + boxes.size === 0 || steps.size + boxes.size > mostSteps) return tooLarge();
 
   const dressed = ({ classes, look }: Made, isStep: boolean): BoxLook => {
-    for (const one of classes)
+    const all: BoxLook = { ...(isStep && styles.get("default")) };
+    for (const one of classes) {
       if (!styles.has(one)) notes.add(`The class ${called(one)}, which has no classDef`);
-    return Object.assign(
-      {},
-      isStep ? styles.get("default") : {},
-      ...Array.from(classes, (one) => styles.get(one)),
-      look,
-    );
+      Object.assign(all, styles.get(one));
+    }
+    return { ...all, ...look };
   };
   const made = Array.from(steps.values(), (step): Step => {
     const { id, words, drawn, link, group } = step;

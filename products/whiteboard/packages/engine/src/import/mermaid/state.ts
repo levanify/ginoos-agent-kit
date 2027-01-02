@@ -1,3 +1,4 @@
+import { keysOf } from "../../kernel/define/keys.ts";
 import { refuse } from "../../kernel/define/refusal.ts";
 import type { Notes } from "../notes.ts";
 import { type BoxLook, boxLook, rulesOf } from "./css.ts";
@@ -32,6 +33,7 @@ const signs = {
   choice: { preset: "diamond", size: { width: 48, height: 48 }, look: {} },
 } as const;
 type Sign = keyof typeof signs | "fork" | "join";
+const signNames: readonly Sign[] = [...keysOf(signs), "fork", "join"];
 
 interface State {
   readonly id: string;
@@ -149,7 +151,7 @@ export function readStates({ body }: Opened, notes: Notes): Graph | No {
       if (id === undefined) return strange(line, known);
       const state = stateOf(id);
       if (title !== undefined) state.words = wordsOf(title, notes);
-      if (sign !== undefined) state.sign = sign as Sign;
+      if (sign !== undefined) state.sign = signNames.find((one) => one === sign);
       if (isOpen) {
         if (open.length >= deepest) return tooDeep();
         composite.set(state.id, composite.get(state.id));
@@ -184,9 +186,12 @@ export function readStates({ body }: Opened, notes: Notes): Graph | No {
   if (states.size === 0 || states.size > mostSteps || arrows.length > mostSteps) return tooMany();
 
   const dressed = ({ classes, look }: State): BoxLook => {
-    for (const one of classes)
+    const all: BoxLook = {};
+    for (const one of classes) {
       if (!styles.has(one)) notes.add(`The class ${called(one)}, which has no classDef`);
-    return Object.assign({}, ...Array.from(classes, (one) => styles.get(one)), look);
+      Object.assign(all, styles.get(one));
+    }
+    return { ...all, ...look };
   };
   const wayIn = (id: string | undefined): Way =>
     id === undefined ? way : (composite.get(id) ?? wayIn(states.get(id)?.group));

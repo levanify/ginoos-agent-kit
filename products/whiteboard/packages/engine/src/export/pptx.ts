@@ -23,6 +23,7 @@ import {
   plain,
 } from "../layout/label.ts";
 import { labelsOf } from "../layout/line-labels.ts";
+import { markTags } from "../layout/mark.ts";
 import { wrapped } from "../layout/measure.ts";
 import { artworkPaint, highlighterOpacity, segments } from "../layout/media.ts";
 import { mapDiagram } from "../layout/mind-map.ts";
@@ -371,9 +372,13 @@ class Slide {
       return;
     }
     if (artwork?.kind === "link") {
-      const marks = artworkPaint(frame).map(
-        ({ name: tag, attributes: at, children: [text] }) =>
-          ({ tag, at, ...(typeof text === "string" ? { text } : {}) }) as Mark,
+      const marks = artworkPaint(frame).flatMap(
+        ({ name: kind, attributes: at, children: [text] }) => {
+          const tag = markTags.find((one) => one === kind);
+          return tag === undefined
+            ? []
+            : { tag, at, ...(typeof text === "string" ? { text } : {}) };
+        },
       );
       this.shapes.push(this.#marks(name, box, marks));
       return;
@@ -1506,7 +1511,7 @@ class Slide {
       across = Math.max(thinnest, Math.abs(isUpright ? wide : high));
     const forward = Math.sign(isUpright ? high : wide) || 1,
       sideways = Math.sign(isUpright ? wide : high) || 1;
-    const adjust = points.slice(2, -1).map((point, i) => {
+    const adjust = points.slice(2, -1).map((point, i): [name: string, share: number] => {
       const isAlong = i % 2 === 0;
       const from = isAlong === isUpright ? point.y - first.y : point.x - first.x;
       return [

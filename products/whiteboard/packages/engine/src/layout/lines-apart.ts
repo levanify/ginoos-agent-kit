@@ -38,8 +38,9 @@ function partOf({ points }: Turning): Part | undefined {
   let best = 0,
     long = 0;
   for (let i = 1; i < points.length - 2; i++) {
-    const [a, b] = [points[i], points[i + 1]] as [Point, Point],
-      length = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    const [a, b] = points.slice(i, i + 2);
+    if (a === undefined || b === undefined) continue;
+    const length = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     if (length > long && (a.x === b.x || a.y === b.y)) {
       best = i;
       long = length;

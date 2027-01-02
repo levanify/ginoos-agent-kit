@@ -141,12 +141,10 @@ export interface BoxLook {
 }
 type Read<Look> = (value: string) => Look | undefined;
 const colour =
-  <Name extends string>(name: Name) =>
+  (name: string): Read<object> =>
   (value: string) => {
     const found = colourOf(value);
-    return found === undefined
-      ? undefined
-      : ({ [name]: found } as { readonly [key in Name]: string });
+    return found === undefined ? undefined : { [name]: found };
   };
 const dashed: Read<{ dash: "dashed" | "solid" }> = (value) => ({
   dash: /[1-9]/.test(value) ? "dashed" : "solid",
@@ -204,14 +202,13 @@ function read(
   rules: readonly Rule[],
   notes: Notes,
 ): object {
-  return Object.assign(
-    {},
-    ...rules.map(([name, value]) => {
-      const found = Object.hasOwn(known, name) ? known[name]?.(value) : undefined;
-      if (!found) notes.add(`The style ${name.slice(0, 40)}:${value.slice(0, 40)}`);
-      return found;
-    }),
-  );
+  const look = {};
+  for (const [name, value] of rules) {
+    const found = Object.hasOwn(known, name) ? known[name]?.(value) : undefined;
+    if (!found) notes.add(`The style ${name.slice(0, 40)}:${value.slice(0, 40)}`);
+    Object.assign(look, found);
+  }
+  return look;
 }
 export const boxLook = (rules: readonly Rule[], notes: Notes): BoxLook => read(box, rules, notes);
 export const lineLook = (rules: readonly Rule[], notes: Notes): LineLook =>

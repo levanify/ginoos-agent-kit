@@ -14,13 +14,13 @@ const widths = new Map(
 const square =
   /[\u1100-\u115f\u2e80-\u303e\u3041-\u4dbf\u4e00-\ua4cf\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe19\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6\u{17000}-\u{18dff}\u{1b000}-\u{1b2ff}\u{20000}-\u{3fffd}]/u;
 const half = /[\uff61-\uffdc]/u;
-const pictures = /[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u20e3]/u;
+const pictures = /[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}]|\u20e3/u;
 const flag = /[\u{1f1e6}-\u{1f1ff}]/u;
 /** The later parts of a Korean syllable, skin colours and the letters of regional flags. */
 const inside = /[\p{Mn}\p{Me}\u1160-\u11ff\ud7b0-\ud7fb\u{e0020}-\u{e007f}]|[\u{1f3fb}-\u{1f3ff}]/u;
 /** Thai and Lao vowels that are written before the letter they belong to, and signs that put the next letter below. */
 const leading =
-  /[\u0e40-\u0e44\u0ec0-\u0ec4\u094d\u09cd\u0a4d\u0acd\u0b4d\u0c4d\u0ccd\u0d4d\u0dca\u1039\u17d2]/u;
+  /[\u0e40-\u0e44\u0ec0-\u0ec4]|[\u094d\u09cd\u0a4d\u0acd\u0b4d\u0c4d\u0ccd\u0d4d\u0dca\u1039\u17d2]/u;
 /** Signs that may not start a line. */
 const trailing =
   /[\p{M}\u0e2f\u0e30\u0e32\u0e33\u0e45\u0e46\u0eaf\u0eb0\u0eb2\u0eb3\u0ec6\u104a\u104b\u17d4-\u17d6]/u;

@@ -1,4 +1,5 @@
 import { presetShape } from "../../drawing/layout/shape-path.ts";
+import { keysOf } from "../../kernel/define/keys.ts";
 import { isEven, type Preset, type ShapeKind, shapeKinds } from "../../model/shape.ts";
 import {
   at,
@@ -124,9 +125,11 @@ export function borderFrom(
 
 const own = new Map<string, Preset>();
 // A callout with its tail elsewhere would have another box on a board. It stays as it is drawn.
-for (const [preset, kind] of Object.entries(shapeKinds) as [Preset, ShapeKind][])
+for (const preset of keysOf(shapeKinds)) {
+  const kind: ShapeKind = shapeKinds[preset];
   if (!own.has(kind.drawn) && (kind.tall === undefined || preset === "callout"))
     own.set(kind.drawn, preset);
+}
 /** Shapes that a board has under another name, or nearly has. */
 const near: Readonly<Record<string, Preset>> = {
   flowChartProcess: "rect",

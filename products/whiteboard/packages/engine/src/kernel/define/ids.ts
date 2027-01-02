@@ -37,20 +37,14 @@ type Letter =
 export type LastingIdOf<Name extends string, Prefix extends string> = `${Prefix}${string}` &
   Permanent &
   Brand.Brand<Name>;
-export interface LastingIdSchema<Name extends string, Prefix extends string> extends Schema.Codec<
+export type LastingIdSchema<Name extends string, Prefix extends string> = Schema.Codec<
   LastingIdOf<Name, Prefix>,
   string
-> {}
+>;
 export type LastingTextOf<Name extends string> = string & Lasting & Brand.Brand<Name>;
-export interface LastingTextSchema<Name extends string> extends Schema.Codec<
-  LastingTextOf<Name>,
-  string
-> {}
+export type LastingTextSchema<Name extends string> = Schema.Codec<LastingTextOf<Name>, string>;
 export type LastingNumberOf<Name extends string> = number & Lasting & Brand.Brand<Name>;
-export interface LastingNumberSchema<Name extends string> extends Schema.Codec<
-  LastingNumberOf<Name>,
-  number
-> {}
+export type LastingNumberSchema<Name extends string> = Schema.Codec<LastingNumberOf<Name>, number>;
 
 export function lastingId<const Name extends string, const Prefix extends `${Letter}_`>(
   name: Name,

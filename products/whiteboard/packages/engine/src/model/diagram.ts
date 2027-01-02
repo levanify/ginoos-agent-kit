@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { exactly } from "../kernel/define/exactly.ts";
 import { isUpTo } from "../kernel/define/formats.ts";
 import { record } from "../kernel/define/ids.ts";
+import { keysOf } from "../kernel/define/keys.ts";
 import { oneBy } from "../kernel/define/one-by.ts";
 import { refuse } from "../kernel/define/refusal.ts";
 import { byDefault } from "../kernel/define/rewriting.ts";
@@ -32,11 +33,7 @@ const relation = oneBy("kind", [
   record({ ...fields, kind: Schema.Literal("message") }),
   record({
     ...fields,
-    kind: Schema.Literals([
-      "association",
-      "inheritance",
-      ...(Object.keys(plainRelations) as Plain[]),
-    ]),
+    kind: Schema.Literals(["association", "inheritance", ...keysOf(plainRelations)]),
   }),
   record({ ...fields, kind: Schema.Literal("er"), start: cardinality, end: cardinality }),
 ]);

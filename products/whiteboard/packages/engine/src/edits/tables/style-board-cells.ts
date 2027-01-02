@@ -1,14 +1,14 @@
 import { Schema } from "effect";
 import { defineEdit } from "../../kernel/define/edit.ts";
 import { record } from "../../kernel/define/ids.ts";
+import { keysOf, picked } from "../../kernel/define/keys.ts";
 import { refuse } from "../../kernel/define/refusal.ts";
 import { replaceTable, tableChange } from "../../model/frame-change.ts";
 import type { Board, BoardReader } from "../../model/frame.ts";
 import {
   align,
-  type Look,
   largestLetters,
-  type Matrix,
+  type MatrixInput,
   smallestLetters,
   vertical,
 } from "../../model/matrix.ts";
@@ -19,11 +19,13 @@ const corner = record({ row: Schema.String, column: Schema.String });
 const hex = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/));
 const sides = ["top", "right", "bottom", "left"] as const;
 type Side = (typeof sides)[number];
-type Row = Matrix["rows"][number];
+/** The edit reads the table before it is stored. */
+type Row = MatrixInput["rows"][number];
+type Look = NonNullable<Row["looks"]>[number];
 
 /** The lines around each cell of a block. The cells beside it lose theirs on the same side, or two would lie there. */
 function bordered(
-  { columns, rows }: Pick<Matrix, "columns" | "rows">,
+  { columns, rows }: Pick<MatrixInput, "columns" | "rows">,
   block: Block,
   way: "none" | "all" | "outer" | null,
   colour: string | undefined,
@@ -53,7 +55,7 @@ function bordered(
       else return now ?? [];
       const { lines: _lines, ...rest } = now ?? { column },
         own = Object.fromEntries(Object.entries(lines).filter(([, side]) => side !== undefined));
-      const next = Object.keys(own).length === 0 ? rest : { ...rest, lines: own as Look["lines"] };
+      const next = Object.keys(own).length === 0 ? rest : { ...rest, lines: own };
       return Object.keys(next).length > 1 ? next : [];
     });
     return withLooks(row, looks);
@@ -163,19 +165,18 @@ export const styleBoardCells = defineEdit<BoardReader, Board>()({
           const looks = table.columns.flatMap(({ id: column }, x) => {
             const now = row.looks?.find((one) => one.column === column);
             if (x < left || x > right) return now ?? [];
-            const next = Object.entries({ ...now, ...given, column }).filter(
-              ([name, part]) =>
+            const next = picked(
+              { ...now, ...given, column },
+              (part, name) =>
                 part != null &&
                 part !== false &&
                 !(name === "size" && part === 12) &&
                 !(name === "vertical" && part === "middle"),
             );
-            return next.length > 1 ? (Object.fromEntries(next) as Look) : [];
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what is null or false was left out just above
+            return keysOf(next).length > 1 ? ({ ...next, column } as Look) : [];
           });
-          return withLooks(
-            row.height < least ? { ...row, height: least as typeof row.height } : row,
-            looks,
-          );
+          return withLooks(row.height < least ? { ...row, height: least } : row, looks);
         });
         const lined =
           borders === undefined

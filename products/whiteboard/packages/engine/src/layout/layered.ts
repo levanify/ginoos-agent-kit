@@ -87,7 +87,8 @@ export function columns(
   ranks: ReadonlyMap<string, number>,
   gap: number,
 ): readonly { readonly start: number; readonly long: number }[] {
-  const long: number[] = [],
+  // Not every rank has steps here, so there are holes.
+  const long: (number | undefined)[] = [],
     room: number[] = [];
   for (const step of steps) {
     const rank = ranks.get(step.id) ?? 0;
@@ -123,7 +124,7 @@ function crossings(rows: readonly (readonly Node[])[]): number {
       node.after.map((next) => places.get(next) ?? 0).sort((a, b) => a - b),
     );
     // Each end that a later one stands before is a crossing. Counted in a tree of sums.
-    const sums = new Array<number>(places.size + 1).fill(0);
+    const sums = Array.from({ length: places.size + 1 }, () => 0);
     for (const [seen, end] of ends.entries()) {
       let before = 0;
       for (let i = end + 1; i > 0; i -= i & -i) before += sums[i] ?? 0;
@@ -183,7 +184,7 @@ export function spaced(wants: readonly number[], room: readonly number[]): numbe
     blocks.push(block);
   }
   return blocks
-    .flatMap(({ sum, count }) => new Array<number>(count).fill(sum / count))
+    .flatMap(({ sum, count }) => Array.from({ length: count }, () => sum / count))
     .map((at, i) => at + (offsets[i] ?? 0));
 }
 

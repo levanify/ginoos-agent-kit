@@ -20,7 +20,7 @@ export const isBase64 = Schema.makeFilter<string>(
 export function isUpTo(most: number, says?: Schema.Annotations.Filter) {
   const counting = Schema.isMaxCodePoints(most);
   return Schema.makeFilter<string>(
-    (text) => text.length <= most || (text.length <= 2 * most && [...text].length <= most),
+    (text) => text.length <= most || (text.length <= 2 * most && Array.from(text).length <= most),
     { ...counting.annotations, ...says },
   );
 }

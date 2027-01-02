@@ -19,7 +19,7 @@ export interface Sheet {
 const isFault = (value: unknown): value is Fault => value instanceof Fault;
 /** All of them, or the first fault among them. */
 function every<T>(values: readonly (T | Fault)[]): readonly T[] | Fault {
-  return values.find(isFault) ?? (values as readonly T[]);
+  return values.find(isFault) ?? values.filter((value): value is T => !isFault(value));
 }
 interface Given {
   readonly value: Raw;
