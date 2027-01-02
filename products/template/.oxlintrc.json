@@ -11,6 +11,13 @@
     "**/*.generated.*",
     "**/*.data.*"
   ],
+  "settings": {
+    "jsx-a11y": {
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
   "overrides": [
     {
       "files": ["public/**"],
