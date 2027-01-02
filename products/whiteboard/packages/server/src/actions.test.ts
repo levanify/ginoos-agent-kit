@@ -195,6 +195,15 @@ test("Agent Access hears of an action that broke, and the agent does not hear wh
   hasBroken = false;
   logged.mockRestore();
 });
+test("a folder that is asked for again after a lost reply is there once", async () => {
+  const ask = overMcp(people.allow(join("folders").id)),
+    asked = { do: "add", name: "Work", changeId: "once" },
+    { folder } = await ask("change_folder", asked);
+  expect(await ask("change_folder", asked)).toEqual({ folder, name: "Work" });
+  // The same ID for something else is something else.
+  expect((await ask("change_folder", { ...asked, name: "Home" })).folder).not.toBe(folder);
+  expect((await ask("list_boards", {})).folders).toHaveLength(2);
+});
 test("the server waits until Agent Access knows what agents did, and then has stopped", async () => {
   let hears = (): void => undefined;
   const slow = new Promise<void>((resolve) => {

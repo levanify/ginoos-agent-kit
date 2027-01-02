@@ -55,8 +55,12 @@ Send a `changeId` of your own with each change.
 To retry after a lost reply, send the same request with the same changeId. Use a new one for
 anything else.
 
-The change then happens once, and you get the same reply again. Another request with a changeId that
-was used is refused. Actions that make a new board, and the timer and votes, take no `changeId`.
+The change then happens once, and you get the same reply again. That is so for a new board, a template
+and a folder too. Another change of a board with a changeId that was used is refused. The timer and
+votes take no `changeId`.
+
+Without one, a reply that is lost leaves you to look: read the board, or the list of boards, before you
+ask again.
 
 ### When something is refused
 

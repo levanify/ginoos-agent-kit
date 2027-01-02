@@ -3,6 +3,7 @@ import { reply } from "@agent-kit/product/effect";
 import { byDefault, isBase64, isUpTo, layoutInput, planLayout } from "@agent-whiteboard/engine";
 import { Effect, Schema } from "effect";
 import { orRefuse, refused } from "../data/refusals.ts";
+import { madeId } from "../rules/changes.ts";
 import { importKinds } from "../rules/imports.ts";
 import { formats, pages } from "../rules/looks.ts";
 import { atItsTurn } from "../services/at-its-turn.ts";
@@ -269,10 +270,14 @@ export const fileActions = [
           description: "Its name. Without one, the new board has the name in the file",
         }),
       ),
+      changeId,
     },
     answer: newBoard,
-    run: Effect.fnUntraced(function* ({ file, title }, actor) {
-      const id = yield* (yield* BoardFiles).open(actor, file, { title });
+    run: Effect.fnUntraced(function* (asked, actor) {
+      const id = yield* (yield* BoardFiles).open(actor, asked.file, {
+        title: asked.title,
+        id: madeId("a_", actor.person.id, "open_board_file", asked),
+      });
       return yield* made(id);
     }),
   }),

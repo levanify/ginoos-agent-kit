@@ -21,6 +21,7 @@ export class Shelf extends Context.Service<
     readonly addFolder: (
       actor: Actor,
       name: string,
+      id?: string,
     ) => Effect.Effect<{ readonly id: string }, Fails>;
     readonly renameFolder: (
       actor: Actor,
@@ -52,12 +53,13 @@ export const shelfLayer = Layer.effect(
       );
     return Shelf.of({
       folders,
-      addFolder: (actor, name) =>
+      addFolder: (actor, name, id = newId("f_")) =>
         db.transaction(
           Effect.gen(function* () {
-            if ((yield* folders(actor)).length >= mostFolders)
+            const own = yield* folders(actor);
+            if (own.some((folder) => folder.id === id)) return { id };
+            if (own.length >= mostFolders)
               return yield* refused("too_large", `You can have at most ${mostFolders} folders`);
-            const id = newId("f_");
             yield* db.run("INSERT INTO folders (id, person, name) VALUES ($1, $2, $3)", [
               id,
               actor.person.id,

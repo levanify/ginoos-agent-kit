@@ -2,10 +2,11 @@
 import { isUpTo, trimmed } from "@agent-whiteboard/engine";
 import { Effect, Schema } from "effect";
 import { refused } from "../data/refusals.ts";
+import { madeId } from "../rules/changes.ts";
 import { Boards } from "../services/boards.ts";
 import { Shelf } from "../services/shelf.ts";
 import { act } from "./action.ts";
-import { after, board, page } from "./inputs.ts";
+import { after, board, changeId, page } from "./inputs.ts";
 import { more, optional } from "./shapes.ts";
 import { Site } from "./site.ts";
 
@@ -61,13 +62,16 @@ export const shelfActions = [
           .check(Schema.isMinCodePoints(1), isUpTo(120))
           .annotate({ description: "Its name, for add and rename" }),
       ),
+      changeId,
     },
     answer: Schema.Struct({ folder: optional(Schema.String), name: optional(Schema.String) }),
-    run: Effect.fnUntraced(function* ({ do: what, folder, name }, actor) {
-      const shelf = yield* Shelf;
+    run: Effect.fnUntraced(function* (asked, actor) {
+      const { do: what, folder, name } = asked,
+        shelf = yield* Shelf;
       if (what === "add") {
         if (name === undefined) return yield* refused("invalid", "Give the new folder a name");
-        return { folder: (yield* shelf.addFolder(actor, name)).id, name };
+        const id = madeId("f_", actor.person.id, "change_folder", asked);
+        return { folder: (yield* shelf.addFolder(actor, name, id)).id, name };
       }
       if (folder === undefined)
         return yield* refused("invalid", "Say which folder. list_boards has their IDs");
