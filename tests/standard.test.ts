@@ -111,10 +111,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       }),
   ],
   "skipping the code": [/Do not skip more files/, ({ settings }) => settings({ skip: ["src/"] })],
-  "no catalogue any more": [
-    /Do not switch the catalogue off/,
-    ({ settings }) => settings({ catalogue: "Not now." }),
-  ],
   "an action that somebody else can move": [
     /Pin actions\/checkout@v7 to a commit/,
     ({ edit }) =>

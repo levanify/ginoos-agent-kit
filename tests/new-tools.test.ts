@@ -254,15 +254,6 @@ describe("a product with the new tools", () => {
       ({ edit }) =>
         edit("src/notes.ts", (text) => `${text}// biome-${"ignore"} lint/a/b: it is fine\n`),
     ],
-    "titles of tests in the catalogue": [
-      /List only the names/,
-      ({ write }) =>
-        write("catalogue.json", json({ tools: { a: ["tests/state.test.ts: a second click"] } })),
-    ],
-    "a name that is in the catalogue twice": [
-      /List each name once/,
-      ({ write }) => write("catalogue.json", json({ tools: ["a", "a"] })),
-    ],
     "a file of more than 2,000 lines": [
       /2001 lines, and at most 2000/,
       ({ write }) => write("scripts/long.ts", "//\n".repeat(2001)),

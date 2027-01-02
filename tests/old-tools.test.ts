@@ -4,8 +4,6 @@ import { rmSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { type Change, cases, type Folder, judged, smallProduct } from "./small-product.ts";
 
-const TEST = "tests/state.test.ts";
-const TITLE = "a second click does nothing";
 const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   "a lint rule that is off": [
     /rule against explicit any as an error/,
@@ -34,14 +32,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     /Do not leave out !src\/rules\.ts/,
     ({ edit }) => edit("biome.json", (text) => text.replace('"**",', '"**","!src/rules.ts",')),
   ],
-  "a test that stops at once": [
-    /returns before it checks anything/,
-    ({ edit }) => edit(TEST, (text) => text.replace(`${TITLE}", () => {`, "$&\n  return;")),
-  ],
-  "a test that is only in a comment": [
-    /There is no test/,
-    ({ edit }) => edit(TEST, (text) => `// "${TITLE}"\n${text.replace(TITLE, "Something")}`),
-  ],
   "a check without the types": [
     /Add a script `typecheck` and let `check` run it/,
     ({ edit }) => edit("package.json", (text) => text.replace("pnpm run typecheck && ", "")),
@@ -52,20 +42,6 @@ describe("A product with the old tools", { concurrency: 4 }, () => {
   let main: Folder;
   before(async () => {
     main = await smallProduct();
-    main.edit("standard.json", (text) => {
-      const { catalogue: _, ...rest } = JSON.parse(text);
-      return JSON.stringify(rest);
-    });
-    main.write(
-      "catalogue.json",
-      JSON.stringify({ tools: { append_to_note: [`${TEST}: ${TITLE}`] } }),
-    );
-    main.edit(
-      TEST,
-      (text) =>
-        `import catalogue from "../catalogue.json" with { type: "json" };\nexport const offered = Object.keys(catalogue.tools);\n${text}`,
-    );
-    main.merge();
   });
   after(() => rmSync(main.folder, { recursive: true, force: true }));
 
