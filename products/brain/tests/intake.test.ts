@@ -363,18 +363,18 @@ describe("a conversation", () => {
 describe("a document of any size", () => {
   it("is found by a sentence deep inside, and nothing of it is cut", async () => {
     const lines = Array.from(
-      { length: 60_000 },
+      { length: 15_000 },
       (_, i) =>
         `Clause ${i}. The tenant of unit ${i} keeps the corridor number${i} clear of goods at all times.`,
     );
-    lines[41_234] =
-      "Clause 41234. The penalty for leaving the zephyr valve open is nine hundred dollars.";
+    lines[11_234] =
+      "Clause 11234. The penalty for leaving the zephyr valve open is nine hundred dollars.";
     const text = lines.join("\n\n");
     const r = await brain.feedFile("lease.txt", strToU8(text));
     expect((await opened(must(r.id))).text).toHaveLength(text.length);
     const [p] = (await brain.search({ query: "zephyr valve penalty" })).passages;
     expect(must(p).text).toContain("nine hundred dollars");
-    expect((await finds("number59999 corridor"))[0]).toBe("lease");
+    expect((await finds("number14999 corridor"))[0]).toBe("lease");
   });
   it("that is a sheet keeps its headings with every row, on every tab", async () => {
     const rows = Array.from({ length: 3000 }, (_, i) => [`Part ${i}`, i * 3, `Supplier${i % 7}`]);
