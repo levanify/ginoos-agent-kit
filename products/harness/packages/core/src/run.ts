@@ -30,6 +30,8 @@ export type Limits = {
   stopMs: number;
   /** How much earlier conversation a harness is told when it takes over. About 4 characters a token. */
   handoffChars: number;
+  /** Between two looks at whether whoever has a running turn or an open stream may still have it. */
+  ownerCheckMs: number;
 };
 /** All that a turn needs, once nothing can refuse it any more. */
 export type Plan = {
@@ -47,10 +49,7 @@ export type Plan = {
 };
 
 export const nothing: Usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-/** Between two looks at whether the owner of a running turn is still there. */
-const OWNER_CHECK_MS = 10_000;
-
-/** The same when the server stops. Hosts kill it after ten seconds, and the programs need some of them to end. */
+/** What `stopMs` is when the server stops. Hosts kill it after ten seconds, and the programs need some of them to end. */
 const LAST_STOP = "3 seconds";
 
 export const now = Effect.map(DateTime.now, DateTime.formatIso);
@@ -102,7 +101,7 @@ export const makeRunner = Effect.fnUntraced(function* ({
 
   const ownerLeft = Effect.fnUntraced(function* (turn: Turn) {
     const answer = yield* Effect.exit(
-      Effect.timeout(host.mayGoOn(turn.conversation), OWNER_CHECK_MS),
+      Effect.timeout(host.mayGoOn(turn.conversation), limits.ownerCheckMs),
     );
     // When nobody can say, the turn goes on.
     if (Exit.isSuccess(answer) && !answer.value) turn.stop("left");
@@ -200,7 +199,7 @@ export const makeRunner = Effect.fnUntraced(function* ({
     const { turn, harness, settle, accepted } = plan;
     const { conversation } = turn;
     // At once too, so that `mayGoOn` hears of the owner while they are there.
-    const watch = Effect.repeat(ownerLeft(turn), Schedule.fixed(OWNER_CHECK_MS));
+    const watch = Effect.repeat(ownerLeft(turn), Schedule.fixed(limits.ownerCheckMs));
     let isAccepted = false;
     const accepting = Effect.onExit(accept(plan), (saved) => {
       isAccepted = Exit.isSuccess(saved);

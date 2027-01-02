@@ -1,11 +1,11 @@
-import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
-import { run } from '../../factory/closed/programs.ts'
+import { run } from '../../factory/runtime/programs.ts'
 import { ourRepository } from './small-repository.ts'
 
-it('M04 keeps workspace environment files out of every check stage and removes temporary reports', async () => {
+it('M04 keeps workspace environment files out of every check stage', async () => {
   const top = await mkdtemp(join(tmpdir(), 'office-variables-')),
     root = join(top, 'products/office')
   const env = {
@@ -18,16 +18,9 @@ it('M04 keeps workspace environment files out of every check stage and removes t
   try {
     const stages = [
       '../../scripts/standard.mjs',
-      ...[
-        'run/rules.mjs',
-        'run/types.mjs',
-        'run/lint.mjs',
-        'run/format.mjs',
-        'run/capabilities.mjs',
-        'factory/inventory.ts',
-        'factory/runtime/tests.ts',
-        'factory/expanded.ts',
-      ].map((stage) => 'packages/checks/' + stage),
+      ...['run/rules.mjs', 'run/types.mjs', 'run/lint.mjs', 'run/format.mjs', 'factory/runtime/tests.ts'].map(
+        (stage) => 'packages/checks/' + stage,
+      ),
     ]
     for (const stage of stages) {
       const file = join(root, stage)
@@ -58,7 +51,6 @@ it('M04 keeps workspace environment files out of every check stage and removes t
     expect(direct.code).toBe(1)
     expect(direct.out).toContain('lint: FAILED')
     expect(direct.out.match(/isolated|read file/g)).toEqual(stages.slice(1).map(() => 'isolated'))
-    expect((await readdir(top)).filter((name) => name.startsWith('office-check-'))).toEqual([])
   } finally {
     await rm(top, { recursive: true, force: true })
   }

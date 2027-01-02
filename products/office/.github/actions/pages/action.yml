@@ -1,0 +1,11 @@
+name: Built pages for the browser tests of Office
+description: Takes them from the cache. A test builds those that are new.
+runs:
+  using: composite
+  steps:
+    # A page is kept under a hash of its sources, so an old one is never used.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/agent-office-pages
+        key: office-pages-${{ hashFiles('pnpm-lock.yaml', 'packages/product/src/**', 'products/office/app/**', 'products/office/packages/*/src/**') }}
+        restore-keys: office-pages-

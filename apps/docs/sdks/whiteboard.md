@@ -2,7 +2,7 @@
 
 A shared canvas for people and agents: boxes, arrows, sticky notes, charts, mind maps, and editable diagrams generated from text.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/whiteboard) · [v%whiteboard%](%whiteboard-release%) · Node 26 · port 4400 · [Full reference](/reference/sdks/whiteboard)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/whiteboard) · [v%whiteboard%](%whiteboard-release%) · Node 26 · port 4400
 
 **Use Whiteboard when** an idea is easier to map visually than explain in prose—workflows, architectures, plans, or team workshops.
 

@@ -3,7 +3,6 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join } from 'node:path'
 import { Schema } from 'effect'
 import { oneBy, taking } from '@office/core'
-import { fingerprint } from '../expanded/catalog.ts'
 import { sha } from './digest.ts'
 import type { Outcome, Papers } from './drive.ts'
 import { type OtherEnding, programs, type Program } from './programs.data.ts'
@@ -36,7 +35,7 @@ const savedEnding = ({ program, ending, savesInPlace }: Specimen): string =>
   savesInPlace === true && ending !== undefined ? ending : programs[program].ending
 
 const scriptOf = ({ program, savesInPlace, tries }: Specimen): string =>
-  fingerprint(scriptFor(program, savesInPlace === true, tries !== undefined))
+  sha(new TextEncoder().encode(scriptFor(program, savesInPlace === true, tries !== undefined)))
 
 export class Altered extends Error {}
 export class Busy extends Error {

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +9,6 @@ import { beforeOffice, byOffice, caught, same } from './native/judge.ts'
 import { openFolder } from './native/outside-files.ts'
 import { pagesOf } from './native/pdf-words.ts'
 import type { Program } from './native/programs.data.ts'
-import { type Proven, receiptsFor, writeReceipts } from './native/receipts.ts'
 import { askForAccess, blockedBy, captureAll } from './native/session.ts'
 import { specimens } from './native/specimens.ts'
 import { type Specimen, Unmade, unlocked } from './native/specimen.ts'
@@ -25,8 +23,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url)),
   run       has Office open, read, save and print every specimen that it has not done yet, then compares
   compare   compares what Office saved earlier
   folder    has Office open, print and save every xlsx, docx and pptx file in --from, and writes office.txt there.
-            A file with macros, connections or links to other files is not opened
-  receipts  writes a receipt for each line whose comparisons all match, on a clean commit`
+            A file with macros, connections or links to other files is not opened`
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
@@ -47,7 +44,6 @@ const opened = specimens.filter(({ password }) => password === undefined),
     ({ program, name, trap }) =>
       chosen.includes(program) && (values.only === undefined ? trap !== 'damaged file' : name.includes(values.only)),
   )
-const git = (...args: readonly string[]): string => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 
 async function prepare(): Promise<number> {
   let wrong = 0
@@ -76,8 +72,7 @@ async function prepare(): Promise<number> {
   }
   return wrong
 }
-async function compare(): Promise<{ readonly wrong: number; readonly proven: readonly Proven[] }> {
-  const proven: Proven[] = []
+async function compare(): Promise<number> {
   let wrong = 0
   for (const one of wanted) {
     const input = sha(one.make()),
@@ -110,7 +105,6 @@ async function compare(): Promise<{ readonly wrong: number; readonly proven: rea
       continue
     }
     const bad = rows.filter((row) => !same(row))
-    proven.push({ capture, rows })
     wrong += bad.length
     say(
       (bad.length === 0 ? 'matches  ' : 'DIFFERS  ') +
@@ -133,7 +127,7 @@ async function compare(): Promise<{ readonly wrong: number; readonly proven: rea
           JSON.stringify(row.actual),
       )
   }
-  return { wrong, proven }
+  return wrong
 }
 async function access(): Promise<number> {
   const answers = await Promise.all(
@@ -163,7 +157,7 @@ async function run(): Promise<number> {
   for (const { program, name } of specimens.filter((one) => chosen.includes(one.program) && !opened.includes(one)))
     say('LEFT OUT ' + program + '/' + name + ': it opens only with a password, and nobody gives one to Office')
   const { stopped } = await captureAll(realDesk, store, wanted, limits, { say })
-  const { wrong } = await compare()
+  const wrong = await compare()
   for (const { program, why } of stopped)
     say('STOPPED ' + program + ': ' + why + '. Give the same command again to go on')
   return wrong + stopped.length
@@ -184,17 +178,6 @@ async function folder(): Promise<number> {
   for (const line of lines) say(line)
   return bad.length + stopped.length
 }
-async function receipts(): Promise<number> {
-  if (git('status', '--porcelain') !== '') throw new Error('Commit first. A receipt names the exact build')
-  if (values.program !== undefined || values.only !== undefined)
-    throw new Error('Receipts need every file of a feature. Leave out --program and --only')
-  const { proven } = await compare(),
-    { files, withheld } = receiptsFor(git('rev-parse', 'HEAD'), opened, proven)
-  writeReceipts(root, files)
-  for (const why of withheld) say('NO RECEIPT ' + why)
-  say(files.size / 2 + ' receipts written')
-  return 0
-}
 const [what] = positionals
 const wrong =
   what === 'prepare'
@@ -204,12 +187,10 @@ const wrong =
       : what === 'run'
         ? await run()
         : what === 'compare'
-          ? (await compare()).wrong
+          ? await compare()
           : what === 'folder'
             ? await folder()
-            : what === 'receipts'
-              ? await receipts()
-              : undefined
+            : undefined
 if (wrong === undefined) say(help)
 if (what === 'run' || what === 'compare')
   writeFileSync(join(root, '.local/office/last.txt'), new Date().toISOString() + ' ' + wrong + ' differences\n')

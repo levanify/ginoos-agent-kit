@@ -1272,7 +1272,7 @@ Everything is specified and tested before it is built. [specs.md](specs.md) list
 
 Every check is itself tested. We break something on purpose and confirm that the check fails. A check also has to look at everything it should: it compares the files it read with the files that are there. A check also fails if its own tool could not run, because silence is not a pass.
 
-**After the first release,** every bug report goes through the same checks. An agent repeats the fault as a failing case, fixes it, and asks what would have stopped that kind of mistake. [factory.md](factory.md) explains how, what it may do alone, and what still needs you.
+**After the first release,** every bug report goes through the same checks. An agent repeats the fault as a failing case, fixes it, and asks what would have stopped that kind of mistake. [factory.md](factory.md) explains how.
 
 ## 15. Security
 
@@ -1328,7 +1328,7 @@ TypeScript is decided (18 December 2026). I have assumed the rest. They are chea
 | Viewers cannot see history or drafts | A client never sees what was removed before sharing |
 | An agent needs approval to share or to delete, and chooses between two numbers only in a merge that a person handed over | Text hidden in a file cannot trick an agent into giving a file away |
 | Results are recorded with every change | Old revisions always show the numbers they showed then, and no old engine has to be kept |
-| Bug fixes land without you only inside one package, with a failing case that now passes | You approve changes to specs, expected answers, access, lint rules, recorded shapes and released contracts. See [factory.md](factory.md) |
+| Every bug fix brings a case that failed before and passes now | You approve changes to specs, expected answers, access, lint rules, recorded shapes and released contracts. See [factory.md](factory.md) |
 | Folders never change who can open a file | Agents can organise freely, and no move leaks anything. A folder cannot be shared on its own: use a workspace for that |
 | Outside integrations keep working for at least 24 months after we replace something, and after that for as long as a paying customer still uses it | Nobody is forced to change their code. We keep small converters |
 | Agents write no comments in the code | Reasons go into names, tests and decision records, where something fails if they stop being true |

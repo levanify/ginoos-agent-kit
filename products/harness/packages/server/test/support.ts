@@ -5,7 +5,7 @@ import { type Pretend, pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
 import { type ServerType, serve } from "@hono/node-server";
 import { createHarnessClient, type HarnessEvent } from "@levanify/harness-client";
-import { afterEach, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { completed, fakeHarness, say } from "../../core/test/fake.ts";
 import {
   createHarnessServer,
@@ -15,7 +15,7 @@ import {
   type ServerOptions,
 } from "../src/index.ts";
 
-/** Each test of a file that imports this has a server of its own, over real HTTP. */
+/** Each test of a file that imports this has a server of its own, over real HTTP. They share a database, one after the other. */
 
 export const ORIGIN = "https://chat.example.com";
 export let people: Pretend;
@@ -54,6 +54,7 @@ export async function start(dataDir: string, options: Partial<ServerOptions> = {
     ...{ people, origin: ORIGIN, masterKey: "m".repeat(40), dataDir, database: db },
     ...(!options.sandbox && { harnesses: [harness] }),
     ...{ trustedHosts: ["localhost:4100"], origins: ["https://chat.example"] },
+    limits: { ownerCheckMs: 200 },
     ...options,
   });
   const http = await new Promise<ServerType>((done) => {
@@ -70,7 +71,8 @@ export async function start(dataDir: string, options: Partial<ServerOptions> = {
     listen: server.listen,
     as: (name: string) => createHarnessClient({ baseUrl, fetch: browser(cookieOf(name)) }),
     /** With a token, as an agent or a page of another website. */
-    with: (token: string) => createHarnessClient({ baseUrl, token }),
+    with: (token: string) =>
+      createHarnessClient({ baseUrl, token, fetch: (url, init) => fetch(url, init) }),
     /** Cuts every open connection, as a proxy or a train tunnel would. */
     cut: () => "closeAllConnections" in http && http.closeAllConnections(),
     async stop() {
@@ -82,21 +84,28 @@ export async function start(dataDir: string, options: Partial<ServerOptions> = {
 }
 
 export let folder: string;
-/** Of this test alone. In this process, or on the server in TEST_DATABASE_URL. Outlives a restart. */
+/** Empty for each test. In this process, or on the server in TEST_DATABASE_URL. Outlives a restart. */
 export let db: Database;
 let removeDatabase: () => Promise<void>;
 export let server: Awaited<ReturnType<typeof start>>;
-beforeEach(async () => {
-  folder = await mkdtemp(join(tmpdir(), "harness-server-"));
+beforeAll(async () => {
   const { url, remove } = await testDatabase();
   removeDatabase = remove;
   db = await openDatabase({ url });
+});
+afterAll(async () => {
+  await db.close();
+  await removeDatabase();
+});
+const empty = (one: Database) =>
+  one.run("TRUNCATE conversations, events, bindings, images, secrets, files, files_unused");
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), "harness-server-"));
   server = await start(folder);
 });
 afterEach(async () => {
   await server.stop();
-  await db.close();
-  await removeDatabase();
+  await empty(db);
   await rm(folder, { recursive: true, force: true });
 });
 

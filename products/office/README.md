@@ -135,7 +135,7 @@ pnpm check:format
 pnpm test packages/core
 ```
 
-See [Contributing](CONTRIBUTING.md) for the full `pnpm check` environment and pull request process. The [documentation index](docs/README.md) covers architecture and design decisions. Historical reports use the [original revision IDs](docs/coverage/revisions.csv).
+See [Contributing](CONTRIBUTING.md) for the full `pnpm check` environment and pull request process. The [documentation index](docs/README.md) covers architecture and design decisions.
 
 [Get help](SUPPORT.md) · [Report a security issue privately](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
 

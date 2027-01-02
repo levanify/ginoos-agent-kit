@@ -43,7 +43,7 @@ If the user removed the connection or an admin revoked the permit, the call stop
 | MCP | `/mcp` | Agent Kit, or agents connected directly to one product |
 | HTTP | `/v1` (`/api` in Kanban) | Your own code (except Sites, which is MCP-only) |
 
-See the [full SDK reference](/reference/sdks/) for every endpoint and tool.
+The README of each product lists its endpoints. An agent sees every tool when it connects.
 
 ## Integration steps
 

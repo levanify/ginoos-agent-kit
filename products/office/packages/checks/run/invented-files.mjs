@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { profile } from '../factory/closed/profile.ts'
+import { profile } from '../factory/sandbox.ts'
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
 const { values } = parseArgs({

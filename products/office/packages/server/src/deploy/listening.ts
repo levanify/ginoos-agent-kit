@@ -8,7 +8,7 @@ import type { HttpDoor } from '../http/http-door.ts'
 import type { Rooms } from '../live/rooms.ts'
 import { answerOf, aside } from '../store/db/running.ts'
 import { asItCame, type DiskRefused } from '../store/db/trouble.ts'
-import { every } from './timers.ts'
+import { after, every } from './timers.ts'
 import { only, requestFrom, sendBack } from './web-requests.ts'
 
 const mostUnanswered = 3
@@ -47,7 +47,8 @@ export const listenOn = (
   Effect.gen(function* () {
     const open = new Map<WebSocket, Open>(),
       { report } = rooms.world
-    let pending = 0
+    let pending = 0,
+      isClosing = false
     const handle = Effect.fn('handle')(function* (
       incoming: IncomingMessage,
       outgoing: ServerResponse,
@@ -72,6 +73,8 @@ export const listenOn = (
         pending += 1
         outgoing.once('close', () => {
           pending -= 1
+          if (isClosing && pending > 0) server.closeIdleConnections()
+          else if (isClosing) server.closeAllConnections()
         })
         const failed = (error: unknown): void => {
           if (outgoing.destroyed || outgoing.writableEnded) return
@@ -160,10 +163,16 @@ export const listenOn = (
         stop()
         for (const line of open.keys()) line.terminate()
         sockets.close()
+        isClosing = true
+        const cut = (): void => {
+            server.closeAllConnections()
+          },
+          waitNoLonger = after(report, limits.seconds.toFinish * 1_000, cut)
         server.close(() => {
+          waitNoLonger()
           resume(Effect.void)
         })
-        server.closeAllConnections()
+        if (pending === 0) cut()
       }),
     }
   })

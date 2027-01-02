@@ -10,7 +10,11 @@ const MOVED = {
   "integrate/architecture": "integrate/how-it-fits",
   "integrate/implementation": "project/history",
   "integrate/managed": "integrate/kit",
-  "reference/tools": "reference/sdks/",
+  "reference/tools": "reference/api",
+  "reference/sdks/index": "sdks/",
+  ...Object.fromEntries(
+    SDKS.map((id) => [`reference/sdks/${id}`, id === "kit" ? "integrate/kit" : `sdks/${id}`]),
+  ),
 };
 const sdk = (id: Id) => ({ text: nameOf(id), link: `/sdks/${id}` });
 const base = SITE.pathname;
@@ -56,12 +60,6 @@ const MENU = [
       { text: "Settings and ports", link: "/reference/settings" },
       { text: "HTTP and MCP basics", link: "/reference/api" },
       { text: "Glossary", link: "/reference/words" },
-      {
-        text: "Full SDK reference",
-        link: "/reference/sdks/",
-        collapsed: true,
-        items: SDKS.map((id) => ({ text: nameOf(id), link: `/reference/sdks/${id}` })),
-      },
     ],
   },
   {

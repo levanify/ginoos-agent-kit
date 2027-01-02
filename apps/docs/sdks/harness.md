@@ -2,7 +2,7 @@
 
 Run Claude, GPT, and Gemini in a single self-hosted conversation, each on its provider's official runtime. Your app gets one conversation model, one event stream, and one approval flow across all three.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness) · [v%harness%](%harness-release%) · Node 26 · server on port 4700, example chat on 4710 · [Full reference](/reference/sdks/harness)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness) · [v%harness%](%harness-release%) · Node 26 · server on port 4700, example chat on 4710
 
 **Use Harness when** you want an agentic chat inside your app without building an agent loop from scratch or locking into a single model provider.
 

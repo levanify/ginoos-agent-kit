@@ -1,5 +1,5 @@
 import { Invalid, mcpRoute, product, Respond, traceOf, type No } from '@agent-kit/product/effect'
-import { contractVersion, isRefusal, readAs, refuse, type Refusal } from '@office/core'
+import { actions, contractVersion, isRefusal, readAs, refuse, type Refusal } from '@office/core'
 import { Cause, Context, Effect, Result, Schema } from 'effect'
 import { jsonFrom } from '../access/json-from.ts'
 import { limits } from '../access/limits.data.ts'
@@ -66,11 +66,13 @@ const call = (doors: Doors) =>
       )
       return yield* unknown
     }
+    const ended = { isUnconfirmed: false }
     const reply = yield* perform(doors.desk, caller, name, input).pipe(
       Effect.catchCause((cause) =>
         Effect.sync(() => {
           const error = Cause.squash(cause)
           doors.report(error)
+          ended.isUnconfirmed = actions[name].kind !== 'reads'
           return refuse(
             doors.mayTryAgain(error) ? 'again' : 'server',
             'The outcome is unknown. Check the file and its history before retrying. Reuse a creation ID only with the same input.',
@@ -79,6 +81,7 @@ const call = (doors: Doors) =>
       ),
     )
     yield* reporting(doors.report)(doors.whoUses.called(key, name, 'mcp', contractVersion))
+    if (ended.isUnconfirmed && isRefusal(reply)) return { ...failedWith(reply), _meta: { kit: { unconfirmed: true } } }
     return isRefusal(reply) ? failedWith(reply) : { ...shown(reply), ...kitItems(name, reply, doors.types) }
   })
 

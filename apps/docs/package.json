@@ -18,9 +18,7 @@
     "build": "vitepress build",
     "film": "node scripts/film.ts",
     "preview": "vitepress preview",
-    "versions": "node scripts/versions.ts && node scripts/reference.ts --released && node scripts/benchmarks.ts",
-    "reference": "node scripts/reference.ts",
-    "texts": "node scripts/texts.ts",
+    "versions": "node scripts/versions.ts && node scripts/benchmarks.ts",
     "links": "node scripts/links.ts"
   },
   "devDependencies": {
