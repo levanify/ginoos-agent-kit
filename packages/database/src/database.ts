@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync } from "node:fs";
-import { rename, rm } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, openAsBlob } from "node:fs";
+import { rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   allowed,
   BUSY,
@@ -125,16 +127,29 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
 
 /** Making a new built-in database takes five times as long as copying one, and tests open many. */
 const made = new Map<string, Promise<Blob>>();
+/** One run of tests shares the copies of all its files in this folder. `@agent-kit/testing/own-temp` names it. */
+async function sharedCopy(key: string, make: () => Promise<Blob>): Promise<Blob> {
+  const folder = process.env.AGENT_KIT_TEST_COPIES;
+  if (!folder) return make();
+  const file = join(folder, createHash("sha256").update(key).digest("hex"));
+  if (!existsSync(file)) {
+    // Several may make it at the same moment. Each renames a complete one.
+    const unfinished = `${file}.${randomUUID()}`;
+    await writeFile(unfinished, (await make()).stream());
+    await rename(unfinished, file);
+  }
+  return openAsBlob(file);
+}
 async function inMemory(options: DatabaseOptions): Promise<Database> {
   const { start, extensions, longest, name, migrations } = options;
   if (start) return open(await builtIn(undefined, { start, extensions, longest }), options);
   const key = JSON.stringify([name, migrations, Object.keys(extensions ?? {})]);
   let copy = made.get(key);
   if (!copy) {
-    copy = (async () => {
+    copy = sharedCopy(key, async () => {
       const first = await open(await builtIn(undefined, { extensions, longest }), options);
       return first.copy().finally(() => first.close());
-    })();
+    });
     made.set(key, copy);
     copy.catch(() => made.delete(key));
   }
