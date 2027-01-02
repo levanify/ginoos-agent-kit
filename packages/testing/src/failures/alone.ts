@@ -32,11 +32,12 @@ export async function coldRead(t: Ending, tried: Tried) {
     );
     worked(action.name, answer);
     const written = statements.filter(({ rows, text }) => rows > 0 && !/^SELECT\b/i.test(text));
-    assert.deepEqual(
-      written.map(({ text }) => text),
-      [],
-      `${action.name} only reads, and it wrote.`,
-    );
+    if (!action.saves)
+      assert.deepEqual(
+        written.map(({ text }) => text),
+        [],
+        `${action.name} only reads, and it wrote.`,
+      );
     return placesOf(statements);
   };
   const things = new Map<string, Parameters<Stage["input"]>[1]>();

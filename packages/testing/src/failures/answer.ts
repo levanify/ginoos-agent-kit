@@ -91,6 +91,7 @@ export async function asked(
     : (/^(?:Refused|Error) \((\w+)\)/.exec(words)?.[1] ??
       [
         at(result, "structuredContent", "refused"),
+        ...[at(result, "structuredContent", "error", "refused"), at(error, "refused")],
         ...[at(body, "code"), at(error, "data", "code"), at(error, "code"), error],
         ...[at(result, "_meta", "error", "code"), at(refusal, "code"), at(refusal, "error")],
         at(refusal, "error", "code"),
@@ -104,6 +105,6 @@ export async function asked(
     isUnsure:
       at(result, "_meta", "kit", "unconfirmed") === true ||
       /may (have been|be) (saved|done)/i.test(text),
-    isBroken: !ok && (status >= 500 || /^(broken|internal|server_error|-32603)$/.test(code)),
+    isBroken: !ok && (status >= 500 || /^(broken|internal|server|server_error|-32603)$/.test(code)),
   };
 }

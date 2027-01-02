@@ -107,8 +107,11 @@ describe("what goes wrong one day", { concurrent: true }, () => {
 - `text` is another one each time. Make the ID of the change from it, so that the same text is the same change.
 - `again` has the codes with which the same change is refused the second time, and `behind` those for a change that came
   after another one. Without them, both have to work.
+- `comesRound` says how many milliseconds a server is watched that nobody asks anything, such as 3000 for one that looks
+  for work every two seconds. What it does by itself is no part of an action.
 - `remembers` says why a fresh server asks the database for more the first time, and `starts` why reading starts a program,
-  such as one that draws for everybody and then stays.
+  such as one that draws for everybody and then stays. `saves` says why reading writes something down, such as what an
+  agent was shown.
 - `apart` says why somebody of another organization is not refused when they send our IDs, such as `markRead` of messages,
   which finds only their own. That nothing of ours changed is tried all the same.
 - `losing.underWay` is for a product where another service decides who may do what, and is asked once per request. Once it

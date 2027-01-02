@@ -75,7 +75,8 @@ export class Stage {
   async learnIdle() {
     // It is still known after a restart.
     const isLong = !this.#knowsIdle && (await hasJobs(this.#url));
-    await this.tap.learnIdle(isLong ? IDLE_WITH_JOBS : IDLE);
+    const comesRound = (!this.#knowsIdle && this.#tried.comesRound) || IDLE;
+    await this.tap.learnIdle(isLong ? IDLE_WITH_JOBS : comesRound);
     this.#knowsIdle = true;
   }
   /** Starts the program once more on the same database. */

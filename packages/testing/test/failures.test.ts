@@ -97,6 +97,11 @@ test("coldRead, with a good server that says why it starts a program", options, 
   return run("coldRead", "starts a program to read", { actions: { ...tried.actions, read } });
 });
 
+test("coldRead, with a good server that says why reading saves something", options, () => {
+  const read = { ...(tried.actions.read as Reads), saves: "It writes down who looked." };
+  return run("coldRead", "writes when it reads", { actions: { ...tried.actions, read } });
+});
+
 test("refuse, with a good server that gives turns to changes and to rights", options, () =>
   run("refuse", "gives turns"),
 );

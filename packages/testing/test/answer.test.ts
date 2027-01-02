@@ -10,6 +10,10 @@ const refusals = {
     content: [{ type: "text", text: "No such fact here." }],
     structuredContent: { version: 1, refused: "not_found" },
   },
+  "in an error beside the text": {
+    content: [{ type: "text", text: "not_found: No such file here." }],
+    structuredContent: { error: { refused: "not_found", message: "No such file here." } },
+  },
 };
 for (const [where, said] of Object.entries(refusals))
   test(`reads the code of a refusal ${where}`, async (t) => {

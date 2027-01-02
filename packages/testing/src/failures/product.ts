@@ -39,8 +39,10 @@ export interface Reads {
   readonly remembers?: Reason;
   /** Why it starts a program, such as one that draws for everybody and then stays. */
   readonly starts?: Reason;
+  /** Why reading saves something, such as what an agent was shown, so that a change can be held against it. */
+  readonly saves?: Reason;
 }
-export interface Changes extends Omit<Reads, "input" | "remembers" | "starts"> {
+export interface Changes extends Omit<Reads, "input" | "remembers" | "starts" | "saves"> {
   /**
    * `text` is another one for each change. Put it where a person writes something, and make the ID of the change from
    * it, so that the same text is the same change. It may have at most 24 letters and digits.
@@ -97,6 +99,8 @@ export interface Tried {
   readonly queue: Queue | Reason;
   /** Fills an empty database as the last release left one. Or: why there is none. */
   readonly released: ((url: string) => Promise<unknown>) | Reason;
+  /** Milliseconds until all that the server does by itself came round once, if that is more than one second. */
+  readonly comesRound?: number;
   /** Milliseconds that work in the background may take, such as a job after a crash. A minute if left out. */
   readonly longestWork?: number;
   /** Whole tests, with the reason. */
