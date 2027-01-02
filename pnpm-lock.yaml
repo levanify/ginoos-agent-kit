@@ -124,12 +124,6 @@ importers:
         specifier: ^4.0.1
         version: 4.0.1
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
       '@levanify/harness-adapters':
         specifier: workspace:*
         version: link:../../products/harness/packages/harnesses

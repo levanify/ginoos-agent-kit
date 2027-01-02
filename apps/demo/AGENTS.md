@@ -21,58 +21,18 @@ It takes `ginoos-agent-kit` for a product whose pin names it, and the old checko
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `kit/src/folders.ts` | data | the list of products in their order |
-| `kit/src/kit.ts` | data | what somebody chose |
-| `kit/src/program.ts` | data | what is told about a program that is started |
-| `kit/src/options.ts` | data | the options of the command, and its help |
-| `kit/src/pins.ts` | data | the release of each SDK, from `kit/pins.json`, and where it is |
-| `kit/src/stop.ts` | data | what can go wrong, with what to do about it |
-| `kit/src/products.ts` | rules | the one list of products: what each is for, how it is built and started |
-| `kit/src/core.ts` | rules | how Agent Access and Kit are started |
-| `kit/src/chosen.ts` | rules | what follows from what somebody chose, and how `agent-kit.json` is read |
-| `kit/src/settings.ts` | settings | what the setup program is told from outside |
-| `kit/src/command.ts` | actions | what a command does: choose, change, start and stop |
-| `kit/src/run.ts` | start | runs a command that has something to do |
-| `kit/src/main.ts` | start | the start of the setup program, and what it answers at once |
-| `kit/src/` | services | one file for each thing the setup program does: files, ports, programs, SDKs, Agent Access, questions |
-| `server/api.ts` | data | what the page and the server say to each other |
-| `server/story/types.ts` | data | the steps of the tour, what they make, and how a tour is kept |
-| `server/story/site.ts` | data | the page for the committee that the tour drafts |
-| `server/places.ts` | rules | the ports and addresses of everything in the demo |
-| `server/story/report.ts` | rules | how the figures are read out of the annual report, and worked with |
-| `server/settings.ts` | settings | what the demo is told from outside |
-| `server/story/steps/` | actions | one file for each step of the tour, or for a few small ones |
-| `server/story/tour.ts` | actions | a tour: which steps run, and what is kept of them |
-| `server/actions.ts` | actions | what the page asks, and who may |
-| `server/app.ts` | edge | the page, its API and the chat over HTTP |
-| `server/runtime.ts` | runtime | what the demo is made of |
-| `server/main.ts` | start | the start of the demo |
-| `server/` | services | one file for each thing the demo does: what it starts, the first people, the proxies, Kit, Harness and the files of the page |
-| `web/types.ts` | data | the types that the page and the server share |
-| `web/names.ts` | data | the names of the steps |
-| `web/instructions.ts` | data | what every new chat tells its agent |
-| `web/state.ts` | rules | everything the page knows, what can happen to it, and what it can ask for |
-| `web/update.ts` | rules | what follows from what happened, without doing it |
-| `web/api.ts` | pages | how the page asks this server |
-| `web/client.ts` | pages | how the page asks the chat |
-| `web/commands.ts` | pages | how the page does what `update.ts` asks for |
-| `web/` | pages | the page of the demo, which draws the model |
-| `scripts/` | script | commands for who works on this |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `kit/src/folders.ts`, `kit/src/kit.ts`, `kit/src/program.ts`, `kit/src/options.ts` and 8 more | schemas, IDs and errors | data |
+| rules | `kit/src/products.ts`, `kit/src/core.ts`, `kit/src/chosen.ts`, `server/places.ts` and 3 more | product logic and calculations, as plain functions | rules, data |
+| settings | `kit/src/settings.ts`, `server/settings.ts` | what the program is told from outside, read once with Config | settings, data |
+| services | `kit/src/`, `server/` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | `kit/src/command.ts`, `server/story/steps/`, `server/story/tour.ts`, `server/actions.ts` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | `server/app.ts` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| pages | `web/api.ts`, `web/client.ts`, `web/commands.ts`, `web/` | what runs in a browser | pages, client, rules, data |
+| start, runtime | `kit/src/run.ts`, `kit/src/main.ts`, `server/runtime.ts`, `server/main.ts` | starts the program and puts all services together | everything |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| data | schemas, IDs and errors | data |
-| rules | product logic and calculations, as plain functions | rules, data |
-| settings | what the program is told from outside, read once with Config | settings, data |
-| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| start | starts the program and puts all services together | everything |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| pages | what runs in a browser | pages, client, rules, data |
-| script | tools for the people and agents who work here | everything |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 

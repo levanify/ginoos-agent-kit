@@ -9,11 +9,10 @@
     "node": ">=26"
   },
   "scripts": {
-    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm standard && oxfmt --check && pnpm lint && pnpm test",
     "standard": "node ../../scripts/standard.mjs",
-    "lint": "biome check --error-on-warnings .",
-    "format": "biome check --write .",
-    "typecheck": "effect-tsgo tsc -p .",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
     "test": "node --test --test-timeout=120000 \"test/*.test.ts\"",
     "test:installed": "pnpm kit:build && node --test test/installed/installed.test.ts",
     "test:package": "scripts/pack.sh ../../dist/files && pnpm build",
@@ -46,8 +45,6 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
     "@levanify/harness-adapters": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^26.6.12",
