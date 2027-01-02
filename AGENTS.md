@@ -18,7 +18,8 @@ pnpm build:packages                  # after a change in packages/: products imp
 ```
 
 - **Checks.** `scripts/changed.ts` finds the parts that a change can break, from the files and from who uses whom. CI runs their
-  `check`, and beside it the scripts in `JOBS` of that file, such as `test:browser` and `test:image`. What a job needs stands under
+  `check`, and beside it the scripts in `JOBS` of that file, such as `test:browser` and `test:image`. Whoever only uses shared code
+  that changed runs `check` and `test:postgres`, and the template runs everything. What a job needs stands under
   `ci` in the package.json. At night all of it runs, with the scripts called `nightly:…`. Two more look at the whole repository each
   time: `pnpm borders`, who uses whom, and `pnpm unused`, which files and exports nobody uses.
 - **Shared code.** A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
