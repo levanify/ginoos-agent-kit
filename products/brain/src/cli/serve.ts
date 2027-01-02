@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { layer as peopleLayer, People } from "@agent-access/client/effect";
 import { DocParser } from "@agent-doc-parser/client/effect";
 import { runProduct, serve } from "@agent-kit/product/effect/node";
-import { ConfigProvider, Console, Effect, Layer, Redacted, Schema } from "effect";
+import { ConfigProvider, Console, type Duration, Effect, Layer, Redacted, Schema } from "effect";
 import { Site } from "../actions/entering.js";
 import type { Settings } from "../config.js";
 import type { Models } from "../core/brain.js";
@@ -59,19 +59,30 @@ const modelsOf = Effect.fnUntraced(function* (set: Settings) {
   } satisfies Models;
 });
 
-export function start(set: Settings, words: Typed): void {
+/** What a program knows that starts this server itself, as the failure tests do. */
+export interface Given {
+  /** Who people are. Left out: the settings say it. */
+  readonly people?: Layer.Layer<People>;
+  /** How often upkeep looks for brains with something new. */
+  readonly every?: Duration.Input;
+  /** Called once it answers. */
+  readonly up?: () => void;
+}
+export function start(set: Settings, words: Typed, given: Given = {}): void {
   const host = hostOf(set, words),
     origin = originOf(set, words);
   const around = Effect.gen(function* () {
-    const key = yield* ownerKey(set, host);
+    const key = given.people ? null : yield* ownerKey(set, host);
     const models = yield* modelsOf(set);
-    const people = peopleLayer(projectOf(origin)).pipe(
-      Layer.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ ...set.people, ...(key && { OWNER_KEY: key }) }),
+    const people =
+      given.people ??
+      peopleLayer(projectOf(origin)).pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({ ...set.people, ...(key && { OWNER_KEY: key }) }),
+          ),
         ),
-      ),
-    );
+      );
     const site = Layer.effect(
       Site,
       Effect.map(People, (who) => ({
@@ -104,7 +115,8 @@ export function start(set: Settings, words: Typed): void {
       yield* Console.log(
         `Brain server on ${origin}${key ? `\n  owner key  ${key}   (to sign in, kept in ${ownerKeyIn(set.home)})` : ""}\n  agents     ${origin}/mcp\n  model      ${models.organiser?.name ?? models.labeller?.name ?? "none: everything can be searched. For labels or facts, set AGENT_BRAIN_LLM."}${models.labeller && models.organiser ? `\n  labels     ${models.labeller.name}` : ""}\n  originals  ${models.files.name}\n  parser     ${set.localOcr ? `local OCR ${set.localOcr}` : (set.parser?.url ?? "none: scans and pictures are kept, without their text. Set AGENT_DOC_PARSER_URL.")}`,
       );
-      yield* Effect.forkScoped(upkeep(models));
+      yield* Effect.forkScoped(upkeep(models, undefined, given.every));
+      given.up?.();
       return yield* Effect.never;
     }).pipe(Effect.scoped, Effect.provide(services));
   });

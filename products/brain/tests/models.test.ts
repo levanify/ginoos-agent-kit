@@ -1,7 +1,12 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { must } from "@agent-kit/testing";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { Effect, Fiber, Result } from "effect";
+import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
+import * as own from "../src/core/models.js";
 import type { Db } from "../src/index.js";
 import { embedderFrom, organiserFrom } from "../src/index.js";
 import { newBrain, testDb } from "./helpers.js";
@@ -194,5 +199,44 @@ it.each([
     const calls = asked.length - before;
     expect(calls).toBeLessThan(5);
     expect((await brain.overview()).model).toMatchObject({ calls, tokens: calls * 900 });
+  },
+);
+
+/** Writes who it is and who its child is, and answers nothing. */
+const STUBBORN = `
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+child.on("spawn", () => writeFileSync(process.argv[2], JSON.stringify([process.pid, child.pid])));
+process.on("SIGTERM", () => {});
+setInterval(() => {}, 1000);
+`;
+const isAlive = (pid: number) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+it.skipIf(process.platform === "win32")(
+  "ends a program that answers for a model, and all that it started, when nobody waits for it any more",
+  async () => {
+    const folder = mkdtempSync(join(tmpdir(), "ab-model-"));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    const [program, told] = [join(folder, "stubborn.mjs"), join(folder, "pids.json")];
+    writeFileSync(program, STUBBORN);
+    const model = Result.getOrThrow(
+      own.organiserFrom(`command:${process.execPath} ${program} ${told}`),
+    );
+    const ask = { system: "Read.", user: "Kestrel sells cranes.", schema: {} };
+    const reading = Effect.runFork(must(model).complete(ask));
+    await expect.poll(() => existsSync(told)).toBe(true);
+    const pids = JSON.parse(readFileSync(told, "utf8")) as number[];
+    onTestFinished(() => {
+      for (const pid of pids.filter(isAlive)) process.kill(pid, "SIGKILL");
+    });
+    expect(pids.map(isAlive)).toEqual([true, true]);
+    await Effect.runPromise(Fiber.interrupt(reading));
+    await expect.poll(() => pids.map(isAlive), { timeout: 5000 }).toEqual([false, false]);
   },
 );

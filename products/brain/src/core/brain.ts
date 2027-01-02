@@ -59,7 +59,7 @@ import {
   removeClaim,
 } from "./claims.js";
 import { correctClaim, type Correction } from "./correct.js";
-import { InBrain, inBrain, isOfDatabase, reasonOf } from "./db.js";
+import { afterSaving, InBrain, inBrain, isOfDatabase, reasonOf } from "./db.js";
 import { embedPending } from "./embed.js";
 import { describe, groups, mergedInto, separate } from "./entities.js";
 import { everything } from "./every.js";
@@ -276,7 +276,7 @@ export function brainFor(models: Models, caller: Caller) {
             "No model is set that can label. Whoever runs this server can set AGENT_BRAIN_LLM, or AGENT_BRAIN_LABEL.",
         });
       yield* turn(brainId, to);
-      yield* within(note(me, "switched"));
+      yield* afterSaving(within(note(me, "switched")));
     }),
   );
 
@@ -716,13 +716,13 @@ export function brainFor(models: Models, caller: Caller) {
         yield* need("owner");
         const term = yield* checked(TermInput, raw);
         yield* within(addTerm(term));
-        const { facts, labels } = yield* switchesOf(brainId);
+        const { facts, labels } = yield* afterSaving(switchesOf(brainId));
         if (
           labels === null &&
           labellerNow() &&
           (term.of === "topic" || (term.of === "entity" && !facts))
         )
-          yield* turned({ labels: true });
+          yield* afterSaving(turned({ labels: true }));
       }),
     ),
     turn: turned,
