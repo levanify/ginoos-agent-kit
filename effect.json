@@ -58,6 +58,20 @@
                 "@effect/vitest"
               ]
             }
+          },
+          {
+            "include": ["products/access/packages/client/**/*"],
+            "options": {
+              "allowedUnstableApis": [
+                "effect/http",
+                "effect/reactivity",
+                "effect/testing",
+                "@effect/atom-react",
+                "@effect/platform-bun",
+                "@effect/platform-node",
+                "@effect/vitest"
+              ]
+            }
           }
         ]
       }

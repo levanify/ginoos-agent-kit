@@ -9,7 +9,7 @@
 import { importsIn, strip } from "./imports.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, resolve } from "node:path";
+import { dirname, join, posix, relative, resolve } from "node:path";
 
 const root = resolve(process.argv.slice(2).find((word) => !word.startsWith("--")) ?? ".");
 const at = (path) => join(root, path);
@@ -242,7 +242,7 @@ if (isNew) {
   for (const [path, manifest] of manifests)
     for (const name of ["@biomejs/biome", "prettier", "eslint"]) if ({ ...manifest.dependencies, ...manifest.devDependencies }[name]) report("lint", path, `Remove ${name}. oxlint and oxfmt at the top do its work.`);
   const now = jsonc(read(lintSettings));
-  for (const key of Object.keys(now)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
+  for (const key of Object.keys(now)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "settings", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
   for (const rule of newWay.looseIn(now, topRules)) report("lint", lintSettings, `Do not loosen ${rule}. Write another way, or silence one line with the reason.`);
   if (!isInside) {
     const before = onMain(lintSettings) === undefined ? {} : jsonc(onMain(OXLINT) ?? "{}");
@@ -749,7 +749,7 @@ const table = () => {
 };
 const flat = (text) => text.replace(/-{3,}/g, "---").replace(/[ \t]+/g, " ").replace(/\n\s*\n/g, "\n").trim();
 /** What the new tools read: the linter, and the compiler for the unstable parts of Effect. Each with what has to be in it. */
-const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), ownEdge, isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))) } : undefined;
+const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), isPlain, skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), wrapping: isInside ? newWay.wrappingIn(relative(top, root).replaceAll("\\", "/")) : [], ownEdge, isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))) } : undefined;
 const made = places ? [[lintSettings, newWay.settingsFor(topRules, places, jsonc(read(lintSettings)), !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", newWay.EFFECT]])] : [];
 if (process.argv.includes("--write") && settings.map && !problems.some(([rule]) => rule === "map")) {
   // A short list stands on one line, as formatters write it.
