@@ -1,7 +1,6 @@
 {
   "$schema": "../../node_modules/oxlint/configuration_schema.json",
   "extends": ["../../.oxlintrc.json"],
-  "jsPlugins": ["./lint/plugin.ts"],
   "ignorePatterns": [
     "**/vendor/**",
     "**/dist/**",
@@ -12,6 +11,7 @@
     "**/*.generated.*",
     "**/*.data.*"
   ],
+  "jsPlugins": ["./lint/plugin.ts"],
   "rules": {
     "eslint/no-restricted-imports": [
       "error",
@@ -36,7 +36,7 @@
   },
   "overrides": [
     {
-      "files": ["evals/**", "examples/**", "scripts/**"],
+      "files": ["evals/**", "examples/**", "lint/**", "scripts/**"],
       "rules": {
         "effecttsgo/abort-controller-in-effect": "off",
         "effecttsgo/any-unknown-in-error-context": "off",
