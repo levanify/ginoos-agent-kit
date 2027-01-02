@@ -6,6 +6,7 @@ export default tests({
     // Set for the tests of each night, and to write down anew what the schemas are.
     keep: ["PAIRS", "RECORD"],
   },
+  failures: ["packages/server/test/failures/*.test.ts"],
   // On the page that `pnpm build` made.
   browser: ["app/e2e/*.test.ts"],
 });

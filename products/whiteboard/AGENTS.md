@@ -7,6 +7,7 @@ A board that people and agents change at the same time. The same edits run in th
 ```sh
 pnpm dev            # http://localhost:4400
 pnpm check          # the standard, lint, types, texts and tests
+pnpm test:failures  # what goes wrong with every server one day, with each action. Needs TEST_DATABASE_URL
 pnpm test:browser   # builds the page and uses it in a real browser. CI runs it too
 pnpm test:package   # packs what a release attaches, and starts it
 pnpm test:image     # builds the image and uses it. Needs Docker
