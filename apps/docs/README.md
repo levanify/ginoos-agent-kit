@@ -26,6 +26,6 @@ pnpm versions
 pnpm check
 ```
 
-`pnpm versions` looks up the latest release of each SDK on GitHub, updates `versions.json`, and regenerates the pages in `reference/sdks/`. All other pages pull their version numbers from `versions.json`.
+`pnpm versions` looks up the latest release of each SDK on GitHub, and updates `versions.json`. All other pages pull their version numbers from `versions.json`.
 
 License: Apache-2.0.

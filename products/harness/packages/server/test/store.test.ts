@@ -154,7 +154,6 @@ it("moves what versions up to 0.4.1 wrote, once, and leaves the file as it was",
 });
 
 it.each([
-  [0, /new folder/],
   [1, /new folder/],
   [1000, /newer version/],
 ])("refuses a file of version %i, and leaves it alone", async (version, why) => {

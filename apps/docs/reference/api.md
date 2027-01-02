@@ -1,6 +1,6 @@
 # HTTP and MCP basics
 
-Here's what stays consistent across every product—and where individual SDKs differ. For every endpoint and tool name, browse the [full SDK reference](/reference/sdks/).
+Here's what stays consistent across every product—and where individual SDKs differ. The README of each product lists its endpoints, and every MCP server lists its tools to whoever connects.
 
 ## Authenticating requests
 

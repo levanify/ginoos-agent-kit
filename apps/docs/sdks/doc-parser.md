@@ -2,7 +2,7 @@
 
 Extracts clean, structured text from PDFs (preserving layout and tables), scanned pages, photos of documents, and Office files—ready for models and search indexes. Powered by [Docling](https://docling.ai) running locally on your own hardware.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser) · [v%doc-parser%](%doc-parser-release%) · Docker (~8 GB RAM) · port 5001 · [Full reference](/reference/sdks/doc-parser)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser) · [v%doc-parser%](%doc-parser-release%) · Docker (~8 GB RAM) · port 5001
 
 **Use Doc Parser when** you need reliable text extraction from uploaded files. It is completely stateless and stores nothing.
 

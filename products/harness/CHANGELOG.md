@@ -15,6 +15,8 @@ If you build the image yourself, do it at the top of that repository: `docker bu
   answer, ask again with the same one, and you get the conversation that is there.
 - **Sending again starts no second turn.** A message can have an `id` too. When you get no answer, send the same message
   again: you get the turn that it has, also when that has ended.
+- `limits.ownerCheckMs` says how often the server looks whether whoever has a turn or a stream may still have it. It stays
+  ten seconds.
 - Commands that Claude Code leaves running end with their session, on Linux. On a Mac they still go on.
 - Old files are removed every hour, also after a round that went wrong. Before, such a round was the last one.
 - When a server answers an error with `null` as its JSON, the client says what the status was. It crashed before.

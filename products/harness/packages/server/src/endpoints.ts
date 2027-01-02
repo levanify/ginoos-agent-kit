@@ -122,7 +122,7 @@ export const answer = ({ id }: Conversation, request: string, given: Answer) =>
 export const follow = (
   conversation: Conversation,
   after: number,
-  { origin, request }: { origin: string; request: Request },
+  { origin, request, everyMs }: { origin: string; request: Request; everyMs: number | undefined },
 ) =>
   Effect.map(Engine, (engine) => ({
     events: Stream.map(engine.events(conversation.id, after), (event) => ({
@@ -130,5 +130,5 @@ export const follow = (
       // Where to go on from, which only what is stored has.
       ...(isLogEvent(event) && { id: String(event.seq) }),
     })),
-    shut: untilShut(origin, request, conversation),
+    shut: untilShut(origin, request, conversation, everyMs),
   }));

@@ -22,7 +22,8 @@ Read `docs/design.md` for the reasons, and `docs/extending.md` before you add a 
 On a Mac, the tests leave out the labs' own programs, because those may open the user's keychain. Run them with
 `pnpm test:sandbox`. Set `HARNESS_TEST_KEYCHAIN=1` to run them outside Docker only when the person whose keychain it is has said so.
 The tests of the server use a Postgres that is built in. With `TEST_DATABASE_URL=postgres://...` they use a server, where calls
-really run at the same moment, so do that after a change to `store.ts` or `vault.ts`. CI does both: `pnpm test:postgres`.
+really run at the same moment, so do that after a change to `store.ts` or `vault.ts`. CI does both: `pnpm test:postgres` runs those
+that ask something else of a server.
 
 The browser tests use Google Chrome, or the browser that `CHROMIUM` names. `RUNS=50` tries 50 times as many random cases.
 At night CI runs `nightly:random`, with many more of them, and `nightly:sandbox`: what depends on the moment, such as stopping a
@@ -64,8 +65,6 @@ What each file holds stands in `map` of `standard.json`.
 | A setting of the server                   | `packages/server/src/main.ts`, `.env.example`      | `packages/server/test/main.test.ts`                          |
 | The browser client and its hooks          | `packages/client/src/`                             | `packages/server/test/client.test.ts`, `examples/chat/test/` |
 
-Every endpoint, exported function and command is in `catalogue.json`.
-
 ## Rules
 
 | Rule                                                                                              | Enforced by                                             |
@@ -83,8 +82,7 @@ Every endpoint, exported function and command is in `catalogue.json`.
 | Agent Access hears of every call of an agent, with ids and no text                                | `endpoints.test.ts`                                     |
 | No real key reaches a harness, its files or a reply                                               | `conformance.ts`, `gateway.test.ts`, `server.test.ts`   |
 | A released step of the database never changes                                                     | `store.test.ts` with their hashes                       |
-| Every endpoint, exported function and command is in the catalogue                                 | `repository.test.ts` with `catalogue.json`              |
-| One version everywhere, with an entry in `CHANGELOG.md`                                           | `repository.test.ts`                                    |
+| One version in every package                                                                      | `pnpm borders` at the top                               |
 
 ## Judgment
 

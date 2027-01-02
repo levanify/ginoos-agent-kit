@@ -1,6 +1,6 @@
 import { mkdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { must, run } from './closed/programs.ts'
+import { must, run } from './runtime/programs.ts'
 
 const samples: readonly (readonly [folder: string, repository: string, commit: string])[] = [
     ['apache-poi', 'https://github.com/apache/poi.git', '3069f50e36db917fa2e92bdf0e3f00b2717c7be4'],

@@ -7,10 +7,10 @@ Most changes in Agent Kit are written by AI agents, and no human reviews every s
 | Stage | What happens | Typical time |
 | --- | --- | --- |
 | **Local development** | One command, `pnpm check`, verifies whether a change is ready | A few minutes |
-| **Pull request** | GitHub Actions runs the same check, and tests of the packages and containers, for everything that the change can break | Under 10 minutes |
+| **Pull request** | GitHub Actions runs the same check, and the tests on Postgres and in the browser, for every product that the change can break | A few minutes |
 | **Rule guard** | Checks the PR against the rules on `main`—a PR cannot weaken the checks that judge it | Seconds |
 | **Merge** | Blocked until every check passes, including for the owners of the repository | |
-| **Nightly suite** | Slow, exhaustive tests: thousands of randomized cases, legacy database upgrades, full browser runs, and cross-product workflows | Minutes (a few hours for Office) |
+| **Nightly suite** | Everything that takes long: packages and containers, servers that are killed at every step, thousands of randomized cases, legacy database upgrades, full browser runs, and cross-product workflows | Minutes (a few hours for Office) |
 | **Release** | GitHub builds release artifacts from the git tag and publishes them with checksums | Minutes |
 
 ## What `pnpm check` verifies
@@ -18,7 +18,6 @@ Most changes in Agent Kit are written by AI agents, and no human reviews every s
 1. **Repository standard.** Every product meets the same [baseline rules](https://github.com/levanify/ginoos-agent-kit/blob/main/scripts/standard.mjs): an `AGENTS.md` guide, small files, strict TypeScript, no skipped tests, and expiration dates on every exception. In the products written with Effect, each file also has one kind, such as rules or services, and may only import what that kind allows.
 2. **Types and linting.** Unhandled errors, floating promises, and circular imports fail the build.
 3. **Black-box tests.** Tests exercise the real surfaces users rely on—the web UI, HTTP API, and MCP tools—rather than internal implementation details.
-4. **Contract catalog.** `catalogue.json` lists every tool, endpoint, exported function, and CLI command alongside the tests that cover it. Adding anything untested fails the check. See the [full SDK reference](/reference/sdks/).
 
 ## What the test suite covers
 

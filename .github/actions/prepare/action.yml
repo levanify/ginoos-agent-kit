@@ -53,3 +53,5 @@ runs:
       uses: ./products/office/.github/actions/engine
     - if: contains(inputs.needs, 'samples')
       uses: ./products/office/.github/actions/samples
+    - if: contains(inputs.needs, 'pages')
+      uses: ./products/office/.github/actions/pages

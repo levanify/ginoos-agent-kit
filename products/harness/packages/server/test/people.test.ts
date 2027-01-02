@@ -1,8 +1,33 @@
 import { hostApp, signHostPerson } from "@agent-access/client";
+import { until } from "@agent-kit/testing";
 import { createHarnessClient } from "@levanify/harness-client";
 import { describe, expect, it, vi } from "vitest";
 import { postgresStore, projectOf } from "../src/index.ts";
-import { cookies, db, follow, key, model, ORIGIN, people, restart, server } from "./support.ts";
+import {
+  type Client,
+  cookies,
+  db,
+  follow,
+  key,
+  model,
+  ORIGIN,
+  people,
+  restart,
+  server,
+} from "./support.ts";
+
+/** What somebody gets next who has opened the events of a conversation. */
+async function following(client: Client, id: string) {
+  const asked = vi.spyOn(globalThis, "fetch");
+  const stream = client.events(id).next();
+  await until(() =>
+    asked.mock.settledResults.some(
+      ({ type, value }) => type === "fulfilled" && value.ok && value.url.includes("/events"),
+    ),
+  );
+  asked.mockRestore();
+  return { stream };
+}
 
 describe("people, organizations and agents", () => {
   const acme = () => {
@@ -70,12 +95,8 @@ describe("people, organizations and agents", () => {
   it("cuts off whoever follows a conversation once they may not see it", async () => {
     const { one, mia } = acme();
     const { id } = await server.as("mia").createConversation({ organization: one });
-    vi.useFakeTimers({ toFake: ["setInterval"] });
-    const stream = server.as("mia").events(id).next();
-    await expect.poll(() => vi.getTimerCount()).toBeGreaterThan(0);
+    const { stream } = await following(server.as("mia"), id);
     people.leave(mia.id, one);
-    await vi.advanceTimersByTimeAsync(10_000);
-    vi.useRealTimers();
     await expect(stream).rejects.toMatchObject({ status: 404 });
   });
 
@@ -89,12 +110,8 @@ describe("people, organizations and agents", () => {
     await restart({ people: { ...people, agent } });
     const client = server.with(people.allow(ada.id, { organization: null, scopes }));
     const { id } = await client.createConversation();
-    vi.useFakeTimers({ toFake: ["setInterval"] });
-    const stream = client.events(id).next();
-    await expect.poll(() => vi.getTimerCount()).toBeGreaterThan(0);
+    const { stream } = await following(client, id);
     scopes = ["write"];
-    await vi.advanceTimersByTimeAsync(10_000);
-    vi.useRealTimers();
     await expect(stream).rejects.toMatchObject({ status: 403 });
   });
 
@@ -105,21 +122,15 @@ describe("people, organizations and agents", () => {
       const client = server.as("mia");
       await client.putKey(key);
       const { id } = await client.createConversation({ organization: one });
-      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-      try {
-        await client.send(id, { model, text: "ask" });
-        await follow(client, id, "request.opened");
-        if (how === "is removed") people.remove(mia.id);
-        else people.leave(mia.id, one);
-        // They cannot stop it themselves any more.
-        await expect(client.interrupt(id)).rejects.toThrow();
-        await vi.advanceTimersByTimeAsync(10_000);
-        await server.engine.idle(id);
-        const log = await postgresStore(db).readLog(id, 0);
-        expect(log.at(-1)).toMatchObject({ type: "turn.ended", result: { status: "failed" } });
-      } finally {
-        vi.useRealTimers();
-      }
+      await client.send(id, { model, text: "ask" });
+      await follow(client, id, "request.opened");
+      if (how === "is removed") people.remove(mia.id);
+      else people.leave(mia.id, one);
+      // They cannot stop it themselves any more.
+      await expect(client.interrupt(id)).rejects.toThrow();
+      await server.engine.idle(id);
+      const log = await postgresStore(db).readLog(id, 0);
+      expect(log.at(-1)).toMatchObject({ type: "turn.ended", result: { status: "failed" } });
     },
   );
 
@@ -141,25 +152,28 @@ describe("people, organizations and agents", () => {
             }
           : null,
     };
-    await restart({ people: hostApp({ ...signIn, ...(listed && { directory }) }) });
+    const host = hostApp({ ...signIn, ...(listed && { directory }) });
+    let looks = 0;
+    const identity: typeof host.identity = (person) => {
+      looks++;
+      return host.identity(person);
+    };
+    await restart({ people: { ...host, identity } });
     const client = server.with(await signHostPerson(secret, ORIGIN, ann));
     await client.putKey(key);
     const { id } = await client.createConversation();
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    try {
-      await client.send(id, { model, text: "ask" });
-      const request = (await follow(client, id, "request.opened")).at(-1);
-      if (request?.type !== "request.opened") throw new Error();
-      there = false;
-      await vi.advanceTimersByTimeAsync(20_000);
-      if (how === "goes on")
-        await client.answer(id, request.request.id, { type: "approval", decision: "allow" });
-      expect((await follow(client, id, "turn.ended")).at(-1)).toMatchObject({
-        result: { status: how === "goes on" ? "completed" : "failed" },
-      });
-    } finally {
-      vi.useRealTimers();
+    await client.send(id, { model, text: "ask" });
+    const request = (await follow(client, id, "request.opened")).at(-1);
+    if (request?.type !== "request.opened") throw new Error();
+    there = false;
+    if (how === "goes on") {
+      const before = looks;
+      await until(() => looks >= before + 2);
+      await client.answer(id, request.request.id, { type: "approval", decision: "allow" });
     }
+    expect((await follow(client, id, "turn.ended")).at(-1)).toMatchObject({
+      result: { status: how === "goes on" ? "completed" : "failed" },
+    });
   });
 
   it("signs in people of the app it is part of, also from the app's own pages", async () => {

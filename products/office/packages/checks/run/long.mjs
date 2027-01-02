@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { transformSync } from 'rolldown/utils'
 import { findRuns, listRuns } from '../src/long-runs/all-runs.ts'
 import { makeShorter, playChain } from '../src/long-runs/frame.ts'
 import { isKnown } from '../src/long-runs/known-faults.ts'
@@ -11,6 +14,15 @@ import { isKnown } from '../src/long-runs/known-faults.ts'
 // `sheet`, `deck`, `doc`, `chart`, `merge`, `model` and `server` mean every run of that group. Without a run it lists them.
 // A fault of docs/known-gaps.md is counted as known, and not as wrong, only in its own chain, and only while it says the same. Played with --only it is wrong.
 // --night takes a day and begins at a seed of its own, 10,000 after that of the day before, so that each night plays new chains.
+// The runs called `server` play the real connection of the browser. It shares a module with parts of the page, and Node reads no .tsx by itself.
+registerHooks({
+  load: (url, context, next) => {
+    if (!url.endsWith('.tsx')) return next(url, context)
+    const { code, errors } = transformSync(url, readFileSync(fileURLToPath(url), 'utf8'))
+    if (errors.length > 0) throw errors[0]
+    return { format: 'module', source: code, shortCircuit: true }
+  },
+})
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { film } from "../.vitepress/theme/film.ts";
-import { root } from "./catalogue.ts";
+import { root } from "./places.ts";
 
 const sum = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const path = join(root, "public", film.src);

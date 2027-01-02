@@ -53,7 +53,7 @@ const FILES: Record<string, string> = {
   "CLAUDE.md": "Read [AGENTS.md](AGENTS.md).\n",
   "pnpm-lock.yaml": "\n",
   ".gitignore": "node_modules\n",
-  "standard.json": JSON.stringify({ catalogue: "Only an example.", map: MAP }),
+  "standard.json": JSON.stringify({ map: MAP }),
   "tsconfig.json": JSON.stringify({
     ...{ extends: "./effect.json", include: ["src", "public", "tests"] },
     compilerOptions: {

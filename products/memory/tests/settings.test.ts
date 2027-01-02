@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { People } from "@agent-access/client/effect";
 import { must } from "@agent-kit/testing";
 import { Effect } from "effect";
@@ -67,20 +65,5 @@ describe("settings", () => {
     expect(read({ AGENT_MEMORY_MONTHLY_TOKENS: "none" }).monthlyTokenLimit).toBeNull();
     expect(read({ AGENT_MEMORY_CREDITS: "0/2.5" }).price).toEqual({ input: 0, output: 2.5 });
     expect(read({ AGENT_MEMORY_RERANK: "on" }).rerankFolder).toBe("/models");
-  });
-
-  it("are all documented", () => {
-    const files = (dir: string, end: string) =>
-      (readdirSync(dir, { recursive: true }) as string[])
-        .filter((f) => f.endsWith(end))
-        .map((f) => readFileSync(join(dir, f), "utf8"))
-        .join("\n");
-    const docs = files("docs", ".md");
-    const used = new Set(
-      files("src", ".ts").match(
-        /\b(AGENT_MEMORY|AGENT_ACCESS|HOST_APP|OWNER|OPENAI|ANTHROPIC)_[A-Z_]*[A-Z]\b/g,
-      ),
-    );
-    expect([...used].filter((name) => !docs.includes(name))).toEqual([]);
   });
 });

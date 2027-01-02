@@ -2,7 +2,7 @@
 
 A shared knowledge base for your team. Feed it emails, meeting notes, and documents, and any agent can query it and cite the original sources.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/brain) · [v%brain%](%brain-release%) · Node 26 · port 4747 · [Full reference](/reference/sdks/brain)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/brain) · [v%brain%](%brain-release%) · Node 26 · port 4747
 
 **Use Brain when** answers are scattered across documents, threads, and inboxes. For personal context that agents learn about one individual, use [Memory](./memory).
 

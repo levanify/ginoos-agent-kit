@@ -81,4 +81,4 @@ export const eitherOr: readonly (readonly string[])[] = [
   ['c:crosses', 'c:crossesAt'],
   ['c:style', 'mc:AlternateContent'],
 ]
-export const besideDeleted: ReadonlySet<string> = new Set(['c:idx', 'c:delete', 'c:dLbl*', 'c:extLst'])
+export const besideDeleted: ReadonlySet<string> = new Set(['c:idx', 'c:delete', 'c:dLbl', 'c:extLst'])
