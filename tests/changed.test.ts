@@ -5,6 +5,7 @@ import {
   affected,
   type Change,
   type Hit,
+  inBoth,
   JOBS,
   jobs,
   type Lock,
@@ -151,22 +152,31 @@ test("a change in Kit checks Kit", () => {
 });
 test("a change in what runs everything runs everything, also in a file that nobody thought of", () => {
   for (const path of [
-    ".github/workflows/ci.yml",
+    ".github/workflows/parts.yml",
+    ".github/actions/prepare/action.yml",
     ".node-version",
     "pnpm-workspace.yaml",
     "pnpm-lock.yaml",
     "package.json",
     "tsconfig.json",
-    "scripts/changed.ts",
     "scripts/deploy.mjs",
     "lint/rules.js",
     ".npmrc",
   ])
     assert.deepEqual(hit([path]), EVERYTHING, path);
-  assert.deepEqual(why(".github/workflows/ci.yml"), {
+  assert.deepEqual(why(".github/workflows/parts.yml"), {
     ...Object.fromEntries(EVERYTHING.map((part) => [part, "tests"])),
     ".": "rules",
   });
+});
+test("a change in the plan of the jobs checks Kit, whose tests read it, and no product", () => {
+  for (const path of [
+    ".github/workflows/ci.yml",
+    ".github/workflows/nightly.yml",
+    ".github/dependabot.yml",
+    "scripts/changed.ts",
+  ])
+    assert.deepEqual(why(path), { ".": "rules" }, path);
 });
 test("a change in what judges the code runs only `check` of everything", () => {
   for (const path of [
@@ -265,6 +275,14 @@ test("a new version in the lockfile checks only whoever gets it", () => {
 const all = { why: "", only: "all" } as const;
 const names = (packages: Packages, part: string, only: Hit["only"] = "all", isNight = false) =>
   jobs(packages, [[part, { why: "", only }]], isNight).map(({ name }) => name);
+test("after a merge only what both sides can break is tested again", () => {
+  const both = (one: string[], other: string[]) => [...inBoth(hits(one), hits(other)).keys()];
+  assert.deepEqual(both(["products/crm/src/a.ts"], ["products/mail/src/a.ts"]), []);
+  assert.deepEqual(both(["products/crm/src/a.ts"], []), []);
+  assert.deepEqual(both(["products/crm/src/a.ts"], ["packages/database/src/a.ts"]), [
+    "products/crm",
+  ]);
+});
 test("each part has the jobs that it has scripts for, and `check` comes first", () => {
   assert.deepEqual(
     jobs(now, [

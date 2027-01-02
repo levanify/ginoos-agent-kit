@@ -4,6 +4,7 @@
  *   pnpm check:changed                     runs `check` of each part whose own files differ from origin/main
  *   node scripts/changed.ts --list        only names them, each with the reason
  *   node scripts/changed.ts --jobs        the jobs for CI, as JSON. With --all for every part, with --nightly for the night
+ *                                        On `main`, MERGED names the branch of a merge, and only what both sides changed has jobs
  *   node scripts/changed.ts --lost        the jobs that `main` has and this change would take away. CI refuses them
  * A part says what it can do by the names of its scripts, see JOBS, and what these need under `ci` in its package.json.
  */
@@ -83,6 +84,9 @@ const JUDGES =
   /^scripts\/((standard|imports|borders|parts|bench)\.\w+$|lint\/)|^\.ox(lint|fmt)rc\.json$/;
 /** The same for one part. */
 const OWN_JUDGES = /^(standard|\.oxlintrc|\.oxfmtrc)\.json$/;
+/** What decides which jobs run, and not how. Jobs run as `parts.yml` and `actions/` say, and those count for everybody. */
+const PLANS =
+  /^\.github\/(workflows\/(?!parts\.yml)|ISSUE_TEMPLATE\/|[^/]+$)|^scripts\/changed\.ts$/;
 /** Words and pictures about the code. `check` reads some of them. In these folders they are part of the program. */
 const WORDS =
   /^(?!(.*\/)?(src|assets|skills|plugins?|web|app|public)\/).*(\.(md|png|jpe?g|svg|gif)|(^|\/)LICENSE)$/;
@@ -170,6 +174,7 @@ export function affected({ files, now, before = now, locks, manifests, workspace
       else add(".", path);
     } else if (KITS.test(path))
       add(".", path, WORDS.test(path) ? "check" : PACKING.test(path) ? "packed" : "own");
+    else if (PLANS.test(path)) add(".", path, "rules");
     else {
       everyone(path, JUDGES.test(path) ? "check" : "tests");
       add(".", path, "rules");
@@ -213,6 +218,10 @@ function used(lock: Lock, part: string) {
   );
   return [...settings, ...resolutions.sort()].join("\n");
 }
+
+/** What both sides of a merge can break. Each side was tested before, so only these can be different together. */
+export const inBoth = (one: Map<string, Hit>, other: Map<string, Hit>) =>
+  new Map([...one].filter(([part]) => other.has(part)));
 
 export interface Run {
   /** What the list of jobs on GitHub shows. */
@@ -318,35 +327,38 @@ if (import.meta.main) {
         );
       process.exit(gone.length ? 1 : 0);
     }
-    const base = git("merge-base", main, "HEAD").trim();
-    const before = packagesAt(base);
-    // Without `--no-renames` git names only the new place of a file that moved.
-    const files = git("diff", "--name-only", "--no-renames", "-z", base)
-      .split("\0")
-      .filter(Boolean);
-    files.push(
-      ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean),
-    );
-    const both = <T>(path: string, read: (text: string) => T): [T, T] => [
-      read(git("show", `${base}:${path}`)),
-      read(existsSync(path) ? readFileSync(path, "utf8") : "{}"),
-    ];
     // Only here, so that the judge can run `--lost` without an install.
     const { parse } = await import("yaml");
-    found = affected({
-      files,
-      now,
-      before,
-      ...(files.includes("pnpm-lock.yaml") && {
-        locks: both("pnpm-lock.yaml", (text): Lock => parse(text)),
-      }),
-      ...(files.includes("package.json") && {
-        manifests: both("package.json", (text): Manifest => JSON.parse(text)),
-      }),
-      ...(files.includes("pnpm-workspace.yaml") && {
-        workspaces: both("pnpm-workspace.yaml", (text): object => parse(text)),
-      }),
-    });
+    const since = (commit: string) => {
+      const base = git("merge-base", commit, "HEAD").trim();
+      // Without `--no-renames` git names only the new place of a file that moved.
+      const files = git("diff", "--name-only", "--no-renames", "-z", base)
+        .split("\0")
+        .filter(Boolean);
+      files.push(
+        ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean),
+      );
+      const both = <T>(path: string, read: (text: string) => T): [T, T] => [
+        read(git("show", `${base}:${path}`)),
+        read(existsSync(path) ? readFileSync(path, "utf8") : "{}"),
+      ];
+      return affected({
+        files,
+        now,
+        before: packagesAt(base),
+        ...(files.includes("pnpm-lock.yaml") && {
+          locks: both("pnpm-lock.yaml", (text): Lock => parse(text)),
+        }),
+        ...(files.includes("package.json") && {
+          manifests: both("package.json", (text): Manifest => JSON.parse(text)),
+        }),
+        ...(files.includes("pnpm-workspace.yaml") && {
+          workspaces: both("pnpm-workspace.yaml", (text): object => parse(text)),
+        }),
+      });
+    };
+    found = since(main);
+    if (process.env.MERGED) found = inBoth(found, since(process.env.MERGED));
   }
   if (has("--jobs")) console.log(JSON.stringify(jobs(now, found, has("--nightly"))));
   else {
