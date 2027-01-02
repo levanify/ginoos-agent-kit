@@ -1,7 +1,7 @@
 {
   "access": {
-    "version": "0.6.0",
-    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "version": "0.6.1",
+    "commit": "e62a4c8c50f5c5bfb4f9c5a30e6807bf84a350ca",
     "repository": "miso-agent-stack"
   },
   "brain": {
@@ -20,8 +20,8 @@
     "repository": "miso-agent-stack"
   },
   "harness": {
-    "version": "0.7.0",
-    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "version": "0.8.0",
+    "commit": "e62a4c8c50f5c5bfb4f9c5a30e6807bf84a350ca",
     "repository": "miso-agent-stack"
   },
   "kanban": {
@@ -30,12 +30,13 @@
     "repository": "miso-agent-stack"
   },
   "kit": {
-    "version": "0.3.1",
-    "commit": "d461a77d10b6cbf06996d1dce2c50c3a977a4b7f"
+    "version": "0.4.0",
+    "commit": "e894b966e0d9cdea9ed57a6cf0e019c3fab3ceb6",
+    "repository": "miso-agent-stack"
   },
   "memory": {
-    "version": "0.12.0",
-    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "version": "0.12.1",
+    "commit": "e62a4c8c50f5c5bfb4f9c5a30e6807bf84a350ca",
     "repository": "miso-agent-stack"
   },
   "office": {
@@ -48,8 +49,8 @@
     }
   },
   "sites": {
-    "version": "0.8.0",
-    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "version": "0.8.1",
+    "commit": "e62a4c8c50f5c5bfb4f9c5a30e6807bf84a350ca",
     "repository": "miso-agent-stack"
   },
   "tables": {
