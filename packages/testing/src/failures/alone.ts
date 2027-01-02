@@ -49,7 +49,8 @@ export async function coldRead(t: Ending, tried: Tried) {
     const processes = stage.running.left().length;
     const thing = things.get(action.name) ?? {};
     const cold = await look(action, thing);
-    assert.equal(stage.running.left().length, processes, `${action.name} started a program.`);
+    if (!action.starts)
+      assert.equal(stage.running.left().length, processes, `${action.name} started a program.`);
     const warm = await look(action, thing);
     if (!action.remembers)
       assert.equal(

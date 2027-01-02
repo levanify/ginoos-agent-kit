@@ -67,6 +67,10 @@ function reasonsOf({
       `a fresh server that is asked ${name}`,
       typeof example === "object" && "remembers" in example ? example.remembers : undefined,
     ]),
+    ...Object.entries(actions).map(([name, example]): [string, unknown] => [
+      `a program that ${name} starts`,
+      typeof example === "object" && "starts" in example ? example.starts : undefined,
+    ]),
     ["what the first use saves", firstUse?.why],
     ["losing a right", losing],
     ["a program that does not stop", programs],
