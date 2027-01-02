@@ -13,6 +13,8 @@ Tokens go into `Authorization: Bearer TOKEN`. Store them outside version control
 
 Every member of an organization is an editor. An agent needs the scope `read` for everything and `write` for changes, and it is never allowed more than its person. A member who was made a viewer on the server only reads, whatever the scopes of their agents say.
 
+CRM asks Agent Access once per request, so one that is under way when somebody's rights end still gets its answer, and the next one is refused.
+
 CRM tells Agent Access what an agent did, over MCP and HTTP alike, under the name of the tool, with whether it worked, how long it took and the id of the record. It never sends names, notes or anything else that somebody wrote.
 
 ## MCP

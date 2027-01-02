@@ -1,6 +1,6 @@
 /** What the server refuses, and the bytes it sends. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { bearer, origin, setup } from "./support.ts";
 
 test("malformed requests, other origins and input limits", async (t) => {
@@ -42,7 +42,9 @@ test("script-like text stays inert in a HyperFrames composition", async (t) => {
     scenes: [{ text, seconds: 3 }],
     overlays: [{ text: "Act I", start: 0, seconds: 2 }],
   });
-  const preview = await app.request("/api/videos/" + id + "/preview", { headers: { cookie: alice.cookie } });
+  const preview = await app.request("/api/videos/" + id + "/preview", {
+    headers: { cookie: alice.cookie },
+  });
   const html = await preview.text();
   assert.ok(html.includes("&lt;script&gt;") && !html.includes("<script>alert"));
   assert.match(html, /data-track-index="1"/);
@@ -65,7 +67,11 @@ test("a player can ask for a part of a file", async (t) => {
     const part = await get(range);
     assert.equal(part.status, 206);
     assert.equal(part.headers.get("content-range"), content);
-    assert.equal(part.headers.get("content-length"), String(expected.length), "A browser shows the progress");
+    assert.equal(
+      part.headers.get("content-length"),
+      String(expected.length),
+      "A browser shows the progress",
+    );
     assert.deepEqual([...new Uint8Array(await part.arrayBuffer())], expected);
   }
   assert.equal((await get("")).status, 200, "An empty one asks for no part");
@@ -82,7 +88,11 @@ test("a browser gets every module of Studio, without types and without packages 
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type") ?? "", /javascript/);
     for (const [, name = ""] of (await response.text()).matchAll(/(?:from|import) "([^"]+)"/g)) {
-      assert.match(name, /^\.\//, `${path} loads ${name}. Use \`import type\`, or ask the server in api.ts.`);
+      assert.match(
+        name,
+        /^\.\//,
+        `${path} loads ${name}. Use \`import type\`, or ask the server in api.ts.`,
+      );
       seen.add(new URL(name, origin + path).pathname);
     }
   }

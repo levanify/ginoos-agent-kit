@@ -1,7 +1,8 @@
 /** Media and films in a bucket instead of the database. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { actor, atEnd, cutOf, database, listening, openStore, sameFile } from "./services.ts";
+import { atEnd, listening } from "@agent-kit/testing";
+import { test } from "vitest";
+import { actor, cutOf, database, openStore, sameFile } from "./services.ts";
 
 test("films and media can be in a bucket, and an edit or a refused file leaves nothing there for long", async (t) => {
   const objects = new Map<string, Uint8Array>();
@@ -23,8 +24,17 @@ test("films and media can be in a bucket, and an edit or a refused file leaves n
   atEnd(t, () => store.close());
 
   const alice = actor("Alice");
-  const { id } = await store.create(alice, cutOf({ title: "Test", scenes: [{ text: "A", seconds: 3 }] }));
-  const sound = { name: "cue.wav", type: "audio/wav" as const, duration: 1, hasAudio: true, bytes: 2 };
+  const { id } = await store.create(
+    alice,
+    cutOf({ title: "Test", scenes: [{ text: "A", seconds: 3 }] }),
+  );
+  const sound = {
+    name: "cue.wav",
+    type: "audio/wav" as const,
+    duration: 1,
+    hasAudio: true,
+    bytes: 2,
+  };
   const add = (bytes: Uint8Array, key: string) =>
     store.add(alice, id, { ...sound, id: crypto.randomUUID() }, bytes, key);
   const kept = await add(Uint8Array.of(1, 2), "one");
@@ -40,8 +50,11 @@ test("films and media can be in a bucket, and an edit or a refused file leaves n
   assert.equal(await store.sweep(), 0, "Not before a day is over");
   assert.equal(objects.size, 3);
   sameFile(await store.asset(alice, id, kept.id), Uint8Array.of(1, 2));
-  await assert.rejects(store.add(actor("Bob"), id, { ...sound, id: crypto.randomUUID() }, Uint8Array.of(8)), {
-    status: 404,
-  });
+  await assert.rejects(
+    store.add(actor("Bob"), id, { ...sound, id: crypto.randomUUID() }, Uint8Array.of(8)),
+    {
+      status: 404,
+    },
+  );
   assert.equal(objects.size, 3, "A stranger sends nothing there");
 });

@@ -1,14 +1,14 @@
 /** Captions that come in and go out as SRT and WebVTT. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { Result } from "effect";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import * as model from "../src/cut.ts";
 import { parseCaptions, serializeCaptions } from "../src/subtitles.ts";
 import { takes } from "./services.ts";
-import { NIGHT } from "./support.ts";
+import { runs } from "./support.ts";
 
-const many = { numRuns: NIGHT ? 20_000 : 500 };
+const many = runs(500);
 const captionsOf = (text: string) => Result.getOrThrow(parseCaptions(text));
 test("captions keep their words and times through SRT and WebVTT", async () => {
   const words = fc

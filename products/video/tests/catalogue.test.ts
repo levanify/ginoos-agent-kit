@@ -1,9 +1,8 @@
 /**
- * catalogue.json lists everything that others can call, with the tests that fail when it breaks. Here it is compared
- * with what the code offers. `pnpm standard` at the top checks that the tests exist.
+ * catalogue.json lists everything that others can call, and here it is compared with what the code offers.
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import catalogue from "../catalogue.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
 import { createClient } from "../src/client.ts";
@@ -11,9 +10,9 @@ import { origin, setup } from "./support.ts";
 
 const same = (kind: keyof typeof catalogue, found: string[]) =>
   assert.deepEqual(
-    Object.keys(catalogue[kind]).sort(),
+    [...catalogue[kind]].sort(),
     [...new Set(found)].sort(),
-    `List it under ${kind} in catalogue.json, with a test that fails when it breaks`,
+    `List it under ${kind} in catalogue.json, and write a test that fails when it breaks`,
   );
 
 test("every tool, panel and address is in the catalogue", async (t) => {
@@ -38,7 +37,9 @@ test("every tool, panel and address is in the catalogue", async (t) => {
 test("every export of the package, method of the client and command is in the catalogue", async () => {
   const exported = await Promise.all(
     Object.entries(manifest.exports).map(async ([path, file]) =>
-      Object.keys(await import("../" + file)).map((name) => manifest.name + path.slice(1) + " " + name),
+      Object.keys(await import("../" + file)).map(
+        (name) => manifest.name + path.slice(1) + " " + name,
+      ),
     ),
   );
   const methods = Object.keys(createClient({ origin, token: "" }));
@@ -47,7 +48,9 @@ test("every export of the package, method of the client and command is in the ca
     ...methods.map((name) => `${manifest.name} createClient().${name}`),
   ]);
   // The other scripts are for work on this repository.
-  const commands = Object.entries(manifest.scripts).filter(([, run]) => /^node (src|examples)\//.test(run));
+  const commands = Object.entries(manifest.scripts).filter(([, run]) =>
+    /^node (src|examples)\//.test(run),
+  );
   same(
     "commands",
     commands.map(([name]) => "pnpm " + name),

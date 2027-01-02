@@ -26,7 +26,11 @@ export interface Timing {
 }
 
 /** The page that HyperFrames plays and films. The times of its clips come beside it. */
-export function pageOf(v: Video, media: readonly Media[], base = ""): { html: string; timing: Timing[] } {
+export function pageOf(
+  v: Video,
+  media: readonly Media[],
+  base = "",
+): { html: string; timing: Timing[] } {
   const clips: string[] = [];
   const timing: Timing[] = [];
   function attributes(start: number, seconds: number, trackIndex: number) {

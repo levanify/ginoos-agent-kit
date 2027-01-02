@@ -11,12 +11,15 @@ import { read } from "./programs.ts";
 import { Renders } from "./renders.ts";
 import { Store } from "./store.ts";
 
-export const denied = () => new NotAllowed({ message: "This connection cannot perform this action." });
+export const denied = () =>
+  new NotAllowed({ message: "This connection cannot perform this action." });
 /** Our own files are missing or broken. That is nothing that a caller can do something about. */
+// oxlint-disable-next-line kit/no-or-die -- These files come with Video, so without them it is installed wrongly.
 const ours = (error: ToolFailed) => Effect.die(error);
 
 export const downloadFilm = Effect.fnUntraced(function* (video: string, revision: number) {
-  return yield* (yield* Renders).film(yield* Actor, video, revision);
+  const who = yield* Actor;
+  return yield* (yield* Renders).film(who, video, revision);
 });
 
 interface Upload {
@@ -34,7 +37,8 @@ export const uploadMedia = Effect.fnUntraced(function* <E, R>(
   const who = yield* Actor;
   yield* store.access(who, video, "editor");
   const { name, type, bytes, operationKey } = yield* file;
-  return yield* store.add(who, video, yield* probe(bytes, name, type), bytes, operationKey);
+  const known = yield* probe(bytes, name, type);
+  return yield* store.add(who, video, known, bytes, operationKey);
 });
 
 /** The whole project, to go on with it in HyperFrames. */
@@ -70,7 +74,8 @@ export const previewPage = Effect.fnUntraced(
     const store = yield* Store;
     const who = yield* Actor;
     const cut = yield* store.read(who, video);
-    return yield* compose(cut, yield* store.assets(who, video), base);
+    const media = yield* store.assets(who, video);
+    return yield* compose(cut, media, base);
   },
   Effect.catchTag("ToolFailed", ours),
 );
@@ -82,8 +87,9 @@ export const sharedProject = Effect.fnUntraced(function* (video: string) {
   const { title } = yield* store.read(who, video);
   const { role, organization } = yield* store.access(who, video);
   if (!organization) return yield* denied();
+  const address = yield* Address;
   return {
-    ...{ name: title, url: Address.studio(yield* Address, video), organization, publicly: false },
+    ...{ name: title, url: Address.studio(address, video), organization, publicly: false },
     roles: role === "owner" ? ["viewer", "commenter", "editor"] : [],
     list: store.shares(who, video),
     put: (share, check) => store.share(who, video, share, check),

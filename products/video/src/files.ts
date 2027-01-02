@@ -1,5 +1,12 @@
 /** Bytes that go in or out of a project over HTTP. What fits in JSON is an action instead. */
-import { type Ask, type Handler, type No, type Refusal, recorded, traceOf } from "@agent-kit/product/effect";
+import {
+  type Ask,
+  type Handler,
+  type No,
+  type Refusal,
+  recorded,
+  traceOf,
+} from "@agent-kit/product/effect";
 import { type Context, Effect, Schema } from "effect";
 import { zipSync } from "fflate";
 import type { Actor } from "./actor.ts";
@@ -11,7 +18,10 @@ import { denied, downloadFilm, downloadSource, previewFile, uploadMedia } from "
 
 type Needs = Effect.Services<
   ReturnType<
-    typeof downloadFilm | typeof downloadSource | typeof previewFile | typeof uploadMedia<never, never>
+    | typeof downloadFilm
+    | typeof downloadSource
+    | typeof previewFile
+    | typeof uploadMedia<never, never>
   >
 >;
 export interface FileRoute {
@@ -40,16 +50,31 @@ function binary(bytes: Uint8Array, type: string, range: string | undefined) {
   if (!range) return sent(bytes, headers);
   const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
   // `bytes=-10` asks for the last 10.
-  const from = first ? Number(first) : last ? Math.max(0, bytes.length - Number(last)) : bytes.length;
+  const from = first
+    ? Number(first)
+    : last
+      ? Math.max(0, bytes.length - Number(last))
+      : bytes.length;
   const to = first && last ? Math.min(Number(last), bytes.length - 1) : bytes.length - 1;
   if (from > to)
-    return new Response(null, { status: 416, headers: { "content-range": `bytes */${bytes.length}` } });
+    return new Response(null, {
+      status: 416,
+      headers: { "content-range": `bytes */${bytes.length}` },
+    });
   headers.set("content-range", `bytes ${from}-${to}/${bytes.length}`);
   return sent(bytes.subarray(from, to + 1), headers, 206);
 }
 /** A part of the address or the query that has to be right. */
-const known = <S extends Schema.ConstraintDecoder<unknown>>(schema: S, given: unknown, message: string) =>
-  Effect.mapError(Schema.decodeUnknownEffect(schema)(given), () => new Invalid({ message }));
+const known = <S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  given: unknown,
+  message: string,
+) =>
+  Effect.catchTag(
+    Schema.decodeUnknownEffect(schema)(given),
+    "SchemaError",
+    () => new Invalid({ message }),
+  );
 
 export const fileRoutes: readonly FileRoute[] = [
   {
@@ -65,7 +90,8 @@ export const fileRoutes: readonly FileRoute[] = [
       const wrong = "Invalid ID or revision.";
       const id = yield* known(videoId, params.video, wrong);
       const at = yield* known(revision, Number(params.revision), wrong);
-      return binary(yield* downloadFilm(id, at), "video/mp4", header("range"));
+      const film = yield* downloadFilm(id, at);
+      return binary(film, "video/mp4", header("range"));
     }),
   },
   {
@@ -80,7 +106,10 @@ export const fileRoutes: readonly FileRoute[] = [
         parameter("name", text, "query"),
         parameter("operationKey", { ...text, maxLength: 128 }, "query", false),
       ],
-      requestBody: { required: true, content: { "video/mp4": {}, "audio/mpeg": {}, "audio/wav": {} } },
+      requestBody: {
+        required: true,
+        content: { "video/mp4": {}, "audio/mpeg": {}, "audio/wav": {} },
+      },
       responses: { 200: { description: "Imported media metadata and asset ID" } },
     },
     answer: Effect.fnUntraced(function* (ask) {
@@ -94,7 +123,8 @@ export const fileRoutes: readonly FileRoute[] = [
         const type = ask.header("content-type") ?? "";
         return { name, type, operationKey: key, bytes: yield* ask.bytes };
       });
-      return Response.json(yield* uploadMedia(ask.params.video ?? "", file));
+      const added = yield* uploadMedia(ask.params.video ?? "", file);
+      return Response.json(added);
     }),
   },
   {
@@ -104,7 +134,9 @@ export const fileRoutes: readonly FileRoute[] = [
     spec: {
       operationId: "download_source",
       parameters: [video],
-      responses: { 200: { description: "HyperFrames project", content: { "application/zip": {} } } },
+      responses: {
+        200: { description: "HyperFrames project", content: { "application/zip": {} } },
+      },
     },
     answer: Effect.fnUntraced(function* ({ params }) {
       const { revision, files } = yield* downloadSource(params.video ?? "");
@@ -128,7 +160,11 @@ export const fileRoutes: readonly FileRoute[] = [
       const file = yield* previewFile(params.video ?? "", params.file);
       if (!file) return new Response("404 Not Found", { status: 404 });
       // Our scripts are small, and are sent whole.
-      return binary(file.bytes, file.type, file.type === "text/javascript" ? undefined : header("range"));
+      return binary(
+        file.bytes,
+        file.type,
+        file.type === "text/javascript" ? undefined : header("range"),
+      );
     }),
   },
 ];

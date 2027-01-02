@@ -6,7 +6,8 @@ import { Config, Effect, Option } from "effect";
 
 /** Up to 0.3.0 it was the file video.sqlite. What was moved from there is in the folder beside it. */
 const usual = () =>
-  ["data/video.sqlite.postgres", "data/video.sqlite"].find((path) => existsSync(path)) ?? "data/video";
+  ["data/video.sqlite.postgres", "data/video.sqlite"].find((path) => existsSync(path)) ??
+  "data/video";
 
 const read = settings({
   port: Config.Port("PORT").pipe(Config.withDefault(4800)),
@@ -18,7 +19,15 @@ export const readSettings = Effect.gen(function* () {
   const { port, host, origin, place } = yield* read();
   const { url, pool, file } = yield* databaseSettings(Option.getOrUndefined(place) || usual());
   const address = Option.getOrElse(origin, () => `http://localhost:${port}`);
-  return { port, host, address, database: url, pool, sqliteFile: file, bucket: yield* bucketSettings };
+  return {
+    port,
+    host,
+    address,
+    database: url,
+    pool,
+    sqliteFile: file,
+    bucket: yield* bucketSettings,
+  };
 });
 
 const CHROMIUM = "/usr/bin/chromium";
