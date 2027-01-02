@@ -7,7 +7,7 @@ import { started } from "../running.ts";
 import { type Act, type Armed, type Place, placesOf, type Statement } from "../tap.ts";
 import { until } from "../until.ts";
 import type { Answer } from "./answer.ts";
-import type { Thing, Tried } from "./product.ts";
+import type { Thing, Tried, World } from "./product.ts";
 import {
   type Change,
   changes,
@@ -231,22 +231,33 @@ async function loses(tried: Tried, stage: Stage, actions: readonly (Reading | Ch
       losing.underWay || places.length > 0,
       `${name} asked the database for nothing. Say in \`keeps\` why that is right.`,
     );
-    for (const [at, place] of places.entries()) {
+    const taking = async (place: Place, from: World) => {
       const late = await ready();
       await stage.tap.quiet();
-      const { first } = await meanwhile(
+      const { first, isDone } = await meanwhile(
         (act) => stage.tap.arm(place, act),
         late.call,
         async () => {
-          await losing.take(stage.world, late.thing);
+          await losing.take(from, late.thing);
         },
         () => pause(TAKING),
       );
       await losing.restore?.(stage.world);
+      return { late, first, isDone };
+    };
+    let isTried = places.length === 0;
+    for (const [at, place] of places.entries()) {
+      let { late, first, isDone } = await taking(place, stage.world);
+      // In this server the one waits for the other. Another server does not know of that.
+      if (!isDone) ({ late, first, isDone } = await taking(place, await stage.neighbour()));
       const when = `while it waited at ${nameOf(place)}`;
+      // The database kept them in order, so the right ended after the change.
+      if (!isDone && first.ok) continue;
+      isTried = true;
       if (losing.underWay) await isLetIn(first, late, when, at === places.length - 1);
       else await isGone(first, late, when);
     }
+    assert(isTried, `The right to ${name} could never be taken away while it waited.`);
     if (losing.underWay) {
       const next = await ready();
       await losing.take(stage.world, next.thing);

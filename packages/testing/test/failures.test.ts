@@ -49,6 +49,7 @@ const MISTAKES: Readonly<Record<FailureName, Readonly<Record<string, RegExp>>>> 
     "knows no organizations": /read works for somebody of another organization/,
     "looks at rights too early": /read works for somebody who lost the right while it waited/,
     "looks at rights before the change": /append works for somebody who .* waited at `BEGIN`/,
+    "looks at rights before its turn": /append works for somebody who .* waited at `BEGIN`/,
   },
   secrets: {
     "logs addresses": /The log has a token of an address/,
@@ -83,6 +84,10 @@ describe("a good server passes, and each mistake is found", { ...options, concur
     });
   });
 });
+
+test("refuse, with a good server that gives turns to changes and to rights", options, () =>
+  run("refuse", "gives turns"),
+);
 
 test("what is left out has a reason, in the name of the test", () => {
   const all = failureTests(tried).map(({ name }) => name);

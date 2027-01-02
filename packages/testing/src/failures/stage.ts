@@ -53,6 +53,7 @@ export class Stage {
   readonly tap: Tap;
   running: Running;
   #knowsIdle = false;
+  #neighbour: Promise<World> | undefined;
   private constructor(t: Ending, tried: Tried, url: string, tap: Tap, running: Running) {
     this.#t = t;
     this.#url = url;
@@ -81,6 +82,15 @@ export class Stage {
   async restart() {
     const { program: file, env = {} } = this.#tried;
     this.running = await started(this.#t, { file, env, database: this.tap.url });
+  }
+
+  /** Another server on the same database, as when two of them run. Its statements are not held. */
+  neighbour(): Promise<World> {
+    const { program: file, env = {} } = this.#tried;
+    this.#neighbour ??= started(this.#t, { file, env, database: this.#url }).then((running) =>
+      worldOf(this.#tried, running),
+    );
+    return this.#neighbour;
   }
 
   get world(): World {
