@@ -4,9 +4,12 @@ import { Database } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import {
   type Changes,
+  FAILURES,
   failureTests,
   type Input,
+  type Losing,
   type Thing,
+  type Tried,
   type World,
 } from "@agent-kit/testing/failures";
 import { Effect, Layer } from "effect";
@@ -71,7 +74,7 @@ const aPerson = {
   input: ({ kind, id }: Thing) => ({ kind, id }),
 };
 
-const tests = failureTests({
+const tried: Tried = {
   program: new URL("program.ts", import.meta.url),
   database: testDatabase,
   actions: {
@@ -104,18 +107,9 @@ const tests = failureTests({
   losing: {
     // After `restore` they are a member again with their next request.
     give: ({ call, callers }) => call("crm_settings", {}, callers.losing),
-    // Agent Access decides, and CRM hears of it when somebody wants to give them a task.
-    async take({ ask, call, callers, tell }) {
-      const { value } = await call("crm_settings", {}, callers.losing);
-      await tell("leave");
-      const data = { name: "One", due: "2026-05-04", ownerId: value.me.id };
-      const answer = await ask("crm_create_task", {
-        key: crypto.randomUUID(),
-        data,
-      });
-      assert(!answer.ok);
-    },
+    take: ({ tell }) => tell("leave"),
     restore: ({ tell }) => tell("come"),
+    underWay: "Agent Access says who is a member, and is asked once per request.",
   },
   programs: "CRM starts no other programs.",
   queue: "CRM does everything while somebody waits for it.",
@@ -130,8 +124,25 @@ const tests = failureTests({
         ),
       ),
     ),
-});
+};
+/** CRM itself hears of it meanwhile, when somebody wants to give them a task. Then it looks again when it saves. */
+const known: Losing = {
+  give: ({ call, callers }) => call("crm_settings", {}, callers.losing),
+  async take({ ask, call, callers, tell }) {
+    const { value } = await call("crm_settings", {}, callers.losing);
+    await tell("leave");
+    const data = { name: "One", due: "2026-05-04", ownerId: value.me.id };
+    const answer = await ask("crm_create_task", { key: crypto.randomUUID(), data });
+    assert(!answer.ok);
+  },
+  restore: ({ tell }) => tell("come"),
+};
 // Each has a server and a database of its own, and mostly waits.
 describe("what goes wrong one day", { concurrent: true }, () => {
-  for (const { name, options, run } of tests) test(name, options, run);
+  for (const { name, options, run } of failureTests(tried)) test(name, options, run);
+  const [refuse] = failureTests({ ...tried, losing: known }).filter(
+    ({ name }) => name === FAILURES.refuse,
+  );
+  assert(refuse);
+  test(`${refuse.name}, and CRM has heard of it`, refuse.options, refuse.run);
 });
