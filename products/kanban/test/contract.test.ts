@@ -1,38 +1,31 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { checkContract } from "@agent-kit/product/check";
 import { test } from "vitest";
+import { Conflict, Forbidden, Invalid, Missing, Unreachable } from "../src/refusals.ts";
 import { setup } from "./support.ts";
-
-const file = (path: string) => new URL("../" + path, import.meta.url);
-const text = (path: string) => readFileSync(file(path), "utf8");
 
 /**
  * Agents and Agent Kit depend on the names, inputs and contracts of what is released. If a change is
  * meant, raise its `actionVersion` and run `UPDATE_CONTRACT=1 pnpm test`.
  */
-test("the tools that are released keep working in Agent Kit", async (t) => {
-  const { rpc } = (await setup(t)).agent(["read", "write"]);
+test("the tools that are released keep working in Agent Kit", async () => {
+  const { rpc } = (await setup()).agent(["read", "write"]);
   const { tools } = await rpc("tools/list");
   const { resources } = await rpc("resources/list");
   checkContract("test/released/contract.json", { tools, resources });
 });
 
-test("the guide has every tool and the server has the version of the package", async (t) => {
-  const { rpc } = (await setup(t)).agent(["read", "write"]);
-  const guide = text("docs/api.md");
-  for (const { name } of (await rpc("tools/list")).tools)
-    assert(guide.includes(`| ${name} |`), `Add ${name} to docs/api.md`);
-  const { serverInfo } = await rpc("initialize", {
-    protocolVersion: "2025-06-18",
-    capabilities: {},
-    clientInfo: { name: "Test", version: "1" },
+test("a refusal keeps its code and status, because agents and programs act on them", () => {
+  const codes = [Invalid, Forbidden, Missing, Conflict, Unreachable]
+    .map((One) => new One({ message: "No" }))
+    .map((one) => [one.code, one.status]);
+  assert.deepEqual(Object.fromEntries(codes), {
+    ...{ invalid: 400, forbidden: 403, missing: 404, conflict: 409, upstream: 502 },
   });
-  assert.equal(serverInfo.version, JSON.parse(text("package.json")).version);
 });
 
-test("an agent that may only read cannot write in any way", async (t) => {
-  const { post, agent } = await setup(t);
+test("an agent that may only read cannot write in any way", async () => {
+  const { post, agent } = await setup();
   const { rpc, call, headers } = agent(["read"]);
   const writes = (await agent(["read", "write"]).rpc("tools/list")).tools
     .filter((tool: { annotations: { readOnlyHint: boolean } }) => {

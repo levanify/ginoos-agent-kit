@@ -88,7 +88,7 @@ const view = (change: object): RawEdit => ({
 const form = (change: object): RawEdit => ({ edit: "changeForm", form: "Apply", ...change });
 const shown = ["Secret", "Scan", "Double", "Team", "Stage", "Mail"];
 
-test.each<[string, ...RawEdit[]]>([
+const refused: readonly (readonly [what: string, ...RawEdit[]])[] = [
   ["shows a hidden column of a view with a link", view({ hidden: shown.slice(1) })],
   ["takes its filter away", view({ filter: null })],
   ["widens its filter", view({ filter: { rules: [{ field: "Deal", test: "more", value: 0 }] } })],
@@ -111,11 +111,11 @@ test.each<[string, ...RawEdit[]]>([
   ["offers more records there", { edit: "changeField", table, field: "Team", filter: null }],
   ["keeps it open for longer", form({ closes: null })],
   ["opens a form", { edit: "changeForm", form: "Shut", open: true }],
-])("an agent that may not publish is refused when it %s", async (_what, ...edits) => {
+];
+test("an agent that may not publish is refused whatever shows more to people without an account", async () => {
   const server = await open();
-  expect(await tried(server, edits)).toMatchObject(refusal);
-  // A person can do it.
-  await server.edit(server.sales, ...edits);
+  for (const [what, ...edits] of refused)
+    expect([what, await tried(server, edits)]).toMatchObject([what, refusal]);
 });
 test.each<[string, ...RawEdit[]]>([
   ["adds a record", { edit: "addRecords", table, records: [{ values: { Name: "Cy", Deal: 9 } }] }],

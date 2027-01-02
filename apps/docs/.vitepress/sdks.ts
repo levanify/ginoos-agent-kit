@@ -1,6 +1,6 @@
 /** Everything that the site writes about. Its version is in versions.json, and nowhere else. */
 import versions from "../versions.json" with { type: "json" };
-import { REPOSITORY, SOURCE } from "./site.ts";
+import { REPOSITORY } from "./site.ts";
 
 export type Id = keyof typeof versions;
 /** What versions.json has of each. Without a repository, the release is in the old one of its own. */

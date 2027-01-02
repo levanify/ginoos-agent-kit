@@ -5,9 +5,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Done } from "@agent-access/client";
-import { type TestContext, test } from "vitest";
+import { test } from "vitest";
 import type { ToolName } from "../src/actions.ts";
-import { first, membersOf, organizations, rowsOf } from "./crew.ts";
+import { first, membersOf, once, organizations, rowsOf } from "./crew.ts";
 
 /** Records of Alex, at version 1. The deal is only for Alex. */
 type Prepared = Record<
@@ -151,8 +151,10 @@ const examples: Record<ToolName, Example> = {
 };
 const writes = (name: string) => /^(create|update|log)_/.test(name);
 
-async function prepare(t: TestContext) {
-  const world = await organizations(t);
+/** One CRM for all tests. Each has a team of its own, and people who are in no other. */
+const aCrm = once((t) => organizations(t));
+async function prepare() {
+  const world = await aCrm();
   const { access, agent, db } = world;
   const team = access.organization("Team");
   const [alex, pat] = [access.person("Alex", team), access.person("Pat", team)];
@@ -233,9 +235,9 @@ const codeOf = (reply: { _meta?: unknown }) =>
   (reply._meta as { error?: { code: string } } | undefined)?.error?.code;
 
 for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(examples)) {
-  test(`${name}: gives the same directly, through Kit and over HTTP`, async (t) => {
+  test(`${name}: gives the same directly, through Kit and over HTTP`, async () => {
     for (const way of ["direct", "kit"] as const) {
-      const world = await prepare(t);
+      const world = await prepare();
       const tool = way === "kit" ? name : `crm_${name}`;
       const reply = await world[way].call(tool, input(world.prepared));
       const text = first(reply.content).text;
@@ -245,15 +247,15 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(ex
       assert.deepEqual(JSON.parse(text), value);
     }
     if (!http) return;
-    const world = await prepare(t);
+    const world = await prepare();
     const given = input(world.prepared);
     const { status, value } = await world.http(http(world.prepared, given));
     assert.equal(status, 200, JSON.stringify(value));
     assert.partialDeepStrictEqual(value, gives(world.prepared));
   });
 
-  test(`${name}: needs the right scope, role and organization`, async (t) => {
-    const world = await prepare(t);
+  test(`${name}: needs the right scope, role and organization`, async () => {
+    const world = await prepare();
     const { access, agent, prepared, alex, pat, team, everything } = world;
     const given = input(prepared);
     const before = await everything();
@@ -284,8 +286,8 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(ex
     assert.equal((await reader.send("tools/list")).status, 401);
   });
 
-  test(`${name}: changes nothing when it is sent again`, async (t) => {
-    const { direct, prepared, everything } = await prepare(t);
+  test(`${name}: changes nothing when it is sent again, with another text or too late`, async () => {
+    const { direct, prepared, everything } = await prepare();
     const given = input(prepared);
     const before = await everything();
     const answer = await direct.call(`crm_${name}`, given);
@@ -293,22 +295,23 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(ex
     assert.equal(JSON.stringify(before) === JSON.stringify(once), !writes(name));
     assert.equal(first(once).length - first(before).length, adds);
     assert.deepEqual(await direct.call(`crm_${name}`, given), answer);
+    if (writes(name)) {
+      const field = name.startsWith("update_") ? "changes" : "data";
+      const other = {
+        ...given,
+        [field]: { ...(given[field] as object), notes: "Something else" },
+      };
+      assert.equal(codeOf(await direct.call(`crm_${name}`, other)), "key_reused");
+    }
+    if (name.startsWith("update_")) {
+      const late = { ...given, key: "late" };
+      assert.equal(codeOf(await direct.call(`crm_${name}`, late)), "stale");
+    }
     assert.deepEqual(await everything(), once);
   });
 
-  test(`${name}: refuses what it does not know`, async (t) => {
-    const { direct, prepared, everything } = await prepare(t);
-    const before = await everything();
-    const reply = await direct.call(`crm_${name}`, {
-      ...input(prepared),
-      surprise: true,
-    });
-    assert.equal(codeOf(reply), "invalid");
-    assert.deepEqual(await everything(), before);
-  });
-
-  test(`${name}: tells Agent Access that it was used, and nothing that somebody wrote`, async (t) => {
-    const { access, kit, prepared, alex, team } = await prepare(t);
+  test(`${name}: tells Agent Access that it was used, and nothing that somebody wrote`, async () => {
+    const { access, kit, prepared, alex, team } = await prepare();
     const trace = randomUUID();
     const given = input(prepared);
     access.actions.length = 0;
@@ -331,8 +334,8 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(ex
   });
 
   if (hidden)
-    test(`${name}: answers for a hidden record as for one that never was`, async (t) => {
-      const world = await prepare(t);
+    test(`${name}: answers for a hidden record as for one that never was`, async () => {
+      const world = await prepare();
       const { agent, pat, team, prepared, direct, everything } = world;
       const theirs = hidden(prepared);
       const never = hidden({ ...prepared, secret: randomUUID() });
@@ -344,36 +347,20 @@ for (const [name, { input, gives, http, hidden, adds = 0 }] of Object.entries(ex
       assert.deepEqual(await everything(), before);
       assert.equal((await direct.call(`crm_${name}`, theirs)).isError, false);
     });
-
-  if (writes(name))
-    test(`${name}: refuses a key that was used for something else`, async (t) => {
-      const { direct, prepared, everything } = await prepare(t);
-      const given = input(prepared);
-      await direct.call(`crm_${name}`, given);
-      const once = await everything();
-      const field = name.startsWith("update_") ? "changes" : "data";
-      const other = {
-        ...given,
-        [field]: { ...(given[field] as object), notes: "Something else" },
-      };
-      assert.equal(codeOf(await direct.call(`crm_${name}`, other)), "key_reused");
-      assert.deepEqual(await everything(), once);
-    });
-
-  if (name.startsWith("update_"))
-    test(`${name}: refuses an old version`, async (t) => {
-      const { direct, prepared, everything } = await prepare(t);
-      const given = input(prepared);
-      await direct.call(`crm_${name}`, given);
-      const once = await everything();
-      const late = { ...given, key: "late" };
-      assert.equal(codeOf(await direct.call(`crm_${name}`, late)), "stale");
-      assert.deepEqual(await everything(), once);
-    });
 }
 
-test("a call that CRM itself could not do is reported as failed", async (t) => {
-  const { access, kit, prepared, patsId } = await prepare(t);
+test("every tool refuses what it does not know", async () => {
+  const { direct, prepared, everything } = await prepare();
+  const before = await everything();
+  for (const [name, { input }] of Object.entries(examples)) {
+    const reply = await direct.call(`crm_${name}`, { ...input(prepared), surprise: true });
+    assert.equal(codeOf(reply), "invalid", name);
+  }
+  assert.deepEqual(await everything(), before);
+});
+
+test("a call that CRM itself could not do is reported as failed", async () => {
+  const { access, kit, prepared, patsId } = await prepare();
   const { call } = access;
   let calls = 0;
   access.call = ((...asked: Parameters<typeof call>) => {

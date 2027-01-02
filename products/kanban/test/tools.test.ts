@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { contractOf, itemsOf, type ToolLike } from "@agent-kit/product";
-import { describe, type TestContext, test } from "vitest";
+import { describe, test } from "vitest";
 import type { ToolName } from "../src/tools.ts";
 import { create, project, setup } from "./support.ts";
 
@@ -19,8 +19,8 @@ type Example = {
 const task = "WEB-1";
 
 /** Bob made a project with a task for Anna and another one, and commented on the first. The agents are Anna's. */
-async function prepare(t: TestContext) {
-  const w = await setup(t);
+async function prepare() {
+  const w = await setup();
   const { edits } = create(w.a.id);
   const comment = { type: "comment", task, body: "Look" };
   const second = { type: "create", fields: { title: "Second" } };
@@ -81,19 +81,13 @@ const examples: Record<ToolName, Example> = {
     }),
   },
   inbox: {
-    input: { before: 2 },
+    input: {},
     gives: ({ b }) => [
-      {
-        id: 1,
-        seen: false,
-        task,
-        title: "First",
-        reason: "assigned",
-        author: { id: b.id, name: "Bob" },
-      },
+      { seen: false, task, title: "First", reason: "comment", author: { id: b.id, name: "Bob" } },
+      { seen: false, task, title: "First", reason: "assigned", author: { id: b.id, name: "Bob" } },
     ],
   },
-  markRead: { input: { through: 1 }, gives: () => ({ updated: 1 }) },
+  markRead: { input: { through: 1_000_000 }, gives: () => ({ updated: 2 }) },
   project: {
     input: { project },
     gives: ({ b }) => ({
@@ -157,8 +151,8 @@ function part(value: unknown, like: unknown): unknown {
 
 describe("every tool gives the same over MCP and HTTP, to an agent and to its person", () => {
   for (const [name, { input, gives }] of each)
-    test(name, async (t) => {
-      const [first, second, third] = [await prepare(t), await prepare(t), await prepare(t)];
+    test(name, async () => {
+      const [first, second, third] = [await prepare(), await prepare(), await prepare()];
       const result = await first.agent(["read", "write"]).call(name, input);
       const text = JSON.parse(result.content[0].text);
       assert(!result.isError, result.content[0].text);
@@ -182,8 +176,8 @@ describe("every tool gives the same over MCP and HTTP, to an agent and to its pe
 
 describe("every tool is refused to whoever may not use it, and nothing changes", () => {
   for (const [name, { input }] of each)
-    test(name, async (t) => {
-      const p = await prepare(t);
+    test(name, async () => {
+      const p = await prepare();
       const before = await p.stored();
       const reader = p.agent(["read"]).headers;
       const writer = p.agent(["read", "write"]).headers;
@@ -217,8 +211,8 @@ describe("every tool is refused to whoever may not use it, and nothing changes",
     });
 });
 
-test("no tool or address shows or changes what another organization has", async (t) => {
-  const p = await prepare(t);
+test("no tool or address shows or changes what another organization has", async () => {
+  const p = await prepare();
   const before = await p.stored();
   // Anna is in both, and Carla only in the other one.
   const others = [p.a, p.c].map(({ cookie }) => ({
@@ -245,8 +239,8 @@ test("no tool or address shows or changes what another organization has", async 
 
 describe("every tool can be sent twice, and a write is done once", () => {
   for (const [name, { input }] of each)
-    test(name, async (t) => {
-      const p = await prepare(t);
+    test(name, async () => {
+      const p = await prepare();
       const { call } = p.agent(["read", "write"], { delegated: true });
       const before = await p.stored();
       const first = await call(name, input);
@@ -261,8 +255,8 @@ describe("every tool can be sent twice, and a write is done once", () => {
     });
 });
 
-test("every tool refuses what it does not take, and says so", async (t) => {
-  const p = await prepare(t);
+test("every tool refuses what it does not take, and says so", async () => {
+  const p = await prepare();
   const before = await p.stored();
   const { call } = p.agent(["read", "write"]);
   for (const [name, { input }] of each) {
@@ -282,8 +276,8 @@ test("every tool refuses what it does not take, and says so", async (t) => {
   assert.deepEqual(await p.stored(), before);
 });
 
-test("long lists come in parts", async (t) => {
-  const p = await prepare(t);
+test("long lists come in parts", async () => {
+  const p = await prepare();
   const { call } = p.agent(["read", "write"]);
   for (let i = 0; i < 60; i++)
     await call("commit", {
@@ -313,8 +307,8 @@ test("long lists come in parts", async (t) => {
   );
 });
 
-test("a search lists tasks without what can be long, and task has the rest", async (t) => {
-  const p = await prepare(t);
+test("a search lists tasks without what can be long, and task has the rest", async () => {
+  const p = await prepare();
   const { call } = p.agent(["read", "write"]);
   const long = {
     description: "Long ".repeat(1000),
@@ -340,8 +334,8 @@ test("a search lists tasks without what can be long, and task has the rest", asy
   assert.deepEqual(listed, rest);
 });
 
-test("every tool says in its contract what it does", async (t) => {
-  const p = await prepare(t);
+test("every tool says in its contract what it does", async () => {
+  const p = await prepare();
   const { rpc, call } = p.agent(["read", "write"]);
   const { tools }: { tools: ToolLike[] } = await rpc("tools/list");
   assert.deepEqual(tools.map(({ name }) => name).sort(), Object.keys(examples).sort());
@@ -365,8 +359,8 @@ test("every tool says in its contract what it does", async (t) => {
 describe("what an agent did is reported once, with IDs and without words", () => {
   const trace = "0b0e4d8e-2f0a-4a53-9a53-1f6f5a3b2c1d";
   for (const [name, { input, about }] of each)
-    test(name, async (t) => {
-      const p = await prepare(t);
+    test(name, async () => {
+      const p = await prepare();
       const { actions } = p.people;
       assert.equal(actions.length, 0, "Bob is a person");
       const ways = [

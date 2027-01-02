@@ -1,7 +1,7 @@
 import { tests } from "@agent-kit/testing/vitest";
 
 export default tests({
-  unit: ["test/*.test.ts"],
+  unit: { include: ["test/*.test.ts"], globalSetup: "test/template.ts" },
   failures: ["test/failures/*.test.ts"],
-  browser: ["test/browser/*.test.ts"],
+  browser: { include: ["test/browser/*.test.ts"], globalSetup: "test/template.ts" },
 });

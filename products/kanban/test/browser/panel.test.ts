@@ -8,7 +8,7 @@ import { chrome, newPage } from "./chrome.ts";
 
 /** The panel in a chat, on a project with one task. `prefix` is what Kit writes into its page. */
 async function panel(t: TestContext, { prefix = "", scopes = ["read", "write"] as Scope[] } = {}) {
-  const w = await setup(t);
+  const w = await setup();
   const writer = w.agent(["read", "write"], { delegated: !!prefix });
   const { rpc, call } = w.agent(scopes, { delegated: !!prefix });
   const commit = async (expectedRevision: number, ...edits: object[]) => {

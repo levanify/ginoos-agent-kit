@@ -5,6 +5,7 @@ import { Context, Effect, Schema } from "effect";
 import { expect, test } from "vitest";
 import { Agent } from "./actions/action.ts";
 import { actions } from "./actions/index.ts";
+import { refusals } from "./data/refusals.ts";
 import { stockroom } from "./stock.ts";
 
 const offered = actions.filter(({ kit }) => kit !== false);
@@ -148,4 +149,14 @@ test("Agent Kit can work with every tool, and a released one stays as it is or g
       "set_form_password(base, form, password)",
     ]
   `);
+});
+
+test("a refusal keeps its code and status, because agents and programs act on them", () => {
+  const codes = refusals
+    .map((One) => new One({ message: "No" }))
+    .map((one) => [one.code, one.status]);
+  expect(Object.fromEntries(codes)).toEqual({
+    ...{ invalid: 400, no_change: 400, signed_out: 401, needs_password: 401, not_allowed: 403 },
+    ...{ not_there: 404, changed_since: 409, too_large: 413, too_many: 429 },
+  });
 });

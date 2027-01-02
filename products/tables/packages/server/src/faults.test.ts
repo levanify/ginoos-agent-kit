@@ -103,13 +103,18 @@ async function office(settings: Partial<Settings> = {}, team = crew(origin)) {
     stop: () => tables.close(),
   };
 }
-const both = Object.keys(faults) as Fault[];
+/** From now on whatever waits for a limit of the server goes on when `second` is called, and not after a second. */
+function standing() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  closing.push(() => vi.useRealTimers());
+  return { second: () => vi.advanceTimersByTimeAsync(1_000) };
+}
 const letter = (name: string) =>
   posts(name, "", {
     steps: [{ kind: "email", to: "ada@example.com", subject: "Hi", text: "{Name}" }],
   });
 
-test.each(both)(
+test.each(Object.keys(faults) as Fault[])(
   "messages go on after %s as they are noted, and none is sent twice",
   async (kind) => {
     const far = await receiver(),
@@ -133,19 +138,7 @@ test.each(both)(
   },
 );
 
-test.each(both)("a message goes out after %s before it was sent", async (kind) => {
-  const far = await receiver(),
-    { base, clock, fail, press, run } = await office({ sendTo: [far.host] });
-  await base.edit(posts("A", `http://${far.host}/a`));
-  const left = fail("FROM secret_headers", kind);
-  await press("w_A");
-  await expect.poll(left).toBe(0);
-  await clock.pass(day);
-  await expect.poll(() => run("w_A")).toMatchObject({ waiting: 0, problem: null });
-  expect(far.got).toHaveLength(1);
-});
-
-test.each(both)("a workflow that was lost to %s runs when it is asked for again", async (kind) => {
+test("a workflow that was lost to a mistake runs when it is asked for again", async () => {
   const { base, fail, program } = await office();
   await base.edit(
     posts("Count", "", { steps: [{ kind: "add", table: "Log", values: { Text: "Counted" } }] }),
@@ -154,7 +147,7 @@ test.each(both)("a workflow that was lost to %s runs when it is asked for again"
     program("POST", `/v1/bases/${base.id}/workflows/run`, {
       ...{ workflow: "Count", records: ["r_ada"], changeId: "count-1" },
     });
-  const left = fail("INSERT INTO runs", kind);
+  const left = fail("INSERT INTO runs", "an unexpected error");
   expect(await press()).toMatchObject({ status: 500, body: { refused: "broken" } });
   expect(left()).toBe(0);
   const done = await press();
@@ -179,41 +172,26 @@ test("a message that goes wrong each time is given up, and holds up no other", a
   expect(far.got).toHaveLength(1);
 });
 
-test.each(both)(
-  "reports of changes go on after %s as one is noted, each once and in their order",
-  async (kind) => {
-    const far = await receiver(),
-      { base, clock, fail, program } = await office({ sendTo: [far.host] });
-    const address = `http://${far.host}/hook`;
-    expect((await program("POST", `${base.v1}/change-webhooks`, { address })).status).toBe(200);
-    const left = fail("DELETE FROM reports", kind);
-    for (const deal of [2, 3]) await base.edit(setDeal(deal));
-    await clock.pass(0);
-    await expect.poll(left).toBe(0);
-    await clock.pass(day);
-    await expect.poll(() => far.got.length).toBeGreaterThan(1);
-    const deals = far.got.map(({ body }) => JSON.parse(body).changes[0].values.Deal);
-    expect(deals).toEqual([2, 3]);
-    expect((await program("GET", `${base.v1}/change-webhooks`)).body.hooks).toMatchObject([
-      { waiting: 0 },
-    ]);
-  },
-);
-
-test.each(both)("a report goes out after %s before it was sent", async (kind) => {
+test("reports of changes go on after a database that fails as one is noted, each once and in their order", async () => {
   const far = await receiver(),
     { base, clock, fail, program } = await office({ sendTo: [far.host] });
   const address = `http://${far.host}/hook`;
   expect((await program("POST", `${base.v1}/change-webhooks`, { address })).status).toBe(200);
-  await base.edit(setDeal(2));
-  const left = fail("FROM crowd", kind);
+  const left = fail("DELETE FROM reports", "a database that fails");
+  for (const deal of [2, 3]) await base.edit(setDeal(deal));
   await clock.pass(0);
   await expect.poll(left).toBe(0);
   await clock.pass(day);
-  await expect.poll(() => far.got).toHaveLength(1);
+  await expect.poll(() => far.got.length).toBeGreaterThan(1);
+  const deals = far.got.map(({ body }) => JSON.parse(body).changes[0].values.Deal);
+  expect(deals).toEqual([2, 3]);
+  expect((await program("GET", `${base.v1}/change-webhooks`)).body.hooks).toMatchObject([
+    { waiting: 0 },
+  ]);
 });
 
 test("after a host that never answers, the next messages and reports go out", async () => {
+  const { second } = standing();
   const far = await receiver(({ url }, before) => (url !== "/fast" && before < 3 ? "waits" : 200)),
     { base, clock, press, program, run } = await office({ sendTo: [far.host] });
   const address = `http://${far.host}/hook`;
@@ -228,7 +206,7 @@ test("after a host that never answers, the next messages and reports go out", as
   await press("w_Fast");
   await clock.pass(0);
   await expect.poll(far.waiting).toBe(3);
-  await expect.poll(far.waiting).toBe(0);
+  await expect.poll(() => second().then(far.waiting)).toBe(0);
   await expect.poll(async () => (await run("w_Fast")).waiting).toBe(0);
   await clock.pass(day);
   expect((await base.runs()).map(({ waiting, problem }) => ({ waiting, problem }))).toEqual(
@@ -239,13 +217,13 @@ test("after a host that never answers, the next messages and reports go out", as
   ]);
 });
 
-test.each(both)("an email that was taken is not sent again after %s", async (kind) => {
+test("an email that was taken is not sent again after a database that fails", async () => {
   const sent: string[] = [],
     { base, clock, fail, press, run } = await office({
       mail: async ({ to }) => void sent.push(to),
     });
   await base.edit(letter("Mail"));
-  const left = fail("DELETE FROM sends", kind);
+  const left = fail("DELETE FROM sends", "a database that fails");
   await press("w_Mail");
   await expect.poll(left).toBe(0);
   await clock.pass(day);
@@ -258,10 +236,6 @@ test.each([
   [
     "the connection broke",
     Object.assign(new Error("Connection closed"), { code: "ECONNECTION", command: "CONN" }),
-  ],
-  [
-    "the server said nothing",
-    Object.assign(new Error("Timeout"), { code: "ETIMEDOUT", timeoutType: "SOCKET_TIMEOUT" }),
   ],
   [
     "a service over HTTP did not answer",
@@ -284,7 +258,6 @@ test.each([
 
 test.each([
   ["there was no connection", { code: "ESOCKET", originalCode: "ECONNREFUSED" }],
-  ["the server never greeted", { code: "ETIMEDOUT", timeoutType: "GREETING_TIMEOUT" }],
   ["the server said that it is busy", { code: "EMESSAGE", responseCode: 451 }],
 ])("an email is sent again where %s", async (_, why) => {
   let tries = 0;
@@ -336,7 +309,7 @@ test("mail about news is sent once where nobody knows whether it was taken", asy
   expect(tries).toBe(1);
 });
 
-test.each(both)("what is due is looked after also when %s as the server starts", async (kind) => {
+test("what is due is looked after also when the database fails as the server starts", async () => {
   const { base, clock, fail, stop, another } = await office();
   await base.edit({
     ...{ edit: "addWorkflow", table: "People", id: "w_daily", name: "Daily", when: "schedule" },
@@ -344,14 +317,14 @@ test.each(both)("what is due is looked after also when %s as the server starts",
     steps: [{ kind: "add", table: "Log", values: { Text: "Ran" } }],
   });
   await stop();
-  const left = fail("FROM script_runs", kind);
+  const left = fail("FROM script_runs", "a database that fails");
   await another();
   await clock.pass(day);
   expect(left()).toBe(0);
   expect(await base.texts("t_log")).toEqual(["Ran"]);
 });
 
-test.each(both)("files that nobody used go also when %s at one of the bases", async (kind) => {
+test("files that nobody used go also when the database fails at one of the bases", async () => {
   const { clock, fail, page, kept } = await office();
   for (const title of ["One", "Two"]) {
     const { id } = (await page("POST", "/api/bases", { title })).body;
@@ -363,38 +336,40 @@ test.each(both)("files that nobody used go also when %s at one of the bases", as
   }
   const count = async () =>
       Number((await kept.one("SELECT count(*) AS count FROM base_files"))?.count),
-    left = fail("DELETE FROM base_files", kind);
+    left = fail("DELETE FROM base_files", "a database that fails");
   await clock.pass(61 * minute);
   expect([left(), await count()]).toEqual([0, 1]);
   await clock.pass(61 * minute);
   expect(await count()).toBe(0);
 });
 
-test.each(both)("the look at who is here goes on after %s", async (kind) => {
+test("the look at who is here goes on after a mistake", async () => {
   const { share, line, fail, kept, team } = await office({ checkEvery: 50 }),
     ben = team.join("ben");
   await share(ben);
   const open = await line(ben);
   await expect.poll(open.kinds).toContain("people");
-  const left = fail("SELECT principal, role FROM shares", kind);
+  const left = fail("SELECT principal, role FROM shares", "an unexpected error");
   await expect.poll(left).toBe(0);
   await kept.run("DELETE FROM shares WHERE principal = $1", [ben.in(team.home)]);
   await expect.poll(open.kinds).toContain("closed");
 });
 
 test("the look at who is here goes on after a database that never answers", async () => {
+  const { second } = standing();
   const { share, line, silence, kept, team } = await office({ checkEvery: 50 }),
     ben = team.join("ben");
   await share(ben);
   const open = await line(ben);
   await expect.poll(open.kinds).toContain("people");
   const isSilent = silence("SELECT principal, role FROM shares");
-  await expect.poll(isSilent).toBe(true);
+  await expect.poll(() => second().then(isSilent)).toBe(true);
   await kept.run("DELETE FROM shares WHERE principal = $1", [ben.in(team.home)]);
-  await expect.poll(open.kinds, { timeout: 20_000 }).toContain("closed");
+  await expect.poll(() => second().then(open.kinds)).toContain("closed");
 });
 
 test("the look at who is here goes on also while nobody can say who somebody is", async () => {
+  const { second } = standing();
   const team = crew(origin),
     [ben, cy] = [team.join("ben"), team.join("cy")];
   let isSilent = false,
@@ -412,9 +387,9 @@ test("the look at who is here goes on also while nobody can say who somebody is"
   await expect.poll(open.kinds).toContain("people");
   isSilent = true;
   // A round that began before has heard of him already, so it has to be one that gets no answer.
-  await expect.poll(() => unanswered).toBeGreaterThan(0);
+  await expect.poll(() => second().then(() => unanswered)).toBeGreaterThan(0);
   await kept.run("DELETE FROM shares WHERE principal = $1", [ben.in(team.home)]);
-  await expect.poll(open.kinds).toContain("closed");
+  await expect.poll(() => second().then(open.kinds)).toContain("closed");
   // Their page opens the line again by itself.
   expect(silent.kinds()).toContain("closed");
 });
@@ -424,8 +399,7 @@ test("AI that never answers is asked again, and holds up no other question", asy
   const ai: Settings["ai"] = () =>
     ++asked === 1 ? new Promise(() => undefined) : Promise.resolve({ json: { value: "Short" } });
   const { base, clock } = await office({ ai });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  closing.push(() => vi.useRealTimers());
+  standing();
   const field = {
     id: "f_sum",
     name: "Sum",

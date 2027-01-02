@@ -1,5 +1,6 @@
 /** Starts a CRM for a test, and gives it people. */
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -7,11 +8,12 @@ import { join } from "node:path";
 import type { AgentIdentity, People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
+import { Database as Open } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import { serve as listen } from "@agent-kit/product/effect/node";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd, type Ending } from "@agent-kit/testing";
 import { type Context, Effect, Exit, Layer, Redacted, Schema, Scope } from "effect";
-import type { TestContext } from "vitest";
+import { afterAll, inject } from "vitest";
 import { CrmClient, CrmError } from "../src/client.ts";
 import { Crm, crmLayer } from "../src/crm.ts";
 import { Database } from "../src/database.ts";
@@ -24,23 +26,45 @@ import { Caller, LOCAL, MemberId, OrganizationId, type Session } from "../src/se
 import { type Rows, Stored } from "../src/stored.ts";
 import { appAt } from "../src/web.ts";
 
-export function temporary(t: TestContext) {
+export function temporary(t: Ending) {
   const folder = mkdtempSync(join(tmpdir(), "crm-"));
   atEnd(t, () => rmSync(folder, { recursive: true, force: true }));
   return folder;
 }
+let template: Promise<Blob> | undefined;
+/** What template.ts made. An empty database that starts from it is there at once. */
+const empty = () =>
+  (template ??= readFile(inject("template")).then((bytes) => new Blob([new Uint8Array(bytes)])));
 /** A database for one test: in memory, or a new one on the server in TEST_DATABASE_URL. */
-export async function database(t: TestContext) {
+export async function database(t: Ending) {
   const { url, remove } = await testDatabase();
-  const db = await Database.open(url);
+  const db = await Database.open(url, url === "memory:" ? { start: await empty() } : {});
   atEnd(t, async () => {
     await db.close();
     await remove();
   });
   return db;
 }
+/** What takes seconds to start and can be shared is made once for a file of tests. */
+export function once<T>(make: (t: Ending) => Promise<T>): () => Promise<T> {
+  let made: Promise<T> | undefined;
+  const ends: (() => unknown)[] = [];
+  afterAll(async () => {
+    for (const end of ends) await end();
+  });
+  return () => (made ??= make({ after: (end) => ends.push(end) }));
+}
+
+const ours = once((t) => database(t));
+/** The one database of a file of tests, without anything that an earlier test left in it. */
+async function emptied() {
+  const db = await ours();
+  const tables = "members, records, history, receipts, events";
+  await db.run(Effect.flatMap(Open, ({ run }) => run(`TRUNCATE ${tables}`)));
+  return db;
+}
 /** An empty database that other processes can open: a folder, or one on the server in TEST_DATABASE_URL. */
-export async function place(t: TestContext) {
+export async function place(t: Ending) {
   const { url, remove } = await testDatabase();
   atEnd(t, remove);
   const folder = join(temporary(t), "crm");
@@ -53,7 +77,8 @@ export async function place(t: TestContext) {
     env: (server ? { DATABASE_URL: url } : { CRM_DB: folder }) as Record<string, string>,
     /** Has it for some work, and closes it, because a folder is for one process at a time. */
     async use<T>(work: (db: Database) => Promise<T>): Promise<T> {
-      const db = await Database.open(server ? url : folder);
+      const isNew = !server && !existsSync(folder);
+      const db = await Database.open(server ? url : folder, isNew ? { start: await empty() } : {});
       try {
         return await work(db);
       } finally {
@@ -184,7 +209,7 @@ async function freePort() {
   return port;
 }
 /** Serves a database on a free port, as the program does. Its address is known before Agent Access is made for it. */
-export async function serve(t: TestContext, db: Database, peopleAt?: (origin: string) => People) {
+export async function serve(t: Ending, db: Database, peopleAt?: (origin: string) => People) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const people = peopleAt?.(origin);
@@ -201,8 +226,8 @@ export async function serve(t: TestContext, db: Database, peopleAt?: (origin: st
 }
 
 /** A CRM without Agent Access, with two editors and somebody who only views. */
-export async function local(t: TestContext) {
-  const db = await database(t);
+export async function local(t: Ending) {
+  const db = await emptied();
   const [a, b, viewer] = await membersOf(
     db,
     LOCAL,
@@ -269,8 +294,8 @@ const replyOf = (body: unknown) => {
 export type Reply = ReturnType<typeof replyOf>;
 
 /** A CRM with Agent Access: two organizations, and people of each. */
-export async function organizations(t: TestContext, given?: Database) {
-  const db = given ?? (await database(t));
+export async function organizations(t: Ending, given?: Database) {
+  const db = given ?? (await emptied());
   let people: Pretend | undefined;
   /** Tokens that came through Kit. */
   const passes = new Map<string, { personal: boolean }>();

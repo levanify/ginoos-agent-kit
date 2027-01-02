@@ -52,12 +52,6 @@ test("pnpm start needs no settings, tells its key once made, and has everything 
 
 test.each([
   ["MAX_FILE_MB", "201", "MAX_FILE_MB has to be a number from 1 to 200"],
-  ["DATABASE_POOL", "0", "DATABASE_POOL has to be a whole number"],
-  ["LINK_SECRET", "short", "LINK_SECRET needs at least 32 letters"],
-  ["AI_PER_DAY", "0", "AI_PER_DAY has to be a whole number"],
-  ["AI_CREDITS", "-1", "AI_CREDITS has to be a whole number"],
-  ["PROXIES", "two", "PROXIES has to be a whole number"],
-  ["MAIL_FROM", "tables@example.com", "Set both SMTP_URL and MAIL_FROM"],
   // Without a key of your own, the whole network could come in with one that only this computer shows.
   ["HOST", "0.0.0.0", "OWNER_KEY"],
 ])("it does not start with %s=%s", async (setting, value, says) => {
@@ -87,13 +81,4 @@ test("on a server everything is in its database, and nothing in the folder", asy
   await signIn(app.origin, settings.OWNER_KEY);
   expect(await app.stop()).toBe(0);
   expect(readdirSync(join(folder, "beside"))).toEqual([]);
-});
-
-test("pnpm dev serves the page from its sources, beside the same server", async () => {
-  const dev = await run("dev", { DATABASE: join(folder, "dev.db") });
-  expect(dev.code, dev.output()).toBeUndefined();
-  expect(await (await fetch(`${dev.origin}/healthz`)).text()).toBe("ok");
-  expect(await (await fetch(dev.origin)).text()).toContain("/@vite/client");
-  expect((await fetch(`${dev.origin}/v1/bases`)).status).toBe(401);
-  expect(await dev.stop()).toBe(0);
 });

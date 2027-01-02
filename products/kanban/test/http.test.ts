@@ -4,10 +4,10 @@ import { atEnd } from "@agent-kit/testing";
 import { test, vi } from "vitest";
 import { Kanban } from "../src/index.ts";
 import { toolNames } from "../src/tools.ts";
-import { create, lastingPlace, origin, project, setup } from "./support.ts";
+import { create, lastingPlace, openKanban, origin, project, setup } from "./support.ts";
 
-test("everybody gets the files of the page, and only who is signed in the page", async (t) => {
-  const { app, a } = await setup(t);
+test("everybody gets the files of the page, and only who is signed in the page", async () => {
+  const { app, a } = await setup();
   const get = (path: string, headers = {}) => app.request(origin + path, { headers });
   for (const [path, type] of [
     ["/app.js", /javascript/],
@@ -30,7 +30,7 @@ test("everybody gets the files of the page, and only who is signed in the page",
 });
 
 test("when the database is away for a moment, the answer says so, and the same change is saved once", async (t) => {
-  const { post, a, agent, db, org } = await setup(t);
+  const { post, a, agent, db, org } = await setup();
   const as = { cookie: a.cookie };
   const change = { ...create(null), expectedRevision: 0, requestId: "one" };
   const list = async () => (await (await post("/api/projects", {}, as)).json()).projects.length;
@@ -62,8 +62,8 @@ test("when the database is away for a moment, the answer says so, and the same c
   await assert.rejects(board.get(project), { code: "unavailable", maybeSaved: false });
 });
 
-test("another spelling of an address leads nowhere", async (t) => {
-  const { app, a, agent } = await setup(t);
+test("another spelling of an address leads nowhere", async () => {
+  const { app, a, agent } = await setup();
   const { headers } = agent(["read", "write"]);
   const list = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
   for (const [good, body, others] of [
@@ -90,8 +90,8 @@ test("another spelling of an address leads nowhere", async (t) => {
     }
 });
 
-test("the page learns who somebody is and how to connect an agent", async (t) => {
-  const { org, other, a, c, post, agent } = await setup(t);
+test("the page learns who somebody is and how to connect an agent", async () => {
+  const { org, other, a, c, post, agent } = await setup();
   const me = async (cookie: string) => (await post("/api/me", {}, { cookie })).json();
   const { organizations, connecting } = await me(a.cookie);
   assert.deepEqual(organizations, [
@@ -106,8 +106,8 @@ test("the page learns who somebody is and how to connect an agent", async (t) =>
   assert.equal((await post("/api/me", {}, headers)).status, 404);
 });
 
-test("a page of one person does nothing for another who signed in", async (t) => {
-  const { a, b, post } = await setup(t);
+test("a page of one person does nothing for another who signed in", async () => {
+  const { a, b, post } = await setup();
   const page = (cookie: string) => ({ cookie, "x-member": a.id });
   const send = (path: string, body: object, cookie: string) => post(path, body, page(cookie));
   const me = await post("/api/me", {}, { cookie: a.cookie });
@@ -121,8 +121,8 @@ test("a page of one person does nothing for another who signed in", async (t) =>
   assert.equal(made.status, 200);
 });
 
-test("the page gets the names of the people in a project", async (t) => {
-  const { people, org, a, b, c, post, agent } = await setup(t);
+test("the page gets the names of the people in a project", async () => {
+  const { people, org, a, b, c, post, agent } = await setup();
   const cookie = { cookie: b.cookie };
   const left = people.person("Lea", org);
   await post("/api/commit", create(a.id), cookie);
@@ -145,8 +145,8 @@ test("the page gets the names of the people in a project", async (t) => {
     assert.equal((await post("/api/people", body, who)).status, status);
 });
 
-test("each address takes only what it is for", async (t) => {
-  const { app, a, other, post, agent } = await setup(t);
+test("each address takes only what it is for", async () => {
+  const { app, a, other, post, agent } = await setup();
   const { headers } = agent(["read"]);
   const cookie = { cookie: a.cookie };
   const get = async (path: string, headers: Record<string, string>) =>
@@ -175,7 +175,7 @@ test("each address takes only what it is for", async (t) => {
 });
 
 test("whoever watches the server learns whether the database answers", async (t) => {
-  const { app, db } = await setup(t);
+  const { app, db } = await setup(await openKanban(t));
   const health = () => app.request(origin + "/healthz");
   const well = await health();
   assert.equal(well.status, 200);
@@ -190,7 +190,7 @@ test("the end of the boards waits for the saves that began", async (t) => {
   const place = await lastingPlace(t);
   const first = await Kanban.open(place);
   atEnd(t, () => first.close());
-  const { post, a } = await setup(t, first);
+  const { post, a } = await setup(first);
   const save = (key: string) =>
     post("/api/commit", { ...create(null), project: key }, { cookie: a.cookie });
   const saves = ["ONE", "TWO", "THREE"].map(save);
@@ -204,7 +204,7 @@ test("the end of the boards waits for the saves that began", async (t) => {
 
   const second = await Kanban.open(place);
   atEnd(t, () => second.close());
-  const again = await setup(t, second);
+  const again = await setup(second);
   const { projects: kept } = await (
     await again.post("/api/projects", {}, { cookie: again.a.cookie })
   ).json();
@@ -213,7 +213,7 @@ test("the end of the boards waits for the saves that began", async (t) => {
 });
 
 test("a request that never ends does not hold up the end for ever, and gets an answer", async (t) => {
-  const { app, db, people, agent, post } = await setup(t);
+  const { app, db, people, agent, post } = await setup(await openKanban(t));
   const { headers } = agent(["read", "write"]);
   people.who = () => new Promise(() => undefined);
   people.agent = () => new Promise(() => undefined);
@@ -243,7 +243,13 @@ test("a request that never ends does not hold up the end for ever, and gets an a
       }),
     }),
   );
-  await db.close();
+  // How long it waits for such a request is in packages/product. Here that time goes by at once.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  let isClosed = false;
+  const closing = db.close().then(() => (isClosed = true));
+  while (!isClosed) await vi.advanceTimersByTimeAsync(1_000);
+  await closing;
+  vi.useRealTimers();
 
   assert.equal((await page).status, 500);
   assert.equal((await unknown).status, 500);
@@ -265,8 +271,8 @@ test("a request that never ends does not hold up the end for ever, and gets an a
   assert.doesNotMatch(logged.join("\n"), /words-of-somebody/);
 });
 
-test("a body that somebody holds already gets an answer", async (t) => {
-  const { app, agent } = await setup(t);
+test("a body that somebody holds already gets an answer", async () => {
+  const { app, agent } = await setup();
   const { headers } = agent(["read"]);
   const request = new Request(origin + "/mcp", {
     ...{ method: "POST", headers, body: "{}" },

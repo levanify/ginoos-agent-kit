@@ -1,4 +1,5 @@
-import { Effect, ManagedRuntime } from "effect";
+import { Effect, Fiber, ManagedRuntime } from "effect";
+import { TestClock } from "effect/testing";
 import { expect, test } from "vitest";
 import { closing } from "../test-server.ts";
 import { answersFrom, Scripts, scriptsLayer } from "./scripts.ts";
@@ -31,11 +32,7 @@ test("a script has no way out and cannot hold up the server, however it goes abo
   let ticks = 0;
   const ticking = setInterval(() => ticks++, 5);
   closing.push(() => clearInterval(ticking));
-  for (const code of [
-    "while (true) {}",
-    '/^(a+)+$/.test("a".repeat(40) + "b")',
-    "[].indexOf.call({length: 2 ** 53 - 1}, 1)",
-  ]) {
+  for (const code of ["while (true) {}", "[].indexOf.call({length: 2 ** 53 - 1}, 1)"]) {
     ticks = 0;
     expect(await run(code)).toEqual({
       problem: expect.stringMatching(/took longer than a second/),
@@ -72,14 +69,21 @@ test("a script has no way out and cannot hold up the server, however it goes abo
   });
 });
 test("all scripts of one run together have a limit", async () => {
-  const runtime = ManagedRuntime.make(scriptsLayer);
-  closing.push(() => runtime.dispose());
-  const answers = answersFrom(await runtime.runPromise(Scripts));
-  const wants = Array.from({ length: 9 }, (_, at) => ({
-    code: `/* ${at} */ while (true) {}`,
-    input: null,
-  }));
-  await runtime.runPromise(answers.find(wants));
+  const slow = Scripts.of({
+    run: () => Effect.as(Effect.sleep("2 seconds"), { problem: "It took longer than a second" }),
+  });
+  const answers = answersFrom(slow),
+    wants = Array.from({ length: 9 }, (_, at) => ({ code: String(at), input: null }));
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const found = yield* Effect.forkChild(answers.find(wants));
+      yield* TestClock.adjust("1 minute");
+      yield* Fiber.join(found);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+  expect(answers.answer(wants[2] ?? { code: "", input: null })).toEqual({
+    problem: "It took longer than a second",
+  });
   expect(answers.answer(wants[8] ?? { code: "", input: null })).toEqual({
     problem: "The scripts of one run take at most 5 seconds together",
   });

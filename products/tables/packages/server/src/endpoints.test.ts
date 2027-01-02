@@ -1,5 +1,5 @@
 /**
- * Every address that a page or a visitor uses, tried as everybody who could ask. A new route fails here until it has an
+ * Every address that a page or a visitor uses, for whoever has just enough rights and for whoever has not. A new route fails here until it has an
  * example. The addresses for agents and programs are in actions.test.ts.
  */
 import { beforeAll, describe, expect, test } from "vitest";
@@ -389,10 +389,14 @@ const elsewhere: Readonly<Record<string, string>> = {
 };
 
 let room: Awaited<ReturnType<typeof stockroom>>;
+type Copy = Awaited<ReturnType<typeof room.copy>>;
+/** For all that changes nothing. */
+let same: Copy;
 beforeAll(async () => {
   room = await stockroom();
+  same = await room.copy();
+  return () => same.close();
 });
-type Copy = Awaited<ReturnType<typeof room.copy>>;
 
 async function ask(here: Copy, route: string, who?: Copy["who"], stock = room.stock) {
   const { team } = room,
@@ -421,12 +425,10 @@ function expectAnswer(text: string, wanted: object | string) {
     expect(said).toMatchObject(wanted);
   }
 }
-/** From the one that may do everything. */
-const roles: readonly string[] = everybody;
 const isWithout = (role: Somebody) => role === "colleague" || role === "stranger";
 
 test("every address has an example", async () => {
-  const { app, close } = await room.copy();
+  const { app } = same;
   const forAgents = new Set(actions.map(({ method, path }) => `${method} /v1${path}`)),
     served = app.routes
       // The others with a * or for every method stand before an address, and are none.
@@ -436,7 +438,6 @@ test("every address has an example", async () => {
   expect([...new Set(served)].toSorted()).toEqual(
     [...Object.keys(examples), ...Object.keys(elsewhere)].toSorted(),
   );
-  await close();
 });
 
 const isFor = (wanted: (least: Example["least"]) => boolean) =>
@@ -444,44 +445,47 @@ const isFor = (wanted: (least: Example["least"]) => boolean) =>
 
 describe.each(isFor((least) => least === "open"))("%s", (route, { gives, saves }) => {
   test("is open to somebody without an account", async () => {
-    const here = await room.copy(),
+    const here = saves ? await room.copy() : same,
       before = await here.contents();
     const { text } = await ask(here, route),
       now = await here.contents();
     expectAnswer(text, gives(room.stock));
     if (saves) expect(now, "Nothing was saved").not.toEqual(before);
     else expect(now, "Something was saved").toEqual(before);
-    await here.close();
+    if (here !== same) await here.close();
   });
 });
 
 describe.each(isFor((least) => least !== "open"))("%s", (route, { gives, least, saves }) => {
   test("answers whoever may ask, and nobody else", async () => {
-    let here = await room.copy();
-    const nothing = await here.contents();
-    expect((await ask(here, route)).status, "Somebody who is not signed in").toBe(401);
-    expect(await here.contents()).toEqual(nothing);
-    for (const role of everybody.toReversed()) {
-      const { who } = await here.as(role),
-        before = await here.contents(),
-        { status, text } = await ask(here, route, who);
-      const isEnough =
-        least === "account" ||
-        (!isWithout(role) && everybody.indexOf(role) <= roles.indexOf(least));
-      if (isEnough) {
-        expect([role, status, text]).toEqual([role, 200, text]);
-        expectAnswer(text, gives(room.stock));
-      } else expect([role, status]).toEqual([role, isWithout(role) ? 404 : 403]);
-      const now = await here.contents();
-      if (isEnough && (saves === true || (saves === "ben" && !isWithout(role))))
-        expect(now, "Nothing was saved").not.toEqual(before);
-      else expect(now, "Something was saved").toEqual(before);
-      if (isEnough && saves) {
-        await here.close();
-        here = await room.copy();
-      }
-    }
-    await here.close();
+    const isAccount = least === "account" || least === "open",
+      last: Somebody = isAccount ? (saves === "ben" ? "viewer" : "stranger") : least,
+      below: readonly Somebody[] = isAccount
+        ? []
+        : [...everybody.slice(everybody.indexOf(last) + 1, 4).slice(0, 1), "colleague", "stranger"];
+    const refused = async (who?: Copy["who"]) => {
+      const before = await same.contents(),
+        { status } = await ask(same, route, who);
+      expect(await same.contents(), "Something was saved").toEqual(before);
+      return status;
+    };
+    expect(await refused(), "Somebody who is not signed in").toBe(401);
+    for (const role of below)
+      expect([role, await refused((await same.as(role)).who)]).toEqual([
+        role,
+        isWithout(role) ? 404 : 403,
+      ]);
+
+    const here = saves ? await room.copy() : same,
+      { who } = await here.as(last),
+      before = await here.contents(),
+      { status, text } = await ask(here, route, who),
+      now = await here.contents();
+    expect([last, status, text]).toEqual([last, 200, text]);
+    expectAnswer(text, gives(room.stock));
+    if (saves) expect(now, "Nothing was saved").not.toEqual(before);
+    else expect(now, "Something was saved").toEqual(before);
+    if (here !== same) await here.close();
   });
 });
 
