@@ -7,6 +7,8 @@ Agent Brain is now in the repository [ginoos-agent-kit](https://github.com/levan
 
 - A store for files or a document parser that is slow or silent holds up only files, and not the other brains. A request to
   a store has a limit now, and is tried three times.
+- A program that answers for a model (`AGENT_BRAIN_LLM=command:…` or `claude/…`) ends with the server, and so does all that
+  it started. Before, what it started went on running, and so did the program itself if it did not listen.
 - One brain has at most two hours in a round of the work in the background. A model that your program brings has ten minutes
   for an answer.
 - The command line waits two minutes, or an hour for `feed`, `tend` and `fetch`. The dashboard waits one minute, or ten for
