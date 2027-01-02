@@ -3,7 +3,6 @@
 import { closeParser, parse, ts } from './parse.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { passedSince } from '../src/speed/since.ts'
 const K = ts.SyntaxKind
 /** The shape of a function: its own names are numbered in order, and everything it takes from outside keeps its name. */
 export function shape(fn) {
@@ -80,8 +79,10 @@ if (folder && process.argv[1].endsWith('twins.mjs')) {
   const start = performance.now(),
     found = (await twins(files.map((f) => [f, readFileSync(f, 'utf8')]))).sort((a, b) => b.length - a.length)
   await closeParser()
+  // oxlint-disable-next-line kit/no-real-clock -- it tells how long it took, and this folder has to work without any other
+  const took = performance.now() - start
   console.log(
-    `${files.length} files, ${(passedSince(start) / 1000).toFixed(1)} s: ${found.length} functions written more than once, ${found.reduce((n, g) => n + g.length, 0)} copies`,
+    `${files.length} files, ${(took / 1000).toFixed(1)} s: ${found.length} functions written more than once, ${found.reduce((n, g) => n + g.length, 0)} copies`,
   )
   if (process.argv.includes('--list'))
     for (const g of found.slice(0, 15))

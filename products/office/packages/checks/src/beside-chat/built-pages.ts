@@ -2,11 +2,11 @@ import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { cp, mkdir, readdir, readFile, realpath, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { scheduler } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { sharedFolder } from '../../factory/runtime/shared-folder.ts'
 import { ageOf, passedSince } from '../speed/since.ts'
 
 export type Built = 'app' | 'chat' | 'chat-while-developing'
@@ -140,7 +140,7 @@ async function make(which: Built, home: string, guest?: string): Promise<string>
   }
 }
 export async function builtPage(which: Built, guest?: string): Promise<string> {
-  const home = join(await realpath(tmpdir()), 'agent-office-pages')
+  const home = join(await realpath(sharedFolder()), 'agent-office-pages')
   await mkdir(home, { recursive: true })
   const folder = join(home, `${which}-${await contentsIn(top, guest)}`)
   if (await isInUse(folder)) return folder
