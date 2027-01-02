@@ -253,10 +253,11 @@ The random run of 30 December 2026 found them among 300 chains. They are as old 
 - Undo of a changed order of series can leave a different saved number in a chart that Excel made, where the saved number did not fit the cell. The cell is right. Play it with `node packages/checks/run/long.mjs chart-office --seed 3630051 --length 30 --only 27`.
 - Undo of a changed axis can leave the name of one of our XML namespaces in a chart that Excel made. Nothing uses it. Play it with `node packages/checks/run/long.mjs chart-office --seed 3630137 --length 30 --only 19`.
 
-The random run of 1 January 2027 found two of them again, and the released 0.4.0 has them too. It does not count these chains as known.
+The random runs of 1 and 2 January 2027 found three of them again, and the released 0.4.0 has them too. They do not count these chains as known.
 
 - A label that was set by hand on the point South stood on East after new cells were written with the categories in another order and the chart was pointed at them. This is the first fault above. In this chain one person also removed another series while somebody else coloured a point in it. Play it with `node packages/checks/run/long.mjs chart-uploaded-sheet --seed 3650110 --length 8 --only 0,1,7`, or with `chart-office --seed 3650110 --length 30 --only 0,1,7`.
 - Undo of a changed chart style can leave traces in a chart that Excel made: our XML namespace with a short note of ours, and new inner numbers for the two axes, the same in every place that names them. This is the fourth fault above. Play it with `chart-office --seed 3650073 --length 30 --only 21`.
+- Undo of an average line that was added to a chart that Excel made can leave a different saved number, where the saved number did not fit the cell. The cell is right. This is the third fault above. Play it with `chart-office --seed 3660067 --length 30 --only 29`.
 
 ## A rare fault in a table of contents
 
