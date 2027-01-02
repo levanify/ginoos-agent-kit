@@ -18,7 +18,11 @@ function score() {
       const phase = 2 * Math.PI * 440 * 2 ** ((note - 69) / 12) * age;
       const tone = Math.sin(phase) + 0.2 * Math.sin(2.003 * phase) + 0.07 * Math.sin(3 * phase);
       const bass = note < 40;
-      sample += tone * (1 - Math.exp(-age * 55)) * Math.exp(-age * (bass ? 1.3 : 3.1)) * (bass ? 0.22 : 0.18);
+      sample +=
+        tone *
+        (1 - Math.exp(-age * 55)) *
+        Math.exp(-age * (bass ? 1.3 : 3.1)) *
+        (bass ? 0.22 : 0.18);
     }
     pcm.writeInt16LE(Math.round(30000 * sample * Math.min(1, 9 - t)), i * 2);
   }
@@ -33,7 +37,14 @@ try {
   const project = await sdk.create({
     title: "Orbit studies",
     scenes: [
-      { shape: "knot", color: "#ad94ff", background: "#120b2c", seconds: 3, turns: 0.65, transition: "fade" },
+      {
+        shape: "knot",
+        color: "#ad94ff",
+        background: "#120b2c",
+        seconds: 3,
+        turns: 0.65,
+        transition: "fade",
+      },
       {
         shape: "icosahedron",
         color: "#6cefd5",

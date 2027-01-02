@@ -4,27 +4,17 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { request } from "node:http";
-import { connect, createServer } from "node:net";
+import { connect } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { atEnd, freePort, listening } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { z } from "zod";
 import { createClient } from "../src/client.ts";
-import { listening } from "./services.ts";
-import { actor, atEnd, database, folder, has } from "./support.ts";
+import { actor, database, folder, has } from "./support.ts";
 
 const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
-
-async function freePort() {
-  const server = createServer().listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  server.close();
-  await once(server, "close");
-  if (!address || typeof address === "string") throw Error("No port");
-  return address.port;
-}
 
 /** Runs the command until `stop`, which asks it to end as a container does and gives its exit code. */
 async function start(t: TestContext, settings: Record<string, string>, cwd = folder(t)) {
@@ -44,24 +34,40 @@ async function start(t: TestContext, settings: Record<string, string>, cwd = fol
     const [ended] = await Promise.race([once(child.stdout, "data"), once(child, "exit")]);
     assert.ok(ended !== null && typeof ended !== "number", "It ended: " + said);
   }
-  const stop = async () => {
+  /** With `patience`, it is killed after so many milliseconds, as a container is, and has no exit code then. */
+  const stop = async (patience?: number) => {
     const ended = once(child, "exit");
     child.kill("SIGTERM");
-    return (await ended)[0];
+    const kill = patience && setTimeout(() => child.kill("SIGKILL"), patience);
+    const [code] = await ended;
+    clearTimeout(kill);
+    return code;
   };
   return { origin, stop };
 }
+/** Waits until nobody can connect there any more, so the server has heard that it has to stop. */
+async function closed(origin: string) {
+  for (;;) {
+    const socket = connect(Number(new URL(origin).port), "127.0.0.1");
+    const isOpen = await once(socket, "connect").then(
+      () => true,
+      () => false,
+    );
+    socket.destroy();
+    if (!isOpen) return;
+    await new Promise(setImmediate);
+  }
+}
 
-/** What Video asks Agent Access: who an agent is. It keeps what it hears about their actions. */
-async function agentAccess(t: TestContext) {
+/** What Video asks Agent Access: who an agent is. It keeps what it hears about their actions, after `ready`. */
+async function agentAccess(t: TestContext, ready: Promise<unknown> = Promise.resolve()) {
   const heard: unknown[] = [];
   const agent = actor("Alice");
   const url = await listening(t, async (request) => {
     const { pathname } = new URL(request.url);
     if (pathname === "/v1/agent") return Response.json(agent);
     if (pathname !== "/v1/record") return new Response(null, { status: 404 });
-    // Slower than the server needs to close, which shows that the command waits for it.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await ready;
     heard.push(...z.object({ actions: z.array(z.unknown()) }).parse(await request.json()).actions);
     return Response.json({});
   });
@@ -79,30 +85,39 @@ async function place(t: TestContext, path: string): Promise<Record<string, strin
 }
 
 test("the server keeps its projects between runs, and tells Agent Access what agents did before it ends", async (t) => {
-  const { heard, access } = await agentAccess(t);
+  const ready = Promise.withResolvers<void>();
+  const { heard, access } = await agentAccess(t, ready.promise);
   const settings = {
     ...access,
     ...(await place(t, join(folder(t), "new", "video"))),
   };
   const first = await start(t, settings);
   assert.equal((await fetch(first.origin + "/healthz")).status, 200);
-  const made = await createClient({ origin: first.origin, token: "token" }).create({ title: "Kept" });
-  assert.equal(await first.stop(), 0);
+  const made = await createClient({ origin: first.origin, token: "token" }).create({
+    title: "Kept",
+  });
+  let hasEnded = false;
+  const stopped = first.stop().finally(() => (hasEnded = true));
+  await closed(first.origin);
+  // A command that does not wait for Agent Access would be gone in this time.
+  for (let i = 0; i < 100 && !hasEnded; i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(hasEnded, false, "It ended before Agent Access had answered");
+  ready.resolve();
+  assert.equal(await stopped, 0);
   has(heard, [{ action: "create_video", outcome: "ok", item: made.id }]);
 
   const second = await start(t, settings);
   const kept = await createClient({ origin: second.origin, token: "token" }).read(made.id);
   assert.deepEqual(kept, made);
-  // The rest of this request never comes. A container is killed ten seconds after it is asked to end.
+  // The rest of this request never comes.
   const half = connect(Number(new URL(second.origin).port), "127.0.0.1").on("error", () => {});
-  t.after(() => half.destroy());
+  atEnd(t, () => half.destroy());
   await once(half, "connect");
   half.write("POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-");
   // An answer to what came later: the half was read.
   assert.equal((await fetch(second.origin + "/healthz")).status, 200);
-  const asked = performance.now();
-  assert.equal(await second.stop(), 0);
-  assert.ok(performance.now() - asked < 8000);
+  assert.equal(await second.stop(8000), 0, "A container is killed after ten seconds");
   assert.equal(heard.length, 2);
 });
 
@@ -123,7 +138,7 @@ test("saves that are under way when the server is asked to stop are answered and
   // An answer to what came later: the first halves were read.
   assert.equal((await fetch(first.origin + "/healthz")).status, 200);
   const stopped = first.stop();
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await closed(first.origin);
   for (const { finish } of saves) finish();
   assert.deepEqual(await Promise.all(saves.map(({ answer }) => answer)), [200, 200, 200]);
   assert.equal(await stopped, 0);
@@ -157,7 +172,11 @@ test("a new version takes over what an earlier one left in its usual place", asy
 test("a server that is asked to stop does not wait for a film that somebody waits for", async (t) => {
   const { access } = await agentAccess(t);
   const { PRODUCER_HEADLESS_SHELL_PATH = "" } = process.env;
-  const settings = { ...access, ...(await place(t, join(folder(t), "video"))), PRODUCER_HEADLESS_SHELL_PATH };
+  const settings = {
+    ...access,
+    ...(await place(t, join(folder(t), "video"))),
+    PRODUCER_HEADLESS_SHELL_PATH,
+  };
   const first = await start(t, settings);
   const sdk = createClient({ origin: first.origin, token: "token" });
   const { id } = await sdk.create({ title: "Long", scenes: [{ shape: "knot", seconds: 60 }] });
@@ -165,7 +184,8 @@ test("a server that is asked to stop does not wait for a film that somebody wait
     () => "a film",
     () => "none",
   );
-  while ((await sdk.status(id)).status !== "rendering") await new Promise((done) => setTimeout(done, 20));
+  while ((await sdk.status(id)).status !== "rendering")
+    await new Promise((done) => setTimeout(done, 20));
   assert.equal(await first.stop(), 0);
   assert.equal(await waiting, "none");
   const second = await start(t, settings);
@@ -183,6 +203,6 @@ test("the server does not start without a way to know who somebody is", async (t
     },
     stdio: "ignore",
   });
-  t.after(() => child.kill("SIGKILL"));
+  atEnd(t, () => child.kill("SIGKILL"));
   assert.notEqual((await once(child, "exit"))[0], 0);
 });

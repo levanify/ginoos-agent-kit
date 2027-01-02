@@ -1,10 +1,11 @@
 /** The dialog that gives the address and the token for an agent. */
+import { bodyOf } from "./api.ts";
 import { $, dialog, input } from "./dom.ts";
 
 export async function connectAgent() {
   const response = await fetch("/connect");
   if (!response.ok || response.redirected) throw Error("Sign in again to connect.");
-  const { address, key }: { address: string; key: string | null } = await response.json();
+  const { address, key } = await bodyOf<{ address: string; key: string | null }>(response);
   input("endpoint").value = address;
   $("keyField").hidden = !key;
   $("copy").hidden = !key;

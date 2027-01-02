@@ -14,10 +14,13 @@ export function listen(said: string, end: number, { margin, offset }: Listening)
   const sceneChanges = Array.from(said.matchAll(/lavfi.scd.time: ([\d.]+)/g), (x) =>
     round(offset + Number(x[1])),
   );
-  const gaps = Array.from(said.matchAll(/silence_end: ([\d.]+) \| silence_duration: ([\d.]+)/g), (x) => ({
-    start: round(Math.max(offset, offset + Number(x[1]) - Number(x[2]))),
-    end: round(Math.min(end, offset + Number(x[1]))),
-  }));
+  const gaps = Array.from(
+    said.matchAll(/silence_end: ([\d.]+) \| silence_duration: ([\d.]+)/g),
+    (x) => ({
+      start: round(Math.max(offset, offset + Number(x[1]) - Number(x[2]))),
+      end: round(Math.min(end, offset + Number(x[1]))),
+    }),
+  );
   const keep: { trim: number; seconds: number }[] = [];
   let cursor = offset;
   const add = (to: number) => {

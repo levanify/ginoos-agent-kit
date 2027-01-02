@@ -21,7 +21,7 @@ export interface ActorShape extends Omit<CallerShape, "identity"> {
   readonly trace: string | null;
 }
 /** Only what enters through a door has one. */
-export class Actor extends Context.Service<Actor, ActorShape>()("video/Actor") {}
+export class Actor extends Context.Service<Actor, ActorShape>()("@agent-video/sdk/actor") {}
 
 export const reachOf = ({ person, organization, principals, agent, trace }: Reach): Reach => ({
   ...{ person: { id: person.id }, organization, principals, trace },
@@ -30,4 +30,5 @@ export const reachOf = ({ person, organization, principals, agent, trace }: Reac
 /** People reach their own work from everywhere. An agent does only if it was let in without an organization. */
 export const reachesOwn = ({ agent, organization }: Reach) => !agent || organization === null;
 /** As it stands beside a revision or a note. */
-export const nameOf = ({ person, agent }: ActorShape) => person.name + (agent ? " via " + agent.name : "");
+export const nameOf = ({ person, agent }: ActorShape) =>
+  person.name + (agent ? " via " + agent.name : "");

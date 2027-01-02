@@ -2,15 +2,16 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { pretendPeople } from "@agent-access/client/testing";
 import { openDatabase } from "@agent-kit/database";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { createClient } from "../src/client.ts";
 import { Refusal } from "../src/engine.ts";
 import { MIGRATIONS } from "../src/schema.ts";
 import { createVideo, type Render } from "../src/server.ts";
-import { atEnd, lasting, options, origin, setup } from "./support.ts";
+import { lasting, options, origin, setup } from "./support.ts";
 
 const film = Uint8Array.of(1, 2, 3);
 const makes: Render = async () => film;
@@ -38,7 +39,11 @@ async function place(t: TestContext) {
   async function start(render: Render) {
     const { app, close } = await createVideo({ origin, people, database: url, render });
     atEnd(t, close);
-    const sdk = createClient({ origin, token, fetch: async (to, init) => app.request(String(to), init) });
+    const sdk = createClient({
+      origin,
+      token,
+      fetch: async (to, init) => app.request(String(to), init),
+    });
     /** How the render ended. */
     const ended = async (id: string) => {
       for (;;) {
@@ -73,7 +78,11 @@ test("a server that is stopped ends its render at once, and the film can be made
     made++;
     return film;
   });
-  assert.equal((await second.sdk.status(id)).status, "failed", "Nobody waits for a film that nobody makes");
+  assert.equal(
+    (await second.sdk.status(id)).status,
+    "failed",
+    "Nobody waits for a film that nobody makes",
+  );
   await second.sdk.startRender(id, 1);
   assert.equal(await second.ended(id), "ready");
   assert.deepEqual(await second.sdk.download(id, 1), film);
@@ -166,7 +175,11 @@ test("a render whose server was gone in the middle has failed a moment after the
      acquired_at=now()-interval '1 minute',visible_at=now()-interval '1 minute'`,
   );
   const second = await start(makes);
-  assert.equal(await second.ended(id), "failed", "It is tried once, because it may be what ended the server");
+  assert.equal(
+    await second.ended(id),
+    "failed",
+    "It is tried once, because it may be what ended the server",
+  );
   await second.sdk.startRender(id, 1);
   assert.equal(await second.ended(id), "ready");
 });
@@ -223,7 +236,11 @@ test("an edit during a render makes its film worthless, and the next revision ha
     2,
     "unrendered",
   ]);
-  await assert.rejects(sdk.startRender(id, 2), { status: 503 }, "The encoder still works on the old one");
+  await assert.rejects(
+    sdk.startRender(id, 2),
+    { status: 503 },
+    "The encoder still works on the old one",
+  );
   output.resolve(film);
   await assert.rejects(sdk.download(id, 1), { status: 404 });
   while (!(await sdk.startRender(id, 2).then(Boolean, () => false)))

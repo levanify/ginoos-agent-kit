@@ -36,7 +36,9 @@ export function load({ id, revision }: Video, playhead: () => number, tell: Tell
   on("timeupdate", () => {
     if (isPlaying) tell({ is: "played", time: current.currentTime });
   });
-  on("error", () => tell({ is: "said", text: "Preview unavailable. Reload the cut.", isError: true }));
+  on("error", () =>
+    tell({ is: "said", text: "Preview unavailable. Reload the cut.", isError: true }),
+  );
   on("play", () => show(true));
   on("pause", () => show(false));
   on("ended", () => {

@@ -12,7 +12,10 @@ const files = () => {
   const paths: Record<string, Record<string, object>> = {};
   for (const { method, path, scope, spec } of fileRoutes) {
     const address = path.replace(/:(\w+)/g, "{$1}");
-    paths[address] = { ...paths[address], [method.toLowerCase()]: { ...spec, "x-agent-scope": scope } };
+    paths[address] = {
+      ...paths[address],
+      [method.toLowerCase()]: { ...spec, "x-agent-scope": scope },
+    };
   }
   return paths;
 };
