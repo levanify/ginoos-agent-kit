@@ -11,7 +11,7 @@ import { problemsIn, type Problem } from './problems.ts'
 import { passedSince } from '../../src/speed/since.ts'
 
 export const testTools = ['tests.config.ts', 'reporter.ts'] as const
-const ownTools = fileURLToPath(new URL('../closed/run', import.meta.url))
+const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url))
 interface Options {
   readonly sharesModules?: boolean
   readonly tools?: string
@@ -20,18 +20,18 @@ export function argumentsFor(
   files: readonly string[],
   workers: number,
   output: string,
-  { sharesModules = false, tools = ownTools }: Options = {},
+  { sharesModules = false, tools }: Options = {},
 ): readonly string[] {
   if (files.length === 0 || !Number.isInteger(workers) || workers < 1 || workers > 6)
     throw new InvalidRun('Choose test files and one to six workers')
   return [
     'node_modules/vitest/vitest.mjs',
     'run',
-    '--config=' + join(tools, 'tests.config.ts'),
+    '--config=' + (tools === undefined ? here('guarded.config.ts') : join(tools, 'tests.config.ts')),
     sharesModules ? '--no-isolate' : '--isolate',
     '--maxWorkers=' + String(Math.min(files.length, workers)),
     '--reporter=default',
-    '--reporter=' + join(tools, 'reporter.ts'),
+    '--reporter=' + join(tools ?? here('../closed/run'), 'reporter.ts'),
     '--outputFile=' + output,
     ...files,
   ]

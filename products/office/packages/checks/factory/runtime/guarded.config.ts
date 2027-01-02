@@ -1,0 +1,33 @@
+import { createRequire } from 'node:module'
+import type {} from '@agent-kit/testing/vitest'
+import { defineConfig, mergeConfig } from 'vitest/config'
+import usual from '../closed/run/tests.config.ts'
+
+const { resolve } = createRequire(import.meta.url)
+export default mergeConfig(
+  usual,
+  defineConfig({
+    test: {
+      setupFiles: [resolve('@agent-kit/testing/setup')],
+      globalSetup: [resolve('@agent-kit/testing/own-temp')],
+      provide: {
+        surroundings: {
+          keep: [
+            'OFFICE_TEST_DATABASE',
+            'OFFICE_TEST_CONTAINER',
+            'NODE_COMPILE_CACHE',
+            'OFFICE_PICTURES',
+            'OFFICE_OOXML_OUTPUT',
+            'PICTURES',
+            'PAIRS',
+            'TASKS',
+            'ZONE',
+            'LINK_SEEDS',
+            'LINK_STEPS',
+            'N15_SAFARI_PORT',
+          ],
+        },
+      },
+    },
+  }),
+)
