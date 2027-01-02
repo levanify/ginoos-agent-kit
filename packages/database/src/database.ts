@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, openAsBlob } from "node:fs";
-import { rename, rm, writeFile } from "node:fs/promises";
+import { link, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   allowed,
@@ -134,10 +134,13 @@ async function sharedCopy(key: string, make: () => Promise<Blob>): Promise<Blob>
   if (typeof folder !== "string") return make();
   const file = join(folder, createHash("sha256").update(key).digest("hex"));
   if (!existsSync(file)) {
-    // Several may make it at the same moment. Each renames a complete one.
-    const unfinished = `${file}.${randomUUID()}`;
-    await writeFile(unfinished, (await make()).stream());
-    await rename(unfinished, file);
+    const mine = `${file}.${randomUUID()}`;
+    await writeFile(mine, (await make()).stream());
+    // Several may make one at the same moment. The first stays, because whoever has opened it goes on reading it.
+    await link(mine, file).catch((error: unknown) => {
+      if (!existsSync(file)) throw error;
+    });
+    await rm(mine);
   }
   return openAsBlob(file);
 }
