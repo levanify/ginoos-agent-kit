@@ -8,13 +8,17 @@ it("tells whoever is cut off by the end of the server that it may have been save
   const ending = new Promise<void>((done) => {
     ends = done;
   });
+  let letGo = () => {};
+  const held = new Promise<void>((done) => {
+    letGo = done;
+  });
   const stubborn: typeof harness = {
     ...harness,
     start: async (options, signal) => ({
       ...(await harness.start(options, signal)),
       close: () => {
         ends();
-        return new Promise(() => {});
+        return held;
       },
     }),
   };
@@ -38,6 +42,7 @@ it("tells whoever is cut off by the end of the server that it may have been save
   expect(await answer.json()).toEqual({
     error: { code: "stopped", message: expect.stringContaining("may have been saved") },
   });
+  letGo();
   await closing;
 });
 

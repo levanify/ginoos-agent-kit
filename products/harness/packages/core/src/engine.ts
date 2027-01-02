@@ -31,6 +31,8 @@ import { makeSessions } from "./sessions.ts";
 import { makeTurn, type Turn } from "./turn.ts";
 import { answering } from "./waiting.ts";
 
+/** Of `ownerCheckMs`. A server looks as often for whoever follows a conversation. */
+export const OWNER_CHECK_MS = 10_000;
 const defaults: Limits = {
   idleSessionMs: 5 * 60_000,
   sessions: 50,
@@ -38,6 +40,7 @@ const defaults: Limits = {
   turnMs: 60 * 60_000,
   stopMs: 10_000,
   handoffChars: 200_000,
+  ownerCheckMs: OWNER_CHECK_MS,
 };
 
 export type EngineSetup = {
