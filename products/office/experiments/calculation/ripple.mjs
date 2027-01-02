@@ -17,7 +17,7 @@ book.recalc('saved')
 // Before each edit the file is settled: calculating again moves nothing. Otherwise we would count movement that the edit did not cause.
 let passes = 0
 for (let moved = true; moved && passes < 200; passes++) { const before = book.val.slice(); book.recalc('now'); moved = book.val.some((v, i) => v !== before[i]) }
-const start = book.val.slice(), inputs = [], numbers = []
+const start = book.val.slice(), inputs = []
 for (let i = 1; i < book.n; i++) if (!book.kind[i] && typeof book.val[i] === 'number' && book.val[i] !== 0) inputs.push(i)
 book.recalc('now')
 let restless = 0; for (let i = 1; i < book.n; i++) if (book.val[i] !== start[i]) restless++
@@ -44,4 +44,4 @@ for (let t = 0; t < 400; t++) {
 }
 const at = (list, q) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * q)]
 console.log(`${inputs.length} typed numbers, ${book.formulas} formulas. Changed ${counts.length} of the numbers, one at a time. It stood still after ${passes} passes. Most results that one change left without an answer, because they need an add-in: ${lost}`)
-for (const [name, list] of [['results that moved', counts], ['the whole change as text, in KB', plain.map((b) => +(b / 1024).toFixed(1))], ['the same, compressed, in KB', sizes.map((b) => +(b / 1024).toFixed(1))]]) console.log(`${name}: half under ${at(list, 0.5)}, 95 of 100 under ${at(list, 0.95)}, most ${Math.max(...list)}, average ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)}`)
+for (const { name, list } of [{ name: 'results that moved', list: counts }, { name: 'the whole change as text, in KB', list: plain.map((b) => +(b / 1024).toFixed(1)) }, { name: 'the same, compressed, in KB', list: sizes.map((b) => +(b / 1024).toFixed(1)) }]) console.log(`${name}: half under ${at(list, 0.5)}, 95 of 100 under ${at(list, 0.95)}, most ${Math.max(...list)}, average ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)}`)

@@ -23,7 +23,7 @@ export function makePage() {
   const doc = new Node_(9, '#document', null)
   Object.assign(doc, { createElement: (n) => new Element_(n, doc), createElementNS: (_, n) => new Element_(n, doc), createTextNode: (t) => Object.assign(new Node_(3, '#text', doc), { data: t }), createComment: (t) => Object.assign(new Node_(8, '#comment', doc), { data: t }) })
   doc.documentElement = doc.appendChild(doc.createElement('html')); doc.body = doc.documentElement.appendChild(doc.createElement('body')); doc.activeElement = doc.body
-  const win = { document: doc, HTMLIFrameElement: class {}, addEventListener() {}, removeEventListener() {}, getSelection: () => null, event: undefined, navigator: { userAgent: '', platform: '' }, location: { protocol: 'http:', href: 'http://localhost/' } }
+  const win = { document: doc, HTMLIFrameElement: function HTMLIFrameElement() {}, addEventListener() {}, removeEventListener() {}, getSelection: () => null, event: undefined, navigator: { userAgent: '', platform: '' }, location: { protocol: 'http:', href: 'http://localhost/' } }
   doc.defaultView = win; win.window = win
   Object.assign(globalThis, { window: win, document: doc, HTMLIFrameElement: win.HTMLIFrameElement, Node: Node_, Element: Element_, HTMLElement: Element_, ResizeObserver: class { observe() { live.observers++ } disconnect() { live.observers-- } } })
   return doc

@@ -37,7 +37,7 @@ const root = mkdtempSync(join(tmpdir(), 'agent-office-scale-')); cpSync(join(her
 function compile(name, files, options = {}) {
   const folder = join(root, name); mkdirSync(folder, { recursive: true }); for (const [f, text] of Object.entries(files)) writeFileSync(join(folder, f), text)
   writeFileSync(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions: { ...strictest, noUnusedLocals: false, noUnusedParameters: false, rootDir: '..', ...options }, include: ['*.ts'] }))
-  let out; try { out = execFileSync(process.execPath, [join(modules, 'typescript/bin/tsc'), '-p', folder, '--extendedDiagnostics', '--pretty', 'false'], { encoding: 'utf8', timeout: 50_000, maxBuffer: 1e8 }) } catch (e) { throw new Error(`${name}: ${e.killed ? 'stopped after 50 s' : (e.stdout || e.message).slice(0, 500)}`) }
+  let out; try { out = execFileSync(process.execPath, [join(modules, 'typescript/bin/tsc'), '-p', folder, '--extendedDiagnostics', '--pretty', 'false'], { encoding: 'utf8', timeout: 50_000, maxBuffer: 1e8 }) } catch (e) { throw new Error(`${name}: ${e.killed ? 'stopped after 50 s' : (e.stdout || e.message).slice(0, 500)}`, { cause: e }) }
   return { seconds: /Total time:\s+([\d.]+)s/.exec(out)[1], memory: Math.round(Number(/Memory used:\s+(\d+)K/.exec(out)[1]) / 1000) }
 }
 const show = (label, { seconds, memory }) => console.log(`${label.padEnd(62)} ${seconds} s, ${memory} MB`)

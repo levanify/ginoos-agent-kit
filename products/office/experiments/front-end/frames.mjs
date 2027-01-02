@@ -5,7 +5,7 @@ const beat = 1000 / 60
 let problems = 0; const must = (ok) => { if (!ok) { problems++; console.log('    PROBLEM') } }
 /** How many beats of the screen passed without a new picture. The whole time counts, because many gaps that are each a little too long are also too slow. */
 export const missed = (times) => times.length < 2 ? undefined : Math.max(0, Math.round((times.at(-1) - times[0]) / beat) - (times.length - 1))
-const every = (gaps) => gaps.reduce((list, g) => [...list, list.at(-1) + g], [0])
+const every = (gaps) => { const list = [0]; for (const g of gaps) list.push(list.at(-1) + g); return list }
 console.log('The counting itself, on recordings that we know')
 for (const [name, gaps, right] of [['300 pictures, each on time', Array(299).fill(beat), 0], ['50 pictures a second, all evenly late', Array(299).fill(20), 60], ['three pictures left out', [...Array(296).fill(beat), ...Array(3).fill(2 * beat)], 3], ['one picture left out', [...Array(298).fill(beat), 2 * beat], 1]]) { const n = missed(every(gaps)); console.log(`  ${name}: ${n} missed`); must(n === right) }
 must(missed([]) === undefined && missed([1]) === undefined)

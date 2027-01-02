@@ -80,7 +80,7 @@ function explore(how, alone = false) {
 }
 let problems = 0; const test = (ok, text) => { if (!ok) problems++; console.log(`  ${ok ? 'passes ' : 'PROBLEM'}  ${text}`) }
 console.log('Every order of events')
-for (const [who, alone] of [['beside Ben', false], ['alone', true]]) { const r = explore(right, alone); test(!r.wrong, r.wrong ? `${who}: ${r.wrong}\n           ${r.path.join(', ')}` : `${who}: ${r.states} situations, ${r.steps} steps. It ends: ${[...r.ends].sort().join(', ')}`)
+for (const [who, alone] of [['beside Ben', false], ['alone', true]]) { const r = explore(right, alone); test(!r.wrong, r.wrong ? `${who}: ${r.wrong}\n           ${r.path.join(', ')}` : `${who}: ${r.states} situations, ${r.steps} steps. It ends: ${[...r.ends].sort((a, b) => (a < b ? -1 : 1)).join(', ')}`)
   for (const end of ['published', 'published and undone', 'note saved', ...(alone ? [] : ['refused: draft'])]) if (!r.ends?.has(end)) test(false, `it never ends "${end}", so this proves little`) }
 console.log('Simpler rules, on purpose')
 const weaker = { 'A mark holds only the number, and not its unit': { marks: 'the number' }, 'A mark holds the version of the file': { marks: 'the version' }, 'After its own save, the agent is taken to know everything that it had read': { renews: 'everything it had read' },

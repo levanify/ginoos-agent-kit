@@ -47,12 +47,12 @@ const holes = [
   ['Zero counts as missing', 'const f = (amount: number | undefined) => amount ? amount : "missing"\nexport const wrong = f(0) === "missing"', ox('strict-boolean-expressions')],
   ['Zero is replaced by the default', 'const f = (rate: number | undefined) => rate || 0.05\nexport const wrong = f(0) === 0.05', ox('prefer-nullish-coalescing', 'strict-boolean-expressions')],
   ['Numbers are sorted as text', 'export const wrong = [10, 9, 1].sort().join() !== "1,9,10"', ox('require-array-sort-compare')],
-  ['An object inside a sentence', 'const total = { value: 5 }\nexport const wrong = `Revenue was ${total}`.includes("[object Object]")', ox('restrict-template-expressions', 'no-base-to-string')],
+  ['An object inside a sentence', `const total = { value: 5 }\nexport const wrong = \`Revenue was \${total}\`.includes("[object Object]")`, ox('restrict-template-expressions', 'no-base-to-string')],
   ['Saving, and nobody waits for it', 'let saved = false\nconst save = async () => { await null; saved = true }, f = () => { save(); return "saved" }\nexport const wrong = f() === "saved" && !saved', ox('no-floating-promises')],
   ['A slow function where nobody waits', 'const run = (job: () => void) => { job(); return "done" }\nlet saved = false\nexport const wrong = run(async () => { await null; saved = true }) === "done" && !saved', ox('no-misused-promises', 'strict-void-return')],
   ['A method loses its object', 'class Book { total = 5; read() { return this?.total } }\nconst { read } = new Book()\nexport const wrong = read() === undefined', ox('unbound-method')],
   ['A new kind is added, and one list of cases forgets it', 'type Kind = "row" | "column" | "sheet"\nconst f = (k: Kind) => { let name = ""; switch (k) { case "row": name = "Row"; break; case "column": name = "Column"; break } return name }\nexport const wrong = f("sheet") === ""', ox('switch-exhaustiveness-check')],
-  ['A class is copied with ..., and loses its methods', 'class Money { constructor(amount: number) { this.amount = amount } readonly amount: number; show() { return `${this.amount}` } }\nconst copy: { readonly amount: number; readonly show?: () => string } = { ...new Money(5) }\nexport const wrong = copy.show === undefined', ox('no-misused-spread')],
+  ['A class is copied with ..., and loses its methods', `class Money { constructor(amount: number) { this.amount = amount } readonly amount: number; show() { return \`\${this.amount}\` } }\nconst copy: { readonly amount: number; readonly show?: () => string } = { ...new Money(5) }\nexport const wrong = copy.show === undefined`, ox('no-misused-spread')],
   ['Two classes that look alike are taken for each other', 'class Draft { readonly id: string; constructor(id: string) { this.id = id } }\nclass Approved { readonly id: string; constructor(id: string) { this.id = id } }\nconst run = (a: Approved) => a instanceof Approved\nexport const wrong = !run(new Draft("d"))', structure('Every class that stands for a right or a check has a # field. Then only the real one fits')],
   ['A misspelled option, passed by name', 'interface Look { readonly colour?: string; readonly width?: number }\nconst f = (look: Look) => look.width ?? 1, mine = { colour: "red", widht: 3 }\nexport const wrong = f(mine) !== 3', nobody('TypeScript checks extra fields only where the object is written. Where it matters, our schemas are closed and refuse it when it runs. Inside the code, optional fields are kept few')],
   ['An optional field that holds something else', 'const made = { name: "x", size: "big" }, named: { readonly name: string } = made, sized: { readonly name: string; readonly size?: number } = named\nexport const wrong = typeof sized.size !== "number"', nobody('The middle step hides the field. Rare, and possible only between types of our own')],
@@ -65,7 +65,9 @@ const count = { us: 0, ox: 0, structure: 0, nobody: 0 }
 for (const [name, code, by, fixed] of holes) {
   const found = errors(code, { noUnusedLocals: false })
   if (found.length) { judge(false, `${name}: the compiler refuses it: ${found[0].text.slice(0, 160)}`); continue }
-  const exports = {}; new Function('exports', transpile(code, { fileName: 'a.ts', compilerOptions: { target: 12, module: 1 } }))(exports)
+  const exports = {}
+  // oxlint-disable-next-line typescript/no-implied-eval -- it runs the code that it has just compiled
+  new Function('exports', transpile(code, { fileName: 'a.ts', compilerOptions: { target: 12, module: 1 } }))(exports)
   const kind = Object.keys(by)[0], hits = by.us ? check(parse('packages/sheet/src/model/x.ts', code), { file: 'packages/sheet/src/model/x.ts' }, rules.filter((r) => r.id === by.us)) : []
   count[kind]++
   if (fixed && errors(fixed).length === 0) judge(false, `${name}: written as our rule asks, the compiler still accepts it`)

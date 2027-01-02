@@ -214,7 +214,7 @@ function mutate(s) {
   }
   return c
 }
-const tried = { input: 0, reply: 0 }; let safe = 0, unsafe = 0, proven = 0, stopped = 0, cautious = {}, values = 0, wrong = 0, declined = 0
+const tried = { input: 0, reply: 0 }, cautious = {}; let safe = 0, unsafe = 0, proven = 0, stopped = 0, values = 0, wrong = 0, declined = 0
 const seenPairs = new Set(), used = {}
 for (let tries = 0; seenPairs.size < 8000 && tries < 60000; tries++) {
   const old = { type: 'object', properties: { x: schema() }, required: ['x'], additionalProperties: {} }, now = mutate(old), asInput = random(2) === 0, key = JSON.stringify([asInput, old, now])
@@ -240,7 +240,7 @@ if (ok(old.closed, now) || !ok(old.open, now)) problem('the trap did not behave 
 console.log(`A new field in a reply, read by a client with the old description: ${ok(old.closed, now) ? 'accepted' : 'REJECTED'} if written the usual way, ${ok(old.open, now) ? 'accepted' : 'REJECTED'} with ours`)
 
 // ---- 5. A change that must break: old customers keep the old form through a converter at the edge, and the inside has one version
-const parse = Schema.decodeUnknownSync, fits = Schema.is
+const parse = Schema.decodeSync, fits = Schema.is
 const inside = (request) => ({ revision: 9, moved: request.edits.length, place: request.place })   // stands in for our real code, which knows only the newest form
 const versions = [   // newest last. Each entry says how to get from the version before it, and back
   { date: '2027-01-15', input: input({ edits: Schema.Array(Schema.String), row: Schema.Int }), reply: reply({ revision: Schema.Int, row: Schema.Int }) },
@@ -256,7 +256,7 @@ function call(date, request) {
 }
 const recorded = [['2027-01-15', { edits: ['a'], row: 14 }, { revision: 9, row: 14 }], ['2027-06-01', { edits: ['a', 'b'], place: 'A3' }, { revision: 9, place: 'A3' }], ['2028-02-01', { edits: ['a'], place: 'A3' }, { revision: 9, moved: 1, place: 'A3' }]]
 let kept = 0
-for (const [date, request, answer] of recorded) { const got = call(date, request), sorted = (o) => JSON.stringify(Object.entries(o).sort()); if (sorted(got) === sorted(answer) && fits(versions.find((v) => v.date === date).reply)(got)) kept++; else problem(`${date}: ${JSON.stringify(got)}`) }
+for (const [date, request, answer] of recorded) { const got = call(date, request), sorted = (o) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))); if (sorted(got) === sorted(answer) && fits(versions.find((v) => v.date === date).reply)(got)) kept++; else problem(`${date}: ${JSON.stringify(got)}`) }
 console.log(`Recorded requests from old versions, answered as before: ${kept} of ${recorded.length}`)
 // The recorded ones are few. So we also send anything that an old version allowed, right up to its limits.
 let sent = 0

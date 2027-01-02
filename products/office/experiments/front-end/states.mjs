@@ -14,7 +14,7 @@ const full = process.argv[2] === 'full', letter = (l) => { const n = field(l)?.t
 const events = (l) => [...cells.flatMap((at) => ['pick', 'held', 'theyHold', 'theyLetGo', 'theyDelete'].map((kind) => ({ kind, at }))), { kind: 'key', letter: letter(l) }, ...['erase', 'enter', 'escape', 'offline', 'online'].map((kind) => ({ kind })),
   ...[...waiting(l).map((t) => t.id), unknown].flatMap((id) => ['accepted', 'refused'].map((kind) => ({ kind, id }))), ...[asked(l)?.id ?? unknown].flatMap((id) => [{ kind: 'leave', id }, ...cells.map((at) => ({ kind: 'putIn', id, at }))])]
 const texts = (list) => list.map(({ id, at, text, why }) => ({ id, at, text, why }))
-const said = (l) => JSON.stringify({ at: l.at, field: field(l) && { at: field(l).at, text: field(l).text, mine: field(l).mine }, waiting: texts(waiting(l)), questions: texts(l.texts.filter((t) => t.where === 'question')), online: l.online, others: [...l.others].sort(), gone: [...l.gone].sort() })
+const said = (l) => JSON.stringify({ at: l.at, field: field(l) && { at: field(l).at, text: field(l).text, mine: field(l).mine }, waiting: texts(waiting(l)), questions: texts(l.texts.filter((t) => t.where === 'question')), online: l.online, others: [...l.others].sort((a, b) => (a < b ? -1 : 1)), gone: [...l.gone].sort((a, b) => (a < b ? -1 : 1)) })
 const shown = (s) => JSON.stringify({ at: s.doing.at, field: s.doing.kind === 'typing' ? { at: s.doing.at, text: s.doing.text, mine: s.doing.hold === 'mine' } : undefined, waiting: texts(s.sending), questions: texts(s.questions), online: s.online, others: s.others, gone: s.gone })
 const promises = {
   'Every text is where the ledger says: the same letters, in the same cell, waiting in the same order': (_a, _e, b, l) => shown(b) === said(l),

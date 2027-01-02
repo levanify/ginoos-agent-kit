@@ -1,7 +1,7 @@
 // Throwaway: Excel formula text -> tree. References are kept relative to the cell, so a filled-down formula is one pattern.
-import { colNum, ERR, Err } from './load.mjs'
+import { colNum, ERR } from './load.mjs'
 const RE =
-  /\s+|"(?:[^"]|"")*"|#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)|'(?:[^']|'')+'!|(?:\[\d+\])?[A-Za-z_\\\u0080-\uffff][\w.\u0080-\uffff]*(?::[A-Za-z_][\w.]*)?!|\[\d+\]!?|\$?[A-Za-z]{1,3}\$?\d+(?![\w.(])|\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}(?![\w.(])|\$?\d+:\$?\d+(?![\w.])|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_\\\u0080-\uffff][\w.?\\\u0080-\uffff]*|<>|<=|>=|[-+*\/^&=<>%(),:{};@]/gy
+  /\s+|"(?:[^"]|"")*"|#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)|'(?:[^']|'')+'!|(?:\[\d+\])?[A-Za-z_\\\u0080-\uffff][\w.\u0080-\uffff]*(?::[A-Za-z_][\w.]*)?!|\[\d+\]!?|\$?[A-Za-z]{1,3}\$?\d+(?![\w.(])|\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}(?![\w.(])|\$?\d+:\$?\d+(?![\w.])|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_\\\u0080-\uffff][\w.?\\\u0080-\uffff]*|<>|<=|>=|[-+*/^&=<>%(),:{};@]/gy
 export function lex(s) {
   const out = []
   RE.lastIndex = 0
@@ -33,16 +33,15 @@ export function parse(text, r0, c0, top = false) {
       b &&
       /[\w)'"\]]$/.test(a) &&
       !/!$/.test(a) &&
-      /^['$A-Za-z_(\[]/.test(b) &&
-      !/^[-+*\/^&=<>%,:(]$/.test(a) &&
+      /^['$A-Za-z_([]/.test(b) &&
+      !/^[-+*/^&=<>%,:(]$/.test(a) &&
       !/^"/.test(a) &&
       !/^[\d.]+$/.test(a)
     )
       T.push(' ')
   }
   let i = 0
-  const peek = () => T[i],
-    eat = (x) => {
+  const eat = (x) => {
       if (T[i] !== x) throw Error(`expected ${x} got ${T[i]}`)
       i++
     }
@@ -194,6 +193,6 @@ export function parse(text, r0, c0, top = false) {
 export function walk(n, f, d = 0) {
   f(n, d)
   const e = n.k === 'fn' ? d + 1 : d
-  for (const k of ['a', 'b', 'e']) if (n[k] && n[k].k) walk(n[k], f, e)
+  for (const k of ['a', 'b', 'e']) if (n[k]?.k) walk(n[k], f, e)
   if (n.args) for (const a of n.args) walk(a, f, e)
 }

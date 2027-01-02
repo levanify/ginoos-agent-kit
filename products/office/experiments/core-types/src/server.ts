@@ -14,10 +14,10 @@ export type ChangeId = typeof ChangeId.Type
 export const Seen = Schema.String.pipe(Schema.brand('Seen'))
 export type Seen = typeof Seen.Type
 /** Content with everything this role may not see already taken out. Made only by the store. */
-export declare class Screened<R extends Role> { private constructor(); readonly #for: R; readonly seen: Seen; /** A copy. Changing it changes nothing. */ read(): Uint8Array }
+export declare class Screened<R extends Role> { private constructor(); private readonly for: R; readonly seen: Seen; /** A copy. Changing it changes nothing. */ read(): Uint8Array }
 export declare class ReadableFile<R extends Role> {
   private constructor()
-  readonly #role: R
+  private readonly role: R
   readonly can: 'read'
   now(): Promise<Screened<R>>
   /** Old versions may hold what was removed before sharing, so only editors and owners can open them. */
@@ -30,7 +30,7 @@ export interface RawEdit { readonly edit: string; readonly [field: string]: unkn
 /** Holds a readable file, and is not one. So code that was given only a readable file has nothing to turn into this. */
 export declare class WritableFile<R extends 'commenter' | 'editor' | 'owner'> {
   private constructor()
-  readonly #role: R
+  private readonly role: R
   readonly can: 'write'
   readonly reading: ReadableFile<R>
   /** Takes requests, never prepared edits. The save itself finds the file's type, runs each edit's checks and role,
@@ -40,26 +40,26 @@ export declare class WritableFile<R extends 'commenter' | 'editor' | 'owner'> {
 }
 type Opened = { readonly viewer: ReadableFile<'viewer'>; readonly commenter: WritableFile<'commenter'>; readonly editor: WritableFile<'editor'>; readonly owner: WritableFile<'owner'> }
 /** Who is working, for which organisation, in which app and on which request. Made once for each call, from the key of a session. The database looks up whose key it is, so our server names neither the person nor the organisation, and cannot name the wrong one. */
-export declare class SignedIn { private constructor(); readonly #person: string; readonly #organisation: string; readonly #app: string; readonly request: RequestId }
+export declare class SignedIn { private constructor(); private readonly person: string; private readonly organisation: string; private readonly app: string; readonly request: RequestId }
 /** A role held in a variable gives a file that might only be readable, so it must be narrowed before writing. */
 export declare function open<const R extends Role>(who: SignedIn, id: ArtifactId, role: R): Promise<Opened[R] | undefined>
 
 /** Everything one person may see, for actions that are not about one file. What they may not see is not in it, and is not counted. */
-export declare class Visible { private constructor(); readonly #person: string; search(words: string): Promise<readonly { readonly id: ArtifactId; readonly title: string }[]> }
+export declare class Visible { private constructor(); private readonly person: string; search(words: string): Promise<readonly { readonly id: ArtifactId; readonly title: string }[]> }
 /** A workspace or folder where this person may make things. */
-export declare class OpenPlace { private constructor(); readonly #person: string; create(type: string, title: string): Promise<ArtifactId>
+export declare class OpenPlace { private constructor(); private readonly person: string; create(type: string, title: string): Promise<ArtifactId>
   /** Takes the original's ID, and not an open file. So the store opens it itself, with the role of the person who asks, and copies only what they may see. If someone who can open this place cannot open the original, a person has to say yes first. */
   copy(from: ArtifactId, title: string): Promise<{ readonly status: 'done'; readonly id: ArtifactId } | { readonly status: 'waiting_for_approval'; readonly approvalUrl: string }>
   /** An address that takes one file of this size, once, from this person. */
   receive(name: string, size: number): Promise<string> }
 
 /** What a person approved, and nothing else. The store made it from the approval page's record: this file, this request, once. */
-export declare class ApprovedDelete { private constructor(); readonly #made: true; run(): Promise<void> }
-export declare class ApprovedShare { private constructor(); readonly #made: true; run(): Promise<void> }
+export declare class ApprovedDelete { private constructor(); private readonly made: true; run(): Promise<void> }
+export declare class ApprovedShare { private constructor(); private readonly made: true; run(): Promise<void> }
 /** Takes back some changes, or all of one request in every file. It closes the request, holds each of its files, and saves once. The store checks the role for each edit, and asks a person if a file would go to the bin. */
-export declare class TakesBack { private constructor(); readonly #person: string; run(of: NonEmpty<ChangeId> | RequestId): Promise<{ readonly status: 'done'; readonly change: ChangeId } | { readonly status: 'to_review'; readonly reviewUrl: string } | { readonly status: 'waiting_for_approval'; readonly approvalUrl: string }> }
+export declare class TakesBack { private constructor(); private readonly person: string; run(of: NonEmpty<ChangeId> | RequestId): Promise<{ readonly status: 'done'; readonly change: ChangeId } | { readonly status: 'to_review'; readonly reviewUrl: string } | { readonly status: 'waiting_for_approval'; readonly approvalUrl: string }> }
 /** One open question, for the person who may answer it. It exists only in a session that a person signed in to. */
-export declare class Question { private constructor(); readonly #person: string; readonly choices: NonEmpty<string>; answer(choice: string): Promise<void> }
+export declare class Question { private constructor(); private readonly person: string; readonly choices: NonEmpty<string>; answer(choice: string): Promise<void> }
 type Approved = { readonly delete: ApprovedDelete; readonly share: ApprovedShare }
 
 // ---------------------------------------------------------------- actions

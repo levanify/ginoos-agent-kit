@@ -59,7 +59,7 @@ const out = [], done = new Map(); let count = 0, good = 0
 for (const [key, s] of schemas) {
   if (done.has(s)) { out.push({ key, as: done.get(s) }); continue } done.set(s, key)
   const samples = [], { all, good: ok } = gen(s, 0); if (ok !== undefined) good++
-  for (const v of all) { const given = plain(v); if (given === undefined) continue; let read; try { read = s.safeParse(v) } catch (e) { samples.push({ given, throws: true }); continue }
+  for (const v of all) { const given = plain(v); if (given === undefined) continue; let read; try { read = s.safeParse(v) } catch { samples.push({ given, throws: true }); continue }
     const made = read.success ? plain(read.data) : undefined
     if (read.success && made === undefined) continue
     samples.push(read.success ? { given, ok: true, made } : { given, ok: false, problem: problemWith(read.error), issues: JSON.stringify(read.error.issues.map((i) => [i.path, i.message])) }) }

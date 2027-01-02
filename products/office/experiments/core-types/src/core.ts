@@ -13,9 +13,9 @@ type Id = Lasting & { readonly [permanent]: true }
 export type LastingIdOf<Name extends string, Prefix extends string> = `${Prefix}${string}` & Id & Brand.Brand<Name>
 export interface LastingIdSchema<Name extends string, Prefix extends string> extends Schema.Codec<LastingIdOf<Name, Prefix>, string> { readonly '~type.make': LastingIdOf<Name, Prefix>; readonly Iso: LastingIdOf<Name, Prefix> }
 export type LastingText = string & Lasting & Brand.Brand<'UserText'>
-export interface LastingTextSchema extends Schema.Codec<LastingText, string> {}
+export type LastingTextSchema = Schema.Codec<LastingText, string>
 export type LastingAmount = number & Lasting & Brand.Brand<'Amount'>
-export interface LastingAmountSchema extends Schema.Codec<LastingAmount, number> {}
+export type LastingAmountSchema = Schema.Codec<LastingAmount, number>
 /** Its beginning is part of its type, and after that come only letters and numbers. So whoever makes another one with the same name
  *  and beginning gets the same check, and an address such as `Revenue!C14` never fits. */
 export function lastingId<const Name extends string, const Prefix extends `${Letter}_`>(name: Name, prefix: Prefix): LastingIdSchema<Name, Prefix>
@@ -70,7 +70,7 @@ type Names<T> = Exclude<keyof T, symbol>
 /** Something with a name of its own that is not marked as lasting: a position, an address, or a kind that somebody made elsewhere. */
 type Branded = { readonly [Key in keyof Brand.Brand<'any'>]: object }
 /** A fixed word, and not a pattern such as `R${number}` or a string of any kind. */
-type Fixed<T extends string | number> = {} extends Record<T, 1> ? false : true
+type Fixed<T extends string | number> = Record<never, 1> extends Record<T, 1> ? false : true
 /** The names in a record are recorded too, so an address is no better there than as a value. */
 type LastingKey<T> = T extends string | number ? T extends Lasting ? true : T extends Branded ? false : Fixed<T> : true
 type Recordable<T> =

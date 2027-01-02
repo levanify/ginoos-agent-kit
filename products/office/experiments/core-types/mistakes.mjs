@@ -23,7 +23,7 @@ const edit = (part) => {
 }
 const handlers = (part) => `declare const all: server.Handlers\nexport const h: server.Handlers = { ${part} }`
 // A stored shape on its own, with the parts that do not matter here left simple
-const stored = (schema, value) => `declare const value2: typeof shape.Type\nconst shape = ${schema}\nexport const made = core.defineEdit<sheet.SheetReader, sheet.SheetWriter>()({ name: 'x', version: 1, role: 'editor', input: ID, stored: shape, refuses: [],
+const stored = (schema) => `declare const value2: typeof shape.Type\nconst shape = ${schema}\nexport const made = core.defineEdit<sheet.SheetReader, sheet.SheetWriter>()({ name: 'x', version: 1, role: 'editor', input: ID, stored: shape, refuses: [],
   resolve: () => value2, check: () => undefined, touches: () => [{ writes: core.placeOf(row), what: 'content' }], apply: (s) => core.undoWith(sheet.restoreRows, { removed: s.removeRows([row]) }), example: { row } })`
 const type = (reader, edits, rest = ', overlaps: () => true') => `export const t = core.defineType<${reader}>()({ name: 't', edits: [${edits}], inverses: [], open: () => { throw 0 }, save: () => new Uint8Array()${rest} })`
 const SHEET = 'sheet.SheetReader, sheet.SheetWriter'

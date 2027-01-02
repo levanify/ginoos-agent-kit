@@ -8,7 +8,7 @@ const docker = (args, input) => spawnSync('docker', args, { input, encoding: 'ut
 /** Runs SQL as one account, and gives back rows or the reason it was refused. */
 function sql(text, user = 'app', db = 'office') { const r = docker(['exec', '-i', name, 'psql', '-U', user, '-d', db, '-AtqX', '-v', 'ON_ERROR_STOP=1'], text); return r.status === 0 ? r.stdout.trim() : `REFUSED ${/ERROR:\s+(.*)/.exec(r.stderr)?.[1] ?? r.stderr}` }
 /** Each person signs in once for each organisation. After that the key is all that the server has. */
-const keys = {}, key = (who, org) => keys[`${who} ${org}`] ??= sql(`select door.start('google', '${who}', '${org}', 'browser')`)
+const keys = {}, key = (who, org) => { keys[`${who} ${org}`] ??= sql(`select door.start('google', '${who}', '${org}', 'browser')`); return keys[`${who} ${org}`] }
 /** Each transaction starts with a key. The database finds out whose it is. */
 const entering = (who, org) => `select door.enter('${key(who, org)}') \\g /dev/null\n`, as = (org, text, who = org === 'acme' ? 'ana' : 'cat') => sql(`begin; ${entering(who, org)}${text}\n; commit;`)
 const test = (what, ok, detail = '') => { if (!ok) problems++; console.log(`  ${ok ? 'passes ' : 'PROBLEM'}  ${what}${ok ? '' : `  ${detail}`}`) }
@@ -114,7 +114,7 @@ try {
   console.log('\nWhich tables a query uses, asked from the database itself')
   /** Every query of the product stands in a list, so this runs once for each. Nothing is carried out: the database only says how it would do it. */
   const tablesOf = (query) => { const said = sql(`explain (generic_plan, format json) ${query}`, 'postgres'); if (said.startsWith('REFUSED')) return said
-    const found = new Set(), walk = (n) => { if (n === null || typeof n !== 'object') return; if (n['Relation Name']) found.add(n['Relation Name']); Object.values(n).forEach(walk) }; walk(JSON.parse(said)); return [...found].sort().join() }
+    const found = new Set(), walk = (n) => { if (n === null || typeof n !== 'object') return; if (n['Relation Name']) found.add(n['Relation Name']); Object.values(n).forEach(walk) }; walk(JSON.parse(said)); return [...found].sort((a, b) => (a < b ? -1 : 1)).join() }
   const queries = { 'select person_id from access where artifact_id = $1': 'access', 'select * from public.artifact': 'artifact', 'SELECT * FROM "artifact"': 'artifact', 'with mine as (select id from artifact) select * from access join mine on mine.id = artifact_id': 'access,artifact', 'with mine as (select * from access) select * from mine for update skip locked': 'access',
     'select extract(year from left_at) from member where left_at is distinct from $1': 'member', 'insert into person values ($1) on conflict (id) do update set id = excluded.id': 'person', 'update artifact set folder_id = null from folder where folder.gone': 'artifact,folder', 'delete from access using artifact a where a.id = artifact_id and a.gone': 'access,artifact',
     'select * from unnest($1::text[]) x join access g on g.artifact_id = x': 'access', 'select (select count(*) from artifact a where a.id = g.artifact_id) from access g': 'access,artifact', 'select * from artifact where id in (select artifact_id from access where role = $1)': 'access,artifact' }
