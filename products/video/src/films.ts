@@ -40,10 +40,12 @@ export const filmActions = [
     errors: [...opens, RevisionChanged, EncoderBusy, RenderFailed],
     kit: { panel: false },
     run: Effect.fnUntraced(function* ({ video, revision }) {
-      const task = yield* (yield* Renders).begin(yield* Actor, video, revision);
+      const who = yield* Actor;
+      const task = yield* (yield* Renders).begin(who, video, revision);
       // A server that stops waits for what it was asked, and the film ends only after the server.
       const bytes = yield* Effect.interruptible(finished(task));
-      const url = Address.film(yield* Address, video, revision);
+      const address = yield* Address;
+      const url = Address.film(address, video, revision);
       return { video, revision, url, type: "video/mp4", bytes };
     }),
   }),
@@ -58,7 +60,8 @@ export const filmActions = [
     errors: [...opens, RevisionChanged, EncoderBusy],
     kit: { panel: true, actionVersion: 1, retry: "job" },
     run: Effect.fnUntraced(function* ({ video, revision }) {
-      const { job } = yield* (yield* Renders).begin(yield* Actor, video, revision);
+      const who = yield* Actor;
+      const { job } = yield* (yield* Renders).begin(who, video, revision);
       return { status: "rendering", revision, job };
     }),
   }),
@@ -108,9 +111,11 @@ export const filmActions = [
     run: Effect.fnUntraced(function* ({ video, revision, at }) {
       const who = yield* Actor;
       const film = yield* (yield* Renders).film(who, video, revision);
-      if (at >= duration(yield* (yield* Store).past(who, video, revision)))
+      const cut = yield* (yield* Store).past(who, video, revision);
+      if (at >= duration(cut))
         return yield* new Invalid({ message: "Pick a time inside the film." });
-      return picture({ video, revision, at }, yield* frame(film, at));
+      const image = yield* frame(film, at);
+      return picture({ video, revision, at }, image);
     }),
   }),
 ] as const;

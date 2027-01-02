@@ -65,11 +65,16 @@ export interface Model {
 export type Tell = (message: Message) => void;
 
 /** Our own change: the cut that it made, what was selected before it, and what to select in the new cut. */
-export type Own = { readonly project: Video; readonly was: Selection | null; readonly next: Selection };
+export type Own = {
+  readonly project: Video;
+  readonly was: Selection | null;
+  readonly next: Selection;
+};
 export type Route = "/edits" | "/cuts" | "/subtitles" | "/restore";
 /** A draft that a change saves. If somebody types on meanwhile, it stays. */
 export type Sent =
-  { readonly field: "title"; readonly draft: string } | { readonly field: "clip"; readonly draft: Typed };
+  | { readonly field: "title"; readonly draft: string }
+  | { readonly field: "clip"; readonly draft: Typed };
 export type Save = {
   readonly do: "save";
   readonly video: string;
@@ -96,7 +101,12 @@ export type Command =
       readonly video: string;
       readonly note: { at: number; revision: number; body: string };
     }
-  | { readonly do: "resolve"; readonly video: string; readonly comment: string; readonly resolved: boolean }
+  | {
+      readonly do: "resolve";
+      readonly video: string;
+      readonly comment: string;
+      readonly resolved: boolean;
+    }
   | { readonly do: "render"; readonly video: string; readonly revision: number }
   | { readonly do: "upload"; readonly video: string; readonly file: File }
   | { readonly do: "text"; readonly file: File }
@@ -140,7 +150,12 @@ export type Message =
   /** The film of the address, or else the last one that somebody worked on. */
   | { readonly is: "first"; readonly video: string }
   | { readonly is: "library"; readonly videos: readonly Summary[] }
-  | { readonly is: "read"; readonly video: string; readonly now: Opened; readonly own?: Own | undefined }
+  | {
+      readonly is: "read";
+      readonly video: string;
+      readonly now: Opened;
+      readonly own?: Own | undefined;
+    }
   | { readonly is: "shown"; readonly isLost: boolean }
   | { readonly is: "saved"; readonly command: Save; readonly project: Video }
   | { readonly is: "reveal" }
@@ -197,7 +212,9 @@ export const selected = ({ opened, selection }: Model): Clip | undefined =>
 export const sourceOf = ({ opened }: Model, clip: Clip): Media | undefined =>
   "asset" in clip ? opened?.media.find(({ id }) => id === clip.asset) : undefined;
 export const isUnsaved = ({ drafts }: Model) => Object.values(drafts).some(({ size }) => size > 0);
-export const typedClip = ({ opened, drafts }: Model) => opened && drafts.clip.get(opened.project.id);
+export const typedClip = ({ opened, drafts }: Model) =>
+  opened && drafts.clip.get(opened.project.id);
 export const titleOf = ({ opened, drafts }: Model) =>
   opened ? (drafts.title.get(opened.project.id) ?? opened.project.title) : "";
-export const noteOf = ({ opened, drafts }: Model) => (opened && drafts.note.get(opened.project.id)) ?? "";
+export const noteOf = ({ opened, drafts }: Model) =>
+  (opened && drafts.note.get(opened.project.id)) ?? "";

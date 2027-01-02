@@ -1,8 +1,8 @@
 /** What clients have read already: the whole list of tools, and OpenAPI. `UPDATE_CONTRACT=1` writes the files again. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { test } from "node:test";
 import { checkTools } from "@agent-kit/product/check";
+import { test } from "vitest";
 import { setup } from "./support.ts";
 
 const file = (name: string) => new URL("released/" + name, import.meta.url);

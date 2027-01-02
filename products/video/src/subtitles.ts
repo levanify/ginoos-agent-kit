@@ -22,7 +22,11 @@ const parseCue = (block: string, i: number): Checked<Cue> =>
       return yield* invalid("Invalid cue " + (i + 1));
     const start = yield* parseTime(from);
     const end = yield* parseTime(to.replace(/\s.*/, ""));
-    return { start, seconds: Math.round((end - start) * 1000) / 1000, text: lines.join(" ").trim() };
+    return {
+      start,
+      seconds: Math.round((end - start) * 1000) / 1000,
+      text: lines.join(" ").trim(),
+    };
   });
 /** Reads SRT, and WebVTT without its header, notes, styles and regions. */
 export function parseCaptions(text: string): Checked<readonly Cue[]> {
@@ -36,7 +40,8 @@ export function parseCaptions(text: string): Checked<readonly Cue[]> {
   const blocks = body
     .split(/\n[ \t]*\n+/)
     .filter(
-      (block) => block && !(web && /^(?:NOTE|STYLE|REGION)(?=\s|$)/.test(block) && !block.includes("-->")),
+      (block) =>
+        block && !(web && /^(?:NOTE|STYLE|REGION)(?=\s|$)/.test(block) && !block.includes("-->")),
     );
   if (!blocks.length) return invalid("Supply at least one subtitle.");
   return Result.all(blocks.map(parseCue));
@@ -46,7 +51,9 @@ export function serializeCaptions(cues: Cut["subtitles"], format: "srt" | "vtt" 
   const stamp = (value: number) => {
     const t = Math.round(value * 1000);
     return (
-      [Math.floor(t / 3600000), Math.floor(t / 60000) % 60, Math.floor(t / 1000) % 60].map(pad).join(":") +
+      [Math.floor(t / 3600000), Math.floor(t / 60000) % 60, Math.floor(t / 1000) % 60]
+        .map(pad)
+        .join(":") +
       (format === "srt" ? "," : ".") +
       String(t % 1000).padStart(3, "0")
     );

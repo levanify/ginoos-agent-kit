@@ -1,9 +1,10 @@
 /** The compact editor in a sandboxed frame, with a page that speaks MCP Apps as a chat app does. */
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
 import { PREFIX_META } from "@agent-kit/product/panel";
 import { showPanel } from "@agent-kit/product/testing";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { blackThenWhite, has, setup } from "../support.ts";
 import { openBrowser } from "./support.ts";
 
@@ -29,7 +30,7 @@ async function panel(
   page.setDefaultTimeout(10000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  t.after(() => assert.deepEqual(errors, []));
+  atEnd(t, () => assert.deepEqual(errors, []));
   const called: string[] = [];
   await showPanel(page, {
     // Kit writes the handle into the page, and offers the tools under that name.
@@ -76,11 +77,17 @@ for (const handle of ["", "films_"])
     );
     assert.deepEqual(
       [...new Set(called)].sort(),
-      ["comment_video", "cut_video", "inspect_frame", "open_video", "render_status", "start_render"].map(
-        (name) => handle + name,
-      ),
+      [
+        "comment_video",
+        "cut_video",
+        "inspect_frame",
+        "open_video",
+        "render_status",
+        "start_render",
+      ].map((name) => handle + name),
     );
-    if (process.env.ARTIFACTS) await page.screenshot({ path: join(process.env.ARTIFACTS, "panel.png") });
+    if (process.env.ARTIFACTS)
+      await page.screenshot({ path: join(process.env.ARTIFACTS, "panel.png") });
   });
 
 test("splits a shot where the playhead is, and shows what somebody else changed", async (t) => {
@@ -120,7 +127,8 @@ test("keeps a caption that is typed for a shot, and its shot, while the cut chan
   await isTyped("Words I typed");
   await frame.locator("#apply").click();
   await frame.getByText("r3", { exact: true }).waitFor();
-  const words = async () => (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
+  const words = async () =>
+    (await sdk.read(id)).scenes.map((scene) => ("text" in scene ? scene.text : ""));
   assert.deepEqual(await words(), ["Intro", "Words I typed", "The end"]);
   await frame.locator("#next").click();
   await frame.getByText("r4", { exact: true }).waitFor();

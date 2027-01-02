@@ -1,6 +1,14 @@
 /** The fields of the selected clip. */
 import { $, node, pad } from "./dom.ts";
-import { type Model, mayEdit, selected, sourceOf, type Tell, typedClip, type Value } from "./state.ts";
+import {
+  type Model,
+  mayEdit,
+  selected,
+  sourceOf,
+  type Tell,
+  typedClip,
+  type Value,
+} from "./state.ts";
 
 const NAMES = { subtitles: "Subtitle", scenes: "Shot", overlays: "Overlay", audio: "Sound" };
 /** The fields of every kind of clip, in the order they are shown. Two in a row share a line. */
@@ -65,11 +73,15 @@ function editorOf(name: string, value: Value, longest: number, choices?: string[
 export function drawInspector(model: Model, tell: Tell) {
   const { selection } = model;
   const clip = selected(model);
-  if (!selection || !clip) return $("inspector").replaceChildren("Select a clip to edit its properties.");
+  if (!selection || !clip)
+    return $("inspector").replaceChildren("Select a clip to edit its properties.");
   const values: Record<string, Value> = { ...clip, ...typedClip(model) };
   const writing = $("inspector").querySelector<HTMLInputElement>(":focus")?.name;
   const form = node("form");
-  $("inspector").replaceChildren(node("h3", NAMES[selection.track] + " " + pad(selection.index + 1)), form);
+  $("inspector").replaceChildren(
+    node("h3", NAMES[selection.track] + " " + pad(selection.index + 1)),
+    form,
+  );
   const media = sourceOf(model, clip);
   if (media) form.append(node("small", media.name));
   for (const line of FIELDS) {

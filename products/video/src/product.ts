@@ -16,7 +16,8 @@ const mimeType = "text/html;profile=mcp-app";
 
 const isId = Schema.is(videoId);
 export const idIn = (data: unknown, field: "video" | "id") => {
-  const found: unknown = typeof data === "object" && data !== null ? Reflect.get(data, field) : undefined;
+  const found: unknown =
+    typeof data === "object" && data !== null ? Reflect.get(data, field) : undefined;
   return isId(found) ? found : undefined;
 };
 /** Every write is one transaction, so a failure changed nothing. */
@@ -46,7 +47,9 @@ export const videoProduct = product({
   outcomeOf,
   /** What it was about, and only if it is an ID: an agent can send any text. */
   item: (given, data) =>
-    typeof given === "object" && given !== null && "video" in given ? idIn(given, "video") : idIn(data, "id"),
+    typeof given === "object" && given !== null && "video" in given
+      ? idIn(given, "video")
+      : idIn(data, "id"),
   tool: (made, { opensPanel }) => ({
     ...made,
     // Kit keeps a print of each tool, and this was always a part of it.

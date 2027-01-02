@@ -1,12 +1,12 @@
 /** What Studio and the panel decide, without a browser: what happened goes in, the new state and the requests come out. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { must } from "@agent-kit/testing";
+import { test } from "vitest";
 import * as panel from "../public/panel-state.ts";
 import * as studio from "../public/studio/state.ts";
 import { update } from "../public/studio/update.ts";
 import type { Cut, Video } from "../src/cut.ts";
 import { cutOf } from "./services.ts";
-import { must } from "./support.ts";
 
 const film = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
@@ -23,7 +23,11 @@ function studioAfter(messages: readonly studio.Message[], model = studio.empty) 
   for (const message of messages) [model, commands] = update(model, message);
   return { model, commands };
 }
-const readOf = (project: Video, role: studio.Opened["role"] = "owner", own?: studio.Own): studio.Message => ({
+const readOf = (
+  project: Video,
+  role: studio.Opened["role"] = "owner",
+  own?: studio.Own,
+): studio.Message => ({
   ...{ is: "read", video: project.id, own },
   now: { project, media: [], comments: [], role },
 });
@@ -77,9 +81,15 @@ test("Studio asks before it gives up what is typed, and does the rest only after
 });
 
 test("Studio does one thing at a time, and what must not get lost waits for its turn", () => {
-  const busy = studioAfter([asks({ is: "split" })], studioAfter([{ is: "sought", time: 1 }], shown()).model);
+  const busy = studioAfter(
+    [asks({ is: "split" })],
+    studioAfter([{ is: "sought", time: 1 }], shown()).model,
+  );
   assert.equal(saveOf(busy.commands).route, "/cuts");
-  assert.deepEqual(studioAfter([asks({ is: "split" })], busy.model), { model: busy.model, commands: [] });
+  assert.deepEqual(studioAfter([asks({ is: "split" })], busy.model), {
+    model: busy.model,
+    commands: [],
+  });
 
   const open = { is: "open", video: other } as const;
   const waiting = studioAfter([asks(open, true)], busy.model);
@@ -129,12 +139,20 @@ test("Studio keeps the cut while a typed clip would lose its place, and says so"
 });
 
 test("Studio reads a newer cut by itself, but not below somebody who is working", () => {
-  const news = { is: "status", video: film, revision: 2, status: "unrendered", isTitling: false } as const;
+  const news = {
+    is: "status",
+    video: film,
+    revision: 2,
+    status: "unrendered",
+    isTitling: false,
+  } as const;
   const model = shown();
   assert.equal(studioAfter([news], model).commands[0]?.do, "read");
   const working = [
     studioAfter([{ ...news, isTitling: true }], model),
-    ...[{ isPlaying: true }, { isBusy: true }].map((now) => studioAfter([news], { ...model, ...now })),
+    ...[{ isPlaying: true }, { isBusy: true }].map((now) =>
+      studioAfter([news], { ...model, ...now }),
+    ),
     studioAfter([typed, news], model),
   ];
   for (const { commands, model } of working) {
@@ -160,7 +178,10 @@ test("Studio puts a subtitle only where there is room", () => {
   ];
   const at = (time: number) =>
     studioAfter(
-      [{ is: "sought", time }, asks({ is: "add", track: "subtitles", clip: { text: "New", seconds: 2 } })],
+      [
+        { is: "sought", time },
+        asks({ is: "add", track: "subtitles", clip: { text: "New", seconds: 2 } }),
+      ],
       shown(saved(1, { subtitles: cues })),
     );
   const command = saveOf(at(2.25).commands);
@@ -169,7 +190,10 @@ test("Studio puts a subtitle only where there is room", () => {
   assert.deepEqual(command.body, { revision: 1, subtitles });
   for (const time of [1, 2.95, 3.5]) {
     const { model, commands } = at(time);
-    assert.deepEqual([commands, model.status.text], [[], "Move the playhead to a gap between subtitles."]);
+    assert.deepEqual(
+      [commands, model.status.text],
+      [[], "Move the playhead to a gap between subtitles."],
+    );
   }
 });
 
@@ -228,8 +252,14 @@ test("the panel shows a frame only for the moment and the cut that it was made f
 
 test("the panel empties the note only when it is the one that was added", () => {
   const noted = (text: string) => ({ is: "noted", text }) as const;
-  const { model, commands } = panelAfter([panelOpened(saved(1)), noted("Brighter"), { is: "posted" }]);
-  assert.deepEqual(commands, [{ do: "comment", video: film, revision: 1, at: 0, body: "Brighter" }]);
+  const { model, commands } = panelAfter([
+    panelOpened(saved(1)),
+    noted("Brighter"),
+    { is: "posted" },
+  ]);
+  assert.deepEqual(commands, [
+    { do: "comment", video: film, revision: 1, at: 0, body: "Brighter" },
+  ]);
   const answer = { is: "commented", body: "Brighter" } as const;
   assert.equal(panelAfter([answer], model).model.note, "");
   assert.equal(panelAfter([noted("Darker"), answer], model).model.note, "Darker");
