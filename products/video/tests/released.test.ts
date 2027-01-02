@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { checkTools } from "@agent-kit/product/check";
 import { test } from "vitest";
-import { setup } from "./support.ts";
+import { setup } from "./shared.ts";
 
 const file = (name: string) => new URL("released/" + name, import.meta.url);
 

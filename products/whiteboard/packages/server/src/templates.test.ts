@@ -1,20 +1,14 @@
-import { afterEach, expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 import { crew, type Reply, type Said, said } from "./crew.ts";
 import { opened } from "./opened.testing.ts";
 
 const origin = "http://localhost:4400";
-const closing: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
 const staff = crew(origin);
-async function start(database?: string) {
-  const { app, close } = await opened({ database, origin, people: staff.people });
-  closing.push(close);
-  return app;
-}
+/** One server for all tests. Each has people and boards of its own. */
+const { app, close } = await opened({ origin, people: staff.people });
+afterAll(close);
 /** Somebody in a browser, and the agent that works for them. */
-function person(app: Awaited<ReturnType<typeof start>>, name: string) {
+function person(name: string) {
   const who = staff.join(name);
   const send = async (method: string, path: string, body?: unknown): Promise<Reply> => {
     const response = await app.request(path, {
@@ -42,7 +36,7 @@ function person(app: Awaited<ReturnType<typeof start>>, name: string) {
 }
 
 test("an agent puts a template on a board beside what is there, and one undo takes it away", async () => {
-  const ann = person(await start(), "ann"),
+  const ann = person("ann"),
     agent = ann.agent();
   const { board } = (await agent("POST", "/boards", { title: "Plan" })).body;
   const { ready, kept } = (await agent("GET", "/templates")).body;
@@ -81,8 +75,7 @@ test("an agent puts a template on a board beside what is there, and one undo tak
 });
 
 test("people keep frames to use again, on any of their boards, and nobody else sees them", async () => {
-  const app = await start(),
-    ann = person(app, "ann"),
+  const ann = person("ann"),
     agent = ann.agent(),
     reader = ann.agent(false);
   const [from, to] = [
@@ -113,7 +106,7 @@ test("people keep frames to use again, on any of their boards, and nobody else s
   expect(copy.frames[0]).toMatchObject({ x: 50, y: 60 });
   expect(made).not.toContain(copy.frames[0].id);
 
-  const bob = person(app, "bob");
+  const bob = person("bob");
   await staff.share(app, ann.who.cookie, to, bob.who, "viewer");
   expect((await bob.send("GET", "/api/templates")).body.templates).toEqual([]);
   expect((await bob.send("GET", `/api/templates/${kept.body.id}`)).status).toBe(404);
@@ -137,7 +130,7 @@ test("people keep frames to use again, on any of their boards, and nobody else s
 });
 
 test("lines that are on no frame can be kept too, and a line between frames only with them", async () => {
-  const agent = person(await start(), "ann").agent();
+  const agent = person("ann").agent();
   const { board } = (await agent("POST", "/boards", { title: "Plan" })).body;
   const edits = [
     {

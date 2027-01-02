@@ -11,7 +11,17 @@ import {
   type Role,
   type SentReaction,
 } from "@agent-whiteboard/engine";
-import { Context, Effect, Exit, FiberMap, FiberSet, Latch, Layer, Stream } from "effect";
+import {
+  Context,
+  type Duration,
+  Effect,
+  Exit,
+  FiberMap,
+  FiberSet,
+  Latch,
+  Layer,
+  Stream,
+} from "effect";
 import { type Fails, refused } from "../data/refusals.ts";
 import { type Area, showing, workingAt } from "../rules/areas.ts";
 import { type Budget, costs, isWhole, spent } from "../rules/budget.ts";
@@ -61,8 +71,10 @@ const agentStays = 60_000;
 const marksStay = 4_000;
 
 /** For saying who somebody is, and for reading a board. What the others have to hear waits for it. */
-const longestAsk = "10 seconds",
-  longestCheck = "1 minute";
+export const LongestAsk = Context.Reference<Duration.Input>("whiteboard/LongestAsk", {
+  defaultValue: () => "10 seconds",
+});
+const longestCheck = "1 minute";
 /** Nobody waits for this work, so what goes wrong is only written down. */
 const reported = Effect.ignoreCause({
   log: "Error",
@@ -138,6 +150,7 @@ export const roomsLayer = Layer.effect(
       newId = yield* NewId,
       time = yield* clock,
       checkEvery = yield* CheckEvery,
+      longestAsk = yield* LongestAsk,
       begin = yield* FiberSet.makeRuntime<never, void, never>(),
       /** One for each agent that is shown. Another thing that it does starts its time again. */
       stay = yield* FiberMap.makeRuntime<never, string, never, void>(),

@@ -1,16 +1,13 @@
-import { afterEach, expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 import { crew, type Reply, type Said, said } from "./crew.ts";
 import { opened } from "./opened.testing.ts";
 
 const origin = "http://localhost:4400";
-const closing: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0).reverse()) await close();
-});
 const staff = crew(origin);
+/** One server for all tests. Each has people and boards of its own. */
+const { app, close } = await opened({ origin, people: staff.people });
+afterAll(close);
 async function start() {
-  const { app, close } = await opened({ origin, people: staff.people });
-  closing.push(close);
   return app;
 }
 /** Somebody in a browser, and the agent that works for them. */

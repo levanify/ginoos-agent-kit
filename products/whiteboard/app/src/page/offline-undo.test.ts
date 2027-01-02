@@ -173,7 +173,8 @@ test("a change that others tell of before its own answer comes can be undone lik
 });
 
 test("whatever is lost on the way, what a person sees after editing, undo and redo is what the server has", async () => {
-  for (let seed = 1; seed <= 12; seed++) {
+  // More of them at night.
+  for (let seed = 1; seed <= (process.env["PAIRS"] === "all" ? 40 : 3); seed++) {
     let state = seed;
     const random = (below: number): number => {
       state = (state * 48_271) % 2_147_483_647;
@@ -222,14 +223,17 @@ test.each(["the page is still open", "the page was closed meanwhile"])(
     now.losesAnswers = true;
     mine.edit([box("one")], "Add one");
     await vi.waitFor(() => expect(mine.view().connected).toBe(false));
-    now.losesAnswers = false;
+    // Ann's page sends it again and again, and still hears no answer.
+    now.losesAnswers = "answers";
     const theirs = await as(bob, () => visit(id, disk()));
     const ann = now.cookie;
     now.cookie = bob;
     theirs.edit([{ edit: "renameFrame", id: "b_one", label: "By Bob" }], "Rename");
-    await settled(theirs);
+    await vi.waitFor(async () => expect(await saysOf(id)).toEqual(["Rename", "Add one"]));
+    theirs.close();
     now.cookie = ann;
     now.isOnline = false;
+    now.losesAnswers = false;
     await mine.undo();
     expect(labels(mine)).toEqual([]);
     if (when === "the page is still open") {

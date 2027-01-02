@@ -49,7 +49,7 @@ const isDone = (result: Told): result is Done => !isRefusal(result);
 
 describe("one person changes a frame that another one changes too, and then takes it back", () => {
   const examples = asks.flatMap(({ usual }) => usual),
-    many = oneOf(7);
+    many = oneOf(21);
   test.each(kinds.map(([name, kind], at) => [name, kind, at] as const))(
     "%s",
     (_name, kind, nth) => {

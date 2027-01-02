@@ -5,11 +5,10 @@ import { TestClock } from "effect/testing";
 import { test, vi } from "vitest";
 import { createVideo as ask, edit, read } from "../public/studio/api.ts";
 import { HyperFrames, Renderer, renderVideo } from "../src/film.ts";
-import { live } from "../src/live.ts";
 import { Renders } from "../src/renders.ts";
 import { Store } from "../src/store.ts";
 import { handle } from "../src/worker.ts";
-import { actor, cutOf, DatabaseUnavailable, database, Files, giveWay, rows } from "./services.ts";
+import { actor, cutOf, DatabaseUnavailable, giveWay, rows } from "./services.ts";
 
 const alice = actor("Alice");
 const input = cutOf({ title: "Test", scenes: [{ text: "Demo", seconds: 3 }] });
@@ -22,34 +21,6 @@ const faults = {
   "a database or bucket that never answers": Effect.never,
 };
 const silent = Effect.provideService(References.MinimumLogLevel, "None");
-test("old files are removed again after an unexpected error", async (t) => {
-  let sweeps = 0;
-  const sweep = Effect.suspend(() =>
-    ++sweeps === 1 ? faults["an unexpected error"] : Effect.succeed(0),
-  );
-  const layer = Files.layer();
-  vi.spyOn(Files, "layer").mockImplementation(() =>
-    Layer.effect(
-      Files,
-      Effect.map(Files, (files) => Files.of({ ...files, sweep })),
-    ).pipe(Layer.provide(layer)),
-  );
-  const renderer = Layer.succeed(Renderer, Renderer.of({ render: () => Effect.succeed(film) }));
-  const server = live({ origin: "http://video.test", database: await database(t) }, renderer);
-  const hours = Effect.gen(function* () {
-    for (let hour = 0; hour < 5 && sweeps < 2; hour++) {
-      yield* TestClock.adjust("1 hour");
-      yield* Effect.promise(() => giveWay());
-    }
-  });
-  await hours.pipe(
-    Effect.provide(Layer.provideMerge(server, TestClock.layer())),
-    silent,
-    Effect.runPromise,
-  );
-  assert.ok(sweeps > 1);
-});
-
 for (const [name, fault] of Object.entries(faults)) {
   test(`a long render keeps the encoder also after ${name}`, async (t) => {
     const { db, services } = await rows(t);

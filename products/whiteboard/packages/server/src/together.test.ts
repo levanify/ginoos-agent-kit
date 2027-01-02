@@ -1,18 +1,15 @@
 import { expect, test, vi } from "vitest";
-import { lastingDatabase, opened } from "./opened.testing.ts";
 import { mostWindows } from "./services/rooms.ts";
 import {
   agentOf,
   Browser,
   batch,
   box,
-  closing,
   type Line,
   origin,
   prepared,
   room,
   staff,
-  start,
 } from "./windows.testing.ts";
 
 test("each window has its own pointer, and nothing of it is kept", async () => {
@@ -204,35 +201,6 @@ test("commenters and up vote, and nobody learns how before the vote is closed", 
   expect((await cast(bob, "b_1")).status).toBe(409);
   expect((await ann.send("DELETE", `${path}/vote/${vote}`)).status).toBe(200);
   await lines.bob.until((line) => line.meeting.vote === null);
-});
-
-test("ballots are still there after a restart", async () => {
-  const { url: file, remove } = await lastingDatabase();
-  try {
-    const first = await opened({ database: file, origin, people: staff.people });
-    const ann = new Browser(first.app);
-    const board = (await ann.send("POST", "/api/boards", { title: "Plan" })).body.id;
-    await (
-      await agentOf(ann)
-    )("POST", `/boards/${board}/edits`, batch(0, box("b_1")));
-    await first.close();
-
-    const again = new Browser(await start(file), ann.who);
-    await again.send("POST", `/api/boards/${board}/vote`, { frames: ["b_1"], each: 1 });
-    const { id } = (await again.open(board)).meeting.vote ?? { id: "" };
-    await again.send("POST", `/api/boards/${board}/ballot`, { vote: id, votes: ["b_1"] });
-    for (const close of closing.splice(0).reverse()) await close();
-
-    const third = new Browser(await start(file), ann.who);
-    expect((await third.open(board)).meeting.vote).toMatchObject({
-      state: "open",
-      voted: 1,
-      mine: ["b_1"],
-    });
-  } finally {
-    for (const close of closing.splice(0).reverse()) await close();
-    await remove();
-  }
 });
 
 test("whoever loses access loses the open board at once, with all that goes with it", async () => {

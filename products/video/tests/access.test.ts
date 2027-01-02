@@ -5,7 +5,8 @@ import { atEnd, must } from "@agent-kit/testing";
 import { test } from "vitest";
 import { z } from "zod";
 import { createVideo } from "../src/server.ts";
-import { bearer, database, options, origin, setup } from "./support.ts";
+import { setup } from "./shared.ts";
+import { bearer, database, options, origin } from "./support.ts";
 
 test("owner login and agent authorization use separate credentials", async (t) => {
   const owner = "example-owner-key-for-tests";
@@ -34,9 +35,7 @@ test("owner login and agent authorization use separate credentials", async (t) =
 });
 
 test("read scopes, organization and person boundaries, revocation", async (t) => {
-  const { app, people, org, other, alice, bob, sdk, key, read, client } = await setup(t, {
-    render: async () => Uint8Array.of(1),
-  });
+  const { app, people, org, other, alice, bob, sdk, key, read, client } = await setup(t);
   const video = await sdk.create();
   await sdk.render(video.id, video.revision);
   assert.deepEqual(await client(read).read(video.id), video);

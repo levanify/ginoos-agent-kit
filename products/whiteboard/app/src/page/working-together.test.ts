@@ -3,14 +3,16 @@ import { until } from "@agent-kit/testing";
 import type { RawEdit, Role } from "@agent-whiteboard/engine";
 import { LiveBoard } from "@agent-whiteboard/react";
 import { peopleOf } from "@agent-whiteboard/server";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { opened } from "../../../packages/server/src/opened.testing.ts";
+import { quickPauses } from "./quick-pauses.testing.ts";
 
 const origin = "http://localhost:4400";
 const people = pretendPeople(peopleOf(origin)),
   studio = people.organization("Studio");
 
-let site: Awaited<ReturnType<typeof opened>>;
+const site = await opened({ origin, people });
+afterAll(() => site.close());
 const closing: (() => void)[] = [];
 /** The cookie of each person. Their pages reach the server under an address with their name. */
 const cookies = new Map<string, string>();
@@ -58,14 +60,13 @@ class Line {
     }
   }
 }
-beforeEach(async () => {
-  site = await opened({ origin, people });
+beforeEach(() => {
+  quickPauses();
   vi.stubGlobal("fetch", reach);
   vi.stubGlobal("EventSource", Line);
 });
-afterEach(async () => {
+afterEach(() => {
   for (const close of closing.splice(0)) close();
-  await site.close();
   vi.unstubAllGlobals();
   for (const one of [cookies, slow, offline]) one.clear();
 });

@@ -217,8 +217,8 @@ test("a note that the reveal leaves out stays with its writer, and is back when 
     { ann, board, path, others, remove } = here,
     [cat] = others as [Browser];
   const round = await roundIn(here);
-  await ann.send("POST", `${path}/private-note`, noteOf(round, "b_ann", "Pear"));
-  await cat.send("POST", `${path}/private-note`, noteOf(round, "b_cat", "Kiwi"));
+  await ann.send("POST", `${path}/private-note`, noteOf(round, "b_pear", "Pear"));
+  await cat.send("POST", `${path}/private-note`, noteOf(round, "b_kiwi", "Kiwi"));
   await remove(cat);
   const line = await ann.open(board);
   expect((await ann.send("POST", `${path}/round/${round}/reveal`)).status).toBe(200);
@@ -230,7 +230,7 @@ test("a note that the reveal leaves out stays with its writer, and is back when 
   const next = await roundIn(here);
   expect(next).not.toBe(round);
   expect((await cat.open(board)).meeting.round?.notes).toMatchObject([
-    { whose: "mine", id: "b_cat", words: "Kiwi" },
+    { whose: "mine", id: "b_kiwi", words: "Kiwi" },
   ]);
   expect(JSON.stringify(line.heard)).not.toContain("Kiwi");
   expect((await ann.send("POST", `${path}/round/${next}/reveal`)).status).toBe(200);
