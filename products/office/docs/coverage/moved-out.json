@@ -2066,7 +2066,7 @@
     {
       "path": "packages/draw/src/charts/element-order.data.ts",
       "before": "ebd77233f7e0f0da57aaccb7e48db5d4e5c6b614864ddd60d16523d39dc18129",
-      "now": "8b5895e73d6ebbb8b57f7da54d526a9668a09fe94393ae0023fc8427204fa030"
+      "now": "a7c17945a1b5f8fb7337b4864194b915229e8bdc4de8df5044486df83faf6508"
     },
     {
       "path": "packages/draw/src/charts/label-colours.ts",
@@ -3016,7 +3016,7 @@
     {
       "path": "packages/deck/src/model/charts.ts",
       "before": "e9c89f572b610895410db725ddaa929e8ff75e60735c497e5152e4ba59c2f2a9",
-      "now": "5f9692a031b8f5989d57b63ad36a8a467102e1dc788dd555e9c75e03cbd53d03"
+      "now": "98993dc25fcf6e7a0f5b2699f0386be5cb97129ef54b2e312f0a55eada0ca6ae"
     },
     {
       "path": "packages/deck/src/returned/taken-chart.ts",
@@ -3061,7 +3061,7 @@
     {
       "path": "packages/doc/src/model/doc.ts",
       "before": "59ce46da8cf63536c9981b2618a5c905b40058f4cdcf203889c0c7994ad0462a",
-      "now": "8a0cf6c079f60a2f26eed9e3f776c5449f1d783effd3010f7b6d8368d0dc3b2a"
+      "now": "cd7bc3b6b523fb44bd69552a39ce64dff1ddc81a6d657b677b8fc048e0650920"
     },
     {
       "path": "packages/draw/src/charts/embedded-workbook.ts",
@@ -4181,7 +4181,7 @@
     {
       "path": "packages/checks/src/charts/marks-and-identity.test.ts",
       "before": "d87a5d1f0015d8390113ea67882cb864aa966cd6aa2191e7e4b0e6dad79382b5",
-      "now": "540f8073c9775adeab8240146b5f43233947b574a670a93903727eefd57e385d"
+      "now": "cdff1a7273e0ba20ec039fe7b14b9cb3f2f4b16134a8bf8654ea816969802588"
     },
     {
       "path": "packages/server/src/actions/takes-in-words.test.ts",
@@ -5697,6 +5697,21 @@
       "path": "packages/checks/src/server/old-deck.test.ts",
       "before": "1d107baf09d4bc0e04c6f75f18559a4693030c204518f09192a5c05d545cf77c",
       "now": "8d3ac45d6a3ed8bcf44901b9cb5974c81910549f7c5d8675e145a06bac9fde3d"
+    },
+    {
+      "path": "packages/draw/src/charts/change-series-kind.ts",
+      "before": "4873d6c9be77be6c3dde488f82fc2935ef760e73d891ec962ac3733606d4b647",
+      "now": "e959d43e32d438fa19a33a5fb098feba4c66b27078a2a8214b59cef7e61a1d5a"
+    },
+    {
+      "path": "packages/deck/src/file/write-deck.ts",
+      "before": "ba67cd9c260fe51f2c11a8b4393e767f7ef5fe7310ff3bc7b2b61de4b3260a3d",
+      "now": "98c37038422a00cdfc28418f2cb0405580f5380dba3407749bb0daebd1f0ebd2"
+    },
+    {
+      "path": "packages/checks/src/charts/office-label-flags.test.ts",
+      "before": "92998bcbc9b6a94fc9fad5f0d04c9eeaca5e088bc2a118689ea0448630c15869",
+      "now": "666e0944cef6382e426d841cbde3d255a27a921c0b30fcde650b8d3a1172b00a"
     }
   ]
 }
