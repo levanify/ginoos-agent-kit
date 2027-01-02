@@ -4,7 +4,7 @@ import { textOfBytes, unpackFiles } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { exchangedDocument } from '../documents/exchanged-document.ts'
 import { openFiles, sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -91,7 +91,7 @@ async function exercise(access: (origin: string) => Connect): Promise<void> {
   }
 }
 it('T14 F05 gives ODT, RTF, HTML and DOC copies of a document through the installed SDK [cap:DO-69] [cap:DO-70] [cap:DO-71]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise(() => connect))).toBeUndefined()
+  expect(await withClient(async (connect) => exercise(() => connect))).toBeUndefined()
 }, 180_000)
 it('T14 F05 gives the same document copies over HTTP and MCP [cap:DO-69] [cap:DO-70] [cap:DO-71]', async () => {
   for (const over of [

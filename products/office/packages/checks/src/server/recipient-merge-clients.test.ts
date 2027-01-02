@@ -3,7 +3,7 @@ import type { DocumentEdit } from '@office/doc'
 import { OfficePackage, textOfBytes } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { given, openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, whomOf, good, idIn, joins, type Caller } from './test-office.ts'
@@ -140,7 +140,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string
   }
 }
 it('W01 T12 fills one separate copy for each recipient through an installed client and finds no data of the other [cap:DO-55]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(11)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(11)
 }, 120_000)
 it('W01 T12 compares separate recipient copies, blanks and refusals over HTTP and MCP [cap:DO-55]', async () => {
   const http = await exercise(

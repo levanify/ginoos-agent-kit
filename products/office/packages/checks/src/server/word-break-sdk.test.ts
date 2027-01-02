@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { agentOf, good, idIn, joins } from './test-office.ts'
 
 it('W04 T13 finds word breaks in the installed section command and disables dictionary overrides [cap:DO-26] [cap:CMD-DOCUMENT-SET-SECTION]', async () => {
@@ -14,7 +14,7 @@ it('W04 T13 finds word breaks in the installed section command and disables dict
       { edit: 'insertBlocks', where: 'end', blocks: [{ paragraph: 'A long association' }] },
       { edit: 'setSection', section: 'all', hyphenation: { language: 'en-US', zone: 0, exceptions: ['as-sociation'] } },
     ])
-    await withInstalledClient(async (connect) => {
+    await withClient(async (connect) => {
       const client = connect(author)
       const operation = good(await client.act('fetch', { id, what: 'capabilities', place: 'document.setSection' }))
         .operations?.[0]

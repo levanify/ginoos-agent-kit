@@ -3,7 +3,7 @@ import { OfficePackage, child, childrenOf } from '@office/ooxml'
 import { joinedTypes } from '@office/server'
 import { expect, it } from 'vitest'
 import { given, openFiles, sendBack } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, numberIn, openOffice, type Caller } from './test-office.ts'
@@ -171,13 +171,13 @@ async function transports(type: Kind) {
   return mcp
 }
 it('E07 P05 restores document history with the installed SDK [cap:DO-59]', async () => {
-  expect(await withInstalledClient(async (connect) => recover('document', 'sdk', connect))).toHaveLength(17)
+  expect(await withClient(async (connect) => recover('document', 'sdk', connect))).toHaveLength(17)
 }, 120000)
 it('E07 P05 compares document recovery and history rights on HTTP and MCP [cap:DO-59]', async () => {
   expect(await transports('document')).toHaveLength(17)
 }, 120000)
 it('E07 P05 restores deck history with the installed SDK [cap:SL-53]', async () => {
-  expect(await withInstalledClient(async (connect) => recover('deck', 'sdk', connect))).toHaveLength(17)
+  expect(await withClient(async (connect) => recover('deck', 'sdk', connect))).toHaveLength(17)
 }, 120000)
 it('E07 P05 compares deck recovery and history rights on HTTP and MCP [cap:SL-53]', async () => {
   expect(await transports('deck')).toHaveLength(17)

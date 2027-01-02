@@ -3,7 +3,7 @@ import { OfficePackage, textOfBytes, unpackFiles } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -161,7 +161,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string
   }
 }
 it('W01 T12 makes one ZIP with a file for each recipient through an installed client, again and cancelled [cap:DO-55]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(17)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(17)
 }, 180_000)
 it('W01 T12 compares merge files, refusals, rights and cancelling over HTTP and MCP [cap:DO-55]', async () => {
   const http = await exercise(

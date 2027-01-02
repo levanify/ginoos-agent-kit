@@ -2,7 +2,7 @@ import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import type { DocumentEdit } from '@office/doc'
 import { expect, it } from 'vitest'
 import { given, importCopy, openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -137,7 +137,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string
   }
 }
 it('M01 P05 carries a discussion through paragraph splits and joins, resolution and reopening with the installed SDK [cap:DO-58]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(21)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(21)
 }, 120000)
 it('M01 P05 carries a discussion through paragraph splits and joins, resolution and reopening over HTTP and MCP [cap:DO-58]', async () => {
   const http = await exercise(

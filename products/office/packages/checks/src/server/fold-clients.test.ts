@@ -2,7 +2,7 @@ import { actionClient, actions, isRefusal, type OfficeActionClient } from '@offi
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -155,7 +155,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: Connect) {
   }
 }
 it('W08 T13 controls a private document outline through the installed client [cap:DO-14]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', connect)).toHaveLength(18)
   })
 }, 120_000)

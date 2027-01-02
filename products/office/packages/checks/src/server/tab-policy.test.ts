@@ -3,7 +3,7 @@ import type { WorkbookEdit } from '@office/sheet'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -107,7 +107,7 @@ async function compare(surface: Transport, clientAt: (origin: string) => Connect
 }
 
 it('S18 discovers workbook rules and rechecks copy authority after a concurrent change with the installed SDK [cap:SH-69]', async () => {
-  const observed = await withInstalledClient(async (connect) => compare('sdk', () => connect))
+  const observed = await withClient(async (connect) => compare('sdk', () => connect))
   expect(observed).toHaveLength(4)
 }, 120_000)
 

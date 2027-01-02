@@ -6,7 +6,7 @@ import type { Pdfium } from '@office/pdf'
 import { expect } from 'vitest'
 import { Schema } from 'effect'
 import { sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, makePlace, openOffice, Caller } from './test-office.ts'
@@ -121,7 +121,7 @@ async function compare(
 }
 export function pdfEdits(bytes: Uint8Array, trial: Test, fonts?: FontBook, pdfium?: Pdfium) {
   return {
-    sdk: () => withInstalledClient((connect) => compare('sdk', () => connect, bytes, trial, fonts, pdfium)),
+    sdk: () => withClient((connect) => compare('sdk', () => connect, bytes, trial, fonts, pdfium)),
     http: () =>
       compare(
         'http',

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { flatCompound } from '../engines/compound-bytes.ts'
 import { lockedParts } from '../engines/office-lock.ts'
 import { cellsIn, given, sent, sheetWith, textsOf } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { locked, lockedOffice, opens, password, refusedIn, type LockedOffice } from './locked-files.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
@@ -43,7 +43,7 @@ async function exercise(its: LockedOffice, connect: (who: Caller) => OfficeActio
 it('T14 F04 opens a locked workbook upload after a person enters its password, for the installed SDK client [cap:SH-72]', async () => {
   const its = await lockedOffice()
   try {
-    await withInstalledClient(async (connect) => exercise(its, connect))
+    await withClient(async (connect) => exercise(its, connect))
     expect(its.noted).toEqual([])
   } finally {
     await its.close()

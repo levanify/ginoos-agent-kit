@@ -3,7 +3,7 @@ import type { DocumentEdit } from '@office/doc'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { given, importCopy, openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { askMcp, overMcp } from './over-mcp.ts'
 import { agentOf, company, whomOf, good, idIn, joins, type Caller } from './test-office.ts'
@@ -145,7 +145,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string
   }
 }
 it('W01 T12 checks a shared fragment library, its roles and stale changes through an installed client [cap:DO-53] [cap:CMD-DOCUMENT-BUILDING-BLOCK]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(20)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(20)
 }, 120_000)
 it('W01 T12 compares fragment discovery, copies, access and undo over HTTP and MCP [cap:DO-53] [cap:CMD-DOCUMENT-BUILDING-BLOCK]', async () => {
   const http = await exercise(

@@ -5,7 +5,7 @@ import { Schema } from 'effect'
 import { taking, actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { type Office } from '@office/server'
 import { sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { mixedPdf } from './mixed-pdf.cases.ts'
 import { protectedPdf, readingPdfs } from './ordinary-pdf.cases.ts'
 import { overHttp } from './over-http.ts'
@@ -165,7 +165,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', via: (address: string) =
   }
 }
 it('L09 opens a mixed PDF with an installed client and checks viewer and original access [cap:PD-01]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(15)
   })
 }, 120_000)

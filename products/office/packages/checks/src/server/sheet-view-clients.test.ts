@@ -9,7 +9,7 @@ import {
 } from '@office/core'
 import { expect, it } from 'vitest'
 import { openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { askMcp, overMcp } from './over-mcp.ts'
 import { agentOf, company, good, joins, type Caller } from './test-office.ts'
@@ -215,7 +215,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: Connect) {
   }
 }
 it('S13 saves, reads, retries and removes account filters with the installed SDK [cap:SH-22]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', (agent) => connect(agent))).toHaveLength(27)
   })
 }, 120_000)

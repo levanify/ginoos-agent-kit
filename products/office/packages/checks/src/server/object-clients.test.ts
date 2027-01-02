@@ -5,7 +5,7 @@ import { Schema } from 'effect'
 import { fileToEmbed } from '../decks/files-to-embed.ts'
 import { moviePoster } from '../decks/try-deck.ts'
 import { openFiles, sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -111,7 +111,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: Connect) {
   }
 }
 it('P05 F04 embeds, reads, replaces and undoes an object with the installed SDK [cap:SL-35] [cap:CMD-DECK-SET-OBJECT]', async () => {
-  expect(await withInstalledClient(async (connect) => compare('sdk', connect))).toHaveLength(11)
+  expect(await withClient(async (connect) => compare('sdk', connect))).toHaveLength(11)
 }, 120000)
 it('P05 F04 embeds, reads, replaces and undoes the same object over HTTP and MCP [cap:SL-35] [cap:CMD-DECK-SET-OBJECT]', async () => {
   const http = await compare('http', (who, origin) =>

@@ -3,7 +3,7 @@ import { readDeck, valueAt } from '@office/deck'
 import { chartSays, openChart } from '@office/draw'
 import { expect, it } from 'vitest'
 import { given, openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { agentOf, good, idIn, joins } from './test-office.ts'
 
 const range = 'Sheet1!A1:B2'
@@ -27,7 +27,7 @@ it('L01 L04 T13 reviews, creates and refreshes a live slide table and chart thro
     await boss.edit(model, [{ edit: 'setCells', at: 'Sheet1!C2', values: [[7]] }])
     const id = idIn(await boss.do('create', { type: 'deck', title: 'Review', in: acme.shared }))
     await boss.edit(id, [{ edit: 'addSlide', layout: 'Blank', where: 'end' }])
-    await withInstalledClient(async (connect) => {
+    await withClient(async (connect) => {
       const client = connect(agent),
         viewer = connect(reader)
       const outline = async () => good(await client.act('fetch', { id, what: 'outline' }))

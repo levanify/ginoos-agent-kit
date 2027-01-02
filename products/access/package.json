@@ -14,7 +14,7 @@
     "test": "pnpm run build && vitest run --project unit",
     "test:failures": "pnpm run build && vitest run --project failures",
     "standard": "node ../../scripts/standard.mjs",
-    "check": "pnpm run standard && oxfmt --check && pnpm run build && pnpm run lint && pnpm run test",
+    "check": "pnpm run standard && oxfmt --check && pnpm run build && pnpm run lint && vitest run --project unit",
     "dev": "pnpm --filter @agent-access/node dev",
     "agent-access": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts",
     "test:containers": "pnpm --filter @agent-access/node run test:containers",

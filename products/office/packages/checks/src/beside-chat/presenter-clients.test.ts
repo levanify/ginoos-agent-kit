@@ -3,7 +3,7 @@ import { notesOf, readDeck, type DeckEdit } from '@office/deck'
 import { expect, it } from 'vitest'
 import { given } from '../server/changed-in-office.ts'
 import { agentOf, idIn, joins, good, type Caller } from '../server/test-office.ts'
-import { withInstalledClient } from '../server/installed-client.ts'
+import { withClient } from '../server/client.ts'
 import { overHttp } from '../server/over-http.ts'
 import { overMcp } from '../server/over-mcp.ts'
 import { Site } from './site.ts'
@@ -189,7 +189,7 @@ async function compare(surface: Surface, connect: (origin: string) => Connection
   }
 }
 it('D11 D12 checks live private notes and audience consent from an installed client [cap:SL-46] [cap:SL-47] [cap:SL-48] [cap:CMD-DECK-SET-NOTES] [cap:ACTION-SESSION]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(47)
   })
 }, 120000)

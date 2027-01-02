@@ -3,7 +3,7 @@ import { Browser } from './browser.ts'
 import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { askMcp, overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, numberIn, type Caller } from './test-office.ts'
@@ -175,7 +175,7 @@ async function inspect(surface: 'sdk' | 'http' | 'mcp', access: (origin: string)
   }
 }
 it('T14 F11 round-trips configured text formats and checks tenant isolation with the installed SDK [cap:SH-76]', async () => {
-  expect(await withInstalledClient(async (connect) => inspect('sdk', () => connect))).toHaveLength(23)
+  expect(await withClient(async (connect) => inspect('sdk', () => connect))).toHaveLength(23)
 }, 120000)
 it('T14 F11 compares explicit encodings, discovery and number locales through HTTP and MCP [cap:SH-76]', async () => {
   const http = await inspect(

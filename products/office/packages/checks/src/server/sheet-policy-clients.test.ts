@@ -3,7 +3,7 @@ import type { WorkbookEdit } from '@office/sheet'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -167,7 +167,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', create: (origin: string
   }
 }
 it('S18 inspects and revises worksheet permissions with the installed client [cap:SH-70] [cap:CMD-SPREADSHEET-PROTECT-SHEET]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(12)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(12)
 }, 120_000)
 it('S18 compares worksheet permissions with authorized agents over HTTP and MCP [cap:SH-70] [cap:CMD-SPREADSHEET-PROTECT-SHEET]', async () => {
   const http = await exercise(

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { structureOf } from '../engines/pdf-structure.ts'
 import { pagesIn } from '../engines/read-pages.ts'
 import { openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, numberIn, type Caller } from './test-office.ts'
@@ -67,7 +67,7 @@ const expected = [
   { refused: 'not_allowed' },
 ]
 it('T14 prints selected document pages with their contents through the installed SDK [cap:DO-72] [cap:DO-73]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise(() => connect))).toEqual(expected)
+  expect(await withClient(async (connect) => exercise(() => connect))).toEqual(expected)
 }, 180_000)
 it('T14 prints the same selected document pages over HTTP and MCP [cap:DO-72] [cap:DO-73]', async () => {
   for (const over of [

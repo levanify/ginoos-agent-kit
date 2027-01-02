@@ -4,7 +4,7 @@ import { pdfPages, picturePainter } from '@office/server'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
@@ -164,7 +164,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', via: (origin: string) =>
 }
 
 it('L09 rotates a managed PDF image through the installed client and reopens the saved document [cap:PD-16] [cap:CMD-PDF-IMAGE-ROTATION]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect((await compare('sdk', () => connect)).at(-1)).toEqual([3, [rotated]])
   })
 }, 120_000)

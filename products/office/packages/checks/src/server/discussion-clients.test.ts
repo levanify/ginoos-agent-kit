@@ -2,7 +2,7 @@ import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import type { WorkbookEdit } from '@office/sheet'
 import { expect, it } from 'vitest'
 import { given, importCopy, openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -140,7 +140,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string
   }
 }
 it('S26 P05 carries a cell discussion through row movement, resolution and reopening with the installed SDK [cap:SH-64]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(20)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(20)
 }, 120000)
 it('S26 P05 carries a cell discussion through row movement, resolution and reopening over HTTP and MCP [cap:SH-64]', async () => {
   const http = await exercise(

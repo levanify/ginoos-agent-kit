@@ -2,7 +2,7 @@ import { actionClient, type OfficeActionClient } from '@office/core'
 import type { DeckEdit } from '@office/deck'
 import { expect, it } from 'vitest'
 import { openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, good, idIn } from './test-office.ts'
@@ -54,7 +54,7 @@ it('D06 T13 T16 pairs two named shapes through the installed SDK, HTTP and MCP a
       good(await api.act('undo', { of: [idIn(saved, 'change')], changeId: writer.changeId() }))
       expect((await read(match.to)).text?.[0]?.id).toEqual(before.text?.[0]?.id)
     }
-    await withInstalledClient((make) => run(make(writer)))
+    await withClient((make) => run(make(writer)))
     await run(actionClient((name, body) => overHttp(writer, origin).caller.send(name, body)))
     await run(actionClient((name, body) => overMcp(writer, origin).send(name, body)))
   } finally {

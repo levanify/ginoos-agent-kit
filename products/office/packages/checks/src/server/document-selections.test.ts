@@ -2,7 +2,7 @@ import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { writtenTogether } from '../documents/written-together.ts'
 import { openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, joins, numberIn, type Caller } from './test-office.ts'
@@ -101,7 +101,7 @@ const expected = [
   'not_allowed',
 ]
 it('E05 E01 shares a document selection of an agent through the installed SDK [cap:DO-57]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise(() => connect))).toEqual(expected)
+  expect(await withClient(async (connect) => exercise(() => connect))).toEqual(expected)
 }, 180_000)
 it('E05 E01 shares the same document selection over HTTP and MCP [cap:DO-57]', async () => {
   for (const over of [

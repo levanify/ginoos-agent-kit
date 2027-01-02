@@ -1,7 +1,7 @@
 import { actionClient, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { openFiles, sheetWith, textsOf, type Files } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -94,7 +94,7 @@ async function exercise(
 it('W01 T14 compares two documents and makes one with tracked changes, for the installed SDK client [cap:DO-61]', async () => {
   const files = await openFiles()
   try {
-    expect(await withInstalledClient(async (connect) => exercise(files, connect))).toMatch(/^a_/)
+    expect(await withClient(async (connect) => exercise(files, connect))).toMatch(/^a_/)
   } finally {
     await files.close()
   }

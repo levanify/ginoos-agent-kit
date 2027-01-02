@@ -12,7 +12,7 @@
     "build": "pnpm --filter @agent-whiteboard/app build",
     "start": "pnpm --filter @agent-whiteboard/app start",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
-    "test": "vitest run --project unit",
+    "test": "vitest run --project unit ${SHARD:+--shard=$SHARD}",
     "test:failures": "vitest run --project failures",
     "test:browser": "pnpm build && vitest run --project browser",
     "texts": "node app/src/texts/main.ts",
@@ -26,6 +26,9 @@
     "test:nightly": "PAIRS=all vitest run --project unit packages/engine/src/pairs any-text offline-undo --shard=${SHARD:-1/1}"
   },
   "ci": {
+    "check": {
+      "shards": 2
+    },
     "test:failures": {
       "shards": 6
     },

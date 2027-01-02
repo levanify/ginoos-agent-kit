@@ -2,7 +2,7 @@ import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { readDocument, type DocumentEdit } from '@office/doc'
 import { expect, it } from 'vitest'
 import { given, openFiles } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, whomOf, good, idIn, joins, numberIn, type Caller } from './test-office.ts'
@@ -125,7 +125,7 @@ async function roles(surface: 'sdk' | 'http' | 'mcp', access: (origin: string) =
   }
 }
 it('P05 P10 keeps document comments anchored and withdraws draft access with the installed SDK [cap:DO-64]', async () => {
-  expect(await withInstalledClient(async (connect) => roles('sdk', () => connect))).toHaveLength(22)
+  expect(await withClient(async (connect) => roles('sdk', () => connect))).toHaveLength(22)
 }, 120000)
 it('P05 P10 enforces revoked document roles over HTTP and MCP even for prepared calls [cap:DO-64]', async () => {
   const http = await roles(
