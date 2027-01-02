@@ -1,1 +1,1 @@
-export { messageOf, Resource, useResource } from '@agent-tables/react'
+export { messageOf, Resource, useResource } from "@agent-tables/react";

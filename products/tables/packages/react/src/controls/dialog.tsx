@@ -1,26 +1,26 @@
-import type { ReactNode } from 'react'
-import { say, sayHeard } from '../words/say.ts'
-import { Press } from './press.tsx'
+import type { ReactNode } from "react";
+import { say, sayHeard } from "../words/say.ts";
+import { Press } from "./press.tsx";
 
 export const open = (dialog: HTMLDialogElement | null): void => {
-  if (dialog !== null && !dialog.open) dialog.showModal()
-}
+  if (dialog !== null && !dialog.open) dialog.showModal();
+};
 export function Dialog({
   title,
   close,
   done,
-  doneSays = say('Save'),
+  doneSays = say("Save"),
   problem,
   children,
   wide,
 }: {
-  readonly title: string
-  readonly close: () => void
-  readonly done?: () => void
-  readonly doneSays?: string
-  readonly problem?: string | undefined
-  readonly children: ReactNode
-  readonly wide?: boolean
+  readonly title: string;
+  readonly close: () => void;
+  readonly done?: () => void;
+  readonly doneSays?: string;
+  readonly problem?: string | undefined;
+  readonly children: ReactNode;
+  readonly wide?: boolean;
 }): ReactNode {
   return (
     <dialog
@@ -29,7 +29,7 @@ export function Dialog({
       data-wide={wide}
       aria-label={title}
       onClose={(event) => {
-        if (event.target === event.currentTarget) close()
+        if (event.target === event.currentTarget) close();
       }}
       onKeyDown={(event) => event.stopPropagation()}
       onPaste={(event) => event.stopPropagation()}
@@ -37,9 +37,9 @@ export function Dialog({
     >
       <form
         onSubmit={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          done?.()
+          event.preventDefault();
+          event.stopPropagation();
+          done?.();
         }}
       >
         <h2>{title}</h2>
@@ -50,7 +50,11 @@ export function Dialog({
           </p>
         )}
         <div className="ao-question-buttons">
-          <Press says={done === undefined ? say('Close') : say('Cancel')} look="plain" onPress={close} />
+          <Press
+            says={done === undefined ? say("Close") : say("Cancel")}
+            look="plain"
+            onPress={close}
+          />
           {done === undefined ? null : (
             <button type="submit" className="ao-press" data-look="main">
               {doneSays}
@@ -59,7 +63,7 @@ export function Dialog({
         </div>
       </form>
     </dialog>
-  )
+  );
 }
 export function Confirm({
   title,
@@ -68,27 +72,27 @@ export function Confirm({
   close,
   done,
 }: {
-  readonly title: string
-  readonly says: string
-  readonly doneSays: string
-  readonly close: () => void
-  readonly done: () => void
+  readonly title: string;
+  readonly says: string;
+  readonly doneSays: string;
+  readonly close: () => void;
+  readonly done: () => void;
 }): ReactNode {
   return (
     <dialog ref={open} className="ao ao-question" aria-label={title} onClose={close}>
       <h2>{title}</h2>
       <p>{says}</p>
       <div className="ao-question-buttons">
-        <Press says={say('Cancel')} look="plain" onPress={close} />
+        <Press says={say("Cancel")} look="plain" onPress={close} />
         <Press
           says={doneSays}
           look="danger"
           onPress={() => {
-            done()
-            close()
+            done();
+            close();
           }}
         />
       </div>
     </dialog>
-  )
+  );
 }
