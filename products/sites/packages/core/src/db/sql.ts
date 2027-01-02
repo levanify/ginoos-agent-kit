@@ -36,11 +36,11 @@ export function guard(condition: Statement): Statement {
 }
 
 /** Runs a guarded batch. When a guard fails, `onFail` says what the caller hears. */
-export const guarded = (
+export const guarded = <A = never>(
   db: Sql,
   statements: Statement[],
-  onFail: () => Effect.Effect<never, SiteError>,
-): Effect.Effect<SqlResult[], SiteError> =>
+  onFail: () => Effect.Effect<A, SiteError>,
+): Effect.Effect<SqlResult[] | A, SiteError> =>
   Effect.catchTag(db.batch(statements), "GuardFailed", onFail);
 
 /** For lists too long for the parameters of one statement, or for one batch. */

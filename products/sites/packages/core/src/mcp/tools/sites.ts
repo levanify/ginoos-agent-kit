@@ -262,6 +262,8 @@ export const siteTools = {
     description:
       "Make a new site from files, from a starter, or from a starter with your files on top. The result is version 1 as a private draft. Send all the files you have in this one call. For a large folder, create the site with a starter and then use get_upload_link.",
     scope: "write",
+    // Kit sends it once more when no answer comes.
+    kit: { actionVersion: 2, retry: "key", requires: ["change_id"] },
     input: {
       name: Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(100)).annotate({
         description: 'What people call it, for example "China trip". The address is made from it.',
@@ -278,27 +280,40 @@ export const siteTools = {
             '"blank": one empty page. "tracker": a working shared list to adapt. Default "blank" when there are no files.',
         }),
       ),
+      change_id: Schema.optional(
+        Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(128)).annotate({
+          description:
+            "Choose one for each new site. If the answer gets lost, send the same call with the same one again: it gives the site that was made, and no second one.",
+        }),
+      ),
     },
     output: Schema.Struct(siteOutput),
-    run: Effect.fnUntraced(function* ({ name, files, starter }, agent) {
+    run: Effect.fnUntraced(function* ({ name, files, starter, change_id: changeId }, agent) {
       const sites = yield* Sites;
       const trash = yield* Trash;
       const changes = yield* Effect.fromResult(firstFiles(name, files, starter));
       yield* Effect.fromResult(checkManifest(changes));
-      const created = yield* sites.create(agent, { name });
-      yield* isAbout(created.id);
-      const first = { baseVersion: 0, changes, message: "First version" };
-      const { number, by, createdAt } = yield* sites.commit(agent, created.id, first).pipe(
-        // Not sites.trash, which needs the publish permission. The first error is the one to report.
-        Effect.onError(() =>
-          contained(
-            `The empty site ${created.id} was not moved to the trash`,
-            trash.moveToTrash(agent, created.id),
-            undefined,
+      const make = Effect.gen(function* () {
+        const created = yield* sites.create(agent, { name, changeId });
+        yield* isAbout(created.id);
+        if (created.draftVersion) return created;
+        const first = { baseVersion: 0, changes, message: "First version" };
+        const { number, by, createdAt } = yield* sites.commit(agent, created.id, first).pipe(
+          // Not sites.trash, which needs the publish permission. The first error is the one to report.
+          Effect.onError(() =>
+            contained(
+              `The empty site ${created.id} was not moved to the trash`,
+              trash.dropEmpty(agent, created.id),
+              undefined,
+            ),
           ),
-        ),
-      );
-      const site = { ...created, draftVersion: number, lastChange: { by, at: createdAt } };
+        );
+        return { ...created, draftVersion: number, lastChange: { by, at: createdAt } };
+      });
+      // The same call may be under way twice. Then one of them saves the files, and the other one finds them.
+      const site = yield* changeId === undefined
+        ? make
+        : Effect.catchTag(make, "Conflict", () => make);
       return {
         text: `Created "${site.name}" (${site.slug}, ${site.id}) with version ${site.draftVersion} as a draft: ${site.draftUrl} (opens for signed-in editors). It is private and not published. Change it with edit_files and base_version ${site.draftVersion}; make it live at ${site.url} with publish_site.`,
         data: describeSite(site),

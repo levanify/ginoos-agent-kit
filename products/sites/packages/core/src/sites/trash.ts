@@ -2,7 +2,7 @@ import { Context, Effect, Layer } from "effect";
 import { attribute, requireScope, roleIn } from "../actors.ts";
 import type { Actor, SitesService } from "../contracts.ts";
 import { purgeSiteData } from "../data/index.ts";
-import { all, run, sql } from "../db/sql.ts";
+import { all, guard, run, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
 import { contained } from "../log.ts";
 import { Blobs, Control, SiteData } from "../ports.ts";
@@ -29,13 +29,24 @@ const make = Effect.gen(function* () {
   const siteData = yield* SiteData;
   const access = yield* SiteAccess;
 
+  const trashing = (actor: Actor, siteId: string, at: string) => [
+    sql`UPDATE sites SET trashed_at = ${at}, updated_at = ${at} WHERE id = ${siteId}`,
+    logged(siteId, at, attribute(actor, "owner"), "site.trashed", {}),
+  ];
   /** Without a permission check: the caller has made one, or made the site a moment ago. */
   const moveToTrash = Effect.fnUntraced(function* (actor: Actor, siteId: string) {
     const at = yield* nowText;
-    yield* run(control, [
-      sql`UPDATE sites SET trashed_at = ${at}, updated_at = ${at} WHERE id = ${siteId}`,
-      logged(siteId, at, attribute(actor, "owner"), "site.trashed", {}),
-    ]);
+    yield* run(control, trashing(actor, siteId, at));
+  });
+  /** The same, unless it has files after all: an answer can get lost although everything was saved. */
+  const dropEmpty = Effect.fnUntraced(function* (actor: Actor, siteId: string) {
+    const isEmpty = sql`EXISTS (SELECT 1 FROM sites WHERE id = ${siteId} AND draft_version = 0)`;
+    const at = yield* nowText;
+    yield* Effect.catchTag(
+      control.batch([guard(isEmpty), ...trashing(actor, siteId, at)]),
+      "GuardFailed",
+      () => Effect.void,
+    );
   });
 
   /** Only what they own, because only an owner can put it there and take it back. */
@@ -141,7 +152,7 @@ const make = Effect.gen(function* () {
     }),
   };
 
-  return { service, moveToTrash, purgeTrash };
+  return { service, moveToTrash, dropEmpty, purgeTrash };
 });
 
 /** What was deleted: how it gets there, how it comes back and when it is gone for good. */

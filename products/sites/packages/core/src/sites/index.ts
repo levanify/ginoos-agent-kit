@@ -2,9 +2,9 @@ import type { Principal } from "@agent-access/client";
 import { Effect, Layer, Result } from "effect";
 import { attribute, requireScope, roleIn } from "../actors.ts";
 import { type Actor, Sites, type SitesService } from "../contracts.ts";
-import { guard, guarded, sql } from "../db/sql.ts";
+import { first, guard, guarded, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
-import { newId } from "../ids.ts";
+import { idFrom, newId } from "../ids.ts";
 import { Control } from "../ports.ts";
 import { nowText } from "../time.ts";
 import { SiteAccess } from "./access.ts";
@@ -70,21 +70,49 @@ const make = Effect.gen(function* () {
     home: Home,
     name: string,
     slug: string,
+    /** If the same call was made before, it has made this site already. */
+    given: string | null,
   ) {
-    const id = newId("site");
+    const id = given ?? newId("site");
     const at = yield* nowText;
     yield* guarded(
       control,
       [
         slugIsFree(slug),
+        guard(sql`NOT EXISTS (SELECT 1 FROM sites WHERE id = ${id})`),
         sql`INSERT INTO sites (id, slug, name, organization, draft_version, created_at, updated_at)
           VALUES (${id}, ${slug}, ${name}, ${home.organization}, 0, ${at}, ${at})`,
         sql`INSERT INTO shares (site_id, principal, role, added_at)
           VALUES (${id}, ${home.owner}, 'owner', ${at})`,
         logged(id, at, attribute(actor, "owner"), "site.created", { name, slug }),
       ],
-      () => slugTaken(slug),
+      () => Effect.flatMap(madeBefore(actor, id), (made) => (made ? Effect.void : slugTaken(slug))),
     );
+    return yield* access.open(actor, id);
+  });
+
+  /**
+   * What a call with the same `changeId` has made. If its first files were not saved, it is empty and perhaps in the
+   * trash, and the caller goes on with it.
+   */
+  const madeBefore = Effect.fnUntraced(function* (actor: Actor, id: string) {
+    const row = yield* first<{ draft_version: number; trashed_at: string | null }>(
+      control,
+      sql`SELECT draft_version, trashed_at FROM sites WHERE id = ${id}`,
+    );
+    if (!row) return null;
+    if (row.trashed_at !== null) {
+      if (row.draft_version > 0)
+        return yield* refuse(
+          "conflict",
+          "This change_id has made its site already, and that is in the trash. Take another one for a new site.",
+        );
+      const at = yield* nowText;
+      yield* run(control, [
+        sql`UPDATE sites SET trashed_at = NULL, updated_at = ${at} WHERE id = ${id}`,
+        logged(id, at, attribute(actor, "owner"), "site.restored", {}),
+      ]);
+    }
     return yield* access.open(actor, id);
   });
 
@@ -128,12 +156,17 @@ const make = Effect.gen(function* () {
       yield* Effect.fromResult(requireScope(actor, "write"));
       const home = yield* Effect.fromResult(homeFor(actor, input.organization));
       const name = yield* Effect.fromResult(checkName(input.name));
+      const { changeId } = input;
+      const id =
+        changeId === undefined ? null : yield* idFrom("site", [home.owner, name, changeId]);
+      const before = id && (yield* madeBefore(actor, id));
+      if (before) return before;
       if (input.slug !== undefined) {
         const slug = yield* Effect.fromResult(checkSlug(input.slug));
-        return yield* insert(actor, home, name, slug);
+        return yield* insert(actor, home, name, slug, id);
       }
       for (const slug of slugsFor(name)) {
-        const site = yield* insert(actor, home, name, slug).pipe(
+        const site = yield* insert(actor, home, name, slug, id).pipe(
           Effect.catchTag("Conflict", () => Effect.succeed(null)),
         );
         if (site) return site;
