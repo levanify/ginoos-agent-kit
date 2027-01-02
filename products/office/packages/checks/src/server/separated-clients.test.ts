@@ -1,7 +1,7 @@
 import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, joins, numberIn, type Caller } from './test-office.ts'
@@ -80,7 +80,7 @@ async function inspect(surface: 'sdk' | 'http' | 'mcp', access: (origin: string)
   }
 }
 it('T14 F11 reads delimited worksheet values and permissions using the installed SDK [cap:SH-76]', async () => {
-  expect(await withInstalledClient(async (connect) => inspect('sdk', () => connect))).toHaveLength(11)
+  expect(await withClient(async (connect) => inspect('sdk', () => connect))).toHaveLength(11)
 }, 120000)
 it('T14 F11 compares current and historical tab downloads across HTTP and MCP [cap:SH-76]', async () => {
   const http = await inspect(

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { openFiles } from './changed-in-office.ts'
 import { placesOf } from './shape-places.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { goesLive } from './live-person.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
@@ -109,7 +109,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: Connect) {
   }
 }
 it('E01 T12 shares slide selections between two agents that follow groups and slides from the installed SDK [cap:SL-51]', async () => {
-  expect(await withInstalledClient(async (connect) => compare('sdk', connect))).toHaveLength(21)
+  expect(await withClient(async (connect) => compare('sdk', connect))).toHaveLength(21)
 }, 120000)
 it('E01 T12 shares the same slide selections and refusals over HTTP and MCP [cap:SL-51]', async () => {
   const http = await compare('http', (who, origin) =>

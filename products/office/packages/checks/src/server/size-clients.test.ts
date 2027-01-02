@@ -3,7 +3,7 @@ import { joinedTypes } from '@office/server'
 import type { DeckEdit } from '@office/deck'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, makePlace, openOffice, type Caller } from './test-office.ts'
@@ -158,7 +158,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: (origin: string
   }
 }
 it('D08 checks resize history revisions, independent notes and off-slide privacy with the installed client [cap:SL-02] [cap:CMD-DECK-SET-SLIDE-SIZE]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(26)
   })
 }, 120_000)

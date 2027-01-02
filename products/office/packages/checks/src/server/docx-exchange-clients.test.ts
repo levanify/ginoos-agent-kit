@@ -3,7 +3,7 @@ import { OfficePackage, textOfBytes } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { exchangedDocument, unknownPart } from '../documents/exchanged-document.ts'
 import { openFiles, sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -111,7 +111,7 @@ async function exercise(access: (origin: string) => Connect): Promise<readonly s
   }
 }
 it('T14 F02 F05 keeps sections, tables, fields, numbering, revisions and relationships of a DOCX through the installed SDK [cap:DO-67]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise(() => connect))).toEqual(changedParts)
+  expect(await withClient(async (connect) => exercise(() => connect))).toEqual(changedParts)
 }, 180_000)
 it('T14 F02 F05 keeps the same DOCX content through an edit over HTTP and MCP [cap:DO-67]', async () => {
   for (const over of [

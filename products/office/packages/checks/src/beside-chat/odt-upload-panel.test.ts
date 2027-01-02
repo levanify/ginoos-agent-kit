@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 import { fontFolder } from '../access/office-with-real-files.ts'
 import { odtFixture, story } from '../engines/odt-fixture.ts'
 import { given, sent, textsOf } from '../server/changed-in-office.ts'
-import { withInstalledClient } from '../server/installed-client.ts'
+import { withClient } from '../server/client.ts'
 import { overHttp } from '../server/over-http.ts'
 import { overMcp } from '../server/over-mcp.ts'
 import { agentOf, company, good, idIn, joins, numberIn, type Caller } from '../server/test-office.ts'
@@ -105,7 +105,7 @@ it('F01 F02 opens an uploaded ODT file over HTTP and MCP with its notes, rights,
       const answer = await owner.send('create', { type, title: 'Wrong', in: shared, from, changeId: author.changeId() })
       expect([type, answer]).toEqual([type, expect.objectContaining({ refused: 'invalid' })])
     }
-    await withInstalledClient(async (connect) => {
+    await withClient(async (connect) => {
       const from = await sent(boss, 'Installed.odt', plan)
       const made = good(
         await connect(author).act('create', {

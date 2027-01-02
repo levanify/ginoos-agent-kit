@@ -1,7 +1,7 @@
 import { textOfBytes, unpackFiles } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { given, inOffice, openFiles, sent, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { agentOf, company, good, idIn, joins, numberIn } from './test-office.ts'
 
 it('T14 F11 gives the installed ODS client current values only and enforces revision rights [cap:SH-79]', async () => {
@@ -16,7 +16,7 @@ it('T14 F11 gives the installed ODS client current values only and enforces revi
       await boss.do('create', { in: acme.shared, from, type: 'spreadsheet', title: 'Source', asNew: true }),
     )
     await boss.edit(stale, [{ edit: 'setCells', at: 'Sheet1!A1', values: [[11]] }])
-    await withInstalledClient(async (connect) => {
+    await withClient(async (connect) => {
       const viewer = connect(await agentOf(await joins(office, acme, 'viewer', 'viewer')))
       const owner = connect(await agentOf(boss))
       const outsider = connect(await agentOf((await company(office, 'outside')).boss))

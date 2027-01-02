@@ -1,7 +1,7 @@
 import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { openFiles, sheetWith, sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, numberIn, type Caller } from './test-office.ts'
@@ -88,7 +88,7 @@ async function inspect(surface: 'sdk' | 'http' | 'mcp', access: (origin: string)
   }
 }
 it('F05 verifies opaque project notices and bytes with the installed SDK [cap:SH-77] [cap:SH-73]', async () => {
-  expect(await withInstalledClient(async (connect) => inspect('sdk', () => connect))).toHaveLength(13)
+  expect(await withClient(async (connect) => inspect('sdk', () => connect))).toHaveLength(13)
 }, 120000)
 it('F05 reports the same workbook fidelity and access decisions over HTTP and MCP [cap:SH-77] [cap:SH-73]', async () => {
   const http = await inspect(

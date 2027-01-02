@@ -4,7 +4,7 @@ import { joinedTypes } from '@office/server'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { cellsIn, given, openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { askMcp, overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, numberIn, openOffice, type Caller } from './test-office.ts'
@@ -127,7 +127,7 @@ async function recover(surface: 'sdk' | 'http' | 'mcp', access: (origin: string)
   }
 }
 it('E07 P05 recovers historical workbook results through the installed SDK [cap:SH-66]', async () => {
-  expect(await withInstalledClient(async (connect) => recover('sdk', () => connect))).toHaveLength(19)
+  expect(await withClient(async (connect) => recover('sdk', () => connect))).toHaveLength(19)
 }, 120000)
 it('E07 P05 checks revision conflicts, retries, identity and durable formula restoration over HTTP and MCP [cap:SH-66]', async () => {
   const http = await recover(

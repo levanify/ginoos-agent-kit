@@ -2,7 +2,7 @@ import { chart, refresh, placed, marked, initial, largest } from './pivot-chart-
 import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { openFiles, type Files } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -70,7 +70,7 @@ it('S11 H14 T13 T16 compares pivot-linked chart identity, authorization, replies
       viewer = await agentOf(await joins(office, acme, 'reader', 'viewer')),
       outsider = await agentOf((await company(office, 'elsewhere')).boss)
     const using = (make: Connect) => compare(files, writer, viewer, outsider, make)
-    const sdk = await withInstalledClient(using)
+    const sdk = await withClient(using)
     expect(sdk).toContain('West | 31 | 8')
     const http = await using((who) => actionClient((name, body) => overHttp(who, origin).caller.send(name, body)))
     const mcp = await using((who) => actionClient((name, body) => overMcp(who, origin).send(name, body)))

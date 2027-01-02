@@ -4,7 +4,7 @@ import { pdfPages } from '@office/server'
 import { expect, it, vi } from 'vitest'
 import { Result, Schema } from 'effect'
 import { sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { mixedPdf } from './mixed-pdf.cases.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
@@ -170,7 +170,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', via: (origin: string) =>
 }
 
 it('L09 navigates a private PDF session using the installed action client [cap:PD-03]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(20)
   })
 }, 120_000)

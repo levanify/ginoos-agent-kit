@@ -3,7 +3,7 @@ import { joinedTypes } from '@office/server'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, makePlace, openOffice, type Caller } from './test-office.ts'
@@ -185,7 +185,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: (origin: string
 }
 
 it('S26 T13 discovers, edits and restores a private note after restarting the server with an installed client [cap:SH-65] [cap:CMD-SPREADSHEET-SET-NOTE]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(23)
   })
 }, 120_000)

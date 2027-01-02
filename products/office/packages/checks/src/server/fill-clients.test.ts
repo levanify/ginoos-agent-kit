@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { picture } from '../decks/try-deck.ts'
 import { sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, makePlace, openOffice, type Caller } from './test-office.ts'
@@ -185,7 +185,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: (origin: string
   }
 }
 it('D03 switches slide fills and restores the layout using the installed client [cap:SL-03] [cap:CMD-DECK-SET-BACKGROUND]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(26)
   })
 }, 120_000)

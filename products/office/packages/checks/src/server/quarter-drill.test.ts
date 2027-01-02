@@ -4,7 +4,7 @@ import type { WorkbookEdit } from '@office/sheet'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, makePlace, openOffice, type Caller } from './test-office.ts'
@@ -203,7 +203,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: (origin: string
   }
 }
 it('S11 L05 drills to persistent row identities after regrouping quarters with the installed client [cap:SH-50]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(19)
   })
 }, 120_000)

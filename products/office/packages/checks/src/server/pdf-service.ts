@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { actionClient, type OfficeActionClient } from '@office/core'
 import { type Office } from '@office/server'
 import { pdfPlace, pdfReaders, comparisons, type PdfConnect } from './pdf-edits.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { mixedPdf } from './mixed-pdf.cases.ts'
@@ -53,7 +53,7 @@ async function compare(surface: Surface, via: (origin: string) => PdfConnect, ru
 }
 
 export const installedPdf = (run: Run, bytes = mixedPdf()) =>
-  withInstalledClient(async (connect) => compare('sdk', () => connect, run, bytes))
+  withClient(async (connect) => compare('sdk', () => connect, run, bytes))
 export const pdfHttp = (run: Run, bytes = mixedPdf()) =>
   compare(
     'http',

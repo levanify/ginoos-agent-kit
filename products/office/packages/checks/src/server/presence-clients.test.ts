@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { Result, Schema } from 'effect'
 import { Browser } from './browser.ts'
 import { openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { goesLive } from './live-person.ts'
 import { overHttp } from './over-http.ts'
 import { asListed, askMcp, overMcp } from './over-mcp.ts'
@@ -80,7 +80,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string
   }
 }
 it('E01 T12 tracks a spreadsheet selection and retries moves from the installed SDK [cap:SH-63] [cap:ACTION-SESSION]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(12)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(12)
 }, 120000)
 it('E01 T12 tracks the same spreadsheet selections and retries over HTTP and MCP [cap:SH-63] [cap:ACTION-SESSION]', async () => {
   const http = await exercise(

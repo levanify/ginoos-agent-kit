@@ -1,7 +1,7 @@
 import { actionClient, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { given, sent, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import {
   locked,
   lockedOffice,
@@ -51,7 +51,7 @@ async function exercise({ office, acme, boss }: LockedOffice, connect: (who: Cal
 it('T14 F04 gives each role a locked copy of what it may download, for the installed SDK client [cap:SH-72]', async () => {
   const its = await lockedOffice()
   try {
-    await withInstalledClient(async (connect) => exercise(its, connect))
+    await withClient(async (connect) => exercise(its, connect))
     expect(its.noted).toEqual([])
   } finally {
     await its.close()

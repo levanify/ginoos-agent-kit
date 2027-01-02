@@ -4,7 +4,7 @@ import { OfficePackage, textOfBytes } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { oldReport } from '../documents/old-report.ts'
 import { openFiles, sent } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, company, good, idIn, joins, type Caller } from './test-office.ts'
@@ -84,7 +84,7 @@ const answers = [
   'invalid',
 ]
 it('F01 T14 opens, edits and exports a Word 97 document through the installed SDK [cap:DO-68]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise(() => connect))).toEqual(answers)
+  expect(await withClient(async (connect) => exercise(() => connect))).toEqual(answers)
 }, 180_000)
 it('F01 T14 opens the same Word 97 document over HTTP and MCP [cap:DO-68]', async () => {
   for (const over of [

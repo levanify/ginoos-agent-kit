@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 import { agentOf, company, good, idIn, joins, makePlace, openOffice, type Caller } from './test-office.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 
 type Connection = (who: Caller) => OfficeActionClient
 type Surface = 'sdk' | 'http' | 'mcp'
@@ -163,7 +163,7 @@ async function compare(surface: Surface, connect: (origin: string) => Connection
   }
 }
 it('D11 D06 compares audio clips and upload ownership through the installed client after restart [cap:SL-42] [cap:SL-44] [cap:CMD-DECK-SET-MEDIA]', async () => {
-  await withInstalledClient(async (connect) => {
+  await withClient(async (connect) => {
     expect(await compare('sdk', () => connect)).toHaveLength(29)
   })
 }, 120000)

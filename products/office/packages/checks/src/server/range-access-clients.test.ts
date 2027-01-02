@@ -2,7 +2,7 @@ import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { openFiles, sheetWith } from './changed-in-office.ts'
-import { withInstalledClient } from './installed-client.ts'
+import { withClient } from './client.ts'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { agentOf, good, joins, type Caller } from './test-office.ts'
@@ -74,7 +74,7 @@ async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string
   }
 }
 it('P10 S18 checks installed SDK cell access before and after an authorized unlock [cap:SH-71] [cap:CMD-SPREADSHEET-RANGE-POLICY] [cap:ACTION-FETCH]', async () => {
-  expect(await withInstalledClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(9)
+  expect(await withClient(async (connect) => exercise('sdk', () => connect))).toHaveLength(9)
 }, 120000)
 it('P10 S18 checks HTTP and MCP cell access before and after an authorized unlock [cap:SH-71] [cap:CMD-SPREADSHEET-RANGE-POLICY] [cap:ACTION-FETCH]', async () => {
   const http = await exercise(
